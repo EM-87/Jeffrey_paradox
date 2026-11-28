@@ -3886,7 +3886,7 @@ class ClockView @JvmOverloads constructor(
             val reach = r * 0.38f + 2f
             box.union(cx - reach, cy - reach, cx + reach, cy + reach)
         }
-        if (chronoProvider != null && laps.isNotEmpty()) {
+        if (chronoProvider != null && laps.isNotEmpty() && !lcd()) {
             // A lap is the hands where they stood, and they can have
             // stood anywhere: as far as the longest of them reaches.
             val reach = maxOf(apothemRadius(), r * faceScale()) * HAND_REACH + 2f
@@ -4691,7 +4691,11 @@ class ClockView @JvmOverloads constructor(
      * as decoration, not as "this is where the hands were".
      */
     private fun drawLapGhosts(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-        if (chronoProvider == null || laps.isEmpty()) return
+        // Not on a dial that draws no hands. Nobody had asked it that:
+        // a lap taken on a chronograph with a screen put three ghosts
+        // of hands across the face behind the screen, one more of each
+        // at every lap, on a dial that has never had a hand on it.
+        if (chronoProvider == null || laps.isEmpty() || lcd()) return
         for ((i, lap) in laps.withIndex()) {
             val alpha = 60 + 150 * (i + 1) / laps.size
             for (hand in arrayOf(Hand.HOUR, Hand.MINUTE, Hand.SECOND)) {
