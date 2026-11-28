@@ -305,7 +305,34 @@ object Sundial {
         top: DoubleArray,
         normal: DoubleArray,
         latitudeDeg: Double
-    ): Double? {
+    ): Double? = shadowTipOnPlate(sunAltitudeDeg, sunAzimuthDeg, right, top, normal, latitudeDeg)?.get(0)
+
+    /**
+     * That, and how long the shadow is: the bearing on the plate of
+     * where the shadow of the style's tip falls, and how far that is
+     * from the style's foot, in lengths of the style.
+     *
+     * The length was being worked out and thrown away. Reported from a
+     * phone, of the dial held in the hand: the tilt of the thing was
+     * not being taken into account and the shadow came out always the
+     * same, where it ought to lengthen and shorten as the phone really
+     * moves. It was the same, in the one way anybody looks at — it was
+     * drawn as long as the sun's height above the horizon says, and the
+     * horizon does not move when a phone is leaned. What moves is the
+     * plate: lean it towards the sun and the sun stands higher over it
+     * and the style's shadow draws in towards its foot; lean it away
+     * and the shadow runs out to the rim and over it. That is this
+     * second number, and it is the one thing about a shadow that can
+     * be seen from across a table.
+     */
+    fun shadowTipOnPlate(
+        sunAltitudeDeg: Double,
+        sunAzimuthDeg: Double,
+        right: DoubleArray,
+        top: DoubleArray,
+        normal: DoubleArray,
+        latitudeDeg: Double
+    ): DoubleArray? {
         val alt = Math.toRadians(sunAltitudeDeg)
         val az = Math.toRadians(sunAzimuthDeg)
         val sun = doubleArrayOf(
@@ -330,8 +357,31 @@ object Sundial {
         val x = dot(landed, right)
         val y = dot(landed, top)
         if (abs(x) < 1e-12 && abs(y) < 1e-12) return null
-        return Math.toDegrees(atan2(x, y))
+        return doubleArrayOf(Math.toDegrees(atan2(x, y)), kotlin.math.hypot(x, y))
     }
+
+    /**
+     * How long a style is, against the radius of the plate it stands
+     * on: about what the wedge drawn along the noon line is, stood up
+     * at the latitudes most of these dials are cut for.
+     */
+    const val STYLE_LENGTH = 0.68
+
+    /**
+     * How far the longest shadow drawn goes, against the radius of the
+     * plate: past its rim, which is where a low sun's ends.
+     */
+    const val FULL_REACH = 1.45f
+
+    /**
+     * How long the shadow of a dial in the hand is drawn, as a share of
+     * [FULL_REACH], when the tip of its style throws its own [lengths]
+     * of the style from the foot — see [shadowTipOnPlate]. The real
+     * projection, which a plate lying flat is not given — see
+     * [shadowReach] — because here it is the thing being shown.
+     */
+    fun shadowReachInHand(lengths: Double): Float =
+        (lengths * STYLE_LENGTH / FULL_REACH).coerceIn(0.0, 1.0).toFloat()
 
     /**
      * The three axes of a plate lying flat with its noon line at that

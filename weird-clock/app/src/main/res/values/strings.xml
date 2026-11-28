@@ -683,7 +683,7 @@
     <string name="pref_sundial_latitude_fixed_summary">A dial cut for one place reads an hour wrong in another</string>
     <string name="pref_sundial_latitude_title">Latitude</string>
     <string name="pref_sundial_compass_title">Hold it in your hand</string>
-    <string name="pref_sundial_compass_summary">The shadow falls where the sun really puts it and the plate turns with the phone, so the dial is only right when you have lined it up. A mark on the rim says where the meridian is. The flat plate only</string>
+    <string name="pref_sundial_compass_summary">The shadow falls where the sun really puts it and is as long as the sun really makes it: the plate turns with the phone, and leaning the phone towards the sun draws the shadow in. So the dial is only right when you have lined it up. A mark on the rim says where the meridian is. The flat plate only</string>
     <string name="pref_sundial_motto_title">Motto round the rim</string>
     <string name="pref_sundial_motto_summary">One a day, in Latin, as they were cut</string>
     <string name="pref_sundial_halves_title">Half hours</string>

@@ -552,7 +552,7 @@
     <string name="pref_sundial_latitude_fixed_summary">Un reloj tallado para un sitio se equivoca una hora en otro</string>
     <string name="pref_sundial_latitude_title">Latitud</string>
     <string name="pref_sundial_compass_title">Sostenerlo en la mano</string>
-    <string name="pref_sundial_compass_summary">La sombra cae donde la pone el sol de verdad y la placa gira con el móvil, así que el reloj solo acierta cuando lo has alineado. Una marca en el borde dice dónde está el meridiano. Solo la placa horizontal</string>
+    <string name="pref_sundial_compass_summary">La sombra cae donde la pone el sol de verdad y es tan larga como el sol la hace: la placa gira con el móvil, e inclinarlo hacia el sol la acorta. Así que el reloj solo acierta cuando lo has alineado. Una marca en el borde dice dónde está el meridiano. Solo la placa horizontal</string>
     <string name="pref_sundial_motto_title">Lema en el borde</string>
     <string name="pref_sundial_motto_summary">Uno al día, en latín, como se tallaban</string>
     <string name="pref_sundial_halves_title">Medias horas</string>

@@ -551,16 +551,21 @@ class SundialView @JvmOverloads constructor(
             val onTheLine = Sundial.shadowAngle(
                 kind, latitude, sky.clockHoursFromNoon, clockSun.altitudeDeg, sky.declination
             )
+            // In the hand its length is the real one too: see below.
+            val tip =
+                if (onTheLine == null || held == null) null
+                else Sundial.shadowTipOnPlate(
+                    clockSun.altitudeDeg, clockSun.azimuthDeg, held[0], held[1], held[2], latitude
+                )
             val angle = when {
                 onTheLine == null -> null
                 held == null -> onTheLine
-                else -> Sundial.shadowOnPlate(
-                    clockSun.altitudeDeg, clockSun.azimuthDeg, held[0], held[1], held[2], latitude
-                )
+                else -> tip?.get(0)
             }
             if (angle != null) {
                 clockShadowRay = drawWedge(
-                    canvas, cx, cy, r, angle, Sundial.shadowReach(clockSun.altitudeDeg),
+                    canvas, cx, cy, r, angle,
+                    if (tip == null) Sundial.shadowReach(clockSun.altitudeDeg) else Sundial.shadowReachInHand(tip[1]),
                     hangs, CLOCK_SHADOW, CLOCK_SHADOW_ALPHA
                 )
             }
@@ -569,13 +574,20 @@ class SundialView @JvmOverloads constructor(
         val ideal = Sundial.shadowAngle(
             kind, latitude, sky.hoursFromNoon, sky.altitude, sky.declination
         ) ?: return
-        val angle =
-            if (held == null) ideal
-            else Sundial.shadowOnPlate(
+        // And as long as the sun really makes it, held in the hand: by
+        // how high the sun stands over the plate, which leaning the
+        // phone changes, and not over the horizon, which it does not —
+        // see [Sundial.shadowTipOnPlate]. On a table it is as long as
+        // the diagram has always drawn it.
+        val tip =
+            if (held == null) null
+            else Sundial.shadowTipOnPlate(
                 sky.altitude, sky.azimuth, held[0], held[1], held[2], latitude
             ) ?: return
         shadowRay = drawWedge(
-            canvas, cx, cy, r, angle, Sundial.shadowReach(sky.altitude), hangs, BLACK, 70
+            canvas, cx, cy, r, tip?.get(0) ?: ideal,
+            if (tip == null) Sundial.shadowReach(sky.altitude) else Sundial.shadowReachInHand(tip[1]),
+            hangs, BLACK, 70
         )
     }
 
@@ -589,7 +601,7 @@ class SundialView @JvmOverloads constructor(
         canvas: Canvas, cx: Float, cy: Float, r: Float,
         angle: Double, share: Float, hangs: Boolean, colour: Int, darkest: Int
     ): FloatArray {
-        val reach = share * r * 1.45f
+        val reach = share * r * Sundial.FULL_REACH
         val a = Math.toRadians(angle - 90.0 + if (hangs) 180.0 else 0.0)
         val dx = cos(a).toFloat()
         val dy = sin(a).toFloat()
