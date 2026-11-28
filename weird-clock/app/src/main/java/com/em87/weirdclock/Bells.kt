@@ -23,7 +23,13 @@ object Bells {
         BEEP,
 
         /** The quick bright pair a tower clock marks its quarters with. */
-        QUARTER_CHIME
+        QUARTER_CHIME,
+
+        /**
+         * A horn, blown: a note that comes up, is held and is let go,
+         * once for each thing counted and the last one longest.
+         */
+        HORN
     }
 
     /**
@@ -46,6 +52,23 @@ object Bells {
 
     /** The pitch of a cheap digital watch, near the top of the piano. */
     const val CASIO_HZ = 4186.0
+
+    /**
+     * How much longer the last blast of a horn is held than the ones
+     * before it, and how long after it the buffer runs on.
+     *
+     * A count on a horn is breaths, and whoever is blowing puts what is
+     * left of the last one into the last note: it is how anybody
+     * listening knows the count is over and not merely paused.
+     */
+    const val HORN_LAST = 1.7
+    const val HORN_TAIL = 0.15
+
+    /**
+     * The horn's other note, for the half hour and the quarters: a fifth
+     * up, which is the next thing a horn gives when it is blown harder.
+     */
+    const val HORN_UPPER = 1.5
 
     /**
      * How much of the hour gets marked.
@@ -115,6 +138,14 @@ object Bells {
 
     private fun hourPeal(style: String?, hour: Int): Peal = when (style) {
         Prefs.BELL_STYLE_SINGLE -> Peal(1, ChimePlayer.GONG_HZ, 4.5)
+        // A blast for each hour, as a watchman on a tower blew them.
+        Prefs.BELL_STYLE_HORN -> Peal(
+            count = countOn(hour),
+            frequency = ChimePlayer.HORN_HZ,
+            ringSeconds = 0.62,
+            interval = 0.95,
+            voice = Voice.HORN
+        )
         Prefs.BELL_STYLE_BEEP -> Peal(
             count = countOn(hour),
             frequency = CASIO_HZ,
@@ -139,6 +170,10 @@ object Bells {
             interval = 0.12,
             voice = Voice.BEEP
         )
+        // One, on the upper note, so that half past is not one o'clock.
+        Prefs.BELL_STYLE_HORN -> Peal(
+            1, ChimePlayer.HORN_HZ * HORN_UPPER, 0.42, voice = Voice.HORN
+        )
         else -> Peal(1, ChimePlayer.HALF_HOUR_BELL_HZ, 1.5)
     }
 
@@ -156,6 +191,14 @@ object Bells {
                 ringSeconds = 0.055,
                 interval = 0.20,
                 voice = Voice.BEEP
+            )
+            // Short ones on the upper note, as many as quarters gone.
+            Prefs.BELL_STYLE_HORN -> Peal(
+                count = rounds,
+                frequency = ChimePlayer.HORN_HZ * HORN_UPPER,
+                ringSeconds = 0.26,
+                interval = 0.46,
+                voice = Voice.HORN
             )
             else -> Peal(
                 count = rounds,
@@ -213,6 +256,7 @@ object Bells {
     fun pealSeconds(peal: Peal): Double = when (peal.voice) {
         Voice.BEEP -> (peal.count - 1) * peal.interval + peal.ringSeconds + 0.05
         Voice.QUARTER_CHIME -> peal.count * 0.62 + 1.2
+        Voice.HORN -> (peal.count - 1) * peal.interval + peal.ringSeconds * HORN_LAST + HORN_TAIL
         Voice.BELL -> {
             // The gap after a strike is short inside a pair and long
             // between pairs, which is what makes a ship's bell sound like
@@ -300,6 +344,9 @@ object Bells {
         // three of them is hearing the wrong thing.
         Prefs.BELL_STYLE_BEEP -> Peal(
             2, CASIO_HZ, 0.055, interval = 0.12, voice = Voice.BEEP
+        )
+        Prefs.BELL_STYLE_HORN -> Peal(
+            3, ChimePlayer.HORN_HZ, 0.62, interval = 0.95, voice = Voice.HORN
         )
         else -> Peal(3, ChimePlayer.GRANDFATHER_HZ, 3.0, interval = 1.3)
     }

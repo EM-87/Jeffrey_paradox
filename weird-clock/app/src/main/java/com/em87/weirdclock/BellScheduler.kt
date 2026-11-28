@@ -97,7 +97,7 @@ object BellScheduler {
         // A ship's bell marks half past whatever the setting says, so an
         // alarm has to be armed for it even when nobody asked for one.
         val slots = Bells.marked(marks) +
-            if (prefs.getString(Prefs.BELL_STYLE, Prefs.BELL_STYLE_COUNT) == Prefs.BELL_STYLE_SHIPS) {
+            if (Prefs.bellStyle(prefs) == Prefs.BELL_STYLE_SHIPS) {
                 setOf(30)
             } else {
                 emptySet()
@@ -353,7 +353,7 @@ class BellService : Service() {
             // The same rule the app uses while it is open. It used to be a
             // second copy of it, living here.
             Bells.peal(
-                prefs.getString(Prefs.BELL_STYLE, Prefs.BELL_STYLE_COUNT),
+                Prefs.bellStyle(prefs),
                 hour,
                 minute,
                 Bells.marksFrom(

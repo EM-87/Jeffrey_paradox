@@ -129,12 +129,14 @@
         <item>Ship’s bell (nautical watches)</item>
         <item>Single strike (gong)</item>
         <item>Digital beeps (counts the hour)</item>
+        <item>Herdsman’s horn (counts the hour)</item>
     </string-array>
     <string-array name="bell_style_values" translatable="false">
         <item>count</item>
         <item>ships</item>
         <item>single</item>
         <item>beep</item>
+        <item>horn</item>
     </string-array>
 
     <string-array name="mark_colors_entries">

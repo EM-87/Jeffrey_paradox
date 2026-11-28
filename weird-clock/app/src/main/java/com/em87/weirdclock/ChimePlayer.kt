@@ -55,6 +55,28 @@ class ChimePlayer {
         private const val BEEP_FILE_BEFORE = "beep1.wav"
 
         const val GRANDFATHER_HZ = 392.0
+
+        /**
+         * The note of the herdsman's horn: the F above middle C, which
+         * is about what a cow's horn as long as a forearm gives, and
+         * high enough for a phone's speaker to carry.
+         */
+        const val HORN_HZ = 349.23
+
+        /** How long a blast takes to come up, and to be let go. */
+        internal const val HORN_ATTACK_SECONDS = 0.07
+        internal const val HORN_RELEASE_SECONDS = 0.11
+
+        /**
+         * How strong each partial of the horn is at full breath. Hollow
+         * rather than brassy: a horn off an animal is a short wide cone
+         * with no bell on the end, and most of what it gives is its
+         * first three.
+         */
+        internal val HORN_PARTIALS = doubleArrayOf(1.0, 0.62, 0.46, 0.28, 0.17, 0.10, 0.06, 0.035)
+
+        /** Its height: the partials add up to nearly three. */
+        internal const val HORN_HEIGHT = 0.105
         const val SHIPS_HZ = 660.0
         const val GONG_HZ = 262.0
         const val HALF_HOUR_BELL_HZ = 784.0
@@ -313,9 +335,86 @@ class ChimePlayer {
             Bells.Voice.BEEP ->
                 playBeepSequence(peal.count, peal.frequency, peal.ringSeconds, peal.interval)
             Bells.Voice.QUARTER_CHIME -> playQuarters(peal.count)
+            Bells.Voice.HORN -> thread(name = "horn-synth") {
+                playFloatBuffer(hornBuffer(peal.count, peal.frequency, peal.ringSeconds, peal.interval))
+            }
             Bells.Voice.BELL -> playBellSequence(
                 peal.count, peal.pairGrouping, peal.frequency, peal.ringSeconds, peal.interval
             )
+        }
+    }
+
+    /**
+     * A herdsman's horn, blown [count] times: the samples, without
+     * playing them.
+     *
+     * Asked for on the sundial, in place of bells. A bell is struck and
+     * left to ring, so everything about it is in its first instant and
+     * the rest is dying away; a horn is the other way about. The note has
+     * to be found — the lips come up to it from a little underneath — and
+     * then it is there for as long as the breath is, steady but not
+     * still, and it is let go rather than stopped, sagging as it goes.
+     * And it is brighter the harder it is blown: the upper partials come
+     * in after the note has begun and leave before it has ended, which is
+     * most of what makes a blown sound not an organ's.
+     *
+     * Each blast is as long as [blastSeconds] and they start [interval]
+     * apart; the last is held longer — see [Bells.HORN_LAST].
+     */
+    internal fun hornBuffer(
+        count: Int,
+        frequency: Double,
+        blastSeconds: Double,
+        interval: Double
+    ): FloatArray {
+        if (count <= 0) return FloatArray(0)
+        val last = blastSeconds * Bells.HORN_LAST
+        val total = (count - 1) * interval + last + Bells.HORN_TAIL
+        val buffer = FloatArray((total * SAMPLE_RATE).toInt())
+        for (i in 0 until count) {
+            addHornBlast(buffer, i * interval, frequency, if (i == count - 1) last else blastSeconds, i)
+        }
+        return buffer
+    }
+
+    private fun addHornBlast(
+        buffer: FloatArray, offsetSeconds: Double, hz: Double, duration: Double, which: Int
+    ) {
+        val start = (offsetSeconds * SAMPLE_RATE).toInt()
+        val length = (duration * SAMPLE_RATE).toInt()
+        // No two breaths are the same, and the same peal is the same
+        // every time it is made: a wander worked out from which blast
+        // this is, not thrown.
+        val wander = which * 2.399963
+        val breath = java.util.Random(7919L + which)
+        var phase = 0.0
+        var hiss = 0.0
+        for (n in 0 until length) {
+            val index = start + n
+            if (index >= buffer.size) break
+            val t = n.toDouble() / SAMPLE_RATE
+            val left = duration - t
+            val coming = (t / HORN_ATTACK_SECONDS).coerceIn(0.0, 1.0)
+            val going = (left / HORN_RELEASE_SECONDS).coerceIn(0.0, 1.0)
+            val blown = (0.5 - 0.5 * cos(PI * coming)) * (0.5 - 0.5 * cos(PI * going))
+            // Up to the note from six parts in a hundred under it, and
+            // down off it by three at the end; in between, the slow
+            // unsteadiness of somebody holding one.
+            val found = -0.06 * (1.0 - coming) * (1.0 - coming)
+            val lost = -0.03 * (1.0 - going) * (1.0 - going)
+            val held = 0.0030 * sin(2.0 * PI * 5.3 * t + wander) + 0.0020 * sin(2.0 * PI * 0.9 * t + wander * 2.0)
+            phase += 2.0 * PI * hz * (1.0 + found + lost + held) / SAMPLE_RATE
+            var sample = 0.0
+            for (k in HORN_PARTIALS.indices) {
+                // The harder it is blown the more of the upper partials
+                // there is: each comes up later than the one below it.
+                sample += HORN_PARTIALS[k] * Math.pow(blown, 1.0 + 0.45 * k) * sin((k + 1) * phase)
+            }
+            // And the breath itself, under the note: a soft hiss, with
+            // the top taken off it.
+            hiss += 0.12 * ((breath.nextDouble() * 2.0 - 1.0) - hiss)
+            sample += 0.35 * blown * hiss
+            buffer[index] += (sample * HORN_HEIGHT).toFloat()
         }
     }
 
@@ -834,6 +933,7 @@ class ChimePlayer {
         Bells.Voice.BEEP ->
             beepBuffer(peal.count, peal.frequency, peal.ringSeconds, peal.interval)
         Bells.Voice.QUARTER_CHIME -> quarterBuffer(peal.count)
+        Bells.Voice.HORN -> hornBuffer(peal.count, peal.frequency, peal.ringSeconds, peal.interval)
         Bells.Voice.BELL -> bellBuffer(
             peal.count, peal.pairGrouping, peal.frequency, peal.ringSeconds, peal.interval
         )

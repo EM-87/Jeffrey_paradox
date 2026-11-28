@@ -91,7 +91,7 @@ class SoundLevelsTest {
     fun `nothing is loud enough to clip`() {
         for (style in arrayOf(
             Prefs.BELL_STYLE_COUNT, Prefs.BELL_STYLE_SHIPS,
-            Prefs.BELL_STYLE_SINGLE, Prefs.BELL_STYLE_BEEP
+            Prefs.BELL_STYLE_SINGLE, Prefs.BELL_STYLE_BEEP, Prefs.BELL_STYLE_HORN
         )) {
             // Noon, which is the most strikes any of them ever plays and so
             // the most chance of two ringing at once and summing.

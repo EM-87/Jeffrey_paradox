@@ -4269,7 +4269,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         alarmsRecycler?.let { if (!it.isComputingLayout) refreshAlarmsUi() }
 
         bellsEnabled = prefs.getBoolean(Prefs.BELLS, false)
-        bellStyle = prefs.getString(Prefs.BELL_STYLE, Prefs.BELL_STYLE_COUNT) ?: Prefs.BELL_STYLE_COUNT
+        // The face on the screen's, which on a visit to a lent face is
+        // the lent one's: a sundial blows its horn whoever's it is.
+        bellStyle = Prefs.bellStyle(prefs, face)
         bellMarks = Bells.marksFrom(
             prefs.getString(Prefs.BELL_MARKS, null),
             prefs.getBoolean(Prefs.HALF_HOUR, false)

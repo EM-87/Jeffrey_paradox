@@ -836,7 +836,7 @@ class SettingsActivity : AppCompatActivity() {
          */
         private fun playTestBells() {
             val prefs = preferenceManager.sharedPreferences ?: return
-            chimePlayer.play(Bells.sample(prefs.getString(Prefs.BELL_STYLE, Prefs.BELL_STYLE_COUNT)))
+            chimePlayer.play(Bells.sample(Prefs.bellStyle(prefs)))
         }
     }
 
@@ -900,7 +900,7 @@ class SettingsActivity : AppCompatActivity() {
             dimmedWhen(Prefs.NIGHT_DIM, Prefs.NIGHT_WINDOW)
             dimmedWhen(
                 Prefs.BELLS,
-                Prefs.BELL_MARKS, Prefs.BELL_STYLE, Prefs.BELLS_BACKGROUND,
+                Prefs.BELL_MARKS, Prefs.BELL_STYLE, Prefs.BELL_STYLE_SUNDIAL, Prefs.BELLS_BACKGROUND,
                 Prefs.BELLS_AS_ALARM, Prefs.BELL_PRIORITY, Prefs.TEST_BELLS
             )
             // What the row does, how late the phone has been about it, and

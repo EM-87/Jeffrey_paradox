@@ -430,6 +430,17 @@
             android:title="@string/pref_bell_style_title"
             app:useSimpleSummaryProvider="true" />
 
+        <!-- The sundial's own answer to the same question, which starts
+             as a horn: a shadow on a plate of stone that strikes like a
+             grandfather clock has borrowed a sound from a later age. -->
+        <ListPreference
+            android:defaultValue="horn"
+            android:entries="@array/bell_style_entries"
+            android:entryValues="@array/bell_style_values"
+            android:key="pref_bell_style_sundial"
+            android:title="@string/pref_bell_style_title"
+            app:useSimpleSummaryProvider="true" />
+
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="pref_bells_background"

@@ -817,6 +817,38 @@ object Prefs {
     /** The hourly signal off a cheap digital watch, counting the hour. */
     const val BELL_STYLE_BEEP = "beep"
 
+    /** A herdsman's horn, blown once for every hour — see [Bells.Voice.HORN]. */
+    const val BELL_STYLE_HORN = "horn"
+
+    /**
+     * What the sundial marks the hours with, kept apart from what the
+     * other faces do.
+     *
+     * Asked for from a phone: a plate of stone with a shadow on it ought
+     * not to strike like a grandfather clock, which is a sound from some
+     * centuries after anybody stopped telling the time that way — a horn
+     * is nearer what an hour sounded like then. So the sundial has its
+     * own answer and it starts as the horn. Its own and not a rule,
+     * because somebody may want bells from their sundial all the same,
+     * and the same person's dial should go on striking as it did.
+     */
+    const val BELL_STYLE_SUNDIAL = "pref_bell_style_sundial"
+
+    /** Which of the two a face strikes by. */
+    fun bellStyleKey(face: Face): String =
+        if (face == Face.SUNDIAL) BELL_STYLE_SUNDIAL else BELL_STYLE
+
+    /** And how each starts, on a phone that has never been asked. */
+    fun bellStyleDefault(face: Face): String =
+        if (face == Face.SUNDIAL) BELL_STYLE_HORN else BELL_STYLE_COUNT
+
+    /**
+     * What the hours are struck on, for [face] — the one the phone is
+     * showing, unless another is named.
+     */
+    fun bellStyle(prefs: android.content.SharedPreferences, face: Face = Face.of(prefs)): String =
+        prefs.getString(bellStyleKey(face), null) ?: bellStyleDefault(face)
+
     const val ALARM_SOUND_BELLS = "bells"
     const val ALARM_SOUND_DIGITAL = "digital"
     const val ALARM_SOUND_BABY = "baby"

@@ -402,7 +402,9 @@ object FaceOptions {
         Prefs.SUNDIAL_CALENDAR,
         Prefs.SUNDIAL_GLASS,
         // And the numerals of the month page under the plate.
-        Prefs.CALENDAR_NUMERALS_SUNDIAL
+        Prefs.CALENDAR_NUMERALS_SUNDIAL,
+        // And what its hours are sounded on, which starts as a horn.
+        Prefs.BELL_STYLE_SUNDIAL
     )
 
     /**
@@ -448,6 +450,9 @@ object FaceOptions {
         key in analogOnly -> face == Face.ANALOG
         key in digitalOnly -> face == Face.DIGITAL
         key in sundialOnly -> face == Face.SUNDIAL
+        // The other faces' answer to the same question — see
+        // [Prefs.BELL_STYLE_SUNDIAL].
+        key == Prefs.BELL_STYLE -> face != Face.SUNDIAL
         key in hemisphereOnly -> face == Face.HEMISPHERE
         key in needsAnAlarm -> Card.ALARM in face.cards
         key in needsTheSky -> face.showsOrrery

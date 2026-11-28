@@ -30,7 +30,8 @@ class BellsTest {
         Prefs.BELL_STYLE_COUNT,
         Prefs.BELL_STYLE_SHIPS,
         Prefs.BELL_STYLE_SINGLE,
-        Prefs.BELL_STYLE_BEEP
+        Prefs.BELL_STYLE_BEEP,
+        Prefs.BELL_STYLE_HORN
     )
 
     /** A clock that says nothing at twelve has stopped, as far as anyone

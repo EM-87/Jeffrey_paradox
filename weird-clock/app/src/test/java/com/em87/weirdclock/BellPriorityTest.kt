@@ -146,6 +146,8 @@ class BellPriorityTest {
             Bells.sample(Prefs.BELL_STYLE_SHIPS),
             Bells.sample(Prefs.BELL_STYLE_SINGLE),
             Bells.sample(Prefs.BELL_STYLE_BEEP),
+            Bells.sample(Prefs.BELL_STYLE_HORN),
+            Bells.peal(Prefs.BELL_STYLE_HORN, 12, 0, Bells.MARKS_HOUR)!!,
             // Twelve strikes of a grandfather clock, which is the longest
             // thing this app ever plays and the one an alarm would have to
             // wait behind at midnight.
@@ -158,6 +160,9 @@ class BellPriorityTest {
                     peal.count, peal.frequency, peal.ringSeconds, peal.interval
                 ).size
                 Bells.Voice.QUARTER_CHIME -> player.quarterBuffer(peal.count).size
+                Bells.Voice.HORN -> player.hornBuffer(
+                    peal.count, peal.frequency, peal.ringSeconds, peal.interval
+                ).size
                 Bells.Voice.BELL -> player.bellBuffer(
                     peal.count, peal.pairGrouping, peal.frequency,
                     peal.ringSeconds, peal.interval

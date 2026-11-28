@@ -62,6 +62,7 @@
         <item>Campana de barco (guardias náuticas)</item>
         <item>Campanada única (gong)</item>
         <item>Pitidos digitales (cuenta la hora)</item>
+        <item>Cuerno de pastor (cuenta la hora)</item>
     </string-array>
 
     <string-array name="alarm_style_entries">

@@ -267,7 +267,7 @@ class NightBarTest {
                 "pref_night_window",
                 // The bells' own settings, faded while the bells are off
                 // and configurable all the same.
-                "pref_bell_marks", "pref_bell_style", "pref_bells_background",
+                "pref_bell_marks", "pref_bell_style", "pref_bell_style_sundial", "pref_bells_background",
                 "pref_bells_as_alarm", "pref_bell_priority", "pref_test_bells",
                 // The sky's rows, under a heading named for whichever of
                 // them the face has: the moon on the dial's token, or
