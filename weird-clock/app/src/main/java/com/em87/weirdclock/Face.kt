@@ -101,7 +101,12 @@ enum class Face(val key: String) {
     /** Which cards this face has. A card it cannot support is not there. */
     val cards: Set<Card>
         get() = when (this) {
-            ANALOG -> Card.entries.toSet()
+            // Everything but the sand. The dial had it from the day there
+            // was only a dial, and went on having it when the sundial
+            // came, whose it is: a glass of sand is what stood beside a
+            // shadow on a plate, and a watch with a chronograph in it has
+            // a countdown already.
+            ANALOG -> Card.entries.toSet() - Card.HOURGLASS
             // The hourglass is sand in a glass. There is no digital one.
             // And the weather's card is the dial's: its door is the token
             // under the hands, which only a dial has.

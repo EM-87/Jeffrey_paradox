@@ -35,6 +35,18 @@ class NavigationTest {
             body(controller.get())
         }
 
+    /** The same on the sundial, which is the one face with sand beside it. */
+    private fun <T> onTheSundial(body: (android.app.Activity) -> T): T {
+        androidx.preference.PreferenceManager
+            .getDefaultSharedPreferences(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+            .edit()
+            .putBoolean(Prefs.OVERLAY_ASKED, true)
+            .putBoolean(Prefs.FACE_ASKED, true)
+            .putString(Prefs.FACE, Face.SUNDIAL.key)
+            .commit()
+        return onApp(body)
+    }
+
     private fun android.app.Activity.card(id: Int): View = findViewById(id)
 
     private fun android.app.Activity.press(id: Int) {
@@ -232,10 +244,12 @@ class NavigationTest {
      *
      * Which is the other half of the first test: a slide is right here and
      * wrong between two dials, and the difference is visible in one number.
+     *
+     * On the sundial, which is where the sand is.
      */
     @Test
     fun `the hourglass arrives from above, sliding`() {
-        onApp { app ->
+        onTheSundial { app ->
             app.press(R.id.mode_button)
             assertEquals(Cards.PAGE_HOME, app.pager().currentItem)
             assertEquals(View.VISIBLE, app.card(R.id.hourglass_container).visibility)
@@ -249,6 +263,65 @@ class NavigationTest {
                 1, java.util.concurrent.TimeUnit.SECONDS
             )
             assertEquals(View.GONE, app.card(R.id.clock_container).visibility)
+        }
+    }
+
+    /**
+     * A move that changes the page and the row at once is a cut: the card
+     * asked for is simply there, and nothing else on its page is seen on
+     * its way out.
+     *
+     * Reported from a phone as the hourglass glitching and flickering
+     * when coming back from the weather. The pager had already taken the
+     * weather away, and the clock's page was rearranging itself in full
+     * view: the card of the row being left — the sand, above the clock —
+     * sliding off the top while the clock slid in under it. The same
+     * going the other way, with the month page under the weather.
+     */
+    @Test
+    fun `to the weather and back is a cut, with no other card on its way out`() {
+        androidx.preference.PreferenceManager
+            .getDefaultSharedPreferences(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+            .edit().putBoolean(Prefs.OVERLAY_ASKED, true).putBoolean(Prefs.FACE_ASKED, true)
+            .putBoolean(Prefs.WEATHER, true).commit()
+        onApp { app ->
+            val main = app as MainActivity
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+            main.goToForTest(Card.WEATHER)
+            // In the same frame, before anything has had time to move.
+            assertEquals(Cards.PAGE_LEFT, app.pager().currentItem)
+            assertEquals(View.VISIBLE, app.card(R.id.weather_container).visibility)
+            assertEquals("the weather slid in over the month", 0f, app.card(R.id.weather_container).translationY, 0f)
+            assertEquals("the month page was still under the weather", View.GONE, app.card(R.id.calendar_container).visibility)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+            main.goToForTest(Card.CLOCK)
+            assertEquals(Cards.PAGE_HOME, app.pager().currentItem)
+            assertEquals(View.VISIBLE, app.card(R.id.clock_container).visibility)
+            assertEquals("the clock slid in from below", 0f, app.card(R.id.clock_container).translationY, 0f)
+            for (id in listOf(R.id.hourglass_container, R.id.stopwatch_container)) {
+                assertEquals("another card of the clock's page was on its way out", View.GONE, app.card(id).visibility)
+            }
+        }
+    }
+
+    /**
+     * And the same from a clock with no hands to a countdown on the next
+     * page: the alarms, which live above the countdown, are not seen
+     * leaving.
+     */
+    @Test
+    fun `from the digits to the countdown is a cut too`() {
+        androidx.preference.PreferenceManager
+            .getDefaultSharedPreferences(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+            .edit().putBoolean(Prefs.OVERLAY_ASKED, true).putBoolean(Prefs.FACE_ASKED, true)
+            .putString(Prefs.FACE, Face.DIGITAL.key).commit()
+        onApp { app ->
+            val main = app as MainActivity
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+            main.goToForTest(Card.REVERSE)
+            assertTrue(main.cardShowingForTest(Card.REVERSE))
+            assertEquals("the countdown slid in", 0f, app.card(R.id.countdown_container).translationY, 0f)
+            assertEquals("the alarms were seen leaving", View.GONE, app.card(R.id.alarms_container).visibility)
         }
     }
 }

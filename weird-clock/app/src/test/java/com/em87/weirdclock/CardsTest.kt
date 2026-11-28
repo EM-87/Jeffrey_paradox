@@ -58,13 +58,18 @@ class CardsTest {
         }
     }
 
-    /** Four of them by swiping, each in its own direction. */
+    /**
+     * Four of them by swiping, each in its own direction — three from the
+     * dial, which had the sand above it until the sand went to the one
+     * face it belongs beside, and the fourth from the sundial.
+     */
     @Test
     fun `and four of them are a swipe away`() {
-        assertEquals(Card.HOURGLASS, Cards.neighbour(Card.CLOCK, Direction.UP, Face.ANALOG))
         assertEquals(Card.STOPWATCH, Cards.neighbour(Card.CLOCK, Direction.DOWN, Face.ANALOG))
         assertEquals(Card.CALENDAR, Cards.neighbour(Card.CLOCK, Direction.LEFT, Face.ANALOG))
         assertEquals(Card.ALARM, Cards.neighbour(Card.CLOCK, Direction.RIGHT, Face.ANALOG))
+        assertNull("the sand is still above the dial", Cards.neighbour(Card.CLOCK, Direction.UP, Face.ANALOG))
+        assertEquals(Card.HOURGLASS, Cards.neighbour(Card.CLOCK, Direction.UP, Face.SUNDIAL))
     }
 
     @Test
@@ -75,12 +80,14 @@ class CardsTest {
             Direction.LEFT to Direction.RIGHT,
             Direction.RIGHT to Direction.LEFT
         )
-        for (card in Card.entries) {
+        // On every face, from every card that face has: a card it has
+        // not got is not a place to set out from.
+        for (face in Face.entries) for (card in face.cards) {
             for ((there, back) in opposite) {
-                val next = Cards.neighbour(card, there, Face.ANALOG) ?: continue
+                val next = Cards.neighbour(card, there, face) ?: continue
                 assertEquals(
-                    "$card -> $there -> $back must come home",
-                    card, Cards.neighbour(next, back, Face.ANALOG)
+                    "$card -> $there -> $back must come home on the ${face.key} face",
+                    card, Cards.neighbour(next, back, face)
                 )
             }
         }
@@ -163,7 +170,9 @@ class CardsTest {
     fun `there is nothing above a digital clock`() {
         assertNull(Cards.neighbour(Card.CLOCK, Direction.UP, Face.DIGITAL))
         assertNull(Cards.on(Cards.PAGE_HOME, Row.TOP, Face.DIGITAL))
-        assertEquals(Card.HOURGLASS, Cards.on(Cards.PAGE_HOME, Row.TOP, Face.ANALOG))
+        // Nor above the dial, since the sand left it; it is above the sundial.
+        assertNull(Cards.on(Cards.PAGE_HOME, Row.TOP, Face.ANALOG))
+        assertEquals(Card.HOURGLASS, Cards.on(Cards.PAGE_HOME, Row.TOP, Face.SUNDIAL))
     }
 
     /** And everything else is still where it was. */

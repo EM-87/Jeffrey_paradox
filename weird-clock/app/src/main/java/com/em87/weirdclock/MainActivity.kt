@@ -4565,7 +4565,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // And only the page we stayed on can dissolve anything: on a
         // diagonal the pager takes the old page away in the same frame, so
         // there is nothing left there to fade.
-        applyRow(wasRow, leaving.takeIf { wasPage == card.page })
+        applyRow(wasRow, leaving.takeIf { wasPage == card.page }, across = wasPage != card.page)
         // Somebody has come to look at the weather: what is written down
         // is read again, so an hour that has gone since is off the card,
         // and asked about again if it is old.
@@ -4714,7 +4714,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             countdownClockView?.isDisarranged() == true ||
             worldBubbles.anyMoving()
 
-    private fun applyRow(from: Row = row, leaving: Card? = null) {
+    private fun applyRow(from: Row = row, leaving: Card? = null, across: Boolean = false) {
         val setting = dialJob != null
         clockView?.let {
             if (setting) {
@@ -4834,7 +4834,19 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // of "is this a diagonal", which was true of clock-to-stopwatch
         // only for as long as they were on different pages — put them on
         // the same page and the slide came back.
-        val slide = if (handsCarryIt) 0f else Cards.slideFrom(from, row).toFloat()
+        //
+        // Nor when the page has changed as well as the row. The pager has
+        // taken the card that was being looked at away in the same frame,
+        // and what a slide then shows is the page arrived at, rearranging
+        // itself: whatever card of the old row lives there, on its way
+        // out. Coming back from the weather that was the hourglass, which
+        // nobody had been looking at, sliding off the top of the clock's
+        // page — reported from a phone as the sand glitching and
+        // flickering before the clock came back. Going to the weather it
+        // was the month page under it. [slideCard] has always said a
+        // diagonal gets no movement; only the diagonals between two dials
+        // ever got none.
+        val slide = if (handsCarryIt || across) 0f else Cards.slideFrom(from, row).toFloat()
         // The card being left, when the hands are carrying the move and it
         // is not the pager that takes it away.
         val dissolving = leaving?.takeIf { handsCarryIt && it.row != row }

@@ -275,7 +275,7 @@ class SensorsInTheBackgroundTest {
      */
     @Test
     fun `the sand listens only while it can be seen`() {
-        settled(Face.ANALOG)
+        settled(Face.SUNDIAL)
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             open(c)
             val app = c.get()
@@ -345,7 +345,7 @@ class SensorsInTheBackgroundTest {
      */
     @Test
     fun `the sand does not pour by a posture from before it went away`() {
-        settled(Face.ANALOG)
+        settled(Face.SUNDIAL)
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             open(c)
             val app = c.get()
@@ -386,7 +386,7 @@ class SensorsInTheBackgroundTest {
      */
     @Test
     fun `a quiet sensor does not hold the sand for ever`() {
-        settled(Face.ANALOG)
+        settled(Face.SUNDIAL)
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             open(c)
             val app = c.get()

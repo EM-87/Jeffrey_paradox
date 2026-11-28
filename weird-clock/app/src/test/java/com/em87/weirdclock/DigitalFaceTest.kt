@@ -77,10 +77,15 @@ class DigitalFaceTest {
         }
     }
 
-    /** And on a dial both are exactly where they have always been. */
+    /**
+     * And beside the sundial both are exactly where they have always
+     * been. The dial had them too, from the day there was only a dial;
+     * its owner asked for the sand to stand beside the sundial and
+     * nowhere else, and the dial has neither now.
+     */
     @Test
-    fun `the dial still has its hourglass`() {
-        settled(Face.ANALOG)
+    fun `the sundial still has its hourglass, and the dial has not`() {
+        settled(Face.SUNDIAL)
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             val app = c.get()
@@ -88,6 +93,19 @@ class DigitalFaceTest {
             assertTrue("the hourglass went missing", app.cardShowingForTest(Card.HOURGLASS))
             assertEquals(
                 android.view.View.VISIBLE, app.modeButtonForTest()?.visibility
+            )
+        }
+        settled(Face.ANALOG)
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            val app = c.get()
+            assertTrue("the dial has the sand", Card.HOURGLASS !in Face.ANALOG.cards)
+            app.goToForTest(Card.HOURGLASS)
+            assertFalse("the sand is on the dial's screen", app.cardShowingForTest(Card.HOURGLASS))
+            assertTrue("the dial was left somewhere else", app.cardShowingForTest(Card.CLOCK))
+            assertEquals(
+                "the button up to the hourglass is still under the dial",
+                android.view.View.GONE, app.modeButtonForTest()?.visibility
             )
         }
     }
