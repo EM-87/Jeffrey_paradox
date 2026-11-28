@@ -4233,6 +4233,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             it.numeralStyle = DialSettings.numerals(
                 prefs, Prefs.calendarNumeralsKey(face), Prefs.calendarNumeralsDefault(face)
             )
+            // The month behind the digits is a table of numbers: no
+            // moons under the days and no marks for the sky.
+            it.showsSky = face != Face.DIGITAL
             it.pastStyle = when (prefs.getString(Prefs.PAST_DAYS, Prefs.PAST_NONE)) {
                 Prefs.PAST_DIM -> CalendarPageView.PastStyle.DIM
                 Prefs.PAST_CROSS -> CalendarPageView.PastStyle.CROSS

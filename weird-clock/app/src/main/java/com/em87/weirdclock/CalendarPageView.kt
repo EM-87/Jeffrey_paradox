@@ -83,6 +83,25 @@ class CalendarPageView @JvmOverloads constructor(
     var skyDays: Map<Int, SkyEvents.Kind> = emptyMap()
         set(value) { field = value; invalidate() }
 
+    /**
+     * Whether the page shows the sky: the little moon under every day,
+     * and a mark on the days the sky is doing something.
+     *
+     * Not on the digits' page. Asked for from a phone: the month behind a
+     * row of digits is a table of numbers, and thirty-one moons and a
+     * scatter of eclipses on it are another instrument's furniture — the
+     * dial has a sky on its face and the plate is one, and the digits
+     * have neither. What the moons leave behind is room, and the days
+     * take it: each number stands in the middle of its square and is a
+     * third as large again. See [DAY_SIZE_PLAIN].
+     */
+    var showsSky = true
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     /** How days already gone are shown, if at all. */
     enum class PastStyle { NONE, DIM, CROSS, RING }
 
@@ -148,7 +167,10 @@ class CalendarPageView @JvmOverloads constructor(
     }
 
     /** First day of the month currently on screen. */
+    // The month the page opens on is the one the app's own clock is in,
+    // which is the clock "today" is read off everywhere else on it.
     private val shown: Calendar = Calendar.getInstance().apply {
+        timeInMillis = TimeKeeper.nowMs()
         set(Calendar.DAY_OF_MONTH, 1)
     }
     private val scratch: Calendar = Calendar.getInstance()
@@ -569,7 +591,7 @@ class CalendarPageView @JvmOverloads constructor(
         val gridTop = h * 0.19f
         val gridBottom = h * 0.88f
         val cellH = (gridBottom - gridTop) / 6f
-        dayPaint.textSize = minOf(cellH * 0.34f, cellW * 0.34f)
+        dayPaint.textSize = minOf(cellH, cellW) * (if (showsSky) DAY_SIZE else DAY_SIZE_PLAIN)
         todayRingPaint.strokeWidth = h * 0.004f
 
         val daysInMonth = shown.getActualMaximum(Calendar.DAY_OF_MONTH)
@@ -584,7 +606,9 @@ class CalendarPageView @JvmOverloads constructor(
             val col = slot % 7
             val row = slot / 7
             val cx = gridLeft + cellW * (col + 0.5f)
-            val cy = gridTop + cellH * (row + 0.42f)
+            // A little above the middle of its square, to leave the moon
+            // room under it; in the middle where there is no moon.
+            val cy = gridTop + cellH * (row + if (showsSky) DAY_HEIGHT else DAY_HEIGHT_PLAIN)
 
             scratch.timeInMillis = shown.timeInMillis
             scratch.set(Calendar.DAY_OF_MONTH, day)
@@ -654,7 +678,9 @@ class CalendarPageView @JvmOverloads constructor(
             // corner, because a cycle is a *run* of days and a bar reads as
             // one — a row of dots would read as five separate things.
             cyclePhases[day]?.takeIf { it != Cycle.Phase.NONE }?.let { phase ->
-                drawCycleBar(canvas, cx, cy + cellH * 0.20f, cellW, cellH, phase)
+                // Under the number, however large the number is.
+                val under = if (showsSky) 0.20f else 0.20f * DAY_SIZE_PLAIN / DAY_SIZE
+                drawCycleBar(canvas, cx, cy + cellH * under, cellW, cellH, phase)
             }
 
             // The birthday star, in the corner the reminder dots do not use,
@@ -667,14 +693,16 @@ class CalendarPageView @JvmOverloads constructor(
             // The moon's own nights are left to the little moon below —
             // drawing a mark for a full moon beside a picture of a full
             // moon is saying it twice.
-            skyDays[day]?.let { kind ->
-                drawSkyMark(
-                    canvas, cx - cellW * 0.30f, cy + cellH * 0.34f,
-                    minOf(cellW, cellH) * 0.12f, kind
-                )
-            }
+            if (showsSky) {
+                skyDays[day]?.let { kind ->
+                    drawSkyMark(
+                        canvas, cx - cellW * 0.30f, cy + cellH * 0.34f,
+                        minOf(cellW, cellH) * 0.12f, kind
+                    )
+                }
 
-            drawMiniMoon(canvas, cx, cy + cellH * 0.34f, minOf(cellW, cellH) * 0.10f, scratch.timeInMillis)
+                drawMiniMoon(canvas, cx, cy + cellH * 0.34f, minOf(cellW, cellH) * 0.10f, scratch.timeInMillis)
+            }
         }
         canvas.restore()
         canvas.restore()
@@ -948,5 +976,23 @@ class CalendarPageView @JvmOverloads constructor(
             val oval = RectF(cx - ellipseHalf, cy - mr, cx + ellipseHalf, cy + mr)
             canvas.drawOval(oval, if (cosPhase > 0) moonDarkPaint else moonLitPaint)
         }
+    }
+
+    companion object {
+        /**
+         * How tall a day's number is, against the smaller side of its
+         * square, and how far down the square it stands: a third of it,
+         * a little above the middle, with a moon underneath.
+         */
+        internal const val DAY_SIZE = 0.34f
+        internal const val DAY_HEIGHT = 0.42f
+
+        /**
+         * And on a page with no sky on it: nearly half the square, in the
+         * middle of it. As large as two digits side by side can be and
+         * still stand inside the ring round today.
+         */
+        internal const val DAY_SIZE_PLAIN = 0.46f
+        internal const val DAY_HEIGHT_PLAIN = 0.50f
     }
 }
