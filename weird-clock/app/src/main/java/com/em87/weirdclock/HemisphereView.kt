@@ -302,9 +302,22 @@ class HemisphereView @JvmOverloads constructor(
     /** Told of a tap that was on nothing: beside the world, and not on it. */
     var onMarginTapped: (() -> Unit)? = null
 
-    /** How large the world is drawn, as a share of the shorter side of this view. */
+    /**
+     * How large the world is drawn, as a share of the shorter side of
+     * this view. What draws it asks here, so that whoever stands a
+     * thing of the same size beside it is told what is on the glass.
+     */
     fun worldShare(): Float = worldShareAt(zoom)
 
+    /**
+     * And how large it would be, opened out to [zoom].
+     *
+     * The world only takes the last twentieth when there is genuinely
+     * nothing standing in it. The moon lives out there, and a moon half
+     * off the top of the screen is a worse trade than a slightly
+     * smaller earth. The sun did too, and is gone by the time the world
+     * gets there.
+     */
     private fun worldShareAt(zoom: Float): Float = Hemisphere.worldRadius(
         zoom, hourRing && Hemisphere.hasRimScale(view), moonOutside = moonOnRim()
     )
@@ -437,9 +450,7 @@ class HemisphereView @JvmOverloads constructor(
     }
 
     /** The world's radius as it is drawn now, in pixels. */
-    private fun worldR(): Float = min(width, height) * Hemisphere.worldRadius(
-        zoom, hourRing && Hemisphere.hasRimScale(view), moonOutside = moonOnRim()
-    )
+    private fun worldR(): Float = min(width, height) * worldShare()
 
     /** Which way round the middle a point is, in the rim's own sense: anticlockwise from the right. */
     private fun rimAngleAt(x: Float, y: Float): Double =
@@ -1129,16 +1140,7 @@ class HemisphereView @JvmOverloads constructor(
         val fade = if (rimScale) Hemisphere.ringFade(zoom) else 0f
         val ring = hourRing && rimScale && fade > 0.01f
         val ringR = min(w, h) * Hemisphere.WORLD_RINGED
-        val r = min(w, h) *
-            Hemisphere.worldRadius(
-                zoom, hourRing && rimScale,
-                // The world only takes the last twentieth when there is
-                // genuinely nothing standing in it. The moon lives out
-                // there, and a moon half off the top of the screen is a
-                // worse trade than a slightly smaller earth. The sun did
-                // too, and is gone by the time the world gets there.
-                moonOutside = moonOnRim()
-            )
+        val r = min(w, h) * worldShare()
         val cx = w / 2f
         val cy = h / 2f
         // Where the two marks stand: one distance for both, so the gap

@@ -102,6 +102,85 @@ class DeskModeTest {
         screen.layout(0, 0, screen.width, screen.height)
     }
 
+    /** Whether the system's own bars are showing, as the window has been told. */
+    private fun barsShown(app: MainActivity): Boolean =
+        app.window.decorView.rootWindowInsets.isVisible(android.view.WindowInsets.Type.statusBars())
+
+    /** How wide what is lit is on one [row] of the glass, between two columns of it. */
+    private fun chord(map: Bitmap, from: Int, until: Int, row: Int): Int {
+        var first = -1
+        var last = -1
+        for (x in from until until) {
+            val p = map.getPixel(x, row)
+            if ((p shr 16 and 0xFF) + (p shr 8 and 0xFF) + (p and 0xFF) > 60) {
+                if (first < 0) first = x
+                last = x
+            }
+        }
+        return if (first < 0) 0 else last - first + 1
+    }
+
+    /**
+     * The two measured on the glass, rather than each asked how large
+     * it is: on six rows above and below the middle, how wide what is
+     * lit is in the left half and in the right. A row of a round thing
+     * is a chord of it, and two round things with the same chords at
+     * the same heights are one size.
+     *
+     * Four rows of the six, since the sun's mark and the moon's stand
+     * outside the world wherever the hour has put them, and a row that
+     * crosses one is wider by it. And rows chosen to pass between the
+     * notches of the world's ring of hours, which are fifteen degrees
+     * apart and as bright as anything on it: a tenth of the height up
+     * from the middle is exactly where the first of them is.
+     */
+    private fun oneSizeOnTheGlass(map: Bitmap, what: String) {
+        var agreeing = 0
+        val seen = StringBuilder()
+        for (share in listOf(-0.233f, -0.146f, -0.05f, 0.05f, 0.146f, 0.233f)) {
+            val row = map.height / 2 + (map.height * share).toInt()
+            val ofWorld = chord(map, 0, map.width / 2, row)
+            val ofSky = chord(map, map.width / 2, map.width, row)
+            seen.append(" $ofWorld/$ofSky")
+            if (ofWorld > 0 && kotlin.math.abs(ofWorld - ofSky) <= 12) agreeing++
+        }
+        println("MEASURE $what, the world's chord and the sky's on six rows of the glass, in pixels:$seen")
+        assertTrue("$what, the world and the sky are not one size on the glass:$seen", agreeing >= 4)
+    }
+
+    /**
+     * The screen become [w] by [h], as far as anything laid out on it
+     * can tell: the phone stood up or laid down, which this app is not
+     * built again for, or the window given another width.
+     */
+    private fun turned(app: MainActivity, w: Int, h: Int) {
+        val screen = app.findViewById<View>(android.R.id.content)
+        fun lay() {
+            screen.measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+            )
+            screen.layout(0, 0, w, h)
+        }
+        lay()
+        app.applyBedsideForTest()
+        idle()
+        lay()
+    }
+
+    /** A reading of the phone's own gravity, and then a rap on the glass hard enough to take a dial apart. */
+    private fun rap() {
+        val shadow = shadowOf(context.getSystemService(android.hardware.SensorManager::class.java))
+        fun reading(y: Float, times: Int = 1) = repeat(times) {
+            val event = shadow.createSensorEvent()
+            android.hardware.SensorEvent::class.java.getField("values")
+                .apply { isAccessible = true }.set(event, floatArrayOf(0f, y, 0f))
+            shadow.sendSensorEventToListeners(event)
+        }
+        reading(9.81f, times = 30)
+        reading(9.81f + 40f)
+    }
+
     // ------------------------------------------------------------ fingers
 
     private fun one(view: View, action: Int, x: Float, y: Float, down: Long) {
@@ -122,6 +201,20 @@ class DeskModeTest {
         val e = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, 2, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0)
         view.dispatchTouchEvent(e)
         e.recycle()
+    }
+
+    /**
+     * One finger put down at [x], [y], kept there [heldMs], and taken
+     * up — or the touch taken away from it, if [taken] — at [toX].
+     */
+    private fun touch(view: View, x: Float, y: Float, heldMs: Long = 60, toX: Float = x, taken: Boolean = false) {
+        val down = android.os.SystemClock.uptimeMillis()
+        one(view, MotionEvent.ACTION_DOWN, x, y, down)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(heldMs))
+        if (toX != x) {
+            for (step in 1..6) one(view, MotionEvent.ACTION_MOVE, x + (toX - x) * step / 6f, y, down)
+        }
+        one(view, if (taken) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, toX, y, down)
     }
 
     /** Two fingers put down [from] apart and moved to [to] apart, across the middle of [view]. */
@@ -186,7 +279,9 @@ class DeskModeTest {
         // And the card's furniture is out of the way.
         assertEquals(View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
         assertEquals(View.GONE, app.findViewById<View>(R.id.home_button_row).visibility)
+        assertFalse("the system's bars are across the top of the two", barsShown(app))
         val map = shoot(app, "desk-as-it-comes")
+        oneSizeOnTheGlass(map, "as it comes")
         // On the glass: something of the world left of the middle and
         // something of the sky right of it, on the line through both.
         fun lit(x: Int): Boolean {
@@ -201,6 +296,7 @@ class DeskModeTest {
         assertEquals(HemisphereView.SPACE, map.getPixel(map.width / 2 + 20, 12))
         // And the sky's date is under it, where there is room for it.
         assertEquals("the date under the solar system at its least", 8, sky.sevenBarCharsForTest())
+        assertFalse("the date is there and a finger cannot find it", sky.dateRowForTest().isEmpty)
     }
 
     @Test
@@ -249,6 +345,7 @@ class DeskModeTest {
         assertTrue("the two meet in the middle at their most", 2f * most < world.width)
         assertTrue("the most is $most and the least $least", most > least * 1.15f)
         val large = shoot(app, "desk-at-its-most")
+        oneSizeOnTheGlass(large, "at their most")
         // Pinched out to the height of the screen there is no room
         // under the sky for its date, and it is not drawn across the
         // foot of it: nothing is lit in the row's colour there.
@@ -260,6 +357,9 @@ class DeskModeTest {
         }
         assertEquals("pixels of a date across the foot of the sky", 0, dated)
         assertEquals(0, sky.sevenBarCharsForTest())
+        // Nor is it still there to be touched, where it was drawn when
+        // there was room for it.
+        assertTrue("a date that is not drawn can still be touched at ${sky.dateRowForTest()}", sky.dateRowForTest().isEmpty)
         // A pinch on the sky has not pushed its orbits out, which is
         // what it does on the sky's own card.
         assertEquals(1f, sky.orreryZoomForTest(), 0f)
@@ -329,7 +429,11 @@ class DeskModeTest {
         assertEquals("how far out the world is, off the desk", Hemisphere.ZOOM_MIN, world.zoom, 0f)
         assertEquals(Hemisphere.ZOOM_MAX, world.zoomMost, 0f)
         assertEquals(View.VISIBLE, app.findViewById<View>(R.id.settings_button).visibility)
+        assertEquals(View.VISIBLE, app.findViewById<View>(R.id.home_button_row).visibility)
+        assertTrue("the system's bars did not come back with the card", barsShown(app))
         assertNull(sky.onPinched)
+        assertNull("the world still sizes a sky that is not there", world.onZoomed)
+        assertNull(world.onMarginTapped)
         // And back on it, the two are as they were left.
         app.goToForTest(Card.CLOCK)
         idle(2)
@@ -346,21 +450,144 @@ class DeskModeTest {
         val world = app.hemisphereForTest()!!
         val settings = app.findViewById<View>(R.id.settings_button)
         assertEquals(View.GONE, settings.visibility)
+        assertFalse(barsShown(app))
         // A corner of the world's half, which is not the world.
-        val down = android.os.SystemClock.uptimeMillis()
-        one(world, MotionEvent.ACTION_DOWN, 30f, 30f, down)
-        ShadowSystemClock.advanceBy(Duration.ofMillis(60))
-        one(world, MotionEvent.ACTION_UP, 30f, 30f, down)
+        touch(world, 30f, 30f)
         assertEquals("a tap beside the world", View.VISIBLE, settings.visibility)
+        assertEquals(View.VISIBLE, app.findViewById<View>(R.id.home_button_row).visibility)
+        assertTrue("the buttons came back and the system's bars did not", barsShown(app))
         assertTrue("the buttons came back and the desk went", app.deskForTest())
         idle(Bedside.CHROME_MS / 1000 + 1)
         assertEquals("the buttons, a few seconds on", View.GONE, settings.visibility)
+        assertFalse("the system's bars, a few seconds on", barsShown(app))
         // A tap on the world itself is the world's.
-        val again = android.os.SystemClock.uptimeMillis()
-        one(world, MotionEvent.ACTION_DOWN, world.width / 2f, world.height / 2f, again)
-        ShadowSystemClock.advanceBy(Duration.ofMillis(60))
-        one(world, MotionEvent.ACTION_UP, world.width / 2f, world.height / 2f, again)
+        touch(world, world.width / 2f, world.height / 2f)
         assertEquals("a tap on the world", View.GONE, settings.visibility)
+        // And beside it, only a tap is a tap. A finger that came down
+        // there and went somewhere is the beginning of a swipe to
+        // another card; one that stayed is nothing being asked; one the
+        // touch was taken from did not finish; and one on the moon's
+        // mark, which stands outside the world, has the moon.
+        touch(world, 30f, 30f, toX = 330f)
+        assertEquals("a swipe from beside the world", View.GONE, settings.visibility)
+        touch(world, 30f, 30f, heldMs = 900)
+        assertEquals("a finger left beside the world", View.GONE, settings.visibility)
+        touch(world, 30f, 30f, taken = true)
+        assertEquals("a touch beside the world that was taken away", View.GONE, settings.visibility)
+        val moon = world.moonMarkForTest()
+        touch(world, moon.x, moon.y)
+        assertEquals("a tap on the moon's mark", View.GONE, settings.visibility)
+        // After all of which a tap is still one.
+        touch(world, 30f, 30f)
+        assertEquals("a tap beside the world, after those", View.VISIBLE, settings.visibility)
+    }
+
+    /**
+     * This app is not built again when the phone is turned over, so the
+     * world that is laid down is the world that was standing: opened
+     * out as far as somebody had opened it, which is not the size of
+     * the two. Each is kept and neither is the other's.
+     */
+    @Test
+    fun `stood up again the world is as it was before it was laid down, and the two keep their own size`() {
+        // With nothing on its rim, so that the most the world goes here
+        // is short of the most it goes by itself.
+        prefs.edit().putBoolean(Prefs.HEMISPHERE_MOON, false).commit()
+        app { app ->
+            relaid(app)
+            val world = app.hemisphereForTest()!!
+            val sky = app.deskSkyForTest()!!
+            val screen = app.findViewById<View>(android.R.id.content)
+            val wide = screen.width
+            val tall = screen.height
+            assertTrue(app.deskForTest())
+            assertTrue("the most the world goes beside the sky is all the way", world.zoomMost < Hemisphere.ZOOM_MAX)
+            // Stood up: one world the width of the screen, opened out
+            // by hand as far as it goes.
+            turned(app, tall, wide)
+            assertFalse("a phone standing up is a desk", app.deskForTest())
+            assertEquals(tall, world.width)
+            repeat(4) { pinch(world, 300f, 900f) }
+            val standing = world.zoom
+            assertEquals("how far the world opens standing up", Hemisphere.ZOOM_MAX, standing, 0f)
+            assertFalse("a pinch on the world standing up was written down as the size of the two", prefs.contains(Prefs.DESK_ZOOM))
+            // Laid down: the two at their own size, which is the least
+            // until it has been set.
+            turned(app, wide, tall)
+            assertTrue(app.deskForTest())
+            assertEquals("the size of the two, never set", Hemisphere.ZOOM_MIN, world.zoom, 0f)
+            pinch(sky, 600f, 760f)
+            val lying = world.zoom
+            assertTrue(lying > Hemisphere.ZOOM_MIN && lying < standing)
+            // The window given another width while it lies there: the
+            // halves are halves of what it is now.
+            turned(app, 2000, tall)
+            assertTrue(app.deskForTest())
+            assertEquals("the world's half of a window 2000 wide", 1000, world.width)
+            assertEquals("the sky's half of a window 2000 wide", 1000, sky.width)
+            assertEquals(2000, sky.right)
+            assertEquals("the size of the two in a narrower window", lying, world.zoom, 0f)
+            assertEquals(worldRadius(world), sky.dialRadiusForTest(), 1f)
+            // And stood up again, the world is where it was left
+            // standing, and the size of the two is still written.
+            turned(app, tall, wide)
+            assertFalse(app.deskForTest())
+            println("MEASURE the world opened to %.2f standing up, the two to %.2f lying down, and stood up again the world at %.2f".format(standing, lying, world.zoom))
+            assertEquals("how far out the world is, stood up again", standing, world.zoom, 0f)
+            assertEquals("the size of the two, after standing up", lying, prefs.getFloat(Prefs.DESK_ZOOM, 0f), 0f)
+            turned(app, wide, tall)
+            assertEquals("the size of the two, laid down again", lying, world.zoom, 0f)
+        }
+    }
+
+    /**
+     * The sky beside the world is the one on the solar system's own
+     * card, told the same things — and one thing more. A knock takes
+     * that one apart, and its card has a toolbox to put it back; this
+     * one has no toolbox, and is not to be taken apart.
+     */
+    @Test
+    fun `the sky beside the world is told what the solar system's card is, and a knock leaves it whole`() {
+        prefs.edit().putBoolean(Prefs.ZODIAC, true).putBoolean(Prefs.COMETS, true).commit()
+        shadowOf(context.getSystemService(android.hardware.SensorManager::class.java))
+            .addSensor(org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_ACCELEROMETER))
+        app { app ->
+            relaid(app)
+            val sky = app.deskSkyForTest()!!
+            val card = app.orreryCardForTest()!!
+            assertTrue("the sky beside the world is a dial with hands", sky.skyOnly)
+            assertEquals("what the sky beside the world wears", card.theme, sky.theme)
+            assertTrue("the zodiac that was asked for", card.zodiacShown && sky.zodiacShown)
+            assertTrue("the comets that were asked for", card.cometsEnabled && sky.cometsEnabled)
+            rap()
+            idle()
+            assertFalse("a knock took the solar system beside the world apart, and nothing puts it back", sky.isDisarranged())
+            // And that was a knock: heard, the same one takes it apart.
+            sky.shakeDropEnabled = true
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(3))
+            rap()
+            assertTrue("what was tried was not a knock", sky.isDisarranged())
+        }
+    }
+
+    /**
+     * The most the world may be opened is a limit on where it stands as
+     * well as on where it goes: told a most that is short of where it
+     * is, it comes in to it.
+     */
+    @Test
+    fun `a most set short of where the world stands brings it in`() {
+        val world = HemisphereView(context)
+        world.zoom = Hemisphere.ZOOM_MAX
+        world.zoomMost = 1.4f
+        assertEquals("where the world stands, told its most is 1.4", 1.4f, world.zoom, 0f)
+        world.zoom = 1.9f
+        assertEquals("opened past its most", 1.4f, world.zoom, 0f)
+        // And a most past all the way is all the way.
+        world.zoomMost = 5f
+        assertEquals(Hemisphere.ZOOM_MAX, world.zoomMost, 0f)
+        world.zoom = 1.9f
+        assertEquals(1.9f, world.zoom, 0f)
     }
 
     @Test

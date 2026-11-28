@@ -2287,7 +2287,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // sky that is not looked at still runs its frames.
         deskSkyView = root.findViewById<ClockView>(R.id.desk_sky_view).let { sky ->
             if (face == Face.HEMISPHERE) {
-                sky.soundListener = this
+                // Not to be knocked apart: the sky on its own card has
+                // a toolbox to be put back with, and this one has not.
+                // Which leaves it nothing to make a sound about, either
+                // — it has no hands — so it is given nobody to tell.
                 sky.shakeDropEnabled = false
                 sky.skyOnly = true
                 sky.dateGivesWay = true
