@@ -795,7 +795,7 @@ class ClockView @JvmOverloads constructor(
             buttonsAnimStart = SystemClock.uptimeMillis()
         }
         // And the rest of what it was carrying dissolves here — see
-        // [drawGhost].
+        // [drawFading].
         ghostDial = other
         removeCallbacks(ticker)
         post(ticker)
@@ -3645,33 +3645,268 @@ class ClockView @JvmOverloads constructor(
     private val secondCal: Calendar = Calendar.getInstance()
 
     /**
-     * Opens a layer the face's furniture is drawn into, faded by how far
-     * the hand-over has got, and returns its save count.
+     * Draws one lot of this face's furniture — fading in, if the hands
+     * are arriving from another dial, with that dial's own copy of it
+     * fading out over the top.
      *
      * The hands travel; everything else on the face — the date, the marks,
      * the sky, the readout — used to appear at once, which made the arrival
      * read as two events instead of one. They fade in over the same journey
-     * now. Only on the way in: on the way out the card is cut away with the
-     * page, and there is nothing left to fade.
+     * now, each lot through a layer, so that its pieces arrive together and
+     * at the rate the hands are travelling.
      *
-     * Returns -1 when there is nothing to fade, so an ordinary frame costs
-     * no layer at all.
+     * And the outgoing dial's fades out here, on this one, which is the
+     * other half of the fade. A dial arriving from a hand-over faded its
+     * own date, marks, sky and readout in, and the ones it was replacing
+     * simply stopped existing — because on a diagonal the card that
+     * carried them is cut away with its page in the same frame, so
+     * anything it drew after that played to nobody. The eye is on the dial
+     * that stays, so the fade-out happens there: the two dials are the
+     * same size in the same place, and for seven hundred milliseconds this
+     * one wears both sets and dissolves one into the other.
+     *
+     * Not the hands, which travel rather than dissolve, and not the crown,
+     * which is inherited outright by [handOverFrom] — drawing it here as
+     * well would fade it twice over.
+     *
+     * An ordinary frame costs no layer at all, and a frame of a hand-over
+     * costs none for a lot that neither dial is carrying — see [fadeLayer].
      */
-    private fun beginFurniture(canvas: Canvas): Int {
+    private fun drawFading(canvas: Canvas, group: Furniture, cx: Float, cy: Float, r: Float) {
         val t = transitionProgress()
-        if (t >= 1f) return -1
-        return canvas.saveLayerAlpha(
-            0f, 0f, width.toFloat(), height.toFloat(), (255 * t).toInt()
-        )
-    }
-
-    private fun endFurniture(canvas: Canvas, layer: Int) {
-        if (layer >= 0) canvas.restoreToCount(layer)
+        val own = if (t >= 1f) -1 else fadeLayer(canvas, this, group, cx, cy, r, (255 * t).toInt())
+        drawFurniture(canvas, group, cx, cy, r, live = true)
+        if (own >= 0) canvas.restoreToCount(own)
+        if (t >= 1f) return
+        val leaving = ghostDial ?: return
+        // Nothing of the kind on the dial that left: nothing to dissolve.
+        val ghost = fadeLayer(canvas, leaving, group, cx, cy, r, ((1f - t) * 255).toInt())
+        if (ghost < 0) return
+        leaving.drawFurniture(canvas, group, cx, cy, r, live = false)
+        canvas.restoreToCount(ghost)
     }
 
     /**
-     * The same trick for the hand-over to the solar system: one layer for
-     * the whole clock, faded as a single object.
+     * The three lots of furniture a face fades, each as one thing: what
+     * is on the face besides its hands, what belongs to the chronograph,
+     * and the row of digits.
+     */
+    internal enum class Furniture { FACE, CHRONO, READOUT }
+
+    /**
+     * One of those lots, drawn. [live] is false when it is the outgoing
+     * dial's, drawn as a ghost on the dial that replaced it.
+     */
+    private fun drawFurniture(
+        canvas: Canvas, group: Furniture, cx: Float, cy: Float, r: Float, live: Boolean
+    ) {
+        when (group) {
+            Furniture.FACE -> drawFaceFurniture(canvas, cx, cy, r)
+            Furniture.CHRONO -> {
+                // The scale first and the ghosts on top of it. The other
+                // way round the ten division marks were drawn across every
+                // recorded lap, so a list of laps read as a list of laps
+                // with lines through it.
+                drawFastScale(canvas, cx, cy, r)
+                drawLapGhosts(canvas, cx, cy, r)
+            }
+            Furniture.READOUT -> drawReadout(canvas, cx, cy, r, live)
+        }
+    }
+
+    /**
+     * Opens the layer [group] of [dial]'s furniture is faded through, cut
+     * to what that group covers, or returns -1 if the dial has nothing in
+     * it.
+     *
+     * Reported from a phone as the move from the clock to the countdown
+     * slowing down on the way, the move to the stopwatch the same, and the
+     * way back sometimes. Each of these layers was the size of the whole
+     * card: six of them in every frame of the seven hundred milliseconds,
+     * for a date and a moon the size of a thumbnail, ten division marks
+     * and a row of digits, and most often for nothing — a clock has no
+     * tenths scale to fade and a stopwatch no date. A layer is the phone
+     * putting the screen down, drawing somewhere else, and laying that
+     * over the screen afterwards, and what it costs goes by how big the
+     * somewhere else is.
+     *
+     * So each is as big as what is drawn into it and no bigger, and one
+     * with nothing to be drawn into it is not asked for. Nothing is drawn
+     * outside the rectangle its layer is cut to, which a test checks to
+     * the pixel, and the picture is the one the layers the size of the
+     * card made — see [wholeLayersForTest] — but for a handful of pixels
+     * on the edges of curves: a circle worked out from a different corner
+     * rounds differently, and two layers the size of the card do that to
+     * each other when one of them starts a little way in.
+     */
+    private fun fadeLayer(
+        canvas: Canvas, dial: ClockView, group: Furniture, cx: Float, cy: Float, r: Float, alpha: Int
+    ): Int {
+        if (wholeLayersForTest) {
+            return canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), alpha)
+        }
+        if (!dial.boxOf(group, cx, cy, r, layerBox)) return -1
+        return canvas.saveLayerAlpha(layerBox, alpha)
+    }
+
+    /**
+     * Where one lot of this face's furniture is, as a rectangle in [box],
+     * or false if the face is carrying none of it.
+     */
+    private fun boxOf(group: Furniture, cx: Float, cy: Float, r: Float, box: RectF): Boolean =
+        when (group) {
+            Furniture.FACE -> furnitureBox(cx, cy, r, box)
+            Furniture.CHRONO -> chronoBox(cx, cy, r, box)
+            Furniture.READOUT -> readoutBox(cx, cy, r, box)
+        }
+
+    /** Scratch for the rectangles those layers are cut to, so a frame allocates none. */
+    private val layerBox = RectF()
+    private val pieceBox = RectF()
+    private val dateMetrics = Paint.FontMetrics()
+
+    /**
+     * For the tests: every layer the size of the whole view again, and
+     * asked for whether or not there is anything to go in it — the way
+     * they all were. What the cut ones are held against.
+     */
+    internal var wholeLayersForTest = false
+
+    /**
+     * For the tests: draws one lot of this face's furniture and nothing
+     * else, and returns the rectangle the layer for it is cut to — or
+     * null where the face says it is carrying none.
+     */
+    internal fun furnitureForTest(canvas: Canvas, group: Furniture): RectF? {
+        val cx = width / 2f
+        val cy = height / 2f
+        val r = dialRadius()
+        val box = RectF()
+        val carried = boxOf(group, cx, cy, r, box)
+        drawFurniture(canvas, group, cx, cy, r, live = false)
+        return box.takeIf { carried }
+    }
+
+    /**
+     * Where this face's date, marks and sky token are, as one rectangle
+     * in [box], or false if it is carrying none of them.
+     *
+     * The same questions [drawFaceFurniture] asks, in the same order.
+     */
+    private fun furnitureBox(cx: Float, cy: Float, r: Float, box: RectF): Boolean {
+        box.setEmpty()
+        if (chronoProvider == null) {
+            if (showDate && !isDateFallen()) {
+                // Sized as [drawDate] sizes it, and with room round it: a
+                // row of type is as wide as its advances say and its
+                // glyphs do not all stay inside them.
+                val size = r * 0.085f * faceScale()
+                datePaint.textSize = size
+                val half = datePaint.measureText(dateText()) / 2f + size
+                val baseline =
+                    cy - apothemRadius() * 0.42f - (datePaint.ascent() + datePaint.descent()) / 2f
+                datePaint.getFontMetrics(dateMetrics)
+                box.union(
+                    cx - half, baseline + dateMetrics.top - size * 0.5f,
+                    cx + half, baseline + dateMetrics.bottom + size * 0.5f
+                )
+            }
+            marksBox(cx, cy, r, box)
+        }
+        if (showMoonPhase && !isMoonFallen()) {
+            val reach = r * 0.07f * TOKEN_REACH
+            val y = cy + apothemRadius() * 0.45f
+            box.union(cx - reach, y - reach, cx + reach, y + reach)
+        }
+        return !box.isEmpty
+    }
+
+    /**
+     * Adds to [box] what the marks round the rim cover: each wedge that
+     * has not run its course, and each dot.
+     *
+     * Worked out mark by mark rather than taken as the whole dial. The
+     * marks have had a layer to themselves since they were made to add
+     * like light — see [drawMarksLayer] — and that one is not only for
+     * a hand-over: it is asked for in every frame the clock draws, and
+     * for one alarm it was a layer the size of the card for a dot.
+     */
+    private fun marksBox(cx: Float, cy: Float, r: Float, box: RectF) {
+        // A wedge's outline is a stroke, with corners.
+        val edge = r * 0.02f + 2f
+        for (arc in eventArcs) {
+            val left = arcRemaining(arc)
+            if (left <= 0f) continue
+            buildArcPath(arc, cx, cy, left)
+            alarmMarkerPath.computeBounds(pieceBox, true)
+            box.union(
+                pieceBox.left - edge, pieceBox.top - edge,
+                pieceBox.right + edge, pieceBox.bottom + edge
+            )
+        }
+        // The dot, and the ring round one that came from the calendar.
+        val dot = r * 0.036f + 2f
+        for (mark in alarmMarkers) {
+            val at = markCenter(cx, cy, mark.angle)
+            box.union(at.x - dot, at.y - dot, at.x + dot, at.y + dot)
+        }
+    }
+
+    /**
+     * Where this face's tenths scale and its lap ghosts are, or false if
+     * it has neither. The questions [drawFastScale] and [drawLapGhosts]
+     * ask.
+     */
+    private fun chronoBox(cx: Float, cy: Float, r: Float, box: RectF): Boolean {
+        box.setEmpty()
+        if (showsFastHand() && !lcd()) {
+            val reach = r * 0.38f + 2f
+            box.union(cx - reach, cy - reach, cx + reach, cy + reach)
+        }
+        if (chronoProvider != null && laps.isNotEmpty()) {
+            // A lap is the hands where they stood, and they can have
+            // stood anywhere: as far as the longest of them reaches.
+            val reach = maxOf(apothemRadius(), r * faceScale()) * HAND_REACH + 2f
+            box.union(cx - reach, cy - reach, cx + reach, cy + reach)
+        }
+        return !box.isEmpty
+    }
+
+    /**
+     * Where this face's row of digits is, with whatever hangs under it,
+     * or false if it is showing none. The arithmetic is [drawReadout]'s
+     * own — [readoutDigitHeight] and [readoutTop] — not a copy of it.
+     */
+    private fun readoutBox(cx: Float, cy: Float, r: Float, box: RectF): Boolean {
+        box.setEmpty()
+        val text = readoutText() ?: return false
+        if (skyOnly) return false
+        val inside = lcd()
+        val digitH = readoutDigitHeight(r, text, inside)
+        if (inside) {
+            // A screen cut into the face: the glass, and the soft edge
+            // it sits in, which runs a little past the bezel at the
+            // corners of a long row.
+            val reach = r * SCREEN_REACH
+            box.set(cx - reach, cy - reach, cx + reach, cy + reach)
+        } else {
+            // A caption under the dial: the row, the unit marks over
+            // it, and the smaller row that can hang below.
+            val top = readoutTop(cy, digitH, inside)
+            box.set(0f, top - digitH * 0.5f, width.toFloat(), top + digitH * 2.4f)
+        }
+        if (chronoProvider != null && laps.isNotEmpty()) {
+            // And the ladder of laps, down to the buttons.
+            box.left = 0f
+            box.right = width.toFloat()
+            box.bottom = height.toFloat()
+        }
+        return true
+    }
+
+    /**
+     * A layer for the hand-over to the solar system: one for the whole
+     * clock, faded as a single object.
      */
     private fun beginOrreryHandover(canvas: Canvas): Int {
         val fade = orreryFade()
@@ -3683,34 +3918,6 @@ class ClockView @JvmOverloads constructor(
 
     private fun endOrreryHandover(canvas: Canvas, layer: Int) {
         if (layer >= 0) canvas.restoreToCount(layer)
-    }
-
-    /**
-     * Draws the outgoing dial's furniture on this one, fading out as this
-     * one's fades in.
-     *
-     * The other half of the fade. A dial arriving from a hand-over faded
-     * its own date, marks, sky and readout in, and the ones it was
-     * replacing simply stopped existing — because on a diagonal the card
-     * that carried them is cut away with its page in the same frame, so
-     * anything it drew after that played to nobody. The eye is on the dial
-     * that stays, so the fade-out happens there: the two dials are the same
-     * size in the same place, and for seven hundred milliseconds this one
-     * wears both sets and dissolves one into the other.
-     *
-     * Not the hands, which travel rather than dissolve, and not the crown,
-     * which is inherited outright by [handOverFrom] — drawing it here as
-     * well would fade it twice over.
-     */
-    private fun drawGhost(canvas: Canvas, draw: (ClockView) -> Unit) {
-        val leaving = ghostDial ?: return
-        val t = transitionProgress()
-        if (t >= 1f) return
-        val layer = canvas.saveLayerAlpha(
-            0f, 0f, width.toFloat(), height.toFloat(), ((1f - t) * 255).toInt()
-        )
-        draw(leaving)
-        canvas.restoreToCount(layer)
     }
 
     private fun transitionProgress(): Float {
@@ -4011,12 +4218,9 @@ class ClockView @JvmOverloads constructor(
         // hand-over: the date, the marks, the sky. One layer for the lot of
         // them, so they arrive together and at the rate the hands are
         // travelling — furniture that snaps into place while the hands are
-        // still moving reads as two events rather than one.
-        val furniture = beginFurniture(canvas)
-        drawFaceFurniture(canvas, cx, cy, r)
-        endFurniture(canvas, furniture)
-        // And the outgoing dial's, going the other way.
-        drawGhost(canvas) { it.drawFaceFurniture(canvas, cx, cy, r) }
+        // still moving reads as two events rather than one. And the
+        // outgoing dial's, going the other way.
+        drawFading(canvas, Furniture.FACE, cx, cy, r)
 
         val a = currentAngles()
 
@@ -4025,17 +4229,7 @@ class ClockView @JvmOverloads constructor(
         // Left outside it they were the two things that snapped: swap to the
         // stopwatch and a ten-division ring appeared in the middle of the
         // dial in one frame while everything around it was still arriving.
-        val chronoLayer = beginFurniture(canvas)
-        // The scale first and the ghosts on top of it. The other way round
-        // the ten division marks were drawn across every recorded lap, so a
-        // list of laps read as a list of laps with lines through it.
-        if (!lcd()) drawFastScale(canvas, cx, cy, r)
-        drawLapGhosts(canvas, cx, cy, r)
-        endFurniture(canvas, chronoLayer)
-        drawGhost(canvas) {
-            it.drawFastScale(canvas, cx, cy, r)
-            it.drawLapGhosts(canvas, cx, cy, r)
-        }
+        drawFading(canvas, Furniture.CHRONO, cx, cy, r)
 
         // The tenths hand itself is a hand: it travels rather than fades.
         if (showsFastHand() && !isFastHandFallen() && !lcd()) {
@@ -4099,10 +4293,7 @@ class ClockView @JvmOverloads constructor(
         // Digital 7-segment readout: the chronograph value in chrono modes,
         // or the current time while the hands are lying at the bottom of
         // the dial and the analog display is useless.
-        val readoutLayer = beginFurniture(canvas)
-        drawReadout(canvas, cx, cy, r, live = true)
-        endFurniture(canvas, readoutLayer)
-        drawGhost(canvas) { it.drawReadout(canvas, cx, cy, r, live = false) }
+        drawFading(canvas, Furniture.READOUT, cx, cy, r)
 
         if (SystemClock.uptimeMillis() < cheaterUntil && cheaterFade < 1f) {
             cheaterPaint.textSize = r * 0.24f
@@ -4161,7 +4352,7 @@ class ClockView @JvmOverloads constructor(
      * marks, the sky.
      *
      * Its own function because the dial arriving from a hand-over draws the
-     * outgoing dial's copy of it as well as its own — see [drawGhost].
+     * outgoing dial's copy of it as well as its own — see [drawFading].
      */
     private fun drawFaceFurniture(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         if (chronoProvider == null) {
@@ -4209,9 +4400,17 @@ class ClockView @JvmOverloads constructor(
         }
     }
 
-    /** The ten divisions the tenths hand runs against. */
+    /**
+     * The ten divisions the tenths hand runs against.
+     *
+     * Not on a face with a screen in it, which has no tenths hand to run
+     * against them. The face asked itself that before drawing its own and
+     * nobody asked it of a dial being left: a chronograph with a screen
+     * handed its hands back to the clock and a ring of ten marks it had
+     * never worn faded out over the clock's middle.
+     */
     private fun drawFastScale(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-        if (!showsFastHand()) return
+        if (!showsFastHand() || lcd()) return
         for (i in 0 until 10) {
             val angle = i / 10f * 360f
             fastTickPaint.strokeWidth = r * 0.012f
@@ -4239,12 +4438,8 @@ class ClockView @JvmOverloads constructor(
             // under the dial saying what the hands already said.
             val inside = lcd()
             if (skyOnly) return
-            val digitH =
-                if (inside) minOf(r * 0.46f, LCD_ROW * r / (0.82f * it.length.coerceAtLeast(1)))
-                else r * 0.13f
-            val yTop =
-                if (inside) cy - digitH / 2f
-                else min(cy + boundaryRadius(180f) + digitH * 0.4f, height - digitH * 1.6f)
+            val digitH = readoutDigitHeight(r, it, inside)
+            val yTop = readoutTop(cy, digitH, inside)
             val liveUnits = readoutUnits()
             // The ladder is tapped where the laps are, which on a screen
             // face is still under the dial and not through the middle of
@@ -4319,6 +4514,20 @@ class ClockView @JvmOverloads constructor(
             }
         }
     }
+
+    /**
+     * How tall the readout's digits are: as much of the bezel as the row
+     * can take on a face with a screen [inside] it, a caption's worth
+     * under any other.
+     */
+    private fun readoutDigitHeight(r: Float, text: String, inside: Boolean): Float =
+        if (inside) minOf(r * 0.46f, LCD_ROW * r / (0.82f * text.length.coerceAtLeast(1)))
+        else r * 0.13f
+
+    /** And where the row starts, down the view. */
+    private fun readoutTop(cy: Float, digitH: Float, inside: Boolean): Float =
+        if (inside) cy - digitH / 2f
+        else min(cy + boundaryRadius(180f) + digitH * 0.4f, height - digitH * 1.6f)
 
     /** How far the unfolded lap list can scroll past the bottom edge. */
     private fun maxLapScroll(): Float {
@@ -4837,7 +5046,17 @@ class ClockView @JvmOverloads constructor(
      * face the marks would wash the face out too.
      */
     private fun drawMarksLayer(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-        val saved = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
+        // The layer is as big as the marks and no bigger — see [marksBox].
+        // With every event of the day behind the hand and no alarm set
+        // there is nothing to draw, in it or after it.
+        val saved = if (wholeLayersForTest) {
+            canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
+        } else {
+            layerBox.setEmpty()
+            marksBox(cx, cy, r, layerBox)
+            if (layerBox.isEmpty) return
+            canvas.saveLayer(layerBox, null)
+        }
         alarmMarkerPaint.xfermode = android.graphics.PorterDuffXfermode(
             android.graphics.PorterDuff.Mode.ADD
         )
@@ -5287,11 +5506,8 @@ class ClockView @JvmOverloads constructor(
      * row under it is looking where the row actually is rather than where
      * the test thinks it should be.
      */
-    internal fun readoutTopForTest(): Float {
-        val r = dialRadius()
-        val digitH = r * 0.13f
-        return min(height / 2f + boundaryRadius(180f) + digitH * 0.4f, height - digitH * 1.6f)
-    }
+    internal fun readoutTopForTest(): Float =
+        readoutTop(height / 2f, readoutDigitHeight(dialRadius(), "", inside = false), inside = false)
 
     /** How far the sky is zoomed, 1 to [Orrery.MAX_ZOOM]. */
     internal fun orreryZoomForTest(): Float = orreryZoom
@@ -6682,6 +6898,28 @@ class ClockView @JvmOverloads constructor(
         private const val MINUTE_LEN = 0.74f
         private const val SECOND_LEN = 0.82f
         private const val FAST_LEN = 0.30f
+
+        /**
+         * How far from the middle a hand can reach, against the circle
+         * inside the dial: the second hand's length, the round end of the
+         * widest of them, and a little.
+         */
+        private const val HAND_REACH = 0.90f
+
+        /**
+         * How far from its middle the sky token is drawn, in moon radii.
+         * The sun's rays go 1.3 out, a setting sun's horizon as far, and
+         * the weather in front of it hangs lower than either: a bolt of
+         * lightning ends 1.8 below.
+         */
+        private const val TOKEN_REACH = 2.2f
+
+        /**
+         * How far from the middle of the dial the screen on a face that
+         * has one can reach, in dial radii: its corners are held inside
+         * [ScreenFrame.REACH] and the recess it sits in spreads past them.
+         */
+        private const val SCREEN_REACH = 1.1f
         /** How tall a bubble is allowed to get before the note is cut off. */
         private const val MAX_BUBBLE_LINES = 5
 
