@@ -139,6 +139,7 @@ class WidgetSettingsActivity : AppCompatActivity() {
                 addView(slider)
                 for (extra in extrasFor(kind)) addView(switchFor(extra, kind))
                 mechanismRow(kind)?.let { addView(it) }
+                for (row in ownRows(kind, widgetId)) addView(row)
                 addView(done)
             }
         )
@@ -295,6 +296,86 @@ class WidgetSettingsActivity : AppCompatActivity() {
                     id: Long
                 ) {
                     prefs.edit().putString(kind.pref("mechanism"), values[position]).apply()
+                    repaint(kind)
+                }
+
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, pad, 0, 0)
+            addView(label)
+            addView(choices)
+        }
+    }
+
+    /**
+     * The rows that are this one widget's and not its kind's — see
+     * [WidgetOwn]: day or night, which way round a globe is seen, and
+     * whether the two dots between the digits move.
+     *
+     * None of them without a widget to keep the answer for: the panel
+     * can be opened before the launcher has given one a number.
+     */
+    private fun ownRows(kind: WidgetKind, widgetId: Int): List<View> {
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return emptyList()
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        val rows = ArrayList<View>()
+        val face = if (kind.pinned != null) kind.pinned else Face.of(prefs)
+        // Not the globe, which is night whatever it is told: what is
+        // behind the world is space.
+        val world = kind == WidgetKind.GLOBE || (kind == WidgetKind.FOLLOWING && face == Face.HEMISPHERE)
+        if (!world) {
+            rows += choiceRow(
+                R.string.pref_widget_look_title, R.array.widget_look_entries, R.array.widget_look_values,
+                widgetId, WidgetOwn.LOOK, WidgetOwn.LOOK_FOLLOW, kind
+            )
+        }
+        if (world) {
+            rows += choiceRow(
+                R.string.pref_widget_view_title, R.array.widget_view_entries, R.array.widget_view_values,
+                widgetId, WidgetOwn.VIEW, WidgetOwn.VIEW_FOLLOW, kind
+            )
+        }
+        val digits = kind == WidgetKind.DIGITS || (kind == WidgetKind.FOLLOWING && face == Face.DIGITAL)
+        if (digits) {
+            rows += choiceRow(
+                R.string.pref_widget_colon_title, R.array.widget_colon_entries, R.array.widget_colon_values,
+                widgetId, WidgetOwn.COLON, WidgetOwn.COLON_STILL, kind
+            )
+        }
+        return rows
+    }
+
+    /** One of them: a name, and a list to choose from, repainting the widget as it is chosen. */
+    private fun choiceRow(
+        title: Int, entries: Int, values: Int, widgetId: Int, name: String, unset: String, kind: WidgetKind
+    ): View {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        val pad = (12 * resources.displayMetrics.density).toInt()
+        val names = resources.getStringArray(entries)
+        val keys = resources.getStringArray(values)
+        val label = TextView(this).apply {
+            setText(title)
+            textSize = 16f
+        }
+        val choices = android.widget.Spinner(this).apply {
+            tag = name
+            adapter = android.widget.ArrayAdapter(
+                this@WidgetSettingsActivity, android.R.layout.simple_spinner_dropdown_item, names
+            )
+            val chosen = WidgetOwn.get(prefs, widgetId, name) ?: unset
+            setSelection(keys.indexOf(chosen).coerceAtLeast(0))
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long
+                ) {
+                    // A list says what it stands at as it is first laid
+                    // out, which is not somebody choosing: nothing is
+                    // written, and nothing repainted, for that.
+                    if (keys[position] == (WidgetOwn.get(prefs, widgetId, name) ?: unset)) return
+                    WidgetOwn.set(prefs, widgetId, name, keys[position])
                     repaint(kind)
                 }
 

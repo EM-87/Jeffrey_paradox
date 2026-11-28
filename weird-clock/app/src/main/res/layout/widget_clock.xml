@@ -38,6 +38,65 @@
         android:contentDescription="@string/a11y_clock"
         android:visibility="gone" />
 
+    <!-- The two dots between the digits, for a widget that has been
+         told they move.
+
+         A picture pushed to a launcher cannot blink, and one pushed
+         twice a second to make it would be this widget doing a hundred
+         and twenty times the work of the dial beside it. So the picture
+         above is drawn with its dots out, the dots are handed over by
+         themselves as a second picture of the same size, and the
+         launcher's own flipper shows that and then nothing, by turns,
+         for as long as the widget is on a screen that is lit. It costs
+         this app nothing at all: the same bargain the dial makes with
+         AnalogClock for its sweeping hand.
+
+         Two of them, because how one flips is read here and cannot be
+         told to it afterwards: one that switches twice a second, lit
+         for half of each, and one that takes a second to swell and a
+         second to fade. Whichever was asked for is shown and the other
+         left out — see ClockWidgetProvider. The second child of each is
+         nothing, which is what the dots are when they are out. -->
+    <ViewFlipper
+        android:id="@+id/widget_colon_blink"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="500"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/widget_colon_blink_dots"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </ViewFlipper>
+
+    <ViewFlipper
+        android:id="@+id/widget_colon_breathe"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="1000"
+        android:inAnimation="@anim/widget_colon_in"
+        android:outAnimation="@anim/widget_colon_out"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/widget_colon_breathe_dots"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </ViewFlipper>
+
     <!-- The seconds, and the one thing on this widget that moves by
          itself.
 

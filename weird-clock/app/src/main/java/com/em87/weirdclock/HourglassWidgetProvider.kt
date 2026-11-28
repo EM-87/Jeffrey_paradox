@@ -41,6 +41,12 @@ class HourglassWidgetProvider : AppWidgetProvider() {
         pushIdle(context)
     }
 
+    /** A widget taken off the home screen takes what it was told with it — see [WidgetOwn]. */
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        WidgetOwn.forget(PreferenceManager.getDefaultSharedPreferences(context), appWidgetIds)
+    }
+
     companion object {
 
         fun push(context: Context, remainingMs: Long, totalMs: Long) {
@@ -69,7 +75,8 @@ class HourglassWidgetProvider : AppWidgetProvider() {
                 val bitmap = renderBitmap(
                     context, remainingMs, totalMs,
                     (wDp.coerceIn(57, 200) * density).toInt(),
-                    (hDp.coerceIn(80, 300) * density).toInt()
+                    (hDp.coerceIn(80, 300) * density).toInt(),
+                    id
                 )
                 val views = RemoteViews(context.packageName, R.layout.widget_hourglass)
                 views.setImageViewBitmap(R.id.widget_hourglass_image, bitmap)
@@ -86,8 +93,9 @@ class HourglassWidgetProvider : AppWidgetProvider() {
             remainingMs: Long,
             totalMs: Long,
             width: Int,
-            height: Int
-        ): Bitmap = renderBitmap(context, remainingMs, totalMs, width, height)
+            height: Int,
+            id: Int? = null
+        ): Bitmap = renderBitmap(context, remainingMs, totalMs, width, height, id)
 
         /**
          * Repaints every countdown widget with whatever is on the timer.
@@ -110,11 +118,12 @@ class HourglassWidgetProvider : AppWidgetProvider() {
             remainingMs: Long,
             totalMs: Long,
             width: Int,
-            height: Int
+            height: Int,
+            id: Int? = null
         ): Bitmap {
             val prefs = PreferenceManager.getDefaultSharedPreferences(context)
             val view = HourglassView(context).apply {
-                theme = ClockThemes.resolve(context, prefs.getString(Prefs.THEME, "midnight"))
+                theme = WidgetRenderer.themeOf(context, id)
                 // Its own answer, and the app's only until somebody gives
                 // it one. Sand in a glass on a face that has no glass in
                 // it was the first version of this and it was wrong the
@@ -133,7 +142,7 @@ class HourglassWidgetProvider : AppWidgetProvider() {
             view.draw(Canvas(bitmap))
             // Faded once at the end, by the amount asked for, exactly as
             // the other two widgets are — see [WidgetRenderer.faded].
-            return WidgetRenderer.dress(context, WidgetKind.HOURGLASS, bitmap)
+            return WidgetRenderer.dress(context, WidgetKind.HOURGLASS, bitmap, id)
         }
     }
 }

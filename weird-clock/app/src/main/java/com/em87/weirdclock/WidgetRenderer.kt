@@ -159,13 +159,13 @@ object WidgetRenderer {
      * ground and the marks cannot drift apart, which is what happens when
      * two callers each remember to do half of it.
      */
-    fun dress(context: Context, kind: WidgetKind, marks: Bitmap): Bitmap {
+    fun dress(context: Context, kind: WidgetKind, marks: Bitmap, id: Int? = null): Bitmap {
         val ground = groundAlphaOf(context, kind)
         val ink = markAlphaOf(context, kind)
         if (!grounded(context, kind)) return faded(marks, ink)
         val out = Bitmap.createBitmap(marks.width, marks.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        card(canvas, marks.width, marks.height, kind, widgetTheme(context), ground)
+        card(canvas, marks.width, marks.height, kind, widgetTheme(context, id, kind), ground)
         canvas.drawBitmap(
             marks, 0f, 0f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = ink }
@@ -269,10 +269,18 @@ object WidgetRenderer {
      *    to nothing to make room for something illegible.
      *  - No poking, no rolling, no falling. A widget is a picture.
      */
-    fun digitalBitmap(context: Context, widthPx: Int, heightPx: Int): Bitmap {
+    fun digitalBitmap(
+        context: Context, widthPx: Int, heightPx: Int,
+        id: Int? = null, colon: Boolean? = null, atMs: Long? = null
+    ): Bitmap {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         val view = DigitalClockView(context).apply {
-            theme = widgetTheme(context)
+            theme = widgetTheme(context, id)
+            // The two dots lit, or out, whatever the second is: for a
+            // widget whose dots move, which is given a picture of each —
+            // see [colonBitmap] — and the same minute for both.
+            colonHeld = colon
+            this.atMs = atMs
             chip = true
             ground = false
             // Its own mechanism, if it has been given one. A home screen
@@ -327,9 +335,9 @@ object WidgetRenderer {
      * on a home screen the owner is looking at in bed is the one place
      * that answer is most wanted.
      */
-    fun widgetTheme(context: Context): ClockTheme {
+    fun widgetTheme(context: Context, id: Int? = null, kind: WidgetKind? = null): ClockTheme {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        val theme = ClockThemes.resolve(context, prefs.getString(Prefs.THEME, "midnight"))
+        val theme = themeOf(context, id, kind)
         if (!prefs.getBoolean(Prefs.NIGHT_DIM, false)) return theme
         val now = Calendar.getInstance()
         val night = NightWindow.isNight(
@@ -338,6 +346,63 @@ object WidgetRenderer {
             prefs.getInt(Prefs.NIGHT_TO, NightWindow.DEFAULT_TO)
         )
         return if (night) ClockThemes.dim(theme) else theme
+    }
+
+    /**
+     * The clock's theme as one widget wears it, before any dimming.
+     *
+     * The clock's own, which follows the phone into its dark mode and
+     * out of it unless a theme has been chosen by name — and then, for
+     * a widget that has been told which it is to be, the night one or
+     * the day one whatever the phone and the app are doing. Asked for
+     * from a phone: a home screen has a wallpaper, and a wallpaper does
+     * not turn white at seven in the morning.
+     *
+     * Night is the clock's own theme where that is a dark one, and
+     * Midnight where it is not; day is its own where it is pale, and
+     * Midnight's white twin where it is not. So a theme chosen by name
+     * is kept wherever it is already what was asked for.
+     *
+     * And the globe is night always: what is behind the world is space.
+     * The face in the app has been since that was asked for, and its
+     * widget was still being handed the phone's light mode.
+     */
+    fun themeOf(context: Context, id: Int? = null, kind: WidgetKind? = null): ClockTheme {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val theme = ClockThemes.resolve(context, prefs.getString(Prefs.THEME, "midnight"))
+        val look =
+            if (kind == WidgetKind.GLOBE) WidgetOwn.LOOK_NIGHT
+            else WidgetOwn.get(prefs, id, WidgetOwn.LOOK)
+        return when (look) {
+            WidgetOwn.LOOK_NIGHT -> if (ClockThemes.isPaleFace(theme)) ClockThemes.MIDNIGHT else theme
+            WidgetOwn.LOOK_DAY -> if (ClockThemes.isPaleFace(theme)) theme else ClockThemes.DAYLIGHT
+            else -> theme
+        }
+    }
+
+    /**
+     * The two dots of a row of digits, lit, and nothing else: what is
+     * laid over a picture of the row with them out — [unlit], which
+     * must be of the same instant — to make the picture with them lit.
+     *
+     * For the widget whose dots move. A picture pushed to a launcher
+     * cannot blink; two pictures and something of the launcher's own
+     * that shows one and then the other can, at no cost to this app at
+     * all — see the widget's layout. Found by drawing the row both ways
+     * and keeping what is different, which is the dots whatever
+     * mechanism the digits are, and wherever it puts them.
+     */
+    fun colonBitmap(
+        context: Context, widthPx: Int, heightPx: Int, id: Int?, unlit: Bitmap, atMs: Long
+    ): Bitmap {
+        val lit = digitalBitmap(context, widthPx, heightPx, id, colon = true, atMs = atMs)
+        val a = IntArray(widthPx * heightPx)
+        val b = IntArray(widthPx * heightPx)
+        lit.getPixels(a, 0, widthPx, 0, 0, widthPx, heightPx)
+        unlit.getPixels(b, 0, widthPx, 0, 0, widthPx, heightPx)
+        for (i in a.indices) if (a[i] == b[i]) a[i] = 0
+        lit.recycle()
+        return Bitmap.createBitmap(a, widthPx, heightPx, Bitmap.Config.ARGB_8888)
     }
 
     /**
@@ -352,12 +417,12 @@ object WidgetRenderer {
      * drawn behind it. What it does need is the latitude, which is the
      * one number the thing cannot work without.
      */
-    fun sundialBitmap(context: Context, widthPx: Int, heightPx: Int): Bitmap {
+    fun sundialBitmap(context: Context, widthPx: Int, heightPx: Int, id: Int? = null): Bitmap {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         DayNight.configure(context)
         val byHand = prefs.getBoolean(Prefs.SUNDIAL_LATITUDE_FIXED, false)
         val view = SundialView(context).apply {
-            theme = widgetTheme(context)
+            theme = widgetTheme(context, id)
             ground = false
             kind =
                 if (prefs.getBoolean(Prefs.WIDGET_SUNDIAL_WALL, false)) Sundial.Kind.VERTICAL
@@ -392,13 +457,18 @@ object WidgetRenderer {
      * would be half the widget. What is left is the picture, which is the
      * part that is worth looking at anyway.
      */
-    fun hemisphereBitmap(context: Context, widthPx: Int, heightPx: Int): Bitmap {
+    fun hemisphereBitmap(context: Context, widthPx: Int, heightPx: Int, id: Int? = null): Bitmap {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         DayNight.configure(context)
         val view = HemisphereView(context).apply {
-            theme = widgetTheme(context)
-            this.view = Hemisphere.View.entries
-                .firstOrNull { it.key == prefs.getString(Prefs.HEMISPHERE_VIEW, null) }
+            theme = widgetTheme(context, id, WidgetKind.GLOBE)
+            // Its own way of looking at the world, if it has been given
+            // one — see [WidgetOwn] — and the app's until then, which is
+            // what every globe on a home screen did.
+            val own = WidgetOwn.get(prefs, id, WidgetOwn.VIEW)
+            this.view = Hemisphere.View.entries.firstOrNull { it.key == own }
+                ?: Hemisphere.View.entries
+                    .firstOrNull { it.key == prefs.getString(Prefs.HEMISPHERE_VIEW, null) }
                 ?: Hemisphere.defaultView(
                     if (DayNight.hasFix()) DayNight.latitudeNow() else 0.0
                 )
@@ -448,8 +518,8 @@ object WidgetRenderer {
      * never had the weather switched on there is nothing to draw and it
      * says so, rather than showing a number it has not got.
      */
-    fun weatherBitmap(context: Context, widthPx: Int, heightPx: Int): Bitmap {
-        val theme = widgetTheme(context)
+    fun weatherBitmap(context: Context, widthPx: Int, heightPx: Int, id: Int? = null): Bitmap {
+        val theme = widgetTheme(context, id)
         val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         DayNight.configure(context)
@@ -549,9 +619,9 @@ object WidgetRenderer {
      * a transparency slider is not meant to take from them — see
      * [WidgetRenderer.marked].
      */
-    fun dialBitmap(context: Context, sizePx: Int, faceAlpha: Int = 255): Bitmap {
+    fun dialBitmap(context: Context, sizePx: Int, faceAlpha: Int = 255, id: Int? = null): Bitmap {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        val theme = ClockThemes.resolve(context, prefs.getString(Prefs.THEME, "midnight"))
+        val theme = themeOf(context, id)
         val preset = prefs.getString(Prefs.HOURS_PRESET, "12") ?: "12"
         val hoursOnDial = (
             if (preset == Prefs.HOURS_CUSTOM_VALUE) prefs.getInt(Prefs.HOURS_CUSTOM, 12)

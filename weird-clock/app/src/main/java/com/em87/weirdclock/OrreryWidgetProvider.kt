@@ -43,6 +43,12 @@ class OrreryWidgetProvider : AppWidgetProvider() {
         scheduleTick(context)
     }
 
+    /** A widget taken off the home screen takes what it was told with it — see [WidgetOwn]. */
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        WidgetOwn.forget(PreferenceManager.getDefaultSharedPreferences(context), appWidgetIds)
+    }
+
     /** Stretched or squashed: drawn again at the size it is now. */
     override fun onAppWidgetOptionsChanged(
         context: Context,
@@ -142,9 +148,11 @@ class OrreryWidgetProvider : AppWidgetProvider() {
          * settings — theme, comets, the lot — because a widget that is
          * nearly the app is worse than one that is not it at all.
          */
-        internal fun bitmap(context: Context, size: Int, atMs: Long): Bitmap {
+        internal fun bitmap(context: Context, size: Int, atMs: Long, id: Int? = null): Bitmap {
             val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-            val theme = ClockThemes.resolve(context, prefs.getString(Prefs.THEME, "midnight"))
+            // The clock's theme, or the night or the day of it if this
+            // widget has been told which — see [WidgetOwn].
+            val theme = WidgetRenderer.themeOf(context, id)
             val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             val alpha = WidgetRenderer.markAlphaOf(context, WidgetKind.ORRERY)
@@ -164,7 +172,7 @@ class OrreryWidgetProvider : AppWidgetProvider() {
                 Orrery.longitude(Orrery.Body.MOON, atMs),
                 comets = prefs.getBoolean(Prefs.COMETS, false)
             )
-            return WidgetRenderer.dress(context, WidgetKind.ORRERY, bitmap)
+            return WidgetRenderer.dress(context, WidgetKind.ORRERY, bitmap, id)
         }
 
         /** For the tests: the widget as it would be handed to a launcher. */
@@ -193,7 +201,7 @@ class OrreryWidgetProvider : AppWidgetProvider() {
             )
             views.setImageViewBitmap(
                 R.id.widget_orrery_image,
-                bitmap(context, WidgetRenderer.dialPixels(context, manager, id), System.currentTimeMillis())
+                bitmap(context, WidgetRenderer.dialPixels(context, manager, id), System.currentTimeMillis(), id)
             )
             views.setOnClickPendingIntent(R.id.widget_orrery_image, open)
             return views

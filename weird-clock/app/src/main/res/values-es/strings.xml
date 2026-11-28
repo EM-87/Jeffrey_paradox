@@ -594,6 +594,25 @@
     <string name="lights_moon_summary_unmeasured">Luna iluminada al %1$d%%</string>
     <string name="pref_hemisphere_alarms_title">Alarmas en la corona</string>
     <string name="pref_hemisphere_alarms_summary">Lo que está armado, marcado a la hora en que sonará</string>
+    <string name="pref_widget_look_title">Día o noche</string>
+    <string-array name="widget_look_entries">
+        <item>Como esté el teléfono</item>
+        <item>Siempre de día</item>
+        <item>Siempre de noche</item>
+    </string-array>
+    <string name="pref_widget_view_title">El mundo visto desde</string>
+    <string-array name="widget_view_entries">
+        <item>Donde lo ve la app</item>
+        <item>Sobre el polo norte</item>
+        <item>Sobre el polo sur</item>
+        <item>De lado, como una bola</item>
+    </string-array>
+    <string name="pref_widget_colon_title">Los dos puntos</string>
+    <string-array name="widget_colon_entries">
+        <item>Quietos</item>
+        <item>Parpadean</item>
+        <item>Respiran</item>
+    </string-array>
     <string-array name="hemisphere_view_entries">
         <item>Sobre el polo norte</item>
         <item>Sobre el polo sur</item>

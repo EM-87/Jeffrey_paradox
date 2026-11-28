@@ -735,6 +735,42 @@
     <string name="lights_moon_summary_unmeasured">Moon %1$d%% lit</string>
     <string name="pref_hemisphere_alarms_title">Alarms on the ring</string>
     <string name="pref_hemisphere_alarms_summary">What is armed, marked at the hour it will ring</string>
+    <!-- What one widget on a home screen is told, and its kind is not. -->
+    <string name="pref_widget_look_title">Day or night</string>
+    <string-array name="widget_look_entries">
+        <item>As the phone has it</item>
+        <item>Always day</item>
+        <item>Always night</item>
+    </string-array>
+    <string-array name="widget_look_values" translatable="false">
+        <item>follow</item>
+        <item>day</item>
+        <item>night</item>
+    </string-array>
+    <string name="pref_widget_view_title">The world seen from</string>
+    <string-array name="widget_view_entries">
+        <item>Where the app sees it from</item>
+        <item>Over the north pole</item>
+        <item>Over the south pole</item>
+        <item>The side, as a ball</item>
+    </string-array>
+    <string-array name="widget_view_values" translatable="false">
+        <item>follow</item>
+        <item>north</item>
+        <item>south</item>
+        <item>globe</item>
+    </string-array>
+    <string name="pref_widget_colon_title">The two dots</string>
+    <string-array name="widget_colon_entries">
+        <item>Still</item>
+        <item>Blinking</item>
+        <item>Breathing</item>
+    </string-array>
+    <string-array name="widget_colon_values" translatable="false">
+        <item>still</item>
+        <item>blink</item>
+        <item>breathe</item>
+    </string-array>
     <string-array name="hemisphere_view_entries">
         <item>Over the north pole</item>
         <item>Over the south pole</item>

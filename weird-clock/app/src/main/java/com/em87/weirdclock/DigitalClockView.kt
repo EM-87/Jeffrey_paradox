@@ -489,6 +489,21 @@ class DigitalClockView @JvmOverloads constructor(
         else -> Ticker.delayToNext(System.currentTimeMillis())
     }
 
+    /**
+     * The colon held lit, or held out, whatever the second is; null for
+     * as the clock has it.
+     *
+     * For a picture of this face that something else will be moving:
+     * the widget, which is handed the row with its dots out and the
+     * dots by themselves, and shows them by turns — see
+     * [WidgetRenderer.colonBitmap].
+     */
+    internal var colonHeld: Boolean? = null
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     /** Whether the colon is swelling rather than switching. */
     private fun breathing(): Boolean = blinkColon && breathingColon
 
@@ -2049,8 +2064,8 @@ class DigitalClockView @JvmOverloads constructor(
      * thickness of a hairline stroke disappears.
      */
     private fun drawColon(canvas: Canvas, cx: Float, top: Float, h: Float) {
-        val breathing = breathing()
-        val on = !blinkColon || breathing || DigitalReadout.blink(nowMs(), colonPeriodMs)
+        val breathing = breathing() && colonHeld == null
+        val on = colonHeld ?: (!blinkColon || breathing || DigitalReadout.blink(nowMs(), colonPeriodMs))
         punctuation(on)
         // Breathing takes the same second the blink would have used and
         // spends it going round rather than switching: full at the top of

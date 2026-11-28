@@ -36,6 +36,14 @@ class WeatherWidgetProvider : AppWidgetProvider() {
         scheduleTick(context)
     }
 
+    /** A widget taken off the home screen takes what it was told with it — see [WidgetOwn]. */
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        WidgetOwn.forget(
+            androidx.preference.PreferenceManager.getDefaultSharedPreferences(context), appWidgetIds
+        )
+    }
+
     override fun onAppWidgetOptionsChanged(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -241,7 +249,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             views.setImageViewBitmap(
                 R.id.widget_weather_image,
                 WidgetRenderer.dress(
-                    context, WidgetKind.WEATHER, WidgetRenderer.weatherBitmap(context, w, h)
+                    context, WidgetKind.WEATHER, WidgetRenderer.weatherBitmap(context, w, h, id), id
                 )
             )
             return views

@@ -186,6 +186,10 @@ object Backup {
         val entries = JSONObject()
         for ((key, value) in prefs.all) {
             if (key in SKIP || value == null) continue
+            // What one widget on this home screen has been told, under
+            // the number this launcher gave it: on another phone that
+            // number is some other widget, or none.
+            if (WidgetOwn.owns(key)) continue
             val typed = JSONObject()
             when (value) {
                 is Boolean -> typed.put("t", "b").put("v", value)

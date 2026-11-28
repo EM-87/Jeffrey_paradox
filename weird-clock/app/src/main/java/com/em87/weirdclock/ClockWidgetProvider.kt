@@ -85,6 +85,12 @@ open class ClockWidgetProvider : AppWidgetProvider() {
         scheduleSkyTick(context, javaClass, pinned)
     }
 
+    /** A widget taken off the home screen takes what it was told with it — see [WidgetOwn]. */
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        WidgetOwn.forget(PreferenceManager.getDefaultSharedPreferences(context), appWidgetIds)
+    }
+
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
         // The last widget of *this* kind is gone; stop waking up for it.
@@ -401,15 +407,47 @@ open class ClockWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_analog_clock, android.view.View.GONE)
                 views.setViewVisibility(R.id.widget_digital_clock, android.view.View.VISIBLE)
                 val (w, h) = WidgetRenderer.widgetPixels(context, manager, id)
+                // The two dots, if this one has been told they move: the
+                // row is drawn with them out, and they are handed over by
+                // themselves for the launcher to show and hide — see the
+                // layout. One instant for both pictures, or a minute that
+                // turned between them would be in the difference too.
+                val colon =
+                    if (face == Face.DIGITAL) WidgetOwn.get(prefs, id, WidgetOwn.COLON) else null
+                val moving = colon == WidgetOwn.COLON_BLINK || colon == WidgetOwn.COLON_BREATHE
+                val now = TimeKeeper.nowMs()
                 val drawn = when (face) {
-                    Face.SUNDIAL -> WidgetRenderer.sundialBitmap(context, w, h)
-                    Face.HEMISPHERE -> WidgetRenderer.hemisphereBitmap(context, w, h)
-                    else -> WidgetRenderer.digitalBitmap(context, w, h)
+                    Face.SUNDIAL -> WidgetRenderer.sundialBitmap(context, w, h, id)
+                    Face.HEMISPHERE -> WidgetRenderer.hemisphereBitmap(context, w, h, id)
+                    else -> WidgetRenderer.digitalBitmap(
+                        context, w, h, id, colon = if (moving) false else null, atMs = now
+                    )
                 }
                 views.setImageViewBitmap(
                     R.id.widget_digital_clock,
-                    WidgetRenderer.dress(context, kind, drawn)
+                    WidgetRenderer.dress(context, kind, drawn, id)
                 )
+                views.setViewVisibility(
+                    R.id.widget_colon_blink,
+                    if (colon == WidgetOwn.COLON_BLINK) android.view.View.VISIBLE else android.view.View.GONE
+                )
+                views.setViewVisibility(
+                    R.id.widget_colon_breathe,
+                    if (colon == WidgetOwn.COLON_BREATHE) android.view.View.VISIBLE else android.view.View.GONE
+                )
+                if (moving) {
+                    // As strong as the digits beside them, which have
+                    // been faded by what the slider asks of the marks.
+                    val dots = WidgetRenderer.faded(
+                        WidgetRenderer.colonBitmap(context, w, h, id, drawn, now),
+                        WidgetRenderer.markAlphaOf(context, kind)
+                    )
+                    views.setImageViewBitmap(
+                        if (colon == WidgetOwn.COLON_BLINK) R.id.widget_colon_blink_dots
+                        else R.id.widget_colon_breathe_dots,
+                        dots
+                    )
+                }
                 // And the seconds, which tick by themselves — see the
                 // layout, which says why they are not part of the picture.
                 // Only on the face that has a time to count them against:
@@ -424,16 +462,18 @@ open class ClockWidgetProvider : AppWidgetProvider() {
                 if (counting) {
                     views.setTextColor(
                         R.id.widget_digital_seconds,
-                        WidgetRenderer.widgetTheme(context).decimal
+                        WidgetRenderer.widgetTheme(context, id).decimal
                     )
                 }
                 return views
             }
             views.setViewVisibility(R.id.widget_analog_clock, android.view.View.VISIBLE)
             views.setViewVisibility(R.id.widget_digital_clock, android.view.View.GONE)
+            views.setViewVisibility(R.id.widget_colon_blink, android.view.View.GONE)
+            views.setViewVisibility(R.id.widget_colon_breathe, android.view.View.GONE)
 
             if (Build.VERSION.SDK_INT >= 31) {
-                val theme = ClockThemes.resolve(context, prefs.getString(Prefs.THEME, "midnight"))
+                val theme = WidgetRenderer.themeOf(context, id)
                 val size = WidgetRenderer.dialPixels(context, manager, id)
                 // On polygonal dials the rotating hand bitmaps must fit the
                 // inscribed circle, or they'd poke through the flat edges.
@@ -460,8 +500,10 @@ open class ClockWidgetProvider : AppWidgetProvider() {
                                 // the slider asked for.
                                 WidgetRenderer.beforeMarking(
                                     WidgetRenderer.groundAlphaOf(context, kind), ink
-                                )
-                            )
+                                ),
+                                id
+                            ),
+                            id
                         )
                     )
                 )
