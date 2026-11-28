@@ -586,6 +586,24 @@ class SameFaceThroughSmallerLayersTest {
             { lapped(2) { showSecondHand = false } },
             { chrono(600_000L) { lcdChrono = true } }
         )
+        // A countdown with a screen in it is wound by beads on its bezel,
+        // which fade with the rest of what is the chronograph's: a track
+        // all the way round, a lit part of it, and a halo round a bead.
+        for (shape in listOf(ClockView.DialShape.CIRCLE, ClockView.DialShape.SQUARE, ClockView.DialShape.TRIANGLE)) {
+            for (minutes in listOf(0L, 17L, 44L, 59L)) {
+                val beads: ClockView.() -> Unit = {
+                    dialShape = shape
+                    lcdChrono = true
+                    bezelBeads = true
+                    chronoSettable = minutes != 44L
+                }
+                wrong += bothWays(
+                    "a stopwatch and a countdown wound by beads, at $minutes minutes on a $shape",
+                    { lapped(2) { dialShape = shape; lcdChrono = true } },
+                    { chrono(minutes * 60_000L + 40_000L, beads) }
+                )
+            }
+        }
         // A knocked clock spells the hour out under the dial, where a
         // chronograph has its reading.
         val knocked = { clock { alarmMarkers = dots() }.also { it.knockHandsOff() } }

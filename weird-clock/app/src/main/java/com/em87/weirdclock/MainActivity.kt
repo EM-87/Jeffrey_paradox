@@ -2075,6 +2075,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             it.showDate = false
             it.chronoProvider = { countdownRemaining() }
             it.chronoButtons = true
+            // On a face with no hands this is what it is wound by, and
+            // what shows how much of it is left — see
+            // [ClockView.bezelBeads]. Nothing, on a dial that has hands.
+            it.bezelBeads = true
             it.onChronoStartStop = { toggleCountdown() }
             it.onChronoReset = { resetCountdown() }
             it.onChronoAdjusted = { ms ->

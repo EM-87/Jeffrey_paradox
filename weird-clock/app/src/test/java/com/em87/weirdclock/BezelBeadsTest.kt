@@ -1,0 +1,395 @@
+package com.em87.weirdclock
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.PointF
+import android.view.MotionEvent
+import android.view.View
+import androidx.preference.PreferenceManager
+import androidx.test.core.app.ApplicationProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowSystemClock
+import java.io.File
+import java.time.Duration
+import java.util.concurrent.TimeUnit
+
+/**
+ * The beads a countdown with a screen in it is set by.
+ *
+ * Reported from a phone, on the clock made of digits: the stopwatch is
+ * fine, a reset and a start, but there is a problem setting the countdown
+ * — there is a ghost of a minute hand, and of an hour hand. A dial with a
+ * screen for a movement draws no hands, and its length was set by
+ * dragging at the place where one of them, unseen, was pointing. Asked
+ * for: a ball or something, and the hour hand taken away.
+ *
+ * So: a bead that can be seen, on a track round the screen, for the
+ * minutes, and a smaller one for the seconds; nothing where the hour hand
+ * was; and nothing anywhere else on the dial that takes hold of anything.
+ * Each of those is a claim about a finger and a picture, and is tested
+ * with a finger and a picture.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class BezelBeadsTest {
+
+    private val context: android.content.Context
+        get() = ApplicationProvider.getApplicationContext()
+
+    private val prefs get() = PreferenceManager.getDefaultSharedPreferences(context)
+
+    private val w = 1000
+    private val h = 1400
+
+    @Before
+    fun clean() {
+        prefs.edit().clear().commit()
+        AlarmStore.forget()
+    }
+
+    @After
+    fun cleanAgain() {
+        prefs.edit().clear().commit()
+        AlarmStore.forget()
+    }
+
+    /** What the countdown stands at, and what it was last set to by hand. */
+    private var standing = 5 * 60_000L
+    private var set: Long? = null
+
+    /** A countdown with a screen in it, standing still to be set. */
+    private fun countdown(screen: Boolean = true, dress: ClockView.() -> Unit = {}): ClockView {
+        standing = 5 * 60_000L
+        set = null
+        return ClockView(context).apply {
+            theme = ClockThemes.MIDNIGHT
+            chronoProvider = { standing }
+            chronoButtons = true
+            chronoSettable = true
+            touchHandsEnabled = true
+            lcdChrono = screen
+            bezelBeads = true
+            onChronoAdjusted = { ms ->
+                set = ms
+                standing = ms
+            }
+            dress()
+            measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+            )
+            layout(0, 0, w, h)
+            ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
+            handAngleForTest(ClockView.Hand.HOUR)
+            draw(Canvas(Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)))
+        }
+    }
+
+    private fun shoot(view: View, name: String? = null): Bitmap {
+        val map = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(map))
+        if (name != null) {
+            val dir = File("build/screenshots").apply { mkdirs() }
+            File(dir, "$name.png").outputStream().use { map.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            println("SHOT $name ${view.width}x${view.height}")
+        }
+        return map
+    }
+
+    /** A point [out] dial radii from the middle of the dial, [degrees] clockwise from the top. */
+    private fun at(dial: ClockView, degrees: Double, out: Float): PointF {
+        val a = Math.toRadians(degrees)
+        val r = dial.dialRadiusForTest()
+        return PointF(w / 2f + Math.sin(a).toFloat() * r * out, h / 2f - Math.cos(a).toFloat() * r * out)
+    }
+
+    private fun touch(dial: View, action: Int, p: PointF, down: Long) {
+        val e = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, p.x, p.y, 0)
+        dial.dispatchTouchEvent(e)
+        e.recycle()
+    }
+
+    /** A finger put down at [from] and taken round the dial to [toDegrees], at the distance it came down at. */
+    private fun drag(dial: ClockView, from: PointF, toDegrees: Double, turns: Int = 0) {
+        val down = android.os.SystemClock.uptimeMillis()
+        val r = dial.dialRadiusForTest()
+        val out = Math.hypot((from.x - w / 2f).toDouble(), (from.y - h / 2f).toDouble()).toFloat() / r
+        val fromDegrees = Math.toDegrees(Math.atan2((from.x - w / 2f).toDouble(), (h / 2f - from.y).toDouble()))
+        var sweep = (toDegrees - fromDegrees) % 360.0
+        if (sweep < 0) sweep += 360.0
+        sweep += turns * 360.0
+        touch(dial, MotionEvent.ACTION_DOWN, from, down)
+        val steps = maxOf(12, (sweep / 6.0).toInt())
+        for (i in 1..steps) {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+            touch(dial, MotionEvent.ACTION_MOVE, at(dial, fromDegrees + sweep * i / steps, out), down)
+        }
+        ShadowSystemClock.advanceBy(Duration.ofMillis(120))
+        touch(dial, MotionEvent.ACTION_UP, at(dial, fromDegrees + sweep, out), down)
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
+    }
+
+    private fun apart(p: Int, q: Int): Int =
+        intArrayOf(0, 8, 16).sumOf { kotlin.math.abs(((p shr it) and 0xFF) - ((q shr it) and 0xFF)) }
+
+    // ------------------------------------------------------------ the picture
+
+    @Test
+    fun `there is a bead where the minutes are, and the track is lit round to it`() {
+        val dial = countdown()
+        val map = shoot(dial, "beads-five-minutes")
+        val bead = dial.beadForTest(ClockView.Hand.MINUTE)!!
+        // Five minutes is a twelfth of the way round: thirty degrees.
+        val expected = at(dial, 30.0, Math.hypot((bead.x - w / 2f).toDouble(), (bead.y - h / 2f).toDouble()).toFloat() / dial.dialRadiusForTest())
+        assertEquals("the bead's place, across", expected.x, bead.x, 2f)
+        assertEquals("the bead's place, down", expected.y, bead.y, 2f)
+        val lit = ClockThemes.MIDNIGHT.decimal
+        val face = ClockThemes.MIDNIGHT.face
+        val out = Math.hypot((bead.x - w / 2f).toDouble(), (bead.y - h / 2f).toDouble()).toFloat() / dial.dialRadiusForTest()
+        // The bead itself: a pearl, the display's colour round the face's.
+        val edge = at(dial, 30.0, out + 0.038f)
+        assertTrue("there is no bead at five minutes", apart(map.getPixel(edge.x.toInt(), edge.y.toInt()), lit) < 30)
+        assertTrue("the bead has no middle", apart(map.getPixel(bead.x.toInt(), bead.y.toInt()), face) < 30)
+        // The track is lit from the top round to it…
+        for (degrees in listOf(4.0, 12.0, 20.0)) {
+            val p = at(dial, degrees, out)
+            assertTrue("the track is dark at $degrees degrees, short of the bead", apart(map.getPixel(p.x.toInt(), p.y.toInt()), lit) < 40)
+        }
+        // …and not past it.
+        for (degrees in listOf(50.0, 100.0, 200.0, 310.0)) {
+            val p = at(dial, degrees + 5.0, out)
+            assertTrue("the track is lit at $degrees degrees, past the bead", apart(map.getPixel(p.x.toInt(), p.y.toInt()), lit) > 150)
+        }
+        println("MEASURE the minutes' bead: %.3f of the dial's radius out, on a screen that reaches %.2f".format(out, 0.79f))
+        // It is outside the screen and inside the rim.
+        assertTrue("the beads' track is at $out of the radius", out > 0.82f && out < 0.95f)
+    }
+
+    @Test
+    fun `a dial with hands wears none, and a stopwatch with a screen wears none`() {
+        val hands = shoot(countdown(screen = false))
+        val handsPlain = shoot(countdown(screen = false) { bezelBeads = false })
+        assertTrue("the countdown with hands changed", hands.sameAs(handsPlain))
+        assertEquals(null, countdown(screen = false).beadForTest(ClockView.Hand.MINUTE))
+        // The stopwatch is not asked to: there is nothing on it to set.
+        val stopwatch = countdown { bezelBeads = false; chronoSettable = false }
+        assertEquals(null, stopwatch.beadForTest(ClockView.Hand.MINUTE))
+        val beaded = shoot(countdown())
+        assertFalse("the beads are not in the picture at all", beaded.sameAs(shoot(countdown { bezelBeads = false })))
+    }
+
+    // ------------------------------------------------------------- the finger
+
+    @Test
+    fun `the bead is taken round to twenty minutes, and the countdown is twenty minutes`() {
+        val dial = countdown()
+        drag(dial, dial.beadForTest(ClockView.Hand.MINUTE)!!, 120.0)
+        assertEquals("what the countdown was set to", 20 * 60_000L, set)
+        // And the bead is where it was left.
+        val bead = dial.beadForTest(ClockView.Hand.MINUTE)!!
+        val out = Math.hypot((bead.x - w / 2f).toDouble(), (bead.y - h / 2f).toDouble()).toFloat() / dial.dialRadiusForTest()
+        assertEquals(at(dial, 120.0, out).x, bead.x, 3f)
+        shoot(dial, "beads-twenty-minutes")
+    }
+
+    @Test
+    fun `once round is an hour, and the screen counts it`() {
+        val dial = countdown()
+        // From five minutes, on round past the top to ten past: an hour and ten.
+        drag(dial, dial.beadForTest(ClockView.Hand.MINUTE)!!, 60.0, turns = 1)
+        assertEquals("what the countdown was set to", 70 * 60_000L, set)
+        assertEquals("what the screen says", "01:10:00", dial.readoutText())
+        // And back the other way to nothing, where it stops.
+        val bead = dial.beadForTest(ClockView.Hand.MINUTE)!!
+        val down = android.os.SystemClock.uptimeMillis()
+        val out = Math.hypot((bead.x - w / 2f).toDouble(), (bead.y - h / 2f).toDouble()).toFloat() / dial.dialRadiusForTest()
+        touch(dial, MotionEvent.ACTION_DOWN, bead, down)
+        for (i in 1..200) {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+            touch(dial, MotionEvent.ACTION_MOVE, at(dial, 60.0 - i * 4.0, out), down)
+        }
+        // Let go still moving, and moving sideways, a long way to the
+        // side of where it was picked up: which is what a swipe to the
+        // next card looks like, and it is not one.
+        touch(dial, MotionEvent.ACTION_UP, at(dial, 60.0 - 800.0, out), down)
+        ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS)
+        assertEquals("wound back past nothing", 0L, set)
+    }
+
+    @Test
+    fun `the small bead is the seconds`() {
+        val dial = countdown()
+        val seconds = dial.beadForTest(ClockView.Hand.SECOND)!!
+        // It stands at the top, on five minutes and no seconds.
+        assertEquals("the seconds' bead, across", w / 2f, seconds.x, 2f)
+        // Away from the top, where the crown is, to a quarter past.
+        drag(dial, seconds, 90.0)
+        assertEquals("what the countdown was set to", 5 * 60_000L + 15_000L, set)
+        // And a dial told to have no second hand has no bead for one.
+        assertEquals(null, countdown { showSecondHand = false }.beadForTest(ClockView.Hand.SECOND))
+    }
+
+    @Test
+    fun `there is no hour hand to take hold of, and no hand anywhere but a bead`() {
+        val dial = countdown()
+        // Where the hands nobody could see were: the minute hand pointing
+        // at thirty degrees, the hour hand a little way round from the top.
+        for ((what, p) in listOf(
+            "where the minute hand was, half-way along" to at(dial, 30.0, 0.40f),
+            "where the hour hand was" to at(dial, 2.5, 0.35f),
+            "the middle of the screen" to at(dial, 90.0, 0.30f),
+            "the other side of the dial" to at(dial, 200.0, 0.60f),
+            "the track, a long way from either bead" to at(dial, 200.0, 0.875f)
+        )) {
+            dial.grabHandNear(p.x, p.y)
+            assertEquals("what a finger on $what takes hold of", null, dial.grabbedHandForTest())
+            // And a real one dragged from there sets nothing.
+            drag(dial, p, 250.0)
+            assertEquals("what a drag from $what set", null, set)
+        }
+        // The same places on a dial with hands, which is how it was: the
+        // first of them is a hand.
+        val hands = countdown(screen = false)
+        val along = at(hands, 30.0, 0.40f)
+        hands.grabHandNear(along.x, along.y)
+        assertTrue("a dial with hands has stopped giving them to a finger", hands.grabbedHandForTest() != null)
+        // On the bead it is the bead, and nowhere is it the hour.
+        val bead = dial.beadForTest(ClockView.Hand.MINUTE)!!
+        dial.grabHandNear(bead.x, bead.y)
+        assertEquals(ClockView.Hand.MINUTE, dial.grabbedHandForTest())
+        dial.releaseForTest()
+        for (degrees in 0 until 360 step 5) {
+            for (out in listOf(0.2f, 0.4f, 0.6f, 0.8f, 0.875f, 0.95f)) {
+                val p = at(dial, degrees.toDouble(), out)
+                dial.grabHandNear(p.x, p.y)
+                assertFalse("a finger at $degrees degrees, $out out, took the hour hand", dial.grabbedHandForTest() == ClockView.Hand.HOUR)
+                dial.releaseForTest()
+            }
+        }
+    }
+
+    @Test
+    fun `running, the ring is what is left and nothing on it can be moved`() {
+        val dial = countdown()
+        dial.chronoSettable = false
+        dial.chronoRunning = true
+        standing = 12 * 60_000L + 20_000L
+        val twelve = shoot(dial, "beads-running")
+        val bead = dial.beadForTest(ClockView.Hand.MINUTE)!!
+        dial.grabHandNear(bead.x, bead.y)
+        assertEquals("what a finger on the bead of a running countdown takes", null, dial.grabbedHandForTest())
+        drag(dial, bead, 200.0)
+        assertEquals(null, set)
+        // Three minutes on there is less of the track lit.
+        standing = 9 * 60_000L + 20_000L
+        val nine = shoot(dial)
+        val lit = ClockThemes.MIDNIGHT.decimal
+        // How much of the track is lit, counted along the track itself:
+        // the digits in the middle are lit too, and say something else.
+        fun litDegrees(map: Bitmap): Int =
+            (0 until 360).count { degrees ->
+                val p = at(dial, degrees + 0.5, 0.875f)
+                apart(map.getPixel(p.x.toInt(), p.y.toInt()), lit) < 40
+            }
+        println("MEASURE degrees of the track lit with 12:20 left: ${litDegrees(twelve)}; with 9:20: ${litDegrees(nine)}")
+        // Six degrees to the minute, and a bead's width at the end of it.
+        assertEquals("degrees lit with 12:20 left", 74f, litDegrees(twelve).toFloat(), 6f)
+        assertEquals("degrees lit with 9:20 left", 56f, litDegrees(nine).toFloat(), 6f)
+        // And the halo that says a bead can be taken is not there to say it.
+        dial.chronoSettable = true
+        dial.chronoRunning = false
+        assertFalse("a bead that can be moved looks like one that cannot", shoot(dial).sameAs(nine))
+    }
+
+    @Test
+    fun `a pusher under the track is still a pusher, unless the bead is on it`() {
+        var started = 0
+        // Seven and a half minutes: the bead at forty-five degrees, a
+        // thumb's width inside the pusher that starts the countdown.
+        val dial = countdown { onChronoStartStop = { started++ } }
+        standing = 7 * 60_000L + 30_000L
+        shoot(dial)
+        val bead = dial.beadForTest(ClockView.Hand.MINUTE)!!
+        drag(dial, bead, 120.0)
+        assertEquals("the countdown was started by a finger on the bead", 0, started)
+        assertEquals(20 * 60_000L, set)
+        // The pusher itself, out on the case, with the bead gone elsewhere.
+        val pusher = at(dial, 45.0, 1.03f)
+        val down = android.os.SystemClock.uptimeMillis()
+        touch(dial, MotionEvent.ACTION_DOWN, pusher, down)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(60))
+        touch(dial, MotionEvent.ACTION_UP, pusher, down)
+        assertEquals("presses of the pusher", 1, started)
+    }
+
+    // ---------------------------------------------------------------- the app
+
+    @Test
+    fun `the countdown of the clock made of digits is set by its bead`() {
+        prefs.edit().clear()
+            .putBoolean(Prefs.OVERLAY_ASKED, true)
+            .putBoolean(Prefs.FACE_ASKED, true)
+            .putString(Prefs.FACE, Face.DIGITAL.key)
+            .putString(Prefs.THEME, "terminal")
+            .commit()
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            val app = c.get()
+            app.goToForTest(Card.REVERSE)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            val dial = app.countdownForTest()!!
+            assertTrue("the digits' countdown has hands", dial.lcdChrono)
+            val bead = dial.beadForTest(ClockView.Hand.MINUTE)
+            assertTrue("the digits' countdown has no bead", bead != null)
+            val before = app.countdownRemainingForTest()
+            // Round to twenty-five minutes.
+            val down = android.os.SystemClock.uptimeMillis()
+            val cx = dial.width / 2f
+            val cy = dial.height / 2f
+            val out = Math.hypot((bead!!.x - cx).toDouble(), (bead.y - cy).toDouble())
+            val from = Math.toDegrees(Math.atan2((bead.x - cx).toDouble(), (cy - bead.y).toDouble()))
+            fun on(degrees: Double) = PointF(
+                cx + (Math.sin(Math.toRadians(degrees)) * out).toFloat(),
+                cy - (Math.cos(Math.toRadians(degrees)) * out).toFloat()
+            )
+            touch(dial, MotionEvent.ACTION_DOWN, bead, down)
+            var sweep = (150.0 - from) % 360.0
+            if (sweep < 0) sweep += 360.0
+            for (i in 1..40) {
+                ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+                touch(dial, MotionEvent.ACTION_MOVE, on(from + sweep * i / 40), down)
+            }
+            ShadowSystemClock.advanceBy(Duration.ofMillis(120))
+            touch(dial, MotionEvent.ACTION_UP, on(150.0), down)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            println("MEASURE the digits' countdown: ${before / 1000} s before the bead was moved, ${app.countdownRemainingForTest() / 1000} s after")
+            assertEquals("what the app's countdown stands at", 25 * 60_000L, app.countdownRemainingForTest())
+            val screen = app.findViewById<View>(android.R.id.content)
+            screen.measure(
+                View.MeasureSpec.makeMeasureSpec(screen.width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(screen.height, View.MeasureSpec.EXACTLY)
+            )
+            screen.layout(0, 0, screen.width, screen.height)
+            shoot(screen, "digital-countdown-beads")
+        }
+        // On the dial that has hands the same card has none.
+        prefs.edit().putString(Prefs.FACE, Face.ANALOG.key).commit()
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            c.get().goToForTest(Card.REVERSE)
+            assertEquals(null, c.get().countdownForTest()!!.beadForTest(ClockView.Hand.MINUTE))
+        }
+    }
+}

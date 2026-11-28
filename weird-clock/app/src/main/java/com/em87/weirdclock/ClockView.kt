@@ -1415,6 +1415,14 @@ class ClockView @JvmOverloads constructor(
                 val straightSwipe = kotlin.math.abs(dx) > width * 0.25f &&
                     kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f
                 if (chronoProvider != null && straightSwipe) {
+                    // Not with a bead in hand. A hand is caught by a swipe
+                    // that only happened to cross it, which is what this
+                    // is for; a bead is a small thing a finger went to on
+                    // purpose, and one taken twice round and let go while
+                    // still moving ends a long way sideways of where it
+                    // was picked up, going fast — which is the shape of a
+                    // swipe and is a countdown being set.
+                    if (draggedHand != null && beaded()) return false
                     if (draggedHand != null) abortDragForSwipe()
                     return onHorizontalSwipe?.invoke(velocityX > 0) ?: false
                 }
@@ -1952,6 +1960,10 @@ class ClockView @JvmOverloads constructor(
         // The second-hand tab outranks the crown: setting seconds beats
         // cuckoo noises.
         if (secondHandRingHit(x, y)) return 0
+        // And so does a bead with a finger squarely on it: the track runs
+        // under all three, and a bead at seven minutes is a thumb's width
+        // from the pusher that starts the thing.
+        if (beadNear(x, y, within = 0.55f) != null) return 0
         if (!chronoButtons) return 0
         val cx = width / 2f
         val cy = height / 2f
@@ -2098,6 +2110,15 @@ class ClockView @JvmOverloads constructor(
         val cx = width / 2f
         val cy = height / 2f
         val r = dialRadius()
+        // A dial with a screen for a movement has no hands to take hold
+        // of, seen or unseen: a bead, or nothing. See [bezelBeads].
+        if (lcdChrono && chronoProvider != null) {
+            beadNear(x, y)?.let {
+                draggedHand = it
+                lastTouchDeg = touchAngleDeg(x, y)
+            }
+            return
+        }
         if (hypot(x - cx, y - cy) < r * 0.12f) return
         val a = currentAngles()
 
@@ -3709,6 +3730,7 @@ class ClockView @JvmOverloads constructor(
                 // with lines through it.
                 drawFastScale(canvas, cx, cy, r)
                 drawLapGhosts(canvas, cx, cy, r)
+                drawBeads(canvas, cx, cy, r)
             }
             Furniture.READOUT -> drawReadout(canvas, cx, cy, r, live)
         }
@@ -3867,6 +3889,11 @@ class ClockView @JvmOverloads constructor(
             // A lap is the hands where they stood, and they can have
             // stood anywhere: as far as the longest of them reaches.
             val reach = maxOf(apothemRadius(), r * faceScale()) * HAND_REACH + 2f
+            box.union(cx - reach, cy - reach, cx + reach, cy + reach)
+        }
+        if (beaded()) {
+            // The track, and a bead's halo standing out from it.
+            val reach = beadTrack() + beadSize(Hand.MINUTE) * 1.7f + 2f
             box.union(cx - reach, cy - reach, cx + reach, cy + reach)
         }
         return !box.isEmpty
@@ -4113,6 +4140,171 @@ class ClockView @JvmOverloads constructor(
             field = value
             invalidate()
         }
+
+    /**
+     * Whether a chronograph with a screen in it is wound by beads on its
+     * bezel.
+     *
+     * Reported from a phone, on the countdown of the clock made of
+     * digits: there was a ghost of a minute hand on it, and of an hour
+     * hand. There was. A dial with a screen for a movement draws no
+     * hands, and its hands were still there to be taken hold of — they
+     * were how its length was set — so a countdown was set by dragging at
+     * a place on a blank bezel where a hand nobody could see happened to
+     * be pointing.
+     *
+     * What a countdown that is set by turning something looks like is a
+     * kitchen timer, or the bezel of a diver's watch: a ring with a mark
+     * on it, turned to the minutes wanted. So the bezel has a track and
+     * two beads on it. The larger is the minutes, with the track lit
+     * behind it from the top round to where it stands; once round is an
+     * hour, and going on round is more hours, which the screen counts.
+     * The smaller is the seconds. There is no third: an hour hand on a
+     * countdown is a second handle on the same quantity, and the one that
+     * was most often caught by mistake.
+     *
+     * And running, the same ring is what is left: the lit part drains
+     * back to the top with the minutes and the small bead goes round
+     * with the seconds, which is the one thing a screenful of digits
+     * could not say at a glance — how much of it has gone.
+     *
+     * Nothing on a dial that has hands, which shows all this already.
+     */
+    var bezelBeads = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /** Whether this dial is wearing them: a screen for a movement, and asked to. */
+    private fun beaded(): Boolean = bezelBeads && lcdChrono && chronoProvider != null && !skyOnly
+
+    /** How far out the beads' track is, and how large each bead. */
+    private fun beadTrack(): Float = apothemRadius() * BEAD_TRACK
+
+    private fun beadSize(hand: Hand): Float =
+        dialRadius() * faceScale() * (if (hand == Hand.MINUTE) BEAD_MINUTE else BEAD_SECOND)
+
+    /** Whether [hand] has a bead: the minutes always, the seconds where there is a second hand to have. */
+    private fun hasBead(hand: Hand): Boolean = when (hand) {
+        Hand.MINUTE -> true
+        Hand.SECOND -> showSecondHand
+        Hand.HOUR -> false
+    }
+
+    /** Where [hand]'s bead is. */
+    private fun beadAt(hand: Hand, a: Angles, cx: Float, cy: Float): PointF =
+        pointAt(cx, cy, angleOf(hand, a), beadTrack())
+
+    /**
+     * The bead under a finger at ([x], [y]), if there is one near enough,
+     * and if this is a countdown standing still to be set.
+     *
+     * By how far the finger is from the bead itself, which is a thing
+     * that can be seen, and not from a line to it. The larger wins a
+     * touch that could be either: it is the one most countdowns are set
+     * with, and the smaller can always be reached where they are apart.
+     * [within] is how near counts, as a share of the usual reach.
+     */
+    private fun beadNear(x: Float, y: Float, within: Float = 1f): Hand? {
+        if (!beaded() || !chronoSettable) return null
+        val cx = width / 2f
+        val cy = height / 2f
+        val a = currentAngles()
+        val reach = max(dialRadius() * 0.13f, 30f * resources.displayMetrics.density) * within
+        var best: Hand? = null
+        var nearest = Float.MAX_VALUE
+        for (hand in arrayOf(Hand.MINUTE, Hand.SECOND)) {
+            if (!hasBead(hand)) continue
+            val at = beadAt(hand, a, cx, cy)
+            val d = hypot(x - at.x, y - at.y)
+            // The small one has to be clearly nearer to take it from the large.
+            val counted = if (hand == Hand.SECOND) d * 1.25f else d
+            if (d <= reach && counted < nearest) {
+                nearest = counted
+                best = hand
+            }
+        }
+        return best
+    }
+
+    /** For the tests: where a bead is drawn, and which one a finger there would take. */
+    internal fun beadForTest(hand: Hand): PointF? =
+        if (beaded() && hasBead(hand)) beadAt(hand, currentAngles(), width / 2f, height / 2f) else null
+
+    internal fun beadNearForTest(x: Float, y: Float): Hand? = beadNear(x, y)
+
+    /**
+     * The track, the lit part of it, and the beads.
+     *
+     * Drawn with the rest of what belongs to the chronograph and not to
+     * the clock, so that it arrives and leaves with the scale of tenths
+     * on a dial that has hands.
+     */
+    private fun drawBeads(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        if (!beaded()) return
+        val a = currentAngles()
+        val track = beadTrack()
+        val thick = r * faceScale() * BEAD_ARC
+        val keepColour = digitalPaint.color
+        val keepAlpha = digitalPaint.alpha
+        val keepWidth = digitalPaint.strokeWidth
+        val keepStyle = digitalPaint.style
+        // The track: where a bead can be, all the way round.
+        digitalPaint.style = Paint.Style.STROKE
+        digitalPaint.color = theme.minorTick
+        digitalPaint.alpha = 70
+        digitalPaint.strokeWidth = thick * 0.45f
+        canvas.drawCircle(cx, cy, track, digitalPaint)
+        // And the twelve fives of the hour, as a kitchen timer has them.
+        digitalPaint.alpha = 150
+        digitalPaint.style = Paint.Style.FILL
+        for (i in 0 until 12) {
+            val at = pointAt(cx, cy, i * 30f, track)
+            canvas.drawCircle(at.x, at.y, thick * (if (i % 3 == 0) 0.55f else 0.36f), digitalPaint)
+        }
+        // What is set, or what is left: lit from the top round to the
+        // minutes' bead, the way the hand it stands for goes.
+        val minutes = ((angleOf(Hand.MINUTE, a) % 360f) + 360f) % 360f
+        digitalPaint.style = Paint.Style.STROKE
+        digitalPaint.color = theme.decimal
+        digitalPaint.alpha = 235
+        digitalPaint.strokeWidth = thick
+        beadOval.set(cx - track, cy - track, cx + track, cy + track)
+        if (minutes > 0.05f) {
+            canvas.drawArc(beadOval, -90f, if (mirrored) -minutes else minutes, false, digitalPaint)
+        }
+        digitalPaint.style = Paint.Style.FILL
+        if (hasBead(Hand.SECOND)) {
+            val at = beadAt(Hand.SECOND, a, cx, cy)
+            digitalPaint.color = theme.secondHand
+            digitalPaint.alpha = 255
+            canvas.drawCircle(at.x, at.y, beadSize(Hand.SECOND), digitalPaint)
+        }
+        val at = beadAt(Hand.MINUTE, a, cx, cy)
+        val size = beadSize(Hand.MINUTE)
+        if (chronoSettable) {
+            // A halo round the one that can be taken hold of, while it
+            // can: a bead on a track is a thing to slide, and a faint
+            // ring round it is where the finger goes.
+            digitalPaint.color = theme.decimal
+            digitalPaint.alpha = 60
+            canvas.drawCircle(at.x, at.y, size * 1.7f, digitalPaint)
+        }
+        digitalPaint.color = theme.decimal
+        digitalPaint.alpha = 255
+        canvas.drawCircle(at.x, at.y, size, digitalPaint)
+        // A pearl and not a dot: the face's own colour in the middle of it.
+        digitalPaint.color = theme.face
+        canvas.drawCircle(at.x, at.y, size * 0.42f, digitalPaint)
+        digitalPaint.color = keepColour
+        digitalPaint.alpha = keepAlpha
+        digitalPaint.strokeWidth = keepWidth
+        digitalPaint.style = keepStyle
+    }
+
+    private val beadOval = RectF()
 
     /**
      * The sky, and nothing else.
@@ -6905,6 +7097,18 @@ class ClockView @JvmOverloads constructor(
          * widest of them, and a little.
          */
         private const val HAND_REACH = 0.90f
+
+        /**
+         * The beads on the bezel of a chronograph with a screen in it:
+         * how far out their track is, against the circle inside the
+         * dial — outside the corners of the screen and inside the rim —
+         * how thick its lit part, and how large the two beads, against
+         * the dial.
+         */
+        private const val BEAD_TRACK = 0.875f
+        private const val BEAD_ARC = 0.030f
+        private const val BEAD_MINUTE = 0.052f
+        private const val BEAD_SECOND = 0.030f
 
         /**
          * How far from its middle the sky token is drawn, in moon radii.
