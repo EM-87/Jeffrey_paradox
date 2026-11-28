@@ -586,6 +586,53 @@ class SameFaceThroughSmallerLayersTest {
     }
 
     /**
+     * The scale of tenths is under the laps and not across them.
+     *
+     * A lap is the hands where they stood, and ten division marks drawn
+     * over them were lines through every lap on the dial. The order is
+     * two lines of code that have just been moved, and nothing held it.
+     */
+    @Test
+    fun `a lap lies over the scale of tenths, not under it`() {
+        // One lap at six minutes exactly: its minute hand on the mark at
+        // thirty-six degrees, which it is wider than.
+        var reading = 360_000L
+        val dial = ClockView(context).apply {
+            chronoProvider = { reading }
+            chronoButtons = true
+            showDigitalReadout = false
+        }.onACard()
+        dial.recordLap()
+        // And the hands themselves taken somewhere else.
+        reading = 20 * 60_000L + 30_000L
+        val picture = frame(dial, whole = false).picture
+        val r = dial.dialRadiusForTest()
+        fun at(degrees: Double, out: Float): Int {
+            val a = Math.toRadians(degrees)
+            return picture.getPixel(
+                (w / 2f + Math.sin(a).toFloat() * r * out).toInt(),
+                (h / 2f - Math.cos(a).toFloat() * r * out).toInt()
+            )
+        }
+        fun apart(p: Int, q: Int): Int =
+            intArrayOf(0, 8, 16).sumOf { kotlin.math.abs(((p shr it) and 0xFF) - ((q shr it) and 0xFF)) }
+        val crossing = at(36.0, 0.33f)
+        // The lap's hand a little further out, clear of the marks, and a
+        // mark with no hand near it.
+        val hand = at(36.0, 0.50f)
+        val mark = at(108.0, 0.33f)
+        println("MEASURE where a lap's hand crosses a mark of the scale: %08x; the hand alone %08x, a mark alone %08x".format(crossing, hand, mark))
+        assertTrue("the hand and the mark are the same colour, and the test says nothing", apart(hand, mark) > 60)
+        // The colour of the hand, then, with a little of the mark showing
+        // through it: a lap is drawn fainter than a hand. The other way
+        // up it is more than half the mark's.
+        assertTrue(
+            "the mark is drawn across the lap: ${apart(crossing, hand)} from the hand, ${apart(crossing, mark)} from the mark",
+            apart(crossing, hand) < apart(crossing, mark) && apart(crossing, hand) < 80
+        )
+    }
+
+    /**
      * And the one place the picture was meant to change. A chronograph
      * with a screen in it has no tenths hand and no scale for one, and
      * handed its hands back to a clock that then faded a ring of ten

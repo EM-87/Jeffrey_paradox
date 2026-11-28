@@ -150,8 +150,10 @@ class HandOverLayersTest {
                         "MEASURE $wearing, handed over to $to: at most $most layers in a frame, " +
                             "covering %.2f of the view between them".format(widest)
                     )
-                    if (most > MOST) wrong += "$most layers in one frame of the hand-over to $to on $wearing"
-                    if (widest > WIDEST) wrong += "the layers of the hand-over to $to on $wearing cover $widest of the view"
+                    val few = if (dressed) MOST else MOST_BARE
+                    val narrow = if (dressed) WIDEST else WIDEST_BARE
+                    if (most > few) wrong += "$most layers in one frame of the hand-over to $to on $wearing"
+                    if (widest > narrow) wrong += "the layers of the hand-over to $to on $wearing cover $widest of the view"
                 }
             }
         }
@@ -160,15 +162,21 @@ class HandOverLayersTest {
 
     private companion object {
         /**
-         * The most layers a frame of a hand-over may ask for. There were
-         * six in every frame, whatever the dials were wearing.
+         * The most layers a frame of a hand-over may ask for, between a
+         * dial wearing everything and a chronograph, and between a bare
+         * one and a chronograph: a scale of tenths and a row of digits.
+         * There were six in every frame, whatever the dials were wearing.
          */
         const val MOST = 4
+        const val MOST_BARE = 2
 
         /**
-         * And the most of the view they may cover, added together: half
-         * of it. They covered six times it.
+         * And the most of the view they may cover, added together. They
+         * covered six times it. Measured at 0.26 and 0.14; a layer left
+         * running down to the bottom of the card for a ladder of laps
+         * that is not there is a third of the view by itself.
          */
-        const val WIDEST = 0.5f
+        const val WIDEST = 0.35f
+        const val WIDEST_BARE = 0.20f
     }
 }
