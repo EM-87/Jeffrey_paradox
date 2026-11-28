@@ -3918,11 +3918,22 @@ class ClockView @JvmOverloads constructor(
         val inside = lcd()
         val digitH = readoutDigitHeight(r, text, inside)
         if (inside) {
-            // A screen cut into the face: the glass, and the soft edge
-            // it sits in, which runs a little past the bezel at the
-            // corners of a long row.
-            val reach = r * SCREEN_REACH
-            box.set(cx - reach, cy - reach, cx + reach, cy + reach)
+            // A screen cut into the face: the glass, and the soft edge it
+            // sits in, which spreads all round it and hangs a third of
+            // its own depth lower.
+            val underH = screenUnderHeight(r)
+            val units = readoutUnits()
+            screenGlass(cx, cy, r, digitH, underH, text, units, box)
+            val soft = digitH * SCREEN_RECESS
+            box.set(
+                box.left - soft - 2f, box.top - soft * 0.65f - 2f,
+                box.right + soft + 2f, box.bottom + soft * 1.35f + 2f
+            )
+            // And the digits themselves, should the glass ever have been
+            // made to fit a bezel smaller than the row it is for.
+            val row = sevenSegmentWidth(text, digitH, units) / 2f + digitH * 0.2f
+            val under = if (underH > 0f) digitH * 0.72f + underH else digitH * 0.5f
+            box.union(cx - row, cy - digitH * 0.7f, cx + row, cy + under + digitH * 0.2f)
         } else {
             // A caption under the dial: the row, the unit marks over
             // it, and the smaller row that can hang below.
@@ -4757,8 +4768,7 @@ class ClockView @JvmOverloads constructor(
             // The window the digits sit behind, on the face that is a
             // display. Drawn before them, because it is what they are on.
             if (inside) {
-                val underH = if (secondReadout?.invoke() != null) r * 0.10f else 0f
-                drawScreenFrame(canvas, cx, cy, r, digitH, underH, it, liveUnits)
+                drawScreenFrame(canvas, cx, cy, r, digitH, screenUnderHeight(r), it, liveUnits)
             }
             // The unlit bars behind it, on the face that is a display.
             // A screen you can only see the lit half of is a picture of a
@@ -4833,6 +4843,10 @@ class ClockView @JvmOverloads constructor(
     private fun readoutTop(cy: Float, digitH: Float, inside: Boolean): Float =
         if (inside) cy - digitH / 2f
         else min(cy + boundaryRadius(180f) + digitH * 0.4f, height - digitH * 1.6f)
+
+    /** How tall the smaller row under the digits is on a screen, or nothing where there is none. */
+    private fun screenUnderHeight(r: Float): Float =
+        if (secondReadout?.invoke() != null) r * 0.10f else 0f
 
     /** How far the unfolded lap list can scroll past the bottom edge. */
     private fun maxLapScroll(): Float {
@@ -6497,6 +6511,34 @@ class ClockView @JvmOverloads constructor(
     private val screenPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /**
+     * Where the glass of that screen is, into [out]: wide enough for the
+     * row of digits and whatever hangs under it, and held inside the
+     * bezel by its corners — see [ScreenFrame.fit].
+     *
+     * By itself because two things need it and must agree: the drawing,
+     * and the layer the readout is faded through on a hand-over, which
+     * is cut to this and the soft edge round it and no bigger.
+     */
+    private fun screenGlass(
+        cx: Float, cy: Float, r: Float,
+        digitH: Float, underH: Float, text: String, units: Array<String>?,
+        out: RectF
+    ) {
+        val rowW = sevenSegmentWidth(text, digitH, units)
+        val underW = if (underH > 0f) sevenSegmentWidth(text, underH, null) else 0f
+        val wanted = maxOf(rowW, underW) / 2f + digitH * ScreenFrame.PAD_X
+        // The second row hangs below the middle, so the panel is not
+        // centred on the digits — it is centred on everything in it.
+        val topEdge = cy - digitH / 2f - digitH * ScreenFrame.PAD_Y
+        val bottomEdge =
+            if (underH > 0f) cy + digitH * 0.72f + underH + digitH * ScreenFrame.PAD_Y
+            else cy + digitH / 2f + digitH * ScreenFrame.PAD_Y
+        val middle = (topEdge + bottomEdge) / 2f
+        val fitted = ScreenFrame.fit(wanted, (bottomEdge - topEdge) / 2f, r)
+        out.set(cx - fitted[0], middle - fitted[1], cx + fitted[0], middle + fitted[1])
+    }
+
+    /**
      * The screen the readout is printed on.
      *
      * This face was a bezel with a row of lit bars floating in the middle
@@ -6522,25 +6564,16 @@ class ClockView @JvmOverloads constructor(
         text: String,
         units: Array<String>?
     ) {
-        val rowW = sevenSegmentWidth(text, digitH, units)
-        val underW = if (underH > 0f) sevenSegmentWidth(text, underH, null) else 0f
-        val wanted = maxOf(rowW, underW) / 2f + digitH * ScreenFrame.PAD_X
-        // The second row hangs below the middle, so the panel is not
-        // centred on the digits — it is centred on everything in it.
-        val topEdge = cy - digitH / 2f - digitH * ScreenFrame.PAD_Y
-        val bottomEdge =
-            if (underH > 0f) cy + digitH * 0.72f + underH + digitH * ScreenFrame.PAD_Y
-            else cy + digitH / 2f + digitH * ScreenFrame.PAD_Y
-        val middle = (topEdge + bottomEdge) / 2f
-        val fitted = ScreenFrame.fit(wanted, (bottomEdge - topEdge) / 2f, r)
-        val halfW = fitted[0]
-        val halfH = fitted[1]
+        screenGlass(cx, cy, r, digitH, underH, text, units, screenRect)
+        val halfW = screenRect.width() / 2f
+        val halfH = screenRect.height() / 2f
+        val middle = screenRect.centerY()
         val corner = minOf(halfW, halfH) * 2f * ScreenFrame.CORNER
 
         // The recess. Widest and faintest first, the way the hands' own
         // shadows are drawn and for the same reason — a mask filter is one
         // call and is among the things a hardware canvas declines.
-        val blur = digitH * 0.20f
+        val blur = digitH * SCREEN_RECESS
         screenPaint.style = Paint.Style.FILL
         for (i in ScreenFrame.SPREAD.indices) {
             val out = blur * ScreenFrame.SPREAD[i]
@@ -7243,11 +7276,10 @@ class ClockView @JvmOverloads constructor(
         private const val TOKEN_REACH = 2.2f
 
         /**
-         * How far from the middle of the dial the screen on a face that
-         * has one can reach, in dial radii: its corners are held inside
-         * [ScreenFrame.REACH] and the recess it sits in spreads past them.
+         * How far the soft edge a screen sits in spreads from its glass,
+         * in digit heights.
          */
-        private const val SCREEN_REACH = 1.1f
+        private const val SCREEN_RECESS = 0.20f
         /** How tall a bubble is allowed to get before the note is cut off. */
         private const val MAX_BUBBLE_LINES = 5
 
