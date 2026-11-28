@@ -1021,6 +1021,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         if (!prefs.getBoolean(Prefs.FACE_ASKED, false) && prefs.contains(Prefs.OVERLAY_ASKED)) {
             prefs.edit().putBoolean(Prefs.FACE_ASKED, true).apply()
         }
+        // And somebody who has been asked nothing yet, by the same two
+        // answers, is opening the app for the first time.
+        val newcomer = !prefs.getBoolean(Prefs.FACE_ASKED, false) && !prefs.contains(Prefs.OVERLAY_ASKED)
         face = Face.of(prefs)
         // Unless a widget has asked for one for this visit — see
         // [EXTRA_SHOW_FACE]. Nothing is written down: the next time the
@@ -1069,6 +1072,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             }
             prefs.edit().putBoolean(Prefs.ONCE_MIGRATED, true).apply()
         }
+        // A new clock's list has six alarms in it, all off. After the
+        // rewrite above and not before: one of the six has no days, on
+        // purpose, and would have been made daily with the rest.
+        AlarmExamples.offer(this, prefs, newcomer)
         alarmCards = AlarmCards(
             host = this,
             prefs = prefs,

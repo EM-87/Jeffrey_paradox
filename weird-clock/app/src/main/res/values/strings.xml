@@ -238,6 +238,13 @@
     <string name="pref_alarm_ramp_summary">Alarms start quiet and climb to full volume over a minute</string>
     <string name="alarm_label_title">Alarm label</string>
     <string name="alarm_label_hint">Add a label…</string>
+    <string name="alarm_example_wake_up">Wake up</string>
+    <string name="alarm_example_wake_up_late">Wake up late</string>
+    <string name="alarm_example_pills">Pills</string>
+    <string name="alarm_example_pills_notes">Ibuprofen\nAmoxicillin</string>
+    <string name="alarm_example_gym">Gym</string>
+    <string name="alarm_example_once">One time event</string>
+    <string name="alarm_example_trash">Trash</string>
     <string name="widget_hourglass_label">Hourglass</string>
     <string name="widget_hourglass_description">Hourglass showing the running countdown</string>
     <string name="countdown_channel_name">Countdown</string>

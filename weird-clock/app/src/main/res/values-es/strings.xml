@@ -181,6 +181,13 @@
     <string name="pref_alarm_ramp_summary">Las alarmas empiezan suaves y suben a volumen completo en un minuto</string>
     <string name="alarm_label_title">Etiqueta de la alarma</string>
     <string name="alarm_label_hint">Añadir etiqueta…</string>
+    <string name="alarm_example_wake_up">Despertar</string>
+    <string name="alarm_example_wake_up_late">Despertar tarde</string>
+    <string name="alarm_example_pills">Pastillas</string>
+    <string name="alarm_example_pills_notes">Ibuprofeno\nAmoxicilina</string>
+    <string name="alarm_example_gym">Gimnasio</string>
+    <string name="alarm_example_once">Evento único</string>
+    <string name="alarm_example_trash">Basura</string>
     <string name="widget_hourglass_label">Reloj de arena</string>
     <string name="widget_hourglass_description">Reloj de arena con la cuenta atrás en marcha</string>
     <string name="countdown_channel_name">Cuenta atrás</string>

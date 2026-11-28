@@ -904,6 +904,9 @@ object Prefs {
     /** One-time rewrite of day-less alarms when they stopped meaning "daily". */
     const val ONCE_MIGRATED = "pref_once_migrated"
 
+    /** Set once a new clock has been given its example alarms — see [AlarmExamples]. */
+    const val ALARM_EXAMPLES = "pref_alarm_examples"
+
     const val NIGHT_DIM = "pref_night_dim"
     const val WEEK_START_MONDAY = "pref_week_start_monday"
     const val PAST_DAYS = "pref_past_days"
