@@ -265,7 +265,9 @@ class BezelBeadsTest {
         val along = at(hands, 30.0, 0.40f)
         hands.grabHandNear(along.x, along.y)
         assertTrue("a dial with hands has stopped giving them to a finger", hands.grabbedHandForTest() != null)
-        // On the bead it is the bead, and nowhere is it the hour.
+        // On the bead it is the bead, and nowhere is it the hour: there
+        // is no third bead, for the hours, to be drawn or taken.
+        assertEquals("the bead of the hours", null, dial.beadForTest(ClockView.Hand.HOUR))
         val bead = dial.beadForTest(ClockView.Hand.MINUTE)!!
         dial.grabHandNear(bead.x, bead.y)
         assertEquals(ClockView.Hand.MINUTE, dial.grabbedHandForTest())
@@ -310,7 +312,52 @@ class BezelBeadsTest {
         // And the halo that says a bead can be taken is not there to say it.
         dial.chronoSettable = true
         dial.chronoRunning = false
-        assertFalse("a bead that can be moved looks like one that cannot", shoot(dial).sameAs(nine))
+        val still = shoot(dial)
+        assertFalse("a bead that can be moved looks like one that cannot", still.sameAs(nine))
+        // Looked for where it is: just outside the bead, towards the
+        // middle of the dial, on the bare face. The two pictures differ
+        // in other things too — a pusher changes colour — and were
+        // saying nothing about this one.
+        val now = dial.beadForTest(ClockView.Hand.MINUTE)!!
+        val r = dial.dialRadiusForTest()
+        val far = Math.hypot((now.x - w / 2f).toDouble(), (now.y - h / 2f).toDouble()).toFloat()
+        val inX = (now.x + (w / 2f - now.x) / far * r * 0.052f * 1.35f).toInt()
+        val inY = (now.y + (h / 2f - now.y) / far * r * 0.052f * 1.35f).toInt()
+        val face = ClockThemes.MIDNIGHT.face
+        println("MEASURE beside the bead: ${apart(still.getPixel(inX, inY), face)} from the face's colour standing still, ${apart(nine.getPixel(inX, inY), face)} running")
+        assertTrue("no halo round a bead that can be taken", apart(still.getPixel(inX, inY), face) > 50)
+        assertTrue("a halo round a bead that cannot", apart(nine.getPixel(inX, inY), face) < 20)
+    }
+
+    /**
+     * Where the two beads are together a finger gets the larger, which
+     * is the one most countdowns are set with; the smaller is taken
+     * where it stands apart.
+     */
+    @Test
+    fun `where the two beads are together it is the minutes' that is taken`() {
+        val dial = countdown()
+        standing = 5 * 60_000L + 5_000L
+        shoot(dial)
+        val minutes = dial.beadForTest(ClockView.Hand.MINUTE)!!
+        val seconds = dial.beadForTest(ClockView.Hand.SECOND)!!
+        val between = Math.hypot((minutes.x - seconds.x).toDouble(), (minutes.y - seconds.y).toDouble())
+        assertTrue("the two beads are $between apart, which is not together", between < 12.0)
+        assertEquals(ClockView.Hand.MINUTE, dial.beadNearForTest(minutes.x, minutes.y))
+        // And half-way between the two of them, where it could be
+        // either. Squarely on the smaller it is the smaller still, which
+        // nobody could do on purpose with the two this close.
+        assertEquals(
+            ClockView.Hand.MINUTE,
+            dial.beadNearForTest((minutes.x + seconds.x) / 2f, (minutes.y + seconds.y) / 2f)
+        )
+        // Apart, each is its own.
+        standing = 5 * 60_000L + 20_000L
+        shoot(dial)
+        val apartNow = dial.beadForTest(ClockView.Hand.SECOND)!!
+        assertEquals(ClockView.Hand.SECOND, dial.beadNearForTest(apartNow.x, apartNow.y))
+        val own = dial.beadForTest(ClockView.Hand.MINUTE)!!
+        assertEquals(ClockView.Hand.MINUTE, dial.beadNearForTest(own.x, own.y))
     }
 
     @Test

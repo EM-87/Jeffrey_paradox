@@ -316,6 +316,18 @@ class SameFaceThroughSmallerLayersTest {
             if (minX < left || minY < top || maxX >= right || maxY >= bottom) {
                 wrong += "$what: its $group is drawn in $minX,$minY..$maxX,$maxY and its layer is cut to $left,$top..${right - 1},${bottom - 1}"
             }
+            // And no bigger than it need be, where what is drawn is one
+            // thing with an edge: a screen cut into a face, with no
+            // ladder of laps under it. A layer is paid for by its size.
+            if (group == ClockView.Furniture.READOUT && dial.lcdChrono && !dial.flatChrono &&
+                dial.chronoProvider != null && dial.exportLaps().isEmpty()
+            ) {
+                val cut = (right - left).toLong() * (bottom - top)
+                val drawn = (maxX - minX + 1).toLong() * (maxY - minY + 1)
+                if (cut * 10 > drawn * 13) {
+                    wrong += "$what: a screen's layer is $cut pixels for the $drawn that are drawn in it"
+                }
+            }
             // How near it came, on the sides the view itself does not end.
             if (left > 0) nearest = minOf(nearest, (minX - left).toFloat())
             if (top > 0) nearest = minOf(nearest, (minY - top).toFloat())
@@ -610,6 +622,9 @@ class SameFaceThroughSmallerLayersTest {
                     lcdChrono = true
                     flatChrono = true
                     mirrored = minutes == 17L
+                    // Asked to wear the sky's token, which it does not:
+                    // and a layer is not to be cut for it.
+                    showMoonPhase = true
                 }
                 wrong += bothWays(
                     "a stopwatch and a countdown that are charts, at $minutes on a $shape",

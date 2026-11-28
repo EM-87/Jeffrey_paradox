@@ -539,6 +539,17 @@ class FlatChronographTest {
         assertTrue(notches.all { it > LogScale.FIRST_MS && it < LogScale.LAST_MS })
         assertTrue(LogScale.NAMED.none { it.first in notches })
         assertTrue("twenty hours is notched and fifty is not", 20 * 3_600_000L in notches && 50 * 3_600_000L !in notches)
+        // Two to nine and twenty to fifty of seconds and of minutes,
+        // and of hours as far as a day goes: thirty-three.
+        assertEquals(2_000L, notches.first())
+        assertEquals(20 * 3_600_000L, notches.last())
+        for (unit in listOf(1_000L, 60_000L, 3_600_000L)) {
+            for (n in 2..9) assertTrue("$n of $unit is not notched", unit * n in notches)
+        }
+        for (unit in listOf(1_000L, 60_000L)) {
+            for (n in listOf(20, 30, 40, 50)) assertTrue("$n of $unit is not notched", unit * n in notches)
+        }
+        assertEquals(33, notches.size)
     }
 
     @Test
@@ -769,6 +780,94 @@ class FlatChronographTest {
         val counting = countdown(5 * 60_000L) { chronoSettable = false; chronoRunning = true }
         drag(counting, counting.beadForTest(ClockView.Hand.MINUTE)!!, 120.0)
         assertEquals(5 * 60_000L, reading)
+        // And the halo that says a bead can be taken is not there to
+        // say it: looked for just outside the bead, towards the middle,
+        // in the gap between the minutes' ring and the hours'.
+        val r = dial.dialRadiusForTest()
+        fun beside(d: ClockView): Int {
+            val at = d.beadForTest(ClockView.Hand.MINUTE)!!
+            val far = hypot(at.x - w / 2f, at.y - h / 2f)
+            val x = (at.x + (w / 2f - at.x) / far * r * 0.052f * 1.2f).roundToInt()
+            val y = (at.y + (h / 2f - at.y) / far * r * 0.052f * 1.2f).roundToInt()
+            return apart(shoot(d).getPixel(x, y), page)
+        }
+        val standing = countdown(5 * 60_000L)
+        println("MEASURE beside the bead on its ring: ${beside(standing)} from the page's colour standing still, ${beside(counting)} running")
+        assertTrue("no halo round a bead that can be taken", beside(standing) > 50)
+        assertTrue("a halo round a bead that cannot", beside(counting) < 20)
+    }
+
+    /**
+     * The two beads ride rings a thumb's width apart, and a finger
+     * between them could be after either: the minutes' has it, unless
+     * the finger is squarely on the seconds'.
+     */
+    @Test
+    fun `between the two beads it is the minutes' that is taken`() {
+        val dial = countdown(5 * 60_000L + 5_000L)
+        val minutes = dial.beadForTest(ClockView.Hand.MINUTE)!!
+        val seconds = dial.beadForTest(ClockView.Hand.SECOND)!!
+        val between = hypot(minutes.x - seconds.x, minutes.y - seconds.y)
+        println("MEASURE the two beads at 5:05 are %.0f pixels apart".format(between))
+        assertTrue("the beads are $between apart", between > 30f && between < 60f)
+        assertEquals(ClockView.Hand.MINUTE, dial.beadNearForTest(minutes.x, minutes.y))
+        assertEquals(ClockView.Hand.MINUTE, dial.beadNearForTest((minutes.x + seconds.x) / 2f, (minutes.y + seconds.y) / 2f))
+        assertEquals(ClockView.Hand.SECOND, dial.beadNearForTest(seconds.x, seconds.y))
+        // And there is no third, for the hours, on the innermost ring.
+        assertNull(dial.beadForTest(ClockView.Hand.HOUR))
+        val hours = round(dial, 0.4, dial.ringForTest(ClockView.Hand.HOUR)!![0])
+        assertNull(dial.beadNearForTest(hours.x - 150f, hours.y))
+    }
+
+    /**
+     * A bead can stand a finger's width from a sign: the minutes' at
+     * twenty-two and a half is nearer the one that starts the countdown
+     * than a finger is wide. On the bead it is the bead.
+     */
+    @Test
+    fun `a bead beside a sign is still taken by a finger on it`() {
+        val dial = countdown(22 * 60_000L + 30_000L)
+        val bead = dial.beadForTest(ClockView.Hand.MINUTE)!!
+        val sign = dial.flatControlForTest(1)!!
+        val between = hypot(bead.x - sign.x, bead.y - sign.y)
+        val finger = 48f * dial.resources.displayMetrics.density
+        println("MEASURE the bead at 22:30 is %.0f pixels from the sign that starts it, and a finger on that is %.0f".format(between, finger))
+        assertTrue("the bead is $between from the sign, which is not beside it", between < finger)
+        tap(dial, bead)
+        assertEquals("a touch on the bead started the countdown", 0, started)
+        drag(dial, bead, 180.0)
+        assertEquals("what the bead was taken to", 30 * 60_000L.toDouble(), reading.toDouble(), 45_000.0)
+        // And on the sign it is the sign.
+        tap(dial, sign)
+        assertEquals("a touch on the sign", 1, started)
+    }
+
+    /**
+     * A reading wound back past nothing has a sign in front of it, and
+     * is a ninth thing in the row: it is made smaller for that, and
+     * stays inside the rings.
+     */
+    @Test
+    fun `a reading with a minus in front of it is still inside the rings`() {
+        val dial = chrono(-5_250L)
+        assertEquals("-00:05:25", dial.readoutText())
+        val map = shoot(dial)
+        val r = dial.dialRadiusForTest()
+        val hours = dial.ringForTest(ClockView.Hand.HOUR)!!
+        val inner = hours[0] - hours[1] / 2f
+        var farthest = 0f
+        for (y in (h / 2f - r * 0.4f).toInt()..(h / 2f + r * 0.2f).toInt()) {
+            for (x in 0 until w) {
+                if (apart(map.getPixel(x, y), night.decimal) > 40) continue
+                val far = hypot(x - w / 2f, y - h / 2f)
+                // Not the minutes' ring, which is the same colour.
+                if (far > inner + hours[1]) continue
+                farthest = maxOf(farthest, far)
+            }
+        }
+        println("MEASURE nine characters reach %.3f of the radius; the rings begin at %.3f".format(farthest / r, inner / r))
+        assertTrue("the row reaches $farthest and the rings begin at $inner", farthest < inner - r * 0.04f)
+        assertTrue("the row is drawn at all: $farthest", farthest > r * 0.5f)
     }
 
     // ----------------------------------------------------- lap ghosts
