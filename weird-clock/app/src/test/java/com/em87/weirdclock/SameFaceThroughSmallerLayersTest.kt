@@ -201,8 +201,17 @@ class SameFaceThroughSmallerLayersTest {
         override fun toString(): String = "$pixels pixels differ, by up to $most of 255 and $sum in all, in $where"
     }
 
+    private val one = IntArray(w * h)
+    private val other = IntArray(w * h)
+
     private fun gap(a: Bitmap, b: Bitmap): Gap? {
         if (a.sameAs(b)) return null
+        // Taken out of the pictures whole and gone through here: asked
+        // for a pixel at a time, a frame that had a piece cut out of it
+        // took a second to say so, and a rectangle cut too small is
+        // hundreds of such frames.
+        a.getPixels(one, 0, w, 0, 0, w, h)
+        b.getPixels(other, 0, w, 0, 0, w, h)
         var n = 0
         var most = 0
         var sum = 0
@@ -210,22 +219,22 @@ class SameFaceThroughSmallerLayersTest {
         var maxX = -1
         var minY = h
         var maxY = -1
-        for (y in 0 until h) {
-            for (x in 0 until w) {
-                val p = a.getPixel(x, y)
-                val q = b.getPixel(x, y)
-                if (p == q) continue
-                n++
-                for (shift in intArrayOf(0, 8, 16, 24)) {
-                    val d = kotlin.math.abs(((p shr shift) and 0xFF) - ((q shr shift) and 0xFF))
-                    most = maxOf(most, d)
-                    sum += d
-                }
-                if (x < minX) minX = x
-                if (x > maxX) maxX = x
-                if (y < minY) minY = y
-                if (y > maxY) maxY = y
+        for (i in one.indices) {
+            val p = one[i]
+            val q = other[i]
+            if (p == q) continue
+            n++
+            for (shift in SHIFTS) {
+                val d = kotlin.math.abs(((p shr shift) and 0xFF) - ((q shr shift) and 0xFF))
+                if (d > most) most = d
+                sum += d
             }
+            val x = i % w
+            val y = i / w
+            if (x < minX) minX = x
+            if (x > maxX) maxX = x
+            if (y < minY) minY = y
+            if (y > maxY) maxY = y
         }
         return Gap(n, most, sum, "$minX,$minY..$maxX,$maxY")
     }
@@ -684,5 +693,7 @@ class SameFaceThroughSmallerLayersTest {
          */
         const val FEW = 100
         const val SLIGHT = 800
+
+        private val SHIFTS = intArrayOf(0, 8, 16, 24)
     }
 }
