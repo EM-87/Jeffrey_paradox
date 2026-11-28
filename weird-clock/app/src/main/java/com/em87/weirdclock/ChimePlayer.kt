@@ -877,10 +877,11 @@ class ChimePlayer {
      * more than it needs the howl. So each gap is its own buffer's length
      * plus enough room to be a pause, which is why they are all different.
      *
-     * The crying baby is the one exception in the app: it has a real
-     * recording behind it, played by the service through a MediaPlayer.
-     * What is here is the synthesised fallback, used when that file cannot
-     * be opened — and, for the same reason, what the picker previews.
+     * The crying baby, the wolves, the coyotes and the fox are the
+     * exceptions: each has a real recording behind it — see
+     * [Recordings] — played by the service through a MediaPlayer, and
+     * by the picker the same way. What is here for them is what is
+     * played when that file cannot be opened.
      */
     fun playNamed(sound: String): Long {
         // Silence is a sound this app can make, and it has to be made
@@ -912,6 +913,10 @@ class ChimePlayer {
         Prefs.ALARM_SOUND_SNAKE -> rattleBuffer()
         Prefs.ALARM_SOUND_WOLF -> howlBuffer()
         Prefs.ALARM_SOUND_DOG -> barkBuffer()
+        // Recordings both, with nothing worked out of their own: should
+        // the file not open, the nearest relation that has.
+        Prefs.ALARM_SOUND_COYOTE -> howlBuffer()
+        Prefs.ALARM_SOUND_FOX -> barkBuffer()
         else -> bellBuffer(3, false, SHIPS_HZ, 1.6, 0.5)
     }
 
@@ -923,8 +928,8 @@ class ChimePlayer {
         Prefs.ALARM_SOUND_RING_BELL -> 5200L
         Prefs.ALARM_SOUND_ROOSTER -> 3200L
         Prefs.ALARM_SOUND_SNAKE -> 3000L
-        Prefs.ALARM_SOUND_WOLF -> 6500L
-        Prefs.ALARM_SOUND_DOG -> 2200L
+        Prefs.ALARM_SOUND_WOLF, Prefs.ALARM_SOUND_COYOTE -> 6500L
+        Prefs.ALARM_SOUND_DOG, Prefs.ALARM_SOUND_FOX -> 2200L
         else -> 5000L
     }
 

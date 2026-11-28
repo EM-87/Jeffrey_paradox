@@ -80,8 +80,13 @@ An analog clock app for Android with deliberately weird options.
   either *tenths of a second* (one turn per second) or one turn per
   *decimal minute* (86.4 real seconds, a nod to French Revolutionary time).
 
-**Sounds** (synthesized at runtime — the only bundled audio file is the
-CC0 baby-cry recording used by the alarm)
+**Sounds** (synthesized at runtime — the only bundled audio files are
+four recordings an alarm can be given: a CC0 newborn's cry, and a pack of
+wolves, a pack of coyotes and a red fox recorded in Yellowstone National
+Park and published in the public domain by the park's Sound Library —
+credit: National Park Service; wolves NPS & MSU Acoustic Atlas / Jennifer
+Jerrett 2016, coyotes NPS / Neal Herbert 2014, red fox NPS / Shan Burson
+2008)
 - **Hourly bells** in three styles, each with its own timbre:
   - *Count the hour* — grandfather-clock style, 1–12 low, long strikes.
   - *Ship's bell* — bright nautical watch bells, struck in pairs, 8 bells at

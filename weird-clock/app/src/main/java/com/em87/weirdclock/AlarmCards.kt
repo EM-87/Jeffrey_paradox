@@ -111,7 +111,7 @@ class AlarmCards(
         androidx.appcompat.app.AlertDialog.Builder(host)
             .setTitle(R.string.alarm_sound_title)
             .setSingleChoiceItems(
-                sounds.map { soundLabel(it) }.toTypedArray(),
+                sounds.map { pickerLabel(it) }.toTypedArray(),
                 chosen
             ) { _, which ->
                 chosen = which
@@ -119,16 +119,50 @@ class AlarmCards(
                 // picked. The two that are a file somewhere cannot: there
                 // is no file until the picker after this one has been
                 // through, and that picker plays its own previews.
-                if (!Prefs.playsFromUri(sounds[which])) player.playNamed(sounds[which])
+                //
+                // And heard as the alarm will be: the recording, where
+                // there is one. This played the impression that stands
+                // in for it, so that the crying baby chosen by ear from
+                // this list was a sound no alarm had ever made.
+                hush()
+                heard = Recordings.player(host, sounds[which], looping = false, volume = 1f)
+                heard?.start()
+                previewed = sounds[which] to (heard != null)
+                if (heard == null && !Prefs.playsFromUri(sounds[which])) player.playNamed(sounds[which])
             }
             .setPositiveButton(android.R.string.ok) { _, _ -> onPicked(sounds[chosen]) }
             .setNegativeButton(android.R.string.cancel, null)
             // Whichever way it closes. A preview left playing over the top
             // of the sheet you have just come back to is worse than no
             // preview at all.
-            .setOnDismissListener { player.release() }
+            .setOnDismissListener {
+                hush()
+                player.release()
+            }
             .show()
     }
+
+    /** The recording being heard from that list, while one is. */
+    private var heard: android.media.MediaPlayer? = null
+
+    /** Stops it, and lets it go: before the next is heard, and when the list closes. */
+    private fun hush() {
+        heard?.let {
+            try {
+                it.stop()
+            } catch (e: IllegalStateException) {
+                // Already over, or never begun: silent either way.
+            }
+            it.release()
+        }
+        heard = null
+    }
+
+    /** For the tests: the sound last heard from that list, and whether it was heard from a recording. */
+    internal var previewed: Pair<String, Boolean>? = null
+
+    /** For the tests: what is playing it, if it is a recording. */
+    internal fun heardForTest(): android.media.MediaPlayer? = heard
 
     /**
      * How many times this one may be put off, in words.
@@ -185,6 +219,16 @@ class AlarmCards(
             else -> host.getString(R.string.alarm_mission_none)
         }
 
+    /**
+     * A sound's name as the list it is chosen from has it: the name, and
+     * whose recording it is where that is to be said — see
+     * [Recordings.credit].
+     */
+    fun pickerLabel(sound: String): String {
+        val credit = Recordings.credit(sound)
+        return if (credit == 0) soundLabel(sound) else host.getString(R.string.alarm_sound_credited, soundLabel(sound), host.getString(credit))
+    }
+
     /** The names the sound picker and the cards both use. */
     fun soundLabel(sound: String): String = host.getString(
         when (sound) {
@@ -194,6 +238,8 @@ class AlarmCards(
             Prefs.ALARM_SOUND_ROOSTER -> R.string.alarm_sound_rooster
             Prefs.ALARM_SOUND_SNAKE -> R.string.alarm_sound_snake
             Prefs.ALARM_SOUND_WOLF -> R.string.alarm_sound_wolf
+            Prefs.ALARM_SOUND_COYOTE -> R.string.alarm_sound_coyote
+            Prefs.ALARM_SOUND_FOX -> R.string.alarm_sound_fox
             Prefs.ALARM_SOUND_DOG -> R.string.alarm_sound_dog
             Prefs.ALARM_SOUND_SILENT -> R.string.alarm_sound_silent
             Prefs.ALARM_SOUND_SYSTEM -> R.string.alarm_sound_system

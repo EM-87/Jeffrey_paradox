@@ -573,14 +573,13 @@ class AlarmService : Service() {
                     handler.post(ringLoop)
                 }
             }
-            sound == Prefs.ALARM_SOUND_BABY -> {
-                // A real newborn recording (CC0). Humans are wired to react to
-                // this; the synthesized wail is only a fallback.
-                mediaPlayer = MediaPlayer.create(this, R.raw.baby_cry)?.apply {
-                    isLooping = true
-                    setVolume(chimePlayer.volume, chimePlayer.volume)
-                    start()
-                }
+            Recordings.has(sound) -> {
+                // The thing itself, where there is a recording of it: a
+                // newborn, which humans are wired to react to, and the
+                // animals of [Recordings]. What this app can work out
+                // in its place is only for when the file will not open.
+                mediaPlayer = Recordings.player(this, sound, looping = true, volume = chimePlayer.volume)
+                    ?.apply { start() }
                 if (mediaPlayer == null) handler.post(ringLoop)
             }
             else -> handler.post(ringLoop)
