@@ -122,7 +122,7 @@ class ColonBreathTest {
         assertTrue("a blink does not need $delay ms frames", delay > 50L || least > most)
     }
 
-    /** Halfway through the second the dots are down to a quarter. */
+    /** Halfway through the second the dots are dimmer, on the glass. */
     @Test
     fun `the dots really do fade across the second`() {
         val top = light(shoot(face(breathes = true, into = 0L)))
@@ -131,6 +131,68 @@ class ColonBreathTest {
             "the face was no dimmer at the half second: $top then $half",
             half < top
         )
+    }
+
+    /**
+     * And they go out.
+     *
+     * Reported from a phone: at none of the three speeds do the dots ever
+     * go off, a slower breath is only a longer fade. The dimmest they went
+     * was a quarter, which on a lit display is on. Halfway through its
+     * breath the colon is now exactly what a blinking colon is in the
+     * second it is off for — the same picture, pixel for pixel — and at a
+     * quarter of the way it is neither that nor full.
+     */
+    @Test
+    fun `halfway through its breath the colon is out`() {
+        val full = shoot(face(breathes = false, into = 0L))
+        val off = shoot(face(breathes = false, into = 1000L))
+        assertTrue("a blinking colon is as bright off as on", light(off) < light(full))
+        val trough = shoot(face(breathes = true, into = 500L))
+        assertTrue("a breathing colon halfway through is not the colon switched off", trough.sameAs(off))
+        assertTrue("and at the top of the second it is not the colon full on", shoot(face(breathes = true, into = 0L)).sameAs(full))
+        val quarter = light(shoot(face(breathes = true, into = 250L)))
+        println("MEASURE light on the glass: colon on ${light(full)}, a quarter through its breath $quarter, halfway ${light(trough)}, colon off ${light(off)}")
+        assertTrue("a quarter of the way through it is already out, or still full", quarter > light(off) && quarter < light(full))
+    }
+
+    /**
+     * How long it stays out, at each of the three speeds, and that the
+     * way down has no step in it.
+     */
+    @Test
+    fun `it rests dark for a sixth of every breath, and gets there without a jump`() {
+        for (period in listOf(500L, 1000L, 2000L)) {
+            var dark = 0
+            var steepest = 0f
+            var last = DigitalReadout.breath(-1L, period)
+            for (ms in 0L until period) {
+                val lit = DigitalReadout.breath(ms, period)
+                assertTrue("a breath of $period ms is lit $lit at $ms", lit in 0f..1f)
+                if (lit == 0f) dark++
+                steepest = maxOf(steepest, kotlin.math.abs(lit - last))
+                // Down for the first half of it and up for the second.
+                if (ms in 1 until period / 2) assertTrue("rising on the way down at $ms of $period", lit <= last)
+                if (ms > period / 2) assertTrue("falling on the way up at $ms of $period", lit >= last)
+                last = lit
+            }
+            println("MEASURE a breath of $period ms is dark for $dark ms, and changes by at most ${steepest * 255} of 255 in a millisecond")
+            assertEquals("ms of dark in a breath of $period ms", period / 6.0, dark.toDouble(), 3.0)
+            // Nothing a frame could show as a step: a thirtieth of a
+            // second apart, two frames are never further apart than this.
+            assertTrue("a breath of $period ms jumps by $steepest in one millisecond", steepest * 33f < 0.45f)
+            // And at the quickest it is still out for two whole frames,
+            // wherever in the breath the first frame happens to fall.
+            for (start in 0L until 33L) {
+                var frames = 0
+                var at = start
+                while (at < period) {
+                    if (DigitalReadout.breath(at, period) == 0f) frames++
+                    at += 33L
+                }
+                assertTrue("only $frames dark frames in a breath of $period ms begun at $start", frames >= 2)
+            }
+        }
     }
 
     /**
@@ -156,9 +218,8 @@ class ColonBreathTest {
                 1f, DigitalReadout.breath(0L, period), 0.001f
             )
             assertEquals(
-                "and at its floor halfway through",
-                DigitalReadout.BREATH_FLOOR,
-                DigitalReadout.breath(period / 2, period), 0.001f
+                "and out halfway through",
+                0f, DigitalReadout.breath(period / 2, period), 0f
             )
         }
         // And a slow one really is slower: at three quarters of a second

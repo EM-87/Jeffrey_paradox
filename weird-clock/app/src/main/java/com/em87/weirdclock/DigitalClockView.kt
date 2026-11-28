@@ -1884,12 +1884,16 @@ class DigitalClockView @JvmOverloads constructor(
         punctuation(on)
         // Breathing takes the same second the blink would have used and
         // spends it going round rather than switching: full at the top of
-        // the second, down to a quarter at the half, and back. Applied
-        // over the lit colour rather than instead of it, so the dots stay
-        // the display's own colour throughout.
+        // the second, out for a moment at the half, and back. Out is what
+        // a blink leaves behind and not nothing — the lamp is still
+        // there, unlit — so the ink goes from the one to the other and
+        // at each end is exactly what a blinking colon is.
         if (breathing) {
-            lit.alpha = (255 * DigitalReadout.breath(nowMs(), colonPeriodMs))
-                .toInt().coerceIn(0, 255)
+            val unlit = (GHOST_ALPHA shl 24) or (theme.minorTick and 0xFFFFFF)
+            val full = (0xFF shl 24) or (theme.decimal and 0xFFFFFF)
+            lit.color = androidx.core.graphics.ColorUtils.blendARGB(
+                unlit, full, DigitalReadout.breath(nowMs(), colonPeriodMs)
+            )
         }
         val was = lit.strokeWidth
         lit.strokeWidth = h * Segments.separator(kind()) * weight

@@ -246,19 +246,31 @@ object DigitalReadout {
     }
 
     /**
-     * How lit a breathing colon is, from a quarter to full, at [atMs].
+     * How lit a breathing colon is, from nothing to full, at [atMs].
      *
      * One breath to [periodMs], and a cosine rather than a triangle
      * because a triangle has a corner at each end and the eye finds
-     * corners. It never reaches nothing: a colon that goes out is a blink
-     * with extra steps, and the whole point of this is a face that moves
-     * without anything on it disappearing.
+     * corners.
+     *
+     * It goes out. It used not to: the dimmest it went was a quarter, on
+     * the argument that a colon which disappears is a blink with extra
+     * steps — and what was reported from a phone, at all three speeds,
+     * was a colon that never went out at any of them. A slower breath was
+     * the same quarter, reached later, and a quarter of a lamp's light is
+     * a lamp that is on. So the breath is let all the way down and rests
+     * there, dark, for [BREATH_REST] of its period before it comes back:
+     * a third of a second at the slowest setting, and at the quickest
+     * still two or three of the frames it is drawn with.
+     *
+     * Eased at the bottom as it is at the top. Simply cut off, the light
+     * would arrive at nothing still falling, which is the corner again.
      */
     fun breath(atMs: Long, periodMs: Long = SECOND_MS): Float {
         val every = periodMs.coerceAtLeast(1L)
         val into = ((atMs % every) + every) % every / every.toDouble()
         val swell = (Math.cos(2.0 * Math.PI * into) + 1.0) / 2.0
-        return (BREATH_FLOOR + (1f - BREATH_FLOOR) * swell).toFloat()
+        val above = ((swell - BREATH_DARK) / (1.0 - BREATH_DARK)).coerceIn(0.0, 1.0)
+        return (above * above * (3.0 - 2.0 * above)).toFloat()
     }
 
     /**
@@ -275,8 +287,15 @@ object DigitalReadout {
         return ((atMs / every) % 2L + 2L) % 2L == 0L
     }
 
-    /** The dimmest a breath goes. */
-    const val BREATH_FLOOR = 0.25f
+    /** How much of every breath is spent dark: a sixth, in the middle of it. */
+    const val BREATH_REST = 1.0 / 6.0
+
+    /**
+     * How far down its swell the light is already out, which is what
+     * [BREATH_REST] comes to: the cosine is below this for that share of
+     * its turn.
+     */
+    private val BREATH_DARK = (1.0 - Math.cos(Math.PI * BREATH_REST)) / 2.0
 
     /** What a colon does by default, which is what a cheap clock does. */
     const val SECOND_MS = 1000L

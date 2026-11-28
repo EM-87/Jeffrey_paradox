@@ -838,7 +838,7 @@
     <string name="compass_north">N</string>
     <string name="compass_south">S</string>
     <string name="pref_colon_breathes_title">Breathing colon</string>
-    <string name="pref_colon_breathes_summary">The dots swell and fade over the second instead of switching off</string>
+    <string name="pref_colon_breathes_summary">The dots fade out and back over the second instead of switching</string>
     <string name="widget_dial_label">Dial</string>
     <string name="widget_dial_description">The clock with hands, always, whatever the app is set to</string>
     <string name="widget_digits_label">Digits</string>
