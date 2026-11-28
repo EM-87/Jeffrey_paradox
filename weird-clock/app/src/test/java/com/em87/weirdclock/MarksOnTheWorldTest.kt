@@ -140,6 +140,20 @@ class MarksOnTheWorldTest {
             println("MEASURE the dot on $named, ${if (behind) "behind" else "in front"}: %.2f of its colour".format(dot))
             val wanted = if (behind) HemisphereView.BEHIND.toDouble() else 1.0
             assertEquals("how much of the dot there is on $named", wanted, dot, 0.04)
+            // And of the ring round it, which is the other half of the
+            // mark and was not being looked at: either side of the dot,
+            // across the line from the middle of the picture, where no
+            // string runs.
+            val r0 = radius(case.which, side)
+            val out = Math.hypot(x - side / 2.0, y - side / 2.0).coerceAtLeast(1e-6)
+            val ux = -(y - side / 2.0) / out
+            val uy = (x - side / 2.0) / out
+            for (way in listOf(1.0, -1.0)) {
+                val rx = (x + way * ux * r0 * 0.055).toInt()
+                val ry = (y + way * uy * r0 * 0.055).toInt()
+                val round = share(without.at(rx, ry), with.at(rx, ry), HemisphereView.YOU)
+                assertEquals("how much of the ring round the dot there is on $named", wanted, round, 0.06)
+            }
             // The ping says "here", and is for the side that is here:
             // between the dot's own ring and as far as a ping reaches
             // there is something in front of the world and nothing behind.

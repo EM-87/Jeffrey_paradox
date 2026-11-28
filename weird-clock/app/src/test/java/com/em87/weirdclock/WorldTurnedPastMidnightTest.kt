@@ -210,7 +210,9 @@ class WorldTurnedPastMidnightTest {
         val world = globe(store, elsewhere)
         draw(world)
         var broken = false
-        world.cloudsOn = { ms -> if (broken) throw IllegalStateException("no such day") else store.hook(ms) }
+        // Whatever a store might throw, and not one kind of it: this
+        // threw the one kind the world happened to be catching by name.
+        world.cloudsOn = { ms -> if (broken) throw java.io.UncheckedIOException(java.io.IOException("no such day")) else store.hook(ms) }
         draw(world)
         val worn = world.clouds
         assertSame(store.sky(dayOf(noon)), worn)
