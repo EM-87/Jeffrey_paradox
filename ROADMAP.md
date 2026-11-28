@@ -211,3 +211,185 @@ Lo que queda:
   suavizado del mundo mezcla la noche con lo que hay debajo. Ya estaba.
 - **El velo de la Luna** sigue adelgazándose en el último píxel del borde,
   igual que hacía la noche; se dejó como estaba porque no tapa nada.
+
+## Veintisiete cosas pedidas desde el teléfono: lo hecho en la 40.21 y lo que queda
+
+Una lista de veinticinco, reloj por reloj, y dos más que llegaron mientras
+se hacía. Cada una es un cambio con su prueba, y cada mecanismo nuevo se
+rompió después a propósito para ver si alguna prueba lo notaba.
+
+Hecho en la 40.21, el reloj de agujas:
+
+- **La transición a la cuenta atrás y al cronómetro iba a tirones.** Durante
+  los 700 ms del relevo cada esfera funde sus adornos a través de capas
+  fuera de pantalla, y cada capa era del tamaño de la tarjeta entera: seis
+  por fotograma, seis veces la vista. Ahora cada una se recorta a lo que se
+  dibuja en ella y la que no tiene nada no se pide: dos capas que cubren
+  0,14 de la vista en una esfera desnuda, cinco que cubren 0,32 en una con
+  todo puesto. 1515 fotogramas dibujados de las dos maneras: 1327 iguales
+  al píxel, el resto a 25 píxeles como mucho, en bordes de curvas.
+- **El reloj de arena ya no está en el de agujas**, solo junto al de sol. Su
+  widget y el aviso de una cuenta atrás en marcha abren allí la cuenta
+  atrás.
+- **El parpadeo al volver del tiempo**: un salto que cambia de página y de
+  fila a la vez es un corte, no un deslizamiento con la tarjeta equivocada
+  a la vista.
+
+El reloj de sol:
+
+- **La escritura de los días del mes es de cada esfera**, y bajo el de sol
+  empieza en números romanos sin cambiar la de los otros dos.
+- **El barómetro y el termómetro del pedestal vienen apagados.** Quien ya
+  tocó el interruptor conserva su respuesta; quien no, los pierde.
+- **La sombra en la mano es tan larga como la hace el sol.** Hacia dónde
+  apunta ya salía de cómo se sostiene el teléfono; cuánto mide se tiraba.
+  Un mediodía de San Juan en Madrid, en una tarjeta de 1000: 241 píxeles
+  con el teléfono plano, 168 con la parte de arriba levantada 25° hacia el
+  sol y 338 inclinado 25° al otro lado; menos de medio píxel con el estilo
+  apuntando al sol. Sobre una mesa, los 171 de siempre.
+- **Un cuerno de pastor da las horas**, y es la respuesta del reloj de sol
+  a la pregunta de las campanadas: cuenta la hora en toques, el último más
+  largo; la media es un toque una quinta más alto y cada cuarto, tantos
+  cortos como cuartos. El mediodía dura 11,7 s donde la campana 17,6.
+- **Girarlo con el dedo: no se hizo.** Lo pedido acabó siendo lo contrario
+  («no se debería poder rotar»): el disco ya gira con la brújula, y un dedo
+  no lo mueve.
+
+El reloj de dígitos:
+
+- **El bip del segundero** es una nota de monitor de cabecera: 110 ms a
+  700 Hz, con entrada y salida lentas y una sola senoide (nada más llega a
+  100 dB de la nota), a dos tercios de la altura del pitido de antes.
+- **Los dos puntos, al respirar, se apagan del todo** y descansan a oscuras
+  un sexto de cada respiración: 83, 167 y 333 ms según la velocidad.
+- **Un pellizco a pantalla completa**: hacia fuera hasta el borde del
+  cristal (a 13 píxeles en barras, de 6 a 18 en tipografía, al píxel en
+  tarjetas y rodillos) y hacia dentro hasta seis décimas. En un teléfono
+  tumbado gana entre un 4 y un 11 %; no había más margen que ese.
+- **La cuenta atrás se fija con dos cuentas en el bisel**, la grande para
+  los minutos y la pequeña para los segundos, y ya no hay agujas invisibles
+  de las que tirar. En marcha, el mismo anillo es lo que queda.
+- **El mes de detrás de los dígitos es una tabla de números**: sin lunas ni
+  marcas del cielo, y con los días un tercio más grandes (el 8 mide 43
+  píxeles donde medía 32).
+- **Color y tipografía de los dígitos**: el del tema o uno de nueve, cada
+  uno en dos tonos (lámpara sobre esfera oscura, tinta sobre clara), y diez
+  familias del propio teléfono para el texto, las tarjetas y los rodillos.
+  El peor contraste es el ámbar sobre marfil, 4,0 a 1.
+
+El reloj del mundo:
+
+- **La fecha a la que se gira el mundo va debajo de él**, como leyenda.
+- **Los tirones al pasar de un día al siguiente**: el tiempo de ese día se
+  pedía a los almacenes dentro del fotograma en que cambiaba el día. Un
+  mundo que se está girando pregunta en otro hilo y sigue con lo que lleva
+  hasta que llega la respuesta.
+- **Toda la pantalla de esa esfera es de noche**: el planetario, las
+  alarmas y los cronógrafos. En un teléfono en modo claro, sobre 255: la
+  tarjeta del mundo 12, el planetario 17, las alarmas 19, los cronógrafos
+  23; las alarmas del reloj de agujas en el mismo teléfono, 242.
+- **El punto de donde estás se ve a través del mundo** cuando queda detrás,
+  a un tercio de su fuerza y sin el destello; la vista lateral no tiene
+  líneas horarias.
+- **El cronómetro y la cuenta atrás son gráficos planos**, sin caja, corona
+  ni pulsadores. Tres anillos, que son las tres agujas dobladas en barra
+  (segundos fuera, minutos, horas), cortados en doce: una décima de segundo
+  son 4,5 píxeles del exterior en una tarjeta de 1000. Una barra recta en
+  escala logarítmica de un segundo a un día, 104 píxeles por cada diez
+  veces, con las vueltas marcadas encima y la duración fijada de la cuenta
+  atrás. Los dígitos en el centro, sobre nada. Dos signos bajo los anillos
+  que dicen lo que harán ahora. La barra que se llenaba una vez por minuto,
+  que fue la primera respuesta, desapareció: el anillo exterior es eso, seis
+  veces más largo.
+- **Modo escritorio**: con el teléfono tumbado, el mundo a la izquierda y
+  el planetario a la derecha, media pantalla cada uno y al mismo radio. Un
+  pellizco en cualquiera de los dos es el tamaño de ambos, entre el mundo
+  con su anillo de horas (437,7 píxeles en una pantalla de 2673×1233) y lo
+  más que cabe el planetario en su mitad (548,7; 567,2 sin la marca de la
+  luna en el borde). Medido sobre la imagen, no preguntado: en seis filas
+  del cristal, la cuerda del mundo y la del planetario difieren seis
+  píxeles como mucho. El tamaño se guarda. Los botones y las barras del
+  sistema se apartan y un toque junto al mundo los devuelve unos segundos
+  (un toque: un dedo, quieto y breve; no un deslizamiento, ni un pellizco,
+  ni un dedo sobre la marca de la luna).
+  La fecha bajo el planetario y el anillo de horas ceden cuando no caben.
+
+Los widgets:
+
+- **De noche o de día, cada uno**, haga lo que haga el teléfono o la app.
+  La tarjeta y lo escrito en ella se preguntan por separado: los dígitos
+  son cian de noche y verde azulado de día (162 y 83 sobre 255) en tarjetas
+  de 29 y 255. El del globo es siempre de noche.
+- **Los dos puntos de los dígitos, quietos, parpadeando o respirando.** Una
+  imagen enviada al lanzador no puede parpadear, así que la fila se dibuja
+  con los puntos apagados, los puntos se entregan aparte y los muestra y
+  oculta una pieza del propio lanzador: dos veces por segundo, o un segundo
+  creciendo y otro apagándose. A la app no le cuesta nada.
+- **Cada globo, su vista**: norte, sur o lateral, sin tocar la de la app.
+  Tres en una pantalla son tres imágenes, a 30 000–43 000 píxeles unas de
+  otras sobre 129 600.
+- Lo que se le dice a un widget se va con él y no entra en las copias de
+  seguridad.
+
+Sonidos y alarmas:
+
+- **Lobos, coyotes y un zorro rojo, grabados** (biblioteca de sonidos de
+  Yellowstone, del Servicio de Parques Nacionales, que declara de dominio
+  público todo lo que contiene): 18,6, 13,2 y 9,3 s, 272 kB entre los tres.
+  «Lobo» en una alarma ya existente es ahora la grabación de la manada.
+- **El bebé no estaba roto donde importaba**: la alarma siempre tocó la
+  grabación; la lista donde se elige tocaba la imitación sintetizada. Ahora
+  la lista toca lo que tocará la alarma.
+- **Seis alarmas de ejemplo para quien abre la app por primera vez**, todas
+  apagadas.
+
+Fallos que salieron por el camino, corregidos:
+
+- **Agujas fantasma tras una vuelta** en los cronógrafos con pantalla: los
+  fantasmas de una vuelta se dibujaban como agujas en una esfera que nunca
+  ha tenido ninguna. 13 026 píxeles en una esfera de agujas, ninguno ya en
+  una de pantalla.
+- **La noche se decía dos veces** a la pantalla del mundo y una de las dos
+  no hacía nada: se midió quitándola y se quitó.
+- **La capa del lector de la pantalla** era un cuadrado del ancho de la
+  esfera; ahora es su cristal, exacto.
+- **Tres copias de la cuenta del radio del mundo**: la que dibuja y la que
+  informa preguntan ya al mismo sitio.
+
+Roto a propósito: 389 roturas, una a una, sobre los mecanismos nuevos — 42
+en las capas del relevo; 104 en el mundo, el reloj de sol, las tarjetas, el
+cuerno, los dígitos y las alarmas de ejemplo; 92 en los cronógrafos; 16 en
+las grabaciones; 9 en la sombra; 58 en los widgets y 68 en el modo
+escritorio. 31 pasaron la primera vez sin que ninguna prueba lo notara.
+Cada una tiene ahora su prueba y se volvió a romper para verla caer, salvo
+dos que resultaron ser código que no hacía nada y se quitó (el envoltorio
+de la noche y una guarda de la sombra). Una más se queda como equivalente:
+en el toque junto al mundo hay dos guardas para lo mismo y cada una basta
+sola. Lo que más se repitió: comprobaciones que no podían fallar — un
+widget «de noche» por lo oscuro del conjunto, que es casi todo tarjeta, con
+la tinta del teléfono encima; un tamaño que el mundo y el planetario se
+preguntaban a sí mismos en vez de medirse en la imagen; una pregunta hecha
+después de que tres pellizcos hubieran deshecho lo que se preguntaba.
+
+Lo que queda:
+
+- **Nada de esto se ha visto en un teléfono.** Todo lo medido es sobre
+  imágenes y sonidos generados en las pruebas: las capas del relevo, la
+  noche, el pellizco, las cuentas, el modo escritorio, los widgets en un
+  lanzador de verdad.
+- **Las grabaciones no las ha oído nadie.** El tramo de cada una se eligió
+  midiendo (el más fuerte que es todo animal), no escuchando.
+- **No hay puma**: la página del parque no tiene grabación.
+- **Los puntos de un widget no van al segundo del reloj**: el lanzador
+  empieza a alternarlos cuando recibe la imagen, no en el cambio de
+  segundo.
+- **Las demás opciones de un widget siguen siendo de su clase** (fondo,
+  opacidad, mecanismo): solo son de cada uno la noche, la vista y los
+  puntos.
+- **El modo escritorio no tiene interruptor**: es lo que hace esa esfera
+  tumbada. Y el planetario de al lado no puede desmontarse de un golpe,
+  porque ahí no hay caja de herramientas para recomponerlo.
+- **La hoja del día del reloj de dígitos** puede seguir listando sucesos
+  del cielo aunque su mes ya no los marque.
+- **«sans-serif-black»** es igual que la negrita en la máquina de pruebas;
+  en un teléfono puede no serlo.
