@@ -344,8 +344,39 @@ class DigitalClockView @JvmOverloads constructor(
     }
 
     /** The typeface a printed number is printed in, for this script. */
-    private fun faceFor(): Typeface =
-        PRINT
+    private fun faceFor(): Typeface = printFace.typeface
+
+    /**
+     * The colour the display is lit in, when its owner has chosen one,
+     * or null for the theme's own — see [DigitLook].
+     *
+     * The digits, their colon and whatever else on the face is made of
+     * the same light. Not the unlit bars behind them, which are what a
+     * display looks like switched off and are no colour's, and not the
+     * lines of small type under the time, which are a caption.
+     */
+    var tint: Int? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /**
+     * The face the three mechanisms made of type print their numbers in.
+     * Nothing to the two made of bars.
+     */
+    var printFace: DigitLook.Print = DigitLook.Print.BOLD
+        set(value) {
+            if (field == value) return
+            field = value
+            // What is half-way through falling or turning was drawn in
+            // the other face: start again rather than change it in flight.
+            drawn.clear()
+            invalidate()
+        }
+
+    private fun litColour(): Int = tint ?: theme.decimal
 
     // --------------------------------------------------------- the clock
 
@@ -1093,7 +1124,7 @@ class DigitalClockView @JvmOverloads constructor(
      */
     private fun drawBell(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         lit.style = Paint.Style.FILL
-        lit.color = theme.decimal
+        lit.color = litColour()
         lit.alpha = 255
         bell.reset()
         // The dome, sitting on its rim, with the clapper under it.
@@ -1308,7 +1339,7 @@ class DigitalClockView @JvmOverloads constructor(
         segments.ghosts = ghosts
         segments.row(
             canvas, kind, masks, x, top, w, h,
-            theme.decimal, theme.minorTick, burntAt(key, masks.size)
+            litColour(), theme.minorTick, burntAt(key, masks.size)
         )
         if (pokeable) {
             val gap = Segments.gap(kind)
@@ -1581,7 +1612,7 @@ class DigitalClockView @JvmOverloads constructor(
     private fun drawAsPrint(
         canvas: Canvas, text: String, x: Float, top: Float, w: Float, h: Float
     ) {
-        ink.color = theme.decimal
+        ink.color = litColour()
         ink.typeface = faceFor()
         ink.textAlign = Paint.Align.CENTER
         fitInk(text, w, h)
@@ -1608,7 +1639,7 @@ class DigitalClockView @JvmOverloads constructor(
         h: Float
     ) {
         drawLeaf(canvas, x, top, w, h)
-        ink.color = theme.decimal
+        ink.color = litColour()
         ink.typeface = faceFor()
         fitInk(text, w, h)
         // The half that is not moving shows the new number at once — which
@@ -1689,7 +1720,7 @@ class DigitalClockView @JvmOverloads constructor(
         card.color = theme.rim
         card.alpha = 50
         canvas.drawRoundRect(x, top, x + w, top + h, h * 0.22f, h * 0.22f, card)
-        ink.color = theme.decimal
+        ink.color = litColour()
         ink.typeface = faceFor()
         fitInk(text, w, h)
         canvas.save()
@@ -1830,7 +1861,7 @@ class DigitalClockView @JvmOverloads constructor(
      * readout and not a caption on it.
      */
     private fun punctuation(on: Boolean) {
-        lit.color = if (on) theme.decimal else theme.minorTick
+        lit.color = if (on) litColour() else theme.minorTick
         lit.alpha = if (on) 255 else GHOST_ALPHA
     }
 
@@ -1890,7 +1921,7 @@ class DigitalClockView @JvmOverloads constructor(
         // at each end is exactly what a blinking colon is.
         if (breathing) {
             val unlit = (GHOST_ALPHA shl 24) or (theme.minorTick and 0xFFFFFF)
-            val full = (0xFF shl 24) or (theme.decimal and 0xFFFFFF)
+            val full = (0xFF shl 24) or (litColour() and 0xFFFFFF)
             lit.color = androidx.core.graphics.ColorUtils.blendARGB(
                 unlit, full, DigitalReadout.breath(nowMs(), colonPeriodMs)
             )

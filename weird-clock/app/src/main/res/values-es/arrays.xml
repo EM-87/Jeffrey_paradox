@@ -57,6 +57,32 @@
         <item>Y los cuartos</item>
     </string-array>
 
+    <string-array name="digit_colour_entries">
+        <item>El del tema</item>
+        <item>Rojo</item>
+        <item>Ámbar</item>
+        <item>Amarillo</item>
+        <item>Verde</item>
+        <item>Cian</item>
+        <item>Azul</item>
+        <item>Violeta</item>
+        <item>Rosa</item>
+        <item>Blanco (negro sobre fondo claro)</item>
+    </string-array>
+
+    <string-array name="digit_font_entries">
+        <item>Negrita (la de siempre)</item>
+        <item>Fina</item>
+        <item>Ligera</item>
+        <item>Condensada</item>
+        <item>Extranegra</item>
+        <item>Con remates</item>
+        <item>Monoespaciada</item>
+        <item>Máquina de escribir</item>
+        <item>Manuscrita</item>
+        <item>Caligráfica</item>
+    </string-array>
+
     <string-array name="bell_style_entries">
         <item>Contar la hora (reloj de abuelo)</item>
         <item>Campana de barco (guardias náuticas)</item>

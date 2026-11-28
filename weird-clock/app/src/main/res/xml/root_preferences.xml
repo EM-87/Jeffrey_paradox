@@ -45,6 +45,27 @@
             android:title="@string/pref_mechanism_title"
             app:useSimpleSummaryProvider="true" />
 
+        <!-- What the digits are lit in. The theme's own until somebody
+             says otherwise; each colour is a lamp on a dark face and an
+             ink of the same name on a pale one. -->
+        <ListPreference
+            android:defaultValue="theme"
+            android:entries="@array/digit_colour_entries"
+            android:entryValues="@array/digit_colour_values"
+            android:key="pref_digit_colour"
+            android:title="@string/pref_digit_colour_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <!-- And what they are printed in, on the three mechanisms that
+             are made of type. Faded on the two that are made of bars. -->
+        <ListPreference
+            android:defaultValue="bold"
+            android:entries="@array/digit_font_entries"
+            android:entryValues="@array/digit_font_values"
+            android:key="pref_digit_font"
+            android:title="@string/pref_digit_font_title"
+            app:useSimpleSummaryProvider="true" />
+
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="pref_digital_seconds"

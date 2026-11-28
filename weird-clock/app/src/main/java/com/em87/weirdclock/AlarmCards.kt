@@ -538,6 +538,10 @@ class AlarmCards(
             showDate = false
             theme = dialTheme()
             style = DigitStyle.of(prefs)
+            // The big readout's colour and face: these are the same
+            // display, smaller.
+            tint = DigitLook.colour(prefs.getString(Prefs.DIGIT_COLOUR, null), dialTheme())
+            printFace = DigitLook.print(prefs.getString(Prefs.DIGIT_FONT, null))
             hour24 = prefs.getBoolean(Prefs.HOUR_24, true)
             ghosts = prefs.getBoolean(Prefs.SEGMENT_GHOSTS, true)
         }

@@ -312,6 +312,9 @@ object FaceOptions {
         Prefs.BLINK_COLON,
         Prefs.SEGMENT_WEIGHT,
         Prefs.POKE_SEGMENTS,
+        // What the digits are lit in, and printed in.
+        Prefs.DIGIT_COLOUR,
+        Prefs.DIGIT_FONT,
         // Both of these are rows about a face made of digits. The dial
         // writes its date as a caption under the hands, in a strip with
         // no room for a day beside it, and says what is armed with a

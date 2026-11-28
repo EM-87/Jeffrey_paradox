@@ -45,6 +45,15 @@ object Prefs {
     const val DIGITS_SEGMENT = "segment"
 
     /**
+     * The colour the digits are lit in, or the theme's own; and the face
+     * the mechanisms made of type are printed in. See [DigitLook], which
+     * holds the lists and what each name means on a dark face and a pale
+     * one.
+     */
+    const val DIGIT_COLOUR = "pref_digit_colour"
+    const val DIGIT_FONT = "pref_digit_font"
+
+    /**
      * The plainest one: the phone's own type, at whatever size fits.
      *
      * Everything else on this face is an object — bars behind a mask, a

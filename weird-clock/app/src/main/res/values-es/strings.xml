@@ -672,6 +672,8 @@
     <string name="pref_digital_beep_summary">Un bip corto y discreto al paso de cada segundo, mientras el reloj está en pantalla. Más bajo aún de noche</string>
     <string name="compass_north">N</string>
     <string name="compass_south">S</string>
+    <string name="pref_digit_colour_title">Color de los dígitos</string>
+    <string name="pref_digit_font_title">Tipo de letra de los dígitos</string>
     <string name="pref_colon_breathes_title">Dos puntos que respiran</string>
     <string name="pref_colon_breathes_summary">Los puntos crecen y se apagan a lo largo del segundo en vez de encenderse y apagarse</string>
     <string name="widget_dial_label">Esfera</string>

@@ -230,7 +230,7 @@ class NightBarTest {
                 // What the display is, which is the decision every other
                 // row about the digits refines. It was two taps in.
                 "cat_digits",
-                "pref_digit_style", "pref_digital_seconds",
+                "pref_digit_style", "pref_digit_colour", "pref_digit_font", "pref_digital_seconds",
                 "cat_dial",
                 "pref_night_dim", "pref_theme", "pref_show_date",
                 // The one switch in this app that turns a network on.

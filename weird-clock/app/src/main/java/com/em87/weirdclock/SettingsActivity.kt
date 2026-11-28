@@ -413,6 +413,9 @@ class SettingsActivity : AppCompatActivity() {
         /** For the tests: paints one row as the list would when it arrives. */
         internal fun paintRowForTest(view: android.view.View) = paintFaded(view)
 
+        /** For the tests: whether the row at [key] is one drawn faded just now. */
+        internal fun waitingForTest(key: String): Boolean = dimmedBy[key]?.let { !it() } ?: false
+
         /**
          * Shows [children] only while the preference [key] is on, wherever
          * that preference lives.
@@ -596,6 +599,14 @@ class SettingsActivity : AppCompatActivity() {
             dimmedUnless(Prefs.SHOW_WEEKDAY) {
                 preferenceManager.sharedPreferences?.let {
                     DigitStyle.of(it) != DigitStyle.COMET
+                } ?: true
+            }
+            // A typeface is a question for the mechanisms made of type.
+            // Bars have none: the row waits, faded, for a mechanism that
+            // prints.
+            dimmedUnless(Prefs.DIGIT_FONT) {
+                preferenceManager.sharedPreferences?.let {
+                    DigitLook.printed(DigitStyle.of(it))
                 } ?: true
             }
             // And the alphabet follows the mechanism it is written on.

@@ -844,6 +844,8 @@
     <string name="pref_digital_beep_summary">A short, quiet beep as each second goes by, while the clock is on screen. Quieter still at night</string>
     <string name="compass_north">N</string>
     <string name="compass_south">S</string>
+    <string name="pref_digit_colour_title">Colour of the digits</string>
+    <string name="pref_digit_font_title">Typeface of the digits</string>
     <string name="pref_colon_breathes_title">Breathing colon</string>
     <string name="pref_colon_breathes_summary">The dots fade out and back over the second instead of switching</string>
     <string name="widget_dial_label">Dial</string>

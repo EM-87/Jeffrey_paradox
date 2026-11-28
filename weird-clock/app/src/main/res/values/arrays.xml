@@ -124,6 +124,56 @@
         <item>quarters</item>
     </string-array>
 
+    <string-array name="digit_colour_entries">
+        <item>The theme’s own</item>
+        <item>Red</item>
+        <item>Amber</item>
+        <item>Yellow</item>
+        <item>Green</item>
+        <item>Cyan</item>
+        <item>Blue</item>
+        <item>Violet</item>
+        <item>Pink</item>
+        <item>White (black on a pale face)</item>
+    </string-array>
+    <string-array name="digit_colour_values" translatable="false">
+        <item>theme</item>
+        <item>red</item>
+        <item>amber</item>
+        <item>yellow</item>
+        <item>green</item>
+        <item>cyan</item>
+        <item>blue</item>
+        <item>violet</item>
+        <item>pink</item>
+        <item>white</item>
+    </string-array>
+
+    <string-array name="digit_font_entries">
+        <item>Bold (the usual one)</item>
+        <item>Thin</item>
+        <item>Light</item>
+        <item>Condensed</item>
+        <item>Black</item>
+        <item>Serif</item>
+        <item>Monospace</item>
+        <item>Typewriter</item>
+        <item>Handwritten</item>
+        <item>Script</item>
+    </string-array>
+    <string-array name="digit_font_values" translatable="false">
+        <item>bold</item>
+        <item>thin</item>
+        <item>light</item>
+        <item>condensed</item>
+        <item>black</item>
+        <item>serif</item>
+        <item>mono</item>
+        <item>typewriter</item>
+        <item>hand</item>
+        <item>script</item>
+    </string-array>
+
     <string-array name="bell_style_entries">
         <item>Count the hour (grandfather clock)</item>
         <item>Ship’s bell (nautical watches)</item>

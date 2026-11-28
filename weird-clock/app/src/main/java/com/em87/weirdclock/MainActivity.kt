@@ -4010,6 +4010,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         val face = digitalView ?: return
         face.theme = theme
         face.style = DigitStyle.of(prefs)
+        // The colour it is lit in and the face it is printed in, where
+        // either has been chosen.
+        face.tint = DigitLook.colour(prefs.getString(Prefs.DIGIT_COLOUR, null), theme)
+        face.printFace = DigitLook.print(prefs.getString(Prefs.DIGIT_FONT, null))
         face.hour24 = prefs.getBoolean(Prefs.HOUR_24, true)
         face.leadingZero = prefs.getBoolean(Prefs.LEADING_ZERO, true)
         face.blinkColon = prefs.getBoolean(Prefs.BLINK_COLON, false)

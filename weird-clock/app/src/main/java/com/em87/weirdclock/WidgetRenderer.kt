@@ -283,6 +283,10 @@ object WidgetRenderer {
                 prefs.getString(WidgetKind.DIGITS.pref("mechanism"), null)
             ).takeIf { prefs.contains(WidgetKind.DIGITS.pref("mechanism")) }
                 ?: DigitStyle.of(prefs)
+            // The colour and the face are the clock's: on the ground the
+            // widget itself is drawn on, which need not be the app's.
+            tint = DigitLook.colour(prefs.getString(Prefs.DIGIT_COLOUR, null), theme)
+            printFace = DigitLook.print(prefs.getString(Prefs.DIGIT_FONT, null))
             hour24 = prefs.getBoolean(Prefs.HOUR_24, true)
             leadingZero = prefs.getBoolean(Prefs.LEADING_ZERO, true)
             showSeconds = false
