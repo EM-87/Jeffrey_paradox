@@ -1957,6 +1957,12 @@ class ClockView @JvmOverloads constructor(
      * 1 = start/stop pusher (1:30), 2 = reset pusher (10:30), 3 = crown (12).
      */
     private fun pusherAt(x: Float, y: Float): Int {
+        // A dial that is charts has signs where it has them, and no hand
+        // to be taken hold of through one — only a bead, as below.
+        if (flat()) {
+            if (beadNear(x, y, within = 0.55f) != null || !chronoButtons) return 0
+            return flatPusherAt(x, y)
+        }
         // The second-hand tab outranks the crown: setting seconds beats
         // cuckoo noises.
         if (secondHandRingHit(x, y)) return 0
@@ -3442,7 +3448,7 @@ class ClockView @JvmOverloads constructor(
                 AccessibilityNodeInfo.AccessibilityAction(
                     R.id.a11y_chrono_reset,
                     context.getString(
-                        if (chronoRunning) R.string.a11y_lap else R.string.a11y_reset
+                        if (chronoRunning && chronoLaps) R.string.a11y_lap else R.string.a11y_reset
                     )
                 )
             )
@@ -3730,8 +3736,9 @@ class ClockView @JvmOverloads constructor(
                 // with lines through it.
                 drawFastScale(canvas, cx, cy, r)
                 drawLapGhosts(canvas, cx, cy, r)
+                drawRings(canvas, cx, cy)
+                drawLogBar(canvas, cx, cy)
                 drawBeads(canvas, cx, cy, r)
-                drawMinuteBar(canvas, cx, cy, r)
             }
             Furniture.READOUT -> drawReadout(canvas, cx, cy, r, live)
         }
@@ -3836,7 +3843,7 @@ class ClockView @JvmOverloads constructor(
             }
             marksBox(cx, cy, r, box)
         }
-        if (showMoonPhase && !isMoonFallen()) {
+        if (showMoonPhase && !isMoonFallen() && !flat()) {
             val reach = r * 0.07f * TOKEN_REACH
             val y = cy + apothemRadius() * 0.45f
             box.union(cx - reach, y - reach, cx + reach, y + reach)
@@ -3892,16 +3899,17 @@ class ClockView @JvmOverloads constructor(
             val reach = maxOf(apothemRadius(), r * faceScale()) * HAND_REACH + 2f
             box.union(cx - reach, cy - reach, cx + reach, cy + reach)
         }
-        if (beaded()) {
-            // The track, and a bead's halo standing out from it.
-            val reach = beadTrack() + beadSize(Hand.MINUTE) * 1.7f + 2f
+        if (flat()) {
+            // The outermost ring, to its outer edge, or to the bead on
+            // it; the bar is inside that.
+            val reach = ringRadius(Hand.SECOND) +
+                max(ringThick(Hand.SECOND) / 2f, beadSize(Hand.SECOND)) + 2f
             box.union(cx - reach, cy - reach, cx + reach, cy + reach)
         }
-        if (barred()) {
-            val half = barHalfLength() + 2f
-            val thick = barHalfThick(r) + 2f
-            val y = barLine(cy)
-            box.union(cx - half, y - thick, cx + half, y + thick)
+        if (beaded()) {
+            // The track, and a bead's halo standing out from it.
+            val reach = beadTrack(Hand.MINUTE) + beadSize(Hand.MINUTE) * 1.7f + 2f
+            box.union(cx - reach, cy - reach, cx + reach, cy + reach)
         }
         return !box.isEmpty
     }
@@ -3917,7 +3925,16 @@ class ClockView @JvmOverloads constructor(
         if (skyOnly) return false
         val inside = lcd()
         val digitH = readoutDigitHeight(r, text, inside)
-        if (inside) {
+        if (flat()) {
+            // A row on nothing: the digits, the marks over them, and the
+            // smaller row that can hang under.
+            val top = readoutTop(cy, digitH, inside)
+            val row = sevenSegmentWidth(text, digitH, readoutUnits()) / 2f + digitH * 0.3f
+            val under =
+                if (secondReadout?.invoke() != null) secondRowTop(cy, top, digitH, inside) + secondRowHeight(r, digitH, inside)
+                else top + digitH
+            box.set(cx - row, top - digitH * 0.3f, cx + row, under + digitH * 0.2f)
+        } else if (inside) {
             // A screen cut into the face: the glass, and the soft edge it
             // sits in, which spreads all round it and hangs a third of
             // its own depth lower.
@@ -4199,111 +4216,427 @@ class ClockView @JvmOverloads constructor(
     private fun beaded(): Boolean = bezelBeads && lcdChrono && chronoProvider != null && !skyOnly
 
     /**
-     * Whether a chronograph with a screen in it shows the minute it is in
-     * as a bar.
+     * Whether a chronograph with a screen in it is drawn as charts, with
+     * no watch round them.
      *
-     * Asked for on the face that is a turning world: something would have
-     * to be done about its chronographs, and the next thing on from a row
-     * of digits is a bar of progress — a straight one for the stopwatch,
-     * perhaps, and a round one for the countdown.
+     * Asked for on the face that is a turning world, twice. First that
+     * something be done about its chronographs, the next thing on from a
+     * row of digits being a bar of progress; and then, having seen a bar
+     * put under the screen of a drawing of a stopwatch, that the drawing
+     * go: flat graphics, and no more of the illusion of a thing with
+     * buttons and a crown. That face is the one that is supposed to show
+     * the time in the most advanced way there is, with the most in it,
+     * and a bar of progress has pixels enough for that — it can change
+     * scale, it can be logarithmic, it can be bent round into a circle to
+     * be longer.
      *
-     * The countdown's round one is the ring it is wound by, which is as
-     * long as what was set — see [bezelBeads]. A stopwatch has no length
-     * to be part of the way through: it has not been told when it will
-     * stop. What it is always part of the way through is a minute, so
-     * that is the bar: across the dial under the screen, filling from one
-     * end to the other in sixty seconds and starting again, with a notch
-     * at every ten. The digits say how long; the bar is the thing that
-     * can be seen moving from across a room, which on a face with no
-     * hands nothing else was.
+     * So there is no case, no bezel, no crown, no pushers and no glass.
+     * What there is:
      *
-     * Not on the countdown, which has its ring, and not on a dial with
-     * hands, whose second hand is this already.
+     * Three rings, which are the three hands a chronograph has, each bent
+     * into a bar: the seconds outermost, where a turn is longest, then
+     * the minutes, then the hours. Each is lit from the top round to
+     * where its hand would be pointing, and cut in twelve. That is the
+     * change of scale — one reading at sixty seconds to the turn, at
+     * sixty minutes and at twelve hours — and the outermost is long
+     * enough that a tenth of a second is several pixels of it.
+     *
+     * One straight bar under the digits on a logarithmic scale, from a
+     * second to a day, with the lengths that have names written under it:
+     * see [LogScale]. It is lit as far as the reading; the laps a
+     * stopwatch has taken are marked over it, and on a countdown the
+     * length it was set to.
+     *
+     * The digits, in the middle, on nothing.
+     *
+     * And two signs under the rings, which are what the two pushers
+     * were — see [FlatGlyph] — each saying what it will do. The crown's
+     * job on a chronograph, bringing back what was last cleared, goes to
+     * the left of them while the reading is nought, which is when a
+     * reset has nothing to do; and its other, on a countdown that is
+     * running, to a touch on the digits.
+     *
+     * A countdown is still set by its beads — see [bezelBeads] — which
+     * ride the rings: the minutes' on the minutes', the seconds' on the
+     * seconds'.
      */
-    var minuteBar = false
+    var flatChrono = false
         set(value) {
             if (field == value) return
             field = value
             invalidate()
         }
 
-    /** Whether this dial is showing one: a screen for a movement, nothing to wind, and asked to. */
-    private fun barred(): Boolean =
-        minuteBar && lcdChrono && chronoProvider != null && !skyOnly && !beaded()
-
-    /** Where the bar is: its middle line, and half its length and half its thickness. */
-    private fun barHalfLength(): Float = apothemRadius() * BAR_LENGTH
-    private fun barHalfThick(r: Float): Float = r * faceScale() * BAR_THICK
-    private fun barLine(cy: Float): Float = cy + apothemRadius() * BAR_DOWN
-
-    /** For the tests: the bar's ends and its middle line, or null where there is none. */
-    internal fun minuteBarForTest(): RectF? {
-        if (!barred()) return null
-        val cx = width / 2f
-        val y = barLine(height / 2f)
-        val half = barHalfLength()
-        val thick = barHalfThick(dialRadius())
-        return RectF(cx - half, y - thick, cx + half, y + thick)
-    }
+    /** Whether this dial is that: a screen for a movement, and asked to be charts. */
+    private fun flat(): Boolean = flatChrono && lcdChrono && chronoProvider != null && !skyOnly
 
     /**
-     * The bar, and how much of it is filled.
-     *
-     * By what the screen above it is showing, so that a bar and a number
-     * can never be saying two things: the same reading the digits are
-     * made from, to the hundredth.
+     * Whether the second control records a lap while this is running,
+     * and does not clear it. A stopwatch's does. Only the host knows
+     * which it has wired; this is so that the sign on it, and what a
+     * screen reader is told it is, can say the right one.
      */
-    private fun drawMinuteBar(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-        if (!barred()) return
-        val shown = chronoDisplayMs() ?: return
-        val into = Math.floorMod(shown, 60_000L) / 60_000f
-        val half = barHalfLength()
-        val thick = barHalfThick(r)
-        val y = barLine(cy)
+    var chronoLaps = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /**
+     * Whether there is something that was cleared to bring back: the
+     * last run, or the last length. Asked while the reading is nought,
+     * so that the sign for bringing it back is there only when it would
+     * do something.
+     */
+    var secondThoughts: (() -> Boolean)? = null
+
+    /**
+     * The length a countdown was set to, if this is one and it has been
+     * set: marked over the bar, so that what is left can be seen against
+     * what there was.
+     */
+    var chronoTotal: (() -> Long?)? = null
+
+    /** Where a hand's ring is, and how thick. */
+    private fun ringRadius(hand: Hand): Float = apothemRadius() * when (hand) {
+        Hand.SECOND -> RING_SECOND
+        Hand.MINUTE -> RING_MINUTE
+        Hand.HOUR -> RING_HOUR
+    }
+
+    private fun ringThick(hand: Hand): Float =
+        apothemRadius() * (if (hand == Hand.MINUTE) RING_THICK else RING_THIN)
+
+    /** What a hand's ring is lit in: what the hand it stands for is drawn in, on a dial that has them. */
+    private fun ringColour(hand: Hand): Int = when (hand) {
+        Hand.SECOND -> theme.secondHand
+        Hand.MINUTE -> theme.decimal
+        Hand.HOUR -> theme.tick
+    }
+
+    /** How far round [hand]'s ring is lit, in degrees from the top. */
+    private fun ringLit(hand: Hand, a: Angles): Float = ((angleOf(hand, a) % 360f) + 360f) % 360f
+
+    /**
+     * The three rings.
+     *
+     * Each in twelve pieces with a gap between, and not one arc with
+     * notches painted over it: there is nothing behind a ring but the
+     * page, and this view does not know what colour the page is.
+     *
+     * Lit to where the hand would point, by the same arithmetic the
+     * hands are placed by, so that a bead riding a ring is at the end of
+     * what is lit and a reading being wound is followed.
+     */
+    private fun drawRings(canvas: Canvas, cx: Float, cy: Float) {
+        if (!flat()) return
+        val a = currentAngles()
         val keepColour = digitalPaint.color
         val keepAlpha = digitalPaint.alpha
         val keepWidth = digitalPaint.strokeWidth
         val keepStyle = digitalPaint.style
-        digitalPaint.style = Paint.Style.FILL
-        // The track, end to end, with round ends.
-        barRect.set(cx - half, y - thick, cx + half, y + thick)
-        digitalPaint.color = theme.minorTick
-        digitalPaint.alpha = 80
-        canvas.drawRoundRect(barRect, thick, thick, digitalPaint)
-        // What has gone of this minute: from the left, or from the right
-        // on a dial that runs the other way round. Cut to the track's
-        // own shape and square at the end that moves, so that where it
-        // stops is the second and not the second and half a thickness.
-        if (into > 0f) {
-            barPath.reset()
-            barPath.addRoundRect(barRect, thick, thick, Path.Direction.CW)
-            val saved = canvas.save()
-            canvas.clipPath(barPath)
-            val gone = 2f * half * into
-            digitalPaint.color = theme.decimal
-            digitalPaint.alpha = 240
-            if (mirrored) {
-                canvas.drawRect(cx + half - gone, y - thick, cx + half, y + thick, digitalPaint)
-            } else {
-                canvas.drawRect(cx - half, y - thick, cx - half + gone, y + thick, digitalPaint)
+        val keepCap = digitalPaint.strokeCap
+        digitalPaint.style = Paint.Style.STROKE
+        // Square ends: where a ring stops being lit is the reading, and
+        // not the reading and half a thickness.
+        digitalPaint.strokeCap = Paint.Cap.BUTT
+        val gap = Math.toDegrees((apothemRadius() * RING_NOTCH).toDouble()).toFloat()
+        for (hand in RING_HANDS) {
+            if (!handIsOn(hand)) continue
+            val radius = ringRadius(hand)
+            val lit = ringLit(hand, a)
+            val notch = gap / radius
+            beadOval.set(cx - radius, cy - radius, cx + radius, cy + radius)
+            digitalPaint.strokeWidth = ringThick(hand)
+            for (i in 0 until 12) {
+                val from = i * 30f + notch / 2f
+                val to = (i + 1) * 30f - notch / 2f
+                val upTo = min(lit, to)
+                if (upTo > from) {
+                    digitalPaint.color = ringColour(hand)
+                    digitalPaint.alpha = 245
+                    drawRingPiece(canvas, from, upTo)
+                }
+                val dark = max(from, upTo)
+                if (to > dark) {
+                    digitalPaint.color = theme.minorTick
+                    digitalPaint.alpha = RING_TRACK_ALPHA
+                    drawRingPiece(canvas, dark, to)
+                }
             }
-            canvas.restoreToCount(saved)
-        }
-        // A notch at every ten seconds, cut out of whatever is there.
-        digitalPaint.color = theme.face
-        digitalPaint.alpha = 255
-        for (i in 1..5) {
-            val x = cx - half + 2f * half * i / 6f
-            canvas.drawRect(x - thick * 0.16f, y - thick, x + thick * 0.16f, y + thick, digitalPaint)
         }
         digitalPaint.color = keepColour
         digitalPaint.alpha = keepAlpha
         digitalPaint.strokeWidth = keepWidth
         digitalPaint.style = keepStyle
+        digitalPaint.strokeCap = keepCap
     }
 
-    /** How far out the beads' track is, and how large each bead. */
-    private fun beadTrack(): Float = apothemRadius() * BEAD_TRACK
+    /** One piece of a ring, between two angles from the top, the way this dial runs. */
+    private fun drawRingPiece(canvas: Canvas, from: Float, to: Float) {
+        if (mirrored) {
+            canvas.drawArc(beadOval, -90f - from, -(to - from), false, digitalPaint)
+        } else {
+            canvas.drawArc(beadOval, -90f + from, to - from, false, digitalPaint)
+        }
+    }
+
+    /** For the tests: where a ring is, and how far round it is lit. */
+    internal fun ringForTest(hand: Hand): FloatArray? =
+        if (flat() && handIsOn(hand)) {
+            floatArrayOf(ringRadius(hand), ringThick(hand), ringLit(hand, currentAngles()))
+        } else {
+            null
+        }
+
+    /** Where the logarithmic bar is: its middle line, half its length and half its thickness. */
+    private fun logHalfLength(): Float = apothemRadius() * LOG_HALF
+    private fun logHalfThick(): Float = apothemRadius() * LOG_THICK
+    private fun logLine(cy: Float): Float = cy + apothemRadius() * LOG_DOWN
+
+    /** Where along it a length of time is, across the view. */
+    private fun logX(cx: Float, ms: Long): Float {
+        val along = (2f * LogScale.along(ms) - 1f) * logHalfLength()
+        return if (mirrored) cx - along else cx + along
+    }
+
+    /** For the tests: the bar's ends and its middle line, or null where there is none. */
+    internal fun logBarForTest(): RectF? {
+        if (!flat()) return null
+        val cx = width / 2f
+        val y = logLine(height / 2f)
+        val half = logHalfLength()
+        val thick = logHalfThick()
+        return RectF(cx - half, y - thick, cx + half, y + thick)
+    }
+
+    /** For the tests: where along the view a length of time is marked on it. */
+    internal fun logMarkForTest(ms: Long): Float? = if (flat()) logX(width / 2f, ms) else null
+
+    /**
+     * The bar, how much of it is lit, the ruler under it and the marks
+     * over it.
+     *
+     * By what the digits above it are showing, so that the bar and the
+     * number can never be saying two things.
+     */
+    private fun drawLogBar(canvas: Canvas, cx: Float, cy: Float) {
+        if (!flat()) return
+        val shown = chronoDisplayMs() ?: return
+        val unit = apothemRadius()
+        val half = logHalfLength()
+        val thick = logHalfThick()
+        val y = logLine(cy)
+        val keepColour = digitalPaint.color
+        val keepAlpha = digitalPaint.alpha
+        val keepWidth = digitalPaint.strokeWidth
+        val keepStyle = digitalPaint.style
+        val keepCap = digitalPaint.strokeCap
+        digitalPaint.style = Paint.Style.FILL
+        // The track, end to end, with round ends.
+        barRect.set(cx - half, y - thick, cx + half, y + thick)
+        digitalPaint.color = theme.minorTick
+        digitalPaint.alpha = RING_TRACK_ALPHA
+        canvas.drawRoundRect(barRect, thick, thick, digitalPaint)
+        // As far as the reading, from the end a second is at. Cut to the
+        // track's own shape and square where it stops.
+        val reached = LogScale.along(shown)
+        if (reached > 0f) {
+            barPath.reset()
+            barPath.addRoundRect(barRect, thick, thick, Path.Direction.CW)
+            val saved = canvas.save()
+            canvas.clipPath(barPath)
+            val to = logX(cx, shown)
+            digitalPaint.color = theme.decimal
+            digitalPaint.alpha = 245
+            if (mirrored) {
+                canvas.drawRect(to, y - thick, cx + half, y + thick, digitalPaint)
+            } else {
+                canvas.drawRect(cx - half, y - thick, to, y + thick, digitalPaint)
+            }
+            canvas.restoreToCount(saved)
+        }
+        // The ruler under it: a short line at every length a ruler would
+        // have one at, a longer at each that has a name, and the name.
+        digitalPaint.style = Paint.Style.STROKE
+        digitalPaint.strokeCap = Paint.Cap.BUTT
+        digitalPaint.color = theme.minorTick
+        val under = y + thick + unit * LOG_GAP
+        digitalPaint.alpha = 150
+        digitalPaint.strokeWidth = max(1f, unit * 0.004f)
+        for (ms in LogScale.NOTCHES) {
+            val x = logX(cx, ms)
+            canvas.drawLine(x, under, x, under + unit * LOG_NOTCH, digitalPaint)
+        }
+        digitalPaint.alpha = 230
+        digitalPaint.strokeWidth = max(1.5f, unit * 0.006f)
+        logLabelPaint.color = theme.minorTick
+        logLabelPaint.textSize = unit * LOG_TYPE
+        val baseline = under + unit * (LOG_NAMED + LOG_GAP) - logLabelPaint.ascent()
+        for ((ms, name) in LogScale.NAMED) {
+            val x = logX(cx, ms)
+            canvas.drawLine(x, under, x, under + unit * LOG_NAMED, digitalPaint)
+            canvas.drawText(name, x, baseline, logLabelPaint)
+        }
+        // And over it, what the reading is to be seen against: each lap
+        // where it was taken, and the length a countdown was set to.
+        val over = y - thick - unit * LOG_GAP
+        digitalPaint.color = theme.tick
+        digitalPaint.alpha = 220
+        digitalPaint.strokeWidth = max(1.5f, unit * 0.007f)
+        for (lap in laps) {
+            if (lap.ms < LogScale.FIRST_MS) continue
+            val x = logX(cx, lap.ms)
+            canvas.drawLine(x, over, x, over - unit * LOG_LAP, digitalPaint)
+        }
+        chronoTotal?.invoke()?.takeIf { it >= LogScale.FIRST_MS }?.let { total ->
+            // A wedge standing on the bar, point down: one place, and
+            // not to be taken for a lap.
+            val x = logX(cx, total)
+            val tall = unit * LOG_LAP
+            barPath.reset()
+            barPath.moveTo(x, over)
+            barPath.lineTo(x - tall * 0.62f, over - tall)
+            barPath.lineTo(x + tall * 0.62f, over - tall)
+            barPath.close()
+            digitalPaint.style = Paint.Style.FILL
+            canvas.drawPath(barPath, digitalPaint)
+        }
+        digitalPaint.color = keepColour
+        digitalPaint.alpha = keepAlpha
+        digitalPaint.strokeWidth = keepWidth
+        digitalPaint.style = keepStyle
+        digitalPaint.strokeCap = keepCap
+    }
+
+    private val logLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+    }
+
+    /**
+     * Where one of the two signs is: 1 the one that starts and holds
+     * it, 2 the other. Under the rings and to either side, in the
+     * corners a circle leaves of the square it is drawn in, and the
+     * same way round whichever way the dial runs: the one that starts
+     * it is under the right thumb.
+     */
+    private fun flatControlAt(which: Int): PointF {
+        val out = apothemRadius() * FLAT_CONTROL_OUT
+        return plainPoint(width / 2f, height / 2f, if (which == 1) 135f else 225f, out)
+    }
+
+    private fun flatControlSize(): Float = apothemRadius() * FLAT_CONTROL_SIZE
+
+    /**
+     * What each sign is, now, or null where it would do nothing.
+     *
+     * The first starts it or holds it. The second is the one whose
+     * meaning moves: a lap while a stopwatch runs, back to nothing
+     * otherwise — and at nothing, with nothing to go back to, the last
+     * one returned, if there was a last one.
+     */
+    private fun flatGlyph(which: Int): FlatGlyph? = when {
+        which == 1 -> if (chronoRunning) FlatGlyph.PAUSE else FlatGlyph.START
+        chronoRunning -> if (chronoLaps) FlatGlyph.LAP else FlatGlyph.RESET
+        (chronoDisplayMs() ?: 0L) != 0L -> FlatGlyph.RESET
+        secondThoughts?.invoke() == true -> FlatGlyph.RESTORE
+        else -> null
+    }
+
+    /** For the tests: what a sign is showing, and where. */
+    internal fun flatGlyphForTest(which: Int): FlatGlyph? = if (flat()) flatGlyph(which) else null
+
+    internal fun flatControlForTest(which: Int): PointF? = if (flat()) flatControlAt(which) else null
+
+    /**
+     * The two signs, each in a thin ring that says it can be touched,
+     * coming and going with the card the way the crown and pushers do.
+     */
+    private fun drawFlatControls(canvas: Canvas) {
+        val t = transitionInterpolator.getInterpolation(
+            ((SystemClock.uptimeMillis() - buttonsAnimStart) / BUTTONS_MS.toFloat())
+                .coerceIn(0f, 1f)
+        )
+        val visibility = if (chronoButtons) t else 1f - t
+        if (visibility <= 0f) return
+        val alpha = (visibility * 255).toInt()
+        val size = flatControlSize()
+        val keepStyle = pusherPaint.style
+        val keepWidth = pusherPaint.strokeWidth
+        for (which in 1..2) {
+            val glyph = flatGlyph(which) ?: continue
+            val at = flatControlAt(which)
+            // The one being pressed fills in, which is all the pressing
+            // of a drawing can look like.
+            pusherPaint.color = theme.minorTick
+            if (pressedPusher != 0 && pusherOf(which) == pressedPusher) {
+                pusherPaint.style = Paint.Style.FILL
+                pusherPaint.alpha = alpha * 90 / 255
+                canvas.drawCircle(at.x, at.y, size, pusherPaint)
+            }
+            pusherPaint.style = Paint.Style.STROKE
+            pusherPaint.strokeWidth = max(1.5f, size * 0.07f)
+            pusherPaint.alpha = alpha * 200 / 255
+            canvas.drawCircle(at.x, at.y, size, pusherPaint)
+            pusherPaint.color = when (glyph) {
+                FlatGlyph.PAUSE -> theme.secondHand
+                FlatGlyph.START -> theme.decimal
+                else -> theme.tick
+            }
+            pusherPaint.alpha = alpha
+            glyph.draw(canvas, at.x, at.y, size * 0.52f, pusherPaint, barPath, barRect)
+        }
+        pusherPaint.style = keepStyle
+        pusherPaint.strokeWidth = keepWidth
+        if (t < 1f) invalidate()
+    }
+
+    /**
+     * Which of the old three a sign stands in for, now: 1 the pusher
+     * that starts it, 2 the one that laps and clears, 3 the crown, which
+     * is where what was cleared is brought back from.
+     */
+    private fun pusherOf(which: Int): Int = when {
+        which == 1 -> 1
+        flatGlyph(2) == FlatGlyph.RESTORE -> 3
+        else -> 2
+    }
+
+    /**
+     * Which of them a finger at ([x], [y]) is on, on a dial that is
+     * charts: as [pusherAt] numbers them, or nought.
+     */
+    private fun flatPusherAt(x: Float, y: Float): Int {
+        val hit = max(48f * resources.displayMetrics.density, apothemRadius() * 0.16f)
+        for (which in 1..2) {
+            if (flatGlyph(which) == null) continue
+            val at = flatControlAt(which)
+            if (hypot(x - at.x, y - at.y) < hit) return pusherOf(which)
+        }
+        // The crown's other job, on a countdown that is running: the
+        // second row, shown and put away by a touch on the first.
+        if (secondReadout != null && chronoRunning) {
+            val text = readoutText() ?: return 0
+            val cy = height / 2f
+            val digitH = readoutDigitHeight(dialRadius(), text, true)
+            val top = readoutTop(cy, digitH, true)
+            val half = sevenSegmentWidth(text, digitH, readoutUnits()) / 2f + digitH * 0.3f
+            if (kotlin.math.abs(x - width / 2f) <= half && y >= top - digitH * 0.4f && y <= top + digitH * 2f) {
+                return 3
+            }
+        }
+        return 0
+    }
+
+    /**
+     * How far out a bead's track is, and how large each bead. One track
+     * for both on a bezel; on a dial that is charts each rides the ring
+     * of the hand it stands for.
+     */
+    private fun beadTrack(hand: Hand): Float =
+        if (flat()) ringRadius(hand) else apothemRadius() * BEAD_TRACK
 
     private fun beadSize(hand: Hand): Float =
         dialRadius() * faceScale() * (if (hand == Hand.MINUTE) BEAD_MINUTE else BEAD_SECOND)
@@ -4317,7 +4650,7 @@ class ClockView @JvmOverloads constructor(
 
     /** Where [hand]'s bead is. */
     private fun beadAt(hand: Hand, a: Angles, cx: Float, cy: Float): PointF =
-        pointAt(cx, cy, angleOf(hand, a), beadTrack())
+        pointAt(cx, cy, angleOf(hand, a), beadTrack(hand))
 
     /**
      * The bead under a finger at ([x], [y]), if there is one near enough,
@@ -4367,35 +4700,39 @@ class ClockView @JvmOverloads constructor(
     private fun drawBeads(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         if (!beaded()) return
         val a = currentAngles()
-        val track = beadTrack()
-        val thick = r * faceScale() * BEAD_ARC
         val keepColour = digitalPaint.color
         val keepAlpha = digitalPaint.alpha
         val keepWidth = digitalPaint.strokeWidth
         val keepStyle = digitalPaint.style
-        // The track: where a bead can be, all the way round.
-        digitalPaint.style = Paint.Style.STROKE
-        digitalPaint.color = theme.minorTick
-        digitalPaint.alpha = 70
-        digitalPaint.strokeWidth = thick * 0.45f
-        canvas.drawCircle(cx, cy, track, digitalPaint)
-        // And the twelve fives of the hour, as a kitchen timer has them.
-        digitalPaint.alpha = 150
-        digitalPaint.style = Paint.Style.FILL
-        for (i in 0 until 12) {
-            val at = pointAt(cx, cy, i * 30f, track)
-            canvas.drawCircle(at.x, at.y, thick * (if (i % 3 == 0) 0.55f else 0.36f), digitalPaint)
-        }
-        // What is set, or what is left: lit from the top round to the
-        // minutes' bead, the way the hand it stands for goes.
-        val minutes = ((angleOf(Hand.MINUTE, a) % 360f) + 360f) % 360f
-        digitalPaint.style = Paint.Style.STROKE
-        digitalPaint.color = theme.decimal
-        digitalPaint.alpha = 235
-        digitalPaint.strokeWidth = thick
-        beadOval.set(cx - track, cy - track, cx + track, cy + track)
-        if (minutes > 0.05f) {
-            canvas.drawArc(beadOval, -90f, if (mirrored) -minutes else minutes, false, digitalPaint)
+        // On a dial that is charts the rings are the tracks, and are lit
+        // already: see [drawRings]. Only the beads are still to come.
+        if (!flat()) {
+            val track = beadTrack(Hand.MINUTE)
+            val thick = r * faceScale() * BEAD_ARC
+            // The track: where a bead can be, all the way round.
+            digitalPaint.style = Paint.Style.STROKE
+            digitalPaint.color = theme.minorTick
+            digitalPaint.alpha = 70
+            digitalPaint.strokeWidth = thick * 0.45f
+            canvas.drawCircle(cx, cy, track, digitalPaint)
+            // And the twelve fives of the hour, as a kitchen timer has them.
+            digitalPaint.alpha = 150
+            digitalPaint.style = Paint.Style.FILL
+            for (i in 0 until 12) {
+                val at = pointAt(cx, cy, i * 30f, track)
+                canvas.drawCircle(at.x, at.y, thick * (if (i % 3 == 0) 0.55f else 0.36f), digitalPaint)
+            }
+            // What is set, or what is left: lit from the top round to the
+            // minutes' bead, the way the hand it stands for goes.
+            val minutes = ((angleOf(Hand.MINUTE, a) % 360f) + 360f) % 360f
+            digitalPaint.style = Paint.Style.STROKE
+            digitalPaint.color = theme.decimal
+            digitalPaint.alpha = 235
+            digitalPaint.strokeWidth = thick
+            beadOval.set(cx - track, cy - track, cx + track, cy + track)
+            if (minutes > 0.05f) {
+                canvas.drawArc(beadOval, -90f, if (mirrored) -minutes else minutes, false, digitalPaint)
+            }
         }
         digitalPaint.style = Paint.Style.FILL
         if (hasBead(Hand.SECOND)) {
@@ -4495,12 +4832,16 @@ class ClockView @JvmOverloads constructor(
         val r = dialRadius()
 
         // Case hardware sits behind the face so it reads as attached to it.
+        // A dial that is charts has neither: two signs, and the page.
+        val flat = flat()
         if (isCrownShowing()) {
-            drawChronoHardware(canvas, cx, cy, r)
+            if (flat) drawFlatControls(canvas) else drawChronoHardware(canvas, cx, cy, r)
         }
 
         rimPaint.strokeWidth = r * 0.02f
-        if (dialShape == DialShape.CIRCLE) {
+        if (flat) {
+            // No face and no rim: see [flatChrono].
+        } else if (dialShape == DialShape.CIRCLE) {
             canvas.drawCircle(cx, cy, r, facePaint)
             darkenToSky(canvas, cx, cy, r)
             canvas.drawCircle(cx, cy, r, rimPaint)
@@ -4682,7 +5023,9 @@ class ClockView @JvmOverloads constructor(
         // and the big one while a time is being wound onto it. Those all
         // run on a chrono provider, so it is drawn outside that guard;
         // leaving it inside is why 14.1's token appeared on C0 only.
-        if (showMoonPhase) drawMoonPhase(canvas, cx, cy, r)
+        //
+        // And not on a dial that is charts, where the bar is.
+        if (showMoonPhase && !flat()) drawMoonPhase(canvas, cx, cy, r)
     }
 
     /**
@@ -4771,13 +5114,17 @@ class ClockView @JvmOverloads constructor(
             }
             // The window the digits sit behind, on the face that is a
             // display. Drawn before them, because it is what they are on.
-            if (inside) {
+            //
+            // Not on a dial that is charts, which has no glass for the
+            // digits to be behind and is not a picture of a machine.
+            val framed = inside && !flat()
+            if (framed) {
                 drawScreenFrame(canvas, cx, cy, r, digitH, screenUnderHeight(r), it, liveUnits)
             }
             // The unlit bars behind it, on the face that is a display.
             // A screen you can only see the lit half of is a picture of a
             // number; the ghost of the eight is what says it is a machine.
-            readoutGhosts = inside
+            readoutGhosts = framed
             drawSevenSegment(canvas, it, cx, yTop, digitH, liveUnits)
             readoutGhosts = false
 
@@ -4788,13 +5135,12 @@ class ClockView @JvmOverloads constructor(
             // because that is what it is: the same digits, smaller and
             // quieter, saying a second thing about the same run.
             secondReadout?.invoke()?.let { under ->
-                val underH = if (inside) r * 0.10f else digitH * 0.62f
                 val keep = digitalPaint.alpha
                 digitalPaint.alpha = 170
                 drawSevenSegment(
                     canvas, formatDuration(under), cx,
-                    if (inside) cy + digitH * 0.72f else yTop + digitH * 1.28f,
-                    underH, unitsFor(under)
+                    secondRowTop(cy, yTop, digitH, inside),
+                    secondRowHeight(r, digitH, inside), unitsFor(under)
                 )
                 digitalPaint.alpha = keep
             }
@@ -4839,14 +5185,33 @@ class ClockView @JvmOverloads constructor(
      * can take on a face with a screen [inside] it, a caption's worth
      * under any other.
      */
-    private fun readoutDigitHeight(r: Float, text: String, inside: Boolean): Float =
-        if (inside) minOf(r * 0.46f, LCD_ROW * r / (0.82f * text.length.coerceAtLeast(1)))
-        else r * 0.13f
+    private fun readoutDigitHeight(r: Float, text: String, inside: Boolean): Float = when {
+        // Inside the innermost of the rings, on a dial that is charts.
+        flat() -> apothemRadius() * minOf(0.24f, FLAT_ROW / (0.82f * text.length.coerceAtLeast(1)))
+        inside -> minOf(r * 0.46f, LCD_ROW * r / (0.82f * text.length.coerceAtLeast(1)))
+        else -> r * 0.13f
+    }
 
     /** And where the row starts, down the view. */
-    private fun readoutTop(cy: Float, digitH: Float, inside: Boolean): Float =
-        if (inside) cy - digitH / 2f
-        else min(cy + boundaryRadius(180f) + digitH * 0.4f, height - digitH * 1.6f)
+    private fun readoutTop(cy: Float, digitH: Float, inside: Boolean): Float = when {
+        // A little above the middle, which it shares with the bar under it.
+        flat() -> cy - apothemRadius() * FLAT_ROW_UP - digitH / 2f
+        inside -> cy - digitH / 2f
+        else -> min(cy + boundaryRadius(180f) + digitH * 0.4f, height - digitH * 1.6f)
+    }
+
+    /** Where the smaller row under the digits starts, and how tall it is. */
+    private fun secondRowTop(cy: Float, top: Float, digitH: Float, inside: Boolean): Float = when {
+        flat() -> top + digitH * 1.24f
+        inside -> cy + digitH * 0.72f
+        else -> top + digitH * 1.28f
+    }
+
+    private fun secondRowHeight(r: Float, digitH: Float, inside: Boolean): Float = when {
+        flat() -> digitH * 0.46f
+        inside -> r * 0.10f
+        else -> digitH * 0.62f
+    }
 
     /** How tall the smaller row under the digits is on a screen, or nothing where there is none. */
     private fun screenUnderHeight(r: Float): Float =
@@ -7261,15 +7626,55 @@ class ClockView @JvmOverloads constructor(
         private const val BEAD_SECOND = 0.030f
 
         /**
-         * The bar a stopwatch with a screen in it fills once a minute:
-         * half its length and how far below the middle of the dial it
-         * lies, against the circle inside the dial — clear of the screen
-         * above it and of the rim at its ends — and half its thickness,
-         * against the dial.
+         * The rings of a chronograph that is charts, against the circle
+         * inside the dial: how far out the middle of each is, how thick
+         * the minutes' and how thick the two either side of it, and how
+         * wide the gaps that cut each in twelve.
+         *
+         * The seconds' is the longest and the thinnest: a turn of it is
+         * most of six times the dial's radius, which is where the
+         * hundredths are, and it does not need to be wide to be seen
+         * going round. The minutes' is the one a countdown is set on and
+         * read by, and is the widest.
          */
-        private const val BAR_LENGTH = 0.60f
-        private const val BAR_DOWN = 0.52f
-        private const val BAR_THICK = 0.022f
+        private const val RING_SECOND = 0.930f
+        private const val RING_MINUTE = 0.840f
+        private const val RING_HOUR = 0.750f
+        private const val RING_THIN = 0.036f
+        private const val RING_THICK = 0.064f
+        private const val RING_NOTCH = 0.012f
+        private const val RING_TRACK_ALPHA = 80
+        private val RING_HANDS = arrayOf(Hand.SECOND, Hand.MINUTE, Hand.HOUR)
+
+        /**
+         * The row of digits inside them: how wide it may be, and how far
+         * above the middle its own middle is.
+         */
+        private const val FLAT_ROW = 1.22f
+        private const val FLAT_ROW_UP = 0.10f
+
+        /**
+         * The logarithmic bar under the digits: half its length, how far
+         * below the middle its line is and half its thickness; then the
+         * gap between it and what is written above and below it, how
+         * long a notch of the ruler is and how long one with a name, how
+         * tall the names are, and how tall a mark over the bar.
+         */
+        private const val LOG_HALF = 0.56f
+        private const val LOG_DOWN = 0.30f
+        private const val LOG_THICK = 0.022f
+        private const val LOG_GAP = 0.012f
+        private const val LOG_NOTCH = 0.018f
+        private const val LOG_NAMED = 0.034f
+        private const val LOG_TYPE = 0.052f
+        private const val LOG_LAP = 0.042f
+
+        /**
+         * The two signs: how far from the middle, out in the corners
+         * under the rings, and how large the ring round each.
+         */
+        private const val FLAT_CONTROL_OUT = 1.13f
+        private const val FLAT_CONTROL_SIZE = 0.105f
 
         /**
          * How far from its middle the sky token is drawn, in moon radii.

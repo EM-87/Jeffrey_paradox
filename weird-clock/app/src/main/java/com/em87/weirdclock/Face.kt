@@ -132,15 +132,18 @@ enum class Face(val key: String) {
         get() = Card.HOURGLASS in cards || Card.REVERSE in cards
 
     /**
-     * Whether this face's stopwatch shows its minute as a bar.
+     * Whether this face's stopwatch and countdown are charts, and not a
+     * drawing of a watch.
      *
      * The turning world's, which was asked for by name: its chronographs
-     * were the digits' — a watch with a screen in it — on a face that is
-     * a photograph of a planet, and the next thing on from a row of
-     * digits is a bar of progress. See [ClockView.minuteBar]. The
-     * digits' own stopwatch is left as it is, which is as it was wanted.
+     * were the digits' — a case, a crown, two pushers and a screen — on
+     * a face that is a photograph of a planet and is meant to be the
+     * most advanced way of showing the time this app has. Rings, a bar
+     * on a logarithmic scale, digits on nothing and two signs to touch:
+     * see [ClockView.flatChrono]. The digits' own chronographs are left
+     * as they are, which is as they were wanted.
      */
-    val barsItsMinute: Boolean
+    val chartsItsChronographs: Boolean
         get() = this == HEMISPHERE
 
     /**

@@ -94,6 +94,7 @@ class AccessibilityTest {
         val watch = dial {
             chronoProvider = { 0L }
             chronoButtons = true
+            chronoLaps = true
             onChronoReset = { }
         }
         assertEquals(
@@ -106,6 +107,15 @@ class AccessibilityTest {
             context.getString(R.string.a11y_lap),
             labelFor(watch, R.id.a11y_chrono_reset)
         )
+        // On a watch that takes laps. A countdown takes none: its lower
+        // pusher clears it running or not, and was being read out as a
+        // lap all the same.
+        watch.chronoLaps = false
+        assertEquals(
+            context.getString(R.string.a11y_reset),
+            labelFor(watch, R.id.a11y_chrono_reset)
+        )
+        watch.chronoLaps = true
         assertEquals(
             context.getString(R.string.a11y_pause),
             labelFor(watch, R.id.a11y_chrono_start_stop)

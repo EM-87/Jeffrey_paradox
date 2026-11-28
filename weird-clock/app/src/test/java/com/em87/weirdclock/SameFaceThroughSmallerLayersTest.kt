@@ -602,12 +602,27 @@ class SameFaceThroughSmallerLayersTest {
                     { lapped(2) { dialShape = shape; lcdChrono = true } },
                     { chrono(minutes * 60_000L + 40_000L, beads) }
                 )
-                // And a stopwatch with the bar it fills once a minute,
-                // empty, part full and all but full.
+                // And the two that are charts and no watch: rings, a
+                // bar and digits on nothing, with laps marked on the one
+                // and beads riding the other.
+                val charts: ClockView.() -> Unit = {
+                    dialShape = shape
+                    lcdChrono = true
+                    flatChrono = true
+                    mirrored = minutes == 17L
+                }
                 wrong += bothWays(
-                    "a stopwatch with its minute's bar and a countdown wound by beads, at $minutes on a $shape",
-                    { chrono(minutes * 1_000L + 990L) { dialShape = shape; lcdChrono = true; minuteBar = true; mirrored = minutes == 17L } },
-                    { chrono(minutes * 60_000L, beads) }
+                    "a stopwatch and a countdown that are charts, at $minutes on a $shape",
+                    { lapped(2) { charts(); chronoLaps = true } },
+                    {
+                        chrono(minutes * 60_000L + 40_000L) {
+                            charts()
+                            bezelBeads = true
+                            chronoSettable = minutes != 44L
+                            chronoTotal = { 3_600_000L }
+                            secondReadout = { 75_000L }.takeIf { minutes == 44L }
+                        }
+                    }
                 )
             }
         }

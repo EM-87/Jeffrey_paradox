@@ -2081,6 +2081,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             it.bezelBeads = true
             it.onChronoStartStop = { toggleCountdown() }
             it.onChronoReset = { resetCountdown() }
+            // What a dial that is charts needs to be told, having no
+            // crown to try: whether there is a length to bring back, and
+            // what length this was set to.
+            it.secondThoughts = { lastCountdownMs > 0L }
+            it.chronoTotal = { countdownTotalMs.takeIf { total -> total > 0L } }
             it.onChronoAdjusted = { ms ->
                 if (!countdownRunning) {
                     countdown.setTo(ms)
@@ -2150,6 +2155,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             it.showDate = false
             it.chronoProvider = stopwatchProvider
             it.chronoButtons = true
+            it.chronoLaps = true
+            it.secondThoughts = { lastRunMs > 0L }
             it.onChronoStartStop = { toggleStartPause() }
             it.onChronoReset = {
                 // Real-chronograph convention: running, the lower pusher
@@ -4222,10 +4229,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // same case, the same crown, the same two pushers, and a
             // screen where the movement was.
             dial.lcdChrono = !face.hands
-            // And on the turning world the stopwatch has a bar under its
-            // screen. Asked of both and worn by one: the countdown has a
-            // ring of its own, and a dial does not wear both.
-            dial.minuteBar = face.barsItsMinute
+            // But not on the turning world, whose chronographs are not
+            // a drawing of anything: rings and a bar, and no case. See
+            // [ClockView.flatChrono].
+            dial.flatChrono = face.chartsItsChronographs
         }
 
         // The world clock's bubbles float over the dial, and over the
