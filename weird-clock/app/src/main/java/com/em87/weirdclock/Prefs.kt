@@ -54,6 +54,14 @@ object Prefs {
     const val DIGIT_FONT = "pref_digit_font"
 
     /**
+     * How large two fingers have made the clock that has the screen to
+     * itself, as a share of the size it would lay itself out at. Not a
+     * row anywhere: it is set on the glass. See
+     * [DigitalClockView.bedsideZoom].
+     */
+    const val BEDSIDE_ZOOM = "pref_bedside_zoom"
+
+    /**
      * The plainest one: the phone's own type, at whatever size fits.
      *
      * Everything else on this face is an object — bars behind a mask, a

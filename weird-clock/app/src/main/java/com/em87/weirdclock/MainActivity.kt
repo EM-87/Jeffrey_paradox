@@ -4038,6 +4038,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         face.showWeekday = prefs.getBoolean(Prefs.SHOW_WEEKDAY, true)
         face.bedsideSeconds = prefs.getBoolean(Prefs.BEDSIDE_SECONDS, false)
         face.bedsideDate = prefs.getBoolean(Prefs.BEDSIDE_DATE, false)
+        // And the size it was last pinched to there, kept when the
+        // fingers lift.
+        face.bedsideZoom = prefs.getFloat(Prefs.BEDSIDE_ZOOM, 1f)
+        face.onBedsideZoomed = { zoom -> prefs.edit().putFloat(Prefs.BEDSIDE_ZOOM, zoom).apply() }
         // What is armed, asked of the same scheduler that arms it rather
         // than of the alarm list: a dated reminder can easily ring before
         // every alarm on the list, and a face that only knew about alarms

@@ -287,6 +287,76 @@ class DigitalClockView @JvmOverloads constructor(
         set(value) { field = value; invalidate() }
 
     /**
+     * How much larger or smaller than it lays itself out the clock is
+     * drawn while it has the screen to itself: one is as it comes.
+     *
+     * Asked for from a phone: on its side the clock chose its own size,
+     * with a margin, and the numbers never reached the edge of the glass
+     * however much anybody wanted them to. So two fingers size it. Up,
+     * until the row runs from one edge of the glass to the other or from
+     * the top to the bottom, whichever comes first — and no further, a
+     * clock with its first digit off the screen being no clock. Down, to
+     * [BEDSIDE_ZOOM_LEAST] of its own size and no further either: a
+     * clock that has the whole screen and is using a corner of it is the
+     * card it came from.
+     *
+     * Kept as a share of the size it would have had rather than as a
+     * size, so that a clock pinched up to fill a phone on its side is
+     * still the right size on a tablet, or with the seconds switched on.
+     */
+    var bedsideZoom: Float = 1f
+        set(value) {
+            val next = if (value.isFinite()) value.coerceIn(BEDSIDE_ZOOM_LEAST, BEDSIDE_ZOOM_MOST) else 1f
+            if (field == next) return
+            field = next
+            invalidate()
+        }
+
+    /** Told when two fingers have finished sizing the clock, so it can be written down. */
+    var onBedsideZoomed: ((Float) -> Unit)? = null
+
+    /**
+     * How far the clock was last drawn from the size it lays itself out
+     * at, and the furthest the glass would have let it be. What a pinch
+     * measures itself against: asked to be larger than the glass allows,
+     * it is as large as the glass allows, and remembers that rather than
+     * what was asked — or the first pinch back would do nothing.
+     */
+    private var zoomDrawn = 1f
+    private var zoomRoom = 1f
+
+    /**
+     * The widest one digit's cell can be with everything lit still on
+     * the glass: the widest row from one edge to the other, or the whole
+     * block from the top to the bottom, whichever stops it first.
+     *
+     * Not simply the glass divided by the cells. A lit bar is drawn
+     * about the edge of its cell, half of it outside, and a row of cells
+     * exactly as wide as the screen had its first and last bars cut down
+     * the middle by the edge of it — the first picture of this showed
+     * that. Type is the other way about: it stands inside its cell with
+     * air round it, and a row of cells as wide as the screen leaves the
+     * ink short of the edge by that air. So the bars are given their
+     * half and the type is let out by its air, and what reaches the edge
+     * is the ink.
+     */
+    private fun glassFits(widest: Float, stack: Float): Float {
+        val ratio = cellRatio()
+        // How thick a bar is, in digit heights; nothing where there are none.
+        val bar =
+            if (style == DigitStyle.SEGMENT || style == DigitStyle.COMET) barWidth(1f) else 0f
+        // How much of a cell's width type leaves clear, both sides together.
+        val air = if (style == DigitStyle.PLAIN) 1f - FILL else 0f
+        val across = width / (widest - air + bar / ratio)
+        val down = height / (stack + bar) * ratio
+        return minOf(across, down)
+    }
+
+    /** For the tests: the share of its own size the clock was last drawn at, and the most it could have been. */
+    internal fun bedsideZoomDrawnForTest(): Float = zoomDrawn
+    internal fun bedsideZoomRoomForTest(): Float = zoomRoom
+
+    /**
      * A tap on the glass, when there is nothing else for a tap to do.
      *
      * The bedside clock has no buttons on it, and something has to bring
@@ -793,7 +863,20 @@ class DigitalClockView @JvmOverloads constructor(
         val stack = stackOf(cells, date, said, ladder, alarm != null) +
             if (rails != null) 2f * (CometPanel.RAIL + CometPanel.RAIL_GAP) else 0f
         val byHeight = height * (if (chip) CHIP_BLOCK_FILL else BLOCK_FILL) / stack * cellRatio()
-        val digitW = if (widest > 0f) minOf(room / widest, tallest, byHeight) else 0f
+        val fits = if (widest > 0f) minOf(room / widest, tallest, byHeight) else 0f
+        // With the screen to itself the clock is whatever size two
+        // fingers have made it, between a floor and the glass itself: the
+        // widest row from edge to edge, or the block from top to bottom.
+        val digitW = if (fullScreen && fits > 0f) {
+            val glass = glassFits(widest, stack)
+            zoomRoom = maxOf(glass / fits, 1f)
+            zoomDrawn = bedsideZoom.coerceIn(BEDSIDE_ZOOM_LEAST, zoomRoom)
+            fits * zoomDrawn
+        } else {
+            zoomDrawn = 1f
+            zoomRoom = 1f
+            fits
+        }
         val digitH = digitW / cellRatio()
 
         lit.strokeWidth = barWidth(digitH)
@@ -1375,9 +1458,65 @@ class DigitalClockView @JvmOverloads constructor(
 
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
         if (settingMs != null) return rollTouch(event)
+        // Two fingers on a clock that has the screen to itself size it,
+        // whatever one finger would have done there.
+        if (fullScreen && pinchTouch(event)) return true
         if (pokeable && style == DigitStyle.SEGMENT) return pokeTouch(event)
         if (onTapped != null) return tapTouch(event)
         return super.onTouchEvent(event)
+    }
+
+    /** Whether this touch has had two fingers in it, which a tap has not. */
+    private var pinched = false
+
+    private val pincher = android.view.ScaleGestureDetector(
+        context,
+        object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
+                pinchBy(detector.scaleFactor)
+                return true
+            }
+
+            override fun onScaleEnd(detector: android.view.ScaleGestureDetector) {
+                onBedsideZoomed?.invoke(bedsideZoom)
+            }
+        }
+    )
+
+    /**
+     * Makes the clock [factor] times the size it is on the glass now.
+     *
+     * Of the size it is, not of the size it was asked to be: pinched out
+     * past the glass it has stopped at the glass, and the next pinch in
+     * starts from there.
+     */
+    internal fun pinchBy(factor: Float) {
+        if (!fullScreen || !factor.isFinite() || factor <= 0f) return
+        // From what is written down, held to the glass — and not from
+        // what was last drawn: fingers report faster than frames are
+        // drawn, and every report between two frames started again from
+        // the same picture, so that a pinch came to its last sliver.
+        val from = bedsideZoom.coerceIn(BEDSIDE_ZOOM_LEAST, zoomRoom)
+        bedsideZoom = (from * factor).coerceIn(BEDSIDE_ZOOM_LEAST, zoomRoom)
+    }
+
+    /**
+     * Hands the touch to the pinch, and says whether it was one.
+     *
+     * The first finger down is nobody's yet — it may be a tap, or the
+     * pager's swipe — so nothing is claimed until a second arrives. From
+     * then to the last finger lifting the touch is the pinch's: the pager
+     * is told not to take it for a swipe, and the lift at the end of it
+     * is not a tap.
+     */
+    private fun pinchTouch(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) pinched = false
+        pincher.onTouchEvent(event)
+        if (event.pointerCount > 1 && !pinched) {
+            pinched = true
+            parent?.requestDisallowInterceptTouchEvent(true)
+        }
+        return pinched
     }
 
     /** Where and when a finger came down, for telling a tap from a swipe. */
@@ -2030,6 +2169,15 @@ class DigitalClockView @JvmOverloads constructor(
          */
         private const val BEDSIDE_MARGIN = 0.035f
         private const val BEDSIDE_TALLEST = 0.62f
+
+        /**
+         * The smallest two fingers can make that clock, as a share of
+         * the size it lays itself out at; and a ceiling for what is
+         * written down, the real one being the glass, which is asked
+         * every frame.
+         */
+        internal const val BEDSIDE_ZOOM_LEAST = 0.6f
+        internal const val BEDSIDE_ZOOM_MOST = 4f
 
         /**
          * How much of the height everything drawn may take between it.
