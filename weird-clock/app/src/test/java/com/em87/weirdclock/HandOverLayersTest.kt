@@ -7,6 +7,7 @@ import android.os.Looper
 import android.view.View
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,6 +77,23 @@ class HandOverLayersTest {
                 .putString(Prefs.FAST_HAND, Prefs.FAST_HAND_TENTHS)
         }
         edit.commit()
+        // The alarms are one list for the whole process, and whatever the
+        // test before this one left in it would be on the dial as dots:
+        // run after the others, this test once counted a layer more than
+        // it does alone. A dressed dial has one alarm, and it is this one.
+        AlarmStore.forget()
+        val alarms = AlarmStore.all(context)
+        alarms.clear()
+        if (dressed) {
+            alarms += Alarm(id = 1, hour = 7, minute = 0, enabled = true, sound = Prefs.ALARM_SOUND_BELLS)
+        }
+        AlarmStore.save(context)
+    }
+
+    @After
+    fun noAlarms() {
+        AlarmStore.forget()
+        PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
     }
 
     /** The layers one frame of [dial] asks for, as shares of the dial's whole view. */
@@ -144,6 +162,7 @@ class HandOverLayersTest {
                 val app = c.get()
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
                 val wearing = if (dressed) "a dial wearing everything" else "a bare dial"
+                assertEquals("alarms marked on $wearing", if (dressed) 1 else 0, app.clockForTest().alarmMarkers.size)
                 for (to in listOf(Card.STOPWATCH, Card.CLOCK, Card.REVERSE, Card.CLOCK)) {
                     val (most, widest) = handOver(app, to)
                     println(
@@ -163,20 +182,23 @@ class HandOverLayersTest {
     private companion object {
         /**
          * The most layers a frame of a hand-over may ask for, between a
-         * dial wearing everything and a chronograph, and between a bare
-         * one and a chronograph: a scale of tenths and a row of digits.
-         * There were six in every frame, whatever the dials were wearing.
+         * dial wearing everything and a chronograph: the clock's date,
+         * moon and marks as one, the marks' own inside it, the moon on
+         * the chronograph, its scale of tenths and its row of digits.
+         * And between a bare dial and a chronograph: the last two.
+         * There were six in every frame whatever the dials were wearing,
+         * and a seventh inside one of them with an alarm set.
          */
-        const val MOST = 4
+        const val MOST = 5
         const val MOST_BARE = 2
 
         /**
          * And the most of the view they may cover, added together. They
-         * covered six times it. Measured at 0.26 and 0.14; a layer left
-         * running down to the bottom of the card for a ladder of laps
-         * that is not there is a third of the view by itself.
+         * covered six times it. A layer left running down to the bottom
+         * of the card for a ladder of laps that is not there is a third
+         * of the view by itself.
          */
-        const val WIDEST = 0.35f
+        const val WIDEST = 0.45f
         const val WIDEST_BARE = 0.20f
     }
 }
