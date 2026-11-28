@@ -51,62 +51,92 @@ class DigitalBeepTest {
 
     // ---------------------------------------------------------- the sound
 
+    /** How much of [samples] is at [hz], as the height of a sine of that pitch. */
+    private fun heightAt(samples: FloatArray, hz: Double, rate: Double): Double {
+        var re = 0.0
+        var im = 0.0
+        for (n in samples.indices) {
+            val a = 2.0 * Math.PI * hz * n / rate
+            re += samples[n] * Math.cos(a)
+            im += samples[n] * Math.sin(a)
+        }
+        return 2.0 * Math.hypot(re, im) / samples.size
+    }
+
     /**
      * What the beep is, measured, since nobody here can listen to it.
      *
-     * Short: under a twentieth of a second. Quiet: less than half the
-     * height of the tick, which is 0.3 of full scale. A note and not a
-     * knock: it starts from nothing and ends at nothing, with no step at
-     * either end for a speaker to turn into a click, and its loudest
-     * moment is a few milliseconds in rather than the first sample. And
-     * the pitch it was given: counted off its own crossings of nought.
+     * Asked for from a phone: more like the monitors beside a hospital
+     * bed, and muffled, so that the patient can sleep. It was a pip — a
+     * twentieth of a second of a high note, loudest four milliseconds in
+     * and dying from there.
+     *
+     * A monitor's note is held: most of this one is spent at its full
+     * height. Muffled is slow edges and nothing sharp: it takes a
+     * hundredth of a second to come up and three times that to go, and
+     * next to none of it is anywhere but at its own pitch. Quiet: under a
+     * third of the height of the tick, which is 0.3 of full scale. And
+     * still a note and not a knock, with no step at either end for a
+     * speaker to turn into a click.
      *
      * Written out as a file too, for somebody with ears.
      */
     @Test
-    fun `the beep is short, quiet and a note`() {
+    fun `the beep is a monitor's held note, muffled and quiet`() {
         val player = ChimePlayer()
         val samples = player.beepSamples()
         val rate = 44_100.0
         val seconds = samples.size / rate
-        assertTrue("the beep lasts $seconds s", seconds in 0.03..0.05)
+        assertTrue("the beep lasts $seconds s", seconds in 0.09..0.13)
 
         val peak = samples.maxOf { abs(it) }
-        assertTrue("the beep peaks at $peak of full scale", peak in 0.06f..0.14f)
-        val loudestAt = samples.indices.maxByOrNull { abs(samples[it]) }!! / rate
-        assertTrue(
-            "the beep is loudest ${loudestAt * 1000} ms in: it starts with a step",
-            loudestAt in 0.002..0.012
-        )
-        // The first turn of the tone is a small fraction of the loudest:
-        // a tone that begins at full height begins with a knock, whatever
-        // its first sample is — a sine starts at nought either way.
-        val firstTurn = (rate / ChimePlayer.BEEP_HZ).toInt()
-        val opening = (0 until firstTurn).maxOf { abs(samples[it]) }
-        assertTrue(
-            "the first turn of the beep is ${opening / peak} of its loudest: it starts with a knock",
-            opening < peak * 0.3f
-        )
+        assertTrue("the beep peaks at $peak of full scale", peak in 0.05f..0.10f)
         assertTrue("it starts at ${samples.first()}", abs(samples.first()) < 0.001f)
         assertTrue("it ends at ${samples.last()}", abs(samples.last()) < 0.001f)
         // No step anywhere: the biggest jump between two samples is what
         // the tone itself makes at its loudest, 2π·f/rate of its height.
         val biggestStep = (1 until samples.size).maxOf { abs(samples[it] - samples[it - 1]) }
         val toneStep = (2 * Math.PI * ChimePlayer.BEEP_HZ / rate * peak).toFloat()
-        assertTrue("a jump of $biggestStep between two samples", biggestStep <= toneStep * 1.15f)
+        assertTrue("a jump of $biggestStep between two samples", biggestStep <= toneStep * 1.05f)
+
+        // How high it stands, turn by turn of the tone.
+        val turn = (rate / ChimePlayer.BEEP_HZ).toInt()
+        val height = FloatArray(samples.size / turn) { k ->
+            (k * turn until (k + 1) * turn).maxOf { abs(samples[it]) }
+        }
+        fun firstAt(level: Float) = height.indexOfFirst { it >= peak * level } * turn / rate
+        fun lastAt(level: Float) = (height.indexOfLast { it >= peak * level } + 1) * turn / rate
+        val rise = firstAt(0.9f) - firstAt(0.1f)
+        val fall = lastAt(0.1f) - lastAt(0.9f)
+        val held = lastAt(0.9f) - firstAt(0.9f)
+        assertTrue("it comes up in ${rise * 1000} ms: that is a knock", rise >= 0.006)
+        assertTrue("it dies away in ${fall * 1000} ms", fall >= 0.020)
+        assertTrue("it goes faster than it came: ${fall * 1000} ms after ${rise * 1000}", fall > rise * 2)
+        assertTrue("it is at its height for ${held * 1000} ms of ${seconds * 1000}: that is a pip", held >= 0.045)
 
         var crossings = 0
         for (i in 1 until samples.size) {
             if ((samples[i - 1] < 0f) != (samples[i] < 0f)) crossings++
         }
         val hz = crossings / 2.0 / seconds
-        assertEquals("the pitch of the beep", ChimePlayer.BEEP_HZ, hz, 40.0)
-        assertTrue("$hz Hz is a whistle or a hum", hz in 800.0..2000.0)
+        assertEquals("the pitch of the beep", ChimePlayer.BEEP_HZ, hz, 25.0)
+        assertTrue("$hz Hz is not where a monitor sounds", hz in 550.0..900.0)
+
+        // Muffled: what is in it besides its own note. Looked for where
+        // a click, a buzz or a hiss would be.
+        val own = heightAt(samples, ChimePlayer.BEEP_HZ, rate)
+        var sharpest = 0.0
+        for (other in listOf(1400.0, 2100.0, 2800.0, 3500.0, 5000.0, 8000.0, 12000.0)) {
+            sharpest = maxOf(sharpest, heightAt(samples, other, rate) / own)
+        }
+        val db = 20.0 * Math.log10(sharpest)
+        assertTrue("there is something sharp in it, %.1f dB under the note".format(db), db < -60.0)
 
         val out = File("build/sounds").apply { mkdirs() }
         player.writeWav(File(out, "digital-beep.wav"), player.toPcm(samples))
         println(
-            "BEEP %.0f ms, peak %.3f at %.1f ms, %.0f Hz".format(seconds * 1000, peak, loudestAt * 1000, hz)
+            "BEEP %.0f ms at %.0f Hz, peak %.3f; up in %.1f ms, held %.1f ms, away in %.1f ms; nothing sharper than %.0f dB under it"
+                .format(seconds * 1000, hz, peak, rise * 1000, held * 1000, fall * 1000, db)
         )
     }
 

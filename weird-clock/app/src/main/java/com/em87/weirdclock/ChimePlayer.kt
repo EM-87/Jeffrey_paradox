@@ -29,23 +29,30 @@ import kotlin.math.tanh
 class ChimePlayer {
 
     companion object {
-        /** The pitch of the digits' beep: an E two octaves over the stave. */
-        internal const val BEEP_HZ = 1320.0
+        /**
+         * The pitch of the digits' beep: an F on the top line of the
+         * stave, where a monitor beside a bed sounds its beat. It was an
+         * octave higher, a pip.
+         */
+        internal const val BEEP_HZ = 700.0
 
         /** How long it lasts, start to finish. */
-        internal const val BEEP_SECONDS = 0.045
+        internal const val BEEP_SECONDS = 0.11
 
-        /** How long it takes to swell, and at the other end to close. */
-        internal const val BEEP_ATTACK_SECONDS = 0.004
+        /** How long it takes to swell. */
+        internal const val BEEP_ATTACK_SECONDS = 0.014
 
-        /** How fast it falls away once it has sounded. */
-        internal const val BEEP_DECAY = 60.0
+        /** And, at the other end, to die away: three times as long. */
+        internal const val BEEP_RELEASE_SECONDS = 0.045
 
         /** Its height out of one; the tick's is 0.3. */
-        internal const val BEEP_HEIGHT = 0.12
+        internal const val BEEP_HEIGHT = 0.08
 
         /** Named with a number, so a changed beep is not the old file. */
-        private const val BEEP_FILE = "beep1.wav"
+        private const val BEEP_FILE = "beep2.wav"
+
+        /** The beep before this one, which is no longer wanted on the phone. */
+        private const val BEEP_FILE_BEFORE = "beep1.wav"
 
         const val GRANDFATHER_HZ = 392.0
         const val SHIPS_HZ = 660.0
@@ -170,36 +177,43 @@ class ChimePlayer {
                 // The digits' beep, beside it and by the same road.
                 val beep = File(context.cacheDir, BEEP_FILE)
                 if (!beep.exists()) writeWav(beep, toPcm(beepSamples()))
+                File(context.cacheDir, BEEP_FILE_BEFORE).delete()
                 synchronized(lock) { beepSoundId = pool.load(beep.path, 1) }
             }
         }
     }
 
     /**
-     * The digits' beep: a short soft tone, where the dial has a tick.
+     * The digits' beep: the note a monitor beside a hospital bed sounds
+     * at every beat, heard from the bed.
      *
-     * A tick is a knock — a burst that starts at full height and dies in
-     * a few milliseconds — and a beep is a note, so it has a pitch and it
-     * has an attack: it swells over the first few milliseconds instead of
-     * starting with a step, which on a speaker is a click, and it is gone
-     * again inside a twentieth of a second. Pitched where a small
-     * speaker is clear without being sharp, and at less than half the
-     * tick's height, because it is the one sound here that nobody
-     * touched anything to make and it makes it every second.
+     * It was a pip: forty-five milliseconds of a high E that swelled in
+     * four and was already dying, which is the sound of a watch's hourly
+     * signal and, once a second in a dark room, of something that wants
+     * attention. Asked for instead was the monitor — and muffled, so that
+     * the patient can sleep.
+     *
+     * A monitor's beat is a note that is held. So this one comes up over
+     * fourteen milliseconds, stays, and dies away over forty-five: slow
+     * edges are what a sound heard through a door has, since everything
+     * sharp in it is what the door keeps. Nothing but the one sine, an
+     * octave lower than the pip was, and at two thirds of its height —
+     * it lasts longer, and a longer note at the same height is a louder
+     * one. A tick is a knock, and this is the furthest thing from one
+     * that is still over inside a ninth of a second.
      */
     internal fun beepSamples(): FloatArray {
         val samples = FloatArray((BEEP_SECONDS * SAMPLE_RATE).toInt())
-        val attack = BEEP_ATTACK_SECONDS
         for (n in samples.indices) {
             val t = n.toDouble() / SAMPLE_RATE
-            // A raised-cosine swell, then an exponential fall, then a
-            // last few milliseconds brought down to nothing so the end
-            // is as free of a step as the beginning.
-            val swell = if (t < attack) 0.5 - 0.5 * cos(PI * t / attack) else 1.0
-            val fall = exp(-(t - attack).coerceAtLeast(0.0) * BEEP_DECAY)
+            // A raised cosine up and a longer one down, so that neither
+            // end has a step in it or a corner.
+            val swell =
+                if (t < BEEP_ATTACK_SECONDS) 0.5 - 0.5 * cos(PI * t / BEEP_ATTACK_SECONDS) else 1.0
             val left = BEEP_SECONDS - t
-            val close = if (left < attack) 0.5 - 0.5 * cos(PI * left / attack) else 1.0
-            samples[n] = (swell * fall * close * BEEP_HEIGHT * sin(2.0 * PI * BEEP_HZ * t)).toFloat()
+            val close =
+                if (left < BEEP_RELEASE_SECONDS) 0.5 - 0.5 * cos(PI * left / BEEP_RELEASE_SECONDS) else 1.0
+            samples[n] = (swell * close * BEEP_HEIGHT * sin(2.0 * PI * BEEP_HZ * t)).toFloat()
         }
         return samples
     }
