@@ -4222,6 +4222,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // same case, the same crown, the same two pushers, and a
             // screen where the movement was.
             dial.lcdChrono = !face.hands
+            // And on the turning world the stopwatch has a bar under its
+            // screen. Asked of both and worn by one: the countdown has a
+            // ring of its own, and a dial does not wear both.
+            dial.minuteBar = face.barsItsMinute
         }
 
         // The world clock's bubbles float over the dial, and over the

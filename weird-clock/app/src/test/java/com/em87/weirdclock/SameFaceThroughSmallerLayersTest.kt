@@ -602,6 +602,13 @@ class SameFaceThroughSmallerLayersTest {
                     { lapped(2) { dialShape = shape; lcdChrono = true } },
                     { chrono(minutes * 60_000L + 40_000L, beads) }
                 )
+                // And a stopwatch with the bar it fills once a minute,
+                // empty, part full and all but full.
+                wrong += bothWays(
+                    "a stopwatch with its minute's bar and a countdown wound by beads, at $minutes on a $shape",
+                    { chrono(minutes * 1_000L + 990L) { dialShape = shape; lcdChrono = true; minuteBar = true; mirrored = minutes == 17L } },
+                    { chrono(minutes * 60_000L, beads) }
+                )
             }
         }
         // A knocked clock spells the hour out under the dial, where a

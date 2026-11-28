@@ -3731,6 +3731,7 @@ class ClockView @JvmOverloads constructor(
                 drawFastScale(canvas, cx, cy, r)
                 drawLapGhosts(canvas, cx, cy, r)
                 drawBeads(canvas, cx, cy, r)
+                drawMinuteBar(canvas, cx, cy, r)
             }
             Furniture.READOUT -> drawReadout(canvas, cx, cy, r, live)
         }
@@ -3895,6 +3896,12 @@ class ClockView @JvmOverloads constructor(
             // The track, and a bead's halo standing out from it.
             val reach = beadTrack() + beadSize(Hand.MINUTE) * 1.7f + 2f
             box.union(cx - reach, cy - reach, cx + reach, cy + reach)
+        }
+        if (barred()) {
+            val half = barHalfLength() + 2f
+            val thick = barHalfThick(r) + 2f
+            val y = barLine(cy)
+            box.union(cx - half, y - thick, cx + half, y + thick)
         }
         return !box.isEmpty
     }
@@ -4180,6 +4187,110 @@ class ClockView @JvmOverloads constructor(
     /** Whether this dial is wearing them: a screen for a movement, and asked to. */
     private fun beaded(): Boolean = bezelBeads && lcdChrono && chronoProvider != null && !skyOnly
 
+    /**
+     * Whether a chronograph with a screen in it shows the minute it is in
+     * as a bar.
+     *
+     * Asked for on the face that is a turning world: something would have
+     * to be done about its chronographs, and the next thing on from a row
+     * of digits is a bar of progress — a straight one for the stopwatch,
+     * perhaps, and a round one for the countdown.
+     *
+     * The countdown's round one is the ring it is wound by, which is as
+     * long as what was set — see [bezelBeads]. A stopwatch has no length
+     * to be part of the way through: it has not been told when it will
+     * stop. What it is always part of the way through is a minute, so
+     * that is the bar: across the dial under the screen, filling from one
+     * end to the other in sixty seconds and starting again, with a notch
+     * at every ten. The digits say how long; the bar is the thing that
+     * can be seen moving from across a room, which on a face with no
+     * hands nothing else was.
+     *
+     * Not on the countdown, which has its ring, and not on a dial with
+     * hands, whose second hand is this already.
+     */
+    var minuteBar = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /** Whether this dial is showing one: a screen for a movement, nothing to wind, and asked to. */
+    private fun barred(): Boolean =
+        minuteBar && lcdChrono && chronoProvider != null && !skyOnly && !beaded()
+
+    /** Where the bar is: its middle line, and half its length and half its thickness. */
+    private fun barHalfLength(): Float = apothemRadius() * BAR_LENGTH
+    private fun barHalfThick(r: Float): Float = r * faceScale() * BAR_THICK
+    private fun barLine(cy: Float): Float = cy + apothemRadius() * BAR_DOWN
+
+    /** For the tests: the bar's ends and its middle line, or null where there is none. */
+    internal fun minuteBarForTest(): RectF? {
+        if (!barred()) return null
+        val cx = width / 2f
+        val y = barLine(height / 2f)
+        val half = barHalfLength()
+        val thick = barHalfThick(dialRadius())
+        return RectF(cx - half, y - thick, cx + half, y + thick)
+    }
+
+    /**
+     * The bar, and how much of it is filled.
+     *
+     * By what the screen above it is showing, so that a bar and a number
+     * can never be saying two things: the same reading the digits are
+     * made from, to the hundredth.
+     */
+    private fun drawMinuteBar(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        if (!barred()) return
+        val shown = chronoDisplayMs() ?: return
+        val into = Math.floorMod(shown, 60_000L) / 60_000f
+        val half = barHalfLength()
+        val thick = barHalfThick(r)
+        val y = barLine(cy)
+        val keepColour = digitalPaint.color
+        val keepAlpha = digitalPaint.alpha
+        val keepWidth = digitalPaint.strokeWidth
+        val keepStyle = digitalPaint.style
+        digitalPaint.style = Paint.Style.FILL
+        // The track, end to end, with round ends.
+        barRect.set(cx - half, y - thick, cx + half, y + thick)
+        digitalPaint.color = theme.minorTick
+        digitalPaint.alpha = 80
+        canvas.drawRoundRect(barRect, thick, thick, digitalPaint)
+        // What has gone of this minute: from the left, or from the right
+        // on a dial that runs the other way round. Cut to the track's
+        // own shape and square at the end that moves, so that where it
+        // stops is the second and not the second and half a thickness.
+        if (into > 0f) {
+            barPath.reset()
+            barPath.addRoundRect(barRect, thick, thick, Path.Direction.CW)
+            val saved = canvas.save()
+            canvas.clipPath(barPath)
+            val gone = 2f * half * into
+            digitalPaint.color = theme.decimal
+            digitalPaint.alpha = 240
+            if (mirrored) {
+                canvas.drawRect(cx + half - gone, y - thick, cx + half, y + thick, digitalPaint)
+            } else {
+                canvas.drawRect(cx - half, y - thick, cx - half + gone, y + thick, digitalPaint)
+            }
+            canvas.restoreToCount(saved)
+        }
+        // A notch at every ten seconds, cut out of whatever is there.
+        digitalPaint.color = theme.face
+        digitalPaint.alpha = 255
+        for (i in 1..5) {
+            val x = cx - half + 2f * half * i / 6f
+            canvas.drawRect(x - thick * 0.16f, y - thick, x + thick * 0.16f, y + thick, digitalPaint)
+        }
+        digitalPaint.color = keepColour
+        digitalPaint.alpha = keepAlpha
+        digitalPaint.strokeWidth = keepWidth
+        digitalPaint.style = keepStyle
+    }
+
     /** How far out the beads' track is, and how large each bead. */
     private fun beadTrack(): Float = apothemRadius() * BEAD_TRACK
 
@@ -4305,6 +4416,8 @@ class ClockView @JvmOverloads constructor(
     }
 
     private val beadOval = RectF()
+    private val barRect = RectF()
+    private val barPath = Path()
 
     /**
      * The sky, and nothing else.
@@ -7109,6 +7222,17 @@ class ClockView @JvmOverloads constructor(
         private const val BEAD_ARC = 0.030f
         private const val BEAD_MINUTE = 0.052f
         private const val BEAD_SECOND = 0.030f
+
+        /**
+         * The bar a stopwatch with a screen in it fills once a minute:
+         * half its length and how far below the middle of the dial it
+         * lies, against the circle inside the dial — clear of the screen
+         * above it and of the rim at its ends — and half its thickness,
+         * against the dial.
+         */
+        private const val BAR_LENGTH = 0.60f
+        private const val BAR_DOWN = 0.52f
+        private const val BAR_THICK = 0.022f
 
         /**
          * How far from its middle the sky token is drawn, in moon radii.
