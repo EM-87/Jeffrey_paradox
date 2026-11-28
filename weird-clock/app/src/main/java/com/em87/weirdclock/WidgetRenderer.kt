@@ -173,11 +173,6 @@ object WidgetRenderer {
         return out
     }
 
-    /** The card, or not, depending on what this kind has been told. */
-    fun grounded(context: Context, kind: WidgetKind, source: Bitmap): Bitmap =
-        if (!grounded(context, kind)) source
-        else onCard(source, kind, widgetTheme(context))
-
     /** The opacity a widget is drawn at, from its own stored percentage. */
     fun alphaOf(context: Context, key: String): Int = opacity(
         PreferenceManager.getDefaultSharedPreferences(context).getInt(key, 100)

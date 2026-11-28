@@ -128,6 +128,52 @@ class WidgetOwnTest {
     private fun picture(view: View, id: Int): Bitmap =
         (view.findViewById<ImageView>(id).drawable as BitmapDrawable).bitmap
 
+    /** How light one pixel is, of 255. */
+    private fun lum(p: Int): Int = ((p shr 16 and 0xFF) * 3 + (p shr 8 and 0xFF) * 6 + (p and 0xFF)) / 10
+
+    /** What can be read off a widget on its card — see [written]. */
+    private class Written(val card: Int, val lighter: Int, val darker: Int)
+
+    /**
+     * How light a widget's card is, of 255, and how many pixels on it
+     * are lighter than it by enough to be read on a dark card, and how
+     * many darker by enough to be read on a light one. Inside the
+     * card's rim, which is neither; and from the card, since ink is not
+     * light or dark but lighter or darker than what it is on — the
+     * digits are a cyan by night and a teal by day, 162 and 83 of 255,
+     * on cards that are 29 and 255.
+     */
+    private fun written(map: Bitmap): Written {
+        val edge = (minOf(map.width, map.height) * 0.07f).toInt()
+        // A corner of the card, inside the rounding of it, where no
+        // widget writes anything.
+        val card = lum(map.getPixel(map.width / 10, map.height / 10))
+        var lighter = 0
+        var darker = 0
+        for (y in edge until map.height - edge) for (x in edge until map.width - edge) {
+            val p = map.getPixel(x, y)
+            if (p ushr 24 < 128) continue
+            if (lum(p) > card + 100) lighter++
+            if (lum(p) < card - 130) darker++
+        }
+        return Written(card, lighter, darker)
+    }
+
+    /** How light the middle of a picture is, of 255: a quarter of its shorter side about the centre. */
+    private fun middle(map: Bitmap): Double {
+        val r = minOf(map.width, map.height) / 4
+        var sum = 0L
+        var n = 0
+        for (y in map.height / 2 - r until map.height / 2 + r) for (x in map.width / 2 - r until map.width / 2 + r) {
+            val dx = x - map.width / 2
+            val dy = y - map.height / 2
+            if (dx * dx + dy * dy > r * r) continue
+            sum += lum(map.getPixel(x, y))
+            n++
+        }
+        return sum.toDouble() / n
+    }
+
     // ------------------------------------------------------ day or night
 
     @Test
@@ -190,6 +236,36 @@ class WidgetOwnTest {
         }
     }
 
+    /**
+     * And what is written on the card is written to be read on it.
+     *
+     * The digits and the weather are ink and nothing else, laid on a
+     * card that is drawn somewhere else — and a card told night with
+     * the phone's dark ink on it is as dark as it should be and says
+     * nothing. Which is what the test above could not tell: it measures
+     * how light the whole is, and the whole is nearly all card.
+     */
+    @Test
+    fun `what is written on one told night is light, and on one told day dark, whatever the phone is`() {
+        tell(11, WidgetOwn.LOOK, WidgetOwn.LOOK_NIGHT)
+        tell(12, WidgetOwn.LOOK, WidgetOwn.LOOK_DAY)
+        prefs.edit().putBoolean(Prefs.WEATHER, true).commit()
+        val inks: List<Pair<String, (Int) -> Bitmap>> = listOf(
+            "the digits" to { id -> WidgetRenderer.digitalBitmap(context, 480, 240, id) },
+            "the weather" to { id -> WidgetRenderer.weatherBitmap(context, 300, 300, id) }
+        )
+        for (phone in listOf("light", "dark")) {
+            if (phone == "dark") RuntimeEnvironment.setQualifiers("+night")
+            for ((what, draw) in inks) {
+                val night = light(draw(11))
+                val day = light(draw(12))
+                println("MEASURE the ink of $what on a phone in its $phone mode: %.0f of 255 told night, %.0f told day".format(night, day))
+                assertTrue("$what told night are written at $night, on a phone in its $phone mode", night > 150.0)
+                assertTrue("$what told day are written at $day, on a phone in its $phone mode", day in 0.0..110.0)
+            }
+        }
+    }
+
     @Test
     fun `through the launcher, two widgets of one kind are a night one and a day one`() {
         tell(11, WidgetOwn.LOOK, WidgetOwn.LOOK_NIGHT)
@@ -206,6 +282,133 @@ class WidgetOwnTest {
         val sky = picture(applied(OrreryWidgetProvider.viewsForTest(context, 11)), R.id.widget_orrery_image)
         val skyDay = picture(applied(OrreryWidgetProvider.viewsForTest(context, 12)), R.id.widget_orrery_image)
         assertTrue("the solar system told night is ${light(sky)} and told day ${light(skyDay)}", light(sky) < light(skyDay) - 60.0)
+    }
+
+    /**
+     * The card and what is on it are two things handed over together,
+     * and each has to have been told which widget it is for: a night
+     * card with the phone's ink on it passes for a night widget until
+     * somebody tries to read it. On a phone in its light mode and on
+     * one in its dark, so that neither of the two is what the phone
+     * would have drawn anyway.
+     */
+    @Test
+    fun `through the launcher, what is on each card is the night's or the day's with it`() {
+        tell(11, WidgetOwn.LOOK, WidgetOwn.LOOK_NIGHT)
+        tell(12, WidgetOwn.LOOK, WidgetOwn.LOOK_DAY)
+        prefs.edit().putBoolean(Prefs.WEATHER, true)
+            .putBoolean(WidgetKind.DIGITS.pref("seconds"), true).commit()
+        for (phone in listOf("light", "dark")) {
+            if (phone == "dark") RuntimeEnvironment.setQualifiers("+night")
+            val digits = applied(ClockWidgetProvider.viewsForTest(context, 11, Face.DIGITAL))
+            val digitsDay = applied(ClockWidgetProvider.viewsForTest(context, 12, Face.DIGITAL))
+            val cards = listOf(
+                Triple("the digits", picture(digits, R.id.widget_digital_clock), picture(digitsDay, R.id.widget_digital_clock)),
+                Triple(
+                    "the weather",
+                    picture(applied(WeatherWidgetProvider.viewsForTest(context, 11)), R.id.widget_weather_image),
+                    picture(applied(WeatherWidgetProvider.viewsForTest(context, 12)), R.id.widget_weather_image)
+                )
+            )
+            for ((what, night, day) in cards) {
+                val onNight = written(night)
+                val onDay = written(day)
+                println("MEASURE $what handed to a launcher on a phone in its $phone mode, ${night.width}x${night.height}: told night, a card at ${onNight.card} of 255 with ${onNight.lighter} pixels lighter by a hundred; told day, a card at ${onDay.card} with ${onDay.darker} darker by a hundred and thirty")
+                assertTrue("the card of $what told night is at ${onNight.card}, phone $phone", onNight.card < 60)
+                assertTrue("the card of $what told day is at ${onDay.card}, phone $phone", onDay.card > 200)
+                assertTrue("nothing on $what told night can be read on its card: ${onNight.lighter} pixels, phone $phone", onNight.lighter > 300)
+                assertTrue("nothing on $what told day can be read on its card: ${onDay.darker} pixels, phone $phone", onDay.darker > 300)
+            }
+            // The weather's picture has more in it than writing — a sun
+            // is the sun's colour on any card, and what is cut out of a
+            // cloud is cut out in the card's — so that something on it
+            // can be read says little. What is asked of it is the
+            // writing: in the night's own ink on the one, and on the
+            // other in the day's and none of it in the night's. (Not
+            // the other way about as well: the day's ink is the colour
+            // of the night's card, so the night one is full of it —
+            // wherever something has been cut out of a cloud.)
+            fun inked(map: Bitmap, ink: Int): Int {
+                val px = IntArray(map.width * map.height)
+                map.getPixels(px, 0, map.width, 0, 0, map.width, map.height)
+                return px.count { it == ink }
+            }
+            val (_, wet, wetDay) = cards[1]
+            println("MEASURE the weather handed to a launcher on a phone in its $phone mode: told night, ${inked(wet, ClockThemes.MIDNIGHT.numeral)} pixels in the night's ink and ${inked(wet, ClockThemes.DAYLIGHT.numeral)} in the day's; told day, ${inked(wetDay, ClockThemes.DAYLIGHT.numeral)} in the day's and ${inked(wetDay, ClockThemes.MIDNIGHT.numeral)} in the night's")
+            assertTrue("the weather told night is not written in the night's ink, phone $phone", inked(wet, ClockThemes.MIDNIGHT.numeral) > 200)
+            assertTrue("the weather told day is not written in the day's ink, phone $phone", inked(wetDay, ClockThemes.DAYLIGHT.numeral) > 200)
+            assertEquals("pixels of the night's ink on the weather told day, phone $phone", 0, inked(wetDay, ClockThemes.MIDNIGHT.numeral))
+            // The seconds beside the digits are not in their picture:
+            // the launcher counts them itself, in a colour it is told.
+            assertEquals(
+                "the seconds of digits told night, phone $phone", ClockThemes.MIDNIGHT.decimal,
+                digits.findViewById<android.widget.TextView>(R.id.widget_digital_seconds).currentTextColor
+            )
+            assertEquals(
+                "the seconds of digits told day, phone $phone", ClockThemes.DAYLIGHT.decimal,
+                digitsDay.findViewById<android.widget.TextView>(R.id.widget_digital_seconds).currentTextColor
+            )
+            // The sundial is its own stone, card or no card: and it is
+            // the stone that has to be the night's.
+            val stone = middle(picture(applied(ClockWidgetProvider.viewsForTest(context, 11, Face.SUNDIAL)), R.id.widget_digital_clock))
+            val stoneDay = middle(picture(applied(ClockWidgetProvider.viewsForTest(context, 12, Face.SUNDIAL)), R.id.widget_digital_clock))
+            println("MEASURE the middle of a sundial handed to a launcher on a phone in its $phone mode: %.0f of 255 told night, %.0f told day".format(stone, stoneDay))
+            assertTrue("the stone of a sundial told night is $stone light, phone $phone", stone < 90.0)
+            assertTrue("the stone of a sundial told day is $stoneDay light, phone $phone", stoneDay > 150.0)
+            // And the dial's face, which the launcher is handed as a
+            // picture to turn its hands over: read back off the clock
+            // it would have made of it.
+            fun face(id: Int): Bitmap {
+                val clock = applied(ClockWidgetProvider.viewsForTest(context, id, Face.ANALOG))
+                    .findViewById<android.widget.AnalogClock>(R.id.widget_analog_clock)
+                val dial = android.widget.AnalogClock::class.java.getDeclaredField("mDial")
+                    .apply { isAccessible = true }.get(clock) as android.graphics.drawable.Drawable
+                val map = Bitmap.createBitmap(dial.intrinsicWidth, dial.intrinsicHeight, Bitmap.Config.ARGB_8888)
+                dial.setBounds(0, 0, map.width, map.height)
+                dial.draw(Canvas(map))
+                return map
+            }
+            val dial = middle(face(11))
+            val dialDay = middle(face(12))
+            println("MEASURE the middle of a dial's face handed to a launcher on a phone in its $phone mode: %.0f of 255 told night, %.0f told day".format(dial, dialDay))
+            assertTrue("the face of a dial told night is $dial light, phone $phone", dial < 90.0)
+            assertTrue("the face of a dial told day is $dialDay light, phone $phone", dialDay > 150.0)
+            // And the card behind it, for a dial that has been given
+            // one: seen in its corners, which the dial does not reach.
+            prefs.edit().putBoolean(WidgetKind.DIAL.pref("ground"), true).commit()
+            val behind = written(face(11)).card
+            val behindDay = written(face(12)).card
+            prefs.edit().remove(WidgetKind.DIAL.pref("ground")).commit()
+            println("MEASURE the card behind a dial handed to a launcher on a phone in its $phone mode: $behind of 255 told night, $behindDay told day")
+            assertTrue("the card behind a dial told night is at $behind, phone $phone", behind < 60)
+            assertTrue("the card behind a dial told day is at $behindDay, phone $phone", behindDay > 200)
+        }
+    }
+
+    /**
+     * The countdown's widgets are not asked for one at a time: when the
+     * time left changes, every one of them on the home screen is drawn
+     * again in one go, and each has to be drawn as itself. On a home
+     * screen of the test's own, with two of them on it.
+     */
+    @Test
+    fun `two countdowns pushed in one go are a night one and a day one`() {
+        val manager = AppWidgetManager.getInstance(context)
+        val night = shadowOf(manager).createWidget(HourglassWidgetProvider::class.java, R.layout.widget_hourglass)
+        val day = shadowOf(manager).createWidget(HourglassWidgetProvider::class.java, R.layout.widget_hourglass)
+        tell(night, WidgetOwn.LOOK, WidgetOwn.LOOK_NIGHT)
+        tell(day, WidgetOwn.LOOK, WidgetOwn.LOOK_DAY)
+        for (phone in listOf("light", "dark")) {
+            if (phone == "dark") RuntimeEnvironment.setQualifiers("+night")
+            HourglassWidgetProvider.push(context, 60_000L, 300_000L)
+            val onNight = written(picture(shadowOf(manager).getViewFor(night), R.id.widget_hourglass_image))
+            val onDay = written(picture(shadowOf(manager).getViewFor(day), R.id.widget_hourglass_image))
+            println("MEASURE two countdowns pushed together on a phone in its $phone mode: the card of the one told night at ${onNight.card} of 255 with ${onNight.lighter} pixels lighter on it, of the one told day at ${onDay.card} with ${onDay.darker} darker")
+            assertTrue("the card of a countdown told night is at ${onNight.card}, phone $phone", onNight.card < 60)
+            assertTrue("the card of a countdown told day is at ${onDay.card}, phone $phone", onDay.card > 200)
+            assertTrue("nothing on a countdown told night can be read: ${onNight.lighter} pixels, phone $phone", onNight.lighter > 300)
+            assertTrue("nothing on a countdown told day can be read: ${onDay.darker} pixels, phone $phone", onDay.darker > 300)
+        }
     }
 
     /**
@@ -258,6 +461,18 @@ class WidgetOwnTest {
         val anyway = apart(byDay, again)
         println("MEASURE pixels of the globe's widget that the phone's dark mode changes: $changed of ${360 * 360}; drawn twice running in one mode, $anyway")
         assertTrue("the phone's dark mode changes $changed pixels of the globe", changed < same)
+        // And one told day is the picture one told night is, on a phone
+        // in either mode: the same on both means little if both obeyed.
+        tell(15, WidgetOwn.LOOK, WidgetOwn.LOOK_NIGHT)
+        fun toldNight(): Bitmap = WidgetRenderer.dress(
+            context, WidgetKind.GLOBE, WidgetRenderer.hemisphereBitmap(context, 360, 360, 15), 15
+        )
+        val obeyed = apart(globe(), toldNight())
+        RuntimeEnvironment.setQualifiers("+notnight")
+        val obeyedByDay = apart(globe(), toldNight())
+        println("MEASURE pixels between a globe told day and one told night: $obeyed on a phone in its dark mode, $obeyedByDay in its light")
+        assertTrue("a globe told day is $obeyed pixels from one told night", obeyed < same)
+        assertTrue("a globe told day is $obeyedByDay pixels from one told night, by day", obeyedByDay < same)
     }
 
     // -------------------------------------------------- which way round
