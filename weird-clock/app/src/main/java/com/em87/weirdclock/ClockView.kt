@@ -7648,9 +7648,12 @@ class ClockView @JvmOverloads constructor(
 
         /**
          * The row of digits inside them: how wide it may be, and how far
-         * above the middle its own middle is.
+         * above the middle its own middle is. As wide as leaves its
+         * corners clear of the innermost ring — measured, at two thirds
+         * of the radius out against rings that begin at nearly three
+         * quarters.
          */
-        private const val FLAT_ROW = 1.22f
+        private const val FLAT_ROW = 1.48f
         private const val FLAT_ROW_UP = 0.10f
 
         /**

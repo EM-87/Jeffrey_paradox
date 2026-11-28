@@ -263,20 +263,81 @@ class FlatChronographTest {
         // And no unlit bars behind the digits: every pixel of the row is
         // the colour the digits are lit in. A row of ones is mostly
         // unlit bars, on a screen.
+        //
+        // Told by colour, among the pixels with enough in them to have
+        // one: an unlit bar is grey, and a fifth as strong as a lit one.
         val top = h / 2f - r * 0.10f
         var ink = 0
         var other = 0
-        for (y in (top - r * 0.10f).toInt()..(top + r * 0.10f).toInt()) {
+        for (y in (top - r * 0.12f).toInt()..(top + r * 0.12f).toInt()) {
             for (x in (w / 2f - r * 0.66f).toInt()..(w / 2f + r * 0.66f).toInt()) {
                 val p = drawn.getPixel(x, y)
-                if (p ushr 24 == 0) continue
-                if (apart(p, night.decimal) < 12) ink++ else other++
+                if (p ushr 24 < 20) continue
+                if (apart(p, night.decimal) < 100) ink++ else other++
             }
         }
+        // The same count finds them on the drawing of a watch.
+        var unlit = 0
+        for (y in (h / 2f - r * 0.12f).toInt()..(h / 2f + r * 0.12f).toInt()) {
+            for (x in (w / 2f - r * 0.66f).toInt()..(w / 2f + r * 0.66f).toInt()) {
+                if (apart(drawnWatch.getPixel(x, y), 0xFF000000.toInt() or (night.minorTick and 0xFFFFFF)) < 200 &&
+                    apart(drawnWatch.getPixel(x, y), night.decimal) >= 100
+                ) unlit++
+            }
+        }
+        assertTrue("the count would find unlit bars: $unlit on a screen", unlit > 500)
         println("MEASURE the row of digits on nothing: $ink pixels lit, $other of any other colour")
         assertTrue("the digits are drawn: $ink", ink > 2_000)
         assertEquals("pixels in the row that are not the lit colour", 0, other)
         shoot(charts, "flat-stopwatch-elevens")
+    }
+
+    @Test
+    fun `the digits are as large as the rings leave room for, and inside them`() {
+        // Eleven seconds: nothing of the minutes' ring is lit but a
+        // sliver at the top, so whatever is the digits' colour across
+        // the middle is the digits.
+        val dial = chrono(11_110L)
+        val map = shoot(dial)
+        val r = dial.dialRadiusForTest()
+        val hours = dial.ringForTest(ClockView.Hand.HOUR)!!
+        val inner = hours[0] - hours[1] / 2f
+        var farthest = 0f
+        var left = w
+        var right = 0
+        var top = h
+        var bottom = 0
+        for (y in (h / 2f - r * 0.4f).toInt()..(h / 2f + r * 0.2f).toInt()) {
+            for (x in 0 until w) {
+                if (apart(map.getPixel(x, y), night.decimal) > 40) continue
+                farthest = maxOf(farthest, hypot(x - w / 2f, y - h / 2f))
+                left = minOf(left, x)
+                right = maxOf(right, x)
+                top = minOf(top, y)
+                bottom = maxOf(bottom, y)
+            }
+        }
+        println("MEASURE the digits: ${right - left} across and ${bottom - top} tall, reaching %.3f of the radius; the rings begin at %.3f".format(farthest / r, inner / r))
+        assertTrue("the digits reach $farthest and the rings begin at $inner", farthest < inner - r * 0.04f)
+        assertTrue("the row is ${right - left} across on a dial of radius $r", right - left > r * 1.15f)
+        assertTrue("the digits are ${bottom - top} tall", bottom - top > r * 0.2f)
+    }
+
+    @Test
+    fun `nothing of a clock's face is on it either`() {
+        // The token of the sky hangs where the bar is, on a dial that
+        // has one, and a chronograph can be asked to wear it.
+        val plain = shoot(chrono(83_450L), on = 0)
+        val asked = shoot(chrono(83_450L) { showMoonPhase = true; showDate = true }, on = 0)
+        var differ = 0
+        for (y in 0 until h) for (x in 0 until w) if (plain.getPixel(x, y) != asked.getPixel(x, y)) differ++
+        assertEquals("pixels the sky's token and the date have put on the charts", 0, differ)
+        // On the drawing of a watch the token is there.
+        val watch = shoot(chrono(83_450L, watch = true), on = 0)
+        val watchAsked = shoot(chrono(83_450L, watch = true) { showMoonPhase = true }, on = 0)
+        var token = 0
+        for (y in 0 until h) for (x in 0 until w) if (watch.getPixel(x, y) != watchAsked.getPixel(x, y)) token++
+        assertTrue("the token on a watch: $token pixels", token > 200)
     }
 
     // ---------------------------------------------------------- rings
@@ -816,6 +877,16 @@ class FlatChronographTest {
                 drag(countdown, bead, 150.0)
                 assertEquals("what the app's countdown stands at", 25 * 60_000L.toDouble(), app.countdownRemainingForTest().toDouble(), 30_000.0)
                 onACard(app, "hemisphere-countdown-flat")
+                // With the length it has been set to marked over the bar.
+                val alone = Bitmap.createBitmap(countdown.width, countdown.height, Bitmap.Config.ARGB_8888)
+                countdown.draw(Canvas(alone))
+                val bar = countdown.logBarForTest()!!
+                val over = (bar.top - countdown.dialRadiusForTest() * 0.03f).roundToInt()
+                val at = countdown.logMarkForTest(app.countdownRemainingForTest())!!.roundToInt()
+                assertTrue(
+                    "the app's countdown has the length it was set to marked over its bar",
+                    (-2..2).any { (alone.getPixel(at + it, over) ushr 24) > 150 }
+                )
                 assertEquals(FlatGlyph.RESET, countdown.flatGlyphForTest(2))
                 tap(countdown, countdown.flatControlForTest(1)!!)
                 assertTrue("started by its sign", countdown.chronoRunning)
