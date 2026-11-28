@@ -945,10 +945,18 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * answer to that is to throw it away and build it again — every time
      * the app is opened, on any phone in its light mode.
      *
-     * So the context it is given is a night one, and the library that
-     * keeps day and night is told the same, so that it does not put the
-     * phone's own answer back. A face with a day is given what it always
-     * was, untouched.
+     * So the library that keeps day and night is told, before it has
+     * given the screen its context, and makes that context a night one
+     * itself. A face with a day is given what it always was.
+     *
+     * There was a second thing here: a night context of this screen's
+     * own making, wrapped round the one it was handed, so that the
+     * library would be given night whatever it thought. It did nothing.
+     * Turned to day by a test it changed no picture, and taken out
+     * altogether it changed none either — the library wraps whatever it
+     * is handed in a context of its own and has the last word, and told
+     * nothing it put the phone's light mode back over the wrapper. One
+     * thing saying night, then, and it is the one that is listened to.
      *
      * The stored face is all that can be known here. A face lent by a
      * widget for one visit is in the request that opened the app, which
@@ -962,31 +970,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         val lent = nightForALentFace
         nightForALentFace = null
         attachedAtNight = lent ?: stored
-        if (!attachedAtNight) {
-            // Said out loud, and not left unsaid: the library hands a
-            // screen that is built again the mode of the screen it
-            // replaces, and a dial built in place of the world would be
-            // handed the world's night.
-            delegate.localNightMode = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_UNSPECIFIED
-            super.attachBaseContext(newBase)
-            return
-        }
-        delegate.localNightMode = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
-        // Night and nothing else: every other thing about the screen —
-        // which way up it is, how big its letters are, what language it
-        // speaks — is left to be whatever the phone says it is, now and
-        // when the phone changes its mind.
-        //
-        // And night for what is read out of the resources and for
-        // nothing else: a wrapper round the context the screen was
-        // given, not another context in its place. The sensors, the
-        // alarms and whatever is registered through this screen go on
-        // being the screen's own, to be taken back when it goes.
-        val night = android.content.res.Configuration()
-        night.uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val dark = android.view.ContextThemeWrapper(newBase, androidx.appcompat.R.style.Theme_AppCompat_Empty)
-        dark.applyOverrideConfiguration(night)
-        super.attachBaseContext(dark)
+        // Said out loud either way, and not left unsaid for a face with
+        // a day: the library hands a screen that is built again the mode
+        // of the screen it replaces, and a dial built in place of the
+        // world would be handed the world's night.
+        delegate.localNightMode =
+            if (attachedAtNight) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+            else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_UNSPECIFIED
+        super.attachBaseContext(newBase)
     }
 
     /** Whether this screen was built for the night — see [attachBaseContext]. */

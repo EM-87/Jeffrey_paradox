@@ -208,6 +208,47 @@ class AlwaysNightTest {
         }
     }
 
+    /**
+     * And never a third time. A screen built again for the night that
+     * still comes out wrong is left as it is: thrown away again it would
+     * come out wrong again, and a clock that is the wrong colour is
+     * better than one that never arrives.
+     *
+     * Nothing in the app can make it come out wrong, which is the
+     * point of the rule and the trouble with testing it: so the note
+     * the first screen leaves for the second, saying which it is to
+     * be, is rubbed out here and the opposite written in.
+     */
+    @Test
+    fun `a screen that comes out wrong a second time is left as it is`() {
+        settled(Face.ANALOG)
+        val note = MainActivity::class.java.getDeclaredField("nightForALentFace").apply { isAccessible = true }
+        val lent = Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_SHOW_FACE, Face.HEMISPHERE.key)
+        Robolectric.buildActivity(MainActivity::class.java, lent).use { c ->
+            c.create()
+            val first = c.get()
+            val asked = MainActivity.lastRecreateReason
+            assertTrue("it did not ask to be built again: $asked", asked!!.startsWith("night false->true"))
+            assertEquals("the note left for the next screen", true, note.get(null))
+            note.set(null, false)
+            c.start().postCreate(null).resume().visible()
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            val second = c.get()
+            assertTrue("the screen was not built again", second !== first)
+            assertFalse("the second screen was made for the night after all", second.attachedAtNightForTest())
+            assertEquals("the second screen asked to be built a third time", asked, MainActivity.lastRecreateReason)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertTrue("the screen went on being rebuilt", c.get() === second)
+        }
+        // And the rule is not left standing against the next visit.
+        Robolectric.buildActivity(MainActivity::class.java, lent).use { c ->
+            c.create()
+            c.start().postCreate(null).resume().visible()
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertTrue("the next lent world was not made for the night", c.get().attachedAtNightForTest())
+        }
+    }
+
     /** The phone's own face is built once, whichever it is: at night from the start, or by day. */
     @Test
     fun `the phone's own face is built once`() {
