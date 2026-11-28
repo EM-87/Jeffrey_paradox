@@ -94,11 +94,32 @@ class ColonBreathTest {
         assertTrue("one frame every ${delay}ms is not a breath", delay in 1L..50L)
     }
 
-    /** And a blinking one still does not: it changes on the second. */
+    /**
+     * And a blinking one still does not: it changes on the second, so
+     * what it asks for is what is left of this one.
+     *
+     * Held to that, and not only to being long. What is left of a second
+     * is anything from a thousand milliseconds down to one, by the real
+     * clock, and "more than fifty" failed whenever the test happened to
+     * be run in the last twentieth of a second: one run in twenty, on no
+     * day in particular, and one of them a full run before a release.
+     */
     @Test
     fun `a blinking colon still asks for one a second`() {
-        val delay = face(breathes = false, into = 0L).frameDelayForTest()
-        assertTrue("a blink does not need $delay ms frames", delay > 50L)
+        val face = face(breathes = false, into = 0L)
+        // Not in the last tenth of the second, where what is left of it
+        // is as short as a frame of a breath and proves nothing.
+        while (Ticker.delayToNext(System.currentTimeMillis()) < 100L) Thread.sleep(20)
+        val before = System.currentTimeMillis()
+        val delay = face.frameDelayForTest()
+        val after = System.currentTimeMillis()
+        val most = Ticker.delayToNext(before)
+        val least = Ticker.delayToNext(after)
+        // The second can still turn between the two looks at the clock,
+        // on a machine that stops this thread for a while.
+        val leftOfTheSecond = if (least <= most) delay in least..most else delay <= most || delay >= least
+        assertTrue("a blink asked for a frame in $delay ms, with $most to $least of the second left", leftOfTheSecond)
+        assertTrue("a blink does not need $delay ms frames", delay > 50L || least > most)
     }
 
     /** Halfway through the second the dots are down to a quarter. */
