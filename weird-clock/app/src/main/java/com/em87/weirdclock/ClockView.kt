@@ -197,6 +197,32 @@ class ClockView @JvmOverloads constructor(
             invalidate()
         }
     var onDialScaleChanged: ((Float) -> Unit)? = null
+
+    /**
+     * Whether the date under the solar system is left out where there
+     * is no room under the solar system for it.
+     *
+     * It is put against the bottom of the face or the bottom of the
+     * screen, whichever comes first, which on a tall card is always the
+     * face. Beside the turning world on a phone lying on its side the
+     * sky can be pinched out until it has the height of the screen, and
+     * the row was then across the foot of it. The world's own ring of
+     * hours gets out of the way as the world is opened out; this is the
+     * sky's doing the same.
+     */
+    var dateGivesWay = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /**
+     * Asked of every step of a pinch before this dial does anything
+     * with it: how much larger the fingers have made it. True means it
+     * has been dealt with.
+     */
+    var onPinched: ((Float) -> Boolean)? = null
     var theme: ClockTheme = ClockThemes.MIDNIGHT
         set(value) { field = value; applyTheme(value); invalidate() }
     var timeZone: TimeZone = TimeZone.getDefault()
@@ -1282,6 +1308,11 @@ class ClockView @JvmOverloads constructor(
                 // nobody asked; pushing the orbits outwards is the one they
                 // did — and at the far end it turns the dial into a
                 // calendar of the year.
+                //
+                // Unless somebody else has a use for it: beside the
+                // turning world on a phone lying on its side, a pinch is
+                // the size of the two of them — see [Desk].
+                if (onPinched?.invoke(detector.scaleFactor) == true) return true
                 if (orreryShowing()) {
                     zoomOrrery(detector.scaleFactor)
                     return true
@@ -4067,7 +4098,7 @@ class ClockView @JvmOverloads constructor(
         else -> 1f
     }
 
-    private fun dialRadius(): Float = min(width, height) / 2f * 0.92f * dialScale * shapeBoost()
+    private fun dialRadius(): Float = min(width, height) / 2f * DIAL_FILL * dialScale * shapeBoost()
 
     /** For the tests: the date written on the piece lying in the case. */
     internal fun fallenDateForTest(): String? =
@@ -6712,7 +6743,18 @@ class ClockView @JvmOverloads constructor(
         // On the face it was lying across the orbits, and half of Mars
         // spent the year behind it.
         val digitH = r * 0.13f
-        val yTop = min(cy + boundaryRadius(180f) + digitH * 0.4f, height - digitH * 1.6f)
+        val under = cy + boundaryRadius(180f) + digitH * 0.4f
+        val yTop = min(under, height - digitH * 1.6f)
+        // Where there is no room under the sky for it, and it has been
+        // told to give way, there is no row: the alternative is the row
+        // across the bottom of the orbits, which is where it was taken
+        // from. See [dateGivesWay].
+        if (dateGivesWay && yTop < under) {
+            scripts.nothingWritten()
+            sevenBarChars = 0
+            dateRow.setEmpty()
+            return
+        }
         // Where the row ended up, so a finger can find it. Recorded rather
         // than worked out twice: the row is placed against the bottom of
         // the face and against the bottom of the screen, whichever comes
@@ -7518,6 +7560,9 @@ class ClockView @JvmOverloads constructor(
 
         const val MIN_SCALE = 0.35f
         const val MAX_SCALE = 1f
+
+        /** How much of half the shorter side a dial at full size takes. */
+        const val DIAL_FILL = 0.92f
 
         /** A fade that has not started. See the field that holds it. */
         private const val NEVER = Long.MIN_VALUE

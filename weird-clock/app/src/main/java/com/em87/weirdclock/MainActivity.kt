@@ -120,6 +120,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private var digitalView: DigitalClockView? = null
     private var sundialView: SundialView? = null
     private var hemisphereView: HemisphereView? = null
+
+    /** The solar system that stands beside the world on a phone lying on its side — see [Desk]. */
+    private var deskSkyView: ClockView? = null
     private var orreryCardView: ClockView? = null
     private var calendarView: CalendarPageView? = null
     private var s3Sand: SandHourglassView? = null
@@ -852,6 +855,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      */
     private fun applyBedside() {
         if (!this::pager.isInitialized) return
+        applyDesk()
         val digits = digitalView ?: return
         // Two answers, not one. The first is whether this is a bedside
         // clock at all — which is what decides whether a tap means
@@ -873,6 +877,87 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         SystemChrome.bars(this, hidden = want)
         digits.onTapped = if (standing) ({ revealChrome() }) else null
     }
+
+    /** Whether the world and the solar system are standing side by side — see [Desk]. */
+    private var desk = false
+
+    /** How far the world was opened out before they were, to be put back after. */
+    private var zoomBeforeDesk = Hemisphere.ZOOM_MIN
+
+    /**
+     * Stands the solar system beside the world, or takes it away again.
+     *
+     * The world to the left half of the screen and the sky to the
+     * right, and one size for the two: the world's, which a pinch on
+     * either of them sets, between the size it has with its ring of
+     * hours round it and the largest the sky beside it can be drawn.
+     * The card's buttons go, as they do from the clock that takes the
+     * screen, and a tap beside the world brings them back for a moment.
+     */
+    private fun applyDesk() {
+        val world = hemisphereView ?: return
+        val sky = deskSkyView ?: return
+        val standing = Desk.wanted(face, showingCard(), Bedside.landscape(pager.width, pager.height))
+        val half = pager.width / 2
+        if (standing && (!desk || world.layoutParams.width != half)) {
+            if (!desk) zoomBeforeDesk = world.zoom
+            world.layoutParams = android.widget.FrameLayout.LayoutParams(
+                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START
+            )
+            sky.layoutParams = android.widget.FrameLayout.LayoutParams(
+                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END
+            )
+            sky.visibility = View.VISIBLE
+            world.zoomMost = world.zoomFor(Desk.WORLD_MOST)
+            world.onZoomed = { sizeTheDesk(it) }
+            // A pinch on the sky is the same pinch: so much larger, of
+            // the size the two of them are.
+            sky.onPinched = { by ->
+                sizeTheDesk(world.zoomFor(world.worldShare() * by))
+                true
+            }
+            world.onMarginTapped = { revealChrome() }
+            desk = true
+            sizeTheDesk(prefs.getFloat(Prefs.DESK_ZOOM, Hemisphere.ZOOM_MIN), keep = false)
+        } else if (!standing && desk) {
+            desk = false
+            world.layoutParams = android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            sky.visibility = View.GONE
+            world.onZoomed = null
+            world.onMarginTapped = null
+            sky.onPinched = null
+            world.zoomMost = Hemisphere.ZOOM_MAX
+            world.zoom = zoomBeforeDesk
+            settingsButton?.visibility = View.VISIBLE
+            homeButtonRow?.visibility = View.VISIBLE
+            SystemChrome.bars(this, hidden = false)
+        }
+        if (!standing) return
+        val bare = !chromeIsBeingShown()
+        settingsButton?.visibility = if (bare) View.GONE else View.VISIBLE
+        homeButtonRow?.visibility = if (bare) View.GONE else View.VISIBLE
+        SystemChrome.bars(this, hidden = bare)
+    }
+
+    /**
+     * Opens the world out to [zoom], or as near as it may come, and
+     * makes the sky beside it the same size; and writes it down, unless
+     * it is only being put where it was written.
+     */
+    private fun sizeTheDesk(zoom: Float, keep: Boolean = true) {
+        val world = hemisphereView ?: return
+        val sky = deskSkyView ?: return
+        world.zoom = if (zoom.isFinite()) zoom else Hemisphere.ZOOM_MIN
+        sky.dialScale = Desk.skyScale(world.worldShare())
+        if (keep) prefs.edit().putFloat(Prefs.DESK_ZOOM, world.zoom).apply()
+    }
+
+    /** For the tests: whether they are, and the sky that is beside the world when they are. */
+    internal fun deskForTest(): Boolean = desk
+
+    internal fun deskSkyForTest(): ClockView? = deskSkyView
 
     private fun chromeIsBeingShown(): Boolean =
         chromeShownAt != 0L &&
@@ -2197,6 +2282,24 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         digitalView = root.findViewById(R.id.digital_view)
         sundialView = root.findViewById(R.id.sundial_view)
         hemisphereView = root.findViewById(R.id.hemisphere_view)
+        // Only on the face it stands beside. On the others it is taken
+        // out rather than hidden, as the three clocks not in use are: a
+        // sky that is not looked at still runs its frames.
+        deskSkyView = root.findViewById<ClockView>(R.id.desk_sky_view).let { sky ->
+            if (face == Face.HEMISPHERE) {
+                sky.soundListener = this
+                sky.shakeDropEnabled = false
+                sky.skyOnly = true
+                sky.dateGivesWay = true
+                // What is behind the world beside it, so that the two
+                // halves of the screen are one piece of space.
+                sky.setBackgroundColor(HemisphereView.SPACE)
+                sky
+            } else {
+                (sky.parent as? ViewGroup)?.removeView(sky)
+                null
+            }
+        }
         bubbleLayer = root.findViewById(R.id.bubble_layer)
         worldBubbles.layer = bubbleLayer
         modeButton = root.findViewById<ImageButton>(R.id.mode_button).also {
@@ -4166,7 +4269,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // The sky on the calendar's card wears whatever the clock does,
         // and is told the same things about the solar system: it is the
         // same object doing the same job on a different page.
-        orreryCardView?.let { sky ->
+        for (sky in listOfNotNull(orreryCardView, deskSkyView)) {
             sky.theme = cv.theme
             sky.orreryEnabled = true
             sky.cometsEnabled = cv.cometsEnabled

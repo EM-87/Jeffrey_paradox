@@ -46,6 +46,16 @@
             android:layout_height="match_parent"
             android:visibility="gone" />
 
+        <!-- And the solar system beside it, on a phone lying on its side
+             and on no other: the world takes the left half of the screen
+             and this the right, at one size. See Desk. Taken out of the
+             layout on every face but the world's. -->
+        <com.em87.weirdclock.ClockView
+            android:id="@+id/desk_sky_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
         <!-- World-clock bubbles sit below the gear, which stays pressable. -->
         <FrameLayout
             android:id="@+id/bubble_layer"

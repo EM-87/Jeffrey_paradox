@@ -62,6 +62,14 @@ object Prefs {
     const val BEDSIDE_ZOOM = "pref_bedside_zoom"
 
     /**
+     * How far the world is opened out beside the solar system, on a
+     * phone lying on its side: the one size the two of them share. See
+     * [Desk]. Kept, where the world's own zoom is not: that is leaning
+     * in to look, and this is how a clock on a desk has been set up.
+     */
+    const val DESK_ZOOM = "pref_desk_zoom"
+
+    /**
      * The plainest one: the phone's own type, at whatever size fits.
      *
      * Everything else on this face is an object — bars behind a mask, a

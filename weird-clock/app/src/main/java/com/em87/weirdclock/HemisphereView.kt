@@ -278,11 +278,53 @@ class HemisphereView @JvmOverloads constructor(
      */
     var zoom: Float = Hemisphere.ZOOM_MIN
         set(value) {
-            val next = value.coerceIn(Hemisphere.ZOOM_MIN, Hemisphere.ZOOM_MAX)
+            val next = value.coerceIn(Hemisphere.ZOOM_MIN, zoomMost)
             if (next == field) return
             field = next
             invalidate()
         }
+
+    /**
+     * As far as it may be opened out here, where that is short of all
+     * the way: beside the solar system on a phone lying on its side,
+     * where the two are one size and the world stops where the other
+     * does — see [Desk].
+     */
+    var zoomMost: Float = Hemisphere.ZOOM_MAX
+        set(value) {
+            field = value.coerceIn(Hemisphere.ZOOM_MIN, Hemisphere.ZOOM_MAX)
+            if (zoom > field) zoom = field
+        }
+
+    /** Told each time a pinch has opened the world out or closed it, and how far it stands. */
+    var onZoomed: ((Float) -> Unit)? = null
+
+    /** Told of a tap that was on nothing: beside the world, and not on it. */
+    var onMarginTapped: (() -> Unit)? = null
+
+    /** How large the world is drawn, as a share of the shorter side of this view. */
+    fun worldShare(): Float = worldShareAt(zoom)
+
+    private fun worldShareAt(zoom: Float): Float = Hemisphere.worldRadius(
+        zoom, hourRing && Hemisphere.hasRimScale(view), moonOutside = moonOnRim()
+    )
+
+    /**
+     * How far it has to be opened out to be drawn at [share] of the
+     * shorter side, or as near as it can come. The world grows all the
+     * way as it is opened, so the place is found by halving.
+     */
+    fun zoomFor(share: Float): Float {
+        var low = Hemisphere.ZOOM_MIN
+        var high = Hemisphere.ZOOM_MAX
+        if (share <= worldShareAt(low)) return low
+        if (share >= worldShareAt(high)) return high
+        repeat(24) {
+            val mid = (low + high) / 2f
+            if (worldShareAt(mid) < share) low = mid else high = mid
+        }
+        return (low + high) / 2f
+    }
 
     /**
      * How far the world has been wound off the time it is, in
@@ -317,6 +359,7 @@ class HemisphereView @JvmOverloads constructor(
     private var lastBearing = 0.0
     private var downX = 0f
     private var downY = 0f
+    private var downAt = 0L
     private var turning = false
 
     /** Where the finger was last, and when, so a fling has a speed. */
@@ -363,6 +406,7 @@ class HemisphereView @JvmOverloads constructor(
         object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
                 zoom *= detector.scaleFactor
+                onZoomed?.invoke(zoom)
                 return true
             }
         }
@@ -530,6 +574,7 @@ class HemisphereView @JvmOverloads constructor(
                 // through to the pager, which is what a margin is for.
                 turning = intoWorld(event.x, event.y) <= 1f
                 if (turning) parent?.requestDisallowInterceptTouchEvent(true)
+                downAt = android.os.SystemClock.uptimeMillis()
             }
             android.view.MotionEvent.ACTION_MOVE -> {
                 if (moonHeld) {
@@ -561,6 +606,17 @@ class HemisphereView @JvmOverloads constructor(
             android.view.MotionEvent.ACTION_UP,
             android.view.MotionEvent.ACTION_CANCEL -> {
                 if (moonHeld || !turning) {
+                    // A finger put down beside the world and taken up
+                    // where it was is a tap on nothing, and somebody may
+                    // want to know: see [onMarginTapped].
+                    if (!moonHeld && event.actionMasked == android.view.MotionEvent.ACTION_UP &&
+                        intoWorld(downX, downY) > 1f &&
+                        kotlin.math.hypot(event.x - downX, event.y - downY) <=
+                        android.view.ViewConfiguration.get(context).scaledTouchSlop &&
+                        android.os.SystemClock.uptimeMillis() - downAt <= TAP_MS
+                    ) {
+                        onMarginTapped?.invoke()
+                    }
                     // The moon let go of — or a pinch, which takes the
                     // world out of the hand that was turning it, and when
                     // the last finger came off nothing was letting it go:
@@ -2063,6 +2119,9 @@ class HemisphereView @JvmOverloads constructor(
          * measured speed says.
          */
         const val STALE_MS = 90L
+
+        /** How long a finger may stay down and still have tapped. */
+        const val TAP_MS = 400L
 
         /**
          * How far from the moon's mark a finger still has hold of it, as
