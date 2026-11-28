@@ -217,6 +217,29 @@ class DeskModeTest {
         one(view, if (taken) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, toX, y, down)
     }
 
+    /**
+     * Two fingers, the first left where it came down at [x], [y] and
+     * the second moved away from it, and all of it inside the time a
+     * tap takes.
+     */
+    private fun quickPinchFrom(view: View, x: Float, y: Float) {
+        val down = android.os.SystemClock.uptimeMillis()
+        val second = MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+        val secondUp = MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+        one(view, MotionEvent.ACTION_DOWN, x, y, down)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+        two(view, second, x, x + 300f, y, down)
+        for (step in 1..6) {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+            two(view, MotionEvent.ACTION_MOVE, x, x + 300f + 60f * step, y, down)
+        }
+        ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+        two(view, secondUp, x, x + 660f, y, down)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+        one(view, MotionEvent.ACTION_UP, x, y, down)
+        assertTrue("that took longer than a tap may", android.os.SystemClock.uptimeMillis() - down < HemisphereView.TAP_MS)
+    }
+
     /** Two fingers put down [from] apart and moved to [to] apart, across the middle of [view]. */
     private fun pinch(view: View, from: Float, to: Float) {
         val down = android.os.SystemClock.uptimeMillis()
@@ -309,6 +332,12 @@ class DeskModeTest {
             assertEquals("$what: the sky's radius beside a world of ${worldRadius(world)}", worldRadius(world), sky.dialRadiusForTest(), 1f)
         }
         val least = worldRadius(world)
+        // Drawn once as they come, so that the date under the sky has
+        // been somewhere: what is asked at the end is that it is not
+        // still there.
+        shoot(app, "desk-before-the-pinch")
+        val wasDated = sky.dateRowForTest()
+        assertFalse("the date under the sky has no place before the pinch", wasDated.isEmpty)
         // Two fingers on the sky, moved apart: well apart, since the
         // first centimetre of a pinch is the phone making up its mind.
         pinch(sky, 600f, 860f)
@@ -316,6 +345,11 @@ class DeskModeTest {
         println("MEASURE two fingers on the solar system from 600 to 860 px apart: both from %.1f px to %.1f".format(least, grown))
         assertTrue("a pinch on the sky left the world at $grown", grown > least * 1.05f)
         same("after a pinch on the sky")
+        // And it has not pushed the sky's orbits out as well, which is
+        // what a pinch does on the sky's own card. Asked here, while a
+        // pinch outwards is the last thing that happened: closed again,
+        // orbits that had been pushed out would be back where they were.
+        assertEquals("how far out the sky's orbits are after a pinch on it", 1f, sky.orreryZoomForTest(), 0f)
         assertEquals("what was written down", world.zoom, prefs.getFloat(Prefs.DESK_ZOOM, 0f), 0f)
         // And on the world, moved together again.
         pinch(world, 860f, 640f)
@@ -360,8 +394,7 @@ class DeskModeTest {
         // Nor is it still there to be touched, where it was drawn when
         // there was room for it.
         assertTrue("a date that is not drawn can still be touched at ${sky.dateRowForTest()}", sky.dateRowForTest().isEmpty)
-        // A pinch on the sky has not pushed its orbits out, which is
-        // what it does on the sky's own card.
+        assertFalse("where the date was is still the date's to be touched", sky.dateRowAtForTest(wasDated.centerX(), wasDated.centerY()))
         assertEquals(1f, sky.orreryZoomForTest(), 0f)
     }
 
@@ -451,8 +484,10 @@ class DeskModeTest {
         val settings = app.findViewById<View>(R.id.settings_button)
         assertEquals(View.GONE, settings.visibility)
         assertFalse(barsShown(app))
-        // A corner of the world's half, which is not the world.
-        touch(world, 30f, 30f)
+        // A corner of the world's half, which is not the world — and
+        // not so far into the corner that a finger which had come down
+        // at nowhere at all would be near enough to it to pass.
+        touch(world, 90f, 60f)
         assertEquals("a tap beside the world", View.VISIBLE, settings.visibility)
         assertEquals(View.VISIBLE, app.findViewById<View>(R.id.home_button_row).visibility)
         assertTrue("the buttons came back and the system's bars did not", barsShown(app))
@@ -468,17 +503,24 @@ class DeskModeTest {
         // another card; one that stayed is nothing being asked; one the
         // touch was taken from did not finish; and one on the moon's
         // mark, which stands outside the world, has the moon.
-        touch(world, 30f, 30f, toX = 330f)
+        touch(world, 60f, world.height - 130f, toX = 360f)
         assertEquals("a swipe from beside the world", View.GONE, settings.visibility)
-        touch(world, 30f, 30f, heldMs = 900)
+        touch(world, 90f, 60f, heldMs = 900)
         assertEquals("a finger left beside the world", View.GONE, settings.visibility)
-        touch(world, 30f, 30f, taken = true)
+        touch(world, 90f, 60f, taken = true)
         assertEquals("a touch beside the world that was taken away", View.GONE, settings.visibility)
         val moon = world.moonMarkForTest()
         touch(world, moon.x, moon.y)
         assertEquals("a tap on the moon's mark", View.GONE, settings.visibility)
-        // After all of which a tap is still one.
-        touch(world, 30f, 30f)
+        // Nor are two fingers, however still the first is kept and
+        // however quick they are: on the world or beside it, that is a
+        // pinch.
+        quickPinchFrom(world, world.width / 2f, world.height / 2f)
+        assertEquals("a quick pinch on the world", View.GONE, settings.visibility)
+        quickPinchFrom(world, 90f, 60f)
+        assertEquals("a quick pinch from beside the world", View.GONE, settings.visibility)
+        // After all of which a tap is still one, somewhere else.
+        touch(world, world.width - 90f, world.height - 60f)
         assertEquals("a tap beside the world, after those", View.VISIBLE, settings.visibility)
     }
 
@@ -507,6 +549,12 @@ class DeskModeTest {
             turned(app, tall, wide)
             assertFalse("a phone standing up is a desk", app.deskForTest())
             assertEquals(tall, world.width)
+            assertEquals(View.GONE, sky.visibility)
+            // The card's own furniture back, which on the same card
+            // nothing but the desk going gives it.
+            assertEquals("the settings button, stood up", View.VISIBLE, app.findViewById<View>(R.id.settings_button).visibility)
+            assertEquals("the row of buttons, stood up", View.VISIBLE, app.findViewById<View>(R.id.home_button_row).visibility)
+            assertTrue("the system's bars, stood up", barsShown(app))
             repeat(4) { pinch(world, 300f, 900f) }
             val standing = world.zoom
             assertEquals("how far the world opens standing up", Hemisphere.ZOOM_MAX, standing, 0f)
@@ -568,6 +616,36 @@ class DeskModeTest {
             rap()
             assertTrue("what was tried was not a knock", sky.isDisarranged())
         }
+    }
+
+    /**
+     * Giving way is for the sky beside the world and for no other. The
+     * same sky on its own card, in a room just as short and drawn just
+     * as large, keeps its date: across the foot of its orbits, which is
+     * where it has always been put when there is nowhere else, and
+     * which on its own card is better than a sky that cannot say when
+     * it is.
+     */
+    @Test
+    fun `only the sky beside the world gives its date up for want of room`() = app { app ->
+        relaid(app)
+        val beside = app.deskSkyForTest()!!
+        val own = app.orreryCardForTest()!!
+        for (sky in listOf(beside, own)) {
+            sky.dialScale = ClockView.MAX_SCALE
+            sky.measure(
+                View.MeasureSpec.makeMeasureSpec(1336, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1233, View.MeasureSpec.EXACTLY)
+            )
+            sky.layout(0, 0, 1336, 1233)
+            sky.draw(Canvas(Bitmap.createBitmap(1336, 1233, Bitmap.Config.ARGB_8888)))
+        }
+        assertEquals("the date of the sky beside the world, with no room under it", 0, beside.sevenBarCharsForTest())
+        assertTrue(beside.dateRowForTest().isEmpty)
+        assertEquals("the date of the sky on its own card, with no room under it", 8, own.sevenBarCharsForTest())
+        assertFalse("the date on the sky's own card cannot be touched", own.dateRowForTest().isEmpty)
+        val row = own.dateRowForTest()
+        assertTrue("it is at $row, which is not across the foot of the sky", row.top > 1233f * 0.75f && row.top < 1233f)
     }
 
     /**

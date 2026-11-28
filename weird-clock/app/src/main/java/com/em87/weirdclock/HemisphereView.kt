@@ -373,6 +373,14 @@ class HemisphereView @JvmOverloads constructor(
     private var downX = 0f
     private var downY = 0f
     private var downAt = 0L
+
+    /**
+     * Whether the touch that is going on has been one finger from the
+     * start. A tap is; two fingers are a pinch, or the beginning of
+     * one, wherever the first of them came down and however still it
+     * was kept.
+     */
+    private var oneFinger = true
     private var turning = false
 
     /** Where the finger was last, and when, so a fling has a speed. */
@@ -547,6 +555,8 @@ class HemisphereView @JvmOverloads constructor(
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) oneFinger = true
+        if (event.pointerCount > 1) oneFinger = false
         scaleDetector.onTouchEvent(event)
         if (scaleDetector.isInProgress) {
             turning = false
@@ -557,6 +567,12 @@ class HemisphereView @JvmOverloads constructor(
                 spinning = false
                 spin = WorldSpin.State()
                 gliding = false
+                // Where and when this finger came down, whatever it
+                // came down on: what is asked when it is lifted is
+                // asked about this touch and not the one before it.
+                downX = event.x
+                downY = event.y
+                downAt = android.os.SystemClock.uptimeMillis()
                 // The moon first: it is the smaller thing, and where its
                 // reach laps over the edge of the world it is the moon
                 // that was meant.
@@ -571,8 +587,6 @@ class HemisphereView @JvmOverloads constructor(
                     return true
                 }
                 lastBearing = bearingAt(event.x, event.y)
-                downX = event.x
-                downY = event.y
                 lastMoveAt = android.os.SystemClock.uptimeMillis()
                 flungAt = 0.0
                 // A finger on the world is turning the world, and that is
@@ -585,7 +599,6 @@ class HemisphereView @JvmOverloads constructor(
                 // through to the pager, which is what a margin is for.
                 turning = intoWorld(event.x, event.y) <= 1f
                 if (turning) parent?.requestDisallowInterceptTouchEvent(true)
-                downAt = android.os.SystemClock.uptimeMillis()
             }
             android.view.MotionEvent.ACTION_MOVE -> {
                 if (moonHeld) {
@@ -619,9 +632,13 @@ class HemisphereView @JvmOverloads constructor(
                 if (moonHeld || !turning) {
                     // A finger put down beside the world and taken up
                     // where it was is a tap on nothing, and somebody may
-                    // want to know: see [onMarginTapped].
-                    if (!moonHeld && event.actionMasked == android.view.MotionEvent.ACTION_UP &&
-                        intoWorld(downX, downY) > 1f &&
+                    // want to know: see [onMarginTapped]. One finger,
+                    // which with the world not in hand and the moon not
+                    // either is one that came down beside them: two are
+                    // a pinch, and a pinch takes the world out of the
+                    // hand as well.
+                    if (!moonHeld && oneFinger &&
+                        event.actionMasked == android.view.MotionEvent.ACTION_UP &&
                         kotlin.math.hypot(event.x - downX, event.y - downY) <=
                         android.view.ViewConfiguration.get(context).scaledTouchSlop &&
                         android.os.SystemClock.uptimeMillis() - downAt <= TAP_MS
