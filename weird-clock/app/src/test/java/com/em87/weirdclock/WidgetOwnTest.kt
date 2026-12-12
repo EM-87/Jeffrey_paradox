@@ -644,6 +644,30 @@ class WidgetOwnTest {
         assertTrue(prefs.all.keys.none { WidgetOwn.owns(it) })
     }
 
+    /**
+     * The planets, told to show only the year: the solar system pushed out
+     * until the Earth's orbit is on the rim and the dial is the year's
+     * calendar, as the calendar card comes in to — see [ClockView.calendarWatched].
+     * "Añade al Planets widget la opción de hacer zoom para mostrar solo
+     * el calendario orbital."
+     */
+    @Test
+    fun `the planets can be told to show only the year`() {
+        val at = TimeKeeper.nowMs()
+        assertEquals("a widget told nothing is not the whole sky", 1f, OrreryWidgetProvider.zoomOf(context, 61), 0f)
+        WidgetOwn.set(prefs, 61, WidgetOwn.SKY, WidgetOwn.SKY_YEAR)
+        assertEquals("the year is not close in", Orrery.MAX_ZOOM, OrreryWidgetProvider.zoomOf(context, 61), 0f)
+        assertEquals("one widget's year is another's too", 1f, OrreryWidgetProvider.zoomOf(context, 62), 0f)
+        val year = OrreryWidgetProvider.bitmap(context, 400, at, 61)
+        val whole = OrreryWidgetProvider.bitmap(context, 400, at, 62)
+        save(year, "widget-planets-year")
+        save(whole, "widget-planets-whole")
+        var differ = 0
+        for (y in 0 until 400) for (x in 0 until 400) if (year.getPixel(x, y) != whole.getPixel(x, y)) differ++
+        println("MEASURE the planets' year against their whole sky: $differ of 160000 pixels differ")
+        assertTrue("the year is the whole sky: $differ pixels apart", differ > 4_000)
+    }
+
     // ---------------------------------------------------------- the panel
 
     /** The panel the launcher's gear opens, for a widget of [provider] it has numbered [id]. */
@@ -700,8 +724,17 @@ class WidgetOwnTest {
             assertEquals(WidgetOwn.LOOK_NIGHT, WidgetOwn.get(prefs, 53, WidgetOwn.LOOK))
             assertEquals(WidgetOwn.COLON_BLINK, WidgetOwn.get(prefs, 53, WidgetOwn.COLON))
         }
+        // The planets are asked how much of the sky, besides.
+        panel(56, OrreryWidgetProvider::class.java) { activity ->
+            val rows = spinners(activity)
+            assertEquals("what the planets are asked", setOf(WidgetOwn.LOOK, WidgetOwn.SKY), rows.keys)
+            assertEquals("the planets told nothing", 0, rows[WidgetOwn.SKY]!!.selectedItemPosition)
+            rows[WidgetOwn.SKY]!!.setSelection(1)
+            ShadowLooper.idleMainLooper()
+            assertEquals(WidgetOwn.SKY_YEAR, WidgetOwn.get(prefs, 56, WidgetOwn.SKY))
+        }
         for (provider in listOf(
-            AnalogWidgetProvider::class.java, SundialWidgetProvider::class.java, OrreryWidgetProvider::class.java,
+            AnalogWidgetProvider::class.java, SundialWidgetProvider::class.java,
             HourglassWidgetProvider::class.java, WeatherWidgetProvider::class.java
         )) {
             panel(54, provider) { activity ->

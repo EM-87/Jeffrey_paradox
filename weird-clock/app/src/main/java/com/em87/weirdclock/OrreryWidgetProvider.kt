@@ -170,9 +170,21 @@ class OrreryWidgetProvider : AppWidgetProvider() {
             OrreryDial.draw(
                 canvas, half, half, r, theme, atMs, 1f,
                 Orrery.longitude(Orrery.Body.MOON, atMs),
-                comets = prefs.getBoolean(Prefs.COMETS, false)
+                zoom = zoomOf(context, id),
+                comets = prefs.getBoolean(Prefs.COMETS, false),
+                res = context.resources
             )
             return WidgetRenderer.dress(context, WidgetKind.ORRERY, bitmap, id)
+        }
+
+        /**
+         * How far in the sky is drawn on widget [id]: not at all, or — told
+         * to show only the year, see [WidgetOwn.SKY] — until the Earth's
+         * orbit is on the rim and the dial is the year's calendar.
+         */
+        internal fun zoomOf(context: Context, id: Int?): Float {
+            val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+            return if (WidgetOwn.get(prefs, id, WidgetOwn.SKY) == WidgetOwn.SKY_YEAR) Orrery.MAX_ZOOM else 1f
         }
 
         /** For the tests: the widget as it would be handed to a launcher. */

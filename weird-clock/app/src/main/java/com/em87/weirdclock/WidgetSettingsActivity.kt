@@ -338,6 +338,13 @@ class WidgetSettingsActivity : AppCompatActivity() {
                 widgetId, WidgetOwn.VIEW, WidgetOwn.VIEW_FOLLOW, kind
             )
         }
+        // The planets, how much of the sky: all of it, or the year close in.
+        if (kind == WidgetKind.ORRERY) {
+            rows += choiceRow(
+                R.string.pref_widget_sky_title, R.array.widget_sky_entries, R.array.widget_sky_values,
+                widgetId, WidgetOwn.SKY, WidgetOwn.SKY_WHOLE, kind
+            )
+        }
         val digits = kind == WidgetKind.DIGITS || (kind == WidgetKind.FOLLOWING && face == Face.DIGITAL)
         if (digits) {
             rows += choiceRow(

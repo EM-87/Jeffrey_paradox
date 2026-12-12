@@ -41,6 +41,15 @@ object WidgetOwn {
     const val VIEW = "view"
     const val VIEW_FOLLOW = "follow"
 
+    /**
+     * How much of the sky the planets show: the whole solar system, or
+     * only the year — pushed out until the Earth's orbit is on the rim and
+     * the dial is the year's calendar, as the calendar's card comes in to.
+     */
+    const val SKY = "sky"
+    const val SKY_WHOLE = "whole"
+    const val SKY_YEAR = "year"
+
     /** The two dots between the digits: still, switched on and off, or swelling and fading. */
     const val COLON = "colon"
     const val COLON_STILL = "still"

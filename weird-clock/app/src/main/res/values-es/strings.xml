@@ -608,6 +608,11 @@
         <item>Sobre ti, quieta</item>
     </string-array>
     <string name="pref_widget_colon_title">Los dos puntos</string>
+    <string name="pref_widget_sky_title">Cuánto cielo</string>
+    <string-array name="widget_sky_entries">
+        <item>El sistema solar entero</item>
+        <item>Solo el año, de cerca</item>
+    </string-array>
     <string-array name="widget_colon_entries">
         <item>Quietos</item>
         <item>Parpadean</item>
