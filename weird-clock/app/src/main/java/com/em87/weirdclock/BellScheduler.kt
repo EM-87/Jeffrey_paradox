@@ -349,7 +349,8 @@ class BellService : Service() {
             prefs.getString(Prefs.BELL_PRIORITY, Bells.PRIORITY_ALARM),
             AlarmService.ringing
         )
-        if (!quietHours && !giveWay) {
+        // And nothing strikes into somebody's call — see [OnTheLine].
+        if (!quietHours && !giveWay && !OnTheLine.now(this)) {
             // The same rule the app uses while it is open. It used to be a
             // second copy of it, living here.
             Bells.peal(

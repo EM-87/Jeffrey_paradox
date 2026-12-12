@@ -157,6 +157,25 @@ class ChimePlayer {
     @Volatile
     private var beepSoundId = 0
 
+    /**
+     * Whether the clock's own voices are to keep quiet just now: while
+     * somebody is on the phone — see [OnTheLine]. Told by whoever plays
+     * the clock's sounds; a player that is not told, such as the one an
+     * alarm rings on, never is.
+     */
+    var hushed: () -> Boolean = { false }
+
+    /** For the tests: how many sounds have been kept quiet by [hushed]. */
+    @Volatile
+    internal var hushedCount = 0
+        private set
+
+    private fun hush(): Boolean {
+        if (!hushed()) return false
+        hushedCount++
+        return true
+    }
+
     @Volatile
     private var beepReady = false
     private val lock = Any()
@@ -246,6 +265,7 @@ class ChimePlayer {
      */
     fun playBeep(volume: Float = Ticker.tickVolume(night = false)): Boolean {
         beepsAsked++
+        if (hush()) return false
         val pool = soundPool ?: return false
         if (!beepReady) return false
         val level = volume.coerceIn(0f, 1f)
@@ -265,6 +285,7 @@ class ChimePlayer {
      */
     fun playTick(volume: Float = Ticker.tickVolume(night = false)): Boolean {
         ticksAsked++
+        if (hush()) return false
         val pool = soundPool ?: return false
         if (!tickReady) return false
         // Non-zero is a stream that started. Zero means the pool refused —
@@ -289,6 +310,7 @@ class ChimePlayer {
         interval: Double = 1.1
     ) {
         if (count <= 0) return
+        if (hush()) return
         thread(name = "bell-synth") {
             playFloatBuffer(bellBuffer(count, pairGrouping, frequency, ringSeconds, interval))
         }
@@ -325,6 +347,7 @@ class ChimePlayer {
 
     /** Rings whatever [Bells] decided on, on whichever voice it chose. */
     fun play(peal: Bells.Peal) {
+        if (hush()) return
         // Written down before a note of it is made, because the thing that
         // reads it is an alarm in another service deciding whether to wait,
         // and it may ask half a second from now.
@@ -503,6 +526,7 @@ class ChimePlayer {
      * and the pitch, so a gentle nudge sounds nothing like a hard smack.
      */
     fun playClack(intensity: Float) {
+        if (hush()) return
         val energy = intensity.coerceIn(0.05f, 1f).toDouble()
         thread(name = "clack-synth") {
             val duration = 0.055 + 0.02 * energy
@@ -522,6 +546,7 @@ class ChimePlayer {
 
     /** Ball into the table cushion: a soft, low, damped thud. */
     fun playCushion(intensity: Float) {
+        if (hush()) return
         val energy = intensity.coerceIn(0.05f, 1f).toDouble()
         thread(name = "cushion-synth") {
             val buffer = FloatArray((0.10 * SAMPLE_RATE).toInt())
@@ -538,6 +563,7 @@ class ChimePlayer {
 
     /** Quarter chimes: quick, bright double strikes — clearly not the hour. */
     fun playQuarters(rounds: Int = 3) {
+        if (hush()) return
         if (rounds <= 0) return
         thread(name = "quarters-synth") { playFloatBuffer(quarterBuffer(rounds)) }
     }
@@ -555,6 +581,7 @@ class ChimePlayer {
 
     /** Cuckoo-clock call: two soft flute notes, a falling third. Cu-coo. */
     fun playCuckoo() {
+        if (hush()) return
         thread(name = "cuckoo-synth") {
             val buffer = FloatArray((0.9 * SAMPLE_RATE).toInt())
             addFluteNote(buffer, 0.0, 0.22, 740.0)

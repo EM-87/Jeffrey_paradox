@@ -1101,6 +1101,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // answers, is opening the app for the first time.
         val newcomer = !prefs.getBoolean(Prefs.FACE_ASKED, false) && !prefs.contains(Prefs.OVERLAY_ASKED)
         face = Face.of(prefs)
+        // The clock's own voices keep quiet while somebody is on the
+        // phone — see [OnTheLine]. Alarms ring on players of their own.
+        chimePlayer.hushed = { OnTheLine.now(this) }
         // Unless a widget has asked for one for this visit — see
         // [EXTRA_SHOW_FACE]. Nothing is written down: the next time the
         // app is opened from anywhere else it is whatever it was.
@@ -2969,6 +2972,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /** For the tests: the face a widget has lent, if one has. */
     internal fun borrowedFaceForTest(): Face? = borrowedFace
+
+    /** For the tests: how many of the clock's sounds a call has kept quiet. */
+    internal fun hushedForTest(): Int = chimePlayer.hushedCount
 
     /** For the tests: asks for a rebuild the way everything here does. */
     internal fun askToBeRebuiltForTest(reason: String) = recreateFor(reason)
