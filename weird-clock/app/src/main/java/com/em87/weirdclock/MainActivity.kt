@@ -887,7 +887,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun applyBedside() {
         if (!this::pager.isInitialized) return
         applyDesk()
-        val digits = digitalView ?: return
+        if (!face.bedside) return
         // Two answers, not one. The first is whether this is a bedside
         // clock at all — which is what decides whether a tap means
         // anything — and the second is whether its buttons happen to be
@@ -897,7 +897,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         )
         val want = standing && !chromeIsBeingShown()
         bedside = want
-        digits.fullScreen = standing
+        // The digits grow into the screen; the dial is as big as its
+        // shorter side already, once the bars are out of it.
+        digitalView?.fullScreen = standing
         val furniture = if (want) View.GONE else View.VISIBLE
         settingsButton?.visibility = furniture
         homeButtonRow?.visibility = furniture
@@ -906,7 +908,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // showing it is not.
         if (want) reassembleButton?.visibility = View.GONE else showReassembleIfNeeded()
         SystemChrome.bars(this, hidden = want)
-        digits.onTapped = if (standing) ({ revealChrome() }) else null
+        digitalView?.onTapped = if (standing) ({ revealChrome() }) else null
+        clockView?.onPlainTap = if (standing && face.hands) ({ revealChrome() }) else null
     }
 
     /** Whether the world and the solar system are standing side by side — see [Desk]. */
@@ -5229,6 +5232,16 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // the time a swipe has been recognised the pager has been scrolling
         // for a while already. Only the middle row is safe to drag through.
         pager.isUserInputEnabled = row == Row.MIDDLE
+        // The watches stand upright. Asked for from a phone: on its side
+        // the stopwatch laid its screen of digits over its dial, and a
+        // watch is worked with the volume keys as well as a finger — which
+        // is when a phone gets shaken about, after a win, and a screen
+        // that turned over then went mad. Off them it is the phone's again.
+        requestedOrientation = if (row == Row.BOTTOM) {
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
         carryFallenHands()
         updateCountdownUi()
     }

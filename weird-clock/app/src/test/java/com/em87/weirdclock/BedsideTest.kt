@@ -48,7 +48,9 @@ class BedsideTest {
     @Test
     fun `it takes a face that fills a screen, the clock card, and a phone on its side`() {
         assertTrue(Bedside.wanted(Face.DIGITAL, Card.CLOCK, landscape = true))
-        assertFalse("a dial went full screen", Bedside.wanted(Face.ANALOG, Card.CLOCK, true))
+        assertTrue("a dial on its side kept its buttons", Bedside.wanted(Face.ANALOG, Card.CLOCK, true))
+        assertFalse("a sundial went bare", Bedside.wanted(Face.SUNDIAL, Card.CLOCK, true))
+        assertFalse("the world has a desk of its own", Bedside.wanted(Face.HEMISPHERE, Card.CLOCK, true))
         assertFalse("the alarm list did", Bedside.wanted(Face.DIGITAL, Card.ALARM, true))
         assertFalse("upright did", Bedside.wanted(Face.DIGITAL, Card.CLOCK, false))
         assertFalse("with no card at all", Bedside.wanted(Face.DIGITAL, null, true))
@@ -56,11 +58,21 @@ class BedsideTest {
         assertFalse(Bedside.landscape(411, 891))
     }
 
-    /** And the capability it asks the face for. */
+    /**
+     * And the two capabilities it asks the face for: whether it lies down
+     * as a bedside clock, and whether it grows with the width when it does.
+     * A dial does the one and not the other — it is as round on its side
+     * as upright — and it was asked for from a phone: on its side it kept
+     * every button and lost a fifth of itself to the bars.
+     */
     @Test
-    fun `a dial is not worth turning the phone over for`() {
+    fun `a dial lies down as a bedside clock, and does not grow with the width`() {
         assertTrue(Face.DIGITAL.fills)
         assertFalse(Face.ANALOG.fills)
+        assertTrue(Face.DIGITAL.bedside)
+        assertTrue(Face.ANALOG.bedside)
+        assertFalse(Face.SUNDIAL.bedside)
+        assertFalse(Face.HEMISPHERE.bedside)
     }
 
     /**
@@ -100,21 +112,39 @@ class BedsideTest {
         }
     }
 
-    /** And a dial keeps everything, which is the half that is easy to lose. */
+    /**
+     * And the dial: its buttons go, and the bars, which the page keeps
+     * clear of and which on its side come out of the shorter side — the
+     * one the dial is as big as. A tap on the glass, anywhere a tap does
+     * not already mean something, brings them back for a moment.
+     */
     @Test
-    fun `a dial on its side is still a dial with buttons`() {
+    fun `a dial on its side loses its buttons and the bars, and a tap brings them back`() {
         settled(Face.ANALOG)
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             val app = c.get()
+            val dial = app.findViewById<ClockView>(R.id.clock_view)
+            assertTrue("upright, the bars", barsShown(app))
+            assertEquals("upright, a tap on the dial", null, dial.onPlainTap)
             turnSideways(app)
-            assertFalse(app.bedsideForTest())
-            assertEquals(
-                View.VISIBLE,
-                app.findViewById<View>(R.id.home_button_row).visibility
-            )
+            assertTrue("the dial on its side is not a bedside clock", app.bedsideForTest())
+            assertEquals("the row of buttons", View.GONE, app.findViewById<View>(R.id.home_button_row).visibility)
+            assertEquals("the gear", View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
+            assertFalse("the bars", barsShown(app))
+
+            dial.onPlainTap!!.invoke()
+            assertFalse("the tap did nothing", app.bedsideForTest())
+            assertEquals(View.VISIBLE, app.findViewById<View>(R.id.home_button_row).visibility)
+            assertTrue(barsShown(app))
+            dial.onPlainTap!!.invoke()
+            assertTrue("a second tap did not put them away", app.bedsideForTest())
         }
     }
+
+    /** Whether the system's own bars are showing, as the window has been told. */
+    private fun barsShown(app: MainActivity): Boolean =
+        app.window.decorView.rootWindowInsets.isVisible(android.view.WindowInsets.Type.statusBars())
 
     /**
      * A tap brings the buttons back, and a second one puts them away.

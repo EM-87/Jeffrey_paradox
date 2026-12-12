@@ -1415,7 +1415,11 @@ class ClockView @JvmOverloads constructor(
                     if (!glideOrreryHome()) toggleOrrery()
                     return true
                 }
-                if (tapCandidate) handleNumeralTap(e.x, e.y)
+                // And a tap on nothing in particular is a tap on the glass,
+                // which a bedside dial answers with its buttons — see
+                // [onPlainTap]. Not a tap on a numeral as well: that one
+                // has already been answered.
+                if (tapCandidate && !handleNumeralTap(e.x, e.y)) onPlainTap?.invoke()
                 return true
             }
 
@@ -2634,15 +2638,16 @@ class ClockView @JvmOverloads constructor(
         return pointAt(cx, cy, angle, apothemRadius() * numeralRadiusFactor())
     }
 
-    private fun handleNumeralTap(x: Float, y: Float) {
-        if (numeralStyle == NumeralStyle.NONE || chronoProvider != null) return
+    /** Marks or unmarks the numeral under a tap; says whether there was one. */
+    private fun handleNumeralTap(x: Float, y: Float): Boolean {
+        if (numeralStyle == NumeralStyle.NONE || chronoProvider != null) return false
         // Not while the planets have the dial. The numerals are still where
         // they were and still answering to a finger, so a tap aimed at a
         // planet that happened to be standing on the seven marked the seven
         // — and the mark was waiting there, in red, when the sky was shut.
         // Every other thing on this face asks whether the sky is up; this
         // one was the last that did not.
-        if (orreryShowing()) return
+        if (orreryShowing()) return false
         val cx = width / 2f
         val cy = height / 2f
         val r = dialRadius()
@@ -2656,10 +2661,19 @@ class ClockView @JvmOverloads constructor(
                 onSelectedHoursChanged?.invoke(selectedHours.toSet())
                 registerToggleAndMaybeDrop(hour, pos)
                 invalidate()
-                return
+                return true
             }
         }
+        return false
     }
+
+    /**
+     * A tap on the dial that lands on nothing that answers taps: no hand,
+     * no numeral, no planet, no sun or moon. Null leaves such a tap doing
+     * nothing, which is what it did before there was a bedside dial to
+     * bring its buttons back with it.
+     */
+    var onPlainTap: (() -> Unit)? = null
 
     /** Toggling a numeral frantically shakes it loose from the dial. */
     private fun registerToggleAndMaybeDrop(hour: Int, pos: PointF) {

@@ -28,7 +28,7 @@ object Bedside {
 
     /** Whether the clock should take the screen, given all three. */
     fun wanted(face: Face, card: Card?, landscape: Boolean): Boolean =
-        face.fills && card == Card.CLOCK && landscape
+        face.bedside && card == Card.CLOCK && landscape
 
     /** Whether [width] and [height] describe a screen on its side. */
     fun landscape(width: Int, height: Int): Boolean = width > height
