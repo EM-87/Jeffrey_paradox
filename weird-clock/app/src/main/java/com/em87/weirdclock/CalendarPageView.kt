@@ -931,7 +931,12 @@ class CalendarPageView @JvmOverloads constructor(
         cellH: Float,
         phase: Cycle.Phase
     ) {
-        val halfWidth = cellW * 0.28f
+        // As long as a share of the square's shorter side, like the number
+        // over it and the bar's own thickness. It was a share of the width,
+        // which is the shorter side upright and a long way the longer one
+        // lying down: 5.9 times as long as it was thick became 15.5, and
+        // the days of a period ran under their neighbours.
+        val halfWidth = minOf(cellW, cellH) * 0.28f
         val thickness = minOf(cellW, cellH) * when (phase) {
             Cycle.Phase.FERTILE -> 0.045f
             else -> 0.085f
