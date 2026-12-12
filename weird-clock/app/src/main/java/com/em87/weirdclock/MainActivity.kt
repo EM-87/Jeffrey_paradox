@@ -1570,14 +1570,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     /**
      * Goes to the clock a widget asked for, once.
      *
-     * Not while this screen is on its way to being built again: the one
-     * built in its place is the one to answer. And the request is
-     * crossed off when it has been answered, so that a screen built
-     * again later — for the night, for the phone's dark mode — stays on
-     * whatever card it has been taken to since.
+     * The request is crossed off when it has been answered, so that a
+     * screen built again later — for the night, for the phone's dark
+     * mode — stays on whatever card it has been taken to since. A screen
+     * on its way to being built again for a lent face may answer it
+     * itself: where its pages are is what the screen built in its place
+     * is given back.
      */
     private fun openTheClockAsked() {
-        if (rebuilding || isFinishing || isDestroyed) return
         if (intent?.getBooleanExtra(EXTRA_OPEN_CLOCK, false) != true) return
         intent?.removeExtra(EXTRA_OPEN_CLOCK)
         goTo(Card.CLOCK, scroll = false)

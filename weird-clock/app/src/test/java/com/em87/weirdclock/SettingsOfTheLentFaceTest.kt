@@ -192,6 +192,9 @@ class SettingsOfTheLentFaceTest {
             settings.get().window.decorView.findViewWithTag<View>(Face.ANALOG).performClick()
             idle()
             assertEquals("the face the settings say is worn, after the dial was tapped", Face.ANALOG, wornIn(settings))
+            // The first screen too, which was built for the globe: the
+            // dial's marks for its alarms are a row only a dial has.
+            assertTrue("the dial tapped and the first screen still the globe's", Prefs.ALARM_MARKERS in keysOn(root(settings)))
             assertFalse("the dial tapped and the settings still about the globe", Prefs.HEMISPHERE_VIEW in keysOn(advancedOf(settings)))
             assertEquals(Face.ANALOG, Face.of(prefs))
             settings.pause().stop().destroy()
