@@ -224,8 +224,11 @@ class NightBarTest {
             // now short enough to read in one go.
             R.xml.root_preferences to setOf(
                 // Which clock this is, above everything: it decides what
-                // the rest of these screens are even about.
-                "pref_face",
+                // the rest of these screens are even about. And straight
+                // under it the door to the refinements, and the one row
+                // of the turning world that is changed as often as a
+                // theme — see [SettingsOrderTest].
+                "pref_face", "pref_advanced", "pref_hemisphere_view",
                 // Dial — keyed so its heading can be renamed with the face.
                 // What the display is, which is the decision every other
                 // row about the digits refines. It was two taps in.
@@ -246,8 +249,8 @@ class NightBarTest {
                 // token on the dial was its door; the token is the
                 // weather's now and the switch has gone with the door.
                 "pref_world_clock", "pref_world_seconds", "pref_world_cities",
-                // And the ways on
-                "pref_advanced", "pref_very_advanced", "pref_version"
+                // And the way further on
+                "pref_very_advanced", "pref_version"
             ),
             R.xml.advanced_preferences to setOf(
                 "cat_dial",
@@ -281,7 +284,7 @@ class NightBarTest {
                 // face is digital.
                 "pref_hour_24", "pref_digital_beep", "pref_beep_volume", "pref_beep_every", "pref_beep_twice",
                 "pref_leading_zero", "pref_blink_colon", "pref_colon_breathes", "pref_colon_period",
-                "pref_hemisphere_view", "pref_hemisphere_sun_at",
+                "pref_hemisphere_sun_at",
                 "pref_hemisphere_compass",
                 "pref_hemisphere_ring", "pref_hemisphere_numbers",
                 "pref_hemisphere_sun", "pref_hemisphere_moon", "pref_hemisphere_moonlight",
@@ -512,12 +515,14 @@ class NightBarTest {
             val key = parser.getAttributeValue(
                 "http://schemas.android.com/apk/res/android", "key"
             )
-            if (key == "pref_advanced") {
+            // The door to the too advanced, at the foot: the advanced
+            // one is at the top now, under the kind of clock.
+            if (key == "pref_very_advanced") {
                 separated = sawBareCategory
                 break
             }
         }
-        assertTrue("the ways down hang off the end of the last list", separated)
+        assertTrue("the way down hangs off the end of the last list", separated)
     }
 
     // ------------------------------------------------- the row it lives in

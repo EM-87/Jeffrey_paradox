@@ -26,6 +26,31 @@
         android:summary="@string/pref_face_summary"
         android:title="@string/pref_face_title" />
 
+    <!-- Then the door to everything that refines it, straight under it:
+         "sube opciones avanzadas justo debajo de Kind of clock". It was at
+         the foot of the page, under every everyday row, and the rows it
+         leads to are the ones somebody who has just chosen a clock goes
+         looking for next. -->
+    <Preference
+        android:key="pref_advanced"
+        android:summary="@string/pref_advanced_summary"
+        android:title="@string/pref_advanced_title" />
+
+    <!-- And the everyday rows from here down, first of them the one row
+         of the turning world that is changed as often as a theme: which
+         way round it is seen. It was on the advanced page among a dozen
+         rows about rings and moons, so changing it was a hunt; the
+         widget's panel asks it in one row, and so does this now. With the
+         two above it and under no heading, because it is about the clock
+         itself as they are; and only on that face — see [FaceOptions]. -->
+    <ListPreference
+        android:defaultValue="north"
+        android:entries="@array/hemisphere_view_entries"
+        android:entryValues="@array/hemisphere_view_values"
+        android:key="pref_hemisphere_view"
+        android:title="@string/pref_hemisphere_view_title"
+        app:useSimpleSummaryProvider="true" />
+
     <!-- What the display is, which on a digital clock is the whole of
          what makes it that clock rather than another one. It was on the
          advanced screen, two taps in, with the pen weights and the unlit
@@ -206,12 +231,8 @@
     <!-- Both deeper screens hang off this one. They used to be a ladder —
          options, then advanced, then too advanced — so coming back to the
          clock from the far end meant pressing Back three times to see what
-         you had just changed. -->
-    <Preference
-        android:key="pref_advanced"
-        android:summary="@string/pref_advanced_summary"
-        android:title="@string/pref_advanced_title" />
-
+         you had just changed. The advanced one is at the top now; the too
+         advanced one stays down here, where nobody goes by accident. -->
     <Preference
         android:key="pref_very_advanced"
         android:summary="@string/pref_very_advanced_summary"

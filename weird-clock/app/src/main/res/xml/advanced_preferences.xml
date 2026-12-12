@@ -110,15 +110,8 @@
         <!-- The turning world's own rows. Everything here is about how
              the planet is being looked at, which is the only decision
              this face offers: what it says is not a preference, it is
-             where the sun is. -->
-        <ListPreference
-            android:defaultValue="north"
-            android:entries="@array/hemisphere_view_entries"
-            android:entryValues="@array/hemisphere_view_values"
-            android:key="pref_hemisphere_view"
-            android:title="@string/pref_hemisphere_view_title"
-            app:useSimpleSummaryProvider="true" />
-
+             where the sun is. Which way round it is seen is on the first
+             screen — see root_preferences.xml. -->
         <SeekBarPreference
             android:defaultValue="0"
             android:key="pref_hemisphere_sun_at"

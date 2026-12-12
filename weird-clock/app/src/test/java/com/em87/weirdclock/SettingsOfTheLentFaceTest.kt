@@ -123,8 +123,12 @@ class SettingsOfTheLentFaceTest {
             val settings = settingsFrom(main.get())
             idle()
             assertEquals("the face the settings say is worn", Face.HEMISPHERE, wornIn(settings))
+            // Which way round it is seen is on the first screen — see
+            // [SettingsOrderTest] — and the rest of the world's own rows
+            // on the advanced one.
+            assertTrue("the globe's settings have no row for which way round it is seen", Prefs.HEMISPHERE_VIEW in keysOn(root(settings)))
             val rows = keysOn(advancedOf(settings))
-            assertTrue("the globe's settings have no row for which way round it is seen", Prefs.HEMISPHERE_VIEW in rows)
+            assertTrue("the globe's settings have no row for where the sun is", Prefs.HEMISPHERE_SUN_AT in rows)
             assertFalse("the globe's settings ask about the numerals round a dial", Prefs.NUMERALS in rows)
             assertEquals("the face stored on the phone", Face.ANALOG, Face.of(prefs))
             settings.pause().stop().destroy()
@@ -169,8 +173,9 @@ class SettingsOfTheLentFaceTest {
                 val settings = settingsFrom(main.get())
                 idle()
                 assertEquals(stored, wornIn(settings))
+                assertEquals("$stored: the globe's row", stored == Face.HEMISPHERE, Prefs.HEMISPHERE_VIEW in keysOn(root(settings)))
                 val rows = keysOn(advancedOf(settings))
-                assertEquals("$stored: the globe's row", stored == Face.HEMISPHERE, Prefs.HEMISPHERE_VIEW in rows)
+                assertEquals("$stored: the globe's sun", stored == Face.HEMISPHERE, Prefs.HEMISPHERE_SUN_AT in rows)
                 settings.pause().stop().destroy()
             }
         }
@@ -195,7 +200,8 @@ class SettingsOfTheLentFaceTest {
             // The first screen too, which was built for the globe: the
             // dial's marks for its alarms are a row only a dial has.
             assertTrue("the dial tapped and the first screen still the globe's", Prefs.ALARM_MARKERS in keysOn(root(settings)))
-            assertFalse("the dial tapped and the settings still about the globe", Prefs.HEMISPHERE_VIEW in keysOn(advancedOf(settings)))
+            assertFalse("the dial tapped and the first screen still asks how the world is seen", Prefs.HEMISPHERE_VIEW in keysOn(root(settings)))
+            assertFalse("the dial tapped and the settings still about the globe", Prefs.HEMISPHERE_SUN_AT in keysOn(advancedOf(settings)))
             assertEquals(Face.ANALOG, Face.of(prefs))
             settings.pause().stop().destroy()
         }
