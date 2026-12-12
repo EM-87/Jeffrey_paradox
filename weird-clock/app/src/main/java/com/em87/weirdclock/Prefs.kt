@@ -195,6 +195,15 @@ object Prefs {
     const val DIGITAL_BEEP = "pref_digital_beep"
 
     /**
+     * How loud the digits' beep is, and the dial's tick: a slider each,
+     * nought to a hundred, in decibels — see [Ticker.volume]. Two, and
+     * apart: the beep was sometimes too quiet, and turning it up is no
+     * business of the dial's.
+     */
+    const val BEEP_VOLUME = "pref_beep_volume"
+    const val TICK_VOLUME = "pref_tick_volume"
+
+    /**
      * Whether the blinking colon breathes instead of blinking.
      *
      * The same second, spent differently: a blink is a square wave and

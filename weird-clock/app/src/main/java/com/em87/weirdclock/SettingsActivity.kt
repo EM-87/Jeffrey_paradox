@@ -435,6 +435,43 @@ class SettingsActivity : AppCompatActivity() {
         /** For the tests: that. */
         internal fun bellStyleForTest(): String? = bellStyle()
 
+        /**
+         * A player for the loudness sliders, made the first time one is
+         * moved, so a slider is heard at where it is put.
+         */
+        private var sounder: ChimePlayer? = null
+
+        /** For the tests: the level a loudness slider was last heard at. */
+        internal var heardAtForTest: Float = -1f
+            private set
+
+        /**
+         * Lets the loudness slider at [key] be heard as it is moved: the
+         * tick or the beep, at the level that position is — see
+         * [Ticker.volume].
+         */
+        protected fun heardWhenMoved(key: String, beep: Boolean) {
+            findPreference<androidx.preference.SeekBarPreference>(key)?.let { row ->
+                row.updatesContinuously = false
+                row.setOnPreferenceChangeListener { _, value ->
+                    val level = Ticker.volume((value as? Int) ?: return@setOnPreferenceChangeListener true, night = false)
+                    heardAtForTest = level
+                    val player = sounder ?: ChimePlayer().also {
+                        it.prepareTick(requireContext())
+                        sounder = it
+                    }
+                    if (beep) player.playBeep(level) else player.playTick(level)
+                    true
+                }
+            }
+        }
+
+        override fun onDestroy() {
+            sounder?.release()
+            sounder = null
+            super.onDestroy()
+        }
+
         /** For the tests: paints one row as the list would when it arrives. */
         internal fun paintRowForTest(view: android.view.View) = paintFaded(view)
 
@@ -908,6 +945,10 @@ class SettingsActivity : AppCompatActivity() {
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.advanced_preferences, rootKey)
             keepOnlyFor(face())
+            // The beep's own rows, under it and only while it is on; its
+            // loudness heard as the slider is moved.
+            follows(Prefs.DIGITAL_BEEP, Prefs.BEEP_VOLUME)
+            heardWhenMoved(Prefs.BEEP_VOLUME, beep = true)
             // The dial in your hand is the flat one. A wall dial is set on
             // a wall and an equatorial plate is tilted to the equator, and
             // neither is in the plane a phone held level is in, so turning
@@ -1082,6 +1123,14 @@ class SettingsActivity : AppCompatActivity() {
                 Prefs.SECOND_HAND,
                 Prefs.SMOOTH_SECONDS, Prefs.FAST_HAND, Prefs.TICKING
             )
+            // And how loud the tick is, heard as it is moved: waiting,
+            // faded, while there is no tick to be loud.
+            heardWhenMoved(Prefs.TICK_VOLUME, beep = false)
+            dimmedUnless(Prefs.TICK_VOLUME) {
+                preferenceManager.sharedPreferences?.let {
+                    it.getBoolean(Prefs.TICKING, false) && it.getBoolean(Prefs.SECOND_HAND, true)
+                } ?: false
+            }
 
             // Installed version, so it's always clear which build is running.
             // What the *system* thinks is armed, read back from

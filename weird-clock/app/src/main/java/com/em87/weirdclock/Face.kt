@@ -321,6 +321,7 @@ object FaceOptions {
         Prefs.DIGITAL_SECONDS,
         // The digits' own sound, where the dial has its tick.
         Prefs.DIGITAL_BEEP,
+        Prefs.BEEP_VOLUME,
         Prefs.COLON_BREATHES,
         Prefs.COLON_PERIOD,
         Prefs.LEADING_ZERO,
@@ -491,7 +492,7 @@ object FaceOptions {
         // digits tick like an escapement. The digits keep their own
         // seconds row — see [Prefs.DIGITAL_SECONDS] — and a shadow and a
         // planet keep nothing, because nothing on either of them ticks.
-        key == Prefs.SECOND_HAND || key == Prefs.TICKING -> face.hands
+        key == Prefs.SECOND_HAND || key == Prefs.TICKING || key == Prefs.TICK_VOLUME -> face.hands
         else -> true
     }
 

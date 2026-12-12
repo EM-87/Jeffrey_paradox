@@ -579,7 +579,17 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * The tick is the one the room hears whether or not anybody touched
      * anything, and the room at two in the morning is a different room.
      */
-    private fun tickLevel(): Float = Ticker.tickVolume(appliedNightDim)
+    private fun tickLevel(): Float = Ticker.volume(tickPosition, appliedNightDim)
+
+    /** And the digits' beep, by its own slider. */
+    private fun beepLevel(): Float = Ticker.volume(beepPosition, appliedNightDim)
+
+    /** Where the two sliders stand — see [Prefs.TICK_VOLUME] and [Prefs.BEEP_VOLUME]. */
+    @Volatile
+    private var tickPosition = Ticker.TICK_DEFAULT
+
+    @Volatile
+    private var beepPosition = Ticker.BEEP_DEFAULT
 
     private val tickBeat = object : Runnable {
         override fun run() {
@@ -599,7 +609,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                     // crown are things you did, and a click you asked for
                     // that you cannot hear is a broken button.
                 } else if (
-                    if (tick) chimePlayer.playTick(tickLevel()) else chimePlayer.playBeep(tickLevel())
+                    if (tick) chimePlayer.playTick(tickLevel()) else chimePlayer.playBeep(beepLevel())
                 ) {
                     tickRecord.sounded(lag)
                 } else {
@@ -2906,6 +2916,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     /** For the tests: how loud the seconds tick would be right now. */
     internal fun tickLevelForTest(): Float = tickLevel()
 
+    /** For the tests: and the beep's. */
+    internal fun beepLevelForTest(): Float = beepLevel()
+
     /** For the tests: repaint the alarms card from the list as it stands. */
     internal fun refreshAlarmsForTest() = refreshAlarmsUi()
 
@@ -4449,6 +4462,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         }
         tickingEnabled = prefs.getBoolean(Prefs.TICKING, false)
         beepEnabled = prefs.getBoolean(Prefs.DIGITAL_BEEP, false)
+        // How loud each is: two sliders, one each, and the one does not
+        // move the other — see [Ticker.volume].
+        tickPosition = prefs.getInt(Prefs.TICK_VOLUME, Ticker.TICK_DEFAULT)
+        beepPosition = prefs.getInt(Prefs.BEEP_VOLUME, Ticker.BEEP_DEFAULT)
         countdownPersistent = prefs.getBoolean(Prefs.COUNTDOWN_PERSISTENT, true)
     }
 

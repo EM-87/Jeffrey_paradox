@@ -279,7 +279,7 @@ class NightBarTest {
                 "pref_calendar_numerals_sundial", "pref_past_days",
                 // The digits' own settings, on the page only when the
                 // face is digital.
-                "pref_hour_24", "pref_digital_beep",
+                "pref_hour_24", "pref_digital_beep", "pref_beep_volume",
                 "pref_leading_zero", "pref_blink_colon", "pref_colon_breathes", "pref_colon_period",
                 "pref_hemisphere_view", "pref_hemisphere_sun_at",
                 "pref_hemisphere_compass",
@@ -305,7 +305,7 @@ class NightBarTest {
             R.xml.very_advanced_preferences to setOf(
                 "cat_dial_deep",
                 "pref_minute_hand", "pref_second_hand",
-                "pref_smooth_seconds", "pref_fast_hand", "pref_ticking",
+                "pref_smooth_seconds", "pref_fast_hand", "pref_ticking", "pref_tick_volume",
                 "pref_touch_hands", "pref_pinch_zoom",
                 "pref_shake_drop", "pref_poke_segments",
                 "pref_countdown_float",

@@ -210,9 +210,11 @@ class TickerTest {
      */
     @Test
     fun `the tick does not go silent at night`() {
+        // As heard: the level times the sample's height. It was 0.25 of
+        // a sample 0.3 high.
         assertTrue(
             "the tick is inaudible at night, which is not turning it down",
-            Ticker.tickVolume(night = true) > 0.1f
+            Ticker.tickVolume(night = true) * ChimePlayer.TICK_HEIGHT > 0.07f
         )
     }
 
@@ -248,6 +250,111 @@ class TickerTest {
                     "with night mode ${if (night) "on" else "off"}",
                     Ticker.tickVolume(night), c.get().tickLevelForTest(), 0.001f
                 )
+            }
+        }
+    }
+    /**
+     * The two sliders are in decibels: every quarter of the way is ten,
+     * the top is the whole of the sound and the bottom is off.
+     */
+    @Test
+    fun `a loudness slider is ten decibels a quarter`() {
+        assertEquals(1f, Ticker.volume(100, night = false), 1e-6f)
+        assertEquals(0f, Ticker.volume(0, night = false), 0f)
+        for (p in 1..75) {
+            val ratio = Ticker.volume(p + 25, night = false) / Ticker.volume(p, night = false)
+            assertEquals("from $p to ${p + 25}", 10.0, 20.0 * Math.log10(ratio.toDouble()), 1e-3)
+        }
+        // And night is the same ten decibels below wherever it is set.
+        for (p in listOf(10, 51, 71, 100)) {
+            assertEquals(
+                0.3125f, Ticker.volume(p, night = true) / Ticker.volume(p, night = false), 1e-6f
+            )
+        }
+    }
+
+    /**
+     * Where the two sliders start is how loud each sound already was: the
+     * tick at 0.8 of a sample 0.3 high, the beep at 0.8 of one 0.08 high —
+     * on samples that are louder now, so that the sliders have room above.
+     * Measured off the samples themselves, at their loudest point.
+     */
+    @Test
+    fun `each slider starts where its sound already was, with room above`() {
+        val player = ChimePlayer()
+        val tickPeak = player.tickSamples().maxOf { kotlin.math.abs(it) }
+        val beepPeak = player.beepSamples().maxOf { kotlin.math.abs(it) }
+        // The same shapes at the heights they had, which were 0.3 and
+        // 0.08 of full scale, played at 0.8.
+        val tickWas = 0.8f * tickPeak * (0.3f / ChimePlayer.TICK_HEIGHT.toFloat())
+        val beepWas = 0.8f * beepPeak * (0.08f / ChimePlayer.BEEP_HEIGHT.toFloat())
+        val tickNow = tickPeak * Ticker.volume(Ticker.TICK_DEFAULT, night = false)
+        val beepNow = beepPeak * Ticker.volume(Ticker.BEEP_DEFAULT, night = false)
+        println("MEASURE the tick's peak ${tickPeak}, as it starts ${tickNow} where it was ${tickWas}, up to ${tickPeak} at the top: %.1f dB of room".format(20 * Math.log10(tickPeak / tickNow.toDouble())))
+        println("MEASURE the beep's peak ${beepPeak}, as it starts ${beepNow} where it was ${beepWas}, up to ${beepPeak} at the top: %.1f dB of room".format(20 * Math.log10(beepPeak / beepNow.toDouble())))
+        assertEquals("the tick as it starts, in decibels from what it was", 0.0, 20 * Math.log10(tickNow / tickWas.toDouble()), 0.3)
+        assertEquals("the beep as it starts, in decibels from what it was", 0.0, 20 * Math.log10(beepNow / beepWas.toDouble()), 0.3)
+        assertTrue("the beep has no room above it", 20 * Math.log10(beepPeak / beepNow.toDouble()) > 15.0)
+        assertTrue("the tick has no room above it", 20 * Math.log10(tickPeak / tickNow.toDouble()) > 10.0)
+        assertTrue("a sample past full scale", tickPeak <= 1f && beepPeak <= 1f)
+    }
+
+    /**
+     * The two are apart: the beep's slider moves the beep and not the
+     * dial's tick, and the tick's moves the tick and not the beep.
+     */
+    @Test
+    fun `the beep's slider and the tick's are two`() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        fun levels(tick: Int?, beep: Int?): Pair<Float, Float> {
+            val edit = PreferenceManager.getDefaultSharedPreferences(ctx).edit().clear()
+                .putBoolean(Prefs.OVERLAY_ASKED, true)
+                .putBoolean(Prefs.FACE_ASKED, true)
+            tick?.let { edit.putInt(Prefs.TICK_VOLUME, it) }
+            beep?.let { edit.putInt(Prefs.BEEP_VOLUME, it) }
+            edit.commit()
+            return Robolectric.buildActivity(MainActivity::class.java).use { c ->
+                c.setup()
+                c.get().tickLevelForTest() to c.get().beepLevelForTest()
+            }
+        }
+        val (tick0, beep0) = levels(null, null)
+        assertEquals(Ticker.volume(Ticker.TICK_DEFAULT, false), tick0, 1e-6f)
+        assertEquals(Ticker.volume(Ticker.BEEP_DEFAULT, false), beep0, 1e-6f)
+        val (tick1, beep1) = levels(null, 100)
+        assertEquals("the beep turned up moved the tick", tick0, tick1, 0f)
+        assertEquals(1f, beep1, 1e-6f)
+        val (tick2, beep2) = levels(20, null)
+        assertEquals("the tick turned down moved the beep", beep0, beep2, 0f)
+        assertEquals(Ticker.volume(20, false), tick2, 1e-6f)
+    }
+
+    /**
+     * And each is heard as it is moved, at the level where it is put:
+     * the beep's on the digits' second screen, under its switch, and the
+     * tick's on the dial's third.
+     */
+    @Test
+    fun `a loudness slider is heard as it is moved`() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        for ((face, beep) in listOf(Face.DIGITAL to true, Face.ANALOG to false)) {
+            PreferenceManager.getDefaultSharedPreferences(ctx).edit().clear()
+                .putString(Prefs.FACE, face.key)
+                .putBoolean(Prefs.DIGITAL_BEEP, true)
+                .putBoolean(Prefs.TICKING, true)
+                .commit()
+            Robolectric.buildActivity(SettingsActivity::class.java).use { c ->
+                c.setup()
+                val screen: SettingsActivity.Screen =
+                    if (beep) SettingsActivity.AdvancedSettingsFragment() else SettingsActivity.VeryAdvancedSettingsFragment()
+                c.get().supportFragmentManager.beginTransaction()
+                    .replace(R.id.settings_container, screen).commitNow()
+                val key = if (beep) Prefs.BEEP_VOLUME else Prefs.TICK_VOLUME
+                val row = screen.findPreference<androidx.preference.SeekBarPreference>(key)
+                assertTrue("$face has no $key", row != null)
+                assertTrue("$face: $key is not shown", row!!.isVisible)
+                row.callChangeListener(80)
+                assertEquals("$face: $key moved to 80 was heard at", Ticker.volume(80, night = false), screen.heardAtForTest, 1e-6f)
             }
         }
     }

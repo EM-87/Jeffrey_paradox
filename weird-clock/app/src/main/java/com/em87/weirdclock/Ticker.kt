@@ -96,16 +96,52 @@ object Ticker {
         periodMs - Math.floorMod(nowMs, periodMs) > slackMs
 
     /**
-     * How loud the seconds tick is, out of one.
-     *
-     * Quieter at night, and not silent. A clock that ticks in a bedroom is
-     * the point of a ticking clock — it is company, and the whole reason
-     * anybody switches it on — but the level that reads as "present" across
-     * a room in the afternoon reads as "loud" in the dark with your ear a
-     * foot from the phone. Everything else on this dial already turns down
-     * for the night; the one sound it makes did not.
+     * How loud the seconds tick is, out of one, where its own slider
+     * has never been moved — see [volume].
      */
-    fun tickVolume(night: Boolean): Float = if (night) 0.25f else 0.8f
+    fun tickVolume(night: Boolean): Float = volume(TICK_DEFAULT, night)
+
+    /**
+     * How loud a sound is played, out of one, for its slider at
+     * [position] — nought to a hundred.
+     *
+     * A slider for loudness is a slider in decibels: the ear hears
+     * ratios, not differences, so the step from 10 to 20 on a straight
+     * slider is a doubling and the step from 90 to 100 is nothing anybody
+     * can hear. Here every quarter of the slider is ten decibels: the top
+     * is the whole of the sound, a quarter down is a third of it, half
+     * way is a tenth, and the bottom is off — forty decibels below the
+     * top, which is the range between a quiet room and a loud one.
+     *
+     * Quieter at night, and not silent. A clock that ticks in a bedroom
+     * is the point of a ticking clock — it is company, and the whole
+     * reason anybody switches it on — but the level that reads as
+     * "present" across a room in the afternoon reads as "loud" in the dark
+     * with your ear a foot from the phone. So at night it is ten decibels
+     * down from wherever its slider is, as it always was.
+     */
+    fun volume(position: Int, night: Boolean): Float {
+        val at = position.coerceIn(0, 100)
+        if (at == 0) return 0f
+        val day = Math.pow(10.0, -(100 - at) * RANGE_DB / 100.0 / 20.0).toFloat()
+        return if (night) day * NIGHT_SHARE else day
+    }
+
+    /** The decibels between the top of a slider and its last step above off. */
+    const val RANGE_DB = 40.0
+
+    /** How much of the day's level the night keeps: what 0.25 was of 0.8. */
+    const val NIGHT_SHARE = 0.3125f
+
+    /**
+     * Where the two sliders start: the loudness each sound had before
+     * there were sliders — the tick at 0.8 of a sample 0.3 high, the
+     * beep at 0.8 of one 0.08 high — on samples made louder so that the
+     * sliders have room above them. See [ChimePlayer.TICK_HEIGHT] and
+     * [ChimePlayer.BEEP_HEIGHT].
+     */
+    const val TICK_DEFAULT = 71
+    const val BEEP_DEFAULT = 51
 
     /**
      * What the beat has been doing, kept so somebody can be told.

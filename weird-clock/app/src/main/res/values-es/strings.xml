@@ -693,6 +693,9 @@
     <string name="pref_digital_seconds_summary">Los segundos en la cara, junto a los minutos</string>
     <string name="pref_digital_beep_title">Bip cada segundo</string>
     <string name="pref_digital_beep_summary">Un bip corto y discreto al paso de cada segundo, mientras el reloj está en pantalla. Más bajo aún de noche</string>
+    <string name="pref_beep_volume_title">Volumen del bip</string>
+    <string name="pref_tick_volume_title">Volumen del tictac</string>
+    <string name="pref_sound_volume_summary">Se oye mientras lo mueves. Más bajo de noche, esté donde esté</string>
     <string name="compass_north">N</string>
     <string name="compass_south">S</string>
     <string name="pref_digit_colour_title">Color de los dígitos</string>

@@ -90,7 +90,11 @@ class DigitalBeepTest {
         assertTrue("the beep lasts $seconds s", seconds in 0.09..0.13)
 
         val peak = samples.maxOf { abs(it) }
-        assertTrue("the beep peaks at $peak of full scale", peak in 0.05f..0.10f)
+        // Quiet as it is heard, which is the sample at the level its
+        // slider starts at: the sample itself is louder, so that the
+        // slider has room above — see [Ticker.volume].
+        val heard = peak * Ticker.volume(Ticker.BEEP_DEFAULT, night = false)
+        assertTrue("the beep is heard at $heard of full scale", heard in 0.04f..0.08f)
         assertTrue("it starts at ${samples.first()}", abs(samples.first()) < 0.001f)
         assertTrue("it ends at ${samples.last()}", abs(samples.last()) < 0.001f)
         // No step anywhere: the biggest jump between two samples is what

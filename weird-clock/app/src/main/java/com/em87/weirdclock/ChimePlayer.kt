@@ -45,14 +45,27 @@ class ChimePlayer {
         /** And, at the other end, to die away: three times as long. */
         internal const val BEEP_RELEASE_SECONDS = 0.045
 
-        /** Its height out of one; the tick's is 0.3. */
-        internal const val BEEP_HEIGHT = 0.08
+        /**
+         * Its height out of one. It was 0.08, played at 0.8, and could
+         * not be made louder than that: asked for from a phone, where it
+         * was sometimes too quiet to hear. Now the sample is as loud as
+         * it can be with room to spare, and its slider — see
+         * [Ticker.volume] — starts where it used to sound and goes up
+         * nineteen decibels above it.
+         */
+        internal const val BEEP_HEIGHT = 0.6
+
+        /** And the tick's, for the same reason: it was 0.3. */
+        internal const val TICK_HEIGHT = 0.9
 
         /** Named with a number, so a changed beep is not the old file. */
-        private const val BEEP_FILE = "beep2.wav"
+        private const val BEEP_FILE = "beep3.wav"
 
-        /** The beep before this one, which is no longer wanted on the phone. */
-        private const val BEEP_FILE_BEFORE = "beep1.wav"
+        /** And the tick's. */
+        private const val TICK_FILE = "tick2.wav"
+
+        /** The files before these, which are no longer wanted on the phone. */
+        private val FILES_BEFORE = listOf("beep1.wav", "beep2.wav", "tick.wav")
 
         const val GRANDFATHER_HZ = 392.0
 
@@ -204,24 +217,29 @@ class ChimePlayer {
             }
             soundPool = pool
             thread(name = "tick-synth") {
-                val file = File(context.cacheDir, "tick.wav")
-                if (!file.exists()) {
-                    val duration = 0.03
-                    val samples = FloatArray((duration * SAMPLE_RATE).toInt())
-                    for (n in samples.indices) {
-                        val t = n.toDouble() / SAMPLE_RATE
-                        samples[n] = (exp(-t * 260.0) * sin(2.0 * PI * 2100.0 * t) * 0.3).toFloat()
-                    }
-                    writeWav(file, toPcm(samples))
-                }
+                val file = File(context.cacheDir, TICK_FILE)
+                if (!file.exists()) writeWav(file, toPcm(tickSamples()))
                 synchronized(lock) { tickSoundId = pool.load(file.path, 1) }
                 // The digits' beep, beside it and by the same road.
                 val beep = File(context.cacheDir, BEEP_FILE)
                 if (!beep.exists()) writeWav(beep, toPcm(beepSamples()))
-                File(context.cacheDir, BEEP_FILE_BEFORE).delete()
+                for (old in FILES_BEFORE) File(context.cacheDir, old).delete()
                 synchronized(lock) { beepSoundId = pool.load(beep.path, 1) }
             }
         }
+    }
+
+    /**
+     * The dial's tick: thirty milliseconds of a high note dying as fast
+     * as it can, which is a knock rather than a note.
+     */
+    internal fun tickSamples(): FloatArray {
+        val samples = FloatArray((0.03 * SAMPLE_RATE).toInt())
+        for (n in samples.indices) {
+            val t = n.toDouble() / SAMPLE_RATE
+            samples[n] = (exp(-t * 260.0) * sin(2.0 * PI * 2100.0 * t) * TICK_HEIGHT).toFloat()
+        }
+        return samples
     }
 
     /**
@@ -263,7 +281,7 @@ class ChimePlayer {
      * The digits' beep, played the way the tick is: without the lock, on
      * whatever thread asks.
      */
-    fun playBeep(volume: Float = Ticker.tickVolume(night = false)): Boolean {
+    fun playBeep(volume: Float = Ticker.volume(Ticker.BEEP_DEFAULT, night = false)): Boolean {
         beepsAsked++
         if (hush()) return false
         val pool = soundPool ?: return false

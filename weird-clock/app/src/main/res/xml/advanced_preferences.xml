@@ -66,6 +66,18 @@
             android:summary="@string/pref_digital_beep_summary"
             android:title="@string/pref_digital_beep_title" />
 
+        <!-- How loud it is: its own slider, in decibels, heard as it is
+             moved. Starts where the beep has always sounded. -->
+        <SeekBarPreference
+            android:defaultValue="51"
+            android:key="pref_beep_volume"
+            android:max="100"
+            android:summary="@string/pref_sound_volume_summary"
+            android:title="@string/pref_beep_volume_title"
+            app:min="0"
+            app:seekBarIncrement="1"
+            app:showSeekBarValue="false" />
+
         <!-- The pen the display is stamped with, and whether the bars it
              is not using are drawn. Both are about the instrument rather
              than about the time, which is why they are here and not on the

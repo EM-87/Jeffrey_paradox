@@ -60,6 +60,18 @@
             android:summary="@string/pref_ticking_summary"
             android:title="@string/pref_ticking_title" />
 
+        <!-- How loud the tick is, apart from the digits' beep: its own
+             slider, heard as it is moved. -->
+        <SeekBarPreference
+            android:defaultValue="71"
+            android:key="pref_tick_volume"
+            android:max="100"
+            android:summary="@string/pref_sound_volume_summary"
+            android:title="@string/pref_tick_volume_title"
+            app:min="0"
+            app:seekBarIncrement="1"
+            app:showSeekBarValue="false" />
+
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="pref_touch_hands"
