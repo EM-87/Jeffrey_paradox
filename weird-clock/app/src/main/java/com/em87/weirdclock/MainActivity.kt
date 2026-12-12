@@ -5400,11 +5400,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /**
      * The cloud for a globe showing [atMs]: the hourly frame near that
-     * instant if that kind is chosen and the phone has one, and the
-     * daily photograph's for the day if not.
+     * instant if that kind is chosen and the phone has one, with the
+     * daily photograph's past where the hours' satellites see, and the
+     * daily photograph's for the day if not — see [CloudLayers].
      */
-    private fun cloudsAt(atMs: Long): SatelliteClouds.Field? =
-        LiveCloudStore.cached(this, atMs) ?: CloudStore.cached(this, atMs)
+    private fun cloudsAt(atMs: Long): SatelliteClouds.Field? = CloudLayers.at(this, atMs)
 
     /**
      * The world, dressed from the same stored answers.
@@ -5451,6 +5451,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         if (CloudStore.wanted(this)) CloudStore.refreshInBackground(this)
         if (LiveCloudStore.wanted(this)) LiveCloudStore.refreshInBackground(this)
         if (PhotoStore.wanted(this)) PhotoStore.refreshInBackground(this)
+        // And everything the phone already has, made ready before a finger
+        // turns the world through it.
+        CloudLayers.preload(this)
         // And last night's lights, the same way: read off the disc here,
         // fetched on threads of their own that touch nothing but files.
         world.lights = NightLightStore.skyFor(this)

@@ -244,30 +244,46 @@ object LiveCloudStore {
      * if it has not — the globe then wears the day's photograph.
      *
      * Made of the hour's two pictures and of where the sun stood at
-     * that hour — see [LiveClouds.field]. One field held, and handed
-     * back for as long as it is the same hour made of the same files
-     * that is asked for: see [CloudStore.cached], which says why.
+     * that hour — see [LiveClouds.field] — with how much of each row is
+     * the satellites' to say, for the day's photograph to fill the rest:
+     * see [SatelliteClouds.over]. Every hour the phone has is kept made,
+     * and the same one handed back for as long as it is made of the same
+     * files: see [Shelf].
      */
-    @Synchronized
     fun cached(context: Context, atMs: Long = TimeKeeper.nowMs()): SatelliteClouds.Field? {
         if (!wanted(context)) return null
         val of = onDisk(context).minByOrNull { Math.abs(it - atMs) } ?: return null
         if (Math.abs(of - atMs) > NEAR_MS) return null
+        return made(context, of)
+    }
+
+    // The field of the frame taken at [of], off the shelf or made.
+    private fun made(context: Context, of: Long): SatelliteClouds.Field? {
         val on = file(context, of)
         val seen = seenFile(context, of)
         val key = "$of@${on.lastModified()}+${seen.lastModified()}"
-        held?.let { if (heldFor == key) return it }
+        shelf[key]?.let { return it }
         val (w, h, infrared) = pixelsOf(on) ?: return null
         val visible = pixelsOf(seen)?.third
         val sun = Hemisphere.subsolar(of)
-        return SatelliteClouds.Field(w, h, LiveClouds.field(infrared, visible, w, h, sun[0], sun[1])).also {
-            held = it
-            heldFor = key
-        }
+        val kept = LiveClouds.rowsKept(LiveClouds.clearSky(infrared, w, h))
+        val field = SatelliteClouds.Field(w, h, LiveClouds.field(infrared, visible, w, h, sun[0], sun[1]), kept)
+        synchronized(this) { built++ }
+        return shelf.keep(key, field)
     }
 
-    private var held: SatelliteClouds.Field? = null
-    private var heldFor: String? = null
+    // Every hour the phone keeps, made: a quarter of a megabyte each and
+    // twelve hours of them, with room to spare.
+    private val shelf = Shelf<SatelliteClouds.Field>(8L shl 20) { it.cover.size + 4L * (it.kept?.size ?: 0) }
+
+    private var built = 0
+
+    /** For the tests: how many hours have been made from their pictures. */
+    @Synchronized
+    internal fun builtForTest(): Int = built
+
+    /** For the tests: how many are kept made. */
+    internal fun shelvedForTest(): Int = shelf.size
 
     /** A picture's size and pixels, or nothing for a file that is not there or is not one. */
     private fun pixelsOf(on: File): Triple<Int, Int, IntArray>? {
@@ -295,7 +311,8 @@ object LiveCloudStore {
     /** Throws the frames away, for another kind of cloud being chosen. */
     @Synchronized
     fun forget(context: Context) {
-        held = null
+        shelf.clear()
+        CloudLayers.forget()
         for ((on, _) in pictures(context)) on.delete()
         PreferenceManager.getDefaultSharedPreferences(context).edit().remove(WHEN_KEY).remove(FLOOR_KEY).apply()
     }

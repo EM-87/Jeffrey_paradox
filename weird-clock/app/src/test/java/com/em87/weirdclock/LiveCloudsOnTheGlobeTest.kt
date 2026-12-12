@@ -116,6 +116,21 @@ class LiveCloudsOnTheGlobeTest {
         return bitmap
     }
 
+    /**
+     * Whether [worn] is the frame of hour [h] wherever its satellites see
+     * all of a row, which is everywhere within sixty degrees of the
+     * equator: past that it is handed over to the day's photograph.
+     */
+    private fun theHours(worn: SatelliteClouds.Field, h: Int): Boolean {
+        val own = liveField(h)
+        for (y in 0 until own.height) {
+            val lat = 90.0 - (y + 0.5) * 180.0 / own.height
+            if (Math.abs(lat) > 60.0) continue
+            for (x in 0 until own.width) if (own.cover[y * own.width + x] != worn.cover[y * own.width + x]) return false
+        }
+        return true
+    }
+
     /** A second of the phone's own clock, which is how often the globe asks for its cloud. */
     private fun aSecond() = org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(1_100))
 
@@ -129,11 +144,13 @@ class LiveCloudsOnTheGlobeTest {
             val screen = c.get().findViewById<View>(android.R.id.content)
             world.atMs = now
             draw(screen)
-            // Now: five o'clock's frame, the newest there is.
-            val newest = LiveCloudStore.cached(context, now)
+            // Now: five o'clock's frame, the newest there is, with the
+            // day's photograph past where its satellites see — see
+            // [CloudsOverThePolesTest].
+            val newest = CloudLayers.at(context, now)
             assertNotNull(newest)
             assertSame("the globe is not wearing the hourly frame", newest, world.clouds)
-            assertTrue(world.clouds!!.cover.contentEquals(liveField(5).cover))
+            assertTrue(theHours(world.clouds!!, 5))
             assertEquals("a word about the day's clouds over an hourly frame", null, world.legendForTest())
 
             // Turned back three hours: three o'clock's.
@@ -145,7 +162,7 @@ class LiveCloudsOnTheGlobeTest {
             world.handedWhatItAskedFor()
             draw(screen)
             assertNotSame(newest, world.clouds)
-            assertTrue("not the frame of the hour the world was turned to", world.clouds!!.cover.contentEquals(liveField(3).cover))
+            assertTrue("not the frame of the hour the world was turned to", theHours(world.clouds!!, 3))
 
             // Turned back two days, which the hours do not reach: the
             // day's photograph, and a word on the face for which day.
@@ -163,13 +180,73 @@ class LiveCloudsOnTheGlobeTest {
             val wanted = context.getString(R.string.hemisphere_clouds_legend, "22 Nov")
             assertTrue("no word for which day's clouds: $said", said != null && wanted in said)
 
-            // And back to now: five o'clock's again, made again — one
-            // field is held at a time, not every hour's.
+            // And back to now: five o'clock's again, and the very same
+            // field and not one made again — every hour the phone has is
+            // kept made: see [Shelf].
             world.windForTest(0L)
             aSecond()
             draw(screen)
-            assertTrue(world.clouds!!.cover.contentEquals(liveField(5).cover))
+            assertSame("five o'clock's was made again", newest, world.clouds)
             assertEquals(null, world.legendForTest())
+        }
+    }
+
+    /**
+     * Every hour on the phone is made ready when the globe comes up, on a
+     * thread of its own, and kept made, so that a world turned through
+     * them finds each one ready rather than read off the disc and made
+     * while the finger waits: "igual habría que precargar las imágenes en
+     * ram". Turned back and forth through all five, none is made again.
+     */
+    @Test
+    fun `the hours are made ready before the world is turned through them`() {
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            val deadline = System.currentTimeMillis() + 20_000L
+            while (CloudLayers.loadingForTest() && System.currentTimeMillis() < deadline) Thread.sleep(20)
+            assertTrue("still making them ready", !CloudLayers.loadingForTest())
+            assertEquals("not every hour on the phone was made ready", 5, LiveCloudStore.shelvedForTest())
+            val built = LiveCloudStore.builtForTest()
+            val worn = (1..5).map { CloudLayers.at(context, at(it)) }
+            repeat(2) {
+                for (h in 1..5) assertSame("the hour of $h was made again", worn[h - 1], CloudLayers.at(context, at(h)))
+                for (h in 5 downTo 1) assertSame(worn[h - 1], CloudLayers.at(context, at(h)))
+            }
+            assertEquals("an hour was made again from its pictures", built, LiveCloudStore.builtForTest())
+        }
+    }
+
+    /**
+     * And every day the phone has, for a world wound back further than
+     * the hours go: the day's veil, or the day's photograph of the ground.
+     */
+    @Test
+    fun `every day on the phone is made ready, of the veil`() =
+        daysMadeReady(SatelliteClouds.Kind.VEIL) { CloudStore.shelvedForTest() }
+
+    @Test
+    fun `every day on the phone is made ready, of the photograph`() =
+        daysMadeReady(SatelliteClouds.Kind.PHOTO) { PhotoStore.shelvedForTest() }
+
+    private fun daysMadeReady(kind: SatelliteClouds.Kind, shelved: () -> Int) {
+        prefs.edit().putString(Prefs.HEMISPHERE_CLOUDS_KIND, kind.key).commit()
+        PhotoStore.forget(context)
+        for (day in listOf("2026-11-20", "2026-11-21")) {
+            File(context.cacheDir, "clouds-$day.jpg").writeBytes(bytes("gibs-clouds-2026-11-21.jpg"))
+        }
+        for (day in listOf("2026-11-20", "2026-11-21", "2026-11-22")) {
+            File(context.cacheDir, "photo-$day.jpg").writeBytes(bytes("gibs-photo-2026-11-22.jpg"))
+        }
+        try {
+            Robolectric.buildActivity(MainActivity::class.java).use { c ->
+                c.setup()
+                val deadline = System.currentTimeMillis() + 20_000L
+                while (CloudLayers.loadingForTest() && System.currentTimeMillis() < deadline) Thread.sleep(20)
+                assertTrue("still making them ready", !CloudLayers.loadingForTest())
+                assertEquals("not every day of the ${kind.key} was made ready", 3, shelved())
+            }
+        } finally {
+            PhotoStore.forget(context)
         }
     }
 
@@ -314,13 +391,16 @@ class LiveCloudsOnTheGlobeTest {
     }
 
     /**
-     * From over the south pole: cloud up to the end of the mosaic and
-     * none beyond it. That it thins towards the end is the rule's to
-     * show — see [LiveCloudsTest] — and cannot be read off the glass,
-     * where the end lies over the ice and ice is as bright as cloud.
+     * From over the south pole, the hour's frame by itself — which is
+     * what the globe wears when the phone has no day's photograph to go
+     * on from it with, see [CloudsOverThePolesTest] — has cloud up to the
+     * end of the mosaic and none beyond it. That it thins towards the end
+     * is the rule's to show — see [LiveCloudsTest] — and cannot be read
+     * off the glass, where the end lies over the ice and ice is as bright
+     * as cloud.
      */
     @Test
-    fun `there is no cloud on the glass beyond the end of the mosaic`() {
+    fun `the hour's frame by itself has no cloud beyond the end of the mosaic`() {
         val world = globe(at(3), liveField(3), Hemisphere.View.SOUTH)
         val worn = draw(world)
         val bare = draw(globe(at(3), null, Hemisphere.View.SOUTH))

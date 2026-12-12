@@ -122,32 +122,43 @@ object CloudStore {
      * satellite's passes filled from the day before it, when the phone
      * has that day too: see [SatelliteClouds.fill].
      *
-     * One field is held, and handed back for as long as it is asked for
-     * the same day made of the same two files. The globe keeps its
-     * projected disc against the *identity* of what it was projected
-     * from, and a new field for every asking would be a new projection
-     * for every frame.
+     * Every day the phone has is kept made, and the same field handed
+     * back for as long as it is made of the same two files: the globe
+     * keeps its projected disc against the *identity* of what it was
+     * projected from — see [Shelf].
      */
-    @Synchronized
     fun cached(context: Context, atMs: Long = TimeKeeper.nowMs()): SatelliteClouds.Field? {
         if (!wanted(context)) return null
         val day = store.dayCached(context, atMs) ?: return null
+        return made(context, day)
+    }
+
+    /** Makes every day the phone has, nearest to [nowMs] first — see [CloudLayers.preload]. */
+    fun preload(context: Context, nowMs: Long = TimeKeeper.nowMs()) {
+        if (!wanted(context)) return
+        val days = store.onDisk(context)
+            .sortedBy { day -> DailyImageStore.msOf(day)?.let { Math.abs(it - nowMs) } ?: Long.MAX_VALUE }
+        for (day in days) made(context, day)
+    }
+
+    // The field of [day], with the day before's filling its gaps: off the
+    // shelf, or made and put there.
+    private fun made(context: Context, day: String): SatelliteClouds.Field? {
         val before = DailyImageStore.before(day)
         // A file that is not there has no date on it, which is a date
         // like any other: the day it arrives, the key is another key.
         val key = day + "@" + store.stamp(context, day) + "+" + (before?.let { store.stamp(context, it) } ?: 0L)
-        held?.let { if (heldFor == key) return it }
+        shelf[key]?.let { return it }
         val (w, h, pixels) = pixelsOf(store.decode(context, day)) ?: return null
         before?.let { pixelsOf(store.decode(context, it)) }?.let { SatelliteClouds.fill(pixels, it.third) }
-        return SatelliteClouds.Field(w, h, SatelliteClouds.field(pixels, w, h)).also {
-            held = it
-            heldFor = key
-        }
+        return shelf.keep(key, SatelliteClouds.Field(w, h, SatelliteClouds.field(pixels, w, h)))
     }
 
-    /** The field last made, and the day and the files it was made of. */
-    private var held: SatelliteClouds.Field? = null
-    private var heldFor: String? = null
+    // The week the phone keeps, made: a quarter of a megabyte a day.
+    private val shelf = Shelf<SatelliteClouds.Field>(4L shl 20) { it.cover.size.toLong() }
+
+    /** For the tests: how many days are kept made. */
+    internal fun shelvedForTest(): Int = shelf.size
 
     /** A picture's pixels and its size, the picture itself let go of. */
     private fun pixelsOf(picture: Bitmap?): Triple<Int, Int, IntArray>? {
@@ -194,6 +205,7 @@ object CloudStore {
     fun forget(context: Context) {
         File(context.cacheDir, WAS).delete()
         store.forget(context)
-        held = null
+        shelf.clear()
+        CloudLayers.forget()
     }
 }

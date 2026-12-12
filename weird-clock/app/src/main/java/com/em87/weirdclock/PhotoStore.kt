@@ -49,31 +49,42 @@ object PhotoStore {
 
     /**
      * The photograph for a globe showing [atMs]: the nearest day at or
-     * before the one asked for, as the veil's is. One held, and handed
-     * back for as long as it is the same day of the same file — the
-     * globe keeps what it makes of a photograph against which
-     * photograph it was.
+     * before the one asked for, as the veil's is. Every day kept made,
+     * and the same one handed back for as long as it is the same day of
+     * the same file — the globe keeps what it makes of a photograph
+     * against which photograph it was: see [Shelf].
      */
-    @Synchronized
     fun cached(context: Context, atMs: Long = TimeKeeper.nowMs()): SatellitePhoto.Picture? {
         if (!wanted(context)) return null
         val day = store.dayCached(context, atMs) ?: return null
+        return made(context, day)
+    }
+
+    /** Makes every day the phone has, nearest to [nowMs] first — see [CloudLayers.preload]. */
+    fun preload(context: Context, nowMs: Long = TimeKeeper.nowMs()) {
+        if (!wanted(context)) return
+        val days = store.onDisk(context)
+            .sortedBy { day -> DailyImageStore.msOf(day)?.let { Math.abs(it - nowMs) } ?: Long.MAX_VALUE }
+        for (day in days) made(context, day)
+    }
+
+    private fun made(context: Context, day: String): SatellitePhoto.Picture? {
         val key = day + "@" + store.stamp(context, day)
-        held?.let { if (heldFor == key) return it }
+        shelf[key]?.let { return it }
         val sent = store.decode(context, day) ?: return null
         val w = sent.width
         val h = sent.height
         val pixels = IntArray(w * h)
         sent.getPixels(pixels, 0, w, 0, 0, w, h)
         sent.recycle()
-        return SatellitePhoto.picture(pixels, w, h).also {
-            held = it
-            heldFor = key
-        }
+        return shelf.keep(key, SatellitePhoto.picture(pixels, w, h))
     }
 
-    private var held: SatellitePhoto.Picture? = null
-    private var heldFor: String? = null
+    // The week, made: a megabyte a day.
+    private val shelf = Shelf<SatellitePhoto.Picture>(8L shl 20) { 4L * it.pixels.size }
+
+    /** For the tests: how many days are kept made. */
+    internal fun shelvedForTest(): Int = shelf.size
 
     /** Whether what is on disk is old enough to be worth adding to. */
     fun stale(context: Context, nowMs: Long = TimeKeeper.nowMs()): Boolean =
@@ -93,6 +104,6 @@ object PhotoStore {
     @Synchronized
     fun forget(context: Context) {
         store.forget(context)
-        held = null
+        shelf.clear()
     }
 }

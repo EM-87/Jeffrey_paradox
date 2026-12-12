@@ -102,7 +102,8 @@ class HemisphereView @JvmOverloads constructor(
         set(value) {
             if (field === value) return
             field = value
-            discard()
+            // Its own disc is painted again at the next frame and nothing
+            // else is — see [bake].
             invalidate()
         }
 
@@ -117,7 +118,6 @@ class HemisphereView @JvmOverloads constructor(
         set(value) {
             if (field === value) return
             field = value
-            discard()
             invalidate()
         }
 
@@ -125,7 +125,7 @@ class HemisphereView @JvmOverloads constructor(
     var photoOn: ((Long) -> SatellitePhoto.Picture?)? = null
         set(value) {
             field = value
-            cloudsAskedDay = Long.MIN_VALUE
+            cloudsAskedHour = Long.MIN_VALUE
             invalidate()
         }
 
@@ -147,7 +147,7 @@ class HemisphereView @JvmOverloads constructor(
     var cloudsOn: ((Long) -> SatelliteClouds.Field?)? = null
         set(value) {
             field = value
-            cloudsAskedDay = Long.MIN_VALUE
+            cloudsAskedHour = Long.MIN_VALUE
             invalidate()
         }
 
@@ -160,7 +160,7 @@ class HemisphereView @JvmOverloads constructor(
     var cloudsDayOn: ((Long) -> DailyImageStore.Worn?)? = null
         set(value) {
             field = value
-            cloudsAskedDay = Long.MIN_VALUE
+            cloudsAskedHour = Long.MIN_VALUE
             invalidate()
         }
 
@@ -177,8 +177,8 @@ class HemisphereView @JvmOverloads constructor(
     /** For the tests: which day's picture the clouds are, as the store names it. */
     internal fun cloudsWornForTest(): String? = cloudsWorn
 
-    /** When the clouds were last asked for, and for which day. */
-    private var cloudsAskedDay = Long.MIN_VALUE
+    /** When the clouds were last asked for, and for which hour. */
+    private var cloudsAskedHour = Long.MIN_VALUE
     private var cloudsAskedAt = 0L
 
     /**
@@ -194,7 +194,6 @@ class HemisphereView @JvmOverloads constructor(
         set(value) {
             if (sameLights(field, value)) return
             field = value
-            discard()
             invalidate()
         }
 
@@ -223,7 +222,7 @@ class HemisphereView @JvmOverloads constructor(
     var lightsOn: ((Long) -> NightLightStore.Sky?)? = null
         set(value) {
             field = value
-            cloudsAskedDay = Long.MIN_VALUE
+            cloudsAskedHour = Long.MIN_VALUE
             invalidate()
         }
 
@@ -947,53 +946,71 @@ class HemisphereView @JvmOverloads constructor(
         if (!maps()) return
         val size = bakeSize()
         val key = "$view/$size/${if (view == Hemisphere.View.GLOBE) quantise(spinDeg) else 0}"
-        if (key == bakedFor && dayDisc != null) return
         val day = dayMap ?: return
         val night = nightMap ?: return
+        val sky = clouds
+        val lamps = lights
+        val picture = photo
+        // Which discs are due: all four for a world turned or looked at
+        // another way, and otherwise only the ones whose picture is not
+        // the one they were painted from. A new hour's cloud was all four
+        // and the light and the air besides, every hour a turning world
+        // went through — see [clouds].
+        val whole = key != bakedFor || dayDisc == null || nightDisc == null
+        val groundDue = whole || paintedPhoto !== picture
+        val skyDue = whole || paintedSky !== sky
+        val lampsDue = whole || !sameLights(paintedLamps, lamps)
+        if (!groundDue && !skyDue && !lampsDue) return
         val disc = projection(size)
         val count = size * size
-        // The three discs' pixels, written over each bake rather than
+        // The discs' pixels, written over each bake rather than
         // allocated for it: a megabyte each, sixty times a second, was a
         // garbage collection every few frames of spin. Pixels off the
         // world are never written and so stay the nothing they started
         // as.
-        val lit = scratch(0, count)
-        val dark = scratch(1, count)
-        val dayPixels = ground(mapPixels(day, 0), day)
-        val nightPixels = mapPixels(night, 1)
+        val lit = if (groundDue) scratch(0, count) else null
+        val dark = if (whole) scratch(1, count) else null
+        val dayPixels = if (groundDue) ground(mapPixels(day, 0), day) else null
+        val nightPixels = if (whole) mapPixels(night, 1) else null
         // And the satellite's picture, if there is one, through the same
         // inverse projection — a third disc rather than a second pass,
         // because working out which place a point of the disc is takes
-        // longer than reading three maps at it.
-        val sky = clouds
-        val veil = if (sky == null) null else scratch(2, count)
+        // longer than reading three maps at it. Unless it has been painted
+        // already where it was looked up, for this view and this size:
+        // then it is only copied in — see [asking].
+        val handed = handedSky?.takeIf { skyDue && sky != null && it.sky === sky && it.view == view && it.size == size }
+        handedSky = null
+        val veil = if (sky == null || !skyDue || handed != null) null else scratch(2, count)
         // And last night's lights, through the same projection again: a
         // fourth disc, drawn on the dark side only — see [drawWorld].
-        val lamps = lights
-        val glow = if (lamps == null) null else scratch(3, count)
+        val glow = if (lamps == null || !lampsDue) null else scratch(3, count)
         val cleanLights = lamps?.clean
         val rawLights = lamps?.raw
         // On the globe the turn is baked in; on the flat views it is not,
         // and the disc is turned when it is drawn.
         val turn = if (view == Hemisphere.View.GLOBE) quantise(spinDeg) else 0.0
         val smooth = Hemisphere.smoothMaps(view)
-        for (at in 0 until count) {
+        // Nothing to project when the one disc due was handed in painted.
+        val projecting = lit != null || dark != null || veil != null || glow != null
+        for (at in 0 until if (projecting) count else 0) {
             if (!disc.onWorld(at)) continue
             val u = disc.u(at, turn)
             val v = disc.v[at].toDouble()
-            if (smooth) {
-                lit[at] = Hemisphere.between(dayPixels, day.width, day.height, u, v)
-                dark[at] = Hemisphere.between(nightPixels, night.width, night.height, u, v)
-            } else {
-                lit[at] = sample(dayPixels, day.width, day.height, u, v)
-                dark[at] = sample(nightPixels, night.width, night.height, u, v)
+            if (lit != null && dayPixels != null) {
+                lit[at] = if (smooth) {
+                    Hemisphere.between(dayPixels, day.width, day.height, u, v)
+                } else {
+                    sample(dayPixels, day.width, day.height, u, v)
+                }
             }
-            if (veil != null && sky != null) {
-                veil[at] = SatelliteClouds.shade(
-                    SatelliteClouds.cloudAt(sky.cover, sky.width, sky.height, u, v),
-                    disc.rho[at].toDouble()
-                )
+            if (dark != null && nightPixels != null) {
+                dark[at] = if (smooth) {
+                    Hemisphere.between(nightPixels, night.width, night.height, u, v)
+                } else {
+                    sample(nightPixels, night.width, night.height, u, v)
+                }
             }
+            if (veil != null && sky != null) veil[at] = skyPixel(disc, sky, at, u)
             if (glow != null && lamps != null) {
                 glow[at] = NightLights.pixel(
                     lamps.mode,
@@ -1007,23 +1024,75 @@ class HemisphereView @JvmOverloads constructor(
                 )
             }
         }
-        dayDisc = into(dayDisc, lit, size)
-        nightDisc = into(nightDisc, dark, size)
-        cloudDisc = if (veil == null) {
-            cloudDisc?.recycle()
-            null
-        } else {
-            into(cloudDisc, veil, size)
+        if (lit != null) {
+            dayDisc = into(dayDisc, lit, size)
+            painted[0]++
         }
-        lightDisc = if (glow == null) {
-            lightDisc?.recycle()
-            null
-        } else {
-            into(lightDisc, glow, size)
+        if (dark != null) {
+            nightDisc = into(nightDisc, dark, size)
+            painted[1]++
+        }
+        if (skyDue) {
+            cloudDisc = when {
+                handed != null -> {
+                    painted[2]++
+                    into(cloudDisc, handed.pixels, size)
+                }
+                veil != null -> {
+                    painted[2]++
+                    projectedHere++
+                    into(cloudDisc, veil, size)
+                }
+                else -> {
+                    cloudDisc?.recycle()
+                    null
+                }
+            }
+        }
+        if (lampsDue) {
+            lightDisc = if (glow == null) {
+                lightDisc?.recycle()
+                null
+            } else {
+                painted[3]++
+                into(lightDisc, glow, size)
+            }
         }
         bakedFor = key
+        paintedPhoto = picture
+        paintedSky = sky
+        paintedLamps = lamps
         bakes++
     }
+
+    /** What the discs were last painted from, by identity — see [bake]. */
+    private var paintedPhoto: SatellitePhoto.Picture? = null
+    private var paintedSky: SatelliteClouds.Field? = null
+    private var paintedLamps: NightLightStore.Sky? = null
+
+    /**
+     * A cloud's disc painted for a flat view somewhere other than the
+     * thread that draws, and what it was painted from — see [asking].
+     */
+    private class SkyPainted(
+        val sky: SatelliteClouds.Field,
+        val view: Hemisphere.View,
+        val size: Int,
+        val pixels: IntArray
+    )
+
+    /** The one handed in and not yet copied into the disc. */
+    private var handedSky: SkyPainted? = null
+
+    /** For the tests: how many times each disc has been painted — the ground, the night, the cloud and the lights. */
+    private val painted = IntArray(4)
+
+    /** For the tests: how many times a cloud has been projected on the thread that draws. */
+    private var projectedHere = 0
+
+    internal fun projectedHereForTest(): Int = projectedHere
+
+    internal fun paintedForTest(): List<Int> = painted.toList()
 
     /** The lights of last night, projected, for the dark side. */
     private var lightDisc: Bitmap? = null
@@ -1190,11 +1259,15 @@ class HemisphereView @JvmOverloads constructor(
         // The weather of the day the world is wound to, which on a globe
         // standing at now is simply today's. Asked once a second rather
         // than once a frame: the answer is a lookup on disk, and sixty of
-        // those a second on the thread that draws is sixty too many.
+        // those a second on the thread that draws is sixty too many. And
+        // at once for another hour, which is what the hourly clouds come
+        // by: asked only for another day, a world turned through the
+        // hours wore one of them for a second and then jumped to wherever
+        // the finger had got to.
         if (cloudsOn != null || lightsOn != null || photoOn != null) {
-            val day = ms / 86_400_000L
+            val hour = ms / LiveClouds.HOUR_MS
             val at = android.os.SystemClock.uptimeMillis()
-            val another = day != cloudsAskedDay
+            val another = hour != cloudsAskedHour
             // While the moon is carrying the days past — in the hand, or
             // on its way home — another day's weather is not sent for at
             // every one of them: see [CLOUDS_DAY_MS]. A frame is asked
@@ -1206,13 +1279,13 @@ class HemisphereView @JvmOverloads constructor(
                 postInvalidateDelayed(CLOUDS_DAY_MS)
             }
             if ((another && !hurried) || at - cloudsAskedAt >= CLOUDS_ASK_MS) {
-                cloudsAskedDay = day
+                cloudsAskedHour = hour
                 cloudsAskedAt = at
                 // Looked up here, on the thread that draws, for a world
                 // standing at now: once, and then once a second for an
                 // answer that is nearly always the one already held. A
-                // world being turned asks for another day at every
-                // midnight it is carried past — see [wearLater].
+                // world being turned asks again at every hour it is
+                // carried past, somewhere else — see [wearLater].
                 val elsewhere = lookUp
                 if (elsewhere != null && wound != 0L) wearLater(elsewhere, ms) else asking()(ms)()
             }
@@ -1265,13 +1338,24 @@ class HemisphereView @JvmOverloads constructor(
         val ground = photoOn
         val named = cloudsDayOn
         val lamps = lightsOn
+        // A flat world's cloud disc is not painted turned — it is turned
+        // when it is drawn — so a new one can be painted wherever it is
+        // looked up and handed over finished: the thread that draws then
+        // copies it in and does not project it. The ball's is painted at
+        // each step of its turn, with the rest of the world.
+        val flat = disc?.takeIf { view != Hemisphere.View.GLOBE && it.view == view && it.size == bakeSize() }
+        val wearing = clouds
         return { ms ->
             val veil = sky?.invoke(ms)
+            val ready = if (flat != null && veil != null && veil !== wearing) paintSky(flat, veil) else null
             val picture = ground?.invoke(ms)
             val day = named?.invoke(ms)
             val lit = lamps?.invoke(ms)
             val wear: () -> Unit = {
-                if (sky != null) clouds = veil
+                if (sky != null) {
+                    if (ready != null) handedSky = ready
+                    clouds = veil
+                }
                 if (ground != null) photo = picture
                 if (named != null) {
                     cloudsWorn = day?.day
@@ -2192,6 +2276,27 @@ class HemisphereView @JvmOverloads constructor(
 
         /** How often the weather is looked up again while the view is drawn. */
         const val CLOUDS_ASK_MS = 1000L
+
+        /**
+         * A pixel of the cloud's disc: how much cloud the field has at the
+         * place drawn there, as it is drawn that far from the middle — see
+         * [SatelliteClouds.shade]. Touches nothing but what it is handed,
+         * so it can be worked out on any thread.
+         */
+        private fun skyPixel(disc: DiscProjection, sky: SatelliteClouds.Field, at: Int, u: Double): Int =
+            SatelliteClouds.shade(
+                SatelliteClouds.cloudAt(sky.cover, sky.width, sky.height, u, disc.v[at].toDouble()),
+                disc.rho[at].toDouble()
+            )
+
+        /** A flat view's cloud disc, painted unturned — see [asking]. */
+        private fun paintSky(disc: DiscProjection, sky: SatelliteClouds.Field): SkyPainted {
+            val pixels = IntArray(disc.size * disc.size)
+            for (at in pixels.indices) {
+                if (disc.onWorld(at)) pixels[at] = skyPixel(disc, sky, at, disc.u(at, 0.0))
+            }
+            return SkyPainted(sky, disc.view, disc.size, pixels)
+        }
 
         /**
          * A thread for looking things up for a world that is being
