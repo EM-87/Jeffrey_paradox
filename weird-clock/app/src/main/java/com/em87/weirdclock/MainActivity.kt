@@ -1908,6 +1908,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             }
         }
         keepScreenAwake()
+        for (after in WINDOW_SETTLES_AFTER_MS) handler.postDelayed(settleTheWindow, after)
         offerToCallOffTheNag()
         // The store is not ours alone. The assistant adds alarms through
         // ClockIntentActivity, and a one-shot switches itself off from the
@@ -2043,7 +2044,43 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun takesVolumeKeys(): Boolean =
         dialJob == null && current().let { it == Card.STOPWATCH || it == Card.REVERSE }
 
+    /**
+     * The window handed to the system again, unchanged, a moment after the
+     * screen has come back — once the system's own move between screens
+     * should be over.
+     *
+     * "Al entrar en el reloj hemisférico por primera vez, se aclara la
+     * pantalla como con una neblina uniforme… tienes que hacer swap al
+     * calendario y volver para que se quite." A picture of it from the
+     * phone said what it was: every pixel of the globe exactly as it is
+     * drawn, under white at sixteen per cent. The sun's yellow, 255 201
+     * 60, came out 255 210 91, which is that and nothing else, and space
+     * came out 45 47 52 for 5 7 13. Nothing this app draws is white over
+     * the whole glass, and laid out and drawn here every way the face can
+     * be reached it comes out clean. What cleared it on the phone was
+     * turning a card, and the one thing a card turned does to the window
+     * itself is hand it back to the system to be laid out — the screen is
+     * kept awake on the clock and not on the calendar. Touching the globe
+     * draws it again and did not clear it. So the likeliest culprit is a
+     * layer the system's move from the settings left behind, over a
+     * screen built again behind them; and the screen now hands its window
+     * back itself, twice, the second time for a slow phone.
+     */
+    private val settleTheWindow = Runnable { window.attributes = window.attributes }
+
+    /** How many times the window has been handed to the system to be laid out. */
+    private var windowHandedOver = 0
+
+    override fun onWindowAttributesChanged(params: WindowManager.LayoutParams) {
+        super.onWindowAttributesChanged(params)
+        windowHandedOver++
+    }
+
+    /** For the tests: that count. */
+    internal fun windowHandedOverForTest(): Int = windowHandedOver
+
     override fun onPause() {
+        handler.removeCallbacks(settleTheWindow)
         resumed = false
         watchTheSand()
         // The sensors go first, whatever else this pause turns out to be.
@@ -5933,6 +5970,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
          * have redrawn themselves around the answer first.
          */
         internal const val REBUILD_BEHIND_AFTER_MS = 450L
+
+        /**
+         * When the window is handed back after the screen has arrived: past
+         * the system's move between screens, which is about a third of a
+         * second and half a second on the slower phones, and again later.
+         */
+        internal val WINDOW_SETTLES_AFTER_MS = longArrayOf(800L, 2_400L)
 
         /** How long a rebuild that has been asked for is taken to be on its way. */
         private const val REBUILD_GRACE_MS = 2_000L

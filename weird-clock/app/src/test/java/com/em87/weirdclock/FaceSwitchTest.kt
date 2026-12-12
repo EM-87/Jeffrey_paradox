@@ -172,6 +172,43 @@ class FaceSwitchTest {
     }
 
     /**
+     * And once the move back is over, the window is handed to the system
+     * again to be laid out, as turning a card does — which is what cleared
+     * the haze reported over a globe chosen in the settings. Not during
+     * the move, and not for a screen that has been left in the meantime.
+     */
+    @Test
+    fun `back on a face built behind the settings, the window is laid out again once the move is over`() {
+        settled(Face.ANALOG)
+        val main = opened()
+        val settings = intoSettings(main)
+        tap(settings, Face.HEMISPHERE)
+        later(MainActivity.REBUILD_BEHIND_AFTER_MS + 200)
+        val built = main.get()
+        backOutOf(settings, main)
+        val arrived = built.windowHandedOverForTest()
+        later(MainActivity.WINDOW_SETTLES_AFTER_MS[0] - 200)
+        val duringTheMove = built.windowHandedOverForTest()
+        later(400)
+        val afterIt = built.windowHandedOverForTest()
+        later(MainActivity.WINDOW_SETTLES_AFTER_MS[1])
+        val later = built.windowHandedOverForTest()
+        println("MEASURE the window handed over: $arrived on arriving, $duringTheMove during the move, $afterIt after it, $later later")
+        assertEquals("handed over again while the move was still going", arrived, duringTheMove)
+        assertTrue("not handed over again after the move", afterIt > duringTheMove)
+        assertTrue("not handed over a second time, for a slow phone", later > afterIt)
+        // Come back to and left again before the move is over, it does
+        // nothing more.
+        main.pause()
+        main.resume()
+        main.pause()
+        val left = built.windowHandedOverForTest()
+        later(MainActivity.WINDOW_SETTLES_AFTER_MS[1] + 500)
+        assertEquals("a screen that has been left was handed over", left, built.windowHandedOverForTest())
+        main.stop().destroy()
+    }
+
+    /**
      * Somebody faster than the rebuild still gets the face, the way they
      * always did — and without the old one painted first.
      *
