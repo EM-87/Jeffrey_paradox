@@ -274,6 +274,31 @@ class TickerTest {
     }
 
     /**
+     * The tick is made like the beep where the beep is never heard to
+     * skip: as long as it, and not starting at its first sample — see
+     * [ChimePlayer.tickSamples]. The knock inside is the knock it was,
+     * sample for sample.
+     */
+    @Test
+    fun `the tick is as long as the beep, and its knock begins after a quiet`() {
+        val player = ChimePlayer()
+        val tick = player.tickSamples()
+        val beep = player.beepSamples()
+        val rate = ChimePlayer.SAMPLE_RATE
+        assertEquals("the tick's length against the beep's", beep.size, tick.size)
+        val lead = (ChimePlayer.TICK_LEAD_SECONDS * rate).toInt()
+        val knock = (ChimePlayer.TICK_KNOCK_SECONDS * rate).toInt()
+        assertTrue("something before the knock", (0 until lead).all { tick[it] == 0f })
+        for (n in 0 until knock) {
+            val t = n.toDouble() / rate
+            val was = (Math.exp(-t * 260.0) * Math.sin(2.0 * Math.PI * 2100.0 * t) * ChimePlayer.TICK_HEIGHT).toFloat()
+            assertEquals("the knock, ${n} samples in", was, tick[lead + n], 1e-6f)
+        }
+        assertTrue("something after the knock", (lead + knock until tick.size).all { tick[it] == 0f })
+        println("MEASURE the tick: %d samples, the knock from %.1f ms to %.1f ms, the beep %d samples".format(tick.size, lead * 1000.0 / rate, (lead + knock) * 1000.0 / rate, beep.size))
+    }
+
+    /**
      * Where the two sliders start is how loud each sound already was: the
      * tick at 0.8 of a sample 0.3 high, the beep at 0.8 of one 0.08 high —
      * on samples that are louder now, so that the sliders have room above.

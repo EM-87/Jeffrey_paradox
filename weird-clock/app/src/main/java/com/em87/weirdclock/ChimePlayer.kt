@@ -62,10 +62,16 @@ class ChimePlayer {
         private const val BEEP_FILE = "beep3.wav"
 
         /** And the tick's. */
-        private const val TICK_FILE = "tick2.wav"
+        private const val TICK_FILE = "tick3.wav"
 
         /** The files before these, which are no longer wanted on the phone. */
-        private val FILES_BEFORE = listOf("beep1.wav", "beep2.wav", "tick.wav")
+        private val FILES_BEFORE = listOf("beep1.wav", "beep2.wav", "tick.wav", "tick2.wav")
+
+        /** The quiet before the tick's knock, in seconds — see [tickSamples]. */
+        internal const val TICK_LEAD_SECONDS = 0.020
+
+        /** The knock itself. */
+        internal const val TICK_KNOCK_SECONDS = 0.030
 
         const val GRANDFATHER_HZ = 392.0
 
@@ -107,7 +113,7 @@ class ChimePlayer {
          */
         const val RING_BELL_HZ = 1174.7
 
-        private const val SAMPLE_RATE = 44100
+        internal const val SAMPLE_RATE = 44100
 
         /**
          * Whichever player has a peal in the air.
@@ -231,13 +237,31 @@ class ChimePlayer {
 
     /**
      * The dial's tick: thirty milliseconds of a high note dying as fast
-     * as it can, which is a knock rather than a note.
+     * as it can, which is a knock rather than a note — with quiet before
+     * it and after it, so that it is as long as the beep.
+     *
+     * Reported from a phone, again: the dial's ticks skipped and the digits'
+     * beeps did not. The two are asked for by the same beat, at the same
+     * instant, of the same pool, at the same priority; what differs is the
+     * sound. The beep is 110 ms long and swells in 14; the tick was 30 ms
+     * long and had nine tenths of its energy in its first four, starting
+     * at its first sample — the two things that a sound pool and the mixer
+     * behind it are known to be careless with: a sound shorter than a
+     * buffer, and the first few milliseconds of every sound, which the
+     * mixer brings up from silence so as not to click. Neither can be
+     * measured off a phone here, so the tick is made like the beep in
+     * both: the knock begins [TICK_LEAD_SECONDS] in, where whatever comes
+     * up from silence has come up, and quiet follows it to the beep's
+     * length. Twenty milliseconds late is less than the frame the hand
+     * steps on takes to reach the glass.
      */
     internal fun tickSamples(): FloatArray {
-        val samples = FloatArray((0.03 * SAMPLE_RATE).toInt())
-        for (n in samples.indices) {
+        val samples = FloatArray((BEEP_SECONDS * SAMPLE_RATE).toInt())
+        val lead = (TICK_LEAD_SECONDS * SAMPLE_RATE).toInt()
+        val knock = (TICK_KNOCK_SECONDS * SAMPLE_RATE).toInt()
+        for (n in 0 until knock) {
             val t = n.toDouble() / SAMPLE_RATE
-            samples[n] = (exp(-t * 260.0) * sin(2.0 * PI * 2100.0 * t) * TICK_HEIGHT).toFloat()
+            samples[lead + n] = (exp(-t * 260.0) * sin(2.0 * PI * 2100.0 * t) * TICK_HEIGHT).toFloat()
         }
         return samples
     }
