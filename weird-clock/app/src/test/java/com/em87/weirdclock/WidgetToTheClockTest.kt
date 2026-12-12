@@ -1,0 +1,193 @@
+package com.em87.weirdclock
+
+import android.content.Intent
+import android.view.View
+import androidx.preference.PreferenceManager
+import androidx.test.core.app.ApplicationProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
+
+/**
+ * A clock on the home screen opens the clock.
+ *
+ * Reported from a phone: the digits' widget opened the app on the digits,
+ * and on their calendar — because that is where the app had been left.
+ * Left on the alarms, any widget opened the alarms. A widget that is a
+ * picture of a clock is a door to the clock, whatever card the app was
+ * last looking at.
+ *
+ * Followed from the press itself: the picture the launcher is handed is
+ * pressed, and what it starts is what the app is given.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class WidgetToTheClockTest {
+
+    private val context: android.content.Context
+        get() = ApplicationProvider.getApplicationContext()
+
+    private val prefs get() = PreferenceManager.getDefaultSharedPreferences(context)
+
+    @Before
+    fun clean() {
+        settled(Face.ANALOG)
+    }
+
+    @After
+    fun cleanAgain() {
+        prefs.edit().clear().commit()
+        AlarmStore.forget()
+    }
+
+    private fun settled(face: Face) {
+        prefs.edit().clear()
+            .putBoolean(Prefs.OVERLAY_ASKED, true)
+            .putBoolean(Prefs.FACE_ASKED, true)
+            .putString(Prefs.FACE, face.key)
+            .commit()
+        AlarmStore.forget()
+    }
+
+    private fun idle() = Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+    /**
+     * What pressing the clock widget of [kind] starts: the picture the
+     * launcher would show, pressed where the clock is.
+     */
+    private fun pressed(kind: WidgetKind): Intent {
+        Shadows.shadowOf(context as android.app.Application).clearNextStartedActivities()
+        val views = ClockWidgetProvider.viewsForTest(context, 7, kind.pinned)
+        val root = views.apply(context, android.widget.FrameLayout(context))
+        // Whichever of the two the face uses is the one that is showing.
+        val clock = listOf(R.id.widget_analog_clock, R.id.widget_digital_clock)
+            .map { root.findViewById<View>(it) }
+            .first { it.visibility == View.VISIBLE }
+        clock.performClick()
+        val started = Shadows.shadowOf(context as android.app.Application).nextStartedActivity
+        assertNotNull("pressing the $kind widget started nothing", started)
+        return started
+    }
+
+    private val clocks = listOf(
+        WidgetKind.FOLLOWING, WidgetKind.DIAL, WidgetKind.DIGITS, WidgetKind.SUNDIAL, WidgetKind.GLOBE
+    )
+
+    /** The face a widget of [kind] shows, on a phone that keeps [stored]. */
+    private fun faceOf(kind: WidgetKind, stored: Face): Face = kind.pinned ?: stored
+
+    @Test
+    fun `a clock widget pressed with the app left on another card opens the clock`() {
+        for (kind in clocks) for (left in listOf(Card.CALENDAR, Card.ALARM, Card.HOURGLASS)) {
+            val stored = faceOf(kind, Face.ANALOG)
+            // Each face's own cards: the sundial has no alarms, and only
+            // the sundial has sand.
+            if (left !in stored.cards) continue
+            settled(stored)
+            Robolectric.buildActivity(MainActivity::class.java).use { c ->
+                c.setup()
+                idle()
+                val app = c.get()
+                app.goToForTest(left)
+                idle()
+                assertEquals("$kind: the app was not on the $left", left, app.showingCardForTest())
+                // Home, and the widget pressed: back in front, and then
+                // the request, between a pause and a resume.
+                c.pause().stop()
+                c.restart().start().resume().pause()
+                c.newIntent(pressed(kind))
+                c.resume()
+                idle()
+                assertEquals("the $kind widget pressed with the app left on the $left", Card.CLOCK, c.get().showingCardForTest())
+            }
+        }
+    }
+
+    /**
+     * A widget that lends its face to a phone that keeps another one is
+     * a screen built again for that face — and what a screen built again
+     * is given back is where its pages were, which was the calendar. The
+     * request is the last one a phone hands the screen it rebuilds, which
+     * is what is done here: the request the screen was opened with is
+     * made into the widget's, and then handed over.
+     */
+    @Test
+    fun `a widget that lends its face opens that face's clock, not the card it was left on`() {
+        for (kind in listOf(WidgetKind.DIGITS, WidgetKind.SUNDIAL, WidgetKind.GLOBE)) {
+            settled(Face.ANALOG)
+            val request = Intent(context, MainActivity::class.java)
+            Robolectric.buildActivity(MainActivity::class.java, request).use { c ->
+                c.setup()
+                idle()
+                c.get().goToForTest(Card.CALENDAR)
+                idle()
+                assertEquals(Card.CALENDAR, c.get().showingCardForTest())
+                c.pause().stop()
+                c.restart().start().resume().pause()
+                request.replaceExtras(pressed(kind))
+                c.newIntent(request)
+                c.resume()
+                idle()
+                val app = c.get()
+                assertEquals("the $kind widget lent no face", kind.pinned, app.faceForTest())
+                assertEquals("the $kind widget pressed with the dial left on its calendar", Card.CLOCK, app.showingCardForTest())
+                // And the request is answered once: built again for any
+                // other reason, the screen stays on the card it is on.
+                app.goToForTest(Card.CALENDAR)
+                idle()
+                c.recreate()
+                idle()
+                assertEquals("built again, the $kind visit went back to the clock", Card.CALENDAR, c.get().showingCardForTest())
+            }
+        }
+    }
+
+    /**
+     * The widgets that ask for a card of their own still have it: the
+     * weather, the countdown, the solar system. Only a picture of a
+     * clock means the clock.
+     */
+    @Test
+    fun `the widgets that ask for a card are not sent to the clock`() {
+        settled(Face.HEMISPHERE)
+        val asks = mapOf(
+            Card.WEATHER to Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_WEATHER, true),
+            Card.CALENDAR to Intent(context, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_OPEN_SKY, true)
+                .putExtra(MainActivity.EXTRA_SHOW_FACE, Face.HEMISPHERE.key)
+        )
+        for ((card, asked) in asks) {
+            Robolectric.buildActivity(MainActivity::class.java).use { c ->
+                c.setup()
+                idle()
+                c.get().goToForTest(Card.ALARM)
+                idle()
+                c.newIntent(asked)
+                idle()
+                if (card in c.get().faceForTest().cards) {
+                    assertEquals("asked for the $card", card, c.get().showingCardForTest())
+                }
+            }
+        }
+        // And none of the clocks' requests asks for anything but the clock.
+        for (kind in clocks) {
+            val asked = pressed(kind)
+            assertTrue("the $kind widget does not ask for the clock", asked.getBooleanExtra(MainActivity.EXTRA_OPEN_CLOCK, false))
+            for (other in listOf(MainActivity.EXTRA_OPEN_ALARMS, MainActivity.EXTRA_OPEN_CALENDAR, MainActivity.EXTRA_OPEN_SKY, MainActivity.EXTRA_OPEN_TIMER, MainActivity.EXTRA_OPEN_WEATHER)) {
+                assertFalse("the $kind widget asks for $other", asked.getBooleanExtra(other, false))
+            }
+        }
+    }
+}

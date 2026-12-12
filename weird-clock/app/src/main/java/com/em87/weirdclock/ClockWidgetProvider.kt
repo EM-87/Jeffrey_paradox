@@ -386,6 +386,9 @@ open class ClockWidgetProvider : AppWidgetProvider() {
                 if (pinned == null) 0 else pinned.ordinal + 1,
                 Intent(context, MainActivity::class.java).apply {
                     pinned?.let { putExtra(MainActivity.EXTRA_SHOW_FACE, it.key) }
+                    // A picture of a clock is a door to the clock, and not
+                    // to whichever card the app was last left on.
+                    putExtra(MainActivity.EXTRA_OPEN_CLOCK, true)
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )

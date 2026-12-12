@@ -1333,6 +1333,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // face that has one; the clock, on a face that has not.
             pager.post { goTo(Card.WEATHER, scroll = false) }
         }
+        // From a picture of a clock: the clock. Posted, as the others
+        // are, because a screen built again is given back where its
+        // pages were after this — and a face lent by a widget is a
+        // screen built again, from wherever the app had been left.
+        if (intent.getBooleanExtra(EXTRA_OPEN_CLOCK, false)) pager.post { openTheClockAsked() }
 
         // Back goes back. It never did: the app has one activity, so the
         // button between the other two fell straight through to the system
@@ -1562,6 +1567,22 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         builder.show()
     }
 
+    /**
+     * Goes to the clock a widget asked for, once.
+     *
+     * Not while this screen is on its way to being built again: the one
+     * built in its place is the one to answer. And the request is
+     * crossed off when it has been answered, so that a screen built
+     * again later — for the night, for the phone's dark mode — stays on
+     * whatever card it has been taken to since.
+     */
+    private fun openTheClockAsked() {
+        if (rebuilding || isFinishing || isDestroyed) return
+        if (intent?.getBooleanExtra(EXTRA_OPEN_CLOCK, false) != true) return
+        intent?.removeExtra(EXTRA_OPEN_CLOCK)
+        goTo(Card.CLOCK, scroll = false)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Kept, because a rebuild reads it again: without this the face a
@@ -1591,6 +1612,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                     goTo(Card.CLOCK)
                 }
             }
+        // And a clock's picture that lends no face — the one that draws
+        // whichever clock the app is set to — is a door to the clock as
+        // much as the others. On a face being built again, the screen
+        // built in this one's place answers it.
+        if (intent.getBooleanExtra(EXTRA_OPEN_CLOCK, false)) openTheClockAsked()
     }
 
     /** The visit a widget asked for is over: the clock is its own again. */
@@ -5521,6 +5547,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
          */
         const val EXTRA_OPEN_SKY = "extra_open_sky"
         const val EXTRA_OPEN_WEATHER = "extra_open_weather"
+
+        /**
+         * From a widget that is a picture of a clock: the clock, whatever
+         * card the app was last left on.
+         */
+        const val EXTRA_OPEN_CLOCK = "extra_open_clock"
 
         /**
          * From a widget pinned to one clock: show me that clock, once.
