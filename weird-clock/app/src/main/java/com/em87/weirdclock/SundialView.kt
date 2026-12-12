@@ -867,62 +867,105 @@ class SundialView @JvmOverloads constructor(
     }
 
     /**
-     * The glass: an arc, five marks, and a needle over them.
+     * The glass: a column of mercury standing in its cistern, and the
+     * plate behind its top.
      *
-     * The five words are what was engraved on English aneroids from about
-     * 1850 and they are a rule of thumb about pressure over the British
-     * Isles — wrong at altitude, wrong in the tropics, half right
-     * anywhere. They are here because they were there. The honest part is
-     * the needle and the number under the pivot.
+     * A needle on an arc was an aneroid, which is two hundred years
+     * younger than the barometer a sundial's garden had: Torricelli's
+     * tube of mercury, standing in a cistern of it, with a plate engraved
+     * in inches behind the top. Its thirty inches are drawn as a plate
+     * over the last three and a break in the glass below it, which is how
+     * a drawing says that a long thing has been shortened to fit.
+     *
+     * Where the top stands is [WeatherGlass.inches]: the pressure, the
+     * temperature on the thermometer beside it, and the gravity where the
+     * dial stands, as a real column would stand. The word above is the
+     * one it stands against, and the number below is the pressure itself.
      */
     private fun drawGlass(
         canvas: Canvas, x: Float, top: Float, bottom: Float, box: Float,
         sky: Weather.Sky, alpha: Int
     ) {
         val hPa = sky.pressureHpa.value ?: return
-        val pivotY = bottom - box * 0.30f
-        val radius = box * 0.40f
+        val celsius = sky.temperatureC.value ?: return
+        val stands = WeatherGlass.inches(hPa, celsius, latitude)
+        val baseY = bottom - box * 0.30f
+        val tubeTop = top + box * 0.14f
+        val wide = box * 0.050f
+        val glass = box * 0.022f
+        // The plate: 31 inches at its head, 28 at its foot.
+        val plateTop = tubeTop + box * 0.03f
+        val plateBottom = tubeTop + box * 0.40f
+        // The cistern, wider than the tube and squarer than a bulb: a
+        // cup the tube stands in, not a reservoir at the end of it.
+        val cupWide = box * 0.125f
+        val cupHigh = box * 0.085f
+        // The break, a slanted band across the glass between the plate
+        // and the cup, where the twenty-seven inches nobody reads are.
+        val breakY = (plateBottom + baseY - cupHigh) / 2f
+        val gap = box * 0.030f
+        val slant = box * 0.045f
+
         ink.typeface = CUT
         ink.textAlign = Paint.Align.CENTER
         ink.color = theme.numeral
-        // The word above the arc, where a maker's name went, and not
-        // inside it: inside is where the needle sweeps, and the first
-        // version put the pressure there and drew both of them through
-        // each other.
+        // The word above the column, where a maker's name went.
         ink.alpha = (alpha * 0.85f).toInt()
         ink.textSize = box * 0.155f
         canvas.drawText(
-            resources.getStringArray(R.array.barometer_legend)[WeatherGlass.legend(hPa)],
-            x, top + box * 0.16f, ink
+            resources.getStringArray(R.array.barometer_legend)[WeatherGlass.legend(stands)],
+            x, top + box * 0.10f, ink
         )
+
+        breakBand.reset()
+        breakBand.moveTo(x - wide * 3f, breakY - gap / 2f + slant)
+        breakBand.lineTo(x + wide * 3f, breakY - gap / 2f - slant)
+        breakBand.lineTo(x + wide * 3f, breakY + gap / 2f - slant)
+        breakBand.lineTo(x - wide * 3f, breakY + gap / 2f + slant)
+        breakBand.close()
+
+        // The glass and the cup as one shape, broken, and stroked once.
         line.color = theme.numeral
         line.alpha = alpha
-        line.strokeWidth = box * 0.026f
-        rim.set(x - radius, pivotY - radius, x + radius, pivotY + radius)
-        canvas.drawArc(rim, 180f, 180f, false, line)
-        // The five marks the words are engraved at, cut through the arc
-        // the way they are on a real face.
-        line.strokeWidth = box * 0.020f
-        for (mark in WeatherGlass.MARKS) {
-            val at = Math.toRadians(180.0 + 180.0 * WeatherGlass.swing(mark))
-            val inner = radius * 0.80f
-            canvas.drawLine(
-                x + (cos(at) * inner).toFloat(), pivotY + (sin(at) * inner).toFloat(),
-                x + (cos(at) * radius).toFloat(), pivotY + (sin(at) * radius).toFloat(),
-                line
-            )
+        line.strokeWidth = glass
+        path.reset()
+        rim.set(x - wide, tubeTop, x + wide, baseY)
+        path.addRoundRect(rim, wide, wide, Path.Direction.CW)
+        glassBulb.reset()
+        rim.set(x - cupWide, baseY - cupHigh, x + cupWide, baseY + cupHigh)
+        glassBulb.addRoundRect(rim, cupHigh * 0.45f, cupHigh * 0.45f, Path.Direction.CW)
+        path.op(glassBulb, Path.Op.UNION)
+        path.op(breakBand, Path.Op.DIFFERENCE)
+        canvas.drawPath(path, line)
+
+        // The plate's marks, at every half inch and longer at the whole.
+        line.strokeWidth = box * 0.015f
+        var mark = WeatherGlass.LOW_INCHES
+        while (mark <= WeatherGlass.HIGH_INCHES + 1e-9) {
+            val y = plateBottom - (plateBottom - plateTop) * WeatherGlass.rise(mark)
+            val whole = abs(mark - Math.round(mark)) < 1e-9
+            canvas.drawLine(x - wide * (if (whole) 2.6f else 1.9f), y, x - wide * 1.25f, y, line)
+            mark += 0.5
         }
-        val at = Math.toRadians(180.0 + 180.0 * WeatherGlass.swing(hPa))
-        line.strokeWidth = box * 0.034f
-        canvas.drawLine(
-            x, pivotY,
-            x + (cos(at) * radius * 0.86f).toFloat(),
-            pivotY + (sin(at) * radius * 0.86f).toFloat(),
-            line
-        )
+
+        // And the mercury: the cup full, the column up to where it
+        // stands, broken where the glass is. Its top is round, because
+        // mercury does not wet glass and stands up in a dome.
         fill.color = theme.numeral
         fill.alpha = alpha
-        canvas.drawCircle(x, pivotY, box * 0.048f, fill)
+        val inset = glass * 0.5f
+        val level = plateBottom - (plateBottom - plateTop) * WeatherGlass.rise(stands)
+        path.reset()
+        rim.set(x - wide * 0.42f, level, x + wide * 0.42f, baseY)
+        path.addRoundRect(rim, wide * 0.42f, wide * 0.42f, Path.Direction.CW)
+        glassBulb.reset()
+        rim.set(x - cupWide + inset, baseY - cupHigh * 0.35f, x + cupWide - inset, baseY + cupHigh - inset)
+        glassBulb.addRoundRect(rim, cupHigh * 0.30f, cupHigh * 0.30f, Path.Direction.CW)
+        path.op(glassBulb, Path.Op.UNION)
+        path.op(breakBand, Path.Op.DIFFERENCE)
+        canvas.drawPath(path, fill)
+        glassForTest = floatArrayOf(x, plateTop, plateBottom, level, wide)
+
         ink.alpha = alpha
         ink.textSize = box * 0.20f
         canvas.drawText(
@@ -932,6 +975,17 @@ class SundialView @JvmOverloads constructor(
         line.alpha = 255
         fill.alpha = 255
     }
+
+    /** The band cut out of the barometer's glass where it is drawn shortened. */
+    private val breakBand = Path()
+
+    /**
+     * For the tests: where the glass was last drawn — its middle, the
+     * plate's head and foot, the top of the mercury and the tube's half
+     * width, in pixels.
+     */
+    internal var glassForTest: FloatArray? = null
+        private set
 
     /**
      * The thermometer: a tube, a bulb, and a column standing in it.

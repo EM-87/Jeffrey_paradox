@@ -221,6 +221,42 @@ class SundialShotTest {
     )
 
     /**
+     * The mercury stands where a real column would, read off the picture.
+     *
+     * The same air, 1013.25 hPa, on three afternoons at the latitude of
+     * Madrid: at 30 °C it stands higher on the plate than at 20 and at
+     * 20 higher than at −10, by as much as the mercury and the brass and
+     * the gravity there say — see [WeatherGlass.inches] — and the top is
+     * where the pixels say it is, between the plate's two end marks.
+     */
+    @Test
+    fun `the mercury stands where a real column would`() {
+        val levels = HashMap<Double, Float>()
+        for (celsius in listOf(30.0, 20.0, -10.0)) {
+            val view = dial(outside = weather(1013.25, celsius), w = 1000, h = 1900)
+            val map = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(map))
+            val glass = view.glassForTest
+            assertTrue("no glass was drawn at $celsius", glass != null)
+            val (x, head, foot, level, wide) = glass!!.toList()
+            fun ink(px: Float, py: Float): Boolean {
+                val p = map.getPixel(px.toInt(), py.toInt())
+                val q = map.getPixel(5, 5)
+                return kotlin.math.abs((p shr 8 and 0xFF) - (q shr 8 and 0xFF)) > 60
+            }
+            assertTrue("no mercury under the top at $celsius", ink(x, level + 3f))
+            assertTrue("mercury above the top at $celsius", !ink(x, level - 5f))
+            assertTrue("no mark at the plate's head", ink(x - wide * 2.2f, head))
+            assertTrue("no mark at the plate's foot", ink(x - wide * 2.2f, foot))
+            val expected = foot - (foot - head) * WeatherGlass.rise(WeatherGlass.inches(1013.25, celsius, 40.4))
+            assertEquals("where the top stands at $celsius °C", expected, level, 0.5f)
+            levels[celsius] = level
+            println("MEASURE 1013.25 hPa at $celsius °C on a plate from ${head.toInt()} to ${foot.toInt()} px: the mercury's top at %.1f px, %.4f inches".format(level, WeatherGlass.inches(1013.25, celsius, 40.4)))
+        }
+        assertTrue("warmer is not higher", levels[30.0]!! < levels[20.0]!! && levels[20.0]!! < levels[-10.0]!!)
+    }
+
+    /**
      * The glass and the thermometer, in the four states worth looking at.
      *
      * A pedestal is not a number: whether these read as two brass

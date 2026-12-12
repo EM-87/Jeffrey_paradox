@@ -194,4 +194,43 @@ class SundialFaceTest {
         }
         assertEquals("the switch for the two instruments starts on", "false", starts)
     }
+
+    /**
+     * Why they were still there on a phone that never asked for them.
+     *
+     * A switch on a settings screen writes down where it starts the first
+     * time the screen is opened, as if it had been answered — so every
+     * phone that opened the second screen while the instruments started
+     * on had them written down as wanted. Measured here: a phone that has
+     * never been asked, the screen opened once, and the switch is in the
+     * phone's settings without anybody having touched it.
+     *
+     * So the answer written down is put back to where the switch starts
+     * now, once, on every phone; and from then on an answer given is kept.
+     */
+    @Test
+    fun `an answer the settings wrote down by themselves is taken back once, and a real one kept`() {
+        settled(Face.SUNDIAL)
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        assertFalse(prefs.contains(Prefs.SUNDIAL_GLASS))
+        Robolectric.buildActivity(SettingsActivity::class.java).use { c ->
+            c.setup()
+            c.get().supportFragmentManager.beginTransaction()
+                .replace(R.id.settings_container, SettingsActivity.AdvancedSettingsFragment()).commitNow()
+        }
+        assertTrue("opening the screen did not write the switch down", prefs.contains(Prefs.SUNDIAL_GLASS))
+        // A phone from before, then: the screen wrote down that they start on.
+        settled(Face.SUNDIAL)
+        prefs.edit().putBoolean(Prefs.SUNDIAL_GLASS, true).commit()
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            assertFalse("the instruments the screen wrote down are still on the pedestal", c.get().sundialForTest()!!.instruments)
+        }
+        // And asked for after that, they stay asked for.
+        prefs.edit().putBoolean(Prefs.SUNDIAL_GLASS, true).commit()
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            assertTrue("asked for again, the instruments were taken away again", c.get().sundialForTest()!!.instruments)
+        }
+    }
 }

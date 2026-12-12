@@ -1,6 +1,7 @@
 package com.em87.weirdclock
 
 import kotlin.math.abs
+import kotlin.math.cos
 
 /**
  * The two instruments that stood beside a sundial, as arithmetic.
@@ -17,70 +18,126 @@ import kotlin.math.abs
  * claim about the weather and can be wrong, and a claim that can be wrong
  * should be measurable without a screen.
  *
- * **The barometer is not a rain forecast** and the legend on its face is
- * not one either. Those five words are what was engraved on English
- * aneroids from about 1850 — they are a rule of thumb about pressure over
- * the British Isles, they are wrong at altitude, wrong in the tropics and
- * only ever half right anywhere. They are on this dial because they were
- * on that dial. What is honest is the needle and the number under it.
+ * **The barometer is not a rain forecast** and the words beside its
+ * column are not one either. They are what was engraved on English
+ * barometers' register plates from about 1700 — a rule of thumb about
+ * pressure over the British Isles, wrong at altitude, wrong in the
+ * tropics and only ever half right anywhere. They are on this one
+ * because they were on that one. What is honest is the column and the
+ * number under it.
  */
 object WeatherGlass {
 
-    // -------------------------------------------------------- the glass
+    // ------------------------------------------------------- the mercury
+
+    // The glass is a column of mercury, as a sundial's would have been.
+    //
+    // It was a needle on an arc: an aneroid, which is a sealed metal
+    // box and dates from 1844. A garden that had a sundial and a weather
+    // glass had Torricelli's, from 1643 — a glass tube standing in a
+    // cistern, with the air holding the mercury up and a plate engraved
+    // in inches behind its top. Asked for from a phone, as the honest
+    // object beside a shadow on a plate.
+    //
+    // And being mercury, it is not only the pressure that decides where
+    // it stands. Warm mercury is lighter, so the air holds up more of
+    // it; warm brass is longer, so the scale behind it reads less; and
+    // where gravity is weaker the same air holds up more of it again. A
+    // real barometer read high on a summer afternoon, and the reason the
+    // good ones had a thermometer fixed beside them was to take that
+    // off. This one has the thermometer beside it, and stands where a
+    // real one would: see [inches].
+
+    /** Hectopascals in an inch of mercury at nought degrees and standard gravity. */
+    const val HPA_PER_INCH = 33.8638866667
+
+    /** Standard gravity, which a barometer's inch is defined at. */
+    const val STANDARD_GRAVITY = 9.80665
+
+    /** How much mercury grows for every degree, as a share of itself (WMO-No. 8). */
+    const val MERCURY_EXPANSION = 1.818e-4
+
+    /** How much a brass scale grows for every degree, as a share of itself (WMO-No. 8). */
+    const val BRASS_EXPANSION = 0.184e-4
+
+    /** The temperature an English inch scale was divided true at: 62 °F. */
+    const val SCALE_TRUE_C = (62.0 - 32.0) * 5.0 / 9.0
 
     /**
-     * The ends of the barometer's arc, in hectopascals.
-     *
-     * A real aneroid is engraved 28 to 31 inches of mercury, which is
-     * 948 to 1050 hPa — near enough the range sea-level pressure has ever
-     * been recorded in outside a hurricane. Rounded to the fifties because
-     * a scale that starts at 948 is a scale that was converted from
-     * something else in front of you.
+     * Gravity at sea level at [latitudeDeg], in metres per second per
+     * second: the formula the WMO gives for correcting a barometer.
+     * 9.7803 on the equator, 9.8322 at a pole.
      */
-    const val LOW_HPA = 950.0
-    const val HIGH_HPA = 1050.0
+    fun gravity(latitudeDeg: Double): Double {
+        val c = cos(2.0 * Math.toRadians(latitudeDeg))
+        return 9.80620 * (1.0 - 0.0026442 * c - 0.0000058 * c * c)
+    }
 
     /**
-     * The five words, each at the pressure it was engraved at.
+     * Where the top of the mercury stands against the plate, in the
+     * plate's inches, for air at [hPa] — at sea level, which is what the
+     * services give and what the plate's words were engraved for — with
+     * the instrument at [celsius] and standing at [latitudeDeg].
      *
-     * Taken off the traditional face, where they sit at the half-inch
-     * marks: STORMY at 28½, RAIN at 29, CHANGE at 29½, FAIR at 30 and
-     * VERY DRY at 30½ inches of mercury. Converted once, here, rather than
-     * being invented as round numbers.
+     * The column the air holds up is [hPa] in standard inches; it is
+     * longer by the ratio of standard gravity to the gravity here, and
+     * longer again by the mercury's own expansion; and the brass it is
+     * read against has grown since 62 °F, so each of its inches is
+     * longer and fewer of them are read. At 1013.25 hPa, 20 °C and the
+     * latitude of Madrid that is 30.04 inches where the pressure alone
+     * says 29.92 — about four hectopascals' worth, which is what a real
+     * one read that afternoon too.
      */
-    val MARKS = listOf(965.0, 982.0, 999.0, 1016.0, 1033.0)
+    fun inches(hPa: Double, celsius: Double, latitudeDeg: Double): Double {
+        val standard = hPa / HPA_PER_INCH
+        val column = standard * (STANDARD_GRAVITY / gravity(latitudeDeg)) * (1.0 + MERCURY_EXPANSION * celsius)
+        return column / (1.0 + BRASS_EXPANSION * (celsius - SCALE_TRUE_C))
+    }
 
     /**
-     * Which of the five a needle at [hPa] is pointing at.
+     * The ends of the plate, in inches: 28 to 31, which is 948 to 1050
+     * hPa — near enough every pressure ever measured at sea level outside
+     * a hurricane, and what the plates were engraved over.
+     */
+    const val LOW_INCHES = 28.0
+    const val HIGH_INCHES = 31.0
+
+    /**
+     * The five words, each at the inch it was engraved at: STORMY at
+     * 28½, RAIN at 29, CHANGE at 29½, FAIR at 30 and VERY DRY at 30½.
+     */
+    val MARKS = listOf(28.5, 29.0, 29.5, 30.0, 30.5)
+
+    /**
+     * Which of the five the top of a column at [inches] stands against.
      *
-     * The nearest mark, which is how anybody reads a needle against words
-     * rather than against numbers — not a band, because bands have edges
-     * and a needle sitting exactly on RAIN would otherwise have to be
-     * ruled into one side of it.
+     * The nearest mark, which is how anybody reads a level against
+     * words rather than against numbers — not a band, because bands have
+     * edges and a column standing exactly at RAIN would otherwise have
+     * to be ruled into one side of it.
      *
      * Returns the index into [MARKS], so the caller can look up whichever
      * of the two languages it is drawing in.
      */
-    fun legend(hPa: Double): Int {
+    fun legend(inches: Double): Int {
         var best = 0
         for (i in MARKS.indices) {
-            if (abs(MARKS[i] - hPa) < abs(MARKS[best] - hPa)) best = i
+            if (abs(MARKS[i] - inches) < abs(MARKS[best] - inches)) best = i
         }
         return best
     }
 
     /**
-     * Where the needle sits on its arc: nought at the left stop, one at
-     * the right.
+     * How far up the plate the top of the mercury is: nought at its
+     * foot, one at its head.
      *
-     * Clamped, and that matters more than it looks. A pressure outside
-     * the scale is not a reading to be thrown away — 940 hPa is a real
-     * thing that happens in a deep Atlantic low, and the honest drawing of
-     * it is a needle hard against the stop, which is what a real aneroid
-     * does too.
+     * Clamped, and that matters more than it looks. A pressure off the
+     * plate is not a reading to be thrown away — 940 hPa is a real thing
+     * in a deep Atlantic low — and the honest drawing of it is a column
+     * below the plate's last mark, which is what a real one shows too.
      */
-    fun swing(hPa: Double): Float =
-        (((hPa - LOW_HPA) / (HIGH_HPA - LOW_HPA)).toFloat()).coerceIn(0f, 1f)
+    fun rise(inches: Double): Float =
+        (((inches - LOW_INCHES) / (HIGH_INCHES - LOW_INCHES)).toFloat()).coerceIn(0f, 1f)
 
     // --------------------------------------------------- the thermometer
 

@@ -1134,6 +1134,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // The month page's numerals were one answer for every face and
         // are one each now: the digits' starts as what the one was.
         Prefs.calendarNumeralsCarriedOver(prefs)
+        // And the pedestal's two instruments, which the settings wrote
+        // down as wanted by themselves while they started on.
+        Prefs.pedestalAskedAgain(prefs)
         // An alarm with no days set now means "once", and retires itself
         // after ringing. Before this it meant "every day" — so any alarm
         // already stored that way is written out explicitly, once, rather

@@ -27,16 +27,16 @@ class WeatherGlassTest {
      * as useful as no barometer.
      */
     @Test
-    fun `the needle finds the word it was engraved under`() {
+    fun `the column finds the word it was engraved beside`() {
         for (i in WeatherGlass.MARKS.indices) {
             assertEquals(
-                "the mark at ${WeatherGlass.MARKS[i]} hPa did not read as its own word",
+                "the mark at ${WeatherGlass.MARKS[i]} inches did not read as its own word",
                 i, WeatherGlass.legend(WeatherGlass.MARKS[i])
             )
         }
         // And a storm reads as one, at either end and past both.
-        assertEquals(0, WeatherGlass.legend(900.0))
-        assertEquals(WeatherGlass.MARKS.size - 1, WeatherGlass.legend(1100.0))
+        assertEquals(0, WeatherGlass.legend(26.0))
+        assertEquals(WeatherGlass.MARKS.size - 1, WeatherGlass.legend(32.0))
     }
 
     /**
@@ -51,23 +51,70 @@ class WeatherGlassTest {
     fun `the halfway point does not wobble`() {
         val between = (WeatherGlass.MARKS[1] + WeatherGlass.MARKS[2]) / 2.0
         assertEquals(1, WeatherGlass.legend(between))
-        assertEquals(2, WeatherGlass.legend(between + 0.5))
+        assertEquals(2, WeatherGlass.legend(between + 0.01))
     }
 
     /**
-     * The arc runs left to right, and a pressure off the end of it puts
-     * the needle against the stop rather than off the dial.
-     *
-     * 940 hPa is a real thing that happens in a deep Atlantic low, and a
-     * needle drawn past the end of its own arc is a picture of nothing.
+     * The plate runs from its foot to its head, and a column off the
+     * plate stands below its last mark or above its first rather than
+     * off the instrument.
      */
     @Test
-    fun `the swing is a fraction of the arc and never leaves it`() {
-        assertEquals(0f, WeatherGlass.swing(WeatherGlass.LOW_HPA), 0.0001f)
-        assertEquals(1f, WeatherGlass.swing(WeatherGlass.HIGH_HPA), 0.0001f)
-        assertEquals(0.5f, WeatherGlass.swing(1000.0), 0.0001f)
-        assertEquals("a deep low ran off the end", 0f, WeatherGlass.swing(910.0), 0.0001f)
-        assertEquals(1f, WeatherGlass.swing(1090.0), 0.0001f)
+    fun `the column stands on the plate and never leaves it`() {
+        assertEquals(0f, WeatherGlass.rise(WeatherGlass.LOW_INCHES), 0.0001f)
+        assertEquals(1f, WeatherGlass.rise(WeatherGlass.HIGH_INCHES), 0.0001f)
+        assertEquals(0.5f, WeatherGlass.rise(29.5), 0.0001f)
+        assertEquals("a deep low ran off the foot", 0f, WeatherGlass.rise(27.2), 0.0001f)
+        assertEquals(1f, WeatherGlass.rise(31.6), 0.0001f)
+    }
+
+    /**
+     * Gravity at sea level by the WMO's formula: 9.7802 on the equator,
+     * 9.8062 half way and 9.8321 at a pole — the figures every table of
+     * it gives — and the same north and south.
+     */
+    @Test
+    fun `gravity is the WMO's, at the equator, half way and at the poles`() {
+        assertEquals(9.7802, WeatherGlass.gravity(0.0), 0.0001)
+        assertEquals(9.8062, WeatherGlass.gravity(45.0), 0.0001)
+        assertEquals(9.8321, WeatherGlass.gravity(90.0), 0.0001)
+        assertEquals(WeatherGlass.gravity(40.4), WeatherGlass.gravity(-40.4), 1e-12)
+    }
+
+    /**
+     * Where gravity is standard and the brass is true, the only thing
+     * left between the pressure and the column is the mercury's own
+     * warmth: 45.497 degrees from the equator, and 62 °F.
+     */
+    @Test
+    fun `where gravity is standard and the brass is true, only the mercury's warmth is left`() {
+        val lat = 45.49721983
+        assertEquals("gravity at $lat", WeatherGlass.STANDARD_GRAVITY, WeatherGlass.gravity(lat), 1e-6)
+        val t = WeatherGlass.SCALE_TRUE_C
+        val expected = 1013.25 / WeatherGlass.HPA_PER_INCH * (1.0 + 1.818e-4 * t)
+        assertEquals(expected, WeatherGlass.inches(1013.25, t, lat), 1e-6)
+        // And 1013.25 hPa is 29.921 standard inches, the figure every
+        // conversion gives.
+        assertEquals(29.9213, 1013.25 / WeatherGlass.HPA_PER_INCH, 0.0001)
+    }
+
+    /**
+     * An afternoon at 20 °C at the latitude of Madrid: 1013.25 hPa,
+     * which is 29.921 inches, stands at 30.042 on the plate — worked out
+     * by hand from the three corrections. Warmer stands higher, colder
+     * lower, and the same air on the equator holds up more mercury than
+     * at a pole.
+     */
+    @Test
+    fun `a warm afternoon reads high, as a real one did`() {
+        assertEquals(30.0423, WeatherGlass.inches(1013.25, 20.0, 40.4), 0.0001)
+        assertTrue(WeatherGlass.inches(1013.25, 30.0, 40.4) > WeatherGlass.inches(1013.25, 20.0, 40.4))
+        assertTrue(WeatherGlass.inches(1013.25, -10.0, 40.4) < WeatherGlass.inches(1013.25, 20.0, 40.4))
+        assertTrue(WeatherGlass.inches(1013.25, 20.0, 0.0) > WeatherGlass.inches(1013.25, 20.0, 90.0))
+        // About half a hundredth of an inch for every degree: the figure
+        // the old correction tables give for a brass-scaled barometer.
+        val perDegree = WeatherGlass.inches(1015.9, 21.0, 45.0) - WeatherGlass.inches(1015.9, 20.0, 45.0)
+        assertEquals(0.0049, perDegree, 0.0001)
     }
 
     /** And the tube, the same way: empty at the bottom mark, full at the top. */

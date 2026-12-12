@@ -565,6 +565,26 @@ object Prefs {
         if (face == Face.SUNDIAL) NUMERALS_ROMAN else NUMERALS_ARABIC
 
     /**
+     * Puts the pedestal's switch back to where it starts, once.
+     *
+     * The two instruments started on, and a switch on a settings screen
+     * writes down where it starts the first time the screen is opened —
+     * so on every phone that had opened the second screen they were
+     * written down as wanted, by nobody. Starting them off changed
+     * nothing on those phones. Whoever really wants them asks once more.
+     */
+    fun pedestalAskedAgain(prefs: android.content.SharedPreferences) {
+        if (prefs.getBoolean(PEDESTAL_ASKED_AGAIN, false)) return
+        prefs.edit().remove(SUNDIAL_GLASS).putBoolean(PEDESTAL_ASKED_AGAIN, true).apply()
+    }
+
+    /**
+     * Whether the pedestal's switch has been put back once — see
+     * [pedestalAskedAgain].
+     */
+    const val PEDESTAL_ASKED_AGAIN = "pref_pedestal_asked_again"
+
+    /**
      * Hands the digits' month page the answer all three used to share,
      * once, on a phone that had given one: somebody who chose Roman days
      * for the page behind the digits still has them. Not the sundial's,
