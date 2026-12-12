@@ -3062,6 +3062,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     /** For the tests: ask to go somewhere, and see whether the app agrees. */
     internal fun goToForTest(card: Card) = goTo(card)
 
+    /** For the tests: the pictures of a card being left, fading over the screen, by name. */
+    internal fun picturesForTest(): List<android.widget.ImageView> = pictures.toList()
+
     /** For the tests: which card the pager and the row between them name. */
     internal fun showingCardForTest(): Card? = showingCard()
 
@@ -4810,13 +4813,20 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         row = card.row
         keepScreenAwake()
         val turning = card.row != wasRow
+        // Between the clock and its two watches, on every face, the card
+        // being left fades as a picture of itself — see [dissolveThrough].
+        // Taken before the pager has had a chance to take its page away.
+        val pictured = turning && leaving in WATCHES && card in WATCHES
+        if (pictured && leaving != null) {
+            dissolveThrough(leaving, handsCarry = dialOf(leaving) != null && dialOf(card) != null)
+        }
         if (Cards.pageAt(pager.currentItem, face) != card.page) {
             pager.setCurrentItem(Cards.positionOf(card.page, face), scroll && !turning)
         }
         // And only the page we stayed on can dissolve anything: on a
         // diagonal the pager takes the old page away in the same frame, so
         // there is nothing left there to fade.
-        applyRow(wasRow, leaving.takeIf { wasPage == card.page }, across = wasPage != card.page)
+        applyRow(wasRow, leaving.takeIf { wasPage == card.page }, across = wasPage != card.page, pictured = pictured)
         // Somebody has come to look at the weather: what is written down
         // is read again, so an hour that has gone since is off the card,
         // and asked about again if it is old.
@@ -4866,6 +4876,104 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     }
 
     private fun goHomeToClock() = goTo(Card.CLOCK)
+
+    /** The pictures of cards being left, while they fade — see [dissolveThrough]. */
+    private val pictures = ArrayList<android.widget.ImageView>()
+
+    /**
+     * Takes the card being left away by fading a picture of it over the move.
+     *
+     * Between the clock and its two watches, on every face. The stopwatch
+     * came in with a fade and the countdown with a jump — on the digits and
+     * the world the stopwatch slid — because the stopwatch shares the
+     * clock's page and the countdown is a diagonal away: the pager takes a
+     * page away in the frame it is asked to, and what is no longer there
+     * cannot be faded. A picture of it can, and the same picture serves the
+     * card that shares the page, so there is one way in and out of both.
+     *
+     * Where the hands go on to the next dial the dial is left out of the
+     * picture: they are seen travelling there on the dial that stays, which
+     * is the story the move tells. On the digits and the world there are no
+     * hands to tell it, and the whole card fades.
+     *
+     * The buttons along the foot are a picture of their own and go in
+     * [FOOT_FADE_MS], so the row leaving and the button arriving where it
+     * stood are not seen through each other for the whole of the fade.
+     */
+    private fun dissolveThrough(leaving: Card, handsCarry: Boolean) {
+        val container = containerOf(leaving) ?: return
+        if (container.visibility != View.VISIBLE || container.width <= 0) return
+        val root = findViewById<ViewGroup>(android.R.id.content)
+        // A picture of an earlier move still fading is of a card long gone.
+        for (old in pictures.toList()) dropPicture(old)
+        val dial = if (handsCarry) dialOf(leaving) else null
+        val foot = footOf(leaving)?.takeIf { it.visibility == View.VISIBLE }
+        val dialWas = dial?.visibility ?: View.VISIBLE
+        dial?.visibility = View.INVISIBLE
+        foot?.visibility = View.INVISIBLE
+        val card = picture(container, root, "card")
+        foot?.visibility = View.VISIBLE
+        dial?.visibility = dialWas
+        val footPicture = foot?.let { picture(it, root, "foot") }
+        card?.let { fadePicture(it, root, CARD_FADE_MS) }
+        footPicture?.let { fadePicture(it, root, FOOT_FADE_MS) }
+    }
+
+    /** The buttons along the foot of a card — see [dissolveThrough]. */
+    private fun footOf(card: Card): View? = when (card) {
+        Card.CLOCK -> homeButtonRow
+        Card.STOPWATCH -> stopwatchContainer?.findViewById(R.id.stopwatch_back_button)
+        Card.REVERSE -> countdownContainer?.findViewById(R.id.countdown_back_button)
+        else -> null
+    }
+
+    /** [view] as it is drawn now, in a picture laid where it is on the screen, as faint as it is. */
+    private fun picture(view: View, root: ViewGroup, name: String): android.widget.ImageView? {
+        if (view.width <= 0 || view.height <= 0) return null
+        val map = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        view.draw(android.graphics.Canvas(map))
+        val at = IntArray(2).also { view.getLocationInWindow(it) }
+        val base = IntArray(2).also { root.getLocationInWindow(it) }
+        return android.widget.ImageView(this).apply {
+            tag = name
+            setImageBitmap(map)
+            layoutParams = android.widget.FrameLayout.LayoutParams(view.width, view.height)
+            translationX = (at[0] - base[0]).toFloat()
+            translationY = (at[1] - base[1]).toFloat()
+            alpha = view.alpha
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+    }
+
+    /** Lays [image] over everything and fades it away in [durationMs], hand-clocked like the cards. */
+    private fun fadePicture(image: android.widget.ImageView, root: ViewGroup, durationMs: Float) {
+        root.addView(image)
+        pictures += image
+        val from = image.alpha
+        val start = SystemClock.uptimeMillis()
+        val ease = android.view.animation.AccelerateDecelerateInterpolator()
+        val choreographer = android.view.Choreographer.getInstance()
+        choreographer.postFrameCallback(object : android.view.Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                if (image !in pictures) return
+                val t = ((SystemClock.uptimeMillis() - start) / durationMs).coerceIn(0f, 1f)
+                image.alpha = from * (1f - ease.getInterpolation(t))
+                if (t < 1f && image.isAttachedToWindow) {
+                    choreographer.postFrameCallback(this)
+                } else {
+                    dropPicture(image)
+                }
+            }
+        })
+    }
+
+    private fun dropPicture(image: android.widget.ImageView) {
+        pictures.remove(image)
+        (image.parent as? ViewGroup)?.removeView(image)
+        val map = (image.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        image.setImageDrawable(null)
+        map?.recycle()
+    }
 
     /** Every dial shares one pinch scale; [source] is the one being pinched. */
     private fun shareDialScale(scale: Float, source: ClockView?) {
@@ -4965,7 +5073,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             countdownClockView?.isDisarranged() == true ||
             worldBubbles.anyMoving()
 
-    private fun applyRow(from: Row = row, leaving: Card? = null, across: Boolean = false) {
+    private fun applyRow(from: Row = row, leaving: Card? = null, across: Boolean = false, pictured: Boolean = false) {
         val setting = dialJob != null
         clockView?.let {
             if (setting) {
@@ -5097,10 +5205,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // was the month page under it. [slideCard] has always said a
         // diagonal gets no movement; only the diagonals between two dials
         // ever got none.
-        val slide = if (handsCarryIt || across) 0f else Cards.slideFrom(from, row).toFloat()
+        // Nor when a picture of the card being left is fading over the
+        // move: the cards underneath change at once — see [dissolveThrough].
+        val slide = if (handsCarryIt || across || pictured) 0f else Cards.slideFrom(from, row).toFloat()
         // The card being left, when the hands are carrying the move and it
-        // is not the pager that takes it away.
-        val dissolving = leaving?.takeIf { handsCarryIt && it.row != row }
+        // is not the pager that takes it away, nor a picture of it.
+        val dissolving = leaving?.takeIf { handsCarryIt && it.row != row && !pictured }
         for (card in face.cards) {
             if (card == dissolving) continue
             // A card that is about to show gets its dial back: the last
@@ -5680,6 +5790,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
          * whole gesture is built around.
          */
         private const val CARD_FADE_MS = 700f
+
+        /** The buttons along a card's foot, going: quicker than the card — see [dissolveThrough]. */
+        private const val FOOT_FADE_MS = 300f
+
+        /** The clock and its two watches, between which the card being left fades. */
+        private val WATCHES = setOf(Card.CLOCK, Card.STOPWATCH, Card.REVERSE)
 
         /**
          * How long a card takes to slide between the two rows. Shorter

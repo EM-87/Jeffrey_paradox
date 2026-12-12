@@ -117,6 +117,12 @@ class SmallSecondsTest {
                 val last = extent(map, row.last + 1 - wide / 12, row.last + 1, least)!!
                 val ratio = (last.last - last.first + 1).toFloat() / (first.last - first.first + 1)
                 println("MEASURE $style, seconds ${if (small) "small" else "whole"}: the hour's first digit ${first.first}..${first.last}, the seconds' last ${last.first}..${last.last}, ${"%.2f".format(ratio)} as tall")
+                // And the row is measured as it is drawn: whole seconds
+                // counted into a row of small ones put it off to one side.
+                val left = row.first
+                val right = w - 1 - row.last
+                println("MEASURE $style, seconds ${if (small) "small" else "whole"}: $left px of margin on the left, $right on the right")
+                assertEquals("$style: the row's margins", left.toFloat(), right.toFloat(), w * 0.02f)
                 if (small) {
                     assertEquals("$style: how tall the seconds stand beside the hours", DigitalClockView.SECONDS_SCALE, ratio, 0.08f)
                     assertEquals("$style: where the seconds stand on", first.last.toFloat(), last.last.toFloat(), (first.last - first.first) * 0.06f)

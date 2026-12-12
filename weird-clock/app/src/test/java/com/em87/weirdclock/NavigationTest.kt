@@ -83,24 +83,24 @@ class NavigationTest {
 
             // The card being left dissolves rather than being cut — it used
             // to go GONE in this same frame, taking the world-clock bubbles
-            // and the row of buttons with it in one blink. Its dial goes at
-            // once even so, because the hands are already telling that half
-            // of the story on the card that replaced it.
-            assertEquals(
-                "the card must still be on screen, fading",
-                View.VISIBLE, app.card(R.id.clock_container).visibility
-            )
+            // and the row of buttons with it in one blink. It goes as a
+            // picture of itself now, fading over the move, the same on the
+            // way to the countdown, which the pager takes away a page at a
+            // time — see [OneWayToTheWatchesTest]. Its dial is not in the
+            // picture, because the hands are already telling that half of
+            // the story on the card that replaced it.
+            val picture = (app as MainActivity).picturesForTest().firstOrNull { it.tag == "card" }
+            assertTrue("the card must still be on screen, fading", picture != null && picture.alpha > 0.9f)
+            val map = (picture!!.drawable as android.graphics.drawable.BitmapDrawable).bitmap
             assertEquals(
                 "but not its dial, or the hands appear twice",
-                View.INVISIBLE, app.clock().visibility
+                0, map.getPixel(map.width / 2, map.height / 2) ushr 24
             )
             org.robolectric.shadows.ShadowLooper.idleMainLooper(
                 2, java.util.concurrent.TimeUnit.SECONDS
             )
-            assertEquals(
-                "and it is gone once the fade is over",
-                View.GONE, app.card(R.id.clock_container).visibility
-            )
+            assertTrue("and it is gone once the fade is over", (app as MainActivity).picturesForTest().isEmpty())
+            assertEquals(View.GONE, app.card(R.id.clock_container).visibility)
         }
     }
 
@@ -141,7 +141,7 @@ class NavigationTest {
     fun `and the clock is whole again when you return to it`() {
         onApp { app ->
             app.press(R.id.to_stopwatch_button)
-            assertEquals(View.INVISIBLE, app.clock().visibility)
+            assertEquals(View.GONE, app.card(R.id.clock_container).visibility)
 
             app.press(R.id.stopwatch_back_button)
 
