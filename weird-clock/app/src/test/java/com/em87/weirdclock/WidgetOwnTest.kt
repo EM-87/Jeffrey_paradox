@@ -65,6 +65,7 @@ class WidgetOwnTest {
     fun cleanAgain() {
         prefs.edit().clear().commit()
         AlarmStore.forget()
+        TimeKeeper.standingAtForTest = null
     }
 
     private fun tell(id: Int, name: String, value: String) {
@@ -210,7 +211,11 @@ class WidgetOwnTest {
         tell(11, WidgetOwn.LOOK, WidgetOwn.LOOK_NIGHT)
         tell(12, WidgetOwn.LOOK, WidgetOwn.LOOK_DAY)
         prefs.edit().putBoolean(Prefs.WEATHER, true).commit()
+        // One instant for every picture: the sundial's shadow is where the
+        // sun is, and two of them drawn a few milliseconds apart were a
+        // few pixels apart on the days the shadow crossed one.
         val at = TimeKeeper.nowMs()
+        TimeKeeper.standingAtForTest = at
         val kinds: List<Pair<String, (Int) -> Bitmap>> = listOf(
             "the digits" to { id -> WidgetRenderer.dress(context, WidgetKind.DIGITS, WidgetRenderer.digitalBitmap(context, 480, 240, id), id) },
             "the dial" to { id -> WidgetRenderer.dress(context, WidgetKind.DIAL, WidgetRenderer.dialBitmap(context, 400, 255, id), id) },
@@ -250,9 +255,15 @@ class WidgetOwnTest {
         tell(11, WidgetOwn.LOOK, WidgetOwn.LOOK_NIGHT)
         tell(12, WidgetOwn.LOOK, WidgetOwn.LOOK_DAY)
         prefs.edit().putBoolean(Prefs.WEATHER, true).commit()
+        // The weather's writing is under its token, which is the sun or
+        // the moon by the hour the test is run at and is drawn partly in
+        // the card's own colour: the writing alone is what is read.
         val inks: List<Pair<String, (Int) -> Bitmap>> = listOf(
             "the digits" to { id -> WidgetRenderer.digitalBitmap(context, 480, 240, id) },
-            "the weather" to { id -> WidgetRenderer.weatherBitmap(context, 300, 300, id) }
+            "the weather" to { id ->
+                val whole = WidgetRenderer.weatherBitmap(context, 300, 300, id)
+                Bitmap.createBitmap(whole, 0, 180, 300, 120)
+            }
         )
         for (phone in listOf("light", "dark")) {
             if (phone == "dark") RuntimeEnvironment.setQualifiers("+night")
