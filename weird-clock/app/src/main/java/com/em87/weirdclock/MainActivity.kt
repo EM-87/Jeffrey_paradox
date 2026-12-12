@@ -945,6 +945,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START
             )
             sky.visibility = View.VISIBLE
+            // Its size is the desk's: it does not come in by itself.
+            world.entersOpened = false
             // And no dial round the world, before its sizes are asked:
             // without the ring it leaves no room round itself.
             world.dialless = true
@@ -966,6 +968,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             )
             sky.visibility = View.GONE
             world.dialless = false
+            world.entersOpened = true
             world.onZoomed = null
             world.onMarginTapped = null
             sky.onPinched = null
@@ -1822,6 +1825,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // Built behind another screen and on its way back to being
         // stopped: nobody is looking — see [behind].
         if (behind) return
+        resumed = true
+        watchTheSand()
         if (rebuilding) {
             // Asked a moment ago and still on its way. This is the tail of
             // the same turn of the lifecycle — a widget's request arrives
@@ -2027,6 +2032,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         dialJob == null && current().let { it == Card.STOPWATCH || it == Card.REVERSE }
 
     override fun onPause() {
+        resumed = false
+        watchTheSand()
         // The sensors go first, whatever else this pause turns out to be.
         // A paused activity is not the one in front, and a stopped one
         // still hears the phone move: on Android 7 and 8 always, and later
@@ -2430,6 +2437,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         digitalView = root.findViewById(R.id.digital_view)
         sundialView = root.findViewById(R.id.sundial_view)
         hemisphereView = root.findViewById(R.id.hemisphere_view)
+        // The world comes in over its dial each time it comes on — see
+        // [HemisphereView.enter] — except on the desk, which says so.
+        hemisphereView?.entersOpened = true
         // Only on the face it stands beside. On the others it is taken
         // out rather than hidden, as the three clocks not in use are: a
         // sky that is not looked at still runs its frames.
@@ -5152,6 +5162,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         lastVisibleDial = now
     }
 
+    /** Whether the app is in front: what the calendar's sky asks before coming in — see [watchTheSand]. */
+    private var resumed = false
+
     /**
      * The sand feels the phone only while it is the card in front.
      *
@@ -5162,6 +5175,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      */
     private fun watchTheSand() {
         s3Sand?.watched = current() == Card.HOURGLASS
+        // And the sky on the calendar's card, which comes in to the year
+        // each time it is arrived at — see [ClockView.calendarWatched].
+        orreryCardView?.calendarWatched = current() == Card.CALENDAR && resumed
     }
 
     /** The toolbox appears with the mess and goes with it. */

@@ -320,6 +320,62 @@ class HemisphereView @JvmOverloads constructor(
     /** Told each time a pinch has opened the world out or closed it, and how far it stands. */
     var onZoomed: ((Float) -> Unit)? = null
 
+    /**
+     * Whether the world comes in over its dial each time it comes on the
+     * screen — see [enter]. The app's own globe does; one on a desk, whose
+     * size is the desk's and the sky's beside it, does not, and being told
+     * so stops one that is on its way.
+     */
+    var entersOpened = false
+        set(value) {
+            field = value
+            if (!value) holdStill()
+        }
+
+    /** The world on its way in, while it is. */
+    private var entrance: android.animation.ValueAnimator? = null
+
+    /**
+     * Shows the dial and the sun for a moment and then opens the world out
+     * over them, to as far as it may go.
+     *
+     * "Aumentando la tierra para ocultar los números del dial y del sol…
+     * que ambos modos quedasen intuidos al usuario pero que principalmente
+     * se mostrase la tierra con zoom para facilitar lectura." The pinch
+     * that does this was there all along and nobody was told: the face
+     * makes it once in front of them, every time it comes on, and the
+     * ring of hours and the sun go the way they go under a pinch — see
+     * [Hemisphere.ringFade]. Held for [ENTRANCE_HOLD_MS] first, or it is
+     * only a world that grows; then over [ENTRANCE_MS], on the curve the
+     * material guidelines call emphasised — away briskly and a long time
+     * arriving, as a camera does that has found what it was looking for.
+     * A finger on the glass stops it where it is: whoever touches it has
+     * taken it over.
+     */
+    fun enter() {
+        holdStill()
+        entrances++
+        zoom = Hemisphere.ZOOM_MIN
+        entrance = android.animation.ValueAnimator.ofFloat(Hemisphere.ZOOM_MIN, zoomMost).apply {
+            startDelay = ENTRANCE_HOLD_MS
+            duration = ENTRANCE_MS
+            interpolator = android.view.animation.PathInterpolator(0.3f, 0f, 0.05f, 1f)
+            addUpdateListener { zoom = it.animatedValue as Float }
+            start()
+        }
+    }
+
+    private var entrances = 0
+
+    /** For the tests: how many times the world has come in. */
+    internal fun entrancesForTest(): Int = entrances
+
+    /** Stops the world coming in, where it has got to. */
+    private fun holdStill() {
+        entrance?.cancel()
+        entrance = null
+    }
+
     /** Told of a tap that was on nothing: beside the world, and not on it. */
     var onMarginTapped: (() -> Unit)? = null
 
@@ -527,8 +583,10 @@ class HemisphereView @JvmOverloads constructor(
         super.onWindowVisibilityChanged(visibility)
         if (visibility == VISIBLE) {
             keepPinging()
+            if (entersOpened) enter()
             return
         }
+        holdStill()
         pinging = false
         removeCallbacks(pinger)
         spinning = false
@@ -576,7 +634,10 @@ class HemisphereView @JvmOverloads constructor(
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) oneFinger = true
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            oneFinger = true
+            holdStill()
+        }
         if (event.pointerCount > 1) oneFinger = false
         scaleDetector.onTouchEvent(event)
         if (scaleDetector.isInProgress) {
@@ -2276,6 +2337,12 @@ class HemisphereView @JvmOverloads constructor(
 
         /** How often the weather is looked up again while the view is drawn. */
         const val CLOUDS_ASK_MS = 1000L
+
+        /** How long the dial and the sun are shown before the world comes in over them — see [enter]. */
+        const val ENTRANCE_HOLD_MS = 900L
+
+        /** And how long it takes to come in. */
+        const val ENTRANCE_MS = 1300L
 
         /**
          * A pixel of the cloud's disc: how much cloud the field has at the

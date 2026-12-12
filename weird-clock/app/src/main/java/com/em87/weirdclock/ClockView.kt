@@ -1497,6 +1497,11 @@ class ClockView @JvmOverloads constructor(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // Whoever touches the sky on its way in has taken it over.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            calendarEntrance?.cancel()
+            calendarEntrance = null
+        }
         // A passive dial (e.g. the mini world clock) lets touches through —
         // but never while case pushers are present, they must stay pressable.
         // Through the base class, mind: a passive face may still have been
@@ -5935,6 +5940,45 @@ class ClockView @JvmOverloads constructor(
     private var orreryZoom = 1f
 
     /**
+     * Whether the sky on the calendar's card is being looked at.
+     *
+     * Each time it starts to be, the solar system is shown whole for
+     * [CALENDAR_HOLD_MS] and then pushed out over [CALENDAR_ZOOM_MS] until
+     * the Earth's orbit is on the rim and the dial is the year's calendar —
+     * see [Orrery.MAX_ZOOM]: "al entrar en el calendario automáticamente
+     * hiciera zoom en sistema solar para entrar en modo calendario… para
+     * que el usuario lo descubra". The pinch was always there; nobody was
+     * told. Each time it stops being looked at the sky is put back whole,
+     * so that the next time shows the way in again. A finger on the sky
+     * stops it where it has got to.
+     */
+    var calendarWatched = false
+        set(value) {
+            if (field == value) return
+            field = value
+            calendarEntrance?.cancel()
+            calendarEntrance = null
+            if (value) {
+                calendarEntrance = android.animation.ValueAnimator.ofFloat(1f, Orrery.MAX_ZOOM).apply {
+                    startDelay = CALENDAR_HOLD_MS
+                    duration = CALENDAR_ZOOM_MS
+                    // The globe's entrance's curve — see [HemisphereView.enter].
+                    interpolator = android.view.animation.PathInterpolator(0.3f, 0f, 0.05f, 1f)
+                    addUpdateListener {
+                        orreryZoom = it.animatedValue as Float
+                        invalidate()
+                    }
+                    start()
+                }
+            }
+            orreryZoom = 1f
+            invalidate()
+        }
+
+    /** The sky on its way in to the year, while it is. */
+    private var calendarEntrance: android.animation.ValueAnimator? = null
+
+    /**
      * The planets that have been knocked off their orbits.
      *
      * They fall like the hands do and roll about the case under the same
@@ -7593,6 +7637,12 @@ class ClockView @JvmOverloads constructor(
 
         const val MIN_SCALE = 0.35f
         const val MAX_SCALE = 1f
+
+        /** How long the calendar's sky is shown whole before it comes in to the year — see [calendarWatched]. */
+        const val CALENDAR_HOLD_MS = 700L
+
+        /** And how long it takes to come in. */
+        const val CALENDAR_ZOOM_MS = 1500L
 
         /** How much of half the shorter side a dial at full size takes. */
         const val DIAL_FILL = 0.92f
