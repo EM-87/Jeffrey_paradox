@@ -393,3 +393,151 @@ Lo que queda:
   del cielo aunque su mes ya no los marque.
 - **«sans-serif-black»** es igual que la negrita en la máquina de pruebas;
   en un teléfono puede no serlo.
+
+## Treinta y tantas cosas pedidas desde el teléfono: lo hecho en la 40.22 y lo que queda
+
+La lista del 12 de diciembre, reloj por reloj. Cada cosa es un cambio con
+su prueba escrita antes (fallando) y cada mecanismo nuevo se rompió después
+a propósito, en una copia aparte, para ver si alguna prueba lo notaba.
+
+Widgets y general:
+
+- **Un widget abre siempre el reloj**, aunque la app se dejara en el
+  calendario, las alarmas o la arena (seguido desde la pulsación misma en
+  los cinco widgets de reloj). Los que piden su tarjeta —el tiempo, la
+  cuenta atrás, el sistema solar— siguen yendo a ella.
+- **Los ajustes son los del reloj que está en pantalla**, también el que
+  presta un widget: su fila de esferas, sus filas y sus campanas.
+- **Cada reloj tiene su propia brújula**: medido de cuatro maneras, la del
+  solar no mueve el globo ni al revés.
+- **Durante una llamada no suena nada del reloj** (horas, cuartos, cuerno,
+  tic, bip, cuerda, agujas que caen). Una alarma no es el reloj hablando y
+  suena siempre.
+- **El widget de planetas puede mostrar solo el año**: una fila propia en
+  su panel, «el sistema solar entero» o «solo el año, de cerca» (la órbita
+  de la Tierra en el borde, con meses y días).
+- **Las teclas de volumen se enseñan sin palabras** en los cronógrafos: las
+  tres primeras veces que se llega a uno, un balancín de dos teclas medio
+  fuera del borde derecho (donde está el de casi todos los teléfonos) se
+  pulsa por turnos y al lado de cada tecla aparece su signo (▶❙❙; bandera
+  de vuelta o flecha de puesta a cero). Cuatro segundos; nunca más cuando
+  ya se han usado; no coge toques; en palabras solo para el lector de
+  pantalla.
+- **Los ajustes, reordenados**: la clase de reloj, debajo «Opciones
+  avanzadas», luego las de todos los días y abajo, donde estaba, «Opciones
+  demasiado avanzadas». Y en el globo, «Cómo se ve el mundo» en la primera
+  pantalla, junto a esas dos, a un toque como en el panel del widget.
+- **La tarjeta del tiempo entra animada**: la temperatura y las cuatro
+  lecturas cuentan desde cero (como una aguja lanzada que se frena), las
+  temperaturas del día siguiente suben desde el pie de su fila columna tras
+  columna (1 − e^(−t/τ), τ = 180 ms: rápidas al salir y frenando al
+  llegar; a un tercio del camino van por el 65–87 % de su altura), y la
+  ficha sube sobre su horizonte o, de noche, recorre las fases desde la
+  luna nueva anterior (buscada donde la fase es cero con pasos de Newton
+  sobre la fase verdadera). Todo acaba exactamente en su valor.
+
+El reloj de agujas:
+
+- **La cuña del gimnasio** estaba bien: seguido desde su interruptor, a las
+  nueve de un miércoles está de 17:00 a 18:00; un sábado no (es de lunes a
+  viernes) y a las siete de la tarde ya se ha consumido porque la aguja la
+  ha cruzado. Queda como prueba.
+- **La misión antisueño de primer nivel** es de una cifra (hasta 7 + 2) y el
+  teclado ya no tapa la casilla: se aparta lo que mide el teclado.
+- **Tumbado es un reloj de mesilla**: sin botones ni barras, la esfera del
+  tamaño que tiene de pie (567 px de radio en 1233); un toque donde no
+  significa nada devuelve los botones un momento. Los cronógrafos piden
+  vertical.
+- **El tic que se salta**: no se puede medir aquí. Causa más probable: era
+  un sonido más corto que un búfer del mezclador y empezaba en su primera
+  muestra. Ahora empieza 20 ms dentro y dura lo que el bip, que nunca se
+  ha oído saltar. Es una hipótesis, no una medida.
+- **Entrar y salir de los cronógrafos es siempre un fundido** de 0,7 s, en
+  las cuatro esferas y en los doce movimientos.
+
+El reloj de sol:
+
+- **El barómetro es de mercurio** (Torricelli, 1643), con sus tres
+  correcciones de la guía de la OMM: dilatación del mercurio, de la escala
+  de latón y la gravedad de la latitud. Y viene apagado de verdad: la
+  pantalla de ajustes lo daba por pedido al abrirse.
+- **En la placa solo las horas y el lema**: fuera la fecha y la latitud.
+- **El mes en números romanos está en latín**: AVGVSTVS MMXXVI, días por sus
+  planetas, calendas, nonas e idus.
+- **El reloj de arena está a un deslizamiento a la derecha**, donde las
+  otras esferas tienen las alarmas, y solo escucha al teléfono cuando se
+  le mira.
+- **Fijar la hora de una alarma** en el globo y en el reloj de sol presta
+  una esfera de agujas sin segundero que aparece con un pequeño rebote:
+  07:30 arrastrado un cuarto de vuelta es 07:45 en las dos.
+
+El reloj de dígitos:
+
+- **Volumen propio del bip y del tic**, con deslizadores en decibelios: el
+  bip podía no sonar más alto porque su muestra era 0,08 de la escala.
+- **Bip cada 1 a 10 segundos y doble bip** de monitor (180 ms entre notas).
+- **Segundos a media altura**, de serie.
+- **Negro puro con el tema de noche** (y con cualquiera oscuro de noche): el
+  96,6 % de la pantalla a cero.
+- **Solo los dos puntos de la hora palpitan**; los de la próxima alarma y
+  los de otras ciudades, quietos y encendidos.
+- **Rome y Comet, saneados**: los arcos dibujados como arcos (tangentes de
+  círculo y asas de Bézier óptimas), separación mínima de 2,4 px entre
+  segmentos a todo tamaño y peso, sin pliegues. Rome normal a 115 px: 6
+  pares fundidos → 0; pesado: 16–18 → 0. Borde del suelo del Comet: 0,121
+  → 0,036; peor faceta 1,322 → 0,037 px. Los dos puntos, de 0,151 a 0,084
+  del dígito. El guion del 4 solo en el 4; para que el 0 no fuera un 8, el 0
+  del Comet es de media altura, como en el Sharp EL-8 de ocho segmentos.
+- **La cuenta atrás por cuentas es un deslizador**: se para en 00:00:00, sin
+  campana ni rebote.
+
+El reloj hemisférico:
+
+- **Modo escritorio**: planetario a la izquierda y tierra a la derecha, sin
+  fecha, sin calendario ni alarmas, y la tierra sin su esfera (518 px de
+  radio donde eran 438).
+- **Nubes**: el mosaico horario acaba a 73° y el globo llevaba un casquete
+  despejado en cada polo; ahora la foto del día sigue donde los satélites
+  horarios dejan de ver, fundida en los mismos 4°. Entre 74 y 80 °S: antes
+  0, ahora 205,8 (lo mismo que la foto). Y los saltos al girar: cada hora y
+  cada día se guardan hechos en memoria (con presupuesto) y se preparan en
+  un hilo propio al abrir el globo; una nube nueva ya no tira el mundo
+  entero (solo se repinta su disco, de ~+40 ms a ~+12 ms en las pruebas) y
+  en las vistas desde los polos se pinta donde se busca y solo se copia;
+  y el globo pregunta por cada hora, no una vez por segundo.
+- **La fecha del cielo desde 2013 va en la tipografía del teléfono**
+  (Roboto en la mayoría de Android), con cifras de ancho fijo y sin ceros
+  delante: 2013 es el año en que los smartphones vendieron más que los
+  demás teléfonos por primera vez (Gartner). De 1970 a 2012, segmentos.
+- **Entrada con zoom**: al encenderse, el globo muestra su anillo y el sol
+  0,9 s y se abre sobre ellos en 1,3 s; el calendario muestra el sistema
+  solar entero 0,7 s y entra hasta el año en 1,5 s. Un dedo lo para.
+- **Una vista desde encima de ti, quieta**: proyección ortográfica centrada
+  en tu posición (ecuaciones de Snyder, ida y vuelta con error 4·10⁻¹²°),
+  el norte arriba; el suelo se pinta una vez y no se mueve, la noche, la
+  luz y el aire giran, y la marca del sol da la vuelta al mundo una vez al
+  día. Sin posición, la vista de siempre, en la app y en los widgets.
+
+Fallos que salieron por el camino, corregidos:
+
+- **Dos pruebas de widgets dependían de la hora real** (fallaban ya en el
+  commit de la 40.21 según la hora a la que se pasaran).
+- **PitchBlackTest** fallaba a veces según el orden de las pruebas.
+
+Lo que queda:
+
+- **No hecho: la esfera Lumitime** (segmentos por barrido y la estrella
+  psicodélica de segundero), **las tarjetas y rodillos «a lo Apple»** y **los
+  cronógrafos de dígitos con forma de pera y botones grandes.** Los tres
+  son trabajo grande de dibujo; el último tiene ya el plan (contorno
+  polar de huevo r(θ) = E(θ)·(1 + k·abajo)/(1 + k), botones en los hombros
+  a ±38°, la pista de cuentas siguiendo el contorno).
+- **La neblina al entrar en el globo** no se ha podido reproducir aquí.
+- **El hielo y el hielo marino son tan blancos como una nube en la foto del
+  día**: más allá del mosaico horario, el casco antártico y el hielo marino
+  entran como un velo suave donde acaban los satélites horarios.
+- **De noche no se dibujan nubes**, tampoco las del infrarrojo horario, que
+  sí las ve.
+- **La pista de las teclas de volumen** está donde están en casi todos los
+  teléfonos; Android no dice dónde están las de cada uno.
+- **Nada de esto se ha visto en un teléfono.**
