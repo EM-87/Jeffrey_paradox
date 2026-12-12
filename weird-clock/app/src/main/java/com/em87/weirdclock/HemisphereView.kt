@@ -231,6 +231,28 @@ class HemisphereView @JvmOverloads constructor(
     var hourRing: Boolean = true
         set(value) { field = value; invalidate() }
 
+    /**
+     * Whether the world is drawn without its dial: no ring of hours, and
+     * neither the sun nor the moon standing on its rim. Whatever the
+     * switches for those say, which are left as they are.
+     *
+     * For the desk — see [Desk] — where the solar system beside it gave
+     * up its date, asked for from a phone as a thing the desk did not
+     * need, and then the world its dial for the same reason: the two are
+     * the earth in its day and in its year, and the terminator says where
+     * the sun is. Without the ring the world needs no room left round it
+     * and starts larger, and the sky beside it with it.
+     */
+    var dialless: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /** Whether the ring of hours is there to be drawn and to leave room for. */
+    private fun ringed(): Boolean = hourRing && !dialless && Hemisphere.hasRimScale(view)
+
     var hourNumbers: Boolean = true
         set(value) { field = value; invalidate() }
 
@@ -319,7 +341,7 @@ class HemisphereView @JvmOverloads constructor(
      * gets there.
      */
     private fun worldShareAt(zoom: Float): Float = Hemisphere.worldRadius(
-        zoom, hourRing && Hemisphere.hasRimScale(view), moonOutside = moonOnRim()
+        zoom, ringed(), moonOutside = moonOnRim()
     )
 
     /**
@@ -440,20 +462,20 @@ class HemisphereView @JvmOverloads constructor(
     /** How far from the middle, as a share of the world's own radius. */
     private fun intoWorld(x: Float, y: Float): Float {
         val r = min(width, height) *
-            Hemisphere.worldRadius(zoom, hourRing && Hemisphere.hasRimScale(view))
+            Hemisphere.worldRadius(zoom, ringed())
         if (r <= 0f) return Float.MAX_VALUE
         return kotlin.math.hypot(x - width / 2f, y - height / 2f) / r
     }
 
     /** Whether the moon's mark is on the rim at all: asked for, and on a view with a rim. */
-    private fun moonOnRim(): Boolean = showMoon && Hemisphere.hasRimScale(view)
+    private fun moonOnRim(): Boolean = showMoon && !dialless && Hemisphere.hasRimScale(view)
 
     /** How far from the middle the sun's mark and the moon's stand, round a world [r] across. */
     private fun marksAt(r: Float): Float {
         val side = min(width, height).toFloat()
         if (side <= 0f) return 0f
         return side * Hemisphere.markRadius(
-            r / side, hourRing && Hemisphere.hasRimScale(view)
+            r / side, ringed()
         )
     }
 
@@ -1155,7 +1177,7 @@ class HemisphereView @JvmOverloads constructor(
         // does not move — a scale that slides about is not a scale — it
         // simply fades, and is gone before the world reaches it.
         val fade = if (rimScale) Hemisphere.ringFade(zoom) else 0f
-        val ring = hourRing && rimScale && fade > 0.01f
+        val ring = ringed() && fade > 0.01f
         val ringR = min(w, h) * Hemisphere.WORLD_RINGED
         val r = min(w, h) * worldShare()
         val cx = w / 2f
@@ -1197,7 +1219,7 @@ class HemisphereView @JvmOverloads constructor(
         }
         bake(-subLon + sunAt)
         drawWorld(canvas, cx, cy, r, subLat, subLon, ms)
-        if (showSun && sunLeft > 0.01f) drawSunMark(canvas, cx, cy, r, marksAt, sunLeft)
+        if (showSun && !dialless && sunLeft > 0.01f) drawSunMark(canvas, cx, cy, r, marksAt, sunLeft)
         if (moonOnRim()) drawMoonMark(canvas, cx, cy, r, marksAt, ms)
         if (ring) drawAlarms(canvas, cx, cy, ringR, fade)
         if (located) drawYou(canvas, cx, cy, r, subLat, subLon, ring)

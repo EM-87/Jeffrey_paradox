@@ -945,6 +945,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START
             )
             sky.visibility = View.VISIBLE
+            // And no dial round the world, before its sizes are asked:
+            // without the ring it leaves no room round itself.
+            world.dialless = true
             world.zoomMost = world.zoomFor(Desk.WORLD_MOST)
             world.onZoomed = { sizeTheDesk(it) }
             // A pinch on the sky is the same pinch: so much larger, of
@@ -962,6 +965,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
             sky.visibility = View.GONE
+            world.dialless = false
             world.onZoomed = null
             world.onMarginTapped = null
             sky.onPinched = null

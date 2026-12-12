@@ -294,10 +294,12 @@ class DeskModeTest {
         val r = worldRadius(world)
         println("MEASURE on a screen ${screen.width}x${screen.height}: the world %.1f px in radius and the solar system %.1f, each in a half ${world.width} wide".format(r, sky.dialRadiusForTest()))
         assertEquals("the solar system's radius beside a world of $r", r, sky.dialRadiusForTest(), 1f)
-        // As it comes: the world with its ring of hours round it, which
-        // is the least it goes.
+        // As it comes: the least it goes, which with no dial round the
+        // world — asked for from a phone, as the sky's date was — is the
+        // bare world's size and not the size it has inside its ring.
         assertEquals(Hemisphere.ZOOM_MIN, world.zoom, 0f)
-        assertTrue("the world's ring of hours is off the glass", r * Hemisphere.WORLD_RINGED / world.worldShare() <= minOf(world.width, world.height) / 2f)
+        assertTrue("the world beside the sky wears its dial", world.dialless)
+        assertEquals("the world's size as it comes", Hemisphere.WORLD_BARE, world.worldShare(), 1e-4f)
         // Neither runs out of its half, and they do not meet.
         assertTrue("the two meet in the middle", 2f * r < world.width)
         assertTrue(2f * r <= world.height)
@@ -319,6 +321,18 @@ class DeskModeTest {
         // a corner where there is nothing, it is the same black.
         assertEquals("what is behind the sky's half", map.getPixel(map.width / 2 - 20, 12), map.getPixel(map.width / 2 + 20, 12))
         assertEquals(HemisphereView.SPACE, map.getPixel(map.width / 2 + 20, 12))
+        // No dial: round the world, outside its air, nothing is lit — no
+        // hour, no tick, no sun and no moon.
+        val wx = world.left + world.width / 2
+        val wy = world.top + world.height / 2
+        var dial = 0
+        for (y in 0 until map.height step 2) for (x in world.left until world.right step 2) {
+            if (Math.hypot((x - wx).toDouble(), (y - wy).toDouble()) < r * 1.12) continue
+            val p = map.getPixel(x, y)
+            if ((p shr 16 and 0xFF) + (p shr 8 and 0xFF) + (p and 0xFF) > 120) dial++
+        }
+        println("MEASURE what is lit round the world beside the sky: $dial pixels")
+        assertEquals("pixels of a dial round the world beside the sky", 0, dial)
         // And no date under the sky: the world beside it says when it is.
         assertEquals("the date under the solar system at its least", 0, sky.sevenBarCharsForTest())
         assertTrue("a date that is not there can be touched", sky.dateRowForTest().isEmpty)
@@ -374,7 +388,11 @@ class DeskModeTest {
         same("at the most")
         assertTrue("the most, $most, runs out of a half ${world.height} tall", 2f * most <= world.height)
         assertTrue("the two meet in the middle at their most", 2f * most < world.width)
-        assertTrue("the most is $most and the least $least", most > least * 1.15f)
+        // With no dial round the world the least is already the bare
+        // world's size, so the pinch opens only the last of the room:
+        // 518 to 567 px on this screen, where it was 438 to 567 round a
+        // ring of hours.
+        assertTrue("the most is $most and the least $least", most > least * 1.05f)
         val large = shoot(app, "desk-at-its-most")
         oneSizeOnTheGlass(large, "at their most")
         // Pinched out to the height of the screen there is no date drawn
@@ -494,18 +512,14 @@ class DeskModeTest {
         assertEquals("a tap on the world", View.GONE, settings.visibility)
         // And beside it, only a tap is a tap. A finger that came down
         // there and went somewhere is the beginning of a swipe to
-        // another card; one that stayed is nothing being asked; one the
-        // touch was taken from did not finish; and one on the moon's
-        // mark, which stands outside the world, has the moon.
+        // another card; one that stayed is nothing being asked; and one
+        // the touch was taken from did not finish.
         touch(world, 60f, world.height - 130f, toX = 360f)
         assertEquals("a swipe from beside the world", View.GONE, settings.visibility)
         touch(world, 90f, 60f, heldMs = 900)
         assertEquals("a finger left beside the world", View.GONE, settings.visibility)
         touch(world, 90f, 60f, taken = true)
         assertEquals("a touch beside the world that was taken away", View.GONE, settings.visibility)
-        val moon = world.moonMarkForTest()
-        touch(world, moon.x, moon.y)
-        assertEquals("a tap on the moon's mark", View.GONE, settings.visibility)
         // Nor are two fingers, however still the first is kept and
         // however quick they are: on the world or beside it, that is a
         // pinch.
@@ -547,6 +561,7 @@ class DeskModeTest {
             // The card's own furniture back, which on the same card
             // nothing but the desk going gives it.
             assertEquals("the settings button, stood up", View.VISIBLE, app.findViewById<View>(R.id.settings_button).visibility)
+            assertFalse("stood up, the world is without its dial", world.dialless)
             assertEquals("the row of buttons, stood up", View.VISIBLE, app.findViewById<View>(R.id.home_button_row).visibility)
             assertTrue("the system's bars, stood up", barsShown(app))
             repeat(4) { pinch(world, 300f, 900f) }
