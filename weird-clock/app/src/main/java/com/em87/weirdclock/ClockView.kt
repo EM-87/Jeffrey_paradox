@@ -3974,7 +3974,12 @@ class ClockView @JvmOverloads constructor(
                 max(ringThick(Hand.SECOND) / 2f, beadSize(Hand.SECOND)) + 2f
             box.union(cx - reach, cy - reach, cx + reach, cy + reach)
         }
-        if (beaded()) {
+        if (beaded() && pear()) {
+            // The track is inside the case, all of it: the case's own box.
+            val pad = beadSize(Hand.MINUTE) * 1.7f + 2f
+            val half = (PearCase.BREADTH / 2 * r).toFloat()
+            box.union(cx - half - pad, cy - boundaryRadius(0f) - pad, cx + half + pad, cy + boundaryRadius(180f) + pad)
+        } else if (beaded()) {
             // The track, and a bead's halo standing out from it.
             val reach = beadTrack(Hand.MINUTE) + beadSize(Hand.MINUTE) * 1.7f + 2f
             box.union(cx - reach, cy - reach, cx + reach, cy + reach)
@@ -4127,7 +4132,7 @@ class ClockView @JvmOverloads constructor(
      * (their edges sit at the apothem), so each shape gets a size boost that
      * brings its edges near the screen margins without clipping the corners.
      */
-    private fun shapeBoost(): Float = when (dialShape) {
+    private fun shapeBoost(): Float = if (pear()) PearCase.FIT.toFloat() else when (dialShape) {
         DialShape.TRIANGLE -> 1.25f
         DialShape.SQUARE -> 1.30f
         DialShape.HEXAGON -> 1.12f
@@ -4159,6 +4164,7 @@ class ClockView @JvmOverloads constructor(
      */
     private fun boundaryRadius(angleDeg: Float): Float {
         val r = dialRadius()
+        if (pear()) return (pearCase.edge(angleDeg.toDouble()) * r).toFloat()
         val n = dialShape.sides
         if (n < 3) return r
         val half = 180f / n
@@ -4208,12 +4214,18 @@ class ClockView @JvmOverloads constructor(
     private fun apothemRadius(): Float {
         val n = dialShape.sides
         val r = dialRadius()
-        return if (n < 3) r else r * cos(Math.toRadians(180.0 / n)).toFloat()
+        // A pear is sized as a round case of the same breadth: everything
+        // on it is placed by its own curve, not by a circle inside it.
+        return if (n < 3 || pear()) r else r * cos(Math.toRadians(180.0 / n)).toFloat()
     }
 
     private val facePath = Path()
 
     private fun buildFacePath(cx: Float, cy: Float) {
+        if (pear()) {
+            pearCase.outline(facePath, cx, cy, dialRadius())
+            return
+        }
         val n = dialShape.sides
         val r = dialRadius()
         facePath.reset()
@@ -4337,6 +4349,54 @@ class ClockView @JvmOverloads constructor(
 
     /** Whether this dial is that: a screen for a movement, and asked to be charts. */
     private fun flat(): Boolean = flatChrono && lcdChrono && chronoProvider != null && !skyOnly
+
+    /**
+     * Whether this dial is a stopwatch with a screen in it, in a case of
+     * its own: the pear — see [PearCase].
+     *
+     * Asked for from a phone. A stopwatch with hands is round because it
+     * comes from the watchmaker's bench, and the one with a screen had
+     * been given the same round case, crown and all; the ones people
+     * hold are pear-shaped, broad at the top where the thumb finds
+     * bigger and roomier buttons, and narrow at the bottom where the
+     * fingers close round it. Whatever shape the dial with hands is
+     * given, this is a pear: those shapes are a watch's.
+     */
+    private fun pear(): Boolean = lcdChrono && chronoProvider != null && !skyOnly && !flatChrono
+
+    private val pearCase by lazy { PearCase() }
+
+    /** For the tests: whether this dial is in the pear. */
+    internal fun pearForTest(): Boolean = pear()
+
+    /** For the tests: how far the case's edge is from the middle, in pixels, at [deg] clockwise from twelve. */
+    internal fun caseEdgeForTest(deg: Double): Double = boundaryRadius(deg.toFloat()).toDouble()
+
+    /** For the tests: how thick the line round the case is. */
+    internal fun rimWidthForTest(): Double = dialRadius() * 0.02
+
+    /** For the tests: where a press on button [which] lands — 1 starts, 2 laps or clears, 3 is the crown's. */
+    internal fun pusherForTest(which: Int): PointF {
+        val cx = width / 2f
+        val cy = height / 2f
+        return when (which) {
+            1 -> plainPoint(cx, cy, 45f, boundaryRadius(45f) * 1.03f)
+            2 -> plainPoint(cx, cy, 315f, boundaryRadius(315f) * 1.03f)
+            else -> plainPoint(cx, cy, 0f, boundaryRadius(0f) * 1.04f)
+        }
+    }
+
+    /** For the tests: the box the sign beside button [which] is printed in. */
+    internal fun legendBoxForTest(which: Int): RectF {
+        val at = legendAt(which, width / 2f, height / 2f, dialRadius())
+        val size = dialRadius() * PEAR_SIGN
+        val half = legendSigns(which).size * size * PEAR_SIGN_STEP / 2f + size
+        return RectF(at.x - half, at.y - size * 1.2f, at.x + half, at.y + size * 1.2f)
+    }
+
+    /** For the tests: the beeper's holes, or none on a case that has no beeper. */
+    internal fun grilleForTest(): List<PointF> =
+        if (pear()) grille(width / 2f, height / 2f, dialRadius()) else emptyList()
 
     /**
      * Whether the second control records a lap while this is running,
@@ -4717,8 +4777,20 @@ class ClockView @JvmOverloads constructor(
     }
 
     /** Where [hand]'s bead is. */
-    private fun beadAt(hand: Hand, a: Angles, cx: Float, cy: Float): PointF =
-        pointAt(cx, cy, angleOf(hand, a), beadTrack(hand))
+    private fun beadAt(hand: Hand, a: Angles, cx: Float, cy: Float): PointF {
+        val deg = angleOf(hand, a)
+        return pointAt(cx, cy, deg, beadReach(hand, deg))
+    }
+
+    /**
+     * How far out [hand]'s bead is at the bearing [deg]. On a pear the
+     * track keeps the same distance inside the edge all the way round,
+     * so it is nearer the middle where the pear is narrow; anywhere else
+     * it is a circle.
+     */
+    private fun beadReach(hand: Hand, deg: Float): Float =
+        if (pear()) (pearCase.inner(deg.toDouble(), PEAR_TRACK_INSET) * dialRadius()).toFloat()
+        else beadTrack(hand)
 
     /**
      * The bead under a finger at ([x], [y]), if there is one near enough,
@@ -4758,6 +4830,9 @@ class ClockView @JvmOverloads constructor(
 
     internal fun beadNearForTest(x: Float, y: Float): Hand? = beadNear(x, y)
 
+    /** For the tests: how far out the minutes' bead's track is, in pixels, at [deg] clockwise from twelve. */
+    internal fun beadTrackForTest(deg: Double): Float = beadReach(Hand.MINUTE, deg.toFloat())
+
     /**
      * The track, the lit part of it, and the beads.
      *
@@ -4782,12 +4857,19 @@ class ClockView @JvmOverloads constructor(
             digitalPaint.color = theme.minorTick
             digitalPaint.alpha = 70
             digitalPaint.strokeWidth = thick * 0.45f
-            canvas.drawCircle(cx, cy, track, digitalPaint)
+            if (pear()) {
+                trackPath.reset()
+                pearCase.track(trackPath, cx, cy, r, PEAR_TRACK_INSET, 0.0, 360.0)
+                trackPath.close()
+                canvas.drawPath(trackPath, digitalPaint)
+            } else {
+                canvas.drawCircle(cx, cy, track, digitalPaint)
+            }
             // And the twelve fives of the hour, as a kitchen timer has them.
             digitalPaint.alpha = 150
             digitalPaint.style = Paint.Style.FILL
             for (i in 0 until 12) {
-                val at = pointAt(cx, cy, i * 30f, track)
+                val at = pointAt(cx, cy, i * 30f, beadReach(Hand.MINUTE, i * 30f))
                 canvas.drawCircle(at.x, at.y, thick * (if (i % 3 == 0) 0.55f else 0.36f), digitalPaint)
             }
             // What is set, or what is left: lit from the top round to the
@@ -4797,8 +4879,18 @@ class ClockView @JvmOverloads constructor(
             digitalPaint.color = theme.decimal
             digitalPaint.alpha = 235
             digitalPaint.strokeWidth = thick
-            beadOval.set(cx - track, cy - track, cx + track, cy + track)
-            if (minutes > 0.05f) {
+            if (minutes > 0.05f && pear()) {
+                // Along the track, as the hand would go: clockwise from
+                // the top, or the other way on a clock that runs back.
+                trackPath.reset()
+                if (mirrored) {
+                    pearCase.track(trackPath, cx, cy, r, PEAR_TRACK_INSET, 360.0 - minutes, 360.0)
+                } else {
+                    pearCase.track(trackPath, cx, cy, r, PEAR_TRACK_INSET, 0.0, minutes.toDouble())
+                }
+                canvas.drawPath(trackPath, digitalPaint)
+            } else if (minutes > 0.05f) {
+                beadOval.set(cx - track, cy - track, cx + track, cy + track)
                 canvas.drawArc(beadOval, -90f, if (mirrored) -minutes else minutes, false, digitalPaint)
             }
         }
@@ -4832,6 +4924,7 @@ class ClockView @JvmOverloads constructor(
     }
 
     private val beadOval = RectF()
+    private val trackPath = Path()
     private val barRect = RectF()
     private val barPath = Path()
 
@@ -4909,7 +5002,7 @@ class ClockView @JvmOverloads constructor(
         rimPaint.strokeWidth = r * 0.02f
         if (flat) {
             // No face and no rim: see [flatChrono].
-        } else if (dialShape == DialShape.CIRCLE) {
+        } else if (dialShape == DialShape.CIRCLE && !pear()) {
             canvas.drawCircle(cx, cy, r, facePaint)
             darkenToSky(canvas, cx, cy, r)
             canvas.drawCircle(cx, cy, r, rimPaint)
@@ -4919,6 +5012,9 @@ class ClockView @JvmOverloads constructor(
             darkenToSky(canvas, cx, cy, r)
             canvas.drawPath(facePath, rimPaint)
         }
+        // What is printed and pierced on a stopwatch's case: the signs by
+        // its buttons and the holes its beep comes out of.
+        if (pear()) drawPearPrint(canvas, cx, cy, r)
 
         // Everything the clock is made of goes into one layer while the
         // solar system is coming up, and the layer is what fades: ticks,
@@ -5426,6 +5522,11 @@ class ClockView @JvmOverloads constructor(
         val visibility = if (chronoButtons) t else 1f - t
         if (visibility <= 0f) return
         val alpha = (visibility * 255).toInt()
+        if (pear()) {
+            drawPearButtons(canvas, cx, cy, r, alpha)
+            if (t < 1f) invalidate()
+            return
+        }
 
         // Crown at 12: big, knurled, capped and jeweled. On polygonal cases
         // the hardware sits on the actual edge, wherever that is.
@@ -5478,6 +5579,143 @@ class ClockView @JvmOverloads constructor(
 
         if (t < 1f) invalidate()
     }
+
+    /**
+     * The pear's buttons: a big one on each shoulder and a smaller one
+     * between them, where the crown was, which does the crown's work.
+     *
+     * Each stands out of the case along the case's own normal, from a
+     * collar a shade darker and a little wider than it — the gap round a
+     * button that says it can be pushed in — with its end catching the
+     * light. Pressed, it goes in. The roots are drawn before the case
+     * is, and the case covers them.
+     */
+    private fun drawPearButtons(canvas: Canvas, cx: Float, cy: Float, r: Float, alpha: Int) {
+        val keepStyle = pusherPaint.style
+        pusherPaint.style = Paint.Style.FILL
+        for (which in 1..3) {
+            val deg = PEAR_BUTTON_DEG[which]
+            pearCase.normal(deg.toDouble(), pearNormal)
+            val at = plainPoint(cx, cy, deg, boundaryRadius(deg))
+            val big = which != 3
+            val wide = r * if (big) PEAR_BIG_WIDE else PEAR_SMALL_WIDE
+            val reach = r * (if (big) PEAR_BIG_OUT else PEAR_SMALL_OUT) *
+                (if (pressedPusher == which) PEAR_PRESSED else 1f)
+            val root = r * PEAR_ROOT
+            canvas.save()
+            canvas.rotate(
+                Math.toDegrees(atan2(pearNormal[0], -pearNormal[1])).toFloat(), at.x, at.y
+            )
+            // The collar.
+            val cap = if (which == 1 && chronoRunning) theme.secondHand else theme.rim
+            pusherPaint.color = shade(cap, PEAR_COLLAR_SHADE)
+            pusherPaint.alpha = alpha
+            val collar = r * PEAR_COLLAR
+            pearRect.set(at.x - wide / 2f - collar, at.y - reach * 0.45f, at.x + wide / 2f + collar, at.y + root)
+            canvas.drawRoundRect(pearRect, r * 0.03f, r * 0.03f, pusherPaint)
+            // The button.
+            pusherPaint.color = cap
+            pusherPaint.alpha = alpha
+            pearRect.set(at.x - wide / 2f, at.y - reach, at.x + wide / 2f, at.y + root)
+            canvas.drawRoundRect(pearRect, r * 0.045f, r * 0.045f, pusherPaint)
+            // And its end, in the light.
+            pusherPaint.color = shade(cap, PEAR_SHINE)
+            pusherPaint.alpha = alpha * 3 / 4
+            val inset = r * 0.022f
+            pearRect.set(at.x - wide / 2f + inset, at.y - reach + r * 0.012f, at.x + wide / 2f - inset, at.y - reach + r * 0.034f)
+            canvas.drawRoundRect(pearRect, r * 0.011f, r * 0.011f, pusherPaint)
+            canvas.restore()
+        }
+        pusherPaint.style = keepStyle
+    }
+
+    /**
+     * What is printed and pierced on the pear.
+     *
+     * By each button the sign of what it does, as a stopwatch has its
+     * START/STOP and LAP/RESET printed beside them: in the signs the
+     * volume keys are shown with, so the same thing is said the same way
+     * everywhere, and coming and going with the buttons. And under the
+     * screen the holes the beep comes out of.
+     */
+    private fun drawPearPrint(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+        val keepStyle = pusherPaint.style
+        val keepWidth = pusherPaint.strokeWidth
+        pusherPaint.style = Paint.Style.FILL
+        pusherPaint.color = shade(theme.face, PEAR_HOLE_SHADE)
+        pusherPaint.alpha = 255
+        for (hole in grille(cx, cy, r)) canvas.drawCircle(hole.x, hole.y, r * PEAR_HOLE, pusherPaint)
+        val t = transitionInterpolator.getInterpolation(
+            ((SystemClock.uptimeMillis() - buttonsAnimStart) / BUTTONS_MS.toFloat()).coerceIn(0f, 1f)
+        )
+        val visibility = if (chronoButtons) t else 1f - t
+        val size = r * PEAR_SIGN
+        for (which in 1..3) {
+            val at = legendAt(which, cx, cy, r)
+            val signs = legendSigns(which)
+            var x = at.x - size * PEAR_SIGN_STEP * (signs.size - 1) / 2f
+            for (sign in signs) {
+                pusherPaint.color = theme.tick
+                pusherPaint.alpha = (visibility * PEAR_PRINT * 255).toInt()
+                sign.draw(canvas, x, at.y, size, pusherPaint, barPath, barRect)
+                x += size * PEAR_SIGN_STEP
+            }
+        }
+        pusherPaint.style = keepStyle
+        pusherPaint.strokeWidth = keepWidth
+    }
+
+    /** Where the sign for button [which] is printed: in from the edge, along the case's normal under it. */
+    private fun legendAt(which: Int, cx: Float, cy: Float, r: Float): PointF {
+        val deg = PEAR_BUTTON_DEG[which]
+        pearCase.normal(deg.toDouble(), pearNormal)
+        val edge = plainPoint(cx, cy, deg, boundaryRadius(deg))
+        return PointF(
+            edge.x - (pearNormal[0] * r * PEAR_SIGN_IN).toFloat(),
+            edge.y - (pearNormal[1] * r * PEAR_SIGN_IN).toFloat()
+        )
+    }
+
+    /**
+     * What button [which] says: starting and pausing; a lap and a clear
+     * where it laps, only a clear where it does not; and bringing back.
+     */
+    private fun legendSigns(which: Int): List<FlatGlyph> = when (which) {
+        1 -> START_PAUSE
+        2 -> if (chronoLaps) LAP_RESET else RESET_ONLY
+        else -> RESTORE_ONLY
+    }
+
+    /** The beeper's seven holes: one under the screen, and six round it. */
+    private fun grille(cx: Float, cy: Float, r: Float): List<PointF> {
+        val middle = PointF(cx, cy + r * PEAR_GRILLE_DOWN)
+        val holes = ArrayList<PointF>(7)
+        holes.add(middle)
+        for (k in 0 until 6) {
+            val a = Math.toRadians(30.0 + 60.0 * k)
+            holes.add(
+                PointF(
+                    middle.x + (cos(a) * r * PEAR_GRILLE_SPREAD).toFloat(),
+                    middle.y + (sin(a) * r * PEAR_GRILLE_SPREAD).toFloat()
+                )
+            )
+        }
+        return holes
+    }
+
+    /** [colour] taken towards black by [by] when below one, towards white above it. */
+    private fun shade(colour: Int, by: Float): Int {
+        fun channel(c: Int): Int = if (by <= 1f) (c * by).toInt() else (c + (255 - c) * (by - 1f)).toInt()
+        return android.graphics.Color.argb(
+            android.graphics.Color.alpha(colour),
+            channel(android.graphics.Color.red(colour)).coerceIn(0, 255),
+            channel(android.graphics.Color.green(colour)).coerceIn(0, 255),
+            channel(android.graphics.Color.blue(colour)).coerceIn(0, 255)
+        )
+    }
+
+    private val pearNormal = DoubleArray(2)
+    private val pearRect = RectF()
 
     private fun drawCaseStub(
         canvas: Canvas,
@@ -7749,6 +7987,44 @@ class ClockView @JvmOverloads constructor(
          * the dial.
          */
         private const val BEAD_TRACK = 0.875f
+
+        /** How far inside the pear's edge its beads run, in radii: where they run inside a round case. */
+        private const val PEAR_TRACK_INSET = 1.0 - BEAD_TRACK
+
+        /** The bearings of the pear's buttons, by number: 1 starts, 2 laps or clears, 3 is the crown's. */
+        private val PEAR_BUTTON_DEG = floatArrayOf(0f, 43f, 317f, 0f)
+
+        /** How wide the big buttons are, and the small one, in radii — the round case's pushers were 0.12 and 0.08. */
+        private const val PEAR_BIG_WIDE = 0.40f
+        private const val PEAR_SMALL_WIDE = 0.20f
+
+        /** How far each stands out of the case, and how far in it goes pressed. */
+        private const val PEAR_BIG_OUT = 0.13f
+        private const val PEAR_SMALL_OUT = 0.075f
+        private const val PEAR_PRESSED = 0.55f
+
+        /** How deep a button's root goes under the case, and how much wider its collar is each side. */
+        private const val PEAR_ROOT = 0.08f
+        private const val PEAR_COLLAR = 0.025f
+        private const val PEAR_COLLAR_SHADE = 0.62f
+        private const val PEAR_SHINE = 1.28f
+
+        /** The printed signs: how big, how far apart, how far in from the edge, how strongly printed. */
+        private const val PEAR_SIGN = 0.042f
+        private const val PEAR_SIGN_STEP = 2.3f
+        private const val PEAR_SIGN_IN = 0.30f
+        private const val PEAR_PRINT = 0.8f
+
+        /** The beeper's grille: how far under the middle, how far apart its holes, how big, how dark. */
+        private const val PEAR_GRILLE_DOWN = 0.62f
+        private const val PEAR_GRILLE_SPREAD = 0.075f
+        private const val PEAR_HOLE = 0.02f
+        private const val PEAR_HOLE_SHADE = 0.45f
+
+        private val START_PAUSE = listOf(FlatGlyph.START, FlatGlyph.PAUSE)
+        private val LAP_RESET = listOf(FlatGlyph.LAP, FlatGlyph.RESET)
+        private val RESET_ONLY = listOf(FlatGlyph.RESET)
+        private val RESTORE_ONLY = listOf(FlatGlyph.RESTORE)
         private const val BEAD_ARC = 0.030f
         private const val BEAD_MINUTE = 0.052f
         private const val BEAD_SECOND = 0.030f

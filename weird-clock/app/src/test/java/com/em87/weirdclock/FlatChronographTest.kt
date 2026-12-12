@@ -243,11 +243,14 @@ class FlatChronographTest {
         val r = charts.dialRadiusForTest()
         val drawn = shoot(charts, on = 0)
         val drawnWatch = shoot(watch, on = 0)
+        // Where the watch has them, asked of the watch: its case is the
+        // shape of a stopwatch with a screen, not of the circle the
+        // charts are drawn in.
         val places = listOf(
-            "the crown" to round(charts, 0.0, r * 1.06f),
-            "the pusher that started it" to round(charts, 45.0, r * 1.06f),
-            "the pusher that cleared it" to round(charts, 315.0, r * 1.06f),
-            "the rim" to round(charts, 100.0, r),
+            "the crown" to watch.pusherForTest(3),
+            "the pusher that started it" to watch.pusherForTest(1),
+            "the pusher that cleared it" to watch.pusherForTest(2),
+            "the rim" to round(charts, 100.0, watch.caseEdgeForTest(100.0).toFloat()),
             "the face, over the digits" to round(charts, 0.0, r * 0.45f),
             "the face, beside the bar" to round(charts, 200.0, r * 0.62f),
             "the glass under the digits" to PointF(w / 2f, h / 2f + r * 0.13f)
@@ -276,16 +279,23 @@ class FlatChronographTest {
                 if (apart(p, night.decimal) < 100) ink++ else other++
             }
         }
-        // The same count finds them on the drawing of a watch.
+        // And there are unlit bars to find, on the drawing of a watch:
+        // the pixels of its screen that are neither its glass nor the lit
+        // colour. Counted over its own screen, whose case is sized by a
+        // radius of its own. (Counted first as whatever was near the
+        // colour of the minute marks, which on this theme the unlit bars
+        // are not — it was finding the soft edges of the lit ones.)
+        val glass = ScreenFrame.glass(night.face)
         var unlit = 0
-        for (y in (h / 2f - r * 0.12f).toInt()..(h / 2f + r * 0.12f).toInt()) {
-            for (x in (w / 2f - r * 0.66f).toInt()..(w / 2f + r * 0.66f).toInt()) {
-                if (apart(drawnWatch.getPixel(x, y), 0xFF000000.toInt() or (night.minorTick and 0xFFFFFF)) < 200 &&
-                    apart(drawnWatch.getPixel(x, y), night.decimal) >= 100
-                ) unlit++
+        val rw = watch.dialRadiusForTest()
+        for (y in (h / 2f - rw * 0.12f).toInt()..(h / 2f + rw * 0.12f).toInt()) {
+            for (x in (w / 2f - rw * 0.66f).toInt()..(w / 2f + rw * 0.66f).toInt()) {
+                val p = drawnWatch.getPixel(x, y)
+                if (apart(p, glass) > 30 && apart(p, night.decimal) >= 100) unlit++
             }
         }
-        assertTrue("the count would find unlit bars: $unlit on a screen", unlit > 500)
+        println("MEASURE the unlit bars on the screen of a watch: $unlit pixels")
+        assertTrue("the count would find unlit bars: $unlit on a screen", unlit > 5_000)
         println("MEASURE the row of digits on nothing: $ink pixels lit, $other of any other colour")
         assertTrue("the digits are drawn: $ink", ink > 2_000)
         assertEquals("pixels in the row that are not the lit colour", 0, other)

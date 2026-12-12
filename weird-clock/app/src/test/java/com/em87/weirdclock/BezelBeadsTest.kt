@@ -151,8 +151,11 @@ class BezelBeadsTest {
         val dial = countdown()
         val map = shoot(dial, "beads-five-minutes")
         val bead = dial.beadForTest(ClockView.Hand.MINUTE)!!
+        // How far out the track is at each bearing, as a share of the
+        // radius: on a case that is not round it is not one number.
+        fun track(degrees: Double) = dial.beadTrackForTest(degrees) / dial.dialRadiusForTest()
         // Five minutes is a twelfth of the way round: thirty degrees.
-        val expected = at(dial, 30.0, Math.hypot((bead.x - w / 2f).toDouble(), (bead.y - h / 2f).toDouble()).toFloat() / dial.dialRadiusForTest())
+        val expected = at(dial, 30.0, track(30.0))
         assertEquals("the bead's place, across", expected.x, bead.x, 2f)
         assertEquals("the bead's place, down", expected.y, bead.y, 2f)
         val lit = ClockThemes.MIDNIGHT.decimal
@@ -164,12 +167,12 @@ class BezelBeadsTest {
         assertTrue("the bead has no middle", apart(map.getPixel(bead.x.toInt(), bead.y.toInt()), face) < 30)
         // The track is lit from the top round to it…
         for (degrees in listOf(4.0, 12.0, 20.0)) {
-            val p = at(dial, degrees, out)
+            val p = at(dial, degrees, track(degrees))
             assertTrue("the track is dark at $degrees degrees, short of the bead", apart(map.getPixel(p.x.toInt(), p.y.toInt()), lit) < 40)
         }
         // …and not past it.
         for (degrees in listOf(50.0, 100.0, 200.0, 310.0)) {
-            val p = at(dial, degrees + 5.0, out)
+            val p = at(dial, degrees + 5.0, track(degrees + 5.0))
             assertTrue("the track is lit at $degrees degrees, past the bead", apart(map.getPixel(p.x.toInt(), p.y.toInt()), lit) > 150)
         }
         println("MEASURE the minutes' bead: %.3f of the dial's radius out, on a screen that reaches %.2f".format(out, 0.79f))
@@ -330,7 +333,7 @@ class BezelBeadsTest {
             "where the hour hand was" to at(dial, 2.5, 0.35f),
             "the middle of the screen" to at(dial, 90.0, 0.30f),
             "the other side of the dial" to at(dial, 200.0, 0.60f),
-            "the track, a long way from either bead" to at(dial, 200.0, 0.875f)
+            "the track, a long way from either bead" to at(dial, 200.0, dial.beadTrackForTest(200.0) / dial.dialRadiusForTest())
         )) {
             dial.grabHandNear(p.x, p.y)
             assertEquals("what a finger on $what takes hold of", null, dial.grabbedHandForTest())
@@ -381,7 +384,7 @@ class BezelBeadsTest {
         // the digits in the middle are lit too, and say something else.
         fun litDegrees(map: Bitmap): Int =
             (0 until 360).count { degrees ->
-                val p = at(dial, degrees + 0.5, 0.875f)
+                val p = at(dial, degrees + 0.5, dial.beadTrackForTest(degrees + 0.5) / dial.dialRadiusForTest())
                 apart(map.getPixel(p.x.toInt(), p.y.toInt()), lit) < 40
             }
         println("MEASURE degrees of the track lit with 12:20 left: ${litDegrees(twelve)}; with 9:20: ${litDegrees(nine)}")
