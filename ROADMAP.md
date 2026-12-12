@@ -541,3 +541,134 @@ Lo que queda:
 - **La pista de las teclas de volumen** está donde están en casi todos los
   teléfonos; Android no dice dónde están las de cada uno.
 - **Nada de esto se ha visto en un teléfono.**
+
+## Lo que faltaba de la lista: la 40.23
+
+Las tres cosas grandes que la 40.22 dejó sin hacer. Igual que siempre: cada
+una con su prueba escrita antes, y luego rota a propósito, pieza a pieza, en
+una copia aparte; lo que ninguna prueba notaba se probó o se quitó.
+
+Los cronógrafos del reloj de dígitos:
+
+- **Tienen forma de pera**, ancha arriba, donde el pulgar busca los botones,
+  y estrecha abajo, donde se cierra el puño. La curva es el huevo universal
+  de Narushin, Romanov y Griffin (2021) en su forma piriforme, con la punta
+  hacia abajo. Tal cual, la fórmula estrechada hacia la punta sale un 0,44 %
+  más ancha de lo pedido y con lo más ancho más arriba, así que su anchura y
+  su desplazamiento propios se resuelven por Newton en dos incógnitas hasta
+  que lo más ancho de la curva es exactamente lo pedido y donde se pidió. El
+  contorno son cúbicas con las tangentes de la curva (a 0,0003 px de ella a
+  600 px de radio); dónde corta cada rumbo, una tabla y luego Newton (a una
+  milmillonésima del radio). Tan ancha como la caja redonda (928 px contra
+  929) y más alta (1005).
+- **Botones grandes y holgados**: 0,40 del radio donde los pulsadores eran
+  0,12 y 0,08, en los hombros, perpendiculares a la caja (la normal de la
+  curva, a 0,58° del radio), saliendo de un collar más oscuro y con el
+  extremo brillante; se hunden al pulsarlos y el de arranque se pone del
+  color de la marcha. Uno pequeño entre ellos hace lo que hacía la corona.
+  Junto a cada uno, impresos en la caja, los signos con los que se enseñan
+  las teclas de volumen (▶❙❙, bandera y vuelta, o solo vuelta en la cuenta
+  atrás, y el de recuperar). Debajo de la pantalla, los siete agujeros del
+  zumbador.
+- **Las cuentas de la cuenta atrás** ruedan por una pista paralela al borde
+  (una curva paralela de verdad, no el borde encogido): a 55,83 px del borde
+  en todo el contorno, con sus marcas y su tramo iluminado siguiéndola en
+  los dos sentidos.
+
+El reloj de dígitos tiene un quinto mecanismo, **el Lumitime de neón**, a
+partir del reloj de Tamura de los setenta, que no tenía electrónica:
+
+- **Dígitos de neón** detrás de una máscara: naranja, con su resplandor en
+  el cristal ahumado y el centro más caliente (hacia el blanco de su propio
+  brillo, para que de noche se atenúe como todo lo demás), y las barras
+  apagadas apenas visibles.
+- **Cambian por barrido**: el borde de un obturador da una vuelta alrededor
+  del dígito, en el sentido de las agujas desde las doce, en 0,54 s; lo que
+  ha pasado el borde es el número nuevo y lo que no, el viejo, así que una
+  barra a medio cruzar está medio encendida.
+- **Los segundos son una estrella**: dos ruedas de radios, 72 en un sentido
+  y 66 en el otro, y la luz que pasa por las dos. Donde coinciden sus
+  rendijas salen seis rayos que dan una vuelta por minuto (una punta a las
+  doce en el minuto y a las tres en el cuarto) mientras las ruedas se
+  arrastran a 0,25 y 0,27 grados por segundo, unas veintitrés veces más
+  despacio. Cada rueda gira un número entero de sus rendijas en un minuto,
+  así que cada minuto empieza exactamente donde acabó el anterior.
+- El día de la semana es un número, como en los segmentos, porque una
+  pantalla que enciende números no sabe escribir JUE. El color elegido para
+  los dígitos sustituye al del neón.
+
+**Las tarjetas y los rodillos**, a la altura del globo:
+
+- **La hoja cae como una placa sobre un pivote**: por la conservación de la
+  energía gira a √(2k(1 + c − cos θ)), integrado una vez numéricamente e
+  invertido; está horizontal al 74,90 % de su caída (calculado aparte, por
+  Simpson: 74,89 %), llega al tope al 64 % del cambio y rebota 8,7° y luego
+  menos. **Gira en perspectiva** alrededor de la bisagra (estenopo a 3,2
+  alturas: el borde libre un 12 % más ancho a 45°), **se oscurece** al
+  apartarse de la luz (Lambert, luz de arriba y de delante) y **da sombra**
+  a la mitad de detrás cuando se inclina y a la de abajo cuando baja. Debajo
+  sigue el número viejo hasta que aterriza, como en una de paletas.
+- **La tarjeta** está iluminada desde arriba, sobre su propia sombra, con la
+  ranura oscura, el labio de la hoja de abajo y los ejes asomando por los
+  lados. El día de la semana va en una igual.
+- **El rodillo es un tambor**: cada fila del número está donde la pone un
+  cilindro de 1,2 alturas de radio visto por un estenopo (una malla sobre
+  el número plano), más corta y más oscura según se aparta (coseno); el
+  papel, con su degradado calculado invirtiendo la proyección por Newton. La
+  ventana tiene los labios en sombra y el reflejo de la luz en la parte de
+  arriba del cristal. **Gira con un muelle amortiguado** (ζ = 0,65): se pasa
+  un 6,8 % y vuelve. Cambios de 0,64 s y 0,52 s.
+- Y **más estrecho** según se aparta, porque lo que está más lejos del ojo
+  se ve más pequeño también de lado: la línea del medio de un cero a 18°
+  mide 0,9861 de lo que medía de frente; el estenopo dice 0,9857.
+
+Roto a propósito: 28 piezas de la pera, de las que cuatro no las notaba
+ninguna prueba (el ajuste por Newton, el apotema, la inclinación de los
+botones según la normal y la de los signos) y ahora sí. 25 del Lumitime:
+tres eran equivalentes (pintar los radios del color de la esfera es lo
+mismo que quitarlos; el tramo de un dígito es siempre uno; la proporción del
+neón y la de los dígitos son las dos 0,55), una que no se veía se quitó (el
+resplandor hacia abajo) y otra pedía prueba (el día de la semana en neón).
+28 de las tarjetas y los rodillos, de las que tres no las notaba ninguna
+prueba —la luz a lo largo de las dos mitades de la tarjeta, los labios de
+la ventana del tambor (la prueba miraba fuera de la ventana, en la esquina
+redondeada) y el estrechamiento— y ahora tienen la suya.
+
+Fallos que salieron por el camino:
+
+- **Los dos puntos de una alarma que se está fijando latían.** La fila de
+  la próxima alarma estaba quieta desde la 40.22, pero al fijar una alarma
+  girando los dígitos grandes esos dígitos son la alarma, y latían como la
+  hora. Ahora laten las horas que pasan —la nuestra y la de cada ciudad del
+  reloj mundial, que es la nuestra una zona más allá, como se pidió en el
+  mismo mensaje— y se quedan quietos y encendidos los de una hora que no es
+  ahora: la próxima alarma, la que se está fijando y la carita que está por
+  una en la lista.
+- Una prueba de los cronógrafos planos contaba como «barras apagadas» los
+  bordes suavizados de los dígitos encendidos; ahora cuenta las barras.
+
+Lo que queda:
+
+- **La neblina al entrar en el globo**, por fin con una captura: cada
+  píxel del globo exactamente como se dibuja, bajo blanco al 16 %. El
+  amarillo del sol, 255 201 60, sale 255 210 91, que es eso y nada más; el
+  espacio, 5 7 13, sale 45 47 52. Nada de lo que dibuja la aplicación es
+  blanco sobre toda la pantalla, y dibujada aquí por todos los caminos por
+  los que se llega a esa esfera (primera vez, desde los ajustes por los
+  dos caminos) sale limpia. Lo que la quitaba en el teléfono era pasar al
+  calendario y volver, y lo único que eso le hace a la ventana es
+  devolverla al sistema para que la vuelva a colocar (la pantalla se
+  mantiene encendida en el reloj y no en el calendario); tocar el globo lo
+  vuelve a dibujar y no la quitaba. Así que lo más probable es una capa que
+  deja el paso del sistema desde los ajustes a una pantalla reconstruida
+  detrás de ellos, y ahora la pantalla devuelve ella misma su ventana al
+  sistema dos veces al llegar, a los 0,8 s y a los 2,4 s. **No se ha visto
+  funcionar en un teléfono**: si vuelve a salir, eso descarta esta causa.
+- **El hielo y el hielo marino** entran como un velo donde acaban los
+  satélites horarios; **de noche no se dibujan nubes**.
+- **La pista de las teclas de volumen** está donde la tienen casi todos los
+  teléfonos.
+- **La estrella del Lumitime** pide treinta fotogramas por segundo mientras
+  se ve (como los dos puntos que respiran); no se ha medido lo que cuesta de
+  batería en un teléfono.
+- **Nada de esto se ha visto en un teléfono.**
