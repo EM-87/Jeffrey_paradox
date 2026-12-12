@@ -1370,6 +1370,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 // Landing on the alarms: whatever happened while away — a
                 // time wound on the dial, an alarm that rang — shows now.
                 if (Cards.pageAt(position, face) == PAGE_RIGHT) refreshAlarmsUi()
+                watchTheSand()
             }
         })
         if (intent.getBooleanExtra(EXTRA_OPEN_ALARMS, false)) {
@@ -2214,7 +2215,46 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun bindRightPage(root: View) {
         alarmsContainer = root.findViewById(R.id.alarms_container)
         countdownContainer = root.findViewById(R.id.countdown_container)
+        hourglassContainer = root.findViewById(R.id.hourglass_container)
         hideCardsThisFaceHasNot()
+        s3Sand = root.findViewById<SandHourglassView>(R.id.s3_sand).also {
+            it.onFlowBlocked = { blocked -> sandBlocked = blocked }
+            it.onScaleChanged = { scale -> shareDialScale(scale, null) }
+        }
+        sandStartStop = root.findViewById<Button>(R.id.sand_start_stop).also {
+            it.setOnClickListener { toggleCountdown() }
+        }
+        root.findViewById<ImageButton>(R.id.sand_back_button)
+            .setOnClickListener { goHomeToClock() }
+        sandFreeze = root.findViewById<Button>(R.id.sand_freeze).also { button ->
+            button.setOnClickListener {
+                val sand = s3Sand ?: return@setOnClickListener
+                sand.frozen = !sand.frozen
+                button.setText(if (sand.frozen) R.string.sand_thaw else R.string.sand_freeze)
+                chimePlayer.playTick()
+            }
+        }
+        s3DurationGroup = root.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(
+            R.id.s3_duration_group
+        ).also { group ->
+            group.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (updatingDurationChecks || !isChecked) return@addOnButtonCheckedListener
+                if (countdownRunning) {
+                    // Locked while running; snap the checks back to reality.
+                    syncS3DurationChecks()
+                    return@addOnButtonCheckedListener
+                }
+                val minutes = when (checkedId) {
+                    R.id.s3_d3 -> 3
+                    R.id.s3_d5 -> 5
+                    R.id.s3_d10 -> 10
+                    else -> 15
+                }
+                countdown.setTo(minutes * 60_000L)
+                chimePlayer.playTick()
+                updateCountdownUi()
+            }
+        }
 
         alarmsRecycler = root.findViewById<RecyclerView>(R.id.alarms_recycler).also {
             it.layoutManager = LinearLayoutManager(this)
@@ -2332,7 +2372,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     /** C0 clock / S0 sand hourglass — the card the app opens on. */
     private fun bindCenterPage(root: View) {
         clockContainer = root.findViewById(R.id.clock_container)
-        hourglassContainer = root.findViewById(R.id.hourglass_container)
         stopwatchContainer = root.findViewById(R.id.stopwatch_container)
         stopwatchClockView = root.findViewById<ClockView>(R.id.stopwatch_clock_view).also {
             it.soundListener = this
@@ -2460,44 +2499,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         root.findViewById<Button>(R.id.alarm_set_confirm).setOnClickListener { confirmAlarmSet() }
         root.findViewById<Button>(R.id.alarm_set_cancel).setOnClickListener { exitAlarmSetMode() }
 
-        s3Sand = root.findViewById<SandHourglassView>(R.id.s3_sand).also {
-            it.onFlowBlocked = { blocked -> sandBlocked = blocked }
-            it.onScaleChanged = { scale -> shareDialScale(scale, null) }
-        }
-        sandStartStop = root.findViewById<Button>(R.id.sand_start_stop).also {
-            it.setOnClickListener { toggleCountdown() }
-        }
-        root.findViewById<ImageButton>(R.id.sand_back_button)
-            .setOnClickListener { goHomeToClock() }
-        sandFreeze = root.findViewById<Button>(R.id.sand_freeze).also { button ->
-            button.setOnClickListener {
-                val sand = s3Sand ?: return@setOnClickListener
-                sand.frozen = !sand.frozen
-                button.setText(if (sand.frozen) R.string.sand_thaw else R.string.sand_freeze)
-                chimePlayer.playTick()
-            }
-        }
-        s3DurationGroup = root.findViewById<com.google.android.material.button.MaterialButtonToggleGroup>(
-            R.id.s3_duration_group
-        ).also { group ->
-            group.addOnButtonCheckedListener { _, checkedId, isChecked ->
-                if (updatingDurationChecks || !isChecked) return@addOnButtonCheckedListener
-                if (countdownRunning) {
-                    // Locked while running; snap the checks back to reality.
-                    syncS3DurationChecks()
-                    return@addOnButtonCheckedListener
-                }
-                val minutes = when (checkedId) {
-                    R.id.s3_d3 -> 3
-                    R.id.s3_d5 -> 5
-                    R.id.s3_d10 -> 10
-                    else -> 15
-                }
-                countdown.setTo(minutes * 60_000L)
-                chimePlayer.playTick()
-                updateCountdownUi()
-            }
-        }
         takeAwayWhatThisFaceHasNot(root)
         applyPreferences()
         applyRow(row)
@@ -4594,7 +4595,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // Routed through the same fade rather than assigned: a raw alpha here
         // would fight whatever cross-fade the card is in the middle of, and
         // this way the dim itself arrives gently when 22:00 comes round.
-        if (row == Row.MIDDLE) fadeCard(alarmsContainer, true)
+        if (row == Row.MIDDLE && Card.ALARM in face.cards) fadeCard(alarmsContainer, true)
         // Hands or digits, and the shape and hour count the faces wear, are
         // all settings: the cards are rebuilt so they follow.
         alarmsRecycler?.let { if (!it.isComputingLayout) refreshAlarmsUi() }
@@ -5151,6 +5152,18 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         lastVisibleDial = now
     }
 
+    /**
+     * The sand feels the phone only while it is the card in front.
+     *
+     * Its page sits beside the clock's, built and laid out off the edge of
+     * the screen so a swipe can bring it in, and to Android a view there is
+     * on show: left to itself the glass read the accelerometer at game rate
+     * the whole time the clock was being looked at.
+     */
+    private fun watchTheSand() {
+        s3Sand?.watched = current() == Card.HOURGLASS
+    }
+
     /** The toolbox appears with the mess and goes with it. */
     private fun showReassembleIfNeeded() {
         val wanted = dialJob == null && row == Row.MIDDLE && sceneIsDisarranged()
@@ -5322,6 +5335,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // the time a swipe has been recognised the pager has been scrolling
         // for a while already. Only the middle row is safe to drag through.
         pager.isUserInputEnabled = row == Row.MIDDLE && !desk
+        watchTheSand()
         // The watches stand upright. Asked for from a phone: on its side
         // the stopwatch laid its screen of digits over its dial, and a
         // watch is worked with the volume keys as well as a finger — which

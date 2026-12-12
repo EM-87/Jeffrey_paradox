@@ -272,7 +272,7 @@ class SandHourglassView @JvmOverloads constructor(
      * The accelerometer follows whether the glass can be seen, not whether
      * the view exists.
      *
-     * The view sits in the clock's page for as long as the activity does.
+     * The view sits in its page for as long as the activity does.
      * Pausing or leaving the app does not detach it, so a listener hung on
      * attach and detach went on reading the accelerometer at game rate
      * with the screen off and the app closed. It also kept reading while
@@ -287,8 +287,27 @@ class SandHourglassView @JvmOverloads constructor(
      */
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
-        if (isVisible) listen() else stopListening()
+        seen = isVisible
+        if (seen && watched) listen() else stopListening()
     }
+
+    private var seen = false
+
+    /**
+     * Whether the glass is the card being looked at, as the screen knows
+     * and the view cannot.
+     *
+     * The sand stands beside the clock now, on the page to its right, and
+     * that page is built and laid out off the edge of the screen so a
+     * swipe can bring it in: to Android it is as visible as the clock.
+     * Only the pager knows which page is the one in front.
+     */
+    var watched: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            if (seen && value) listen() else stopListening()
+        }
 
     private fun listen() {
         if (sensorManager != null) return

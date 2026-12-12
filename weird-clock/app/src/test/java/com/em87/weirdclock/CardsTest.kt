@@ -59,17 +59,19 @@ class CardsTest {
     }
 
     /**
-     * Four of them by swiping, each in its own direction — three from the
-     * dial, which had the sand above it until the sand went to the one
-     * face it belongs beside, and the fourth from the sundial.
+     * Four of them by swiping — three from the dial, and the sand from the
+     * sundial, the one face it belongs beside: a swipe to the right of the
+     * shadow, where the other faces keep their alarms, rather than a row
+     * above it that only its button reached.
      */
     @Test
     fun `and four of them are a swipe away`() {
         assertEquals(Card.STOPWATCH, Cards.neighbour(Card.CLOCK, Direction.DOWN, Face.ANALOG))
         assertEquals(Card.CALENDAR, Cards.neighbour(Card.CLOCK, Direction.LEFT, Face.ANALOG))
         assertEquals(Card.ALARM, Cards.neighbour(Card.CLOCK, Direction.RIGHT, Face.ANALOG))
-        assertNull("the sand is still above the dial", Cards.neighbour(Card.CLOCK, Direction.UP, Face.ANALOG))
-        assertEquals(Card.HOURGLASS, Cards.neighbour(Card.CLOCK, Direction.UP, Face.SUNDIAL))
+        assertNull("something above the dial", Cards.neighbour(Card.CLOCK, Direction.UP, Face.ANALOG))
+        assertEquals(Card.HOURGLASS, Cards.neighbour(Card.CLOCK, Direction.RIGHT, Face.SUNDIAL))
+        assertNull("the sand is still above the shadow", Cards.neighbour(Card.CLOCK, Direction.UP, Face.SUNDIAL))
     }
 
     @Test
@@ -95,10 +97,11 @@ class CardsTest {
 
     /** The holes are real, and a swipe into one has to be swallowed. */
     @Test
-    fun `there is nothing beside the hourglass, nor left of the stopwatch`() {
-        assertNull(Cards.neighbour(Card.HOURGLASS, Direction.LEFT, Face.ANALOG))
-        assertNull(Cards.neighbour(Card.HOURGLASS, Direction.RIGHT, Face.ANALOG))
-        assertNull(Cards.neighbour(Card.HOURGLASS, Direction.UP, Face.ANALOG))
+    fun `there is nothing beyond the sand, nor left of the stopwatch`() {
+        assertEquals(Card.CLOCK, Cards.neighbour(Card.HOURGLASS, Direction.LEFT, Face.SUNDIAL))
+        assertNull(Cards.neighbour(Card.HOURGLASS, Direction.RIGHT, Face.SUNDIAL))
+        assertNull(Cards.neighbour(Card.HOURGLASS, Direction.UP, Face.SUNDIAL))
+        assertNull(Cards.neighbour(Card.HOURGLASS, Direction.DOWN, Face.SUNDIAL))
         assertNull(Cards.neighbour(Card.STOPWATCH, Direction.LEFT, Face.ANALOG))
         assertNull(Cards.neighbour(Card.STOPWATCH, Direction.DOWN, Face.ANALOG))
         assertNull(Cards.neighbour(Card.CALENDAR, Direction.DOWN, Face.ANALOG))
@@ -152,11 +155,19 @@ class CardsTest {
         )
     }
 
-    /** No two cards share an address, or one would hide the other. */
+    /**
+     * No two cards of one face share an address, or one would hide the
+     * other. Across faces they may: the sundial's sand stands where the
+     * others keep their alarms, and no face has both.
+     */
     @Test
     fun `every card has the place to itself`() {
-        val addresses = Card.entries.map { it.page to it.row }
-        assertEquals(addresses.size, addresses.distinct().size)
+        for (face in Face.entries) {
+            val addresses = face.cards.map { it.page to it.row }
+            assertEquals("two cards in one place on $face", addresses.size, addresses.distinct().size)
+        }
+        assertEquals(Card.ALARM.page to Card.ALARM.row, Card.HOURGLASS.page to Card.HOURGLASS.row)
+        assertTrue(Face.entries.none { Card.ALARM in it.cards && Card.HOURGLASS in it.cards })
     }
 
     /**
@@ -170,9 +181,11 @@ class CardsTest {
     fun `there is nothing above a digital clock`() {
         assertNull(Cards.neighbour(Card.CLOCK, Direction.UP, Face.DIGITAL))
         assertNull(Cards.on(Cards.PAGE_HOME, Row.TOP, Face.DIGITAL))
-        // Nor above the dial, since the sand left it; it is above the sundial.
+        // Nor above the dial, since the sand left it, nor above the sundial,
+        // since it went beside it.
         assertNull(Cards.on(Cards.PAGE_HOME, Row.TOP, Face.ANALOG))
-        assertEquals(Card.HOURGLASS, Cards.on(Cards.PAGE_HOME, Row.TOP, Face.SUNDIAL))
+        assertNull(Cards.on(Cards.PAGE_HOME, Row.TOP, Face.SUNDIAL))
+        assertEquals(Card.HOURGLASS, Cards.on(Cards.PAGE_RIGHT, Row.MIDDLE, Face.SUNDIAL))
     }
 
     /** And everything else is still where it was. */

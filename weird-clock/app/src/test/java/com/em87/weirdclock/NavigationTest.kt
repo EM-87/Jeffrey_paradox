@@ -239,30 +239,28 @@ class NavigationTest {
     }
 
     /**
-     * The hourglass is above the clock and has no hands, so there is
-     * nothing to hand over and the card itself makes the journey.
+     * The hourglass stands beside the sundial, a page to its right, and its
+     * button gets there the way a swipe does: the page turns, and nothing
+     * slides up or down.
      *
-     * Which is the other half of the first test: a slide is right here and
-     * wrong between two dials, and the difference is visible in one number.
-     *
-     * On the sundial, which is where the sand is.
+     * It used to be above the clock, and arrived from above, sliding — the
+     * jump in and out that the owner of the app asked to be rid of. The
+     * clock stays where it is, on its own page.
      */
     @Test
-    fun `the hourglass arrives from above, sliding`() {
+    fun `the hourglass arrives from the side, a page over`() {
         onTheSundial { app ->
             app.press(R.id.mode_button)
-            assertEquals(Cards.PAGE_HOME, app.pager().currentItem)
+            assertEquals(Cards.positionOf(Cards.PAGE_RIGHT, Face.SUNDIAL), app.pager().currentItem)
             assertEquals(View.VISIBLE, app.card(R.id.hourglass_container).visibility)
-            assertTrue(
-                "it must start off screen and travel, not simply appear",
-                app.card(R.id.hourglass_container).translationY != 0f
+            assertEquals(
+                "it travels across with its page, not down",
+                0f, app.card(R.id.hourglass_container).translationY, 0f
             )
-            // And the clock is still there, on its way out, until it lands.
-            assertEquals(View.VISIBLE, app.card(R.id.clock_container).visibility)
             org.robolectric.shadows.ShadowLooper.idleMainLooper(
                 1, java.util.concurrent.TimeUnit.SECONDS
             )
-            assertEquals(View.GONE, app.card(R.id.clock_container).visibility)
+            assertEquals(View.VISIBLE, app.card(R.id.clock_container).visibility)
         }
     }
 

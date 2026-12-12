@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One swipe right of home. Clock mode: C1, the alarms.
-     Chronograph mode: S1, the countdown dial. -->
+<!-- One swipe right of home: the alarms, with the countdown dial below
+     them — or, on the sundial, the sand. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/app_background">
@@ -35,6 +36,104 @@
             android:layout_gravity="bottom|center_horizontal"
             android:layout_marginBottom="12dp"
             android:src="@drawable/ic_clock_face" />
+    </FrameLayout>
+
+    <!-- The sand hourglass, on the one face that has it: where the others
+         keep their alarms. Presets on top, start/stop underneath. -->
+    <FrameLayout
+        android:id="@+id/hourglass_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <com.em87.weirdclock.SandHourglassView
+            android:id="@+id/s3_sand"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/s3_duration_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="16dp"
+            app:selectionRequired="false"
+            app:singleSelection="true">
+
+            <Button
+                android:id="@+id/s3_d3"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
+                android:text="@string/sand_3_min"
+                android:contentDescription="@string/a11y_minutes_short" />
+
+            <Button
+                android:id="@+id/s3_d5"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
+                android:text="@string/sand_5_min"
+                android:contentDescription="@string/a11y_minutes_short" />
+
+            <Button
+                android:id="@+id/s3_d10"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
+                android:text="@string/sand_10_min"
+                android:contentDescription="@string/a11y_minutes_short" />
+
+            <Button
+                android:id="@+id/s3_d15"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
+                android:text="@string/sand_15_min"
+                android:contentDescription="@string/a11y_minutes_short" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <!-- Start on the left, freeze on the right, and the way home dead
+             center, matching the clock card's button. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginBottom="12dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/sand_start_stop"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="96dp"
+                android:text="@string/chrono_start" />
+
+            <ImageButton
+                android:id="@+id/sand_back_button"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:alpha="0.75"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/a11y_clock"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
+                android:src="@drawable/ic_clock_face" />
+
+            <Button
+                android:id="@+id/sand_freeze"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="96dp"
+                android:text="@string/sand_freeze" />
+        </LinearLayout>
     </FrameLayout>
 
 </FrameLayout>

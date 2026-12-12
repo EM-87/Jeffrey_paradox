@@ -289,7 +289,9 @@ class SensorsInTheBackgroundTest {
 
             app.goToForTest(Card.CLOCK)
             idle()
-            assertFalse("set up wrong", app.cardShowingForTest(Card.HOURGLASS))
+            // The sand's page stays built beside the clock's, as the alarms'
+            // does on the other faces: the card in front is the question.
+            assertEquals("set up wrong", Card.CLOCK, app.showingCardForTest())
             assertFalse("the sand went on listening behind the clock", shadow.hasListener(ear))
         }
     }

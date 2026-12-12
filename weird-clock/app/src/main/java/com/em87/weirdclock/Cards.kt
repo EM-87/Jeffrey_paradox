@@ -26,7 +26,8 @@ enum class Direction { UP, DOWN, LEFT, RIGHT }
 
 /**
  * A card's address: which page of the pager it lives on, and which row of
- * that page. Two cards never share an address.
+ * that page. Two cards of one face never share an address — the sand and
+ * the alarms do, because no face has both.
  *
  * And whether it is [behindADoor]: on the grid, because everything on
  * screen has to be somewhere, but not a place any swipe leads to or
@@ -34,8 +35,17 @@ enum class Direction { UP, DOWN, LEFT, RIGHT }
  * going back.
  */
 enum class Card(val page: Int, val row: Row, val behindADoor: Boolean = false) {
-    /** The sand hourglass, above the clock. */
-    HOURGLASS(Cards.PAGE_HOME, Row.TOP),
+    /**
+     * The sand hourglass, a swipe right of the sundial — the only face
+     * that has one.
+     *
+     * Where every other face keeps its alarms, which on a sundial is what
+     * it is for. It sat above the clock until the owner of the app asked
+     * for it to be reached the way the calendar is: a row away, only its
+     * button could get there, and the card jumped up to arrive and down
+     * to leave.
+     */
+    HOURGLASS(Cards.PAGE_RIGHT, Row.MIDDLE),
 
     /** The month, a swipe left of the clock. */
     CALENDAR(Cards.PAGE_LEFT, Row.MIDDLE),
@@ -46,10 +56,10 @@ enum class Card(val page: Int, val row: Row, val behindADoor: Boolean = false) {
      * Above the month, where nothing was, and behind a door: the token
      * is the way in, and the way out is the same token grown large at
      * the top of the card, the clock button under it or the back
-     * gesture. Its address puts it over the month and beside the
-     * hourglass, and it is a neighbour of neither — a sideways swipe on
-     * the sand that turned up a weather forecast would be the grid
-     * having opinions nobody asked it for.
+     * gesture. Its address puts it over the month, and it is not the
+     * month's neighbour — a swipe on the calendar that turned up a
+     * weather forecast would be the grid having opinions nobody asked it
+     * for.
      */
     WEATHER(Cards.PAGE_LEFT, Row.TOP, behindADoor = true),
 
