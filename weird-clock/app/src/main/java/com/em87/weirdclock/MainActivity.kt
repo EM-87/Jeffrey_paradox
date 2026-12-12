@@ -3427,8 +3427,77 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     private var backOutOfSetMode: androidx.activity.OnBackPressedCallback? = null
 
+    /**
+     * The dial a face without hands borrows while a time is being set.
+     *
+     * Setting a time winds the hands of the clock card, and on the world
+     * and the sundial the clock card has none: the dial that does the
+     * winding goes out of the card with the rest of the analogue face —
+     * see [takeAwayWhatThisFaceHasNot] — so the banner used to come up over
+     * a globe that turns back to now when it is let go, and a plate whose
+     * shadow nobody can move. "Haz que salte un reloj": the dial comes back
+     * into the card for as long as the setting lasts, on top of the face's
+     * own clock, and pops up rather than simply being there, so it reads
+     * as something brought out for the job. Wound exactly as on the
+     * analogue face — no second hand, the alarm's magnets — because it is
+     * the same dial doing the same thing.
+     */
+    private var lentEntrance: android.animation.Animator? = null
+
+    private fun lendDial() {
+        if (face.hands || face == Face.DIGITAL) return
+        val dial = clockView ?: return
+        val card = clockContainer as? ViewGroup ?: return
+        val own: View? = hemisphereView ?: sundialView
+        if (dialJob != null) {
+            if (dial.parent == null) {
+                val above = own?.let { card.indexOfChild(it) + 1 } ?: 0
+                card.addView(
+                    dial, above,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+                dial.alpha = 0f
+                dial.scaleX = LENT_FROM
+                dial.scaleY = LENT_FROM
+                // The size overshoots a little and settles; the light does
+                // not — a dial more than fully there is not a thing.
+                lentEntrance?.cancel()
+                lentEntrance = android.animation.AnimatorSet().apply {
+                    val grow = android.animation.ObjectAnimator.ofPropertyValuesHolder(
+                        dial,
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, LENT_FROM, 1f),
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, LENT_FROM, 1f)
+                    ).apply {
+                        duration = LENT_MS
+                        interpolator = android.view.animation.OvershootInterpolator(1.4f)
+                    }
+                    val light = android.animation.ObjectAnimator.ofFloat(dial, View.ALPHA, 0f, 1f).apply {
+                        duration = LENT_MS / 2
+                        interpolator = android.view.animation.DecelerateInterpolator()
+                    }
+                    playTogether(grow, light)
+                    start()
+                }
+            }
+            dial.visibility = View.VISIBLE
+            own?.visibility = View.INVISIBLE
+        } else if (dial.parent != null) {
+            lentEntrance?.cancel()
+            lentEntrance = null
+            (dial.parent as? ViewGroup)?.removeView(dial)
+            dial.alpha = 1f
+            dial.scaleX = 1f
+            dial.scaleY = 1f
+            own?.visibility = View.VISIBLE
+        }
+    }
+
     private fun applyAlarmSetUi() {
         val active = dialJob != null
+        lendDial()
         backOutOfSetMode?.isEnabled = active
         alarmSetBanner?.visibility = if (active) View.VISIBLE else View.GONE
         alarmSetLabel?.setText(
@@ -5822,6 +5891,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
         /** The buttons along a card's foot, going: quicker than the card — see [dissolveThrough]. */
         private const val FOOT_FADE_MS = 300f
+
+        // The borrowed dial's entrance: from this much of its size, over
+        // this long, overshooting a little — it is brought out, not faded
+        // up.
+        private const val LENT_FROM = 0.82f
+        private const val LENT_MS = 320L
 
         /** The clock and its two watches, between which the card being left fades. */
         private val WATCHES = setOf(Card.CLOCK, Card.STOPWATCH, Card.REVERSE)
