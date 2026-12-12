@@ -176,12 +176,17 @@ class DigitLookTest {
         val own = ClockThemes.MIDNIGHT.decimal
         for (style in DigitStyle.entries) {
             val plain = shoot(face(style))
-            assertTrue("$style has none of the theme's own colour in it to begin with", count(plain, own) > 2_000)
+            // A drum shows its colour exactly only where its shading is
+            // clear, two thin bands across it: 1 590 pixels of a clock
+            // with small seconds, against tens of thousands on the others.
+            // A thousand is still thirty times the two per cent the counts
+            // are held to below.
+            assertTrue("$style has none of the theme's own colour in it to begin with", count(plain, own) > 1_000)
             for (colour in listOf(DigitLook.Colour.AMBER, DigitLook.Colour.RED, DigitLook.Colour.WHITE)) {
                 val worn = shoot(face(style) { tint = colour.lit }, "digits-${style.key}-${colour.key}".takeIf { colour == DigitLook.Colour.AMBER })
                 val lit = count(worn, colour.lit)
                 val left = count(worn, own)
-                assertTrue("$style in ${colour.key}: only $lit pixels of it", lit > 2_000)
+                assertTrue("$style in ${colour.key}: only $lit pixels of it", lit > 1_000)
                 assertEquals("$style in ${colour.key}: pixels still in the theme's own colour", 0, left)
                 // As much of the new colour as there was of the old: it
                 // is the same number, lit differently.

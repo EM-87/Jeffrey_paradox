@@ -258,11 +258,9 @@ class DigitalBeepTest {
                     // test's, and nine seconds of it are one second here.
                     var at = Math.floorDiv(System.currentTimeMillis(), 1000L) * 1000L + 300L
                     TimeKeeper.standingAtForTest = at
-                    ticksLooper()?.let { Shadows.shadowOf(it).idle() }
-                    // A second note the beat before the count asked for
-                    // is that beat's, and is let go before counting.
-                    org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(300))
-                    ticksLooper()?.let { Shadows.shadowOf(it).idle() }
+                    // A beat about to come and a second note asked for by a
+                    // beat before the count are theirs, and are let go first.
+                    settleTheTicks()
                     val (_, before) = app.soundsAskedForTest()
                     repeat(9) {
                         at += 1000L
@@ -282,6 +280,26 @@ class DigitalBeepTest {
             }
         } finally {
             TimeKeeper.standingAtForTest = null
+        }
+    }
+
+    /**
+     * Runs the ticks' thread until nothing on it is due for three tenths of
+     * a second: whatever is let go here is not counted, and the next beat
+     * is the first of the count. Where that beat falls was where the one
+     * laid out in the activity's own start fell, and a second note asked
+     * for by it in the last moment before the count was one note too many,
+     * one run in three.
+     */
+    private fun settleTheTicks() {
+        val looper = ticksLooper() ?: return
+        val shadow = Shadows.shadowOf(looper)
+        repeat(8) {
+            val next = shadow.nextScheduledTaskTime.toMillis()
+            val now = android.os.SystemClock.uptimeMillis()
+            if (next == 0L || next - now > 300L) return
+            if (next > now) org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(next - now))
+            shadow.idle()
         }
     }
 

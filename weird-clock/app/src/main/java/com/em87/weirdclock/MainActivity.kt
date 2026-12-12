@@ -4210,6 +4210,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         }
         // Its own switch, on its own page — see [Prefs.DIGITAL_SECONDS].
         face.showSeconds = prefs.getBoolean(Prefs.DIGITAL_SECONDS, false)
+        face.smallSeconds = prefs.getBoolean(Prefs.SECONDS_SMALL, true)
         face.breathingColon = prefs.getBoolean(Prefs.COLON_BREATHES, false)
         face.colonPeriodMs =
             prefs.getString(Prefs.COLON_PERIOD, null)?.toLongOrNull()

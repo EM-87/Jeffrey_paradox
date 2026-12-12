@@ -691,6 +691,8 @@
     <string name="pref_readout_style_title">Cómo se hacen las lecturas</string>
     <string name="pref_digital_seconds_title">Segundos</string>
     <string name="pref_digital_seconds_summary">Los segundos en la cara, junto a los minutos</string>
+    <string name="pref_seconds_small_title">Segundos pequeños</string>
+    <string name="pref_seconds_small_summary">La mitad de altos que las horas y los minutos, sobre la misma línea</string>
     <string name="pref_digital_beep_title">Bip cada segundo</string>
     <string name="pref_digital_beep_summary">Un bip corto y discreto al paso de cada segundo, mientras el reloj está en pantalla. Más bajo aún de noche</string>
     <string name="pref_beep_volume_title">Volumen del bip</string>

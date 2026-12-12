@@ -119,6 +119,21 @@ class DigitalClockView @JvmOverloads constructor(
             invalidate()
         }
 
+    /**
+     * Whether the seconds are written half as tall as the hours and the
+     * minutes, standing on the same line.
+     *
+     * Asked for from a phone, and asked to be the way it comes: the
+     * seconds are the least of the three numbers and the one that never
+     * keeps still, and at full size they take the eye off the two that
+     * say what time it is. Which is what a watch does with them.
+     */
+    var smallSeconds: Boolean = true
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     var showDate: Boolean = false
         set(value) {
             field = value
@@ -738,10 +753,25 @@ class DigitalClockView @JvmOverloads constructor(
     private fun rowWidth(cells: List<Cell>): Float {
         var total = 0f
         for ((i, cell) in cells.withIndex()) {
-            total += widthOf(cell)
-            if (i < cells.lastIndex) total += gapAfter(cells, i)
+            total += widthOf(cell) * scaleOf(cells, i)
+            if (i < cells.lastIndex) total += gapAfter(cells, i) * scaleOf(cells, i + 1)
         }
         return total
+    }
+
+    /**
+     * How tall the cell at [i] is drawn, as a share of the row: the
+     * seconds and the colon in front of them at [SECONDS_SCALE] when they
+     * are asked to be small, and everything else whole. The seconds are
+     * what come after a row's second colon, which only the time has.
+     */
+    private fun scaleOf(cells: List<Cell>, i: Int): Float {
+        if (!smallSeconds) return 1f
+        val cell = cells.getOrNull(i) ?: return 1f
+        if (cell !is Cell.Number && cell != Cell.Colon) return 1f
+        var colons = 0
+        for (j in 0..i) if (cells[j] == Cell.Colon) colons++
+        return if (colons >= 2) SECONDS_SCALE else 1f
     }
 
     private fun gapAfter(cells: List<Cell>, i: Int): Float {
@@ -1339,11 +1369,27 @@ class DigitalClockView @JvmOverloads constructor(
         val wasText = ink.textSize
         lit.strokeWidth = barWidth(digitH)
         ink.textSize = digitH * 0.92f
+        // How far above its cell's foot a whole number's ink ends: nothing
+        // for bars, cards and drums, which fill their cells, and the margin
+        // under printed type, which sits in the middle of its own.
+        var rest = 0f
         for ((i, cell) in cells.withIndex()) {
-            val w = widthOf(cell) * digitW
+            // Small cells stand where the whole numbers' ink stands, at
+            // their own height and with bars and type to match — see
+            // [smallSeconds]. Printed small seconds in a cell on the row's
+            // foot would end that margin's other half below the hours.
+            val scale = scaleOf(cells, i)
+            val cellH = digitH * scale
+            val cellTop = top + digitH - cellH - (1f - scale) * rest
+            if (scale != 1f) {
+                lit.strokeWidth = barWidth(cellH)
+                ink.textSize = cellH * 0.92f
+            }
+            val w = widthOf(cell) * digitW * scale
             when (cell) {
                 is Cell.Number -> {
-                    drawNumber(canvas, cell, "$tag$i", x, top, w, digitH)
+                    val foot = drawNumber(canvas, cell, "$tag$i", x, cellTop, w, cellH)
+                    if (scale == 1f) rest = top + digitH - foot
                     // Only while there is something to set, and only on a
                     // number worth turning. A grab box taller than the
                     // digit, because a finger aiming at a bar half a
@@ -1360,11 +1406,15 @@ class DigitalClockView @JvmOverloads constructor(
                 // Only the time's colon keeps time. The others are times
                 // that are not now — the next alarm, another city's hour
                 // — and a colon ticking on them says they are.
-                Cell.Colon -> drawColon(canvas, x + w / 2f, top, digitH, still = tag != "t")
+                Cell.Colon -> drawColon(canvas, x + w / 2f, cellTop, cellH, still = tag != "t")
                 Cell.Slash -> drawSlash(canvas, x, top, w, digitH)
                 is Cell.Token -> drawToken(canvas, cell.sun, x + w / 2f, top, digitH)
             }
-            x += w + gapAfter(cells, i) * digitW
+            if (scale != 1f) {
+                lit.strokeWidth = barWidth(digitH)
+                ink.textSize = digitH * 0.92f
+            }
+            x += w + gapAfter(cells, i) * digitW * scaleOf(cells, i + 1)
         }
         lit.strokeWidth = wasStroke
         ink.textSize = wasText
@@ -1404,6 +1454,7 @@ class DigitalClockView @JvmOverloads constructor(
     /** What the cell at [key] is coming from, or null once it has landed. */
     private val leaving = HashMap<String, String>()
 
+    /** Draws one number in the chosen idiom, and says where its ink ends below. */
     private fun drawNumber(
         canvas: Canvas,
         cell: Cell.Number,
@@ -1412,19 +1463,21 @@ class DigitalClockView @JvmOverloads constructor(
         top: Float,
         w: Float,
         h: Float
-    ) {
+    ): Float {
         val before = drawn[key]?.text
         val progress = progressOf(key, cell.text)
         if (progress == 0f && before != null && before != cell.text) leaving[key] = before
         val from = if (progress < 1f) leaving[key] else null
+        var foot = top + h
         when (style) {
             DigitStyle.SEGMENT, DigitStyle.COMET ->
                 drawAsSegments(canvas, cell.text, x, top, w, h, key)
-            DigitStyle.PLAIN -> drawAsPrint(canvas, cell.text, x, top, w, h)
+            DigitStyle.PLAIN -> foot = drawAsPrint(canvas, cell.text, x, top, w, h)
             DigitStyle.CARD -> drawAsCard(canvas, cell.text, from, progress, x, top, w, h)
             DigitStyle.ROLLER -> drawAsRoller(canvas, cell.text, from, progress, x, top, w, h)
         }
         if (progress >= 1f) leaving.remove(key)
+        return foot
     }
 
     /**
@@ -1771,16 +1824,19 @@ class DigitalClockView @JvmOverloads constructor(
      * No panel, no hinge, no drum. What makes the other three idioms
      * objects is exactly what this one has to be without, or it is a
      * flip card with the card taken away rather than a clock printed on
-     * a screen.
+     * a screen. Gives back where the ink ends below.
      */
     private fun drawAsPrint(
         canvas: Canvas, text: String, x: Float, top: Float, w: Float, h: Float
-    ) {
+    ): Float {
         ink.color = litColour()
         ink.typeface = faceFor()
         ink.textAlign = Paint.Align.CENTER
         fitInk(text, w, h)
-        canvas.drawText(text, x + w / 2f, top + h / 2f + inkOffset(), ink)
+        val gauge = gauge()
+        val baseline = top + h / 2f - (gauge.top + gauge.bottom) / 2f
+        canvas.drawText(text, x + w / 2f, baseline, ink)
+        return baseline + gauge.bottom
     }
 
     /**
@@ -2156,6 +2212,8 @@ class DigitalClockView @JvmOverloads constructor(
     }
 
     companion object {
+        /** How tall small seconds are beside the hours and minutes — see [smallSeconds]. */
+        const val SECONDS_SCALE = 0.5f
 
         /**
          * How wide a cell is against its height.

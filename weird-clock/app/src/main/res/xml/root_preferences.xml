@@ -72,6 +72,12 @@
             android:summary="@string/pref_digital_seconds_summary"
             android:title="@string/pref_digital_seconds_title" />
 
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pref_seconds_small"
+            android:summary="@string/pref_seconds_small_summary"
+            android:title="@string/pref_seconds_small_title" />
+
     </PreferenceCategory>
 
     <!-- Keyed so the heading can be renamed with the face: a screenful of

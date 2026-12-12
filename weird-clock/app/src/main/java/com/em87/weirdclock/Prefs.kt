@@ -181,6 +181,9 @@ object Prefs {
      */
     const val DIGITAL_SECONDS = "pref_digital_seconds"
 
+    /** And whether they are half as tall as the rest — see [DigitalClockView.smallSeconds]. */
+    const val SECONDS_SMALL = "pref_seconds_small"
+
     /**
      * Whether the digits beep as each second goes by.
      *

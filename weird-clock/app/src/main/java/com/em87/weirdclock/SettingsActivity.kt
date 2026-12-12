@@ -729,6 +729,8 @@ class SettingsActivity : AppCompatActivity() {
             // row still costs a line of scrolling and still has to be read
             // past to find out it is not the one you want.
             follows(Prefs.WORLD_CLOCK, Prefs.WORLD_SECONDS, Prefs.WORLD_CITIES)
+            // Small or whole, a question only while there are seconds.
+            follows(Prefs.DIGITAL_SECONDS, Prefs.SECONDS_SMALL)
             findPreference<Preference>("pref_version")?.summary = try {
                 val info = requireContext().packageManager
                     .getPackageInfo(requireContext().packageName, 0)
