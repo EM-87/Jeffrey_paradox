@@ -1131,6 +1131,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        // Over everything and in the way of nothing: the keys that work
+        // the watches, shown without a word — see [hintTheKeys].
+        volumeHint = VolumeKeysHint(this).also {
+            findViewById<ViewGroup>(android.R.id.content).addView(
+                it, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
         surroundColour = android.util.TypedValue().let { value ->
             theme.resolveAttribute(android.R.attr.colorBackground, value, true)
             value.data
@@ -1978,6 +1985,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * a wildly disproportionate thing for a clock to ask for.
      */
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (takesVolumeKeys() &&
+            (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)
+        ) {
+            keysKnown()
+        }
         if (takesVolumeKeys()) {
             val card = current()
             if (card == Card.STOPWATCH) {
@@ -5165,6 +5177,53 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     /** Whether the app is in front: what the calendar's sky asks before coming in — see [watchTheSand]. */
     private var resumed = false
 
+    /** The keys that work the watches, drawn — see [hintTheKeys]. */
+    private var volumeHint: VolumeKeysHint? = null
+
+    /** The watch the keys were last shown for, for this arrival at it, or null away from the watches. */
+    private var hintedFor: Card? = null
+
+    /** For the tests: that drawing. */
+    internal fun volumeHintForTest(): VolumeKeysHint? = volumeHint
+
+    /**
+     * The first few times a watch is arrived at, the volume keys are shown
+     * working it — see [VolumeKeysHint] — and never again once they have
+     * been used on one: whoever has used them knows. Once for each
+     * arrival, however often the card is laid out again while it is there.
+     */
+    private fun hintTheKeys() {
+        val hint = volumeHint ?: return
+        val card = current()
+        if (!takesVolumeKeys()) {
+            hint.hide()
+            hintedFor = null
+            return
+        }
+        if (hintedFor == card) return
+        hintedFor = card
+        if (prefs.getBoolean(Prefs.VOLUME_KEYS_KNOWN, false)) return
+        val shown = prefs.getInt(Prefs.VOLUME_HINTS, 0)
+        if (shown >= VolumeKeysHint.TIMES) return
+        prefs.edit().putInt(Prefs.VOLUME_HINTS, shown + 1).apply()
+        // Light on a dark ground and dark on a light one.
+        hint.ink = if (androidx.core.graphics.ColorUtils.calculateLuminance(surroundColour) < 0.5) {
+            0xFFEDEDED.toInt()
+        } else {
+            0xFF1E2128.toInt()
+        }
+        hint.downLaps = card == Card.STOPWATCH && stopwatchRunning
+        hint.show()
+    }
+
+    /** The keys have worked a watch: whoever pressed them knows, and is not shown them again. */
+    private fun keysKnown() {
+        if (!prefs.getBoolean(Prefs.VOLUME_KEYS_KNOWN, false)) {
+            prefs.edit().putBoolean(Prefs.VOLUME_KEYS_KNOWN, true).apply()
+        }
+        volumeHint?.hide()
+    }
+
     /**
      * The sand feels the phone only while it is the card in front.
      *
@@ -5174,6 +5233,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * the whole time the clock was being looked at.
      */
     private fun watchTheSand() {
+        hintTheKeys()
         s3Sand?.watched = current() == Card.HOURGLASS
         // And the sky on the calendar's card, which comes in to the year
         // each time it is arrived at — see [ClockView.calendarWatched].

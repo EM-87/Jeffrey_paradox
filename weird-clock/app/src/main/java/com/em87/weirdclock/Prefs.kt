@@ -34,6 +34,14 @@ object Prefs {
     const val VISIT_OVER = "pref_visit_over"
 
     /**
+     * How many times the volume keys have been shown working a watch, and
+     * whether they have been used on one — see [VolumeKeysHint]. Not
+     * settings: what somebody has been shown, and what they know.
+     */
+    const val VOLUME_HINTS = "pref_volume_hints"
+    const val VOLUME_KEYS_KNOWN = "pref_volume_keys_known"
+
+    /**
      * How the digits are made: lit segments, flip cards, or rollers.
      *
      * A digital clock has no hands to grab, and two of these three are

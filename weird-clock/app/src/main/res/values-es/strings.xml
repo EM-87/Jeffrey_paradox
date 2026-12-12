@@ -607,6 +607,7 @@
         <item>De lado, como una bola</item>
         <item>Sobre ti, quieta</item>
     </string-array>
+    <string name="volume_keys_hint">Las teclas de volumen manejan el cronómetro: la de subir lo pone en marcha y lo para; la de bajar marca una vuelta o lo pone a cero.</string>
     <string name="pref_widget_colon_title">Los dos puntos</string>
     <string name="pref_widget_sky_title">Cuánto cielo</string>
     <string-array name="widget_sky_entries">
