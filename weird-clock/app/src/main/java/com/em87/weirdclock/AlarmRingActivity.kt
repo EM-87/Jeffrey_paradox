@@ -31,7 +31,10 @@ class AlarmRingActivity : AppCompatActivity() {
         startGentleWake()
         setContentView(R.layout.activity_alarm_ring)
         SystemChrome.paint(this)
-        SystemChrome.padForBars(findViewById(android.R.id.content))
+        // Clear of the keypad too, which a sum brings up: see
+        // [SystemChrome.padForBars]. What is above it is the screen that
+        // is left, and the sum stands in the middle of that.
+        SystemChrome.padForBars(findViewById(android.R.id.content), keypad = true)
 
         // Stopped from the notification, or given up after three minutes:
         // either way this screen has nothing left to offer.

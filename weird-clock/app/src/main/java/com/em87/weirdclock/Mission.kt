@@ -51,9 +51,12 @@ object Mission {
      */
     fun problem(level: Int, random: Random = Random.Default): Problem =
         when (level.coerceIn(1, LEVELS)) {
-            // Barely awake: single digits, no carrying.
-            1 -> random.nextInt(2, 10).let { a ->
-                val b = random.nextInt(2, 10)
+            // Barely awake: single digits, and the answer one digit too —
+            // asked for from a phone, so that answering it is pressing
+            // the right key and then the button. Up to 7 + 2, and never
+            // past 9.
+            1 -> random.nextInt(2, 8).let { a ->
+                val b = random.nextInt(2, 10 - a)
                 Problem("$a + $b", a + b)
             }
             // Two digits, with a carry to keep it honest.

@@ -82,6 +82,81 @@ class MissionTest {
         repeat(50) { assertTrue(Mission.problem(1, random).answer <= 18) }
     }
 
+    /**
+     * The first rung's answer is one key.
+     *
+     * Asked for from a phone: on the first rung a sum should never come
+     * to two digits, so that answering it is pressing the right key and
+     * then the button. Every pair the rung can ask, over a thousand draws:
+     * the answer is a single digit, and every single digit it can be is
+     * asked at some point.
+     */
+    @Test
+    fun `the first rung is answered with one key`() {
+        val random = Random(11)
+        val answers = (1..1000).map { Mission.problem(1, random) }
+        for (p in answers) {
+            assertTrue("${p.text} = ${p.answer} is two keys", p.answer in 0..9)
+            assertTrue("${p.text} is not a sum", p.text.contains("+"))
+        }
+        println("MEASURE the first rung over a thousand draws: answers ${answers.map { it.answer }.toSortedSet()}, sums ${answers.map { it.text }.toSet().size} different")
+        assertTrue("the first rung asks too few things", answers.map { it.text }.toSet().size >= 10)
+    }
+
+    /**
+     * And the box being typed in is above the keypad.
+     *
+     * The window is drawn to the edges of the glass, which means the
+     * keypad sliding up does not make it any smaller: what was under the
+     * keypad stayed there, and that was the box with the answer in it.
+     * Here the keypad is made to come up — the screen is told it is there
+     * and how tall — and the box and the button must both be above it.
+     */
+    @Test
+    @Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
+    fun `the box being typed in is above the keypad`() {
+        // A numeric keypad, a little under half of a tall phone; and one
+        // that leaves less room than the sum takes, which has to be
+        // scrolled to rather than merely moved up.
+        for (share in listOf(0.45f, 0.74f, 0.78f)) {
+            val intent = android.content.Intent(context, AlarmRingActivity::class.java)
+                .putExtra(AlarmScheduler.EXTRA_MISSION, Mission.MATHS)
+                .putExtra(AlarmScheduler.EXTRA_MISSION_LEVEL, 1)
+            Robolectric.buildActivity(AlarmRingActivity::class.java, intent).use { c ->
+                c.setup().visible()
+                val app = c.get()
+                val root = app.window.decorView
+                val tall = root.height
+                val keypad = (tall * share).toInt()
+                val insets = androidx.core.view.WindowInsetsCompat.Builder()
+                    .setInsets(androidx.core.view.WindowInsetsCompat.Type.ime(), androidx.core.graphics.Insets.of(0, 0, 0, keypad))
+                    .setVisible(androidx.core.view.WindowInsetsCompat.Type.ime(), true)
+                    .build()
+                androidx.core.view.ViewCompat.dispatchApplyWindowInsets(root, insets)
+                root.measure(
+                    View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(tall, View.MeasureSpec.EXACTLY)
+                )
+                root.layout(0, 0, root.width, tall)
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                val top = tall - keypad
+                fun edgesOf(id: Int): Pair<Int, Int> {
+                    val v = app.findViewById<View>(id)
+                    val at = IntArray(2)
+                    v.getLocationInWindow(at)
+                    return at[1] to at[1] + v.height
+                }
+                val (promptTop, _) = edgesOf(R.id.mission_prompt)
+                val (_, box) = edgesOf(R.id.mission_answer)
+                val (_, button) = edgesOf(R.id.mission_button)
+                println("MEASURE a keypad $keypad px tall on a screen $tall: its top at $top, the question's head at $promptTop, the box's foot at $box, the button's at $button")
+                assertTrue("the box is under the keypad: its foot at $box, the keypad's top at $top", box <= top)
+                assertTrue("the button is under the keypad: its foot at $button, the keypad's top at $top", button <= top)
+                assertTrue("the question went off the top: its head at $promptTop", promptTop >= 0)
+            }
+        }
+    }
+
     /** The top rung is roots and an unknown, not more multiplying. */
     @Test
     fun `the top of the ladder is not just a bigger sum`() {

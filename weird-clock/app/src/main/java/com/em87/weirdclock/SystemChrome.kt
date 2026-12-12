@@ -74,8 +74,13 @@ object SystemChrome {
     /**
      * Keeps [view]'s content clear of the bars while its background stays
      * behind them — padding moves the content, never the paint.
+     *
+     * And clear of the keypad as well, where something is typed into:
+     * see [keypad]. A window drawn to the edges of the glass is not made
+     * any smaller by the keypad coming up, so whatever was under it stays
+     * there unless it is moved out of the way here.
      */
-    fun padForBars(view: View, top: Boolean = true, bottom: Boolean = true) {
+    fun padForBars(view: View, top: Boolean = true, bottom: Boolean = true, keypad: Boolean = false) {
         val padLeft = view.paddingLeft
         val padTop = view.paddingTop
         val padRight = view.paddingRight
@@ -84,11 +89,16 @@ object SystemChrome {
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
+            val under = if (keypad) {
+                maxOf(bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+            } else {
+                bars.bottom
+            }
             target.setPadding(
                 padLeft + bars.left,
                 padTop + if (top) bars.top else 0,
                 padRight + bars.right,
-                padBottom + if (bottom) bars.bottom else 0
+                padBottom + if (bottom) under else 0
             )
             insets
         }
