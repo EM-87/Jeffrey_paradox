@@ -322,6 +322,8 @@ object FaceOptions {
         // The digits' own sound, where the dial has its tick.
         Prefs.DIGITAL_BEEP,
         Prefs.BEEP_VOLUME,
+        Prefs.BEEP_EVERY,
+        Prefs.BEEP_TWICE,
         Prefs.COLON_BREATHES,
         Prefs.COLON_PERIOD,
         Prefs.LEADING_ZERO,

@@ -78,6 +78,23 @@
             app:seekBarIncrement="1"
             app:showSeekBarValue="false" />
 
+        <!-- How often: every second, or every few. -->
+        <SeekBarPreference
+            android:defaultValue="1"
+            android:key="pref_beep_every"
+            android:max="10"
+            android:summary="@string/pref_beep_every_summary"
+            android:title="@string/pref_beep_every_title"
+            app:min="1"
+            app:seekBarIncrement="1"
+            app:showSeekBarValue="true" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="pref_beep_twice"
+            android:summary="@string/pref_beep_twice_summary"
+            android:title="@string/pref_beep_twice_title" />
+
         <!-- The pen the display is stamped with, and whether the bars it
              is not using are drawn. Both are about the instrument rather
              than about the time, which is why they are here and not on the

@@ -947,7 +947,7 @@ class SettingsActivity : AppCompatActivity() {
             keepOnlyFor(face())
             // The beep's own rows, under it and only while it is on; its
             // loudness heard as the slider is moved.
-            follows(Prefs.DIGITAL_BEEP, Prefs.BEEP_VOLUME)
+            follows(Prefs.DIGITAL_BEEP, Prefs.BEEP_VOLUME, Prefs.BEEP_EVERY, Prefs.BEEP_TWICE)
             heardWhenMoved(Prefs.BEEP_VOLUME, beep = true)
             // The dial in your hand is the flat one. A wall dial is set on
             // a wall and an equatorial plate is tilted to the equator, and

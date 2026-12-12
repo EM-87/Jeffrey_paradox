@@ -204,6 +204,13 @@ object Prefs {
     const val TICK_VOLUME = "pref_tick_volume"
 
     /**
+     * And how often the beep is, once every one to ten seconds, and
+     * whether it is one note or two — see [Ticker.beepsAt].
+     */
+    const val BEEP_EVERY = "pref_beep_every"
+    const val BEEP_TWICE = "pref_beep_twice"
+
+    /**
      * Whether the blinking colon breathes instead of blinking.
      *
      * The same second, spent differently: a blink is a square wave and

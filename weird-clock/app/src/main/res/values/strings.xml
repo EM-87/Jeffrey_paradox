@@ -885,6 +885,10 @@
     <string name="pref_digital_beep_title">Beep every second</string>
     <string name="pref_digital_beep_summary">A short, quiet beep as each second goes by, while the clock is on screen. Quieter still at night</string>
     <string name="pref_beep_volume_title">Loudness of the beep</string>
+    <string name="pref_beep_every_title">Seconds between beeps</string>
+    <string name="pref_beep_every_summary">One every second, or one every few</string>
+    <string name="pref_beep_twice_title">Two beeps</string>
+    <string name="pref_beep_twice_summary">A second, softer note just after the first, as a monitor\'s beat</string>
     <string name="pref_tick_volume_title">Loudness of the tick</string>
     <string name="pref_sound_volume_summary">Heard as you move it. Quieter at night, wherever it is set</string>
     <string name="compass_north">N</string>

@@ -225,6 +225,66 @@ class DigitalBeepTest {
         }
     }
 
+    /** Once every so many seconds, counted so that every gap is the same. */
+    @Test
+    fun `a beep every few seconds is a beep every few seconds`() {
+        for (every in 1..10) {
+            val beeps = (0 until 600).filter { Ticker.beepsAt(it * 1000L + 300L, every) }
+            assertTrue("every $every: ${beeps.take(5)}", beeps.zipWithNext().all { (a, b) -> b - a == every })
+            assertEquals("every $every, in ten minutes", (600 + every - 1) / every, beeps.size)
+        }
+        // Off the ends of the slider it is the ends of the slider.
+        assertEquals(Ticker.beepsAt(7_000L, 10), Ticker.beepsAt(7_000L, 40))
+        assertTrue((0 until 10).all { Ticker.beepsAt(it * 1000L, 0) })
+    }
+
+    /**
+     * On the beat: three seconds apart over nine of them is three beeps,
+     * and two notes each when two are asked for.
+     */
+    @Test
+    fun `the beat beeps every few seconds, and twice when asked`() {
+        try {
+            for ((every, twice) in listOf(1 to false, 3 to false, 1 to true, 3 to true)) {
+                settled(Face.DIGITAL, beep = true)
+                prefs.edit().putInt(Prefs.BEEP_EVERY, every).putBoolean(Prefs.BEEP_TWICE, twice).commit()
+                Robolectric.buildActivity(MainActivity::class.java).use { c ->
+                    c.setup()
+                    val app = c.get()
+                    aFewSeconds()
+                    // The clock the beat reads, held three tenths into a
+                    // second and moved on a second at a time with the beat:
+                    // this machine's own clock does not move with the
+                    // test's, and nine seconds of it are one second here.
+                    var at = Math.floorDiv(System.currentTimeMillis(), 1000L) * 1000L + 300L
+                    TimeKeeper.standingAtForTest = at
+                    ticksLooper()?.let { Shadows.shadowOf(it).idle() }
+                    // A second note the beat before the count asked for
+                    // is that beat's, and is let go before counting.
+                    org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(300))
+                    ticksLooper()?.let { Shadows.shadowOf(it).idle() }
+                    val (_, before) = app.soundsAskedForTest()
+                    repeat(9) {
+                        at += 1000L
+                        TimeKeeper.standingAtForTest = at
+                        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(1_000))
+                        ticksLooper()?.let { Shadows.shadowOf(it).idle() }
+                    }
+                    // And the last second note, if there is one.
+                    org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(300))
+                    ticksLooper()?.let { Shadows.shadowOf(it).idle() }
+                    val (_, after) = app.soundsAskedForTest()
+                    val asked = after - before
+                    val notes = if (twice) 2 else 1
+                    println("MEASURE a beep every $every s${if (twice) ", twice" else ""}: $asked notes asked for in nine seconds")
+                    assertEquals("a beep every $every s${if (twice) ", twice" else ""}, over nine seconds", 9 / every * notes, asked)
+                }
+            }
+        } finally {
+            TimeKeeper.standingAtForTest = null
+        }
+    }
+
     private fun ticksLooper() =
         (Thread.getAllStackTraces().keys.firstOrNull { it.name == "ticks" } as? android.os.HandlerThread)?.looper
 

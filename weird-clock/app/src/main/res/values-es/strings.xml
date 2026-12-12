@@ -694,6 +694,10 @@
     <string name="pref_digital_beep_title">Bip cada segundo</string>
     <string name="pref_digital_beep_summary">Un bip corto y discreto al paso de cada segundo, mientras el reloj está en pantalla. Más bajo aún de noche</string>
     <string name="pref_beep_volume_title">Volumen del bip</string>
+    <string name="pref_beep_every_title">Segundos entre bips</string>
+    <string name="pref_beep_every_summary">Uno cada segundo, o uno cada pocos</string>
+    <string name="pref_beep_twice_title">Doble bip</string>
+    <string name="pref_beep_twice_summary">Una segunda nota, más suave, justo después de la primera, como el latido de un monitor</string>
     <string name="pref_tick_volume_title">Volumen del tictac</string>
     <string name="pref_sound_volume_summary">Se oye mientras lo mueves. Más bajo de noche, esté donde esté</string>
     <string name="compass_north">N</string>

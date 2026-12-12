@@ -127,6 +127,24 @@ object Ticker {
         return if (night) day * NIGHT_SHARE else day
     }
 
+    /**
+     * Whether the digits beep at [nowMs], beeping once every [every]
+     * seconds: asked for from a phone, a slider from one to ten. Counted
+     * from the epoch, so that every interval is the same length — and
+     * every one that divides a minute lands on the minute as well.
+     */
+    fun beepsAt(nowMs: Long, every: Int): Boolean =
+        Math.floorMod(Math.floorDiv(nowMs, 1000L), every.coerceIn(1, 10).toLong()) == 0L
+
+    /**
+     * The second beep of a double one: how long after the first it
+     * starts, and how loud it is beside it. A beat and its echo, close
+     * enough to be one event and far enough apart to be two notes — the
+     * first is 110 ms long, so 70 ms of quiet lie between them.
+     */
+    const val TWICE_AFTER_MS = 180L
+    const val TWICE_LEVEL = 0.75f
+
     /** The decibels between the top of a slider and its last step above off. */
     const val RANGE_DB = 40.0
 

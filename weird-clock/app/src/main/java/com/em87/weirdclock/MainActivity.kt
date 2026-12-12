@@ -591,6 +591,16 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     @Volatile
     private var beepPosition = Ticker.BEEP_DEFAULT
 
+    /** Once every how many seconds the digits beep, and whether twice — see [Ticker.beepsAt]. */
+    @Volatile
+    private var beepEvery = 1
+
+    @Volatile
+    private var beepTwice = false
+
+    /** The second note of a double beep, a moment after the first. */
+    private val secondBeep = Runnable { chimePlayer.playBeep(beepLevel() * Ticker.TWICE_LEVEL) }
+
     private val tickBeat = object : Runnable {
         override fun run() {
             val due = Ticker.beatAt(tickAnchorUptime, tickBeats)
@@ -608,12 +618,20 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                     // this dial. Only the seconds tick: the pushers and the
                     // crown are things you did, and a click you asked for
                     // that you cannot hear is a broken button.
-                } else if (
-                    if (tick) chimePlayer.playTick(tickLevel()) else chimePlayer.playBeep(beepLevel())
-                ) {
-                    tickRecord.sounded(lag)
+                } else if (!tick && !Ticker.beepsAt(now, beepEvery)) {
+                    // A second the beep was told to leave quiet.
                 } else {
-                    tickRecord.refusedIt()
+                    // The second note of two is asked for with the first,
+                    // whatever became of the first: it is part of the same
+                    // beat, and has its own say with the sound pool.
+                    if (!tick && beepTwice) {
+                        tickHandler?.postDelayed(secondBeep, Ticker.TWICE_AFTER_MS)
+                    }
+                    if (if (tick) chimePlayer.playTick(tickLevel()) else chimePlayer.playBeep(beepLevel())) {
+                        tickRecord.sounded(lag)
+                    } else {
+                        tickRecord.refusedIt()
+                    }
                 }
             }
             tickBeats++
@@ -4466,6 +4484,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // move the other — see [Ticker.volume].
         tickPosition = prefs.getInt(Prefs.TICK_VOLUME, Ticker.TICK_DEFAULT)
         beepPosition = prefs.getInt(Prefs.BEEP_VOLUME, Ticker.BEEP_DEFAULT)
+        // And how often the beep is, and whether it is two notes.
+        beepEvery = prefs.getInt(Prefs.BEEP_EVERY, 1)
+        beepTwice = prefs.getBoolean(Prefs.BEEP_TWICE, false)
         countdownPersistent = prefs.getBoolean(Prefs.COUNTDOWN_PERSISTENT, true)
     }
 
