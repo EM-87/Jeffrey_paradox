@@ -2325,6 +2325,18 @@ class ClockView @JvmOverloads constructor(
             dragAccumDeg = (stop - dragStartOffset) / secondsPerRevolution(hand) * 360.0
             target = stop
         }
+        // And a bead's stop at nothing. A bead is a slider: taken back past
+        // the top it went on below 00:00, put a minus in front of the time
+        // on the screen and sprang back up when let go, because what it
+        // rode was still the engine of a pair of hands. Given back like
+        // the turn past the day.
+        if (beaded() && chronoSettable) {
+            val nothing = -(chronoFrozenMs ?: 0L) / 1000.0
+            if (target < nothing) {
+                dragAccumDeg = (nothing - dragStartOffset) / secondsPerRevolution(hand) * 360.0
+                target = nothing
+            }
+        }
         if (chronoSettable && chronoProvider != null && hand == Hand.SECOND) {
             // The second hand works like the minute hand: it ticks from
             // whole second to whole second — no landing in between — and
@@ -2569,7 +2581,9 @@ class ClockView @JvmOverloads constructor(
                     listener.onTickCrossed()
                 }
             }
-            Hand.MINUTE, Hand.HOUR -> {
+            // A bead is a slider, and the top of its track is not an hour
+            // struck: the bell is for hands.
+            Hand.MINUTE, Hand.HOUR -> if (!beaded()) {
                 if (floor(before / 3600.0) != floor(after / 3600.0) &&
                     now - lastBellSoundAt > 150
                 ) {

@@ -206,11 +206,14 @@ class BezelBeadsTest {
 
     @Test
     fun `once round is an hour, and the screen counts it`() {
-        val dial = countdown()
+        val heard = Heard()
+        val dial = countdown { soundListener = heard }
         // From five minutes, on round past the top to ten past: an hour and ten.
         drag(dial, dial.beadForTest(ClockView.Hand.MINUTE)!!, 60.0, turns = 1)
         assertEquals("what the countdown was set to", 70 * 60_000L, set)
         assertEquals("what the screen says", "01:10:00", dial.readoutText())
+        // Past the top on a slider is not an hour struck.
+        assertEquals("bells asked for on the way round", 0, heard.hours)
         // And back the other way to nothing, where it stops.
         val bead = dial.beadForTest(ClockView.Hand.MINUTE)!!
         val down = android.os.SystemClock.uptimeMillis()
@@ -226,6 +229,82 @@ class BezelBeadsTest {
         touch(dial, MotionEvent.ACTION_UP, at(dial, 60.0 - 800.0, out), down)
         ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS)
         assertEquals("wound back past nothing", 0L, set)
+    }
+
+    /** Every bell and tick asked for while a finger winds. */
+    private class Heard : ClockView.SoundListener {
+        var hours = 0
+        var ticks = 0
+        override fun onTickCrossed() { ticks++ }
+        override fun onHourCrossed() { hours++ }
+        override fun onDayCrossed() = Unit
+        override fun onHandMounted() = Unit
+        override fun onExploded() = Unit
+        override fun onCheater() = Unit
+    }
+
+    /** Where on the dial [p] is, in degrees clockwise from the top. */
+    private fun degreesOf(p: PointF): Double {
+        val d = Math.toDegrees(Math.atan2((p.x - w / 2f).toDouble(), (h / 2f - p.y).toDouble()))
+        return (d + 360.0) % 360.0
+    }
+
+    /**
+     * A bead is a slider. Asked for from a phone, of the turning world's
+     * flat countdown: the minutes' bead taken back past the top rang the
+     * bell of an hour, went on down past 00:00 and sprang back up when let
+     * go, because under it was still the engine of a pair of hands.
+     *
+     * Held down at the top, from five minutes back a quarter of the way
+     * round beyond it: the bead stays at the top and the screen at nothing,
+     * no bell is asked for, and let go there is no spring to come back on.
+     * The same on the countdown of the clock made of digits, which is set
+     * by the same bead. The countdown with hands is still a pair of hands.
+     */
+    @Test
+    fun `a bead stops at nothing, rings nothing and does not spring`() {
+        for (flat in listOf(true, false)) {
+            val heard = Heard()
+            val dial = countdown { flatChrono = flat; soundListener = heard }
+            val bead = dial.beadForTest(ClockView.Hand.MINUTE)!!
+            val out = Math.hypot((bead.x - w / 2f).toDouble(), (bead.y - h / 2f).toDouble()).toFloat() / dial.dialRadiusForTest()
+            val down = android.os.SystemClock.uptimeMillis()
+            touch(dial, MotionEvent.ACTION_DOWN, bead, down)
+            // From thirty degrees, five minutes, back to minus ninety.
+            for (i in 1..30) {
+                ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+                touch(dial, MotionEvent.ACTION_MOVE, at(dial, 30.0 - i * 4.0, out), down)
+            }
+            val held = dial.beadForTest(ClockView.Hand.MINUTE)!!
+            val where = degreesOf(held)
+            val what = if (flat) "the flat countdown" else "the digits' countdown"
+            println("MEASURE $what wound back past the top: the bead at %.1f degrees, the screen at ${dial.readoutText()}, ${heard.hours} bells".format(where))
+            assertEquals("$what: where the bead is held", 0.0, minOf(where, 360.0 - where), 1.5)
+            assertEquals("$what: the screen", "00:00:00", dial.readoutText())
+            assertEquals("$what: bells asked for", 0, heard.hours)
+            touch(dial, MotionEvent.ACTION_UP, at(dial, -90.0, out), down)
+            assertEquals("$what: what it was set to", 0L, set)
+            assertFalse("$what: springs back", dial.handInPlay())
+        }
+        // The dial with hands keeps its hands' ways: past the top is an
+        // hour gone by, and below nothing they spring back up to it.
+        val heard = Heard()
+        val hands = countdown(screen = false) { soundListener = heard }
+        // Taken by its body, beyond the hour hand's reach: at its tip is
+        // the band the second hand is caught in.
+        val r = 0.62f
+        val minute = at(hands, degreesOf(hands.handTipForTest(ClockView.Hand.MINUTE)), r)
+        val down = android.os.SystemClock.uptimeMillis()
+        touch(hands, MotionEvent.ACTION_DOWN, minute, down)
+        for (i in 1..30) {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+            touch(hands, MotionEvent.ACTION_MOVE, at(hands, 30.0 - i * 4.0, r), down)
+        }
+        assertEquals("the hand taken", ClockView.Hand.MINUTE, hands.grabbedHandForTest())
+        println("MEASURE the hands wound back past the top: the screen at ${hands.readoutText()}, ${heard.hours} bells")
+        assertTrue("the hands wound back past the top asked for no bell", heard.hours >= 1)
+        touch(hands, MotionEvent.ACTION_UP, at(hands, -90.0, r), down)
+        assertTrue("the hands below nothing do not spring back", hands.handInPlay())
     }
 
     @Test
