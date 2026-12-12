@@ -131,6 +131,33 @@ class SettingsOfTheLentFaceTest {
         }
     }
 
+    /**
+     * The way a sundial's compass came to be left on in the world.
+     *
+     * Shown off on a phone that keeps the world, the sundial is lent by
+     * its widget. Its settings were the world's: no "Hold it in your
+     * hand" anywhere, and "Point the phone at the sun" where it might be
+     * — which, switched on for the sundial's sake, did nothing to the
+     * sundial and was waiting in the world when the phone went back to
+     * it. The two are kept apart: each face's settings have its own and
+     * not the other's.
+     */
+    @Test
+    fun `a sundial lent to a phone that keeps the world has the sundial's compass in its settings`() {
+        settled(Face.HEMISPHERE)
+        Robolectric.buildActivity(MainActivity::class.java, fromTheWidgetOf(Face.SUNDIAL)).use { main ->
+            main.setup()
+            idle()
+            assertEquals(Face.SUNDIAL, main.get().faceForTest())
+            val settings = settingsFrom(main.get())
+            idle()
+            val rows = keysOn(advancedOf(settings))
+            assertTrue("the lent sundial's settings have no way to hold it in the hand", Prefs.SUNDIAL_COMPASS in rows)
+            assertFalse("the lent sundial's settings offer to point the world at the sun", Prefs.HEMISPHERE_COMPASS in rows)
+            settings.pause().stop().destroy()
+        }
+    }
+
     /** And with no face lent, they are the stored face's, as they were. */
     @Test
     fun `with nothing lent the settings are the stored face's`() {
