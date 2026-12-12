@@ -15,7 +15,10 @@ import org.junit.runner.RunWith
  * nothing here re-derives them — so what is left to get wrong is which
  * nine light for each digit, and that is a table somebody typed. The four
  * numerals in the drawing pin part of it down; a photograph of the real
- * tube counting `12345678` pinned the rest.
+ * tube counting `12345678` pinned most of the rest, and the owner of the
+ * display pinned the last of it: the dash at the waist is the `4`'s and
+ * nobody else's, and the `0` is the half-height nought of Sharp's
+ * handwritten style.
  *
  * What the tests below look for is not "does 5 equal what I typed for 5",
  * which is a mirror. It is the handful of things that are true of this
@@ -52,28 +55,46 @@ class RomanCometTest {
     }
 
     /**
-     * There is no middle rail on this display, and `2` and `3` are where
-     * that shows.
+     * There is no middle rail on this display, and the dash at the waist is
+     * not one: it is the `4`'s, and nothing else lights it.
      *
      * Every other display's `2` and `3` light their middle bar. These do
      * not, because their arms already cross the centre — the top-right arm
      * of a `2` runs into its bottom-left one and they meet there on their
-     * own. The waist dash is not a rail; it is the short piece that fills
-     * the corner those crossings leave open, which is why it belongs to
-     * `4`, `5`, `6`, `8` and `9` and to nothing else.
-     *
-     * This is the whole difference between the Comet's table and a
-     * seven-bar table with the names changed, so it is the assertion that
-     * would catch that mistake.
+     * own. The dash was lit in `5`, `6`, `8` and `9` as well until the
+     * owner of the display said what it is for: "el segmento exclusivo del
+     * 4 que parece un guion". In those four it read as a minus sign stuck
+     * to the digit, and it is the piece that finishes the `4`'s crossbar
+     * on the far side of its stem — which no other digit has.
      */
     @Test
-    fun `the waist is not a middle rail`() {
-        for (c in "45689") {
-            assertTrue("$c has no waist", of(c) and Segments.WAIST != 0)
-        }
-        for (c in "01237") {
+    fun `the waist is the four's alone`() {
+        assertTrue("4 has no waist", of('4') and Segments.WAIST != 0)
+        for (c in "012356789") {
             assertTrue("$c lit the waist", of(c) and Segments.WAIST == 0)
         }
+    }
+
+    /**
+     * The nought is half a digit tall, which is the only way this display
+     * can tell it from an `8`.
+     *
+     * There is no upright on the right of the top half and none on the
+     * left of the bottom one — the arms go into the middle instead — so a
+     * full-height nought is the `8`'s figure and nothing else. With the
+     * waist gone from the `8` the two would be the same metal. Sharp's
+     * handwritten displays had the answer: their `0` is a small one, the
+     * bottom loop alone.
+     */
+    @Test
+    fun `the nought is the bottom loop`() {
+        val top = Segments.ROOF or Segments.ARM_NW or Segments.STEM_UP or
+            Segments.ARM_NE or Segments.WAIST
+        assertTrue("the nought reaches the top half", of('0') and top == 0)
+        assertTrue(
+            "the nought is not a loop",
+            of('0') == Segments.ARM_SW or Segments.ARM_SE or Segments.FLOOR
+        )
     }
 
     /**
@@ -98,8 +119,8 @@ class RomanCometTest {
     }
 
     /**
-     * Eight lights everything except the stems, and every digit without a
-     * stroke through it fits inside it.
+     * Eight lights everything except the stems and the four's dash, and
+     * every digit without a stroke through it fits inside it.
      *
      * The `8` on a segment display is the test pattern — it is what the
      * display looks like with the mask off — and any digit that lights
@@ -112,9 +133,9 @@ class RomanCometTest {
         for (c in "023569") {
             assertEquals("$c goes outside the eight", 0, of(c) and eight.inv())
         }
-        // And it really is all seven of the rest.
+        // And it really is all six of the rest.
         val every = Segments.bars(nine).fold(0) { a, b -> a or b.bit }
-        assertEquals(every and stems.inv(), eight)
+        assertEquals(every and (stems or Segments.WAIST).inv(), eight)
     }
 
     /** A calculator has ten digits and a minus, and not one letter. */
@@ -198,16 +219,53 @@ class RomanCometTest {
     }
 
     /**
-     * The colon beside these digits is the drawing's two lamps and not two
-     * dots of the bar's own width.
+     * The colon's lamps are as wide as the widest stroke of the digit, and
+     * no wider.
      *
-     * The pen here is a third of what the other displays draw with, so a
-     * separator sized from it comes out as two specks. The drawing has the
-     * answer and it is three pen widths across.
+     * They were the drawing's lamps, nearly twice the broadest metal on
+     * the display, and the owner called them tremendous. The widest
+     * stroke is measured here rather than trusted: the largest circle
+     * that fits inside any of the nine outlines, found by walking a fine
+     * grid over each bar and asking how far each point inside it is from
+     * its edge.
      */
     @Test
-    fun `the separator is the drawing's, not the pen's`() {
-        assertTrue(Segments.separator(nine) > Segments.native(nine) * 3f)
+    fun `the separator is as wide as the widest stroke`() {
+        val ratio = Segments.aspect(nine)
+        var widest = 0f
+        for (bar in Segments.bars(nine)) {
+            val o = bar.outline!!
+            val n = o.size / 2
+            val xs = FloatArray(n) { o[2 * it] * ratio }
+            val ys = FloatArray(n) { o[2 * it + 1] }
+            val steps = 140
+            for (gx in 0..steps) for (gy in 0..steps) {
+                val x = xs.min() + (xs.max() - xs.min()) * gx / steps
+                val y = ys.min() + (ys.max() - ys.min()) * gy / steps
+                var inside = false
+                var j = n - 1
+                for (i in 0 until n) {
+                    if ((ys[i] > y) != (ys[j] > y) &&
+                        x < (xs[j] - xs[i]) * (y - ys[i]) / (ys[j] - ys[i]) + xs[i]
+                    ) inside = !inside
+                    j = i
+                }
+                if (!inside) continue
+                var d = Float.MAX_VALUE
+                for (i in 0 until n) {
+                    val k = (i + 1) % n
+                    val ex = xs[k] - xs[i]
+                    val ey = ys[k] - ys[i]
+                    val l2 = ex * ex + ey * ey
+                    val t = if (l2 == 0f) 0f else (((x - xs[i]) * ex + (y - ys[i]) * ey) / l2).coerceIn(0f, 1f)
+                    d = minOf(d, kotlin.math.hypot(x - xs[i] - ex * t, y - ys[i] - ey * t))
+                }
+                widest = maxOf(widest, 2f * d)
+            }
+        }
+        assertEquals(widest, Segments.separator(nine), widest * 0.03f)
+        // Several pens, still: the lamps are not specks.
+        assertTrue(Segments.separator(nine) > Segments.native(nine) * 2f)
         // And nothing changed for the two displays that never had one
         // drawn: their colon is still made out of their own bar.
         for (other in listOf(Segments.Kind.SEVEN, Segments.Kind.STAR)) {

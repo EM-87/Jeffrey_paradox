@@ -39,6 +39,7 @@ class PitchBlackTest {
     fun clean() {
         TimeKeeper.standingAtForTest = null
         PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
+        AlarmStore.forget()
     }
 
     private fun settled(face: Face, night: Boolean, theme: String? = null) {
@@ -49,6 +50,10 @@ class PitchBlackTest {
             .putBoolean(Prefs.NIGHT_DIM, night)
             .apply { if (theme != null) putString(Prefs.THEME, theme) }
             .commit()
+        // The list of alarms is kept in memory once read, and a test that
+        // ran before this one in the same process may have left it full:
+        // the alarm card is then a card of rows, not a card on black.
+        AlarmStore.forget()
         TimeKeeper.standingAtForTest = java.util.Calendar.getInstance().apply {
             set(2026, java.util.Calendar.AUGUST, 27, 23, 15, 0)
         }.timeInMillis

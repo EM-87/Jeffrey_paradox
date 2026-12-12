@@ -241,8 +241,8 @@ object Segments {
      *
      * Four of them were in the drawing already — it spells `12:43` in lit
      * segments in one corner — and the owner of this app sent a photograph
-     * of the real tube counting `12345678` to settle the rest, which is
-     * the only reason `7` is an arm and a stem rather than the two
+     * of the real tube counting `12345678` to settle most of the rest,
+     * which is the only reason `7` is an arm and a stem rather than the two
      * right-hand arms a seven-bar display would use.
      *
      * The tell that this is the machine's table and not a translation of
@@ -250,18 +250,31 @@ object Segments {
      * display's `2` and `3` light their middle rail. They do not need it —
      * their arms already cross the middle — and putting it in makes both
      * of them read as an `8` with pieces missing.
+     *
+     * The dash at the waist is the `4`'s alone. It was lit in `5`, `6`, `8`
+     * and `9` too until the owner said what it is — "el segmento exclusivo
+     * del 4 que parece un guion" — and in those four it read as a minus
+     * stuck to the digit. It is the end of the `4`'s crossbar on the far
+     * side of its stem, which no other digit has.
+     *
+     * And the `0` is half a digit tall: the bottom loop and nothing else.
+     * This display has no upright on the right of its top half and none on
+     * the left of its bottom one — the arms run into the middle instead —
+     * so a full-height nought is the `8`'s figure, and with the dash gone
+     * from the `8` the two were the same metal. Sharp's handwritten
+     * displays had already answered it: their nought is a small one.
      */
     private val COMET = intArrayOf(
-        ROOF or ARM_NW or ARM_NE or ARM_SW or ARM_SE or FLOOR,           // 0
+        ARM_SW or ARM_SE or FLOOR,                                       // 0
         STEM_UP or STEM_DOWN,                                            // 1
         ROOF or ARM_NE or ARM_SW or FLOOR,                               // 2
         ROOF or ARM_NE or ARM_SE or FLOOR,                               // 3
         ARM_NW or ARM_NE or WAIST or STEM_DOWN,                          // 4
-        ROOF or ARM_NW or WAIST or ARM_SE or FLOOR,                      // 5
-        ROOF or ARM_NW or WAIST or ARM_SW or ARM_SE or FLOOR,            // 6
+        ROOF or ARM_NW or ARM_SE or FLOOR,                               // 5
+        ROOF or ARM_NW or ARM_SW or ARM_SE or FLOOR,                     // 6
         ROOF or ARM_NE or STEM_DOWN,                                     // 7
-        ROOF or ARM_NW or ARM_NE or WAIST or ARM_SW or ARM_SE or FLOOR,  // 8
-        ROOF or ARM_NW or ARM_NE or WAIST or ARM_SE or FLOOR             // 9
+        ROOF or ARM_NW or ARM_NE or ARM_SW or ARM_SE or FLOOR,           // 8
+        ROOF or ARM_NW or ARM_NE or ARM_SE or FLOOR                      // 9
     )
 
     // ------------------------------------------------------- the shapes
@@ -282,12 +295,11 @@ object Segments {
      * must overlap it rather than stop short: 0 neither, -1 the start, 1
      * the end, 2 both.
      *
-     * [curved] says the outline bends, and so changes which way the
-     * thickness knob works on it: a bent bar is grown outwards from its
-     * own edges rather than away from the straight line between its ends,
-     * or the bend gets deeper instead of the metal getting thicker. Rome's
-     * bars are straight and take the simpler treatment; the Comet's are
-     * all bend.
+     * [curved] says the outline bends: its vertices are points walked off
+     * arcs, and [SegmentGeometry] puts the arcs back between them and
+     * grows the bar by the display's pen. Rome's bars are straight metal
+     * with their corners taken off, keep their facets, and grow by their
+     * own width; the Comet's are all bend.
      */
     class Bar(
         val bit: Int,
@@ -364,16 +376,22 @@ object Segments {
      * How fat the dots of a separator are on [kind], across, as a share of
      * a digit's height.
      *
-     * A separate measurement from [native], because on the two displays
-     * that were drawn with one it is not the bar's thickness: Rome's dot
-     * is a third again as wide as its rails, and the Comet's colon is
-     * three pen widths across — a pair of round lamps beside a display of
-     * hairline strokes, which is what the drawing shows and what a colon
-     * made out of the bar's own width threw away.
+     * A separate measurement from [native], because on the two drawn
+     * displays it is not the bar's thickness. Rome's dot is a third again
+     * as wide as its rails, out of its drawing.
+     *
+     * The Comet's lamps are as wide as the widest stroke of the digit
+     * beside them: the largest circle that fits inside any of the nine,
+     * which is the flag of the `1` at 0.0845 of the height. They were
+     * 0.151 — the drawing's lamps, nearly twice the broadest piece of
+     * metal on the display and five times its pen — and the owner called
+     * them "tremendamente grande", which they were. A dot as wide as the
+     * stems is what a typeface's colon is, and the strokes of this one
+     * swell from a pen of 0.032 to that.
      */
     fun separator(kind: Kind): Float = when (kind) {
         Kind.SIXTEEN -> 0.1080f
-        Kind.NINE -> 0.1510f
+        Kind.NINE -> 0.0845f
         else -> native(kind) * 1.6f
     }
 
@@ -471,9 +489,12 @@ object Segments {
      * the drawing had already worked out what this display was for.
      *
      * Every vertex here is the file's. The curves in it are arcs, which a
-     * polygon cannot hold, so each one is walked at a step fine enough that
-     * it never sags more than a four-hundredth of a module — under a pixel
-     * at any size a phone will draw this at.
+     * polygon cannot hold, so each one was walked — at a step that keeps
+     * the chord within a four-hundredth of a module of the arc, which was
+     * true and not enough: round a tip that is sixty degrees a step, and
+     * joined with straight lines it drew facets and, on the floor's
+     * bulge, a wedge. The painter no longer joins them with lines; see
+     * [SegmentGeometry] for the arcs it draws through them.
      *
      * Two measurements out of the same file:
      *
