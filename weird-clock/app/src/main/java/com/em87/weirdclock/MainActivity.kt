@@ -935,11 +935,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         val half = pager.width / 2
         if (standing && (!desk || world.layoutParams.width != half)) {
             if (!desk) zoomBeforeDesk = world.zoom
+            // The sky on the left and the world on the right, as the two
+            // stand in the list of clocks to choose from: asked for from
+            // a phone, so that the desk is not the menu the wrong way round.
             world.layoutParams = android.widget.FrameLayout.LayoutParams(
-                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START
+                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END
             )
             sky.layoutParams = android.widget.FrameLayout.LayoutParams(
-                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END
+                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START
             )
             sky.visibility = View.VISIBLE
             world.zoomMost = world.zoomFor(Desk.WORLD_MOST)
@@ -968,6 +971,19 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             homeButtonRow?.visibility = View.VISIBLE
             SystemChrome.bars(this, hidden = false)
         }
+        // No way from the desk to the month or the alarms: asked for from
+        // a phone. Neither button among the ones a tap brings back, and no
+        // swiping across to them — the two are a desk, not a card in a
+        // row, and the solar system the month was is already beside the
+        // world. Upright, both come back.
+        homeButtonRow?.let { buttons ->
+            for ((card, button) in doorsFrom(buttons)) {
+                if (card == Card.CALENDAR || card == Card.ALARM) {
+                    button?.visibility = if (standing || card !in face.cards) View.GONE else View.VISIBLE
+                }
+            }
+        }
+        pager.isUserInputEnabled = row == Row.MIDDLE && !standing
         if (!standing) return
         val bare = !chromeIsBeingShown()
         settingsButton?.visibility = if (bare) View.GONE else View.VISIBLE
@@ -2382,7 +2398,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 // — it has no hands — so it is given nobody to tell.
                 sky.shakeDropEnabled = false
                 sky.skyOnly = true
-                sky.dateGivesWay = true
+                // And no date under it — see [ClockView.writesDate].
+                sky.writesDate = false
                 // What is behind the world beside it, so that the two
                 // halves of the screen are one piece of space.
                 sky.setBackgroundColor(HemisphereView.SPACE)
@@ -5231,7 +5248,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // swallowing the gesture in the dial does not stop it, because by
         // the time a swipe has been recognised the pager has been scrolling
         // for a while already. Only the middle row is safe to drag through.
-        pager.isUserInputEnabled = row == Row.MIDDLE
+        pager.isUserInputEnabled = row == Row.MIDDLE && !desk
         // The watches stand upright. Asked for from a phone: on its side
         // the stopwatch laid its screen of digits over its dial, and a
         // watch is worked with the volume keys as well as a finger — which

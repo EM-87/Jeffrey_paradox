@@ -274,7 +274,7 @@ class DeskModeTest {
     }
 
     @Test
-    fun `on its side the world has the left half and the solar system the right, at one size`() = app { app ->
+    fun `on its side the solar system has the left half and the world the right, at one size`() = app { app ->
         assertTrue("the phone is on its side on the world's clock and nothing happened", app.deskForTest())
         relaid(app)
         val world = app.hemisphereForTest()!!
@@ -283,11 +283,13 @@ class DeskModeTest {
         assertEquals(View.VISIBLE, sky.visibility)
         assertEquals("the world's half", screen.width / 2, world.width)
         assertEquals("the sky's half", screen.width / 2, sky.width)
-        assertEquals("where the world's half begins", 0, world.left)
+        // The sky on the left and the world on the right, as the two
+        // stand in the list of clocks: asked for from a phone.
+        assertEquals("where the sky's half begins", 0, sky.left)
         // To the right-hand edge, which on a screen an odd number of
         // pixels wide is a pixel past the middle.
-        assertEquals("where the sky's half ends", screen.width, sky.right)
-        assertEquals("where the sky's half begins", screen.width / 2f, sky.left.toFloat(), 1f)
+        assertEquals("where the world's half ends", screen.width, world.right)
+        assertEquals("where the world's half begins", screen.width / 2f, world.left.toFloat(), 1f)
         assertEquals(world.height, sky.height)
         val r = worldRadius(world)
         println("MEASURE on a screen ${screen.width}x${screen.height}: the world %.1f px in radius and the solar system %.1f, each in a half ${world.width} wide".format(r, sky.dialRadiusForTest()))
@@ -305,21 +307,21 @@ class DeskModeTest {
         assertFalse("the system's bars are across the top of the two", barsShown(app))
         val map = shoot(app, "desk-as-it-comes")
         oneSizeOnTheGlass(map, "as it comes")
-        // On the glass: something of the world left of the middle and
-        // something of the sky right of it, on the line through both.
+        // On the glass: something of the sky left of the middle and
+        // something of the world right of it, on the line through both.
         fun lit(x: Int): Boolean {
             val p = map.getPixel(x, map.height / 2 + (r * 0.5f).toInt())
             return (p shr 16 and 0xFF) + (p shr 8 and 0xFF) + (p and 0xFF) > 40
         }
-        assertTrue("nothing is drawn in the world's half", (0 until map.width / 2 step 3).any { lit(it) })
-        assertTrue("nothing is drawn in the sky's half", (map.width / 2 until map.width step 3).any { lit(it) })
+        assertTrue("nothing is drawn in the sky's half", (0 until map.width / 2 step 3).any { lit(it) })
+        assertTrue("nothing is drawn in the world's half", (map.width / 2 until map.width step 3).any { lit(it) })
         // One piece of space behind both: either side of the middle, in
         // a corner where there is nothing, it is the same black.
         assertEquals("what is behind the sky's half", map.getPixel(map.width / 2 - 20, 12), map.getPixel(map.width / 2 + 20, 12))
         assertEquals(HemisphereView.SPACE, map.getPixel(map.width / 2 + 20, 12))
-        // And the sky's date is under it, where there is room for it.
-        assertEquals("the date under the solar system at its least", 8, sky.sevenBarCharsForTest())
-        assertFalse("the date is there and a finger cannot find it", sky.dateRowForTest().isEmpty)
+        // And no date under the sky: the world beside it says when it is.
+        assertEquals("the date under the solar system at its least", 0, sky.sevenBarCharsForTest())
+        assertTrue("a date that is not there can be touched", sky.dateRowForTest().isEmpty)
     }
 
     @Test
@@ -332,12 +334,7 @@ class DeskModeTest {
             assertEquals("$what: the sky's radius beside a world of ${worldRadius(world)}", worldRadius(world), sky.dialRadiusForTest(), 1f)
         }
         val least = worldRadius(world)
-        // Drawn once as they come, so that the date under the sky has
-        // been somewhere: what is asked at the end is that it is not
-        // still there.
         shoot(app, "desk-before-the-pinch")
-        val wasDated = sky.dateRowForTest()
-        assertFalse("the date under the sky has no place before the pinch", wasDated.isEmpty)
         // Two fingers on the sky, moved apart: well apart, since the
         // first centimetre of a pinch is the phone making up its mind.
         pinch(sky, 600f, 860f)
@@ -380,9 +377,9 @@ class DeskModeTest {
         assertTrue("the most is $most and the least $least", most > least * 1.15f)
         val large = shoot(app, "desk-at-its-most")
         oneSizeOnTheGlass(large, "at their most")
-        // Pinched out to the height of the screen there is no room
-        // under the sky for its date, and it is not drawn across the
-        // foot of it: nothing is lit in the row's colour there.
+        // Pinched out to the height of the screen there is no date drawn
+        // across the foot of the sky either: nothing is lit in the row's
+        // colour there.
         val foot = sky.top + sky.height / 2 + (most * 0.92f).toInt()
         var dated = 0
         for (y in foot until large.height) for (x in sky.left + sky.width / 4 until sky.left + 3 * sky.width / 4) {
@@ -391,10 +388,7 @@ class DeskModeTest {
         }
         assertEquals("pixels of a date across the foot of the sky", 0, dated)
         assertEquals(0, sky.sevenBarCharsForTest())
-        // Nor is it still there to be touched, where it was drawn when
-        // there was room for it.
         assertTrue("a date that is not drawn can still be touched at ${sky.dateRowForTest()}", sky.dateRowForTest().isEmpty)
-        assertFalse("where the date was is still the date's to be touched", sky.dateRowAtForTest(wasDated.centerX(), wasDated.centerY()))
         assertEquals(1f, sky.orreryZoomForTest(), 0f)
     }
 
@@ -573,7 +567,8 @@ class DeskModeTest {
             assertTrue(app.deskForTest())
             assertEquals("the world's half of a window 2000 wide", 1000, world.width)
             assertEquals("the sky's half of a window 2000 wide", 1000, sky.width)
-            assertEquals(2000, sky.right)
+            assertEquals(2000, world.right)
+            assertEquals(0, sky.left)
             assertEquals("the size of the two in a narrower window", lying, world.zoom, 0f)
             assertEquals(worldRadius(world), sky.dialRadiusForTest(), 1f)
             // And stood up again, the world is where it was left
@@ -619,15 +614,14 @@ class DeskModeTest {
     }
 
     /**
-     * Giving way is for the sky beside the world and for no other. The
-     * same sky on its own card, in a room just as short and drawn just
-     * as large, keeps its date: across the foot of its orbits, which is
-     * where it has always been put when there is nowhere else, and
-     * which on its own card is better than a sky that cannot say when
-     * it is.
+     * No date is for the sky beside the world and for no other. The same
+     * sky on its own card, in a room just as short and drawn just as
+     * large, keeps its date: across the foot of its orbits, which is
+     * where it has always been put when there is nowhere else, and which
+     * on its own card is better than a sky that cannot say when it is.
      */
     @Test
-    fun `only the sky beside the world gives its date up for want of room`() = app { app ->
+    fun `only the sky beside the world writes no date`() = app { app ->
         relaid(app)
         val beside = app.deskSkyForTest()!!
         val own = app.orreryCardForTest()!!
@@ -640,7 +634,7 @@ class DeskModeTest {
             sky.layout(0, 0, 1336, 1233)
             sky.draw(Canvas(Bitmap.createBitmap(1336, 1233, Bitmap.Config.ARGB_8888)))
         }
-        assertEquals("the date of the sky beside the world, with no room under it", 0, beside.sevenBarCharsForTest())
+        assertEquals("the date of the sky beside the world", 0, beside.sevenBarCharsForTest())
         assertTrue(beside.dateRowForTest().isEmpty)
         assertEquals("the date of the sky on its own card, with no room under it", 8, own.sevenBarCharsForTest())
         assertFalse("the date on the sky's own card cannot be touched", own.dateRowForTest().isEmpty)
@@ -653,6 +647,30 @@ class DeskModeTest {
      * well as on where it goes: told a most that is short of where it
      * is, it comes in to it.
      */
+    /**
+     * No way from the desk to the month or the alarms. Asked for from a
+     * phone: neither button among the ones a tap brings back, and no
+     * swiping across to them. Stood up, both are back.
+     */
+    @Test
+    fun `on its side there is no way to the month or the alarms`() = app { app ->
+        relaid(app)
+        val world = app.hemisphereForTest()!!
+        touch(world, 90f, 60f)
+        assertEquals("the buttons a tap brings back", View.VISIBLE, app.findViewById<View>(R.id.home_button_row).visibility)
+        assertEquals("the way to the month", View.GONE, app.findViewById<View>(R.id.to_calendar_button).visibility)
+        assertEquals("the way to the alarms", View.GONE, app.findViewById<View>(R.id.to_alarms_button).visibility)
+        assertEquals("the way to the stopwatch", View.VISIBLE, app.findViewById<View>(R.id.to_stopwatch_button).visibility)
+        val pager = app.findViewById<androidx.viewpager2.widget.ViewPager2>(R.id.pager)
+        assertFalse("the desk can be swiped off", pager.isUserInputEnabled)
+        val screen = app.findViewById<View>(android.R.id.content)
+        turned(app, screen.height, screen.width)
+        assertFalse(app.deskForTest())
+        assertEquals("the way to the month, stood up", View.VISIBLE, app.findViewById<View>(R.id.to_calendar_button).visibility)
+        assertEquals("the way to the alarms, stood up", View.VISIBLE, app.findViewById<View>(R.id.to_alarms_button).visibility)
+        assertTrue("stood up, the clock cannot be swiped off", pager.isUserInputEnabled)
+    }
+
     @Test
     fun `a most set short of where the world stands brings it in`() {
         val world = HemisphereView(context)

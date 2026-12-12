@@ -199,18 +199,16 @@ class ClockView @JvmOverloads constructor(
     var onDialScaleChanged: ((Float) -> Unit)? = null
 
     /**
-     * Whether the date under the solar system is left out where there
-     * is no room under the solar system for it.
+     * Whether the solar system writes its date under it.
      *
-     * It is put against the bottom of the face or the bottom of the
-     * screen, whichever comes first, which on a tall card is always the
-     * face. Beside the turning world on a phone lying on its side the
-     * sky can be pinched out until it has the height of the screen, and
-     * the row was then across the foot of it. The world's own ring of
-     * hours gets out of the way as the world is opened out; this is the
-     * sky's doing the same.
+     * On its own card it does: it is the one thing there that says when
+     * the sky is. Beside the turning world on a phone lying on its side
+     * it does not — asked for from a phone, as a thing the desk did not
+     * need: the world beside it says when it is, and the date was a row
+     * of digits under the sky that it had first given way for want of
+     * room and then stood across the foot of it.
      */
-    var dateGivesWay = false
+    var writesDate = true
         set(value) {
             if (field == value) return
             field = value
@@ -6773,11 +6771,8 @@ class ClockView @JvmOverloads constructor(
         val digitH = r * 0.13f
         val under = cy + boundaryRadius(180f) + digitH * 0.4f
         val yTop = min(under, height - digitH * 1.6f)
-        // Where there is no room under the sky for it, and it has been
-        // told to give way, there is no row: the alternative is the row
-        // across the bottom of the orbits, which is where it was taken
-        // from. See [dateGivesWay].
-        if (dateGivesWay && yTop < under) {
+        // A sky that writes no date has no row — see [writesDate].
+        if (!writesDate) {
             scripts.nothingWritten()
             sevenBarChars = 0
             dateRow.setEmpty()
