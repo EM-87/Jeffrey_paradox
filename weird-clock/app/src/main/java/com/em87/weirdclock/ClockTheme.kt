@@ -248,6 +248,30 @@ object ClockThemes {
         else -> MIDNIGHT
     }
 
+    /**
+     * Black with every pixel off.
+     *
+     * What the digits stand on wherever the face is meant to be black: the
+     * night theme, and any dark theme once the night has dimmed it. It
+     * was the night theme's own face, a blue-grey of 27, 30 and 40 that
+     * filled 96.6 % of the screen, and 8, 9 and 12 when dimmed. On a
+     * screen that lights each pixel itself that is the whole screen lit,
+     * all night, behind four digits — and asked for as black, for a phone
+     * left on beside the bed, it was black that was meant.
+     *
+     * The digits only. A dial is an object with a face of its own lying
+     * on the page, and the faces of the coloured themes are what they
+     * were chosen for, by day.
+     */
+    val PITCH: Int = 0xFF000000.toInt()
+
+    /** Whether the digits on [theme] stand on [PITCH] — the night theme always, a dark one at [night]. */
+    fun digitsOnBlack(theme: ClockTheme, night: Boolean): Boolean =
+        theme == MIDNIGHT || (night && !isPaleFace(theme))
+
+    /** [theme] on a black ground — see [PITCH]. */
+    fun pitch(theme: ClockTheme): ClockTheme = theme.copy(face = PITCH)
+
     /** Whether a theme's face is light enough to need dark ink on it. */
     fun isPaleFace(theme: ClockTheme): Boolean {
         val c = theme.face

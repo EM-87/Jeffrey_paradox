@@ -71,6 +71,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private var homeButtonRow: View? = null
     private var settingsButton: ImageButton? = null
 
+    /** How faint the settings button is by day, as the layout has it — see [NIGHT_BUTTONS]. */
+    private var settingsRest = 1f
+
     /**
      * The way to put the hands back, opposite the way to the settings.
      *
@@ -2101,10 +2104,33 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 else -> inflater.inflate(R.layout.page_right, parent, false)
                     .also { bindRightPage(it) }
             }
+            pages += view
+            paintPages()
             return PageHolder(view)
         }
 
         override fun onBindViewHolder(holder: PageHolder, position: Int) = Unit
+    }
+
+    /** The pages, as they are made, so their ground can follow the face's — see [paintPages]. */
+    private val pages = ArrayList<View>()
+
+    /** Whether the pages are black under a face that is — see [ClockThemes.PITCH]. */
+    private var pagesOnBlack = false
+
+    /**
+     * The ground of every page: black under digits on black, and the app's
+     * own blue-grey otherwise. The cards on them wear the face's theme
+     * already, and a black card on that blue-grey left a frame of it round
+     * each one: 11 % of the screen round the calendar, 68 % round the
+     * stopwatch and nearly all of the alarms' list.
+     */
+    private fun paintPages() {
+        val ground = if (pagesOnBlack) ClockThemes.PITCH else ContextCompat.getColor(this, R.color.app_background)
+        for (page in pages) {
+            page.setBackgroundColor(ground)
+            page.findViewById<View>(R.id.alarms_container)?.setBackgroundColor(ground)
+        }
     }
 
     /** C-1 calendar / S-1 stopwatch. */
@@ -2384,6 +2410,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         root.findViewById<ImageButton>(R.id.to_countdown_button)
             .setOnClickListener { goTo(Card.REVERSE) }
         settingsButton = root.findViewById<ImageButton>(R.id.settings_button).also { button ->
+            settingsRest = button.alpha
             button.setOnClickListener {
                 // Opening our own settings is not "leaving the app": don't
                 // fire up the countdown notification and floating bubble.
@@ -4281,8 +4308,20 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // face's answer to "ivory" was a cream solar system beside a
             // black sky.
             .let { if (face.alwaysNight && ClockThemes.isPaleFace(it)) ClockThemes.MIDNIGHT else it }
+            // The digits on the black theme, or on any dark one at night,
+            // stand on black: their pixels off — see [ClockThemes.PITCH].
+            .let { if (face == Face.DIGITAL && ClockThemes.digitsOnBlack(it, appliedNightDim)) ClockThemes.pitch(it) else it }
             .let { if (appliedNightDim) ClockThemes.dim(it) else it }
         cv.theme = resolvedTheme
+        pagesOnBlack = resolvedTheme.face == ClockThemes.PITCH
+        paintPages()
+        // The buttons on the page go down with the clock. Drawn in the
+        // phone's own grey at three fifths and three quarters, they were the
+        // brightest thing on a screen dimmed for the night: 153, 149 and
+        // 159 beside digits at 0, 68 and 76.
+        val buttons = if (appliedNightDim) NIGHT_BUTTONS else 1f
+        homeButtonRow?.alpha = buttons
+        settingsButton?.alpha = settingsRest * buttons
         paintSurround()
         cv.showDate = prefs.getBoolean(Prefs.SHOW_DATE, false)
         cv.dateFormatStyle = when (prefs.getString(Prefs.DATE_FORMAT, Prefs.DATE_FORMAT_NUMBER)) {
@@ -5652,5 +5691,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
         /** The alarms card at night. */
         private const val NIGHT_DIM_ALPHA = 0.45f
+
+        /** How much of themselves the page's buttons keep at night: what the night leaves of a colour. */
+        private const val NIGHT_BUTTONS = 0.30f
     }
 }
