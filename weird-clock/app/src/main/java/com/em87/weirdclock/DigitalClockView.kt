@@ -510,6 +510,12 @@ class DigitalClockView @JvmOverloads constructor(
     /** For the tests: what it asks for next. */
     internal fun frameDelayForTest(): Long = delayToNextFrame()
 
+    /** Where each row was last drawn, top and bottom, by the name it is drawn under. */
+    private val rowsDrawn = HashMap<String, Pair<Float, Float>>()
+
+    /** For the tests: that, for the row named [tag] — "t" the time, "a" the next alarm. */
+    internal fun rowDrawnForTest(tag: String): Pair<Float, Float>? = rowsDrawn[tag]
+
     private fun moving(): Boolean =
         drawn.values.any { android.os.SystemClock.uptimeMillis() - it.changedAt < changeMs() }
 
@@ -1328,6 +1334,7 @@ class DigitalClockView @JvmOverloads constructor(
     ) {
         val total = rowWidth(cells) * digitW
         var x = leftEdge ?: ((width - total) / 2f)
+        rowsDrawn[tag] = top to top + digitH
         val wasStroke = lit.strokeWidth
         val wasText = ink.textSize
         lit.strokeWidth = barWidth(digitH)
@@ -1350,7 +1357,10 @@ class DigitalClockView @JvmOverloads constructor(
                         drawHandles(canvas, x + w / 2f, top, digitH)
                     }
                 }
-                Cell.Colon -> drawColon(canvas, x + w / 2f, top, digitH)
+                // Only the time's colon keeps time. The others are times
+                // that are not now — the next alarm, another city's hour
+                // — and a colon ticking on them says they are.
+                Cell.Colon -> drawColon(canvas, x + w / 2f, top, digitH, still = tag != "t")
                 Cell.Slash -> drawSlash(canvas, x, top, w, digitH)
                 is Cell.Token -> drawToken(canvas, cell.sun, x + w / 2f, top, digitH)
             }
@@ -2063,9 +2073,9 @@ class DigitalClockView @JvmOverloads constructor(
      * [Segments.separator], which is there because a colon drawn at the
      * thickness of a hairline stroke disappears.
      */
-    private fun drawColon(canvas: Canvas, cx: Float, top: Float, h: Float) {
-        val breathing = breathing() && colonHeld == null
-        val on = colonHeld ?: (!blinkColon || breathing || DigitalReadout.blink(nowMs(), colonPeriodMs))
+    private fun drawColon(canvas: Canvas, cx: Float, top: Float, h: Float, still: Boolean = false) {
+        val breathing = breathing() && colonHeld == null && !still
+        val on = colonHeld ?: (still || !blinkColon || breathing || DigitalReadout.blink(nowMs(), colonPeriodMs))
         punctuation(on)
         // Breathing takes the same second the blink would have used and
         // spends it going round rather than switching: full at the top of
