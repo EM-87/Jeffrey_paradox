@@ -21,6 +21,15 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         /**
+         * The face on the clock's screen, which the settings are about.
+         *
+         * The stored one unless a widget has lent another for the visit —
+         * see [MainActivity.EXTRA_SHOW_FACE]. Come in by the globe's widget
+         * on a phone that keeps a dial, and the settings were the dial's.
+         */
+        const val EXTRA_FACE = "extra_settings_face"
+
+        /**
          * How far a row that hangs off another one is drawn in.
          *
          * Enough to be seen without being read as a different list — the
@@ -404,11 +413,27 @@ class SettingsActivity : AppCompatActivity() {
             FaceOptions.summaryFor(face, key)?.let { row.setSummary(it) }
         }
 
-        /** The face this app is wearing, for the screens to build against. */
+        /**
+         * The face this app is wearing, for the screens to build against:
+         * the one on the clock's screen, which a widget may have lent —
+         * see [EXTRA_FACE] — and otherwise the one stored.
+         */
         protected fun face(): Face {
+            activity?.intent?.getStringExtra(EXTRA_FACE)
+                ?.let { key -> Face.entries.firstOrNull { it.key == key } }
+                ?.let { return it }
             val prefs = preferenceManager.sharedPreferences ?: return Face.ANALOG
             return Face.of(prefs)
         }
+
+        /** What the hours are struck on, on the face these settings are about. */
+        protected fun bellStyle(): String? {
+            val prefs = preferenceManager.sharedPreferences ?: return null
+            return Prefs.bellStyle(prefs, face())
+        }
+
+        /** For the tests: that. */
+        internal fun bellStyleForTest(): String? = bellStyle()
 
         /** For the tests: paints one row as the list would when it arrives. */
         internal fun paintRowForTest(view: android.view.View) = paintFaded(view)
@@ -645,9 +670,16 @@ class SettingsActivity : AppCompatActivity() {
             // Without this the row above says "digits" while the fifty rows
             // under it go on asking about hands until you back out and come
             // in again.
-            findPreference<Preference>(Prefs.FACE)?.setOnPreferenceChangeListener { _, _ ->
-                view?.post { activity?.recreate() }
-                true
+            //
+            // And the face a widget lent is the one these screens are
+            // about — see [EXTRA_FACE] — so the row says so, and a face
+            // tapped that is not it is the one they are about from then on.
+            findPreference<FaceRowPreference>(Prefs.FACE)?.let { row ->
+                row.wearing = face()
+                row.chosen = { picked ->
+                    activity?.intent?.removeExtra(EXTRA_FACE)
+                    if (picked != row.wearing) view?.post { activity?.recreate() }
+                }
             }
             updateCitiesSummary()
             updateBirthdaySummary()
@@ -846,8 +878,7 @@ class SettingsActivity : AppCompatActivity() {
          * cheerfully play the previous style instead.
          */
         private fun playTestBells() {
-            val prefs = preferenceManager.sharedPreferences ?: return
-            chimePlayer.play(Bells.sample(Prefs.bellStyle(prefs)))
+            chimePlayer.play(Bells.sample(bellStyle() ?: return))
         }
     }
 

@@ -2355,7 +2355,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 // fire up the countdown notification and floating bubble.
                 openingSettings = true
                 inOwnSettings = true
-                startActivity(Intent(this, SettingsActivity::class.java))
+                // Told which clock is on the screen, which is not the
+                // one stored when a widget has lent its face for a visit:
+                // the settings are about the clock somebody is looking at.
+                startActivity(
+                    Intent(this, SettingsActivity::class.java)
+                        .putExtra(SettingsActivity.EXTRA_FACE, face.key)
+                )
             }
         }
         reassembleButton = root.findViewById<ImageButton>(R.id.reassemble_button).also { button ->

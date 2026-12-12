@@ -43,8 +43,19 @@ class FaceRowPreference @JvmOverloads constructor(
         Face.HEMISPHERE to R.drawable.ic_face_globe
     )
 
-    private fun current(): Face =
+    /**
+     * The face on the clock's screen, where that is not the one stored:
+     * a face a widget has lent for a visit. Null, it is the stored one.
+     */
+    var wearing: Face? = null
+
+    /** Told of every face tapped, after it has been written down. */
+    var chosen: ((Face) -> Unit)? = null
+
+    private fun stored(): Face =
         Face.entries.firstOrNull { it.key == getPersistedString(Face.ANALOG.key) } ?: Face.ANALOG
+
+    private fun current(): Face = wearing ?: stored()
 
     /** The face's name, as the list named it. */
     private fun nameOf(face: Face): CharSequence {
@@ -106,10 +117,15 @@ class FaceRowPreference @JvmOverloads constructor(
 
     /** A tap on a face: the same path a pick from the list took. */
     private fun choose(face: Face) {
-        if (face != current() && callChangeListener(face.key)) {
+        // Written down if it is not what is stored — which a lent face
+        // tapped is not: whoever taps the face they are looking at, in
+        // the settings, is asking to keep it.
+        if (face != stored() && callChangeListener(face.key)) {
             persistString(face.key)
-            notifyChanged()
         }
+        chosen?.invoke(face)
+        wearing = null
+        notifyChanged()
         // Said either way. A tap on the face already stored changes no
         // setting, and it is still an answer: the clock may be wearing a
         // face a widget lent it, and whoever taps the one the settings
