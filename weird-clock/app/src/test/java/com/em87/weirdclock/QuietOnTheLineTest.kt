@@ -108,6 +108,32 @@ class QuietOnTheLineTest {
         assertTrue("the bells in the background did not strike after the call", Bells.soundingUntil > 0L)
     }
 
+    /**
+     * Every way the clock's player has of making a sound asks first: the
+     * tick, the beep, a count of strikes, a peal, the quarters, the cuckoo
+     * and the two sounds of a hand let go. Each asked once, each held once.
+     */
+    @Test
+    fun `every sound the clock makes waits for the call`() {
+        val player = ChimePlayer()
+        player.hushed = { true }
+        val sounds = listOf<Pair<String, () -> Unit>>(
+            "the tick" to { player.playTick() },
+            "the beep" to { player.playBeep() },
+            "a count of strikes" to { player.playBellSequence(3, pairGrouping = false) },
+            "a peal" to { player.play(Bells.peal(Prefs.BELL_STYLE_COUNT, 15, 0, Bells.MARKS_HOUR)!!) },
+            "the quarters" to { player.playQuarters() },
+            "the cuckoo" to { player.playCuckoo() },
+            "a hand let go" to { player.playClack(0.8f) },
+            "a hand set down" to { player.playCushion(0.8f) }
+        )
+        for ((what, sound) in sounds) {
+            val held = player.hushedCount
+            sound()
+            assertEquals("$what during a call", held + 1, player.hushedCount)
+        }
+    }
+
     @Test
     fun `an alarm still rings`() {
         audio.mode = AudioManager.MODE_IN_CALL
