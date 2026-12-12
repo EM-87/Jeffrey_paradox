@@ -204,18 +204,22 @@ class OrreryYearTest {
      * that is.
      */
     @Test
-    fun `the year changes its writing at 1600, at 1970 and at three thousand`() {
+    fun `the year changes its writing at 1600, at 1970, at 2013 and at three thousand`() {
         assertEquals(OrreryYear.Script.ROMAN, OrreryYear.scriptFor(1))
         assertEquals(OrreryYear.Script.ROMAN, OrreryYear.scriptFor(1599))
         assertEquals(OrreryYear.Script.PRINTED, OrreryYear.scriptFor(1600))
         assertEquals(OrreryYear.Script.PRINTED, OrreryYear.scriptFor(1969))
         assertEquals(OrreryYear.Script.DIGITS, OrreryYear.scriptFor(1970))
         assertEquals(OrreryYear.Script.DIGITS, OrreryYear.scriptFor(1999))
-        assertEquals(OrreryYear.Script.DIGITS, OrreryYear.scriptFor(2999))
+        assertEquals(OrreryYear.Script.DIGITS, OrreryYear.scriptFor(2012))
+        assertEquals(OrreryYear.Script.SCREEN, OrreryYear.scriptFor(2013))
+        assertEquals(OrreryYear.Script.SCREEN, OrreryYear.scriptFor(2026))
+        assertEquals(OrreryYear.Script.SCREEN, OrreryYear.scriptFor(2999))
         assertEquals(OrreryYear.Script.YAUTJA, OrreryYear.scriptFor(3000))
         assertEquals(OrreryYear.Script.YAUTJA, OrreryYear.scriptFor(4321))
         assertEquals(1600, OrreryYear.ARABIC_FROM)
         assertEquals(1970, OrreryYear.SEGMENTS_FROM)
+        assertEquals(2013, OrreryYear.SCREEN_FROM)
     }
 
     /** Roman years are Roman; the others stay as figures. */
@@ -223,7 +227,8 @@ class OrreryYearTest {
     fun `only the years before 1600 are written in letters`() {
         assertEquals("MDXCIX", OrreryYear.yearText(1599, OrreryYear.Script.ROMAN))
         assertEquals("1750", OrreryYear.yearText(1750, OrreryYear.Script.PRINTED))
-        assertEquals("2026", OrreryYear.yearText(2026, OrreryYear.Script.DIGITS))
+        assertEquals("1999", OrreryYear.yearText(1999, OrreryYear.Script.DIGITS))
+        assertEquals("2026", OrreryYear.yearText(2026, OrreryYear.Script.SCREEN))
         assertEquals("3211", OrreryYear.yearText(3211, OrreryYear.Script.YAUTJA))
     }
 
@@ -348,19 +353,82 @@ class OrreryYearTest {
             0, clock.barsPaintedForTest()
         )
 
-        for (year in listOf(1980, 2026)) {
+        for (year in listOf(1980, 2012)) {
             clock.windOrreryToYearForTest(year)
             date = clock.orreryDateDigits()
             clock.draw(canvas)
             assertEquals(
                 "$year was sent somewhere other than the seven-bar row",
-                0, clock.barsPaintedForTest() + clock.yautjaCharsForTest() + clock.printedCharsForTest()
+                0, clock.barsPaintedForTest() + clock.yautjaCharsForTest() + clock.printedCharsForTest() +
+                    clock.screenCharsForTest()
             )
             assertEquals(
                 "$year is not lit, figure for figure",
                 date.count { it.isDigit() }, clock.sevenBarCharsForTest()
             )
         }
+
+        // And from 2013, in the phone's own type, every character of it.
+        for (year in listOf(2013, 2026, 2999)) {
+            clock.windOrreryToYearForTest(year)
+            date = clock.orreryDateDigits()
+            clock.draw(canvas)
+            assertEquals("$year is not set in the phone's own type", date.length, clock.screenCharsForTest())
+            assertEquals(
+                "$year was sent to another display as well",
+                0, clock.barsPaintedForTest() + clock.yautjaCharsForTest() + clock.printedCharsForTest() +
+                    clock.sevenBarCharsForTest()
+            )
+        }
+        // And wound on from there into every other alphabet, nothing is
+        // left counted as set in the phone's type: the count is of the
+        // row on the screen, not of the last one that was.
+        for (year in listOf(3400, 1500, 1750, 1980, -1250, -3200, -4000)) {
+            clock.windOrreryToYearForTest(2026)
+            clock.draw(canvas)
+            clock.windOrreryToYearForTest(year)
+            clock.draw(canvas)
+            assertEquals("$year is counted as set in the phone's type", 0, clock.screenCharsForTest())
+        }
+    }
+
+    /**
+     * From 2013 the date is set the way a phone sets it: in the phone's
+     * own sans-serif — Roboto on most Android phones, the face that
+     * Helvetica's line of grotesques came to on a screen — with figures
+     * all one width, so a date wound through the days does not shuffle
+     * from side to side, and with no nought in front of a single figure,
+     * which is a display's habit and not a phone's.
+     */
+    @Test
+    fun `the phone's years are written as a phone writes them`() {
+        val controller = org.robolectric.Robolectric
+            .buildActivity(MainActivity::class.java).setup()
+        val clock = (controller.get() as MainActivity).clockForTest()
+        clock.toggleOrrery()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(900))
+        val canvas = android.graphics.Canvas(
+            android.graphics.Bitmap.createBitmap(1080, 2000, android.graphics.Bitmap.Config.ARGB_8888)
+        )
+        clock.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(2000, android.view.View.MeasureSpec.EXACTLY)
+        )
+        clock.layout(0, 0, 1080, 2000)
+        clock.windOrreryToYearForTest(2026)
+        val date = clock.orreryDateDigits()
+        assertTrue("'$date' is not 2026 in figures", date.endsWith("/2026") && date.none { it in 'A'..'Z' })
+        assertTrue(
+            "'$date' has a nought in front of a single figure, the way a display writes one",
+            date.split("/").none { it.length > 1 && it.startsWith("0") }
+        )
+        clock.draw(canvas)
+        val paint = clock.screenPaintForTest()
+        assertEquals("not the phone's own sans-serif", android.graphics.Typeface.SANS_SERIF, paint.typeface)
+        assertEquals("the figures are not all one width", "tnum", paint.fontFeatureSettings)
+        // And what is said under it is said, as it was under the bars:
+        // the fifteenth of June 2026 is a new moon.
+        assertEquals("nothing is said under a date of the phone's years", "New moon", clock.orreryCaption())
     }
 
     /**

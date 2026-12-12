@@ -6,11 +6,12 @@ package com.em87.weirdclock
  * The solar system can be wound centuries either way, and a row of ordinary
  * digits says nothing about how far you have gone — 1804 and 3211 look
  * equally like today until you read them. So the writing changes with the
- * distance, and it changes where the writing did: lit bars back to 1970,
- * which is when there were bars to light; the same numerals set in type
- * back to 1600, which is when Europe had gone over to them; Roman
- * numerals before that; and something that is not ours at all past three
- * thousand.
+ * distance, and it changes where the writing did: the phone's own type
+ * back to 2013, which is when most phones were ones that set the time in
+ * type; lit bars back to 1970, which is when there were bars to light;
+ * the same numerals set in type back to 1600, which is when Europe had
+ * gone over to them; Roman numerals before that; and something that is
+ * not ours at all past three thousand.
  *
  * It is a joke about how far you have wound, and jokes on a clock have to
  * still be legible. Each script keeps the same three groups in the same
@@ -57,8 +58,15 @@ object OrreryYear {
          */
         PRINTED,
 
-        /** From 1970: the same figures on lit bars, which needs no comment. */
+        /** From 1970 to 2012: the same figures on lit bars, which needs no comment. */
         DIGITS,
+
+        /**
+         * From 2013: the figures as a phone sets them, in the phone's own
+         * sans-serif — see [SCREEN_FROM]. The time stopped being lit and
+         * went back to being type, on a screen this time.
+         */
+        SCREEN,
 
         /**
          * Past 3000. Marks on a star rather than bars in a rectangle, and
@@ -131,6 +139,30 @@ object OrreryYear {
     const val SEGMENTS_FROM = 1970
 
     /**
+     * The year the bars give way to type again: the year most of the
+     * people reading the time read it off a phone that sets it in type.
+     *
+     * "Usamos fuente de 7 segmentos a partir de 1970… pero ahora impera
+     * la Helvetica no?" It does, or its heirs do. The iPhone set its
+     * clock in Helvetica from 2007, in Helvetica Neue later and in San
+     * Francisco, which grew out of it, from 2015; Android has set it in
+     * Roboto, a grotesque of the same family, since 2011, and Roboto is
+     * the most used face on the web as well. A phone that wrote the time
+     * in lit bars was a phone that could not write it any other way, and
+     * 2013 is the year those stopped being most of them: "annual
+     * smartphone sales surpassed sales of feature phones for the first
+     * time in 2013" (Gartner, February 2014), fifty-three per cent of the
+     * year's phones. That is the same kind of line as [SEGMENTS_FROM]'s
+     * — the year a way of showing a number became the way most people
+     * saw one — so it is where this one is.
+     *
+     * The bars did not go anywhere, any more than Roman numerals did in
+     * 1600: ovens, car radios and alarm clocks still light them. But a
+     * date from 2026 is a date on a phone.
+     */
+    const val SCREEN_FROM = 2013
+
+    /**
      * Whether a date is printed rather than lit.
      *
      * Everything from the year one to 1969, in whichever numerals. The
@@ -157,7 +189,8 @@ object OrreryYear {
         year < 1 -> Script.EGYPTIAN
         year < ARABIC_FROM -> Script.ROMAN
         year < SEGMENTS_FROM -> Script.PRINTED
-        year < 3000 -> Script.DIGITS
+        year < SCREEN_FROM -> Script.DIGITS
+        year < 3000 -> Script.SCREEN
         else -> Script.YAUTJA
     }
 

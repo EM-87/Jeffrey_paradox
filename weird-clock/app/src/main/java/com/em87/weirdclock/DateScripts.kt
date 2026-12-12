@@ -157,6 +157,7 @@ class DateScripts {
         egyptiansPainted = 0
         wedgesPainted = 0
         printedChars = 0
+        screenChars = 0
     }
 
     /** For the tests: sixteen-bar modules in the last row the sky wrote. */
@@ -622,6 +623,7 @@ class DateScripts {
         barsPainted = 0
         wedgesPainted = 0
         printedChars = 0
+        screenChars = 0
     }
 
     /**
@@ -871,6 +873,7 @@ class DateScripts {
         barsPainted = 0
         egyptiansPainted = 0
         printedChars = 0
+        screenChars = 0
     }
 
     /** For the tests: wedges in the last row the sky wrote. */
@@ -925,10 +928,7 @@ class DateScripts {
     fun drawPrintedDate(
         canvas: Canvas, frame: Frame, text: String, cx: Float, top: Float, digitH: Float
     ) {
-        barsPainted = 0
-        egyptiansPainted = 0
-        wedgesPainted = 0
-        printedChars = 0
+        nothingWritten()
         if (text.isEmpty()) return
         // The groups are separated by a space in the string; on a printed
         // date a middle dot is what a Roman inscription actually used, and
@@ -952,6 +952,51 @@ class DateScripts {
     internal fun printedCharsForTest(): Int = printedChars
 
     private var printedChars = 0
+
+    /**
+     * The type a date is set in from 2013 — see [OrreryYear.SCREEN_FROM]:
+     * the phone's own sans-serif, which on most of them is Roboto, with
+     * every figure the same width, so that a date being wound through the
+     * days changes its figures without the row shuffling from side to
+     * side. Without the serif's letter-spacing: a phone does not set its
+     * clock as an inscription.
+     */
+    private val screenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.SANS_SERIF
+        fontFeatureSettings = "tnum"
+    }
+
+    /**
+     * A date set in the phone's own type: fitted to the row and sat on its
+     * line as the printed one is — see [drawPrintedDate] — so that winding
+     * across 2013 changes the face and not where the row is.
+     */
+    fun drawScreenDate(
+        canvas: Canvas, frame: Frame, text: String, cx: Float, top: Float, digitH: Float
+    ) {
+        nothingWritten()
+        if (text.isEmpty()) return
+        screenPaint.color = frame.ink.color
+        screenPaint.alpha = frame.ink.alpha
+        screenPaint.textSize = digitH * 1.10f
+        val room = frame.boxWidth * 0.86f
+        val wide = screenPaint.measureText(text)
+        if (wide > room && wide > 0f) screenPaint.textSize *= room / wide
+        val metrics = screenPaint.fontMetrics
+        val y = top + (digitH - (metrics.descent - metrics.ascent)) / 2f - metrics.ascent
+        canvas.drawText(text, cx, y, screenPaint)
+        screenChars = text.length
+    }
+
+    /** For the tests: characters set in the phone's own type in the last row the sky wrote. */
+    internal fun screenCharsForTest(): Int = screenChars
+
+    /** For the tests: what the phone's own type is set with. */
+    internal fun screenPaintForTest(): Paint = screenPaint
+
+    private var screenChars = 0
 
     /**
      * A frame for the camera: white ink on a box of a given width.

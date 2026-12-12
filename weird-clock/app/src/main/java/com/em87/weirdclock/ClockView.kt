@@ -636,6 +636,12 @@ class ClockView @JvmOverloads constructor(
     /** And characters set in type. */
     internal fun printedCharsForTest(): Int = scripts.printedCharsForTest()
 
+    /** For the tests: characters the last row set in the phone's own type. */
+    internal fun screenCharsForTest(): Int = scripts.screenCharsForTest()
+
+    /** For the tests: what the phone's own type is set with. */
+    internal fun screenPaintForTest(): Paint = scripts.screenPaintForTest()
+
     /** For the tests: the Egyptian date the wound sky is standing on. */
     internal fun egyptianDate(): EgyptianCalendar.Date = scripts.egyptianDate(orreryMs())
 
@@ -6480,7 +6486,7 @@ class ClockView @JvmOverloads constructor(
         // Figures set in type: no noughts in front of a single one, which
         // is a habit of displays with a fixed number of places and not of
         // anybody writing a date down.
-        if (script == OrreryYear.Script.PRINTED) {
+        if (script == OrreryYear.Script.PRINTED || script == OrreryYear.Script.SCREEN) {
             return "$first/$second/${OrreryYear.yearText(y, script)}"
         }
         // Before writing there is no date at all — not a blank one. An
@@ -6573,7 +6579,7 @@ class ClockView @JvmOverloads constructor(
             return date.king?.name
         }
         if (script != OrreryYear.Script.ROMAN && script != OrreryYear.Script.PRINTED &&
-            script != OrreryYear.Script.DIGITS
+            script != OrreryYear.Script.DIGITS && script != OrreryYear.Script.SCREEN
         ) {
             return null
         }
@@ -6818,6 +6824,10 @@ class ClockView @JvmOverloads constructor(
             // as Neptune over Babylon.
             OrreryYear.Script.ROMAN, OrreryYear.Script.PRINTED ->
                 scripts.drawPrintedDate(canvas, scriptFrame(), date, cx, yTop, digitH)
+            // And from 2013 in type again, the phone's own: the time has
+            // been read off a screen since, not off a row of bars.
+            OrreryYear.Script.SCREEN ->
+                scripts.drawScreenDate(canvas, scriptFrame(), date, cx, yTop, digitH)
             // Day and month on the sixteen-bar module, which can still
             // write a digit; the year on the star, which cannot write
             // anything anybody here can read.

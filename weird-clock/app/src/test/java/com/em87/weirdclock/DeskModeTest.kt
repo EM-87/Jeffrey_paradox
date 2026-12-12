@@ -334,7 +334,7 @@ class DeskModeTest {
         println("MEASURE what is lit round the world beside the sky: $dial pixels")
         assertEquals("pixels of a dial round the world beside the sky", 0, dial)
         // And no date under the sky: the world beside it says when it is.
-        assertEquals("the date under the solar system at its least", 0, sky.sevenBarCharsForTest())
+        assertEquals("the date under the solar system at its least", 0, sky.sevenBarCharsForTest() + sky.screenCharsForTest())
         assertTrue("a date that is not there can be touched", sky.dateRowForTest().isEmpty)
     }
 
@@ -405,7 +405,7 @@ class DeskModeTest {
             if ((p and 0xFF) > 150 && (p shr 16 and 0xFF) < 80) dated++
         }
         assertEquals("pixels of a date across the foot of the sky", 0, dated)
-        assertEquals(0, sky.sevenBarCharsForTest())
+        assertEquals(0, sky.sevenBarCharsForTest() + sky.screenCharsForTest())
         assertTrue("a date that is not drawn can still be touched at ${sky.dateRowForTest()}", sky.dateRowForTest().isEmpty)
         assertEquals(1f, sky.orreryZoomForTest(), 0f)
     }
@@ -649,9 +649,14 @@ class DeskModeTest {
             sky.layout(0, 0, 1336, 1233)
             sky.draw(Canvas(Bitmap.createBitmap(1336, 1233, Bitmap.Config.ARGB_8888)))
         }
-        assertEquals("the date of the sky beside the world", 0, beside.sevenBarCharsForTest())
+        // Written in whichever face its year is written in: bars to
+        // 2012, the phone's own type from 2013 — see [OrreryYear].
+        assertEquals("the date of the sky beside the world", 0, beside.sevenBarCharsForTest() + beside.screenCharsForTest())
         assertTrue(beside.dateRowForTest().isEmpty)
-        assertEquals("the date of the sky on its own card, with no room under it", 8, own.sevenBarCharsForTest())
+        assertEquals(
+            "the date of the sky on its own card, with no room under it",
+            own.orreryDateDigits().length, own.sevenBarCharsForTest() + own.screenCharsForTest()
+        )
         assertFalse("the date on the sky's own card cannot be touched", own.dateRowForTest().isEmpty)
         val row = own.dateRowForTest()
         assertTrue("it is at $row, which is not across the foot of the sky", row.top > 1233f * 0.75f && row.top < 1233f)
