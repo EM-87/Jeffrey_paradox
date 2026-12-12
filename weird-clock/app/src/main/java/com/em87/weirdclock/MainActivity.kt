@@ -5177,6 +5177,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     /** Whether the app is in front: what the calendar's sky asks before coming in — see [watchTheSand]. */
     private var resumed = false
 
+    /** Whether the weather's card is the one in front, as last seen — see [watchTheSand]. */
+    private var weatherIn = false
+
     /** The keys that work the watches, drawn — see [hintTheKeys]. */
     private var volumeHint: VolumeKeysHint? = null
 
@@ -5234,6 +5237,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      */
     private fun watchTheSand() {
         hintTheKeys()
+        // And the weather's card, which comes in each time it is arrived
+        // at — see [WeatherCardView.enter].
+        val weather = current() == Card.WEATHER
+        if (weather && !weatherIn) weatherCardView?.enter()
+        weatherIn = weather
         s3Sand?.watched = current() == Card.HOURGLASS
         // And the sky on the calendar's card, which comes in to the year
         // each time it is arrived at — see [ClockView.calendarWatched].

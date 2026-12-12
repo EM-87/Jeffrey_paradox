@@ -193,19 +193,140 @@ class WeatherCardView @JvmOverloads constructor(
         null -> ""
     }
 
-    /** The four numbers under the temperature, each with what it is. */
-    internal fun readings(): List<Pair<String, String>> {
+    /**
+     * The four numbers under the temperature, each with what it is — at
+     * [counted] of their value, which is all of it once the card is in:
+     * see [enter].
+     */
+    internal fun readings(counted: Double = 1.0): List<Pair<String, String>> {
         val none = "–"
         return listOf(
-            (sky.windKph.value?.let { context.getString(R.string.weather_kph, it.roundToInt()) } ?: none) to
+            (sky.windKph.value?.let { context.getString(R.string.weather_kph, (it * counted).roundToInt()) } ?: none) to
                 context.getString(R.string.weather_wind),
-            (sky.rainMmPerHour.value?.let { context.getString(R.string.weather_mm_hour, tenth(it)) } ?: none) to
+            (sky.rainMmPerHour.value?.let { context.getString(R.string.weather_mm_hour, tenth(it * counted)) } ?: none) to
                 context.getString(R.string.weather_rain),
-            (sky.cloudPercent.value?.let { context.getString(R.string.weather_percent, it.roundToInt()) } ?: none) to
+            (sky.cloudPercent.value?.let { context.getString(R.string.weather_percent, (it * counted).roundToInt()) } ?: none) to
                 context.getString(R.string.weather_cloud),
-            (sky.pressureHpa.value?.let { context.getString(R.string.weather_hpa, it.roundToInt()) } ?: none) to
+            (sky.pressureHpa.value?.let { context.getString(R.string.weather_hpa, (it * counted).roundToInt()) } ?: none) to
                 context.getString(R.string.weather_pressure)
         )
+    }
+
+    // ------------------------------------------------------- the entrance
+
+    /** When the card last came on, or less than nought for standing as it is. */
+    private var enteredAt = -1L
+
+    /**
+     * The card coming on: the readings counted up from nought, the next
+     * day's temperatures risen from the foot of their row, and the token
+     * brought up over its horizon — or, by night, through the moon's
+     * phases from the new one.
+     *
+     * "Que los números de temperatura diaria empiecen abajo y vayan
+     * subiendo con deceleración hasta su altura, que el token de la luna o
+     * sol vayan apareciendo desde luna nueva o desde amanecer… que los
+     * valores numéricos de temperatura actual, viento, presión, etc,
+     * empiecen a 0 y vayan incrementando." Each ends exactly on what it
+     * was going to: nothing here is a number of its own.
+     */
+    fun enter() {
+        enteredAt = android.os.SystemClock.uptimeMillis()
+        invalidate()
+    }
+
+    private fun since(): Long =
+        if (enteredAt < 0) Long.MAX_VALUE else android.os.SystemClock.uptimeMillis() - enteredAt
+
+    private fun entering(): Boolean = since() < maxOf(COUNT_MS, RISE_MS, TOKEN_MS)
+
+    /**
+     * How much of each reading is shown: counted up over [COUNT_MS], fast
+     * and then slower — the cube of the time left, the way a needle that
+     * has been thrown comes to rest.
+     */
+    private fun counted(): Double {
+        val t = since()
+        if (t >= COUNT_MS) return 1.0
+        val left = 1.0 - t.toDouble() / COUNT_MS
+        return 1.0 - left * left * left
+    }
+
+    /**
+     * How far up its column the temperature of step [i] has come, of the
+     * way it is going: launched from the foot and braked in proportion to
+     * its speed, which is the plainest thing a moving body does —
+     * 1 − e^(−t/τ), quickest at the start and slowing as it arrives — a
+     * column after the one before it, and put exactly where it was going
+     * at [RISE_MS].
+     */
+    private fun risen(i: Int): Float {
+        val t = since()
+        if (t >= RISE_MS) return 1f
+        val own = t - i * RISE_STAGGER_MS
+        if (own <= 0) return 0f
+        return (1.0 - Math.exp(-own / RISE_TAU_MS)).toFloat()
+    }
+
+    /** How far over its horizon the token's sun has come: a smoothstep over [TOKEN_MS]. */
+    private fun dawned(): Float {
+        val t = since()
+        if (t >= TOKEN_MS) return 1f
+        val x = t.toFloat() / TOKEN_MS
+        return x * x * (3f - 2f * x)
+    }
+
+    /**
+     * The instant whose moon the token shows: the new moon before [now]
+     * while the card comes on, and [now] once it is in, by way of every
+     * phase between. The new moon is found where the phase is nought —
+     * one step back by the phase's own share of a month, then Newton's
+     * steps on the true phase, which runs a little fast or slow of the
+     * mean month — see [SkyGlyph.phaseAt].
+     */
+    private fun moonAt(now: Long): Long {
+        val d = dawned()
+        if (d >= 1f) return now
+        var new = now - (SkyGlyph.phaseAt(now) * SYNODIC_MS).toLong()
+        repeat(4) {
+            var p = SkyGlyph.phaseAt(new)
+            if (p > 0.5) p -= 1.0
+            new -= (p * SYNODIC_MS).toLong()
+        }
+        return new + ((now - new) * d).toLong()
+    }
+
+    /** For the tests: whether the card is still coming on. */
+    internal fun enteringForTest(): Boolean = entering()
+
+    // The four readings and the temperature as they are drawn now.
+    private fun shownReadings(): List<Pair<String, String>> = readings(counted())
+
+    private fun shownTemperature(): String = degrees(sky.temperatureC.value?.times(counted()))
+
+    /** For the tests: the four readings as they are drawn now. */
+    internal fun shownReadingsForTest(): List<String> = shownReadings().map { it.first }
+
+    /** For the tests: the temperature as it is drawn now. */
+    internal fun shownTemperatureForTest(): String = shownTemperature()
+
+    /** For the tests: how high each of the next day's temperatures is drawn, of its column. */
+    internal fun stepLiftsForTest(): List<Float> = liftsShown()
+
+    /** For the tests: how far up the token's sun is, and the phase of its moon. */
+    internal fun tokenStateForTest(): Pair<Float, Double> = dawned() to SkyGlyph.phaseAt(moonAt(nowMs()))
+
+    // Each step's temperature's height in its column, as drawn.
+    private fun liftsShown(): List<Float> {
+        val steps = steps()
+        val known = steps.mapNotNull { it.degrees }
+        val low = known.minOrNull() ?: 0.0
+        val high = known.maxOrNull() ?: 0.0
+        return steps.mapIndexed { i, step ->
+            val lift = if (step.degrees == null || high - low < 0.5) 0.5f
+            else ((step.degrees - low) / (high - low)).toFloat()
+            lift * risen(i)
+        }
     }
 
     /** How many answered, and how long ago. */
@@ -341,7 +462,7 @@ class WeatherCardView @JvmOverloads constructor(
     /** The sky token, at any size: sun or moon for [atMs], and [look] in front of it. */
     private fun token(
         canvas: Canvas, x: Float, y: Float, radius: Float, atMs: Long,
-        look: Weather.Look?, sure: Boolean
+        look: Weather.Look?, sure: Boolean, risen: Float = 1f, phaseAtMs: Long = atMs
     ) {
         lit.color = theme.numeral
         dark.color = theme.face
@@ -349,7 +470,7 @@ class WeatherCardView @JvmOverloads constructor(
         rim.strokeWidth = radius * 0.09f
         SkyGlyph.draw(
             canvas, x, y, radius, lit, dark, rim, timeOfDay(atMs),
-            whenMs = atMs, weather = look, weatherSure = sure
+            whenMs = atMs, weather = look, weatherSure = sure, risen = risen, phaseAtMs = phaseAtMs
         )
     }
 
@@ -365,6 +486,8 @@ class WeatherCardView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (width <= 0 || height <= 0) return
+        // Coming on: drawn again at the next frame until it is in.
+        if (entering()) postInvalidateOnAnimation()
         val card = cardRect()
         fill.color = theme.face
         fill.alpha = 255
@@ -390,7 +513,8 @@ class WeatherCardView @JvmOverloads constructor(
         val plain = known && !old()
         token(
             canvas, tokenX(box), tokenY(box), tokenRadius(box), nowMs(), look,
-            sure = plain && sky.cloudPercent.trust != Weather.Trust.LONE
+            sure = plain && sky.cloudPercent.trust != Weather.Trust.LONE,
+            risen = dawned(), phaseAtMs = moonAt(nowMs())
         )
         // With no weather there is the token and what is said in place
         // of the rest: two dashes where a temperature goes are a card
@@ -399,7 +523,7 @@ class WeatherCardView @JvmOverloads constructor(
         val degrees = sky.temperatureC
         ink.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
         text(
-            canvas, degrees(degrees.value), box.x(0.66f), box.y(0.165f), box.width * 0.25f,
+            canvas, shownTemperature(), box.x(0.66f), box.y(0.165f), box.width * 0.25f,
             alpha = strength(plain && degrees.trust == Weather.Trust.AGREED)
         )
         ink.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -411,7 +535,7 @@ class WeatherCardView @JvmOverloads constructor(
 
     /** Wind, rain, cloud and pressure, each over its name. */
     private fun drawReadings(canvas: Canvas, box: Box) {
-        val all = readings()
+        val all = shownReadings()
         val trust = listOf(sky.windKph, sky.rainMmPerHour, sky.cloudPercent, sky.pressureHpa)
         for ((i, reading) in all.withIndex()) {
             val x = box.x((i + 0.5f) / all.size)
@@ -440,15 +564,12 @@ class WeatherCardView @JvmOverloads constructor(
     private fun drawSteps(canvas: Canvas, box: Box) {
         val steps = steps()
         if (steps.isEmpty()) return
-        val known = steps.mapNotNull { it.degrees }
-        val low = known.minOrNull() ?: 0.0
-        val high = known.maxOrNull() ?: 0.0
+        val lifts = liftsShown()
         for ((i, step) in steps.withIndex()) {
             val x = box.x((i + 0.5f) / STEPS)
             text(canvas, step.label, x, box.y(0.395f), box.width * 0.034f, alpha = 170)
             token(canvas, x, box.y(0.440f), box.width * 0.030f, step.atMs, step.look, step.sure)
-            val lift = if (step.degrees == null || high - low < 0.5) 0.5f
-            else ((step.degrees - low) / (high - low)).toFloat()
+            val lift = lifts[i]
             text(
                 canvas, degrees(step.degrees), x, box.y(0.545f - 0.040f * lift), box.width * 0.045f,
                 alpha = strength(step.sure)
@@ -603,6 +724,24 @@ class WeatherCardView @JvmOverloads constructor(
     }
 
     companion object {
+
+        /** How long the readings take to count up — see [enter]. */
+        const val COUNT_MS = 900L
+
+        /** How long the next day's temperatures take to rise, the last of them included. */
+        const val RISE_MS = 1100L
+
+        /** How quickly one slows as it rises: e^(−t/τ) of the way is left after t. */
+        const val RISE_TAU_MS = 180.0
+
+        /** And how long each waits after the one before it. */
+        const val RISE_STAGGER_MS = 25L
+
+        /** How long the token takes to come up, or to come round from the new moon. */
+        const val TOKEN_MS = 1200L
+
+        /** The mean month of the moon's phases, from new to new. */
+        const val SYNODIC_MS = (29.530588853 * 86_400_000L).toLong()
 
         /** How many steps the next day is said in, and how long each is. */
         const val STEPS = 8

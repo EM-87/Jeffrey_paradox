@@ -90,6 +90,76 @@ class WeatherCardTest {
             .commit()
     }
 
+    // ======================================================== the entrance
+
+    /**
+     * The card comes in: the readings count up from nought, the next
+     * day's temperatures rise from the foot of their row to their heights
+     * — quickly, and slower as they arrive — and the token comes up from
+     * the horizon, or by night through the moon's phases from the new.
+     *
+     * "Que los números de temperatura diaria empiecen abajo y vayan
+     * subiendo con deceleración hasta su altura, que el token de la luna o
+     * sol vayan apareciendo desde luna nueva o desde amanecer… que los
+     * valores numéricos de temperatura actual, viento, presión, etc,
+     * empiecen a 0 y vayan incrementando."
+     */
+    @Test
+    fun `the card comes in counting, rising and dawning`() {
+        for (at in listOf(fetched, fetched + 12 * 3_600_000L)) {
+            val c = card(at = at)
+            val final = c.shownReadingsForTest()
+            val finalDegrees = c.shownTemperatureForTest()
+            val finalLifts = c.stepLiftsForTest()
+            c.enter()
+            // At the start: nought, at the foot, and the token not yet up.
+            val start = c.shownReadingsForTest()
+            assertTrue("not counting from nought: $start", start.all { it.filter(Char::isDigit).all { d -> d == '0' } })
+            assertEquals(c.degrees(0.0), c.shownTemperatureForTest())
+            assertTrue("not starting at the foot: ${c.stepLiftsForTest()}", c.stepLiftsForTest().all { it == 0f })
+            // The sun below its horizon and the moon new, whichever of
+            // the two the hour shows.
+            val token = c.tokenStateForTest()
+            assertEquals("the sun is already up", 0f, token.first, 0f)
+            assertTrue("the moon is not new: ${token.second}", token.second <= 0.005 || token.second >= 0.995)
+            // A third of the way: somewhere between, and further than a third.
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(WeatherCardView.RISE_MS / 3))
+            val third = c.stepLiftsForTest()
+            val share = third.zip(finalLifts).filter { it.second > 0.05f }.map { it.first / it.second }
+            println("MEASURE a third of the way in, the temperatures have risen ${share.map { "%.2f".format(it) }} of their height")
+            assertTrue("not rising quickly at first: $share", share.isNotEmpty() && share.all { it > 0.5f && it < 1f })
+            // And all the way, exactly where they were going.
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(WeatherCardView.RISE_MS + WeatherCardView.TOKEN_MS))
+            assertEquals(final, c.shownReadingsForTest())
+            assertEquals(finalDegrees, c.shownTemperatureForTest())
+            assertEquals(finalLifts, c.stepLiftsForTest())
+            val done = c.tokenStateForTest()
+            assertEquals("the token not up", 1f, done.first, 0f)
+            assertEquals("the moon not at its phase", SkyGlyph.phaseAt(at), done.second, 1e-6)
+        }
+    }
+
+    /** And it comes in each time it is opened, not only the first. */
+    @Test
+    fun `the card comes in each time it is opened`() {
+        org.robolectric.Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            val app = c.get()
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            val card = app.weatherCardForTest()!!
+            assertFalse("coming in before it was opened", card.enteringForTest())
+            for (time in 1..2) {
+                app.goToForTest(Card.WEATHER)
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                assertTrue("not coming in the ${time}th time it was opened", card.enteringForTest())
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(2_000))
+                assertFalse("still coming in after it is in", card.enteringForTest())
+                app.goToForTest(Card.CLOCK)
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            }
+        }
+    }
+
     // ============================================================ the card
 
     /** That morning's sky, agreed by all three. */

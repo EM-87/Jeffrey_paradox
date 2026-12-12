@@ -43,14 +43,21 @@ object SkyGlyph {
         whenMs: Long = TimeKeeper.nowMs(),
         withPhase: Boolean = true,
         weather: Weather.Look? = null,
-        weatherSure: Boolean = true
+        weatherSure: Boolean = true,
+        risen: Float = 1f,
+        phaseAtMs: Long = whenMs
     ) {
+        // [risen] and [phaseAtMs] are for a token coming in — see
+        // [WeatherCardView.enter]: a sun no higher than that over its
+        // horizon, and a moon at the phase of that instant.
         when (val sky = DayNight.skyMs(timeOfDayMs, whenMs)) {
-            DayNight.Sky.Day -> drawSun(canvas, cx, cy, mr, lit, rim)
-            is DayNight.Sky.Twilight -> drawSettingSun(canvas, cx, cy, mr, sky.sunk, lit, rim)
+            DayNight.Sky.Day ->
+                if (risen < 1f) drawSettingSun(canvas, cx, cy, mr, 1f - risen, lit, rim)
+                else drawSun(canvas, cx, cy, mr, lit, rim)
+            is DayNight.Sky.Twilight -> drawSettingSun(canvas, cx, cy, mr, maxOf(sky.sunk, 1f - risen), lit, rim)
             // Night, or nowhere to stand: the moon and its phase, which is
             // arithmetic that works anywhere on Earth.
-            else -> drawMoon(canvas, cx, cy, mr, lit, dark, rim, whenMs, withPhase)
+            else -> drawMoon(canvas, cx, cy, mr, lit, dark, rim, phaseAtMs, withPhase)
         }
         // And whatever is in front of it — see [WeatherGlyph], which draws
         // nothing at all on a clear day.
