@@ -58,13 +58,29 @@ class PlacesOnTheGlassTest {
      * or the other, and a little off each.
      */
     private val cases: List<Case> = Hemisphere.View.entries.flatMap { which ->
-        val pinned = if (which == Hemisphere.View.GLOBE) {
-            listOf(1 to 0.0, 5 to 180.0, 9 to 345.0, 14 to 195.0, 18 to 0.0, 22 to 180.0)
-        } else {
-            listOf(1 to 0.0, 5 to 135.0, 9 to 0.0, 14 to 250.0, 18 to 0.0, 22 to 90.0)
+        val pinned = when (which) {
+            Hemisphere.View.GLOBE -> listOf(1 to 0.0, 5 to 180.0, 9 to 345.0, 14 to 195.0, 18 to 0.0, 22 to 180.0)
+            // From over you the sun is not pinned at all: it goes round,
+            // and the hours are ones it is on this side of the world in,
+            // which thirty degrees east in November is from six to two —
+            // and away from noon, so that there is night on it as well.
+            Hemisphere.View.HERE -> listOf(6 to 0.0, 7 to 0.0, 8 to 0.0, 12 to 0.0, 13 to 0.0, 14 to 0.0)
+            else -> listOf(1 to 0.0, 5 to 135.0, 9 to 0.0, 14 to 250.0, 18 to 0.0, 22 to 90.0)
         }
         pinned.map { Case(which, it.first, it.second) }
     }
+
+    // Where the view from over you is over: off Greenwich, so that a map
+    // not turned to the place would be found out.
+    private val overLat = 40.0
+    private val overLon = 30.0
+
+    // Where the sun is pinned for [case] at [atMs], which from over you is
+    // wherever it has got to — see [HemisphereView.pin].
+    private fun pinOf(case: Case, atMs: Long): Double =
+        if (case.which == Hemisphere.View.HERE) Hemisphere.hereSunAt(Hemisphere.subsolar(atMs)[1], overLon) else case.sunAt
+
+    private fun overOf(case: Case): Double = if (case.which == Hemisphere.View.HERE) overLat else 0.0
 
     private class Glass(val size: Int, val pixels: IntArray) {
         fun at(x: Int, y: Int): Int = pixels[y * size + x]
@@ -89,6 +105,8 @@ class PlacesOnTheGlassTest {
         view = case.which
         this.atMs = atMs
         sunAt = case.sunAt
+        latitude = overLat
+        longitude = overLon
         hourRing = false
         showSun = false
         showMoon = false
@@ -117,7 +135,7 @@ class PlacesOnTheGlassTest {
      */
     private fun place(case: Case, atMs: Long, out: Double, clockwise: Double, night: Boolean = false): DoubleArray {
         val sub = Hemisphere.subsolar(atMs)
-        val toSun = Hemisphere.project(case.which, sub[0], 0.0, 0.0, case.sunAt)
+        val toSun = Hemisphere.project(case.which, sub[0], 0.0, 0.0, pinOf(case, atMs), overOf(case))
         val along = Math.hypot(toSun[0], toSun[1])
         val side = if (night) -1.0 else 1.0
         val ux = side * toSun[0] / along
@@ -125,13 +143,13 @@ class PlacesOnTheGlassTest {
         val a = Math.toRadians(clockwise)
         val x = (ux * Math.cos(a) - uy * Math.sin(a)) * out
         val y = (ux * Math.sin(a) + uy * Math.cos(a)) * out
-        val there = Hemisphere.unproject(case.which, x, y, case.sunAt)!!
+        val there = Hemisphere.unproject(case.which, x, y, pinOf(case, atMs), overOf(case))!!
         return doubleArrayOf(there[0], Hemisphere.wrap(sub[1] + there[1]))
     }
 
     /** Where the projection puts a place on the glass, in pixels. */
     private fun onGlass(case: Case, atMs: Long, place: DoubleArray): DoubleArray {
-        val p = Hemisphere.project(case.which, place[0], place[1], Hemisphere.subsolar(atMs)[1], case.sunAt)
+        val p = Hemisphere.project(case.which, place[0], place[1], Hemisphere.subsolar(atMs)[1], pinOf(case, atMs), overOf(case))
         assertTrue("the place is behind the world on ${case.named}", p[2] > 0.3)
         return doubleArrayOf(size / 2.0 + p[0] * radius, size / 2.0 + p[1] * radius)
     }
@@ -301,7 +319,7 @@ class PlacesOnTheGlassTest {
         for (case in cases) {
             val ms = at(case.hour)
             val sub = Hemisphere.subsolar(ms)
-            val toSun = Hemisphere.project(case.which, sub[0], 0.0, 0.0, case.sunAt)
+            val toSun = Hemisphere.project(case.which, sub[0], 0.0, 0.0, pinOf(case, ms), overOf(case))
             val picture = glass(globe(case))
             val seen = ArrayList<Double>()
             val there = ArrayList<Double>()
@@ -325,7 +343,7 @@ class PlacesOnTheGlassTest {
                         whole = false
                         continue
                     }
-                    val place = Hemisphere.unproject(case.which, x, y, case.sunAt)!!
+                    val place = Hemisphere.unproject(case.which, x, y, pinOf(case, ms), overOf(case))!!
                     glassHere += brightness(picture.at(px, py))
                     mapHere += mapAt(place[0], sub[1] + place[1])
                     // The same point of the glass with the disc turned the other way for this sun.

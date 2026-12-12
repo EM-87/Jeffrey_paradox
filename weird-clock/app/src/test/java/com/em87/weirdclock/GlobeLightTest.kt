@@ -119,9 +119,18 @@ class GlobeLightTest {
     private fun radius(size: Int): Double =
         size * Hemisphere.worldRadius(Hemisphere.ZOOM_MIN, ringed = false, moonOutside = false).toDouble()
 
-    /** The way to the sun in the picture's own frame: across, down, and towards the eye. */
-    private fun sun(which: Hemisphere.View, atMs: Long, sunAt: Double = 0.0): DoubleArray =
-        Hemisphere.project(which, Hemisphere.subsolar(atMs)[0], 0.0, 0.0, sunAt)
+    /**
+     * The way to the sun in the picture's own frame: across, down, and
+     * towards the eye. From over you the sun is not pinned anywhere — it
+     * is where it has got to, east or west of the place the camera is
+     * over, which here is the globe's own until it is told one: see
+     * [HemisphereView.latitude].
+     */
+    private fun sun(which: Hemisphere.View, atMs: Long, sunAt: Double = 0.0): DoubleArray {
+        val sub = Hemisphere.subsolar(atMs)
+        if (which != Hemisphere.View.HERE) return Hemisphere.project(which, sub[0], 0.0, 0.0, sunAt)
+        return Hemisphere.project(which, sub[0], 0.0, 0.0, Hemisphere.hereSunAt(sub[1], 0.0), 40.0)
+    }
 
     /** How high the sun stands over the point of the ball drawn at this pixel, or null off the world. */
     private fun sunOver(px: Int, py: Int, size: Int, toSun: DoubleArray): Double? {
@@ -434,9 +443,15 @@ class GlobeLightTest {
         // Three pixels of the outline, as a share of the world's radius.
         val outline = 3.0 / radius(size)
         for (which in Hemisphere.View.entries) {
-            val flat = glass(globe(at(12), which, cloud(), lit = false, size = size))
-            val lit = glass(globe(at(12), which, cloud(), lit = true, size = size))
-            val toSun = sun(which, at(12))
+            // At noon over Greenwich the view from over it is all day but a
+            // rim of night along its edge, and at midnight all night but a
+            // rim of twilight, and the edge is where the pictures of the
+            // night and the light are stretched thinnest: at six the line
+            // between the two crosses the middle, as it does on the others.
+            val hour = if (which == Hemisphere.View.HERE) 6 else 12
+            val flat = glass(globe(at(hour), which, cloud(), lit = false, size = size))
+            val lit = glass(globe(at(hour), which, cloud(), lit = true, size = size))
+            val toSun = sun(which, at(hour))
             var night = 0
             var changed = 0
             var onTheOutline = 0

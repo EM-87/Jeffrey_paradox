@@ -5435,6 +5435,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         world.theme = theme
         world.view = Hemisphere.View.entries
             .firstOrNull { it.key == prefs.getString(Prefs.HEMISPHERE_VIEW, null) }
+            // Over you needs to know where you are: until the phone has
+            // said, the view it would have had.
+            ?.takeIf { it != Hemisphere.View.HERE || DayNight.hasFix() }
             ?: Hemisphere.defaultView(if (DayNight.hasFix()) DayNight.latitudeNow() else 0.0)
         // Nailed down, or pointed. Pointed needs a fix — the sun's bearing
         // is a fact about where you are standing — so a phone that has

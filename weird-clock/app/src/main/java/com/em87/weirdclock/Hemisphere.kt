@@ -73,7 +73,25 @@ object Hemisphere {
          * and read as diagrams; this one reads as the earth, which is
          * what somebody who chose this face came for.
          */
-        GLOBE("globe")
+        GLOBE("globe"),
+
+        /**
+         * The ball with you in the middle of it, north up, and standing
+         * still: the day goes round the world instead of the world going
+         * round under the sun.
+         *
+         * "Que permanezca con la señal GPS en el centro, de modo que en
+         * vez de girar la tierra gire el ciclo sol/sombra." The other
+         * three are drawn from the sun, which stands still on the glass
+         * while the earth turns under it, because that is what a clock
+         * of the earth is. This one is drawn from where you are, which
+         * is the other true way round: the ground under you does not
+         * move, the light comes over it from the east in the morning and
+         * leaves it to the west at night, and the sun's mark goes round
+         * the world once a day. Orthographic, like the rest, with the
+         * camera straight over the place the phone last knew it was.
+         */
+        HERE("here")
     }
 
     /**
@@ -416,7 +434,8 @@ object Hemisphere {
         latDeg: Double,
         lonDeg: Double,
         subsolarLonDeg: Double,
-        sunAtDeg: Double
+        sunAtDeg: Double,
+        hereLatDeg: Double = 0.0
     ): DoubleArray {
         // How far round from the sun this place is. Everything on this
         // face is measured from the sun rather than from Greenwich,
@@ -427,7 +446,36 @@ object Hemisphere {
             // From underneath, east is the other way round the disc.
             View.SOUTH -> polar(latDeg, -fromSun + sunAtDeg, north = false)
             View.GLOBE -> ball(latDeg, fromSun + sunAtDeg)
+            // From over you, where [sunAtDeg] is how far east of you the
+            // sun is — see [hereSunAt] — so that the place's own distance
+            // east of you is what is left.
+            View.HERE -> overHere(latDeg, fromSun + sunAtDeg, hereLatDeg)
         }
+    }
+
+    /**
+     * What [View.HERE] takes for [project]'s pin: how far east of the
+     * place in the middle the sun is overhead, which is the angle the
+     * other three views keep still and this one lets go round.
+     */
+    fun hereSunAt(subsolarLonDeg: Double, hereLonDeg: Double): Double = wrap(subsolarLonDeg - hereLonDeg)
+
+    /**
+     * The ball seen from straight over the place at latitude [hereLatDeg]:
+     * a point [eastDeg] east of it and at [latDeg], north up and east to
+     * the right. The orthographic projection about a point of a sphere —
+     * Snyder, *Map Projections: A Working Manual* (1987), equations 20-3
+     * and 20-4 — and the cosine of the arc between the two, which is how
+     * near the point stands to the viewer: positive on the near side.
+     */
+    private fun overHere(latDeg: Double, eastDeg: Double, hereLatDeg: Double): DoubleArray {
+        val lat = Math.toRadians(latDeg)
+        val east = Math.toRadians(eastDeg)
+        val here = Math.toRadians(hereLatDeg)
+        val x = cos(lat) * sin(east)
+        val up = cos(here) * sin(lat) - sin(here) * cos(lat) * cos(east)
+        val near = sin(here) * sin(lat) + cos(here) * cos(lat) * cos(east)
+        return doubleArrayOf(x, -up, near)
     }
 
     /**
@@ -456,6 +504,8 @@ object Hemisphere {
         View.NORTH -> -subsolarLonDeg + sunAtDeg
         View.SOUTH -> subsolarLonDeg + sunAtDeg
         View.GLOBE -> 0.0
+        // Nor over you, where nothing on the ground turns at all.
+        View.HERE -> 0.0
     }
 
     /**
@@ -510,10 +560,21 @@ object Hemisphere {
      * nothing at all, when the point is off the map. Returns latitude then
      * longitude, both in degrees, the longitude measured from the sun.
      */
-    fun unproject(view: View, x: Double, y: Double, sunAtDeg: Double): DoubleArray? {
+    fun unproject(view: View, x: Double, y: Double, sunAtDeg: Double, hereLatDeg: Double = 0.0): DoubleArray? {
         val rho = hypot(x, y)
         if (rho > 1.0) return null
         return when (view) {
+            View.HERE -> {
+                // Snyder's inverse, 20-14 and 20-15, with the sine of the
+                // arc from the middle written as how far out the point
+                // is, which on an orthographic picture it is.
+                val here = Math.toRadians(hereLatDeg)
+                val near = kotlin.math.sqrt((1.0 - rho * rho).coerceAtLeast(0.0))
+                val up = -y
+                val lat = Math.toDegrees(asin((near * sin(here) + up * cos(here)).coerceIn(-1.0, 1.0)))
+                val east = Math.toDegrees(atan2(x, near * cos(here) - up * sin(here)))
+                doubleArrayOf(lat, wrap(east - sunAtDeg))
+            }
             View.NORTH -> {
                 // Back out of the cosine: the colatitude is the arcsine
                 // of how far out the point is.
@@ -642,9 +703,11 @@ object Hemisphere {
      *
      * So the ball does not get one. The face is bigger without it, which
      * is the right trade for the view somebody chooses because it looks
-     * like the earth rather than like a diagram.
+     * like the earth rather than like a diagram. Nor does the view from
+     * over you, where the sun goes round the world and no place on the
+     * rim stands for an hour.
      */
-    fun hasRimScale(view: View): Boolean = view != View.GLOBE
+    fun hasRimScale(view: View): Boolean = view == View.NORTH || view == View.SOUTH
 
     /**
      * And the other way: where on the rim a whole hour of the day falls.

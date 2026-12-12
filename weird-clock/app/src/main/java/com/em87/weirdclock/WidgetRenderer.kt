@@ -461,9 +461,13 @@ object WidgetRenderer {
             // one — see [WidgetOwn] — and the app's until then, which is
             // what every globe on a home screen did.
             val own = WidgetOwn.get(prefs, id, WidgetOwn.VIEW)
-            this.view = Hemisphere.View.entries.firstOrNull { it.key == own }
-                ?: Hemisphere.View.entries
-                    .firstOrNull { it.key == prefs.getString(Prefs.HEMISPHERE_VIEW, null) }
+            this.view = (
+                Hemisphere.View.entries.firstOrNull { it.key == own }
+                    ?: Hemisphere.View.entries
+                        .firstOrNull { it.key == prefs.getString(Prefs.HEMISPHERE_VIEW, null) }
+                )
+                // Over you, as in the app, only once the phone knows where.
+                ?.takeIf { it != Hemisphere.View.HERE || DayNight.hasFix() }
                 ?: Hemisphere.defaultView(
                     if (DayNight.hasFix()) DayNight.latitudeNow() else 0.0
                 )

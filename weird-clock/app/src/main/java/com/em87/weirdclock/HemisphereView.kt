@@ -70,6 +70,47 @@ class HemisphereView @JvmOverloads constructor(
     var sunAt: Double = 0.0
         set(value) { field = value; invalidate() }
 
+    /**
+     * Where the sun is pinned for the frame being drawn: [sunAt] on the
+     * three views drawn from the sun, which keep it there; and from over
+     * you, how far east of you it is overhead, which goes round once a
+     * day — see [Hemisphere.hereSunAt]. Worked out once a frame, because
+     * the pictures of the night and the light ask it a pixel at a time.
+     */
+    private var pin = 0.0
+
+    /** The latitude the camera is over, from over you, and nought on the other views. */
+    private fun hereLat(): Double = if (view == Hemisphere.View.HERE) latitude else 0.0
+
+    /**
+     * Where the sun's mark stands round the world, in degrees
+     * anticlockwise from the right: where it was pinned, or, from over
+     * you, the way to the place it is overhead — round the world once a
+     * day, rising in the east of the picture and setting in its west.
+     */
+    private fun sunBearing(): Double {
+        if (view != Hemisphere.View.HERE) return sunAt
+        val sub = Hemisphere.subsolar(nowMs())
+        val at = Hemisphere.project(view, sub[0], sub[1], sub[1], Hemisphere.hereSunAt(sub[1], longitude), hereLat())
+        return Math.toDegrees(Math.atan2(-at[1], at[0]))
+    }
+
+    /** For the tests: where the sun's mark stands round the world, in degrees anticlockwise from the right. */
+    internal fun sunBearingForTest(): Double = sunBearing()
+
+    /**
+     * How far the painted discs are turned in the painting when that does
+     * not change with the time: nought on the two views down a pole,
+     * which turn the finished picture instead, and the place's own
+     * longitude from over it, where nothing turns. Null on the ball,
+     * which is painted turned at every step of its turn.
+     */
+    private fun steadyTurn(): Double? = when (view) {
+        Hemisphere.View.NORTH, Hemisphere.View.SOUTH -> 0.0
+        Hemisphere.View.HERE -> Hemisphere.wrap(-longitude)
+        Hemisphere.View.GLOBE -> null
+    }
+
     /** Where you are, which is the hand. */
     var latitude: Double = 40.0
         set(value) { field = value; invalidate() }
@@ -1006,7 +1047,12 @@ class HemisphereView @JvmOverloads constructor(
         // knows nothing about months.
         if (!maps()) return
         val size = bakeSize()
-        val key = "$view/$size/${if (view == Hemisphere.View.GLOBE) quantise(spinDeg) else 0}"
+        // On the ball the turn is baked in, a step at a time; from over
+        // you it is too, and it is your own longitude, which does not
+        // move; on the two views down a pole it is not, and the disc is
+        // turned when it is drawn.
+        val turn = steadyTurn() ?: quantise(spinDeg)
+        val key = "$view/$size/$turn/${hereLat()}"
         val day = dayMap ?: return
         val night = nightMap ?: return
         val sky = clouds
@@ -1039,7 +1085,9 @@ class HemisphereView @JvmOverloads constructor(
         // longer than reading three maps at it. Unless it has been painted
         // already where it was looked up, for this view and this size:
         // then it is only copied in — see [asking].
-        val handed = handedSky?.takeIf { skyDue && sky != null && it.sky === sky && it.view == view && it.size == size }
+        val handed = handedSky?.takeIf {
+            skyDue && sky != null && it.sky === sky && it.view == view && it.size == size && it.turn == turn
+        }
         handedSky = null
         val veil = if (sky == null || !skyDue || handed != null) null else scratch(2, count)
         // And last night's lights, through the same projection again: a
@@ -1047,9 +1095,6 @@ class HemisphereView @JvmOverloads constructor(
         val glow = if (lamps == null || !lampsDue) null else scratch(3, count)
         val cleanLights = lamps?.clean
         val rawLights = lamps?.raw
-        // On the globe the turn is baked in; on the flat views it is not,
-        // and the disc is turned when it is drawn.
-        val turn = if (view == Hemisphere.View.GLOBE) quantise(spinDeg) else 0.0
         val smooth = Hemisphere.smoothMaps(view)
         // Nothing to project when the one disc due was handed in painted.
         val projecting = lit != null || dark != null || veil != null || glow != null
@@ -1139,6 +1184,7 @@ class HemisphereView @JvmOverloads constructor(
         val sky: SatelliteClouds.Field,
         val view: Hemisphere.View,
         val size: Int,
+        val turn: Double,
         val pixels: IntArray
     )
 
@@ -1187,8 +1233,9 @@ class HemisphereView @JvmOverloads constructor(
     private var disc: DiscProjection? = null
 
     private fun projection(size: Int): DiscProjection {
-        disc?.let { if (it.view == view && it.size == size) return it }
-        return DiscProjection.of(view, size).also {
+        val over = hereLat()
+        disc?.let { if (it.view == view && it.size == size && it.hereLat == over) return it }
+        return DiscProjection.of(view, size, over).also {
             disc = it
             projections++
         }
@@ -1290,6 +1337,9 @@ class HemisphereView @JvmOverloads constructor(
         val sub = Hemisphere.subsolar(ms)
         val subLat = sub[0]
         val subLon = sub[1]
+        // Where the sun is pinned for this frame: where it was put, or,
+        // from over you, wherever it has got to — see [pin].
+        pin = if (view == Hemisphere.View.HERE) Hemisphere.hereSunAt(subLon, longitude) else sunAt
         // Nothing is drawn round the rim where the rim is not a bearing
         // — see [Hemisphere.hasRimScale]. On the ball the ring was out by
         // an hour and a half and labelled longitudes on the far side of
@@ -1351,7 +1401,7 @@ class HemisphereView @JvmOverloads constructor(
                 if (elsewhere != null && wound != 0L) wearLater(elsewhere, ms) else asking()(ms)()
             }
         }
-        bake(-subLon + sunAt)
+        bake(-subLon + pin)
         drawWorld(canvas, cx, cy, r, subLat, subLon, ms)
         if (showSun && !dialless && sunLeft > 0.01f) drawSunMark(canvas, cx, cy, r, marksAt, sunLeft)
         if (moonOnRim()) drawMoonMark(canvas, cx, cy, r, marksAt, ms)
@@ -1404,11 +1454,12 @@ class HemisphereView @JvmOverloads constructor(
         // looked up and handed over finished: the thread that draws then
         // copies it in and does not project it. The ball's is painted at
         // each step of its turn, with the rest of the world.
-        val flat = disc?.takeIf { view != Hemisphere.View.GLOBE && it.view == view && it.size == bakeSize() }
+        val steady = steadyTurn()
+        val flat = disc?.takeIf { steady != null && it.view == view && it.size == bakeSize() && it.hereLat == hereLat() }
         val wearing = clouds
         return { ms ->
             val veil = sky?.invoke(ms)
-            val ready = if (flat != null && veil != null && veil !== wearing) paintSky(flat, veil) else null
+            val ready = if (flat != null && steady != null && veil != null && veil !== wearing) paintSky(flat, veil, steady) else null
             val picture = ground?.invoke(ms)
             val day = named?.invoke(ms)
             val lit = lamps?.invoke(ms)
@@ -1616,7 +1667,7 @@ class HemisphereView @JvmOverloads constructor(
         // The flat views turn; the globe was baked already turned. Each
         // its own way — see [Hemisphere.discTurn], which is where the
         // south view's was the north's for as long as there was one.
-        val spin = Hemisphere.discTurn(view, subLon, sunAt).toFloat()
+        val spin = Hemisphere.discTurn(view, subLon, pin).toFloat()
         canvas.save()
         path.reset()
         path.addCircle(cx, cy, r, Path.Direction.CW)
@@ -1639,7 +1690,7 @@ class HemisphereView @JvmOverloads constructor(
             // is the frame the sun stands still in; the world is turned
             // under it afterwards.
             if (lit) {
-                val sun = Hemisphere.project(view, subLat, 0.0, 0.0, sunAt)
+                val sun = Hemisphere.project(view, subLat, 0.0, 0.0, pin, hereLat())
                 val thrown = GlobeLight.shadowOffset(sun[0], sun[1])
                 canvas.save()
                 canvas.translate((thrown[0] * r).toFloat(), (thrown[1] * r).toFloat())
@@ -1758,9 +1809,9 @@ class HemisphereView @JvmOverloads constructor(
      * way of latitude and longitude is five trigonometric functions.
      */
     private fun sunShade(subLat: Double): Bitmap? {
-        val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(sunAt * 2.0)}"
+        val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(pin * 2.0)}/${hereLat()}"
         if (key == shadedFor && shading != null) return shading
-        val sun = Hemisphere.project(view, subLat, 0.0, 0.0, sunAt)
+        val sun = Hemisphere.project(view, subLat, 0.0, 0.0, pin, hereLat())
         val size = MASK
         val pixels = IntArray(size * size)
         val half = size / 2.0
@@ -1798,9 +1849,9 @@ class HemisphereView @JvmOverloads constructor(
      * moved.
      */
     private fun airGlow(subLat: Double): Bitmap? {
-        val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(sunAt * 2.0)}"
+        val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(pin * 2.0)}/${hereLat()}"
         if (key == airedFor && air != null) return air
-        val sun = Hemisphere.project(view, subLat, 0.0, 0.0, sunAt)
+        val sun = Hemisphere.project(view, subLat, 0.0, 0.0, pin, hereLat())
         val size = AIR_SIZE
         val pixels = IntArray(size * size)
         val half = size / 2.0
@@ -1853,7 +1904,7 @@ class HemisphereView @JvmOverloads constructor(
      * degrees", this said, for as long as nobody worked it out.)
      */
     private fun nightMask(subLat: Double): Bitmap? {
-        val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(sunAt * 2.0)}"
+        val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(pin * 2.0)}/${hereLat()}"
         if (key == maskedFor && shadow != null) return shadow
         val size = MASK
         val pixels = IntArray(size * size)
@@ -1896,8 +1947,8 @@ class HemisphereView @JvmOverloads constructor(
      */
     private fun placeAt(x: Double, y: Double): DoubleArray? {
         val out = Math.hypot(x, y)
-        if (out <= EDGE) return Hemisphere.unproject(view, x, y, sunAt)
-        return Hemisphere.unproject(view, x / out * EDGE, y / out * EDGE, sunAt)
+        if (out <= EDGE) return Hemisphere.unproject(view, x, y, pin, hereLat())
+        return Hemisphere.unproject(view, x / out * EDGE, y / out * EDGE, pin, hereLat())
     }
 
     /**
@@ -1914,7 +1965,7 @@ class HemisphereView @JvmOverloads constructor(
         // into it the same way: how far east of the sun it stands.
         val lonFromSun = Hemisphere.wrap(moon[1] - Hemisphere.subsolar(ms)[1])
         val key = "$view/${Math.round(moon[0] * 4.0)}/${Math.round(lonFromSun * 2.0)}" +
-            "/${Math.round(sunAt * 2.0)}/${Math.round(lit * 100.0)}"
+            "/${Math.round(pin * 2.0)}/${Math.round(lit * 100.0)}/${hereLat()}"
         if (key == veiledFor && veil != null) return veil
         val size = MASK
         val pixels = IntArray(size * size)
@@ -1923,7 +1974,7 @@ class HemisphereView @JvmOverloads constructor(
             val y = (py + 0.5 - half) / half
             for (px in 0 until size) {
                 val x = (px + 0.5 - half) / half
-                val place = Hemisphere.unproject(view, x, y, sunAt) ?: continue
+                val place = Hemisphere.unproject(view, x, y, pin, hereLat()) ?: continue
                 val cosZ = Hemisphere.cosZenith(place[0], place[1] - lonFromSun, moon[0])
                 pixels[py * size + px] = Moonlight.pixel(lit, cosZ)
             }
@@ -1955,7 +2006,7 @@ class HemisphereView @JvmOverloads constructor(
     private fun drawSunMark(
         canvas: Canvas, cx: Float, cy: Float, r: Float, at: Float, left: Float
     ) {
-        val a = Math.toRadians(sunAt)
+        val a = Math.toRadians(sunBearing())
         // Outside the ring when there is one, and just off the world when
         // there is not — see [Hemisphere.markRadius]. And fainter as the
         // world is opened out, until it is not there: see
@@ -2064,7 +2115,7 @@ class HemisphereView @JvmOverloads constructor(
         canvas: Canvas, cx: Float, cy: Float, r: Float, subLat: Double, subLon: Double,
         ring: Boolean
     ) {
-        val on = Hemisphere.project(view, latitude, longitude, subLon, sunAt)
+        val on = Hemisphere.project(view, latitude, longitude, subLon, pin, hereLat())
         // Behind the world — over the other pole, or round the back of
         // the ball — and drawn all the same, the way a thing seen through
         // the world would be: faint, and without the ping, which says
@@ -2184,7 +2235,7 @@ class HemisphereView @JvmOverloads constructor(
         canvas: Canvas, cx: Float, cy: Float, r: Float, subLon: Double, seen: Float
     ) {
         val at = Hemisphere.project(
-            view, latitude, Hemisphere.zoneMeridian(zoneOffsetMs()), subLon, sunAt
+            view, latitude, Hemisphere.zoneMeridian(zoneOffsetMs()), subLon, pin, hereLat()
         )
         val len = kotlin.math.hypot(at[0], at[1])
         if (len < 1e-6) return
@@ -2356,13 +2407,13 @@ class HemisphereView @JvmOverloads constructor(
                 disc.rho[at].toDouble()
             )
 
-        /** A flat view's cloud disc, painted unturned — see [asking]. */
-        private fun paintSky(disc: DiscProjection, sky: SatelliteClouds.Field): SkyPainted {
+        /** A cloud disc painted at a turn that does not change with the time — see [asking]. */
+        private fun paintSky(disc: DiscProjection, sky: SatelliteClouds.Field, turn: Double): SkyPainted {
             val pixels = IntArray(disc.size * disc.size)
             for (at in pixels.indices) {
-                if (disc.onWorld(at)) pixels[at] = skyPixel(disc, sky, at, disc.u(at, 0.0))
+                if (disc.onWorld(at)) pixels[at] = skyPixel(disc, sky, at, disc.u(at, turn))
             }
-            return SkyPainted(sky, disc.view, disc.size, pixels)
+            return SkyPainted(sky, disc.view, disc.size, turn, pixels)
         }
 
         /**

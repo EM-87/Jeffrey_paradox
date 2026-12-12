@@ -150,9 +150,13 @@ class MoonInHandTest {
             moonOutside = v.showMoon && Hemisphere.hasRimScale(v.view)
         )
         val at = side * Hemisphere.markRadius(world / side, v.hourRing && Hemisphere.hasRimScale(v.view))
-        // The sun is nailed to the right of the world: three o'clock.
-        val x = (side / 2f + at).toInt().coerceAtMost(side - 1)
-        val p = map.getPixel(x, side / 2)
+        // The sun is nailed to the right of the world, three o'clock, on
+        // the views drawn from it; from over you it is wherever it has got
+        // to round the world — see [HemisphereView.sunBearingForTest].
+        val a = Math.toRadians(v.sunBearingForTest())
+        val x = (side / 2f + at * Math.cos(a).toFloat()).toInt().coerceIn(0, side - 1)
+        val y = (side / 2f - at * Math.sin(a).toFloat()).toInt().coerceIn(0, side - 1)
+        val p = map.getPixel(x, y)
         return (p shr 16 and 0xFF) - (p and 0xFF)
     }
 

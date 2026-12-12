@@ -605,6 +605,7 @@
         <item>Sobre el polo norte</item>
         <item>Sobre el polo sur</item>
         <item>De lado, como una bola</item>
+        <item>Sobre ti, quieta</item>
     </string-array>
     <string name="pref_widget_colon_title">Los dos puntos</string>
     <string-array name="widget_colon_entries">
@@ -616,6 +617,7 @@
         <item>Sobre el polo norte</item>
         <item>Sobre el polo sur</item>
         <item>Como una bola</item>
+        <item>Sobre ti, quieta</item>
     </string-array>
 
     <!-- Las cinco palabras del bar\u00f3metro aneroide, tal como se

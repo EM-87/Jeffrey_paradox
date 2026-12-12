@@ -123,12 +123,14 @@ class HemisphereTest {
      * Everything on this face is measured from the sun rather than from
      * Greenwich, because the sun is the thing that is not moving. A place
      * at the subsolar longitude is at three o'clock on the disc whatever
-     * the actual longitude is.
+     * the actual longitude is. On the three views drawn from the sun: the
+     * one from over you is drawn from you, and the sun goes round it —
+     * see [OverYouTest].
      */
     @Test
     fun `the place under the sun is on the right`() {
         for (sub in listOf(-170.0, -30.0, 0.0, 95.0, 179.0)) {
-            for (view in Hemisphere.View.entries) {
+            for (view in Hemisphere.View.entries - Hemisphere.View.HERE) {
                 val here = Hemisphere.project(view, 0.0, sub, sub, 0.0)
                 assertTrue("$view put noon on the wrong side", here[0] > 0.4)
                 assertEquals("$view put noon off the equator line", 0.0, here[1], 0.0001)

@@ -20,7 +20,7 @@ package com.em87.weirdclock
  * Pure, and measured in [DiscProjectionTest] against the slow answer it
  * replaces: for every pixel and any turn the two agree exactly.
  */
-class DiscProjection(val view: Hemisphere.View, val size: Int) {
+class DiscProjection(val view: Hemisphere.View, val size: Int, val hereLat: Double = 0.0) {
 
     /**
      * How far down the map each pixel is, from nought at the north pole to
@@ -52,7 +52,7 @@ class DiscProjection(val view: Hemisphere.View, val size: Int) {
                 val x = (px + 0.5 - half) / half
                 val at = py * size + px
                 rho[at] = kotlin.math.hypot(x, y).toFloat()
-                val place = Hemisphere.unproject(view, x, y, 0.0)
+                val place = Hemisphere.unproject(view, x, y, 0.0, hereLat)
                 if (place == null) {
                     v[at] = OFF
                     u0[at] = 0f
@@ -102,9 +102,9 @@ class DiscProjection(val view: Hemisphere.View, val size: Int) {
         var built = 0
             private set
 
-        fun of(view: Hemisphere.View, size: Int): DiscProjection {
-            last?.let { if (it.view == view && it.size == size) return it }
-            return DiscProjection(view, size).also {
+        fun of(view: Hemisphere.View, size: Int, hereLat: Double = 0.0): DiscProjection {
+            last?.let { if (it.view == view && it.size == size && it.hereLat == hereLat) return it }
+            return DiscProjection(view, size, hereLat).also {
                 last = it
                 built++
             }

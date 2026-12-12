@@ -752,12 +752,14 @@
         <item>Over the north pole</item>
         <item>Over the south pole</item>
         <item>The side, as a ball</item>
+        <item>Over you, standing still</item>
     </string-array>
     <string-array name="widget_view_values" translatable="false">
         <item>follow</item>
         <item>north</item>
         <item>south</item>
         <item>globe</item>
+        <item>here</item>
     </string-array>
     <string name="pref_widget_colon_title">The two dots</string>
     <string-array name="widget_colon_entries">
@@ -774,11 +776,13 @@
         <item>Over the north pole</item>
         <item>Over the south pole</item>
         <item>As a ball</item>
+        <item>Over you, standing still</item>
     </string-array>
     <string-array name="hemisphere_view_values" translatable="false">
         <item>north</item>
         <item>south</item>
         <item>globe</item>
+        <item>here</item>
     </string-array>
 
     <!-- The two instruments on the sundial's pedestal. The five words are
