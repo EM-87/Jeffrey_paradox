@@ -217,7 +217,11 @@ class CalendarPageView @JvmOverloads constructor(
      * for a language whose narrow names are two characters wide.
      */
     private fun weekdayInitial(day: Date, columnWidth: Float): String {
-        val name = weekdayFormat.format(day).uppercase(Locale.getDefault())
+        val name = if (latin()) {
+            Latin.DAYS_SHORT[Calendar.getInstance().apply { time = day }.get(Calendar.DAY_OF_WEEK) - 1]
+        } else {
+            weekdayFormat.format(day).uppercase(Locale.getDefault())
+        }
         if (name.isEmpty()) return name
         if (headerPaint.measureText(name) <= columnWidth * 0.86f) return name
         return name.substring(0, name.offsetByCodePoints(0, 1))
@@ -225,6 +229,17 @@ class CalendarPageView @JvmOverloads constructor(
 
     private fun dayLabel(day: Int): String =
         if (numeralStyle == ClockView.NumeralStyle.ROMAN) Roman.of(day) else day.toString()
+
+    /** Whether the page is written as Rome wrote it: in Roman numerals, and so in Latin — see [Latin]. */
+    private fun latin(): Boolean = numeralStyle == ClockView.NumeralStyle.ROMAN
+
+    /** The month and year at the head of the page, in Latin where the page is. */
+    private fun title(): String =
+        if (latin()) {
+            "${Latin.MONTHS[shown.get(Calendar.MONTH)]} ${Roman.of(shown.get(Calendar.YEAR))}"
+        } else {
+            titleFormat.format(Date(shown.timeInMillis))
+        }
 
     // ---------------------------------------------------------------- touch
 
@@ -531,7 +546,15 @@ class CalendarPageView @JvmOverloads constructor(
         canvas.translate(titleSlide, 0f)
         titlePaint.alpha = (255 * (1f - kotlin.math.abs(titleSlide) / (w * 0.35f))).toInt()
             .coerceIn(40, 255)
-        canvas.drawText(titleFormat.format(Date(shown.timeInMillis)), w / 2f, titleY, titlePaint)
+        val title = title()
+        // Fitted between the two arrows: a Latin month and a year in
+        // numerals — FEBRVARIVS MMXXVIII — is longer than any ours.
+        val wasTitle = titlePaint.textSize
+        val room = w * 0.62f
+        val wide = titlePaint.measureText(title)
+        if (wide > room) titlePaint.textSize *= room / wide
+        canvas.drawText(title, w / 2f, titleY, titlePaint)
+        titlePaint.textSize = wasTitle
         titlePaint.alpha = 255
         canvas.restore()
         canvas.drawText("‹", w * 0.14f, titleY, chevronPaint)
@@ -625,6 +648,19 @@ class CalendarPageView @JvmOverloads constructor(
             }
             canvas.drawText(dayLabel(day), cx, baseline, dayPaint)
             dayPaint.alpha = 255
+            // The Kalends, the Nones and the Ides, over the numeral, small:
+            // the three days a Roman month was counted from — see [Latin].
+            if (latin()) {
+                Latin.marker(shown.get(Calendar.MONTH) + 1, day)?.let { mark ->
+                    val wasSize = dayPaint.textSize
+                    val wasColour = dayPaint.color
+                    dayPaint.textSize = minOf(cellW, cellH) * 0.13f
+                    dayPaint.color = theme.minorTick
+                    canvas.drawText(mark, cx, cy - cellH * 0.26f, dayPaint)
+                    dayPaint.textSize = wasSize
+                    dayPaint.color = wasColour
+                }
+            }
 
             if (isThisMonth && day == todayDay) {
                 canvas.drawCircle(cx, cy, minOf(cellW, cellH) * 0.40f, todayRingPaint)
@@ -819,7 +855,8 @@ class CalendarPageView @JvmOverloads constructor(
             titlePaint.textSize = cellH * 0.17f
             titlePaint.color = if (isThisMonth) theme.decimal else theme.numeral
             canvas.drawText(
-                monthFormat.format(Date(scratch.timeInMillis)).uppercase(Locale.getDefault()),
+                if (latin()) Latin.MONTHS_SHORT[m]
+                else monthFormat.format(Date(scratch.timeInMillis)).uppercase(Locale.getDefault()),
                 cx, cy + cellH * 0.24f, titlePaint
             )
             titlePaint.color = theme.numeral
