@@ -123,10 +123,10 @@ class DigitalTypeTest {
             for (y in band.first until band.second) {
                 val p = map.getPixel(x, y)
                 if (p == ground) continue
-                // A leaf is the rim colour at a sixth of its strength
-                // over the face: barely off the ground, and nothing else
-                // on this row is. Ink is anything louder.
-                if (apart(p, ground) < 24) leaf++ else ink++
+                // A leaf is the card: off the ground, lit from above and
+                // shaded towards its foot, and nowhere near as loud as
+                // the ink printed on it. Ink is anything louder.
+                if (apart(p, ground) < 120) leaf++ else ink++
             }
             // Counted down the column rather than taken from one pixel.
             // A letter's anti-aliased edge is two or three pixels that

@@ -288,9 +288,30 @@ class LumitimeTest {
             showDate = true
             showWeekday = true
         }
-        shoot(dated, "lumitime-dated")
+        val datedMap = shoot(dated, "lumitime-dated")
         // The twenty-seventh of August 2026 is a Thursday: the fourth day.
         assertEquals("the day of the week", "4", dated.weekdayDrawnForTest())
+        // And it is neon like the rest: its middle bar hotter than its body.
+        val day4 = dated.cellDrawnForTest("w")!!
+        val (dx, dy) = mid(middleBar(day4))
+        var half = 0
+        while (Color.red(datedMap.getPixel(dx, dy - half)) > 200) half++
+        val core = datedMap.getPixel(dx, dy)
+        val body = datedMap.getPixel(dx, dy - (half * 0.6f).toInt())
+        println("MEASURE the four of Thursday: middle %06X, body %06X".format(core and 0xFFFFFF, body and 0xFFFFFF))
+        assertTrue("the day is not lit as neon", Color.green(core) > Color.green(body) + 30)
+    }
+
+    /** The neon's digits keep the proportions of the display they are lamps behind. */
+    @Test
+    fun `the neon digits are the seven bars' shape`() {
+        val view = face(seconds = false)
+        shoot(view)
+        val box = view.cellDrawnForTest("t4")!!
+        println("MEASURE a neon digit is %.4f as wide as it is tall; the seven bars' display %.4f".format(
+            box[2] / box[3], Segments.aspect(Segments.Kind.SEVEN)
+        ))
+        assertEquals("a neon digit's proportions", Segments.aspect(Segments.Kind.SEVEN), box[2] / box[3], 0.002f)
     }
 
     // ------------------------------------------------------------ the list

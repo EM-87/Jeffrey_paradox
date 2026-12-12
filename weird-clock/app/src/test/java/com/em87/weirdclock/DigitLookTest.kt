@@ -100,6 +100,30 @@ class DigitLookTest {
         return map
     }
 
+    /**
+     * Pixels that are [colour] in a light between [least] and full: each
+     * channel the colour's times one number, to within the rounding. What
+     * a drum shows of its colour near its front, where it is lit almost
+     * squarely, whatever the colour is — an exact count favoured one
+     * colour over another, by how its channels happened to round.
+     */
+    private fun shaded(map: Bitmap, colour: Int, least: Float = 0.95f): Int {
+        val pixels = IntArray(map.width * map.height)
+        map.getPixels(pixels, 0, map.width, 0, 0, map.width, map.height)
+        val r = (colour shr 16) and 0xFF
+        val g = (colour shr 8) and 0xFF
+        val b = colour and 0xFF
+        val top = maxOf(r, g, b).toFloat()
+        return pixels.count { p ->
+            val pr = (p shr 16) and 0xFF
+            val pg = (p shr 8) and 0xFF
+            val pb = p and 0xFF
+            val k = maxOf(pr, pg, pb) / top
+            k in least..1.001f &&
+                kotlin.math.abs(pr - r * k) <= 2.5f && kotlin.math.abs(pg - g * k) <= 2.5f && kotlin.math.abs(pb - b * k) <= 2.5f
+        }
+    }
+
     private fun count(map: Bitmap, colour: Int): Int {
         val pixels = IntArray(map.width * map.height)
         map.getPixels(pixels, 0, map.width, 0, 0, map.width, map.height)
@@ -177,12 +201,14 @@ class DigitLookTest {
             // Its own colour: the theme's, except on the neon, whose lamps
             // are the colour neon is until another is chosen.
             val own = if (style == DigitStyle.LUMITIME) DigitalClockView.NEON else ClockThemes.MIDNIGHT.decimal
+            // On a drum, counted as it is lit near its front: see [shaded].
+            val count: (Bitmap, Int) -> Int =
+                if (style == DigitStyle.ROLLER) { map, colour -> shaded(map, colour) } else { map, colour -> count(map, colour) }
             val plain = shoot(face(style))
-            // A drum shows its colour exactly only where its shading is
-            // clear, two thin bands across it: 1 590 pixels of a clock
-            // with small seconds, against tens of thousands on the others.
-            // A thousand is still thirty times the two per cent the counts
-            // are held to below.
+            // A drum shows its colour only where it faces you nearly
+            // squarely, a band across its middle; a thousand pixels is
+            // still thirty times the two per cent the counts are held to
+            // below.
             assertTrue("$style has none of the theme's own colour in it to begin with", count(plain, own) > 1_000)
             for (colour in listOf(DigitLook.Colour.AMBER, DigitLook.Colour.RED, DigitLook.Colour.WHITE)) {
                 val worn = shoot(face(style) { tint = colour.lit }, "digits-${style.key}-${colour.key}".takeIf { colour == DigitLook.Colour.AMBER })
@@ -200,6 +226,14 @@ class DigitLookTest {
                     // a third as many again, the width of the middle.
                     println("MEASURE the neon in white: $lit pixels of it, against $before of its own orange")
                     assertTrue("$style in ${colour.key}: $lit pixels lit against $before", lit >= before && lit < before * 1.7f)
+                } else if (style == DigitStyle.ROLLER && colour == DigitLook.Colour.WHITE) {
+                    // And for the drum in white: the light on its glass is
+                    // white, and a white number under white light is still
+                    // white where a coloured one is not that colour any
+                    // more — the part of every number under the sheen
+                    // counts as well.
+                    println("MEASURE the drum in white: $lit pixels of it, against $before of its own colour")
+                    assertTrue("$style in ${colour.key}: $lit pixels lit against $before", lit >= before && lit < before * 2.2f)
                 } else {
                     assertEquals("$style in ${colour.key}: pixels lit", before.toFloat(), lit.toFloat(), before * 0.02f)
                 }

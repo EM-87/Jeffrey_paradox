@@ -3,9 +3,16 @@ package com.em87.weirdclock
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * The clock with no hands.
@@ -364,11 +371,10 @@ class DigitalClockView @JvmOverloads constructor(
         }
         // How much of a cell's width type leaves clear, both sides together.
         val air = if (style == DigitStyle.PLAIN) 1f - FILL else 0f
-        // The neon's glow is in [widest] already — see [glowRoom] — and it
-        // reaches as far above the row and below it as it does to the sides.
-        val glow = glowRoom() * ratio
+        // The neon's glow, and a card's pins, are in [widest] already —
+        // see [glowRoom].
         val across = width / (widest - air + bar / ratio)
-        val down = height / (stack + bar + glow) * ratio
+        val down = height / (stack + bar) * ratio
         return minOf(across, down)
     }
 
@@ -1079,6 +1085,7 @@ class DigitalClockView @JvmOverloads constructor(
             // same unlit bars behind it as every other cell on the face.
             val label = Segments.span(kind(), day) * digitW
             val left = (width - (label + gap + dateW)) / 2f
+            noteCell("w", left, top, label, digitH)
             if (style == DigitStyle.LUMITIME) {
                 drawAsNeon(canvas, day, null, 1f, left, top, label, digitH)
             } else {
@@ -1444,7 +1451,7 @@ class DigitalClockView @JvmOverloads constructor(
                 is Cell.Token -> drawToken(canvas, cell.sun, x + w / 2f, top, digitH)
                 Cell.Star -> drawStar(canvas, x + w / 2f, top + digitH / 2f, w / 2f * STAR_WINDOW)
             }
-            cellsDrawn["$tag$i"] = floatArrayOf(x, cellTop, w, cellH)
+            noteCell("$tag$i", x, cellTop, w, cellH)
             if (scale != 1f) {
                 lit.strokeWidth = barWidth(digitH)
                 ink.textSize = digitH * 0.92f
@@ -1500,6 +1507,7 @@ class DigitalClockView @JvmOverloads constructor(
         h: Float
     ): Float {
         val before = drawn[key]?.text
+        drawingKey = key
         val progress = progressOf(key, cell.text)
         if (progress == 0f && before != null && before != cell.text) leaving[key] = before
         val from = if (progress < 1f) leaving[key] else null
@@ -1621,11 +1629,16 @@ class DigitalClockView @JvmOverloads constructor(
     /**
      * How much wider than its cells the row is drawn, in digit widths:
      * the neon's glow, which reaches out past the bars at either end as
-     * far as [NEON_HALO] says. Nothing on the other mechanisms, whose
-     * bars end where they end.
+     * far as [NEON_HALO] says, and the card's pins and shadow. Nothing on
+     * the other mechanisms, which end where their cells do.
      */
-    private fun glowRoom(): Float =
-        if (style == DigitStyle.LUMITIME) Segments.native(kind()) * weight * NEON_HALO / cellRatio() else 0f
+    private fun glowRoom(): Float = when (style) {
+        DigitStyle.LUMITIME -> Segments.native(kind()) * weight * NEON_HALO / cellRatio()
+        // And a card's: the pins of its axle out of either side, and its
+        // shadow spreading under it.
+        DigitStyle.CARD -> 2f * CARD_PIN_OUT + 2f * 0.9f * CARD_SHADOW_DROP / cellRatio()
+        else -> 0f
+    }
 
     /**
      * The hot middle of a lit neon bar: the neon taken most of the way to
@@ -1665,6 +1678,15 @@ class DigitalClockView @JvmOverloads constructor(
 
     /** Where each cell was last drawn — left, top, width, height — by its key; for the tests. */
     private val cellsDrawn = HashMap<String, FloatArray>()
+
+    /** Notes where the cell keyed [key] was drawn, in the array it already has. */
+    private fun noteCell(key: String, x: Float, top: Float, w: Float, h: Float) {
+        val box = cellsDrawn.getOrPut(key) { FloatArray(4) }
+        box[0] = x
+        box[1] = top
+        box[2] = w
+        box[3] = h
+    }
 
     /** For the tests: that, for the cell keyed [key] — "t4" is the time's fifth cell. */
     internal fun cellDrawnForTest(key: String): FloatArray? = cellsDrawn[key]
@@ -2000,13 +2022,24 @@ class DigitalClockView @JvmOverloads constructor(
     }
 
     /**
-     * A card with the number printed on it, hinged across the middle.
+     * A card with the number printed on it, hinged across the middle, as
+     * a split-flap has it.
      *
-     * The leaf falls in two halves of the same movement: the old card's top
-     * folds down over its own bottom, and when it is flat the new card's
-     * top swings up from underneath. Drawn with a scale rather than a real
-     * rotation because the two look the same edge-on and one of them needs
-     * a camera.
+     * The top half of the old number is a leaf. When the number changes it
+     * falls: over the hinge, in perspective, towards you and down, faster
+     * and faster as anything hinged and let go falls — see [leafAngle] —
+     * until it lies over the bottom half, where its back is the bottom of
+     * the new number; then it comes up off its stop and down again, less
+     * each time. Behind it, where it stood, the top of the new number is
+     * already there; under it, until it lands, the bottom of the old one.
+     *
+     * The light is from above and in front. The card is lighter at the top
+     * of each half and darker towards the hinge; the leaf darkens as it
+     * turns away from the light and lightens as its back comes round to
+     * face it; it shades the half behind it as it leans out, and the half
+     * below as it comes down over it. The card sits on its own shadow, the
+     * slit between its halves is dark, and the pins of its axle stand out
+     * of its sides.
      */
     private fun drawAsCard(
         canvas: Canvas,
@@ -2018,74 +2051,236 @@ class DigitalClockView @JvmOverloads constructor(
         w: Float,
         h: Float
     ) {
+        val turning = from != null && progress < 1f
+        val angle = if (turning) leafAngle(progress.toDouble()) else LEAF_DOWN
         drawLeaf(canvas, x, top, w, h)
         ink.color = litColour()
         ink.typeface = faceFor()
         fitInk(text, w, h)
-        // The half that is not moving shows the new number at once — which
-        // is what a split-flap does, and why the top and bottom of one
-        // briefly disagree.
-        val settled = from == null || progress >= 1f
-        drawHalf(canvas, if (settled) text else from!!, x, top, w, h, upper = true, at = 1f)
-        drawHalf(canvas, text, x, top, w, h, upper = false, at = 1f)
-        if (!settled) {
-            if (progress < 0.5f) {
-                drawHalf(canvas, from!!, x, top, w, h, upper = true, at = 1f - progress * 2f)
+        // Behind the leaf, the top of the new number; under it, until the
+        // flip is over, the bottom of the old one.
+        cardText(canvas, text, x, top, w, h, upper = true)
+        cardText(canvas, if (turning) from!! else text, x, top, w, h, upper = false)
+        if (turning) {
+            val mid = top + h / 2f
+            val theta = Math.toRadians(angle)
+            if (angle < 90.0) {
+                // Leaning out over the half behind it.
+                shadeFrom(canvas, x, mid, w, top, LEAF_SHADE_BEHIND * sin(theta).toFloat())
             } else {
-                drawHalf(canvas, text, x, top, w, h, upper = true, at = (progress - 0.5f) * 2f)
+                // Coming down over the half below: the nearer it gets, the
+                // less light reaches under it, darkest at its edge.
+                val edge = leafEdge(x, top, w, h, angle)
+                shadeFrom(canvas, x, edge, w, top + h, LEAF_SHADE_UNDER * ((angle - 90.0) / 90.0).toFloat().coerceIn(0f, 1f))
             }
+            drawFallingLeaf(canvas, if (angle < 90.0) from!! else text, angle, x, top, w, h)
         }
         drawHinge(canvas, x, top, w, h)
     }
 
-    /** The blank card a number is printed on. */
-    private fun drawLeaf(canvas: Canvas, x: Float, top: Float, w: Float, h: Float) {
-        card.color = theme.rim
-        card.alpha = 60
-        canvas.drawRoundRect(x, top, x + w, top + h, h * 0.08f, h * 0.08f, card)
+    /** How far down the view the free edge of a leaf at [angle] is seen. */
+    private fun leafEdge(x: Float, top: Float, w: Float, h: Float, angle: Double): Float {
+        val half = h / 2f
+        val theta = Math.toRadians(angle)
+        val s = leafScale(h, half * sin(theta).toFloat())
+        return top + half - (half * cos(theta)).toFloat() * s
+    }
+
+    /** How much nearer things look at [toward] in front of the card: a pinhole [LEAF_EYE] heights away. */
+    private fun leafScale(h: Float, toward: Float): Float {
+        val eye = LEAF_EYE * h
+        return eye / (eye - toward)
     }
 
     /**
-     * The hinge, which is the whole reason the thing reads as two cards
-     * and not as one number cut in half.
-     *
-     * Its own function because the numbers are not the only thing on this
-     * face printed on a card. The day of the week sat beside them on
-     * nothing at all — a word floating next to a stack of leaves — and a
-     * card with no hinge in a row of cards with hinges is the one place
-     * the eye goes.
+     * The leaf itself, at [angle]: its front — the top of [label] — while
+     * it is above the hinge, and its back — the bottom of [label] — once
+     * it is past it, mapped onto where a pinhole would see it: the hinge
+     * where it is, the free edge nearer and so wider, foreshortened by
+     * the cosine. Then darkened by how far it faces from the light.
      */
-    private fun drawHinge(canvas: Canvas, x: Float, top: Float, w: Float, h: Float) {
-        val mid = top + h / 2f
-        card.color = theme.face
-        card.alpha = 255
-        canvas.drawRect(x, mid - h * 0.012f, x + w, mid + h * 0.012f, card)
+    private fun drawFallingLeaf(canvas: Canvas, label: String, angle: Double, x: Float, top: Float, w: Float, h: Float) {
+        val half = h / 2f
+        val mid = top + half
+        val theta = Math.toRadians(angle)
+        val s = leafScale(h, half * sin(theta).toFloat())
+        val freeY = mid - (half * cos(theta)).toFloat() * s
+        val cx = x + w / 2f
+        val front = angle < 90.0
+        leafSrc[0] = x; leafSrc[1] = if (front) top else top + h
+        leafSrc[2] = x + w; leafSrc[3] = leafSrc[1]
+        leafSrc[4] = x + w; leafSrc[5] = mid
+        leafSrc[6] = x; leafSrc[7] = mid
+        leafDst[0] = cx - w / 2f * s; leafDst[1] = freeY
+        leafDst[2] = cx + w / 2f * s; leafDst[3] = freeY
+        leafDst[4] = x + w; leafDst[5] = mid
+        leafDst[6] = x; leafDst[7] = mid
+        leafMatrix.setPolyToPoly(leafSrc, 0, leafDst, 0, 4)
+        leafDst.copyInto(leafDrawn.getOrPut(drawingKey) { FloatArray(8) })
+        canvas.save()
+        canvas.concat(leafMatrix)
+        cardHalf(canvas, x, top, w, h, upper = front)
+        cardText(canvas, label, x, top, w, h, upper = front)
+        // The light on it: Lambert, from above and in front, against what
+        // a half facing you square on gets.
+        val ny = if (front) sin(theta) else -sin(theta)
+        val nz = if (front) cos(theta) else -cos(theta)
+        val lit = ((ny * LIGHT_Y + nz * LIGHT_Z) / LIGHT_Z).coerceIn(0.0, 1.0)
+        val shown = LEAF_AMBIENT + (1.0 - LEAF_AMBIENT) * lit
+        if (shown < 1.0) {
+            card.shader = null
+            card.color = android.graphics.Color.BLACK
+            card.alpha = ((1.0 - shown) * 255).toInt()
+            canvas.drawRect(x, if (front) top else mid, x + w, if (front) mid else top + h, card)
+            card.alpha = 255
+        }
+        canvas.restore()
     }
 
-    private fun drawHalf(
-        canvas: Canvas,
-        text: String,
-        x: Float,
-        top: Float,
-        w: Float,
-        h: Float,
-        upper: Boolean,
-        at: Float
-    ) {
+    /** A shadow on a half, strongest along the line at [from] and gone by [to]. */
+    private fun shadeFrom(canvas: Canvas, x: Float, from: Float, w: Float, to: Float, strength: Float) {
+        if (strength <= 0f || abs(to - from) < 1f) return
+        card.shader = android.graphics.LinearGradient(
+            0f, from, 0f, to,
+            (strength.coerceIn(0f, 1f) * 255).toInt() shl 24, 0,
+            android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(x, minOf(from, to), x + w, maxOf(from, to), card)
+        card.shader = null
+    }
+
+    /**
+     * The blank card a number is printed on: its shadow, and its two
+     * halves.
+     *
+     * Its own function because the numbers are not the only thing on this
+     * face printed on a card — the day of the week is on one too.
+     */
+    private fun drawLeaf(canvas: Canvas, x: Float, top: Float, w: Float, h: Float) {
+        // Its shadow on the face: three layers, each a little lower and
+        // fainter, so the edge of it is soft.
+        val corner = h * CARD_CORNER
+        card.shader = null
+        card.color = android.graphics.Color.BLACK
+        for (k in 1..3) {
+            card.alpha = CARD_SHADOW_ALPHA / k
+            val drop = h * CARD_SHADOW_DROP * k
+            canvas.drawRoundRect(x - drop * 0.3f, top + drop, x + w + drop * 0.3f, top + h + drop, corner, corner, card)
+        }
+        card.alpha = 255
+        cardHalf(canvas, x, top, w, h, upper = true)
+        cardHalf(canvas, x, top, w, h, upper = false)
+    }
+
+    /**
+     * One half of a card: rounded where it is the card's edge and square at
+     * the hinge, lighter at its top than at its foot, which is what light
+     * from above does to anything that faces you.
+     */
+    private fun cardHalf(canvas: Canvas, x: Float, top: Float, w: Float, h: Float, upper: Boolean) {
+        val mid = top + h / 2f
+        val corner = h * CARD_CORNER
+        val face = cardColour()
+        cardRadii.fill(0f)
+        if (upper) for (i in 0..3) cardRadii[i] = corner else for (i in 4..7) cardRadii[i] = corner
+        cardPath.reset()
+        cardPath.addRoundRect(x, if (upper) top else mid, x + w, if (upper) mid else top + h, cardRadii, Path.Direction.CW)
+        card.color = 0xFFFFFFFF.toInt()
+        card.shader = android.graphics.LinearGradient(
+            0f, if (upper) top else mid, 0f, if (upper) mid else top + h,
+            if (upper) toned(face, CARD_TOP_LIFT) else toned(face, -CARD_UNDER_SLIT),
+            if (upper) toned(face, -CARD_HINGE_DIM) else toned(face, CARD_FOOT_LIFT),
+            android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.drawPath(cardPath, card)
+        card.shader = null
+    }
+
+    /** The half of [text] printed on one half of a card. */
+    private fun cardText(canvas: Canvas, text: String, x: Float, top: Float, w: Float, h: Float, upper: Boolean) {
         val mid = top + h / 2f
         canvas.save()
         canvas.clipRect(x, if (upper) top else mid, x + w, if (upper) mid else top + h)
-        canvas.scale(1f, at.coerceAtLeast(0.001f), x + w / 2f, mid)
         canvas.drawText(text, x + w / 2f, mid + inkOffset(), ink)
         canvas.restore()
     }
 
     /**
+     * The slit between the halves and the pins of the axle, which are the
+     * whole reason the thing reads as two leaves on a spindle and not as
+     * one number cut in half.
+     */
+    private fun drawHinge(canvas: Canvas, x: Float, top: Float, w: Float, h: Float) {
+        val mid = top + h / 2f
+        val slit = h * CARD_SLIT
+        card.shader = null
+        card.color = toned(theme.face, -0.55f)
+        canvas.drawRect(x, mid - slit, x + w, mid + slit, card)
+        // The lip of the lower leaf, catching the light just under it.
+        card.color = toned(cardColour(), CARD_LIP)
+        canvas.drawRect(x, mid + slit, x + w, mid + slit * 1.8f, card)
+        // The pins, out of either side.
+        card.color = toned(theme.rim, -0.25f)
+        val pinW = w * CARD_PIN_OUT
+        val pinH = h * CARD_PIN_TALL
+        canvas.drawRoundRect(x - pinW, mid - pinH / 2f, x + pinW * 0.4f, mid + pinH / 2f, pinH / 3f, pinH / 3f, card)
+        canvas.drawRoundRect(x + w - pinW * 0.4f, mid - pinH / 2f, x + w + pinW, mid + pinH / 2f, pinH / 3f, pinH / 3f, card)
+    }
+
+    /** What a card is made of: the case's colour a quarter of the way over the face, as the cards always were. */
+    private fun cardColour(): Int = blend(theme.face, theme.rim, CARD_MIX)
+
+    /** [colour] lightened by [by] towards white, or darkened towards black where [by] is below nought. */
+    private fun toned(colour: Int, by: Float): Int {
+        fun c(v: Int) = if (by >= 0f) v + ((255 - v) * by).toInt() else (v * (1f + by)).toInt()
+        return android.graphics.Color.argb(
+            android.graphics.Color.alpha(colour),
+            c(android.graphics.Color.red(colour)), c(android.graphics.Color.green(colour)), c(android.graphics.Color.blue(colour))
+        )
+    }
+
+    private fun blend(a: Int, b: Int, t: Float): Int = android.graphics.Color.argb(
+        255,
+        (android.graphics.Color.red(a) + (android.graphics.Color.red(b) - android.graphics.Color.red(a)) * t).toInt(),
+        (android.graphics.Color.green(a) + (android.graphics.Color.green(b) - android.graphics.Color.green(a)) * t).toInt(),
+        (android.graphics.Color.blue(a) + (android.graphics.Color.blue(b) - android.graphics.Color.blue(a)) * t).toInt()
+    )
+
+    private val cardPath = Path()
+    private val cardRadii = FloatArray(8)
+    private val leafSrc = FloatArray(8)
+    private val leafDst = FloatArray(8)
+    private val leafMatrix = android.graphics.Matrix()
+
+    /** The key of the cell being drawn, so what is drawn for it can be kept for the tests. */
+    private var drawingKey = ""
+
+    /** Where each falling leaf was last drawn: its free edge's two corners, then the hinge's. */
+    private val leafDrawn = HashMap<String, FloatArray>()
+
+    /** For the tests: that, for the cell keyed [key]. */
+    internal fun leafForTest(key: String): FloatArray? = leafDrawn[key]
+
+    /** For the tests: how long a number takes to change on this mechanism. */
+    internal fun changeMsForTest(): Long = changeMs()
+
+    /**
      * A drum with the numbers round it, seen through a window.
      *
-     * The one leaving climbs out of the top as the one arriving comes up
-     * from the bottom, which is the way a mechanical counter goes: numbers
-     * increase, so the drum turns towards you and the digits rise.
+     * A cylinder, and drawn as one: each line of a number is where the
+     * drum puts it — R·sin φ from the middle of the window for a line at
+     * φ round the drum from the front, seen through a pinhole — so a
+     * number shortens as it turns away and its lines bunch towards the
+     * window's edge, and it is lit by how squarely it faces you, the
+     * cosine of φ. The paper of the drum the same. Between numbers the
+     * drum turns by a tenth of a turn, as a spring-loaded counter does —
+     * a little past its stop and back, see [drumTurn] — the one leaving
+     * climbing out of the top as the one arriving comes up from the
+     * bottom, the way a counter goes.
+     *
+     * The window it is seen through has its top and bottom edges in
+     * shadow, and the light from above lies across the upper part of its
+     * glass.
      */
     private fun drawAsRoller(
         canvas: Canvas,
@@ -2097,61 +2292,158 @@ class DigitalClockView @JvmOverloads constructor(
         w: Float,
         h: Float
     ) {
-        card.color = theme.rim
-        card.alpha = 50
-        canvas.drawRoundRect(x, top, x + w, top + h, h * 0.22f, h * 0.22f, card)
+        val corner = h * DRUM_CORNER
+        drumWindow.reset()
+        drumWindow.addRoundRect(x, top, x + w, top + h, corner, corner, Path.Direction.CW)
+        val r = drumRadius(h)
+        // The paper, lit round its curve.
+        drumPaperShade(top, h, r)
+        card.color = 0xFFFFFFFF.toInt()
+        card.shader = android.graphics.LinearGradient(
+            0f, top, 0f, top + h, drumColours, drumStops, android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.drawPath(drumWindow, card)
+        card.shader = null
         ink.color = litColour()
         ink.typeface = faceFor()
         fitInk(text, w, h)
         canvas.save()
-        canvas.clipRect(x, top, x + w, top + h)
-        val eased = ROLL_EASE.getInterpolation(progress.coerceIn(0f, 1f))
-        val baseline = top + h / 2f + inkOffset()
-        if (from != null && progress < 1f) {
-            canvas.drawText(from, x + w / 2f, baseline - h * eased, ink)
-            canvas.drawText(text, x + w / 2f, baseline + h * (1f - eased), ink)
+        canvas.clipPath(drumWindow)
+        val turning = from != null && progress < 1f
+        val turn = if (turning) drumTurn(progress.toDouble()) else 1.0
+        val leaving = -turn * DRUM_STEP
+        val coming = (1.0 - turn) * DRUM_STEP
+        val stood = drumDrawn.getOrPut(drawingKey) { DoubleArray(2) }
+        if (turning) {
+            onDrum(canvas, from!!, leaving, x, top, w, h, r)
+            onDrum(canvas, text, coming, x, top, w, h, r)
+            stood[0] = leaving
+            stood[1] = coming
         } else {
-            canvas.drawText(text, x + w / 2f, baseline, ink)
+            onDrum(canvas, text, 0.0, x, top, w, h, r)
+            stood[0] = 0.0
+            stood[1] = 0.0
         }
-        drawCurve(canvas, x, top, w, h)
+        // The window's lips, top and bottom, in shadow.
+        val lip = h * DRUM_LIP
+        shadeFrom(canvas, x, top, w, top + lip, DRUM_LIP_SHADE)
+        shadeFrom(canvas, x, top + h, w, top + h - lip, DRUM_LIP_SHADE)
+        // And the light on the glass, across its upper part.
+        card.shader = android.graphics.LinearGradient(
+            0f, top + h * DRUM_SHEEN_FROM, 0f, top + h * DRUM_SHEEN_TO,
+            intArrayOf(0, (DRUM_SHEEN_ALPHA shl 24) or 0xFFFFFF, 0),
+            floatArrayOf(0f, 0.35f, 1f),
+            android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(x, top + h * DRUM_SHEEN_FROM, x + w, top + h * DRUM_SHEEN_TO, card)
+        card.shader = null
         canvas.restore()
     }
 
+    /** How big the drum is behind a window [h] tall: ten numbers round it, each a little more than its own height apart. */
+    private fun drumRadius(h: Float): Float = h * DRUM_RADIUS
+
+    /** For the tests: that, for a window the height of the time's digits. */
+    internal fun drumRadiusForTest(): Float = drumRadius(cellsDrawn["t0"]?.get(3) ?: 0f)
+
+    /** For the tests: how far off the glass the drum is seen from, for the same window. */
+    internal fun drumEyeForTest(): Double = DRUM_EYE * (cellsDrawn["t0"]?.get(3) ?: 0f)
+
+    /** Where the numbers last drawn on each drum stood: the one leaving, then the one arriving, in radians from the front. */
+    private val drumDrawn = HashMap<String, DoubleArray>()
+
+    /** For the tests: that, for the cell keyed [key]. */
+    internal fun drumForTest(key: String): DoubleArray? = drumDrawn[key]
+
     /**
-     * The shading that makes a drum a drum.
-     *
-     * The window is flat and the thing behind it is not: a cylinder turns
-     * away from the eye at both ends of the slot, so the number goes into
-     * shadow before it reaches the edge and there is a band across the
-     * middle where the drum is facing you square on. Painted over the
-     * digit rather than under it, because what is being drawn is the
-     * light on the paper of the drum, and the number is printed on that
-     * paper.
-     *
-     * In the face's own colour, so it reads as the number going away into
-     * the dark of the case rather than as a grey wash laid on top of it —
-     * and it works on a light theme for the same reason, where going away
-     * means going pale.
+     * [text] printed on the drum with its middle [phi] radians round from
+     * the front: rendered flat once, then laid on the cylinder line by
+     * line through a mesh, each row of the mesh where the drum and the
+     * pinhole put it and as light as it faces the light.
      */
-    private fun drawCurve(canvas: Canvas, x: Float, top: Float, w: Float, h: Float) {
-        val dark = theme.face and 0xFFFFFF
-        curve.shader = android.graphics.LinearGradient(
-            0f, top, 0f, top + h,
-            intArrayOf(
-                dark or (DRUM_SHADE shl 24),
-                dark,
-                (theme.rim and 0xFFFFFF) or (DRUM_SHEEN shl 24),
-                dark,
-                dark or (DRUM_SHADE shl 24)
-            ),
-            floatArrayOf(0f, DRUM_REACH, 0.5f, 1f - DRUM_REACH, 1f),
-            android.graphics.Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(x, top, x + w, top + h, curve)
-        curve.shader = null
+    private fun onDrum(canvas: Canvas, text: String, phi: Double, x: Float, top: Float, w: Float, h: Float, r: Float) {
+        val flat = drumGlyph(text, w, h)
+        val cx = x + w / 2f
+        val cy = top + h / 2f
+        val eye = DRUM_EYE * h
+        var k = 0
+        for (row in 0..DRUM_ROWS) {
+            // How far down the flat number this row is, from its middle,
+            // and so how far round the drum.
+            val along = (row.toFloat() / DRUM_ROWS - 0.5f) * h
+            val at = phi + along / r
+            val facing = cos(at)
+            val depth = r * (1.0 - facing)
+            val s = (eye / (eye + depth)).toFloat()
+            val y = cy + (r * sin(at)).toFloat() * s
+            val half = w / 2f * s
+            drumVerts[k * 4] = cx - half
+            drumVerts[k * 4 + 1] = y
+            drumVerts[k * 4 + 2] = cx + half
+            drumVerts[k * 4 + 3] = y
+            val light = if (facing <= 0.0) 0.0 else DRUM_AMBIENT + (1.0 - DRUM_AMBIENT) * facing
+            val grey = (light * 255).toInt().coerceIn(0, 255)
+            val colour = (0xFF shl 24) or (grey shl 16) or (grey shl 8) or grey
+            drumTint[k * 2] = colour
+            drumTint[k * 2 + 1] = colour
+            k++
+        }
+        canvas.drawBitmapMesh(flat, 1, DRUM_ROWS, drumVerts, 0, drumTint, 0, null)
     }
 
-    private val curve = Paint(Paint.ANTI_ALIAS_FLAG)
+    /**
+     * The number as printed flat on a strip of the drum's paper the size
+     * of the window — no paper, only the ink — kept for as long as nothing
+     * about it changes.
+     */
+    private fun drumGlyph(text: String, w: Float, h: Float): android.graphics.Bitmap {
+        val wide = maxOf(1, kotlin.math.ceil(w).toInt())
+        val tall = maxOf(1, kotlin.math.ceil(h).toInt())
+        val key = "$text|${ink.color}|${ink.textSize}|${ink.typeface?.hashCode()}|$wide|$tall"
+        drumGlyphs[key]?.let { return it }
+        val bitmap = android.graphics.Bitmap.createBitmap(wide, tall, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bitmap).drawText(text, wide / 2f, tall / 2f + inkOffset(), ink)
+        drumGlyphs[key] = bitmap
+        return bitmap
+    }
+
+    /** The flat numbers, the most recently used kept. */
+    private val drumGlyphs = object : LinkedHashMap<String, android.graphics.Bitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, android.graphics.Bitmap>?): Boolean =
+            size > DRUM_GLYPHS_KEPT
+    }
+
+    /**
+     * The drum's paper down the window, as a gradient: at each of its
+     * stops the angle round the drum that row of the window sees —
+     * Newton's method on the pinhole's R·sin φ · e/(e + R(1 − cos φ)) —
+     * and the light there.
+     */
+    private fun drumPaperShade(top: Float, h: Float, r: Float) {
+        val paper = cardColour()
+        val eye = DRUM_EYE * h
+        for (i in drumStops.indices) {
+            val off = (drumStops[i] - 0.5f) * h
+            var phi = kotlin.math.asin((off / r).toDouble().coerceIn(-1.0, 1.0))
+            repeat(4) {
+                val c = cos(phi)
+                val sn = sin(phi)
+                val s = eye / (eye + r * (1.0 - c))
+                val f = r * sn * s - off
+                val df = r * c * s - r * sn * s * s * (r * sn) / eye
+                if (df != 0.0) phi -= f / df
+            }
+            val light = DRUM_AMBIENT + (1.0 - DRUM_AMBIENT) * cos(phi).coerceAtLeast(0.0)
+            drumColours[i] = toned(paper, (light - 1.0).toFloat())
+        }
+    }
+
+    private val drumWindow = Path()
+    private val drumVerts = FloatArray((DRUM_ROWS + 1) * 4)
+    private val drumTint = IntArray((DRUM_ROWS + 1) * 2)
+    private val drumStops = FloatArray(DRUM_STOPS) { it / (DRUM_STOPS - 1f) }
+    private val drumColours = IntArray(DRUM_STOPS)
+
 
     /**
      * Sizes [ink] so [text] fills a box of [w] by [h].
@@ -2529,22 +2821,167 @@ class DigitalClockView @JvmOverloads constructor(
         private const val DIGITS = "0123456789"
 
         /**
-         * How dark the ends of a drum's window go, and how far in the
-         * shade reaches from each end.
+         * The drum: how big it is, in window heights — ten numbers round
+         * it, each a little more than its own height from the next, the
+         * way a counter's drum is cut — how far the eye is, in window
+         * heights, and how many rows its mesh has.
          *
          * A drum is a cylinder seen through a slot, so the number on it
          * curves away at the top and the bottom and the light leaves it
-         * before the edge of the window does. Without this the roller and
+         * before the edge of the window does. Without that the roller and
          * the flip card were the same object at rest: a rounded panel
          * with a number in it, told apart only by watching one of them
-         * change. A photograph of the four mechanisms had two that were
-         * the same picture.
+         * change.
          */
-        private const val DRUM_SHADE = 0xD0
-        private const val DRUM_REACH = 0.34f
+        private const val DRUM_RADIUS = 1.2f
+        private const val DRUM_EYE = 4.0
+        private const val DRUM_ROWS = 32
 
-        /** And the sheen across the middle of it, where the drum faces you. */
-        private const val DRUM_SHEEN = 0x24
+        /** A tenth of a turn: from one number on the drum to the next. */
+        private const val DRUM_STEP = 2.0 * PI / 10.0
+
+        /** What light reaches the drum where it faces away, against where it faces you. */
+        private const val DRUM_AMBIENT = 0.35
+
+        /** How many stops the gradient of the drum's paper has. */
+        private const val DRUM_STOPS = 17
+
+        /** The window: its corners, how far its lips' shadow reaches in and how dark, in window heights. */
+        private const val DRUM_CORNER = 0.22f
+        private const val DRUM_LIP = 0.15f
+        private const val DRUM_LIP_SHADE = 0.42f
+
+        /** The light on its glass: from and to how far down, and how strong at its brightest. */
+        private const val DRUM_SHEEN_FROM = 0.15f
+        private const val DRUM_SHEEN_TO = 0.5f
+        private const val DRUM_SHEEN_ALPHA = 0x26
+
+        /** How many flat numbers are kept for laying on drums. */
+        private const val DRUM_GLYPHS_KEPT = 24
+
+        /**
+         * The spring that takes a drum to its next stop: how stiff, in
+         * radians per change, and how damped, short of critical so it goes
+         * a little past — six or seven per cent — and comes back.
+         */
+        private const val DRUM_SPRING = 12.0
+        private const val DRUM_DAMPING = 0.65
+
+        /**
+         * How far a drum has turned, [progress] through a change, as a
+         * share of its step: the step response of a damped oscillator,
+         * 1 − e^(−ζωt)(cos ω_d·t + ζω/ω_d·sin ω_d·t), which is a spring
+         * pulling it to its stop and letting it overshoot a little.
+         */
+        internal fun drumTurn(progress: Double): Double {
+            val t = progress.coerceIn(0.0, 1.0)
+            if (t >= 1.0) return 1.0
+            val wd = DRUM_SPRING * sqrt(1.0 - DRUM_DAMPING * DRUM_DAMPING)
+            val decay = exp(-DRUM_DAMPING * DRUM_SPRING * t)
+            return 1.0 - decay * (cos(wd * t) + DRUM_DAMPING * DRUM_SPRING / wd * sin(wd * t))
+        }
+
+        /** A leaf lying on the half below. */
+        private const val LEAF_DOWN = 180.0
+
+        /** When in a flip the leaf reaches its stop, and how far it comes up off it and how quickly that dies. */
+        private const val LEAF_LANDS = 0.64
+        private const val LEAF_BOUNCE = 15.0
+        private const val LEAF_DAMP = 2.5
+
+        /** The little the mechanism gives a leaf to tip it over the top, as a share of its fall. */
+        private const val LEAF_NUDGE = 0.03
+
+        /** How far the eye is, in card heights. */
+        private const val LEAF_EYE = 3.2f
+
+        /** How dark a leaf leaves the half behind it as it leans out, and the half below as it comes down. */
+        private const val LEAF_SHADE_BEHIND = 0.45f
+        private const val LEAF_SHADE_UNDER = 0.5f
+
+        /** What light reaches a leaf facing away, against one facing you. */
+        private const val LEAF_AMBIENT = 0.35
+
+        /** The light, from above and in front: its direction, down and towards the card, normalised. */
+        private const val LIGHT_Y = -0.4104
+        private const val LIGHT_Z = 0.9119
+
+        /**
+         * How far over a falling leaf is, [progress] through a flip, in
+         * degrees from upright: [LEAF_DOWN] when it lies on the half below.
+         *
+         * A leaf hinged along one edge and tipped just past the top falls
+         * as a rigid plate on a pivot does: the pull on it goes with the
+         * sine of its angle from upright, so by the conservation of
+         * energy it turns at √(2k(1 + c − cos θ)), c the little it was
+         * given to go over. The time to reach each angle is the integral
+         * of the reciprocal of that — done once, numerically, and turned
+         * round to give the angle at each time — and it reaches its stop
+         * at [LEAF_LANDS] of the flip. Then it comes up off the stop and
+         * down again, twice, each lower than the last, and is still.
+         */
+        internal fun leafAngle(progress: Double): Double {
+            val p = progress.coerceIn(0.0, 1.0)
+            if (p >= 1.0) return LEAF_DOWN
+            if (p < LEAF_LANDS) {
+                val u = p / LEAF_LANDS * (LEAF_FALL.size - 1)
+                val i = u.toInt().coerceAtMost(LEAF_FALL.size - 2)
+                return LEAF_FALL[i] + (LEAF_FALL[i + 1] - LEAF_FALL[i]) * (u - i)
+            }
+            val u = (p - LEAF_LANDS) / (1.0 - LEAF_LANDS)
+            return LEAF_DOWN - LEAF_BOUNCE * exp(-LEAF_DAMP * u) * abs(sin(2.0 * PI * u))
+        }
+
+        /** The fall: the leaf's angle at evenly spaced times from release to the stop. */
+        private val LEAF_FALL: DoubleArray by lazy {
+            val n = 4096
+            val times = DoubleArray(n + 1)
+            fun rate(theta: Double) = sqrt(2.0 * (1.0 + LEAF_NUDGE - cos(theta)))
+            for (i in 1..n) {
+                val a = PI * (i - 1) / n
+                val b = PI * i / n
+                times[i] = times[i - 1] + (b - a) * (1.0 / rate(a) + 1.0 / rate(b)) / 2.0
+            }
+            val total = times[n]
+            val m = 512
+            var j = 0
+            DoubleArray(m + 1) { k ->
+                val t = total * k / m
+                while (j < n - 1 && times[j + 1] < t) j++
+                val f = ((t - times[j]) / (times[j + 1] - times[j])).coerceIn(0.0, 1.0)
+                Math.toDegrees(PI * (j + f) / n)
+            }
+        }
+
+        /**
+         * A card: its corners, and its shadow on the face — how dark its
+         * first layer is and how far down each layer drops, in heights.
+         */
+        private const val CARD_CORNER = 0.085f
+        private const val CARD_SHADOW_ALPHA = 70
+        private const val CARD_SHADOW_DROP = 0.012f
+
+        /**
+         * The light on it, from above: how much lighter the top of the
+         * upper half is and how much darker its foot by the hinge; how
+         * much darker the lower half is just under the slit, and how much
+         * lighter at its foot.
+         */
+        private const val CARD_TOP_LIFT = 0.10f
+        private const val CARD_HINGE_DIM = 0.10f
+        private const val CARD_UNDER_SLIT = 0.16f
+        private const val CARD_FOOT_LIFT = 0.03f
+
+        /** The slit, half its height; the lip under it, how much lighter. */
+        private const val CARD_SLIT = 0.011f
+        private const val CARD_LIP = 0.18f
+
+        /** The pins of the axle: how far out of the card, in widths, and how tall, in heights. */
+        private const val CARD_PIN_OUT = 0.04f
+        private const val CARD_PIN_TALL = 0.075f
+
+        /** How much of the case's colour a card is, over the face's. */
+        private const val CARD_MIX = 0.235f
 
         /**
          * And how much of its cell a lit one does. The rest is the daylight
@@ -2597,10 +3034,9 @@ class DigitalClockView @JvmOverloads constructor(
          * it can spend half as much of the battery on the ornament.
          */
         private const val BREATH_MS = 33L
-        private const val FLIP_MS = 260L
-        private const val ROLL_MS = 320L
+        private const val FLIP_MS = 640L
+        private const val ROLL_MS = 520L
 
-        private val ROLL_EASE = android.view.animation.DecelerateInterpolator(1.6f)
 
         /** How long the Lumitime's shutter takes to sweep once round a digit. */
         private const val SWEEP_MS = 540L
