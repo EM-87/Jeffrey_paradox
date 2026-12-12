@@ -1386,14 +1386,6 @@ class DigitalClockView @JvmOverloads constructor(
     }
 
     /**
-     * One row of cells, centred, each drawn in the chosen idiom.
-     *
-     * [tag] names the row so the two of them keep their own memories of
-     * what was there before: the date changes once a day and the seconds
-     * sixty times a minute, and a cell that took the other row's history
-     * for its own would flip at midnight because the seconds had.
-     */
-    /**
      * Whether the row tagged [tag] is a time going by: the time, unless it
      * is a time being set or one standing still for an alarm, and each
      * other city's ("w" and its zone).
@@ -1403,6 +1395,14 @@ class DigitalClockView @JvmOverloads constructor(
         else -> tag.length > 1 && tag[0] == 'w'
     }
 
+    /**
+     * One row of cells, centred, each drawn in the chosen idiom.
+     *
+     * [tag] names the row so the two of them keep their own memories of
+     * what was there before: the date changes once a day and the seconds
+     * sixty times a minute, and a cell that took the other row's history
+     * for its own would flip at midnight because the seconds had.
+     */
     private fun drawRow(
         canvas: Canvas,
         cells: List<Cell>,
