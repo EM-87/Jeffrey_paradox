@@ -5603,9 +5603,11 @@ class ClockView @JvmOverloads constructor(
                 (if (pressedPusher == which) PEAR_PRESSED else 1f)
             val root = r * PEAR_ROOT
             canvas.save()
-            canvas.rotate(
-                Math.toDegrees(atan2(pearNormal[0], -pearNormal[1])).toFloat(), at.x, at.y
-            )
+            // Square to the case where it comes out of it: the normal,
+            // which at the shoulders is not the radius.
+            val tilt = Math.toDegrees(atan2(pearNormal[0], -pearNormal[1])).toFloat()
+            pearTilt[which] = tilt
+            canvas.rotate(tilt, at.x, at.y)
             // The collar.
             val cap = if (which == 1 && chronoRunning) theme.secondHand else theme.rim
             pusherPaint.color = shade(cap, PEAR_COLLAR_SHADE)
@@ -5716,6 +5718,12 @@ class ClockView @JvmOverloads constructor(
 
     private val pearNormal = DoubleArray(2)
     private val pearRect = RectF()
+
+    /** How each button was last turned, in degrees clockwise from twelve, by number. */
+    private val pearTilt = FloatArray(4)
+
+    /** For the tests: that, for button [which]. */
+    internal fun buttonTiltForTest(which: Int): Float = pearTilt[which]
 
     private fun drawCaseStub(
         canvas: Canvas,

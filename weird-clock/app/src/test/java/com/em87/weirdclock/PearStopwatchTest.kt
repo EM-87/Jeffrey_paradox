@@ -391,6 +391,53 @@ class PearStopwatchTest {
         assertTrue("the other button turned the running colour too", apart(other, hand) > 100)
     }
 
+    /**
+     * Square to the case: each button stands out along the case's normal
+     * where it meets it, which at the shoulders is not the radius — worked
+     * out here from the edge itself, a hundredth of a degree either side.
+     */
+    @Test
+    fun `each button stands square to the case`() {
+        val view = stopwatch()
+        shoot(view)
+        for ((which, deg) in listOf(1 to 43.0, 2 to 317.0, 3 to 0.0)) {
+            val d = 0.01
+            fun point(b: Double): Pair<Double, Double> {
+                val e = view.caseEdgeForTest(b)
+                return sin(Math.toRadians(b)) * e to -cos(Math.toRadians(b)) * e
+            }
+            val (x1, y1) = point(deg - d)
+            val (x2, y2) = point(deg + d)
+            // Clockwise along the edge, (tx, ty); outwards is (ty, −tx),
+            // whose bearing from twelve is atan2(ty, tx).
+            val normal = Math.toDegrees(Math.atan2(y2 - y1, x2 - x1))
+            val tilt = view.buttonTiltForTest(which).toDouble()
+            val off = ((tilt - normal) % 360.0 + 540.0) % 360.0 - 180.0
+            println("MEASURE button $which at %.0f degrees stands at %.2f, the case's normal there %.2f".format(deg, tilt, normal))
+            assertEquals("button $which is not square to the case", 0.0, off, 0.3)
+        }
+    }
+
+    /** And what each says is printed beside it, on the case. */
+    @Test
+    fun `each sign is beside its button`() {
+        val view = stopwatch()
+        shoot(view)
+        val r = view.dialRadiusForTest()
+        for (which in 1..3) {
+            val box = view.legendBoxForTest(which)
+            val button = view.pusherForTest(which)
+            val apart = hypot((box.centerX() - button.x).toDouble(), (box.centerY() - button.y).toDouble())
+            val deg = Math.toDegrees(Math.atan2((box.centerX() - w / 2f).toDouble(), (h / 2f - box.centerY()).toDouble()))
+            val out = hypot((box.centerX() - w / 2f).toDouble(), (box.centerY() - h / 2f).toDouble())
+            println("MEASURE the sign of button $which is %.2f of the radius from it, %.2f in from the edge".format(
+                apart / r, (view.caseEdgeForTest((deg + 360.0) % 360.0) - out) / r
+            ))
+            assertTrue("the sign of button $which is %.2f of the radius from it".format(apart / r), apart < r * 0.45)
+            assertTrue("the sign of button $which is off the case", out < view.caseEdgeForTest((deg + 360.0) % 360.0) - r * 0.15)
+        }
+    }
+
     private fun touch(view: View, action: Int, x: Float, y: Float, down: Long) {
         val e = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
         view.dispatchTouchEvent(e)
