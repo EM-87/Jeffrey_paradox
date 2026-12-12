@@ -358,12 +358,17 @@ class DigitalClockView @JvmOverloads constructor(
     private fun glassFits(widest: Float, stack: Float): Float {
         val ratio = cellRatio()
         // How thick a bar is, in digit heights; nothing where there are none.
-        val bar =
-            if (style == DigitStyle.SEGMENT || style == DigitStyle.COMET) barWidth(1f) else 0f
+        val bar = when (style) {
+            DigitStyle.SEGMENT, DigitStyle.COMET, DigitStyle.LUMITIME -> barWidth(1f)
+            else -> 0f
+        }
         // How much of a cell's width type leaves clear, both sides together.
         val air = if (style == DigitStyle.PLAIN) 1f - FILL else 0f
+        // The neon's glow is in [widest] already — see [glowRoom] — and it
+        // reaches as far above the row and below it as it does to the sides.
+        val glow = glowRoom() * ratio
         val across = width / (widest - air + bar / ratio)
-        val down = height / (stack + bar) * ratio
+        val down = height / (stack + bar + glow) * ratio
         return minOf(across, down)
     }
 
@@ -461,7 +466,14 @@ class DigitalClockView @JvmOverloads constructor(
             invalidate()
         }
 
-    private fun litColour(): Int = tint ?: theme.decimal
+    private fun litColour(): Int = tint ?: if (style == DigitStyle.LUMITIME) neon() else theme.decimal
+
+    /**
+     * The colour of the neon, as the night has it: a neon lamp is the
+     * colour it is, whatever the theme, and is turned down with the rest
+     * of the face after dark.
+     */
+    private fun neon(): Int = if (theme.dimmed) ClockThemes.dimColour(NEON) else NEON
 
     // --------------------------------------------------------- the clock
 
@@ -500,6 +512,7 @@ class DigitalClockView @JvmOverloads constructor(
      */
     private fun delayToNextFrame(): Long = when {
         moving() -> FRAME_MS
+        starring() -> STAR_FRAME_MS
         breathing() -> BREATH_MS
         else -> Ticker.delayToNext(System.currentTimeMillis())
     }
@@ -521,6 +534,16 @@ class DigitalClockView @JvmOverloads constructor(
 
     /** Whether the colon is swelling rather than switching. */
     private fun breathing(): Boolean = blinkColon && breathingColon
+
+    /**
+     * Whether the numbers on this face are a display's lit bars, which
+     * can light a number and cannot spell a word: the bars, and the neon
+     * behind its mask. The day of the week is a number on them.
+     */
+    private fun litDisplay(): Boolean = style == DigitStyle.SEGMENT || style == DigitStyle.LUMITIME
+
+    /** Whether the seconds are the Lumitime's star, which turns all the time. */
+    private fun starring(): Boolean = style == DigitStyle.LUMITIME && options().seconds
 
     /** For the tests: what it asks for next. */
     internal fun frameDelayForTest(): Long = delayToNextFrame()
@@ -545,6 +568,8 @@ class DigitalClockView @JvmOverloads constructor(
         // The panel is lit bars like the first one, and bars do not
         // travel: they are on or they are off.
         DigitStyle.COMET -> 0L
+        // Lamps that a turning shutter uncovers: see [drawAsNeon].
+        DigitStyle.LUMITIME -> SWEEP_MS
     }
 
     // ----------------------------------------------------- what is shown
@@ -560,7 +585,9 @@ class DigitalClockView @JvmOverloads constructor(
         // And the clock with the screen to itself asks its own switch: a
         // bedside clock is a clock and nothing else, which is what makes
         // it worth standing a phone on its side for.
-        seconds = (if (fullScreen) bedsideSeconds else showSeconds) && settingMs == null
+        seconds = (if (fullScreen) bedsideSeconds else showSeconds) && settingMs == null,
+        // The Lumitime's seconds are its star.
+        star = style == DigitStyle.LUMITIME
     )
 
     /**
@@ -673,7 +700,7 @@ class DigitalClockView @JvmOverloads constructor(
      */
     private fun widthOf(cell: Cell): Float = when (cell) {
         is Cell.Number ->
-            if (style == DigitStyle.SEGMENT) Segments.span(kind(), cell.text)
+            if (style == DigitStyle.SEGMENT || style == DigitStyle.LUMITIME) Segments.span(kind(), cell.text)
             else cell.text.length.toFloat()
         // Punctuation, which closes ranks with the groups either side of
         // it. It was a whole module on Rome's display for a while — back
@@ -684,6 +711,8 @@ class DigitalClockView @JvmOverloads constructor(
         Cell.Colon -> 0.34f
         Cell.Slash -> 0.5f
         is Cell.Token -> 1f
+        // A round window as wide as a digit is tall.
+        Cell.Star -> STAR_SIZE / cellRatio()
     }
 
     /**
@@ -719,7 +748,7 @@ class DigitalClockView @JvmOverloads constructor(
      * different object and keeps the proportions a card has.
      */
     private fun cellRatio(): Float =
-        if (style == DigitStyle.SEGMENT) Segments.aspect(kind()) else DIGIT_RATIO
+        if (style == DigitStyle.SEGMENT || style == DigitStyle.LUMITIME) Segments.aspect(kind()) else DIGIT_RATIO
 
     /**
      * How tall everything this face is about to draw comes to, measured in
@@ -868,7 +897,7 @@ class DigitalClockView @JvmOverloads constructor(
         val ladder = if (chip || settingMs != null || frozenMs != null) emptyList() else cities
         val day =
             if (showWeekday && date.isNotEmpty()) {
-                Weekday.of(calendar(), script, lit = style == DigitStyle.SEGMENT)
+                Weekday.of(calendar(), script, lit = litDisplay()).also { dayDrawn = it }
             } else {
                 null
             }
@@ -896,7 +925,7 @@ class DigitalClockView @JvmOverloads constructor(
         val moonLit = panel && CometPanel.moonLit(hourNow(), hour24)
         val lamps = (if (bellLit) 1 else 0) + (if (moonLit) 1 else 0)
         val widest = maxOf(
-            rowWidth(cells) + lamps * lampRoom(),
+            rowWidth(cells) + lamps * lampRoom() + glowRoom(),
             // The day sits beside the date, so the pair of them is one row
             // and it is the pair that has to fit.
             (rowWidth(date) + weekdayCells(day)) * DATE_SCALE,
@@ -1043,14 +1072,18 @@ class DigitalClockView @JvmOverloads constructor(
             drawRow(canvas, date, top, digitW, digitH, "d")
             return
         }
-        val gap = digitH * (if (style == DigitStyle.SEGMENT) WEEKDAY_LIT_GAP else WEEKDAY_GAP)
+        val gap = digitH * (if (litDisplay()) WEEKDAY_LIT_GAP else WEEKDAY_GAP)
         val dateW = rowWidth(date) * digitW
-        if (style == DigitStyle.SEGMENT) {
+        if (litDisplay()) {
             // A module of the same display, at the same size, with the
             // same unlit bars behind it as every other cell on the face.
             val label = Segments.span(kind(), day) * digitW
             val left = (width - (label + gap + dateW)) / 2f
-            drawAsSegments(canvas, day, left, top, label, digitH, "w")
+            if (style == DigitStyle.LUMITIME) {
+                drawAsNeon(canvas, day, null, 1f, left, top, label, digitH)
+            } else {
+                drawAsSegments(canvas, day, left, top, label, digitH, "w")
+            }
             drawRow(canvas, date, top, digitW, digitH, "d", leftEdge = left + label + gap)
             return
         }
@@ -1279,7 +1312,7 @@ class DigitalClockView @JvmOverloads constructor(
         if (day == null) return 0f
         // A lit face writes it on the display, where a cell is a cell and
         // there is nothing to estimate.
-        if (style == DigitStyle.SEGMENT) return Segments.span(kind(), day) + WEEKDAY_LIT_GAP
+        if (litDisplay()) return Segments.span(kind(), day) + WEEKDAY_LIT_GAP
         // Printed, it is type, and type is measured in the same units the
         // row is so the pair can be capped together: a three-letter label
         // is about two thirds of a cell.
@@ -1409,7 +1442,9 @@ class DigitalClockView @JvmOverloads constructor(
                 Cell.Colon -> drawColon(canvas, x + w / 2f, cellTop, cellH, still = tag != "t")
                 Cell.Slash -> drawSlash(canvas, x, top, w, digitH)
                 is Cell.Token -> drawToken(canvas, cell.sun, x + w / 2f, top, digitH)
+                Cell.Star -> drawStar(canvas, x + w / 2f, top + digitH / 2f, w / 2f * STAR_WINDOW)
             }
+            cellsDrawn["$tag$i"] = floatArrayOf(x, cellTop, w, cellH)
             if (scale != 1f) {
                 lit.strokeWidth = barWidth(digitH)
                 ink.textSize = digitH * 0.92f
@@ -1475,6 +1510,7 @@ class DigitalClockView @JvmOverloads constructor(
             DigitStyle.PLAIN -> foot = drawAsPrint(canvas, cell.text, x, top, w, h)
             DigitStyle.CARD -> drawAsCard(canvas, cell.text, from, progress, x, top, w, h)
             DigitStyle.ROLLER -> drawAsRoller(canvas, cell.text, from, progress, x, top, w, h)
+            DigitStyle.LUMITIME -> drawAsNeon(canvas, cell.text, from, progress, x, top, w, h)
         }
         if (progress >= 1f) leaving.remove(key)
         return foot
@@ -1508,6 +1544,130 @@ class DigitalClockView @JvmOverloads constructor(
             laid += Laid(key, kind, x, top, cell, cell * (1f + gap), h, masks.size)
         }
     }
+
+    /**
+     * Neon behind a mask, uncovered and covered by a shutter that turns.
+     *
+     * On the Lumitime each digit's lamps sat behind a disc that turned
+     * with the gears, and a number changed by the disc sweeping across
+     * it: what the shutter's edge has passed shows the new number, what
+     * it has not passed is still the old one. So the edge goes once round
+     * the middle of the digit, clockwise from twelve, over [SWEEP_MS], and
+     * each side of it is drawn as the number it shows — a lamp lights, or
+     * goes out, as the edge crosses it, and a bar the edge is half way
+     * across is half lit.
+     *
+     * Each lit bar glows on the smoked glass round it and is hotter along
+     * its middle, which is what a neon lamp behind a cut does.
+     */
+    private fun drawAsNeon(
+        canvas: Canvas, text: String, from: String?, progress: Float, x: Float, top: Float, w: Float, h: Float
+    ) {
+        val kind = kind()
+        val masks = Segments.spell(kind, text)
+        if (masks.isEmpty()) return
+        segments.weight = weight
+        segments.ghosts = ghosts
+        segments.halo = NEON_HALO
+        segments.core = neonCore()
+        val lit = litColour()
+        val old = if (from != null && progress < 1f) Segments.spell(kind, from) else null
+        if (old == null || old.size != masks.size) {
+            segments.row(canvas, kind, masks, x, top, w, h, lit, lit)
+        } else {
+            val swept = 360f * SWEEP_EASE.getInterpolation(progress)
+            shutter(canvas, x, top, w, h, -90f, swept) {
+                segments.row(canvas, kind, masks, x, top, w, h, lit, lit)
+            }
+            shutter(canvas, x, top, w, h, -90f + swept, 360f - swept) {
+                segments.row(canvas, kind, old, x, top, w, h, lit, lit)
+            }
+        }
+        segments.halo = 0f
+        segments.core = 0
+    }
+
+    /**
+     * Draws what [draw] draws only inside the wedge [from] degrees (as a
+     * canvas counts them, from three o'clock) and [sweep] round, about the
+     * middle of the cell at [x], [top] — far enough out to take in the
+     * glow round the bars.
+     */
+    private inline fun shutter(
+        canvas: Canvas, x: Float, top: Float, w: Float, h: Float, from: Float, sweep: Float, draw: () -> Unit
+    ) {
+        if (sweep <= 0f) return
+        if (sweep >= 360f) {
+            draw()
+            return
+        }
+        val cx = x + w / 2f
+        val cy = top + h / 2f
+        val reach = (w + h) * 2f
+        wedgeBox.set(cx - reach, cy - reach, cx + reach, cy + reach)
+        wedge.reset()
+        wedge.moveTo(cx, cy)
+        wedge.arcTo(wedgeBox, from, sweep)
+        wedge.close()
+        canvas.save()
+        canvas.clipPath(wedge)
+        draw()
+        canvas.restore()
+    }
+
+    private val wedge = android.graphics.Path()
+    private val wedgeBox = android.graphics.RectF()
+
+    /**
+     * How much wider than its cells the row is drawn, in digit widths:
+     * the neon's glow, which reaches out past the bars at either end as
+     * far as [NEON_HALO] says. Nothing on the other mechanisms, whose
+     * bars end where they end.
+     */
+    private fun glowRoom(): Float =
+        if (style == DigitStyle.LUMITIME) Segments.native(kind()) * weight * NEON_HALO / cellRatio() else 0f
+
+    /**
+     * The hot middle of a lit neon bar: the neon taken most of the way to
+     * white — to the white of its own brightness, so that a lamp turned
+     * down for the night is not given a middle brighter than itself.
+     */
+    private fun neonCore(): Int {
+        val c = litColour()
+        val peak = maxOf(android.graphics.Color.red(c), android.graphics.Color.green(c), android.graphics.Color.blue(c))
+        fun up(v: Int) = v + ((peak - v) * NEON_CORE_LIFT).toInt()
+        return android.graphics.Color.argb(
+            NEON_CORE_ALPHA,
+            up(android.graphics.Color.red(c)), up(android.graphics.Color.green(c)), up(android.graphics.Color.blue(c))
+        )
+    }
+
+    /**
+     * The Lumitime's seconds: the star two wheels of spokes make in a
+     * window beside the digits — see [NeonStar]. Seconds into the minute
+     * by the clock this face is showing, to the millisecond, so it turns
+     * rather than ticks.
+     */
+    private fun drawStar(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
+        val now = nowMs()
+        val seconds = ((now % 60_000L) + 60_000L) % 60_000L / 1000.0
+        val lit = litColour()
+        NeonStar.draw(canvas, cx, cy, radius, seconds, lit, theme.face, starScratch)
+    }
+
+    private val starScratch = NeonStar.Scratch()
+
+    /** The day of the week as it was last written beside the date. */
+    private var dayDrawn: String? = null
+
+    /** For the tests: that. */
+    internal fun weekdayDrawnForTest(): String? = dayDrawn
+
+    /** Where each cell was last drawn — left, top, width, height — by its key; for the tests. */
+    private val cellsDrawn = HashMap<String, FloatArray>()
+
+    /** For the tests: that, for the cell keyed [key] — "t4" is the time's fifth cell. */
+    internal fun cellDrawnForTest(key: String): FloatArray? = cellsDrawn[key]
 
     /**
      * Where a row of modules ended up, so a finger can be told which bar
@@ -2441,5 +2601,26 @@ class DigitalClockView @JvmOverloads constructor(
         private const val ROLL_MS = 320L
 
         private val ROLL_EASE = android.view.animation.DecelerateInterpolator(1.6f)
+
+        /** How long the Lumitime's shutter takes to sweep once round a digit. */
+        private const val SWEEP_MS = 540L
+
+        /** A disc set going by a gear and stopped by one: easing in and out. */
+        private val SWEEP_EASE = android.view.animation.AccelerateDecelerateInterpolator()
+
+        /** The frame the star gets: thirty a second, which a turning pattern does not need more of. */
+        private const val STAR_FRAME_MS = 33L
+
+        /** How wide the star's cell is, in digit heights, and how much of it the window takes. */
+        private const val STAR_SIZE = 0.92f
+        private const val STAR_WINDOW = 0.78f
+
+        /** A neon lamp's orange: the Lumitime's own colour, as the theme's is the others'. */
+        internal const val NEON = 0xFFFF6A1E.toInt()
+
+        /** How far a lit bar's glow reaches, in bar thicknesses; how hot its middle is and how solid. */
+        private const val NEON_HALO = 1.6f
+        private const val NEON_CORE_LIFT = 0.55f
+        private const val NEON_CORE_ALPHA = 210
     }
 }

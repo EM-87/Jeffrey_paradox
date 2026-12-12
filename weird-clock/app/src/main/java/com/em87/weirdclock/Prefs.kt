@@ -92,6 +92,7 @@ object Prefs {
 
     /** Rome and the calculator, on one panel — see [CometPanel]. */
     const val DIGITS_COMET = "comet"
+    const val DIGITS_LUMITIME = "lumitime"
 
     /**
      * The alphabet the numbers were written in, which is not a setting any

@@ -40,8 +40,27 @@ class SegmentPainter {
     /** How faint they are when they are. */
     var ghostAlpha: Int = 34
 
+    /**
+     * How far a lit bar's light spreads past its edges, in bar
+     * thicknesses: nought for a bar that is a lit shape and nothing more.
+     * A neon lamp behind a mask glows — the light comes through the cut
+     * and lights the smoked glass round it.
+     */
+    var halo: Float = 0f
+
+    /**
+     * And the colour of its hot middle, drawn along it, or nought for
+     * none: a lamp behind a cut is brighter where it is behind the
+     * middle of the cut than at its edges.
+     */
+    var core: Int = 0
+
     private val path = Path()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+    }
 
     /**
      * A row of modules, laid out from [x] and [width] wide.
@@ -107,8 +126,42 @@ class SegmentPainter {
                 at + bar.x1 * cell, y + bar.y1 * height,
                 t, bar
             )
+            if (stroke.lit && halo > 0f) glowAround(canvas, lit, t * bar.weight)
             canvas.drawPath(path, paint)
+            if (stroke.lit && core != 0) {
+                hotMiddle(
+                    canvas, at + bar.x0 * cell, y + bar.y0 * height,
+                    at + bar.x1 * cell, y + bar.y1 * height, t * bar.weight
+                )
+            }
         }
+    }
+
+    /**
+     * The glow round the bar in [path]: its outline stroked wide and faint,
+     * then narrower and stronger, so the light falls away from the cut.
+     */
+    private fun glowAround(canvas: Canvas, colour: Int, thick: Float) {
+        glow.color = colour
+        glow.strokeCap = Paint.Cap.BUTT
+        for (k in GLOW_SPREAD.indices) {
+            glow.alpha = GLOW_ALPHA[k]
+            glow.strokeWidth = thick * halo * GLOW_SPREAD[k]
+            canvas.drawPath(path, glow)
+        }
+    }
+
+    /** The bright line down the middle of a lit bar, stopping short of its ends. */
+    private fun hotMiddle(canvas: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, thick: Float) {
+        val len = hypot(x1 - x0, y1 - y0)
+        if (len < thick * 2f) return
+        val ux = (x1 - x0) / len
+        val uy = (y1 - y0) / len
+        val inset = thick * 0.9f
+        glow.color = core
+        glow.strokeWidth = thick * CORE_WIDTH
+        glow.strokeCap = Paint.Cap.ROUND
+        canvas.drawLine(x0 + ux * inset, y0 + uy * inset, x1 - ux * inset, y1 - uy * inset, glow)
     }
 
     /**
@@ -212,5 +265,14 @@ class SegmentPainter {
         if (len2 < 0.0001f) return hypot(px - ax, py - ay)
         val t = (((px - ax) * vx + (py - ay) * vy) / len2).coerceIn(0f, 1f)
         return hypot(px - (ax + vx * t), py - (ay + vy * t))
+    }
+
+    private companion object {
+        /** The glow's three strokes, widest and faintest first: how wide, in [halo]s, and how strong. */
+        val GLOW_SPREAD = floatArrayOf(1.0f, 0.62f, 0.32f)
+        val GLOW_ALPHA = intArrayOf(26, 46, 78)
+
+        /** How wide the hot middle is, in bar thicknesses. */
+        const val CORE_WIDTH = 0.30f
     }
 }

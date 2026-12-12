@@ -44,7 +44,16 @@ enum class DigitStyle(val key: String) {
      * lists where the second one is mostly a function of the first is one
      * list, and this is it.
      */
-    COMET(Prefs.DIGITS_COMET);
+    COMET(Prefs.DIGITS_COMET),
+
+    /**
+     * Neon behind a mask, as Tamura's Lumitime had it in the 1970s: a
+     * clock with no electronics in it, whose digits were lamps uncovered
+     * and covered by turning shutters, so a number changes by being swept
+     * across rather than switched; and whose seconds were not digits at
+     * all but a star spinning in a window beside them — see [NeonStar].
+     */
+    LUMITIME(Prefs.DIGITS_LUMITIME);
 
     companion object {
         fun of(key: String?): DigitStyle =
@@ -155,6 +164,13 @@ sealed class Cell {
     data object Slash : Cell()
 
     /**
+     * The seconds, as a star rather than as digits: the window on the
+     * Lumitime where two wheels of spokes turn against each other — see
+     * [NeonStar]. It needs no colon in front of it; it is not a number.
+     */
+    data object Star : Cell()
+
+    /**
      * What a twelve-hour clock puts where AM and PM go.
      *
      * The sun after noon and the moon before it. Not the sky outside the
@@ -185,7 +201,9 @@ object DigitalReadout {
         val script: DigitScript = DigitScript.ARABIC,
         val hour24: Boolean = true,
         val leadingZero: Boolean = true,
-        val seconds: Boolean = false
+        val seconds: Boolean = false,
+        /** Whether the seconds, when there are any, are a star — see [Cell.Star]. */
+        val star: Boolean = false
     )
 
     /**
@@ -203,7 +221,9 @@ object DigitalReadout {
         cells += group(shown, highest, padded = options.leadingZero, unit = 60)
         cells += Cell.Colon
         cells += group(minute, 59, padded = true, unit = 1)
-        if (options.seconds) {
+        if (options.seconds && options.star) {
+            cells += Cell.Star
+        } else if (options.seconds) {
             cells += Cell.Colon
             // Seconds have no weight: nobody sets an alarm for twenty past
             // seven and eleven seconds, and a drum that turns under a

@@ -21,6 +21,7 @@ class DigitalReadoutTest {
             Cell.Colon -> ":"
             Cell.Slash -> "/"
             is Cell.Token -> if (it.sun) "☀" else "☾"
+            Cell.Star -> "✶"
         }
     }
 

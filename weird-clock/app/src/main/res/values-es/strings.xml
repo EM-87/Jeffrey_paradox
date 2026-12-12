@@ -513,6 +513,7 @@
         <item>Tarjetas</item>
         <item>Ruedas</item>
         <item>Roma y la Comet</item>
+        <item>Neón Lumitime</item>
     </string-array>
     <string name="category_house">La casa</string>
     <string name="pref_ifttt_title">Contárselo a la casa (IFTTT)</string>

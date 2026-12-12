@@ -637,6 +637,7 @@
         <item>Flip cards</item>
         <item>Rollers</item>
         <item>Rome and the Comet</item>
+        <item>Lumitime neon</item>
     </string-array>
     <string-array name="digit_style_values" translatable="false">
         <item>segment</item>
@@ -644,6 +645,7 @@
         <item>card</item>
         <item>roller</item>
         <item>comet</item>
+        <item>lumitime</item>
     </string-array>
     <string name="category_house">The house</string>
     <string name="pref_ifttt_title">Tell the house (IFTTT)</string>
