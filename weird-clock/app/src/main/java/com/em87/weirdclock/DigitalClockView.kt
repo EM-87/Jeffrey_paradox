@@ -1393,6 +1393,16 @@ class DigitalClockView @JvmOverloads constructor(
      * sixty times a minute, and a cell that took the other row's history
      * for its own would flip at midnight because the seconds had.
      */
+    /**
+     * Whether the row tagged [tag] is a time going by: the time, unless it
+     * is a time being set or one standing still for an alarm, and each
+     * other city's ("w" and its zone).
+     */
+    private fun keepsTime(tag: String): Boolean = when {
+        tag == "t" -> settingMs == null && frozenMs == null
+        else -> tag.length > 1 && tag[0] == 'w'
+    }
+
     private fun drawRow(
         canvas: Canvas,
         cells: List<Cell>,
@@ -1443,10 +1453,12 @@ class DigitalClockView @JvmOverloads constructor(
                         drawHandles(canvas, x + w / 2f, top, digitH)
                     }
                 }
-                // Only the time's colon keeps time. The others are times
-                // that are not now — the next alarm, another city's hour
-                // — and a colon ticking on them says they are.
-                Cell.Colon -> drawColon(canvas, x + w / 2f, cellTop, cellH, still = tag != "t")
+                // A colon keeps time on a time that is going by — ours,
+                // and another city's, which is ours one zone along — and
+                // holds still, lit, on one that is not: the next alarm
+                // under the time, and an alarm's time being set on the
+                // big digits. A colon ticking on those says they are now.
+                Cell.Colon -> drawColon(canvas, x + w / 2f, cellTop, cellH, still = !keepsTime(tag))
                 Cell.Slash -> drawSlash(canvas, x, top, w, digitH)
                 is Cell.Token -> drawToken(canvas, cell.sun, x + w / 2f, top, digitH)
                 Cell.Star -> drawStar(canvas, x + w / 2f, top + digitH / 2f, w / 2f * STAR_WINDOW)

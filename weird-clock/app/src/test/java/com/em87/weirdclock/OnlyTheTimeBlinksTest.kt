@@ -13,16 +13,17 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Only the time's colon blinks.
+ * Only the times going by blink.
  *
  * Asked for from a phone: the colon of the next alarm should not pulse;
- * only the main time's should. The row under the time is a time that is
- * not now — an alarm, or another city's hour — and a colon keeping time
- * on it says it is ticking when it is not.
+ * the time's should. An alarm is a time that is not now — under the
+ * time, or on the big digits while it is being set — and a colon keeping
+ * time on it says it is ticking when it is not. Asked for again, later:
+ * the other cities' hours may pulse, because they are time going by.
  *
  * Measured on the glass: the face drawn in the lit half of a second and
  * in the dark half, and the pixels that changed between the two looked
- * for in the row of the next alarm. And the same for breathing.
+ * for in each row. And the same for breathing.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -107,6 +108,66 @@ class OnlyTheTimeBlinksTest {
                 "$style${if (breathes) " breathing" else ""}: the second changed the alarm's row, rows $changed against $alarmRows",
                 changed.last < alarmRows.first
             )
+        }
+    }
+
+    /**
+     * An alarm's time being set on the face is not now either — it is the
+     * next alarm, on the big digits while the finger rolls them — and its
+     * colon holds still, lit, blinking or breathing as the clock's may.
+     */
+    @Test
+    fun `an alarm's time being set holds its colon still and lit`() {
+        for (style in listOf(DigitStyle.SEGMENT, DigitStyle.PLAIN)) for (breathes in listOf(false, true)) {
+            fun setting(into: Long, blinks: Boolean = true) = face(style, breathes, into, alarm = false).apply {
+                blinkColon = blinks
+                settingMs = 7 * 3_600_000L + 30 * 60_000L
+            }
+            val lit = shoot(setting(100))
+            val out = shoot(setting(if (breathes) 500 else 1100))
+            val steady = shoot(setting(if (breathes) 500 else 1100, blinks = false))
+            val changed = rowsApart(lit, out)
+            val unlike = rowsApart(out, steady)
+            println("MEASURE $style${if (breathes) " breathing" else ""}: an alarm being set changes rows $changed with the second, $unlike from a colon that never blinks")
+            assertEquals("$style${if (breathes) " breathing" else ""}: the second moved the colon of an alarm being set", null, changed)
+            assertEquals("$style${if (breathes) " breathing" else ""}: the colon of an alarm being set is not lit", null, unlike)
+        }
+    }
+
+    /** Nor does the little face that stands for an alarm in the list, whatever it is told. */
+    @Test
+    fun `a still reading of an alarm's time does not tick`() {
+        fun frozen(into: Long, blinks: Boolean = true) = face(DigitStyle.SEGMENT, false, into, alarm = false).apply {
+            blinkColon = blinks
+            frozenMs = 7 * 3_600_000L + 30 * 60_000L
+        }
+        assertEquals("the second moved the colon of an alarm standing still", null, rowsApart(shoot(frozen(100)), shoot(frozen(1100))))
+        assertEquals("its colon is not lit", null, rowsApart(shoot(frozen(1100)), shoot(frozen(1100, blinks = false))))
+    }
+
+    /**
+     * Another city's hour is time going by, though, the same as ours one
+     * zone along, and its colon keeps it: the ladder of cities changes
+     * with the second as the time does.
+     */
+    @Test
+    fun `another city's colon keeps time with ours`() {
+        for (breathes in listOf(false, true)) {
+            fun cities(into: Long) = face(DigitStyle.SEGMENT, breathes, into, alarm = false).apply {
+                this.cities = listOf(WorldClocks.City("Asia/Tokyo"))
+            }
+            val drawn = cities(100)
+            shoot(drawn)
+            val time = drawn.rowDrawnForTest("t") ?: throw AssertionError("no time was drawn")
+            val city = drawn.rowDrawnForTest("wAsia/Tokyo") ?: throw AssertionError("no city was drawn")
+            val lit = shoot(cities(100))
+            val out = shoot(cities(if (breathes) 500 else 1100))
+            var inCity = 0
+            for (y in city.first.toInt()..kotlin.math.ceil(city.second.toDouble()).toInt()) {
+                for (x in 0 until w) if (lit[y * w + x] != out[y * w + x]) inCity++
+            }
+            println("MEASURE ${if (breathes) "breathing" else "blinking"}: the time from ${time.first} to ${time.second}, Tokyo from ${city.first} to ${city.second}; $inCity of Tokyo's pixels change with the second")
+            assertTrue("${if (breathes) "breathing" else "blinking"}: Tokyo's colon does not keep time", inCity > 20)
         }
     }
 
