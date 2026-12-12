@@ -5305,11 +5305,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         dial.motto = prefs.getBoolean(Prefs.SUNDIAL_MOTTO, true)
         dial.halfHours = prefs.getBoolean(Prefs.SUNDIAL_HALVES, true)
         dial.civilShadow = prefs.getBoolean(Prefs.SUNDIAL_CIVIL_SHADOW, false)
-        dial.showDate = prefs.getBoolean(Prefs.SHOW_DATE, false)
-        dial.reckoning = Sundial.Reckoning.of(
-            prefs.getString(Prefs.SUNDIAL_CALENDAR, null),
-            prefs.getBoolean(Prefs.SUNDIAL_JULIAN, false)
-        )
         dial.compass = prefs.getBoolean(Prefs.SUNDIAL_COMPASS, false)
         dial.instruments = prefs.getBoolean(Prefs.SUNDIAL_GLASS, false)
         // Read out of what was written down last time, the same as the

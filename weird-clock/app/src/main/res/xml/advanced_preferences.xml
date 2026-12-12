@@ -270,17 +270,6 @@
             android:summary="@string/pref_sundial_civil_shadow_summary"
             android:title="@string/pref_sundial_civil_shadow_title" />
 
-        <!-- Three calendars, where there was a switch for one. The old
-             yes-or-no is still written down on every phone that turned it
-             on, and Sundial.Reckoning.of reads it. -->
-        <ListPreference
-            android:defaultValue="gregorian"
-            android:entries="@array/sundial_calendar_entries"
-            android:entryValues="@array/sundial_calendar_values"
-            android:key="pref_sundial_calendar"
-            android:title="@string/pref_sundial_calendar_title"
-            app:useSimpleSummaryProvider="true" />
-
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="pref_sundial_motto"

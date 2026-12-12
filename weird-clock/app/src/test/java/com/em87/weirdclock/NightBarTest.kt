@@ -291,7 +291,7 @@ class NightBarTest {
                 "pref_sundial_latitude_fixed", "pref_sundial_latitude",
                 "pref_sundial_compass", "pref_sundial_roman",
                 "pref_sundial_halves", "pref_sundial_civil_shadow",
-                "pref_sundial_calendar", "pref_sundial_motto",
+                "pref_sundial_motto",
                 "pref_sundial_glass",
                 "pref_segment_weight", "pref_bedside_seconds", "pref_bedside_date",
                 "pref_segment_ghosts",

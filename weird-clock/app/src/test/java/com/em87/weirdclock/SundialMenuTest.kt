@@ -130,7 +130,7 @@ class SundialMenuTest {
         assertFalse(FaceOptions.shows(Face.SUNDIAL, Prefs.BELL_PRIORITY))
     }
 
-    /** The second shadow and the fourth calendar are on the sundial's screen and no other. */
+    /** The second shadow is on the sundial's screen and no other. */
     @Test
     fun `the clock's shadow is a row on the sundial only, and off`() {
         for (face in Face.entries) {
@@ -144,12 +144,6 @@ class SundialMenuTest {
             )
             assertNotNull("the sundial has no row for its second shadow", row)
             assertFalse("the second shadow comes switched on", row!!.isChecked)
-            val calendars = advanced.findPreference<androidx.preference.ListPreference>(Prefs.SUNDIAL_CALENDAR)!!
-            assertEquals(
-                "the row does not offer every calendar the plate can be cut in",
-                Sundial.Reckoning.entries.map { it.key }, calendars.entryValues.map { it.toString() }
-            )
-            assertEquals(calendars.entries.size, calendars.entryValues.size)
         }
     }
 
@@ -163,12 +157,10 @@ class SundialMenuTest {
         }
         PreferenceManager.getDefaultSharedPreferences(context).edit()
             .putBoolean(Prefs.SUNDIAL_CIVIL_SHADOW, true)
-            .putString(Prefs.SUNDIAL_CALENDAR, Sundial.Reckoning.ZODIAC.key)
             .commit()
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             assertTrue("the plate was not told", c.get().sundialForTest()!!.civilShadow)
-            assertEquals(Sundial.Reckoning.ZODIAC, c.get().sundialForTest()!!.reckoning)
         }
     }
 }

@@ -544,7 +544,6 @@
     <string name="pref_night_dim_summary_world">Todo se atenúa en las horas de abajo, para que el mundo no ilumine la habitación</string>
     <string name="pref_advanced_summary_world">El mundo, el anillo de horas, las campanas y el comportamiento de las alarmas</string>
     <string name="pref_night_dim_summary_sundial">Todo se atenúa en las horas de abajo, para que la piedra no ilumine el cuarto</string>
-    <string name="pref_show_date_summary_sundial">Una fecha pequeña grabada en la placa</string>
     <string name="pref_advanced_summary_sundial">La piedra, las horas, el cielo y la arena</string>
     <string name="pref_sundial_kind_title">Dónde está la piedra</string>
     <string name="pref_sundial_plate_title">Forma de la piedra</string>
@@ -670,13 +669,6 @@
     <string name="hemisphere_photo_legend">foto del %s</string>
 
     <!-- Las tres estaciones del a\u00f1o civil egipcio. -->
-    <string-array name="egyptian_seasons">
-        <item>Ajet</item>
-        <item>Peret</item>
-        <item>Shemu</item>
-    </string-array>
-    <string name="egyptian_epagomenal">Sobre el a\u00f1o</string>
-    <string name="pref_sundial_calendar_title">Calendario bajo la placa</string>
 
     <!-- El calendario del tel\u00e9fono, solo lectura. -->
     <string name="pref_agenda_title">Tu calendario</string>

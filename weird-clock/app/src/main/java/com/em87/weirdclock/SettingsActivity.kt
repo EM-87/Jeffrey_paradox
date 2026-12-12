@@ -993,12 +993,6 @@ class SettingsActivity : AppCompatActivity() {
             findPreference<Preference>(Prefs.BELLS_BACKGROUND)?.summary =
                 BellScheduler.describe(requireContext())
             dimmedWhen(Prefs.ALARM_MARKERS, Prefs.MARK_COLORS)
-            // Which calendar the plate is read under is not a question
-            // while the plate carries no date. Faded and not hidden,
-            // because the switch that governs it is on the first screen
-            // and a row that vanishes two screens from its cause reads as
-            // a setting the app has lost.
-            dimmedWhen(Prefs.SHOW_DATE, Prefs.SUNDIAL_CALENDAR)
             // And two needles with nothing to point at while the
             // network switch is off.
             dimmedWhen(

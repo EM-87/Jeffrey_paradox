@@ -675,7 +675,6 @@
     <string name="pref_night_dim_summary_world">Everything dims in the hours below, so the world does not light the room</string>
     <string name="pref_advanced_summary_world">The world, the ring of hours, the bells, and how alarms behave</string>
     <string name="pref_night_dim_summary_sundial">Everything dims in the hours below, so the plate does not light the room</string>
-    <string name="pref_show_date_summary_sundial">A small date cut into the plate</string>
     <string name="pref_advanced_summary_sundial">The plate, the hours, the sky and the sand</string>
     <string name="pref_sundial_kind_title">Where the plate lies</string>
     <string name="pref_sundial_plate_title">Shape of the plate</string>
@@ -857,13 +856,6 @@
          what the Nile was doing when the calendar was young. It drifted a
          day every four years and the names went on meaning what they had
          always meant, which is its own small comedy. -->
-    <string-array name="egyptian_seasons">
-        <item>Akhet</item>
-        <item>Peret</item>
-        <item>Shemu</item>
-    </string-array>
-    <string name="egyptian_epagomenal">Upon the year</string>
-    <string name="pref_sundial_calendar_title">Calendar under the plate</string>
 
     <!-- The phone's own calendar, read only. -->
     <string name="pref_agenda_title">Your calendar</string>

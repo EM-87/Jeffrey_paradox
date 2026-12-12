@@ -363,28 +363,7 @@ object Prefs {
     /** And whether the hours are cut in Roman numerals, as they were. */
     const val SUNDIAL_ROMAN = "pref_sundial_roman"
 
-    /**
-     * Whether the date under the plate is read in the Julian calendar.
-     *
-     * A switch for eleven versions and now one of three answers — see
-     * [SUNDIAL_CALENDAR]. Kept rather than deleted, because it is still
-     * written down on every phone that ever turned it on, and
-     * [Sundial.Reckoning.of] is what reads it.
-     */
-    const val SUNDIAL_JULIAN = "pref_sundial_julian"
 
-    /**
-     * Which calendar the date under the plate is read in.
-     *
-     * Ours, Rome's, or Egypt's. Not one of the three is offered as a
-     * better calendar: the Julian is what the stone would have been cut
-     * under, and the Egyptian civil year — twelve months of thirty days in
-     * three seasons, with five days over — is the one Ptolemy and
-     * Copernicus both did their arithmetic in, fifteen hundred years
-     * apart, because a year that never changes length is a year you can
-     * subtract. See [EgyptianCalendar].
-     */
-    const val SUNDIAL_CALENDAR = "pref_sundial_calendar"
 
     /**
      * Whether the weather glass and the thermometer stand under the plate.

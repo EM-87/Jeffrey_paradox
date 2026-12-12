@@ -49,8 +49,6 @@ class SundialShotTest {
         bearing: Double? = null,
         theme: ClockTheme = ClockThemes.IVORY,
         motto: Boolean = true,
-        showDate: Boolean = false,
-        reckoning: Sundial.Reckoning = Sundial.Reckoning.GREGORIAN,
         outside: Weather.Sky? = null,
         w: Int = 1000,
         h: Int = 1000
@@ -63,8 +61,6 @@ class SundialShotTest {
         this.compass = compass
         phoneBearing = bearing
         this.motto = motto
-        this.showDate = showDate
-        this.reckoning = reckoning
         this.outside = outside
         atMs = at
         measure(
@@ -521,89 +517,4 @@ class SundialShotTest {
         return n
     }
 
-    /**
-     * The date is cut under the plate whether or not the motto is.
-     *
-     * Two rows on two different screens, and for eleven versions one of
-     * them quietly governed the other: the engraving bailed out on the
-     * motto before it ever reached the date, so somebody who turned the
-     * Latin off lost the date with it and had no way of telling why. The
-     * only clue was that the row for the Julian calendar underneath went
-     * on working on a date that was no longer there.
-     *
-     * Measured in the band where the date is cut rather than counted
-     * across the whole picture: a dial without a motto is a dial with a
-     * whole inscription missing, so the difference the picture makes is
-     * enormous and would have swamped a date.
-     */
-    @Test
-    fun `the date survives the motto being turned off`() {
-        val top = 800
-        val bottom = 880
-        val without = differ(
-            pixels(dial(motto = false, showDate = false)),
-            pixels(dial(motto = false, showDate = true)),
-            top, bottom
-        )
-        assertTrue(
-            "the date switch changes nothing while the motto is off: $without pixels",
-            without > 300
-        )
-        // And it is still there with the motto on, so this did not fix one
-        // by breaking the other.
-        val with = differ(
-            pixels(dial(motto = true, showDate = false)),
-            pixels(dial(motto = true, showDate = true)),
-            top, bottom
-        )
-        assertTrue("the date went missing with the motto on: $with pixels", with > 300)
-        // The same date, cut in the same place, whatever the rim says.
-        assertEquals("the two dates are not the same date", without, with)
-        assertTrue(shoot(dial(motto = false, showDate = true), "sundial-date-no-motto") > 3)
-    }
-
-    /**
-     * The date cut in all four calendars, so somebody can look at them.
-     *
-     * "II Akhet 15" is longer than "XXI · VI" and is the reason to take a
-     * picture rather than to trust the string: a label wide enough to run
-     * into the hour numerals either side of it is a label that is wrong
-     * whatever it says.
-     */
-    @Test
-    fun `the date in all four calendars`() {
-        for (reckoning in Sundial.Reckoning.entries) {
-            assertTrue(
-                shoot(
-                    dial(showDate = true, reckoning = reckoning),
-                    "sundial-date-${reckoning.key}"
-                ) > 3
-            )
-        }
-        // And the longest thing the plate can be asked to say, where the
-        // plate is narrowest: the twenty-eighth degree of Sagittarius, the
-        // week before Christmas.
-        val advent = java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC")).apply {
-            set(2026, java.util.Calendar.DECEMBER, 19, 12, 0, 0)
-        }.timeInMillis
-        assertEquals(
-            "XXVIII \u00b7 SAGITTARIVS",
-            Sundial.dateLabel(advent, 0, Sundial.Reckoning.ZODIAC, roman = true)
-        )
-        val long = dial(showDate = true, reckoning = Sundial.Reckoning.ZODIAC, at = advent)
-        assertTrue(shoot(long, "sundial-date-zodiac-longest") > 3)
-        // It was cut at the size every date is and ran through the IV on
-        // one side and the VIII on the other. Two thirds of the radius is
-        // what lies between them.
-        val (wide, _, radius) = long.dateInk!!
-        assertTrue(
-            "the longest date is ${wide / radius} of the radius wide, and the numerals are in the way",
-            wide <= radius * 0.66f + 0.5f
-        )
-        // And a short one is left at the size it always was.
-        val short = dial(showDate = true, reckoning = Sundial.Reckoning.GREGORIAN)
-        shoot(short, "sundial-date-gregorian")
-        val (_, size, r) = short.dateInk!!
-        assertEquals("a short date was cut smaller too", r * 0.10f, size, 0.01f)
-    }
 }

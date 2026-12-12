@@ -426,8 +426,9 @@ class FaceMenuTest {
         for (face in listOf(Face.ANALOG)) {
             assertTrue("$face lost its seconds", Prefs.SECOND_HAND in everyKeyFor(face))
         }
-        // And the sundial keeps its date, which is cut into the plate.
-        assertTrue(Prefs.SHOW_DATE in plate)
+        // And the sundial has no date to switch on any longer: it was cut
+        // into the plate until it was asked to be taken off.
+        assertFalse("the sundial offers a date it does not cut", Prefs.SHOW_DATE in plate)
         assertTrue(Prefs.SHOW_DATE in everyKeyFor(Face.ANALOG))
     }
 

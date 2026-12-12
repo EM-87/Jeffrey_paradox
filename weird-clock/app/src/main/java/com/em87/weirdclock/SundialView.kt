@@ -70,26 +70,6 @@ class SundialView @JvmOverloads constructor(
     var roman: Boolean = true
         set(value) { field = value; invalidate() }
 
-    /**
-     * Whether the date is cut under the plate at all.
-     *
-     * Which calendar it is read in is [reckoning], and the two are
-     * separate switches on separate screens — which is exactly how one of
-     * them once came to govern the other by accident.
-     */
-    var showDate: Boolean = false
-        set(value) { field = value; invalidate() }
-
-    /**
-     * Which calendar it is read in — see [Sundial.Reckoning].
-     *
-     * Three, and none of them offered as better than ours: the Julian is
-     * what the stone would have been cut under, and the Egyptian is the
-     * calendar that made arithmetic on dates possible at all.
-     */
-    var reckoning: Sundial.Reckoning = Sundial.Reckoning.GREGORIAN
-        set(value) { field = value; invalidate() }
-
     /** Whether the Latin motto is cut round the rim. */
     var motto: Boolean = true
         set(value) { field = value; invalidate() }
@@ -278,7 +258,7 @@ class SundialView @JvmOverloads constructor(
         drawHourLines(canvas, cx, cy, r, hangs)
         drawShadow(canvas, cx, cy, r, sky, hangs)
         drawGnomon(canvas, cx, cy, r, hangs)
-        drawEngraving(canvas, cx, h / 2f, r, sky, hangs)
+        drawEngraving(canvas, cx, h / 2f, r, sky)
         if (compass) drawCompass(canvas, cx, h / 2f, r, sky)
     }
 
@@ -661,13 +641,6 @@ class SundialView @JvmOverloads constructor(
     internal var shadowRay: FloatArray? = null
         private set
 
-    /**
-     * How the date was last cut: how wide, how tall, and the radius of
-     * the plate it was cut on. For the test that asks whether it fits.
-     */
-    internal var dateInk: FloatArray? = null
-        private set
-
     /** And the clock's shadow, when there is one — see [civilShadow]. */
     internal var clockShadowRay: FloatArray? = null
         private set
@@ -734,52 +707,18 @@ class SundialView @JvmOverloads constructor(
     // ---------------------------------------------------- the engraving
 
     /**
-     * What is cut into the stone: the latitude, and the motto.
+     * What is cut into the stone: the motto, and nothing else.
      *
-     * Both are what a real dial has and neither tells the time. That is
-     * the point of them — somebody who chooses a clock that stops working
-     * when a cloud goes over is not choosing it to find out what time it
-     * is, and the parts that say so are as much the instrument as the
-     * hour lines.
+     * It was the latitude and the date as well. Asked for from a phone:
+     * take them off. The latitude is in the angle of the style for anyone
+     * who can read one, and a date is a thing no sundial was ever asked
+     * to say. The motto stays, because it is what a real dial has that
+     * does not tell the time, and that is the point of it — somebody who
+     * chooses a clock that stops working when a cloud goes over is not
+     * choosing it to find out what time it is.
      */
-    private fun drawEngraving(
-        canvas: Canvas, cx: Float, cy: Float, r: Float, sky: Sky, hangs: Boolean
-    ) {
+    private fun drawEngraving(canvas: Canvas, cx: Float, cy: Float, r: Float, sky: Sky) {
         ink.typeface = CUT
-        ink.textAlign = Paint.Align.CENTER
-        ink.color = theme.numeral
-        ink.alpha = 150
-        ink.textSize = r * 0.085f
-        // Opposite the fan. The fan opens downward on a wall and upward on
-        // the ground, so a latitude cut at a fixed place under the middle
-        // sat on top of the wall dial's noon numeral.
-        canvas.drawText(latitudeLabel(), cx, cy + (if (hangs) -r * 0.60f else r * 0.66f), ink)
-        ink.alpha = 255
-        // Before the motto and not after it. The early return below stood
-        // in front of this for as long as both rows have existed, so a
-        // dial with the Latin switched off lost its date as well — two
-        // rows on two different screens, one silently governing the other,
-        // and the only clue that anything had happened was the Julian
-        // calendar row still working on a date nobody could see.
-        if (showDate) {
-            ink.alpha = 190
-            ink.textSize = r * 0.10f
-            val label = dateLabel()
-            // The date sits near the bottom of the plate, between the two
-            // lowest hour numerals, and the longest thing it can say — the
-            // last days of Sagittarius — is wider than the gap between
-            // them: it was cut across the IV on one side and the VIII on
-            // the other. Cut smaller rather than cut through.
-            val room = r * DATE_ROOM
-            val wide = ink.measureText(label)
-            if (wide > room && wide > 0f) ink.textSize *= room / wide
-            dateInk = floatArrayOf(ink.measureText(label), ink.textSize, r)
-            canvas.drawText(
-                label, cx, cy + (if (hangs) -r * 0.60f else r * 0.66f) +
-                    (if (hangs) -r * 0.14f else r * 0.14f), ink
-            )
-            ink.alpha = 255
-        }
         if (!motto) return
         // Round the rim, the way it is cut. Upright text under a dial is a
         // caption; text following the edge is an inscription.
@@ -793,29 +732,10 @@ class SundialView @JvmOverloads constructor(
     }
 
     /**
-     * The date, in Roman numerals and in whichever calendar the plate is
-     * being read under.
-     *
-     * Day and month only. A sundial that carried the year would be a dial
-     * that had to be recut every January, and no dial anywhere has ever
-     * had one on it.
-     */
-    private fun dateLabel(): String {
-        val ms = nowMs()
-        return Sundial.dateLabel(
-            ms,
-            java.util.TimeZone.getDefault().getOffset(ms),
-            reckoning,
-            roman,
-            resources.getStringArray(R.array.egyptian_seasons).toList(),
-            context.getString(R.string.egyptian_epagomenal)
-        )
-    }
-
-    /**
-     * The latitude, cut the way a mason cuts it: degrees, minutes and
-     * which side of the equator. Never a decimal — nobody has ever put a
-     * decimal point on a sundial.
+     * The latitude, the way a mason cuts it: degrees, minutes and which
+     * side of the equator. Never a decimal — nobody has ever put a decimal
+     * point on a sundial. Only on a plate that cannot be a dial where you
+     * are, to say why — see [drawNoDial].
      */
     private fun latitudeLabel(): String {
         val south = latitude < 0
@@ -1174,12 +1094,6 @@ class SundialView @JvmOverloads constructor(
 
         /** The shadow, which is black on every dial in every theme. */
         const val BLACK = 0xFF000000.toInt()
-
-        /**
-         * How wide the date may be cut, as a share of the plate's radius:
-         * what lies between the lowest two hour numerals, less a margin.
-         */
-        const val DATE_ROOM = 0.66f
 
         /**
          * The clock's shadow: a blue no stone and no shadow is, so that

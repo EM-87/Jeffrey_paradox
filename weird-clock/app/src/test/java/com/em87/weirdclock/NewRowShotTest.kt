@@ -155,21 +155,6 @@ class NewRowShotTest {
         assertTrue(onAdvanced("row-glass-lit", title))
     }
 
-    /** And the calendar under the plate, in all three answers. */
-    @Test
-    fun `the plate's calendar row, in each of its answers`() {
-        val title = context.getString(R.string.pref_sundial_calendar_title)
-        face(Face.SUNDIAL)
-        assertTrue(onAdvanced("row-plate-calendar-waiting", title))
-        for (reckoning in Sundial.Reckoning.entries) {
-            prefs.edit()
-                .putBoolean(Prefs.SHOW_DATE, true)
-                .putString(Prefs.SUNDIAL_CALENDAR, reckoning.key)
-                .commit()
-            assertTrue(onAdvanced("row-plate-calendar-${reckoning.key}", title))
-        }
-    }
-
     /**
      * And the heading each face puts over the rows that outlive the dial.
      *

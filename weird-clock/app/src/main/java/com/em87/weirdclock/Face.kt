@@ -197,12 +197,13 @@ enum class Face(val key: String) {
     /**
      * Whether this face prints the date anywhere.
      *
-     * Three do — under the hands, under the time, cut into the plate. The
-     * turning world does not, and a switch offering one was a switch that
-     * did nothing at all.
+     * Two do — under the hands and under the time. The turning world does
+     * not, and a switch offering one was a switch that did nothing at all;
+     * nor does the sundial any longer, whose date was cut into the plate
+     * until it was asked to be taken off.
      */
     val showsDate: Boolean
-        get() = this != HEMISPHERE
+        get() = this != HEMISPHERE && this != SUNDIAL
 
     /**
      * Whether any part of this face is a time written in bars.
@@ -436,7 +437,6 @@ object FaceOptions {
         Prefs.SUNDIAL_HALVES,
         Prefs.SUNDIAL_CIVIL_SHADOW,
         Prefs.SUNDIAL_ROMAN,
-        Prefs.SUNDIAL_CALENDAR,
         Prefs.SUNDIAL_GLASS,
         // And the numerals of the month page under the plate.
         Prefs.CALENDAR_NUMERALS_SUNDIAL,
@@ -580,11 +580,8 @@ object FaceOptions {
     fun summaryFor(face: Face, key: String): Int? {
         if (face == Face.SUNDIAL) {
             return when (key) {
-                // The sun does not dim at ten at night; it sets. And the
-                // date under a sundial is cut into the plate, not printed
-                // under a set of hands.
+                // The sun does not dim at ten at night; it sets.
                 Prefs.NIGHT_DIM -> R.string.pref_night_dim_summary_sundial
-                Prefs.SHOW_DATE -> R.string.pref_show_date_summary_sundial
                 // "When the countdown ends" — on a face whose only
                 // countdown is sand.
                 Prefs.COUNTDOWN_PERSISTENT -> R.string.pref_sand_persistent_summary
