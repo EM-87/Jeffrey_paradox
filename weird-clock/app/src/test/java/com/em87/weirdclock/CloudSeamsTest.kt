@@ -661,4 +661,54 @@ class CloudSeamsTest {
         println("MEASURE a step of 150 where the visible picture is blinded, none where it is believed: $changed believed pixels changed")
         assertEquals("believed pixels evened out for a step only the blinded side has", 0, changed)
     }
+
+    /**
+     * And where a step is evened out, each pixel gives up as much of it
+     * as the visible picture is believed there: a visible step of 70 at
+     * a seam, believed everywhere but a strip half believed and a strip
+     * not at all, out on the cloudier side. The half-believed pixels give
+     * up exactly half of what they would wholly believed, the others
+     * nothing.
+     */
+    @Test
+    fun `a step is taken off as much as the visible picture is believed`() {
+        val w = LiveClouds.WIDTH
+        val h = LiveClouds.HEIGHT
+        val seam = 0.0
+        val b = Math.round((seam + 180.0) * w / 360.0).toInt()
+        fun picture() = FloatArray(w * h).also { raw ->
+            for (y in 0 until h) for (x in 0 until w) raw[y * w + x] = if (y in 120 until 240 && x in b until b + 60) 120f else 50f
+        }
+        val half = (b + 5)..(b + 7)
+        val none = (b + 10)..(b + 12)
+        val believed = FloatArray(w * h) { i ->
+            val x = i % w
+            when (x) {
+                in half -> 0.5f
+                in none -> 0f
+                else -> 1f
+            }
+        }
+        val whole = picture().also { LiveClouds.believeTheLesser(it, w, h, seam, FloatArray(w * h) { 1f }) }
+        val partly = picture().also { LiveClouds.believeTheLesser(it, w, h, seam, believed) }
+        val start = picture()
+        var halved = 0
+        var wrong = 0
+        var kept = 0
+        for (y in 120 until 240) {
+            for (x in half) {
+                val i = y * w + x
+                val full = start[i] - whole[i]
+                if (full > 1f) halved++
+                if (Math.abs((start[i] - partly[i]) - 0.5f * full) > 1e-3f) wrong++
+            }
+            for (x in none) {
+                val i = y * w + x
+                if (partly[i] != start[i]) wrong++ else kept++
+            }
+        }
+        println("MEASURE a visible step of 70 evened out: $halved half-believed pixels gave up half of it, $kept not believed kept it all, $wrong otherwise")
+        assertTrue("the step was not evened out where it was believed: $halved", halved > 100)
+        assertEquals("pixels that gave up other than their share", 0, wrong)
+    }
 }
