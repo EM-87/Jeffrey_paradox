@@ -235,6 +235,25 @@ class ExhibitModeTest {
         assertEquals(View.VISIBLE, month.visibility)
     }
 
+    /**
+     * On its side the dial is told it is exhibited — its paint keeps its
+     * own light at night as the screen goes down — and the month beside it
+     * goes down as far as the dial does; stood up, neither.
+     */
+    @Test
+    fun `on its side the dial is exhibited and the month goes down with it`() = app { app ->
+        val dial = app.clockForTest()
+        val month = app.exhibitCalendarForTest()!!
+        assertTrue("on its side and not exhibited", dial.exhibit)
+        dial.onDialLeft!!(0.3f)
+        assertEquals("the month not gone down with the dial", 0.3f, month.alpha, 1e-6f)
+        val screen = app.findViewById<View>(android.R.id.content)
+        turned(app, screen.height, screen.width)
+        assertFalse("stood up and still exhibited", dial.exhibit)
+        assertEquals("stood up and still told", null, dial.onDialLeft)
+        assertEquals("the month left gone down", 1f, month.alpha, 0f)
+    }
+
     /** Only the dial: the other faces have no month beside them. */
     @Test
     fun `no other face has a month beside it`() {

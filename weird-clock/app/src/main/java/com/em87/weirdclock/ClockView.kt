@@ -154,7 +154,68 @@ class ClockView @JvmOverloads constructor(
      * dimmed for the night — see [Lume].
      */
     var lume = false
-        set(value) { field = value; invalidate() }
+        set(value) {
+            if (field == value) return
+            field = value
+            if (windowVisibility == VISIBLE) listenForLight()
+            invalidate()
+        }
+
+    /**
+     * Whether the dial stands beside the month on a phone on its side —
+     * see [Exhibit]. There, at night, the paint keeps its own light as the
+     * screen is turned down, as far as the screen can — see
+     * [Lume.onScreen] — and the rest of the dial goes down below a tenth
+     * of the screen's brightness, to nothing at a hundredth, leaving the
+     * paint — see [Lume.dialLeft].
+     */
+    var exhibit = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (windowVisibility == VISIBLE) listenForLight()
+            invalidate()
+        }
+
+    /** Told how much of its light the dial keeps, the paint aside, whenever that changes: for the month beside it to keep as much. */
+    var onDialLeft: ((Float) -> Unit)? = null
+    private var dialLeftTold = 1f
+
+    /** How bright the screen has been set, nought to one, as the dial last heard. */
+    private fun screenLevel(): Double = ambienceHeld?.get(1) ?: ambience?.brightness ?: Ambience.DEFAULT_BRIGHTNESS
+
+    /** For the tests: how much of its light the dial keeps now, the paint aside. */
+    internal fun dialLeftForTest(): Float = if (exhibit && lumeGlow() > 0f) Lume.dialLeft(screenLevel()) else 1f
+
+    /** The black laid over the dial as it goes down, and the filter that takes its hands down with it. */
+    private val dimPaint = Paint().apply { color = 0xFF000000.toInt() }
+    private var dimmer: android.graphics.ColorFilter? = null
+    private var dimmerFor = -1f
+
+    private fun dimmerFor(left: Float): android.graphics.ColorFilter? {
+        if (left >= 1f) return null
+        if (dimmer == null || dimmerFor != left) {
+            val g = (left * 255f + 0.5f).toInt().coerceIn(0, 255)
+            dimmer = android.graphics.LightingColorFilter((0xFF shl 24) or (g shl 16) or (g shl 8) or g, 0)
+            dimmerFor = left
+        }
+        return dimmer
+    }
+
+    /** The paint's halo, added to the dial's light under it rather than laid over it. */
+    private val lumeAdd = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
+
+    /** Tells [onDialLeft] how much the dial keeps, when that has changed by a level of the 255 or more — after the frame, not in it. */
+    private fun tellDialLeft(left: Float) {
+        if (Math.abs(left - dialLeftTold) < 1f / 255f && !(left == 1f && dialLeftTold != 1f)) return
+        dialLeftTold = left
+        val told = onDialLeft ?: return
+        // On the main thread's own queue and not the view's, which a view
+        // not yet in a window keeps until it is — and the month waits.
+        mainQueue.post { told(left) }
+    }
+
+    private val mainQueue = android.os.Handler(android.os.Looper.getMainLooper())
 
     /** When the night began, from which the paint's glow has been falling. */
     var lumeChargedAtMs = 0L
@@ -170,50 +231,85 @@ class ClockView @JvmOverloads constructor(
     }
 
     /**
+     * The paint's two colours for a frame: its own, and its halo's — the
+     * light it throws on the dial round it — and whether that halo adds
+     * its light to the dial under it or is laid over it.
+     */
+    private class LumeInk(var core: Int = 0, var halo: Int = 0, var adds: Boolean = false)
+
+    private val lumeInk = LumeInk()
+
+    /** The paint as the eye takes it at night, [glow] of it — see [Lume.glow] — laid over the dial, its halo a quarter as strong. */
+    private fun lumeAsSeen(glow: Float): LumeInk = lumeInk.apply {
+        core = (Lume.COLOUR and 0xFFFFFF) or ((255 * glow).toInt() shl 24)
+        halo = (Lume.COLOUR and 0xFFFFFF) or ((255 * glow * LUME_HALO).toInt() shl 24)
+        adds = false
+    }
+
+    /** The paint giving [candelas] a square metre on a screen whose white is [nits] — see [Lume.onScreen] — its halo a quarter of that light, added to the dial's. */
+    private fun lumeAsLit(candelas: Double, nits: Double): LumeInk = lumeInk.apply {
+        core = Lume.onScreen(candelas, nits)
+        halo = Lume.onScreen(candelas, nits, LUME_HALO.toDouble())
+        adds = true
+    }
+
+    /** Sets [lumePaint] to the halo of [ink], or to its core. */
+    private fun lumeFor(ink: LumeInk, halo: Boolean) {
+        lumePaint.color = if (halo) ink.halo else ink.core
+        lumePaint.xfermode = if (halo && ink.adds) lumeAdd else null
+    }
+
+    /**
      * The paint on [hand] at [angleDeg]: a strip along the middle of the
      * hour and minute hands, a dot towards the end of the second hand —
-     * each over a halo of itself twice as wide and a quarter as bright,
-     * the light the paint throws on the dial round it.
+     * each over a halo of itself twice as wide, the light the paint throws
+     * on the dial round it — in [ink].
      */
-    private fun drawLumeOn(canvas: Canvas, cx: Float, cy: Float, r: Float, hand: Hand, angleDeg: Float, glow: Float) {
+    private fun drawLumeOn(canvas: Canvas, cx: Float, cy: Float, r: Float, hand: Hand, angleDeg: Float, ink: LumeInk) {
         val width = r * widthOf(hand) * faceScale()
         val reach = handReach(hand)
         if (hand == Hand.SECOND) {
             val dot = pointAt(cx, cy, angleDeg, reach * LUME_DOT_AT)
             lumePaint.style = Paint.Style.FILL
-            lumePaint.color = Lume.COLOUR
-            lumePaint.alpha = (255 * glow * LUME_HALO).toInt()
+            lumeFor(ink, halo = true)
             canvas.drawCircle(dot.x, dot.y, width * LUME_DOT * 2f, lumePaint)
-            lumePaint.alpha = (255 * glow).toInt()
+            lumeFor(ink, halo = false)
             canvas.drawCircle(dot.x, dot.y, width * LUME_DOT, lumePaint)
             lumePaint.style = Paint.Style.STROKE
             return
         }
         val from = pointAt(cx, cy, angleDeg, reach * LUME_FROM)
         val to = pointAt(cx, cy, angleDeg, reach * LUME_TO)
-        lumePaint.color = Lume.COLOUR
-        lumePaint.alpha = (255 * glow * LUME_HALO).toInt()
+        lumeFor(ink, halo = true)
         lumePaint.strokeWidth = width * 2f * LUME_STRIP * 2f
         canvas.drawLine(from.x, from.y, to.x, to.y, lumePaint)
-        lumePaint.alpha = (255 * glow).toInt()
+        lumeFor(ink, halo = false)
         lumePaint.strokeWidth = width * 2f * LUME_STRIP
         canvas.drawLine(from.x, from.y, to.x, to.y, lumePaint)
     }
 
-    /** A dot of the paint on each marked hour's mark, with its halo. */
-    private fun drawLumeHours(canvas: Canvas, cx: Float, cy: Float, r: Float, glow: Float) {
+    /** A dot of the paint on each marked hour's mark, with its halo, in [ink]. */
+    private fun drawLumeHours(canvas: Canvas, cx: Float, cy: Float, r: Float, ink: LumeInk) {
         val radius = r * LUME_HOUR * faceScale()
         lumePaint.style = Paint.Style.FILL
-        lumePaint.color = Lume.COLOUR
         for (i in markedHours()) {
             val at = pointAt(cx, cy, i.toFloat() / hoursOnDial * 360f, apothemRadius() * LUME_HOURS_AT)
-            lumePaint.alpha = (255 * glow * LUME_HALO).toInt()
+            lumeFor(ink, halo = true)
             canvas.drawCircle(at.x, at.y, radius * 2f, lumePaint)
-            lumePaint.alpha = (255 * glow).toInt()
+            lumeFor(ink, halo = false)
             canvas.drawCircle(at.x, at.y, radius, lumePaint)
         }
         lumePaint.style = Paint.Style.STROKE
     }
+
+    /** For the tests: where the paint's dot on the hour [i] is, and how big. */
+    internal fun lumeHourForTest(i: Int): FloatArray {
+        val cx = width / 2f
+        val cy = height / 2f
+        val at = pointAt(cx, cy, i.toFloat() / hoursOnDial * 360f, apothemRadius() * LUME_HOURS_AT)
+        return floatArrayOf(at.x, at.y, dialRadius() * LUME_HOUR * faceScale())
+    }
+
     var fastHand = FastHandMode.NONE
         set(value) { field = value; invalidate() }
     var mirrored = false
@@ -275,15 +371,20 @@ class ClockView @JvmOverloads constructor(
                 glintPixels = null
                 glintShader = null
                 if (!(shakeDropEnabled && chronoProvider == null)) stopListeningForShakes()
-                stopListeningForLight()
+                // The paint in the exhibit may still want the screen's
+                // brightness, without the light sensor.
+                if (windowVisibility == VISIBLE) listenForLight() else stopListeningForLight()
             }
         }
 
     /**
      * The light round the phone and the screen's — see [Ambience] — for
      * the glass, which shows as much of the room or the sky as there is
-     * light in it against the screen's own. Made the first time it is
-     * wanted, and listened to only while the glass is on and on show.
+     * light in it against the screen's own, and the screen's brightness
+     * for the paint in the exhibit, which keeps its own light against it.
+     * Made the first time it is wanted, and listened to only while one of
+     * them wants it and the dial is on show — the light sensor only for
+     * the glass.
      */
     private var ambience: Ambience? = null
 
@@ -302,12 +403,15 @@ class ClockView @JvmOverloads constructor(
     internal fun glintLightForTest(): DoubleArray = doubleArrayOf(glintExposure(), glintIndoors())
 
     private fun listenForLight() {
-        if (!glassGlint) return
+        if (!glassGlint && !(exhibit && lume)) {
+            stopListeningForLight()
+            return
+        }
         val watch = ambience ?: Ambience(context).also { made ->
             made.onChange = { invalidate() }
             ambience = made
         }
-        watch.start()
+        watch.start(light = glassGlint)
     }
 
     private fun stopListeningForLight() {
@@ -5397,7 +5501,10 @@ class ClockView @JvmOverloads constructor(
             drawNumerals(canvas, cx, cy, r)
         }
         val glow = lumeGlow()
-        if (glow > 0f) drawLumeHours(canvas, cx, cy, r, glow)
+        // In the exhibit at night the paint keeps its own light and goes on
+        // top of the dial as it goes down: drawn after the dial is.
+        val kept = exhibit && glow > 0f
+        if (glow > 0f && !kept) drawLumeHours(canvas, cx, cy, r, lumeAsSeen(glow))
         dialLabel?.let { label ->
             datePaint.textSize = r * 0.15f
             canvas.drawText(
@@ -5437,25 +5544,51 @@ class ClockView @JvmOverloads constructor(
         // thing standing above the surface it is cast on.
         if (!lcd()) drawHandShadows(canvas, cx, cy, r, a)
 
+        // The exhibit at night: everything so far taken down as the screen
+        // is, the paint's hours on top of it in their own light; then each
+        // hand taken down the same, and its paint in its own light.
+        val left = if (kept) Lume.dialLeft(screenLevel()) else 1f
+        val dim = dimmerFor(left)
+        val ink = if (kept) {
+            lumeAsLit(Lume.candelas(displayNowMs() - lumeChargedAtMs), Surroundings.screenNits(screenLevel()))
+        } else {
+            lumeAsSeen(glow)
+        }
+        if (kept) {
+            if (left < 1f) {
+                dimPaint.alpha = ((1f - left) * 255f + 0.5f).toInt().coerceIn(0, 255)
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dimPaint)
+            }
+            drawLumeHours(canvas, cx, cy, r, ink)
+        }
+        tellDialLeft(left)
+
         for (hand in arrayOf(Hand.HOUR, Hand.MINUTE, Hand.SECOND)) {
             if (lcd()) break
             if (!handIsOn(hand)) continue
             if (isFallen(hand)) continue
             val angle = angleOf(hand, a)
+            val body = paintOf(hand)
+            body.colorFilter = dim
             drawHand(
                 canvas, cx, cy,
                 angle,
                 handReach(hand),
                 r * tailOf(hand) * faceScale(),
                 r * widthOf(hand) * faceScale(),
-                paintOf(hand)
+                body
             )
-            if (glow > 0f) drawLumeOn(canvas, cx, cy, r, hand, angle, glow)
+            body.colorFilter = null
+            if (glow > 0f) drawLumeOn(canvas, cx, cy, r, hand, angle, ink)
         }
 
         drawFallenBodies(canvas)
 
-        if (!lcd()) canvas.drawCircle(cx, cy, r * 0.035f, centerDotPaint)
+        if (!lcd()) {
+            centerDotPaint.colorFilter = dim
+            canvas.drawCircle(cx, cy, r * 0.035f, centerDotPaint)
+            centerDotPaint.colorFilter = null
+        }
         endOrreryHandover(canvas, clockLayer)
 
         // The pieces on the floor belong to the case, not to the clock, so

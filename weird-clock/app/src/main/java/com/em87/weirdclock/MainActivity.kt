@@ -1053,6 +1053,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             )
             month.visibility = View.GONE
         }
+        // At night the paint on the dial keeps its own light as the screen
+        // is turned down, and the dial goes down round it — see [Lume] —
+        // and the month beside it goes down as far: at a hundredth of the
+        // screen's brightness, only the paint is left to read the time by.
+        dial.exhibit = standing
+        dial.onDialLeft = if (standing) ({ left -> month.alpha = left }) else null
+        if (!standing) month.alpha = 1f
         // The doors and the swipe only while it stands and as it goes:
         // otherwise they are other things' to say.
         if (!standing && !was) return

@@ -58,28 +58,43 @@ class Ambience(private val context: Context) : SensorEventListener {
         }
     }
 
-    /** Starts listening, and reads what can be read straight away. */
-    fun start() {
-        if (listening) return
-        listening = true
-        readBrightness()
-        onWifi = wifi()
-        indoors = if (odds.isNaN()) Surroundings.indoors(Double.NaN, 0.0, onWifi) else indoors
-        sensors?.getDefaultSensor(Sensor.TYPE_LIGHT)?.let {
-            sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+    /**
+     * Starts listening to the screen's brightness, and to the light sensor
+     * too where [light] is asked for — or stops listening to it where it
+     * no longer is — and reads what can be read straight away.
+     */
+    fun start(light: Boolean = true) {
+        if (!listening) {
+            listening = true
+            readBrightness()
+            onWifi = wifi()
+            indoors = if (odds.isNaN()) Surroundings.indoors(Double.NaN, 0.0, onWifi) else indoors
+            val resolver = context.contentResolver
+            resolver.registerContentObserver(Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS), false, brightnessWatch)
+            resolver.registerContentObserver(Settings.System.getUriFor(BRIGHTNESS_FLOAT), false, brightnessWatch)
         }
-        val resolver = context.contentResolver
-        resolver.registerContentObserver(Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS), false, brightnessWatch)
-        resolver.registerContentObserver(Settings.System.getUriFor(BRIGHTNESS_FLOAT), false, brightnessWatch)
+        if (light && !metering) {
+            sensors?.getDefaultSensor(Sensor.TYPE_LIGHT)?.let {
+                sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+            }
+            metering = true
+        } else if (!light && metering) {
+            sensors?.unregisterListener(this)
+            metering = false
+        }
     }
 
     /** Stops listening; what was read is kept. */
     fun stop() {
         if (!listening) return
         listening = false
-        sensors?.unregisterListener(this)
+        if (metering) sensors?.unregisterListener(this)
+        metering = false
         context.contentResolver.unregisterContentObserver(brightnessWatch)
     }
+
+    /** Whether the light sensor is being listened to. */
+    private var metering = false
 
     /** For the tests: whether it is listening. */
     internal fun listeningForTest(): Boolean = listening
