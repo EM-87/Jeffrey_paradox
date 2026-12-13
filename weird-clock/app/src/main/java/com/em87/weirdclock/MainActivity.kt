@@ -4537,6 +4537,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // because a switch that draws nothing when you turn it on is worse
         // than one that is honest about guessing — see [HandShadow].
         cv.handShadows = prefs.getBoolean(Prefs.HAND_SHADOWS, false)
+        cv.glassGlint = prefs.getBoolean(Prefs.GLASS_GLINT, false)
         cv.shadowSurface = if (
             prefs.getString(Prefs.SHADOW_SURFACE, Prefs.SHADOW_GROUND) == Prefs.SHADOW_WALL
         ) {

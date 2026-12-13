@@ -323,6 +323,7 @@ object FaceOptions {
         Prefs.DIAL_MARKS,
         Prefs.MINUTE_MARKS,
         Prefs.HAND_SHADOWS,
+        Prefs.GLASS_GLINT,
         Prefs.SHADOW_SURFACE,
         Prefs.MINUTE_HAND,
         Prefs.SECOND_MOTION,

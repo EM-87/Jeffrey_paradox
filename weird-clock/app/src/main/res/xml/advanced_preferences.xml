@@ -403,6 +403,14 @@
             android:title="@string/pref_shadow_surface_title"
             app:useSimpleSummaryProvider="true" />
 
+        <!-- And the lamp overhead in the glass over it all, following the
+             phone's tilt: see Glint. -->
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="pref_glass_glint"
+            android:summary="@string/pref_glass_glint_summary"
+            android:title="@string/pref_glass_glint_title" />
+
         <!-- Which hours count as night. Down from the first screen, where
              the switch stays: whether the dial dims at night is something
              you might change any evening, and which hours those are is a

@@ -19,6 +19,8 @@
     <string name="pref_minute_hand_summary">Sin él, el reloj se lee a la hora más próxima</string>
     <string name="pref_second_hand_title">Segundero</string>
     <string name="pref_second_motion_title">Cómo avanza el segundero</string>
+    <string name="pref_glass_glint_title">Reflejo en el cristal</string>
+    <string name="pref_glass_glint_summary">La luz del techo se refleja en el cristal del reloj y se mueve al inclinar el teléfono</string>
     <string name="pref_lume_title">Luminiscencia de noche</string>
     <string name="pref_lume_summary">De noche, las agujas y las horas brillan como pintura luminiscente, que se va apagando hasta la mañana</string>
     <string name="pref_fast_hand_title">Manecilla rápida</string>

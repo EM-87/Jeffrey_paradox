@@ -250,8 +250,172 @@ class ClockView @JvmOverloads constructor(
             // turned off — by settings, or by swiping to a card where a
             // knock means nothing — put it down, because a listener left
             // running is the whole of what this switch costs.
-            if (value) listenForShakes() else stopListeningForShakes()
+            if (value) listenForShakes() else if (!glassGlint) stopListeningForShakes()
         }
+
+    /**
+     * The lamp overhead seen in the glass, moving as the phone is tilted —
+     * see [Glint]. It wants the accelerometer the knock listens to, so it
+     * keeps it while it is on, knock or no knock.
+     */
+    var glassGlint = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+            if (value) {
+                if (windowVisibility == VISIBLE) listenForShakes()
+            } else {
+                // Its map, and the texels it is made from, come to half a
+                // megabyte at the most; switched off, they are let go.
+                glintMap = null
+                glintPixels = null
+                glintShader = null
+                if (!(shakeDropEnabled && chronoProvider == null)) stopListeningForShakes()
+            }
+        }
+
+    /** Up, in the phone's own frame, as the accelerometer last smoothed it; held at a reading angle until it speaks. */
+    private val glintUp = Glint.HELD.copyOf()
+
+    /** The up the glass was last drawn for, made unit, to draw it again only when up has turned enough to see. */
+    private var glintDrawnUp: FloatArray? = null
+
+    /**
+     * The reflection, worked out light by light for the dial turned so
+     * that up leans towards its right-hand edge — see
+     * [Glint.lightAligned] — and drawn turned back. Turning the phone in
+     * its own plane only turns it, so it is worked out again only when the
+     * phone leans further or less far than [GLINT_TURN_DEG], or the room's
+     * light changes, or the dial's size.
+     */
+    private var glintMap: android.graphics.Bitmap? = null
+    private var glintPixels: IntArray? = null
+    private var glintShader: android.graphics.BitmapShader? = null
+    private var glintMapLean = Double.NaN
+    private var glintMapDim = Double.NaN
+    private var glintMapsMade = 0
+
+    private val glintPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val glintMatrix = android.graphics.Matrix()
+
+    /** For the tests: the phone held with its up at ([ux], [uy], [uz]), as the accelerometer would say. */
+    internal fun tiltForTest(ux: Float, uy: Float, uz: Float) {
+        glintUp[0] = ux
+        glintUp[1] = uy
+        glintUp[2] = uz
+        invalidate()
+    }
+
+    /** For the tests: how far the glass reaches from the middle, in pixels. */
+    internal fun glassRadiusForTest(): Float = apothemRadius()
+
+    /** For the tests: where the lamp shows in the glass now, in dial radii, or null. */
+    internal fun glintSpotForTest(): FloatArray? = Glint.spot(glintUp[0], glintUp[1], glintUp[2])
+
+    /** For the tests: how many times the reflection has been worked out. */
+    internal fun glintMapsMadeForTest(): Int = glintMapsMade
+
+    /** Whether up has turned, since the glass was last drawn, by more than shows. */
+    private fun glintTurned(): Boolean {
+        val was = glintDrawnUp
+        val ux = glintUp[0].toDouble()
+        val uy = glintUp[1].toDouble()
+        val uz = glintUp[2].toDouble()
+        val u = Math.sqrt(ux * ux + uy * uy + uz * uz)
+        if (u < 1e-6 || was == null) return (u < 1e-6) != (was == null)
+        return (ux * was[0] + uy * was[1] + uz * was[2]) / u < GLINT_TURN_COS
+    }
+
+    /**
+     * The glass over the dial: the room's light as the glass throws it
+     * back to the eye, worked out in [Glint] for every texel of a map a
+     * little coarser than the screen, filtered up and cut to the glass's
+     * round. At night the room is dark, and gives [GLINT_NIGHT] of its
+     * light. Over the case's digital screen too — the same instrument
+     * with another movement in it, under the same glass — but not over the
+     * planets alone, where the dial is a window on the sky.
+     */
+    private fun drawGlint(canvas: Canvas, cx: Float, cy: Float) {
+        if (!glassGlint || skyOnly) return
+        val ux = glintUp[0].toDouble()
+        val uy = glintUp[1].toDouble()
+        val uz = glintUp[2].toDouble()
+        val u = Math.sqrt(ux * ux + uy * uy + uz * uz)
+        if (u < 1e-6) {
+            glintDrawnUp = null
+            return
+        }
+        glintDrawnUp = floatArrayOf((ux / u).toFloat(), (uy / u).toFloat(), (uz / u).toFloat())
+        val b = apothemRadius()
+        if (b < 1f) return
+        val across = Math.hypot(ux, uy)
+        val size = (2f * b / GLINT_TEXEL).toInt().coerceIn(GLINT_MAP_MIN, GLINT_MAP_MAX) and 1.inv()
+        val shader = glintMapFor(Math.atan2(across, uz), if (theme.dimmed) GLINT_NIGHT else 1.0, size)
+        // The map's right-hand edge is where up leans: (ux, −uy) on a
+        // screen whose y runs down.
+        val turn = if (across < 1e-9) 0f else Math.toDegrees(Math.atan2(-uy, ux)).toFloat()
+        glintMatrix.reset()
+        glintMatrix.setTranslate(-size / 2f, -size / 2f)
+        glintMatrix.postScale(2f * b / size, 2f * b / size)
+        glintMatrix.postRotate(turn)
+        glintMatrix.postTranslate(cx, cy)
+        shader.setLocalMatrix(glintMatrix)
+        glintPaint.shader = shader
+        canvas.drawCircle(cx, cy, b, glintPaint)
+        glintPaint.shader = null
+    }
+
+    /**
+     * The reflection for up [lean] radians from straight out of the
+     * screen, in a room giving [dim] of its light, on a map [size] texels
+     * square — the one already made, if it was made for near enough the
+     * same. Each texel is the glass's light there, [Glint.texelLight], in
+     * the room's tint; the reflection is the same either side of the line
+     * up leans along, so half the map is worked out and the other half is
+     * its mirror.
+     */
+    private fun glintMapFor(lean: Double, dim: Double, size: Int): android.graphics.BitmapShader {
+        val have = glintShader
+        val map0 = glintMap
+        if (have != null && map0 != null && map0.width == size && dim == glintMapDim &&
+            Math.abs(lean - glintMapLean) < Math.toRadians(GLINT_TURN_DEG)
+        ) {
+            return have
+        }
+        val map = map0?.takeIf { it.width == size }
+            ?: android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val pixels = glintPixels?.takeIf { it.size == size * size } ?: IntArray(size * size)
+        val sine = Math.sin(lean)
+        val cosine = Math.cos(lean)
+        val texel = 2.0 / size
+        // Past the glass by a couple of texels, so that filtering at its
+        // outline finds the edge's light and not nothing.
+        val reach = 1.0 + 2.0 * texel
+        val tint = Glint.TINT and 0xFFFFFF
+        for (j in size / 2 until size) {
+            val q = (j + 0.5) * texel - 1.0
+            val mirror = size - 1 - j
+            for (i in 0 until size) {
+                val p = (i + 0.5) * texel - 1.0
+                val light = if (Math.hypot(p, q) > reach) 0.0 else Glint.texelLight(p, q, texel, sine, cosine, dim)
+                val colour = ((light * 255.0 + 0.5).toInt().coerceIn(0, 255) shl 24) or tint
+                pixels[j * size + i] = colour
+                pixels[mirror * size + i] = colour
+            }
+        }
+        map.setPixels(pixels, 0, size, 0, 0, size, size)
+        val shader = android.graphics.BitmapShader(
+            map, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP
+        )
+        glintMap = map
+        glintPixels = pixels
+        glintShader = shader
+        glintMapLean = lean
+        glintMapDim = dim
+        glintMapsMade++
+        return shader
+    }
 
     var dialScale = 1f
         set(value) {
@@ -1100,6 +1264,15 @@ class ClockView @JvmOverloads constructor(
             tiltY = gy
             applyGravity()
 
+            // The glass follows up as the smoothing has it, and the dial is
+            // drawn again when up has turned enough to see.
+            if (glassGlint) {
+                glintUp[0] = lowPassX
+                glintUp[1] = lowPassY
+                glintUp[2] = lowPassZ
+                if (glintTurned()) invalidate()
+            }
+
             if (!shakeDropEnabled || chronoProvider != null) return
             // Nothing is a knock until the smoothing has caught up with
             // where the phone actually is.
@@ -1354,7 +1527,7 @@ class ClockView @JvmOverloads constructor(
      * alarm list can hold a dozen of these little ones at once.
      */
     private fun listenForShakes() {
-        if (!shakeDropEnabled || chronoProvider != null) return
+        if (!(shakeDropEnabled && chronoProvider == null) && !glassGlint) return
         if (sensorManager != null) return
         sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         // Whatever the smoothing thinks it knows is from the last time this
@@ -5226,6 +5399,9 @@ class ClockView @JvmOverloads constructor(
         // the dial and the analog display is useless.
         drawFading(canvas, Furniture.READOUT, cx, cy, r)
 
+        // The glass over all of it.
+        drawGlint(canvas, cx, cy)
+
         if (SystemClock.uptimeMillis() < cheaterUntil && cheaterFade < 1f) {
             cheaterPaint.textSize = r * 0.24f
             cheaterPaint.alpha = ((1f - cheaterFade) * 255).toInt()
@@ -8013,6 +8189,19 @@ class ClockView @JvmOverloads constructor(
         private const val LUME_HOURS_AT = 0.93f
         private const val LUME_HOUR = 0.02f
         private const val LUME_HALO = 0.25f
+
+        /**
+         * The glass: how much of the room's light is left at night; how
+         * many screen pixels a texel of its map covers, and the fewest and
+         * most texels across; and how far up must turn, in degrees, for
+         * the glass to be drawn again — about a pixel's move of the lamp.
+         */
+        private const val GLINT_NIGHT = 0.12
+        private const val GLINT_TEXEL = 2.5f
+        private const val GLINT_MAP_MIN = 64
+        private const val GLINT_MAP_MAX = 256
+        private const val GLINT_TURN_DEG = 0.25
+        private val GLINT_TURN_COS = Math.cos(Math.toRadians(GLINT_TURN_DEG))
 
         const val MIN_SCALE = 0.35f
         const val MAX_SCALE = 1f

@@ -624,6 +624,9 @@ object Prefs {
      */
     const val HAND_SHADOWS = "pref_hand_shadows"
 
+    /** The lamp overhead seen in the watch glass, moving as the phone is tilted — see [Glint]. Off by default. */
+    const val GLASS_GLINT = "pref_glass_glint"
+
     /**
      * Set when the phone refused an exact alarm and the app had to fall
      * back to a one-minute window.
