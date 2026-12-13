@@ -139,8 +139,81 @@ class ClockView @JvmOverloads constructor(
         Hand.MINUTE -> showMinuteHand
         Hand.HOUR -> true
     }
-    var smoothSeconds = false
+    /**
+     * How the second hand moves: a jump on the second, eight beats a
+     * second like a mechanical calibre's, or a sweep — see [SecondMotion].
+     */
+    var secondMotion = SecondMotion.TICK
         set(value) { field = value; invalidate() }
+
+    /** The three ways a second hand can go round. */
+    enum class SecondMotion { TICK, CALIBRE, SMOOTH }
+
+    /**
+     * Luminous paint on the hands and the hours, glowing while the clock is
+     * dimmed for the night — see [Lume].
+     */
+    var lume = false
+        set(value) { field = value; invalidate() }
+
+    /** When the night began, from which the paint's glow has been falling. */
+    var lumeChargedAtMs = 0L
+        set(value) { field = value; invalidate() }
+
+    /** How bright the paint looks now, or nought when it is not showing. */
+    private fun lumeGlow(): Float =
+        if (lume && theme.dimmed && !lcd()) Lume.glow(displayNowMs() - lumeChargedAtMs) else 0f
+
+    private val lumePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    /**
+     * The paint on [hand] at [angleDeg]: a strip along the middle of the
+     * hour and minute hands, a dot towards the end of the second hand —
+     * each over a halo of itself twice as wide and a quarter as bright,
+     * the light the paint throws on the dial round it.
+     */
+    private fun drawLumeOn(canvas: Canvas, cx: Float, cy: Float, r: Float, hand: Hand, angleDeg: Float, glow: Float) {
+        val width = r * widthOf(hand) * faceScale()
+        val reach = handReach(hand)
+        if (hand == Hand.SECOND) {
+            val dot = pointAt(cx, cy, angleDeg, reach * LUME_DOT_AT)
+            lumePaint.style = Paint.Style.FILL
+            lumePaint.color = Lume.COLOUR
+            lumePaint.alpha = (255 * glow * LUME_HALO).toInt()
+            canvas.drawCircle(dot.x, dot.y, width * LUME_DOT * 2f, lumePaint)
+            lumePaint.alpha = (255 * glow).toInt()
+            canvas.drawCircle(dot.x, dot.y, width * LUME_DOT, lumePaint)
+            lumePaint.style = Paint.Style.STROKE
+            return
+        }
+        val from = pointAt(cx, cy, angleDeg, reach * LUME_FROM)
+        val to = pointAt(cx, cy, angleDeg, reach * LUME_TO)
+        lumePaint.color = Lume.COLOUR
+        lumePaint.alpha = (255 * glow * LUME_HALO).toInt()
+        lumePaint.strokeWidth = width * 2f * LUME_STRIP * 2f
+        canvas.drawLine(from.x, from.y, to.x, to.y, lumePaint)
+        lumePaint.alpha = (255 * glow).toInt()
+        lumePaint.strokeWidth = width * 2f * LUME_STRIP
+        canvas.drawLine(from.x, from.y, to.x, to.y, lumePaint)
+    }
+
+    /** A dot of the paint on each marked hour's mark, with its halo. */
+    private fun drawLumeHours(canvas: Canvas, cx: Float, cy: Float, r: Float, glow: Float) {
+        val radius = r * LUME_HOUR * faceScale()
+        lumePaint.style = Paint.Style.FILL
+        lumePaint.color = Lume.COLOUR
+        for (i in markedHours()) {
+            val at = pointAt(cx, cy, i.toFloat() / hoursOnDial * 360f, apothemRadius() * LUME_HOURS_AT)
+            lumePaint.alpha = (255 * glow * LUME_HALO).toInt()
+            canvas.drawCircle(at.x, at.y, radius * 2f, lumePaint)
+            lumePaint.alpha = (255 * glow).toInt()
+            canvas.drawCircle(at.x, at.y, radius, lumePaint)
+        }
+        lumePaint.style = Paint.Style.STROKE
+    }
     var fastHand = FastHandMode.NONE
         set(value) { field = value; invalidate() }
     var mirrored = false
@@ -179,6 +252,7 @@ class ClockView @JvmOverloads constructor(
             // running is the whole of what this switch costs.
             if (value) listenForShakes() else stopListeningForShakes()
         }
+
     var dialScale = 1f
         set(value) {
             val next = value.coerceIn(MIN_SCALE, MAX_SCALE)
@@ -1106,6 +1180,11 @@ class ClockView @JvmOverloads constructor(
         // going on and then gives up.
         if (staticFace && !isAnimating()) return -1L
         if (wantsFastFrames()) return 16L
+        // A calibre's hand moves on its beats, eight a second, and needs a
+        // frame on each of them and none between.
+        if (secondMotion == SecondMotion.CALIBRE && showSecondHand) {
+            return BEAT_MS - Math.floorMod(TimeKeeper.nowMs(), BEAT_MS)
+        }
         // Otherwise on the second, so the second hand steps when the second
         // does rather than a fraction of a second after it.
         return 1000L - (TimeKeeper.nowMs() % 1000L).coerceIn(0L, 999L)
@@ -1128,7 +1207,7 @@ class ClockView @JvmOverloads constructor(
         // source has to be running for any of them to count.
         if (chronoProvider != null && !chronoRunning) return false
         return chronoProvider != null || showsFastHand() ||
-            (smoothSeconds && showSecondHand)
+            (secondMotion == SecondMotion.SMOOTH && showSecondHand)
     }
 
     /**
@@ -3641,7 +3720,7 @@ class ClockView @JvmOverloads constructor(
 
         val nowMs = displayNowMs() + (visualOffsetSeconds * 1000.0).toLong()
         cal.timeInMillis = nowMs
-        val useMs = smoothSeconds || fastHand != FastHandMode.NONE || isAnimating()
+        val useMs = secondMotion == SecondMotion.SMOOTH || fastHand != FastHandMode.NONE || isAnimating()
         val ms = if (useMs) cal.get(Calendar.MILLISECOND) else 0
         val seconds = cal.get(Calendar.SECOND) + ms / 1000f
         val minutes = cal.get(Calendar.MINUTE) + seconds / 60f
@@ -3682,11 +3761,17 @@ class ClockView @JvmOverloads constructor(
             // is animating — so a second hand that had come loose to keep
             // telling the time started sweeping smoothly while it did,
             // which is a different clock, not a quieter one.
-            val realMs = if (smoothSeconds) secondCal.get(Calendar.MILLISECOND) else 0
+            val realMs = secondHandMs(secondCal.get(Calendar.MILLISECOND))
             secondAngle = (secondCal.get(Calendar.SECOND) + realMs / 1000f) / 60f * 360f
             looseFastMs = secondCal.get(Calendar.MILLISECOND)
         } else {
-            secondAngle = seconds / 60f * 360f
+            // A calibre's hand keeps its beat whatever else is moving; the
+            // other two take the dial's own reading.
+            secondAngle = if (secondMotion == SecondMotion.CALIBRE) {
+                (cal.get(Calendar.SECOND) + secondHandMs(cal.get(Calendar.MILLISECOND)) / 1000f) / 60f * 360f
+            } else {
+                seconds / 60f * 360f
+            }
             looseFastMs = cal.get(Calendar.MILLISECOND)
         }
 
@@ -3711,6 +3796,17 @@ class ClockView @JvmOverloads constructor(
     /** Which hand a grab landed on, and what the hands read, for tests. */
     internal fun draggedHandForTest(): Hand? = draggedHand
     internal fun secondAngleForTest(): Float = currentAngles().second
+
+    /**
+     * How far past the second the second hand has got at [ms] into it: all
+     * of it for a sweep, the beats gone by for a calibre — whole eighths of
+     * a second — and none for a tick.
+     */
+    private fun secondHandMs(ms: Int): Int = when (secondMotion) {
+        SecondMotion.SMOOTH -> ms
+        SecondMotion.CALIBRE -> ms - ms % BEAT_MS.toInt()
+        SecondMotion.TICK -> 0
+    }
 
     /** Where a hand is pointing, so a test can reach for it rather than guess. */
     internal fun handAngleForTest(hand: Hand): Float = angleOf(hand, currentAngles())
@@ -5038,6 +5134,8 @@ class ClockView @JvmOverloads constructor(
             drawTicks(canvas, cx, cy, r)
             drawNumerals(canvas, cx, cy, r)
         }
+        val glow = lumeGlow()
+        if (glow > 0f) drawLumeHours(canvas, cx, cy, r, glow)
         dialLabel?.let { label ->
             datePaint.textSize = r * 0.15f
             canvas.drawText(
@@ -5090,6 +5188,7 @@ class ClockView @JvmOverloads constructor(
                 r * widthOf(hand) * faceScale(),
                 paintOf(hand)
             )
+            if (glow > 0f) drawLumeOn(canvas, cx, cy, r, hand, angle, glow)
         }
 
         drawFallenBodies(canvas)
@@ -7891,6 +7990,29 @@ class ClockView @JvmOverloads constructor(
          * hand came off.
          */
         private const val CONTACT_HEIGHT = 0.2f
+
+        /**
+         * A calibre's beat: a balance at 28 800 vibrations an hour lets the
+         * train forward eight times a second.
+         */
+        const val BEAT_MS = 125L
+
+        /**
+         * Where the paint goes: along the hour and minute hands from this
+         * share of their length to this one, half as wide as the hand; a dot
+         * on the second hand this far out, this many times its width across;
+         * a dot at each hour this far out from the middle — on the hour's
+         * mark, outside the numerals — this big; and the halo round each, a
+         * quarter as bright.
+         */
+        private const val LUME_FROM = 0.30f
+        private const val LUME_TO = 0.86f
+        private const val LUME_STRIP = 0.5f
+        private const val LUME_DOT_AT = 0.72f
+        private const val LUME_DOT = 2.2f
+        private const val LUME_HOURS_AT = 0.93f
+        private const val LUME_HOUR = 0.02f
+        private const val LUME_HALO = 0.25f
 
         const val MIN_SCALE = 0.35f
         const val MAX_SCALE = 1f

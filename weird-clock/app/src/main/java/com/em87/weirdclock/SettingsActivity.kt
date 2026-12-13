@@ -982,7 +982,7 @@ class SettingsActivity : AppCompatActivity() {
             // style up before turning the bells on is an ordinary thing to
             // want, and hiding the row would have refused it while looking
             // like the app had lost the setting.
-            dimmedWhen(Prefs.NIGHT_DIM, Prefs.NIGHT_WINDOW)
+            dimmedWhen(Prefs.NIGHT_DIM, Prefs.NIGHT_WINDOW, Prefs.LUME)
             dimmedWhen(
                 Prefs.BELLS,
                 Prefs.BELL_MARKS, Prefs.BELL_STYLE, Prefs.BELL_STYLE_SUNDIAL, Prefs.BELLS_BACKGROUND,
@@ -1117,7 +1117,7 @@ class SettingsActivity : AppCompatActivity() {
             // make that sound.
             follows(
                 Prefs.SECOND_HAND,
-                Prefs.SMOOTH_SECONDS, Prefs.FAST_HAND, Prefs.TICKING
+                Prefs.SECOND_MOTION, Prefs.FAST_HAND, Prefs.TICKING
             )
             // And how loud the tick is, heard as it is moved: waiting,
             // faded, while there is no tick to be loud.

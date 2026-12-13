@@ -79,7 +79,7 @@ class HandGrabTest {
     private fun realClock(smooth: Boolean = false): ClockView =
         ClockView(ApplicationProvider.getApplicationContext()).apply {
             showSecondHand = true
-            smoothSeconds = smooth
+            secondMotion = if (smooth) ClockView.SecondMotion.SMOOTH else ClockView.SecondMotion.TICK
             measure(
                 View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)

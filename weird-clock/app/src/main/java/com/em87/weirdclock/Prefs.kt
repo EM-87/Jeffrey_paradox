@@ -637,7 +637,32 @@ object Prefs {
     const val ALARM_MARKERS = "pref_alarm_markers"
     const val MINUTE_HAND = "pref_minute_hand"
     const val SECOND_HAND = "pref_second_hand"
+    /** The switch [SECOND_MOTION] replaced: on was the sweep. Read only to carry it over. */
     const val SMOOTH_SECONDS = "pref_smooth_seconds"
+
+    /**
+     * How the second hand moves: a jump on each second, as a quartz
+     * movement's does; eight short steps a second, as a mechanical
+     * calibre's does at 28 800 vibrations an hour; or a sweep.
+     */
+    const val SECOND_MOTION = "pref_second_motion"
+    const val SECOND_MOTION_TICK = "tick"
+    const val SECOND_MOTION_CALIBRE = "calibre"
+    const val SECOND_MOTION_SMOOTH = "smooth"
+
+    /**
+     * Writes the old sweep switch's answer as [SECOND_MOTION], once, and
+     * drops the switch: somebody who had the sweep on has the sweep in the
+     * list that replaced it, and the list shows it.
+     */
+    fun secondMotionCarriedOver(prefs: android.content.SharedPreferences) {
+        if (prefs.contains(SECOND_MOTION) || !prefs.contains(SMOOTH_SECONDS)) return
+        val smooth = prefs.getBoolean(SMOOTH_SECONDS, false)
+        prefs.edit()
+            .putString(SECOND_MOTION, if (smooth) SECOND_MOTION_SMOOTH else SECOND_MOTION_TICK)
+            .remove(SMOOTH_SECONDS)
+            .apply()
+    }
     const val FAST_HAND = "pref_fast_hand"
     const val TOUCH_HANDS = "pref_touch_hands"
     const val PINCH_ZOOM = "pref_pinch_zoom"
@@ -1001,6 +1026,9 @@ object Prefs {
     const val ALARM_EXAMPLES = "pref_alarm_examples"
 
     const val NIGHT_DIM = "pref_night_dim"
+
+    /** Luminous paint on the dial while it is dimmed for the night — see [Lume]. Off by default. */
+    const val LUME = "pref_lume"
     const val WEEK_START_MONDAY = "pref_week_start_monday"
     const val PAST_DAYS = "pref_past_days"
 

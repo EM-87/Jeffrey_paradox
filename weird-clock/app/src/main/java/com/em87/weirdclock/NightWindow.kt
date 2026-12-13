@@ -32,6 +32,22 @@ object NightWindow {
         return if (start < end) h in start until end else h >= start || h < end
     }
 
+    /**
+     * The last time the night began at or before [nowMs]: the most recent
+     * [from] o'clock, today or yesterday, by the phone's own clock — when
+     * the luminous paint started to give back the evening's light.
+     */
+    fun lastStart(nowMs: Long, from: Int): Long {
+        val cal = java.util.Calendar.getInstance()
+        cal.timeInMillis = nowMs
+        cal.set(java.util.Calendar.HOUR_OF_DAY, ((from % 24) + 24) % 24)
+        cal.set(java.util.Calendar.MINUTE, 0)
+        cal.set(java.util.Calendar.SECOND, 0)
+        cal.set(java.util.Calendar.MILLISECOND, 0)
+        if (cal.timeInMillis > nowMs) cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+        return cal.timeInMillis
+    }
+
     /** The hours in a day, and so the number of sections on the bar. */
     const val HOURS = 24
 

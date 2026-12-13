@@ -44,6 +44,11 @@
         <item>Romano (VI·VII·MMXXVI)</item>
     </string-array>
 
+    <string-array name="second_motion_entries">
+        <item>Un salto cada segundo, como el cuarzo</item>
+        <item>8 pasos por segundo, como un calibre mecánico (28 800 alternancias)</item>
+        <item>Barrido continuo</item>
+    </string-array>
     <string-array name="fast_hand_entries">
         <item>Ninguna</item>
         <item>Décimas de segundo (1 vuelta por segundo)</item>

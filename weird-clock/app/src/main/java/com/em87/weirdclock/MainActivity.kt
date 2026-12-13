@@ -1208,6 +1208,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // And the pedestal's two instruments, which the settings wrote
         // down as wanted by themselves while they started on.
         Prefs.pedestalAskedAgain(prefs)
+        // The sweep was a switch and is one of three ways for the second
+        // hand to go now: whoever had it on keeps it.
+        Prefs.secondMotionCarriedOver(prefs)
         // An alarm with no days set now means "once", and retires itself
         // after ringing. Before this it meant "every day" — so any alarm
         // already stored that way is written out explicitly, once, rather
@@ -4476,7 +4479,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // The minute hand, unlike the second one, stays on while a time is
         // being wound: it is one of the two hands you are placing.
         cv.showMinuteHand = prefs.getBoolean(Prefs.MINUTE_HAND, true)
-        cv.smoothSeconds = prefs.getBoolean(Prefs.SMOOTH_SECONDS, false)
+        cv.secondMotion = DialSettings.secondMotion(prefs)
+        cv.lume = prefs.getBoolean(Prefs.LUME, false)
+        cv.lumeChargedAtMs = NightWindow.lastStart(
+            TimeKeeper.nowMs(), prefs.getInt(Prefs.NIGHT_FROM, NightWindow.DEFAULT_FROM)
+        )
         cv.mirrored = prefs.getBoolean(Prefs.MIRROR, false)
         cv.numeralStyle = readNumeralStyle()
         // Off while a time is being wound, like the second hand it belongs
@@ -4600,7 +4607,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // next time preferences happened to be applied.
             dial.showSecondHand = prefs.getBoolean(Prefs.SECOND_HAND, true)
             dial.showMinuteHand = prefs.getBoolean(Prefs.MINUTE_HAND, true)
-            dial.smoothSeconds = cv.smoothSeconds
+            dial.secondMotion = cv.secondMotion
             dial.mirrored = cv.mirrored
             dial.numeralStyle = cv.numeralStyle
             dial.fastHand = readFastHand()

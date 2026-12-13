@@ -96,7 +96,7 @@ class FaceMenuTest {
             Prefs.NUMERALS, Prefs.DIAL_SHAPE, Prefs.HOURS_PRESET, Prefs.HOURS_CUSTOM,
             Prefs.MIRROR, Prefs.DIAL_MARKS, Prefs.MINUTE_MARKS,
             Prefs.HAND_SHADOWS, Prefs.SHADOW_SURFACE,
-            Prefs.MINUTE_HAND, Prefs.SMOOTH_SECONDS, Prefs.FAST_HAND,
+            Prefs.MINUTE_HAND, Prefs.SECOND_MOTION, Prefs.FAST_HAND,
             Prefs.TOUCH_HANDS, Prefs.PINCH_ZOOM, Prefs.SHAKE_DROP,
             Prefs.ORRERY, Prefs.MOON_PHASE, Prefs.COMETS, Prefs.ZODIAC,
             Prefs.ALARM_MARKERS, Prefs.MARK_COLORS, Prefs.ALARM_STYLE,

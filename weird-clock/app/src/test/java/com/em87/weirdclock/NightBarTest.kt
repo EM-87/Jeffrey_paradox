@@ -235,7 +235,7 @@ class NightBarTest {
                 "cat_digits",
                 "pref_digit_style", "pref_digit_colour", "pref_digit_font", "pref_digital_seconds", "pref_seconds_small",
                 "cat_dial",
-                "pref_night_dim", "pref_theme", "pref_show_date",
+                "pref_night_dim", "pref_lume", "pref_theme", "pref_show_date",
                 // The one switch in this app that turns a network on.
                 "pref_weather",
                 "pref_show_weekday",
@@ -308,7 +308,7 @@ class NightBarTest {
             R.xml.very_advanced_preferences to setOf(
                 "cat_dial_deep",
                 "pref_minute_hand", "pref_second_hand",
-                "pref_smooth_seconds", "pref_fast_hand", "pref_ticking", "pref_tick_volume",
+                "pref_second_motion", "pref_fast_hand", "pref_ticking", "pref_tick_volume",
                 "pref_touch_hands", "pref_pinch_zoom",
                 "pref_shake_drop", "pref_poke_segments",
                 "pref_countdown_float",
@@ -395,7 +395,7 @@ class NightBarTest {
                 Prefs.WORLD_CLOCK to "pref_world_cities"
             ),
             { SettingsActivity.VeryAdvancedSettingsFragment() } to listOf(
-                Prefs.SECOND_HAND to Prefs.SMOOTH_SECONDS,
+                Prefs.SECOND_HAND to Prefs.SECOND_MOTION,
                 Prefs.SECOND_HAND to Prefs.FAST_HAND,
                 // The tick is the sound of that hand moving.
                 Prefs.SECOND_HAND to Prefs.TICKING
@@ -450,13 +450,13 @@ class NightBarTest {
             val hand = f.findPreference<androidx.preference.SwitchPreferenceCompat>(
                 Prefs.SECOND_HAND
             )!!
-            val smooth = f.findPreference<androidx.preference.Preference>(Prefs.SMOOTH_SECONDS)!!
+            val smooth = f.findPreference<androidx.preference.Preference>(Prefs.SECOND_MOTION)!!
             assertTrue("set up wrong", smooth.isVisible)
 
             hand.performClick()
 
             assertFalse("the second hand is off and its refinement is still there", hand.isChecked)
-            assertFalse("smooth sweep outlived the hand it smooths", smooth.isVisible)
+            assertFalse("the second hand's motion outlived the hand", smooth.isVisible)
         }
     }
 

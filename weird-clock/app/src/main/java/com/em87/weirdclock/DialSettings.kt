@@ -26,6 +26,19 @@ object DialSettings {
             else -> ClockView.FastHandMode.NONE
         }
 
+    /**
+     * How the second hand moves — and, on a phone that has not opened the
+     * settings since the sweep was a switch, that switch's answer.
+     */
+    fun secondMotion(prefs: SharedPreferences): ClockView.SecondMotion =
+        when (prefs.getString(Prefs.SECOND_MOTION, null)) {
+            Prefs.SECOND_MOTION_CALIBRE -> ClockView.SecondMotion.CALIBRE
+            Prefs.SECOND_MOTION_SMOOTH -> ClockView.SecondMotion.SMOOTH
+            Prefs.SECOND_MOTION_TICK -> ClockView.SecondMotion.TICK
+            else -> if (prefs.getBoolean(Prefs.SMOOTH_SECONDS, false)) ClockView.SecondMotion.SMOOTH
+            else ClockView.SecondMotion.TICK
+        }
+
     fun dialShape(prefs: SharedPreferences): ClockView.DialShape =
         when (prefs.getString(Prefs.DIAL_SHAPE, Prefs.SHAPE_CIRCLE)) {
             Prefs.SHAPE_TRIANGLE -> ClockView.DialShape.TRIANGLE

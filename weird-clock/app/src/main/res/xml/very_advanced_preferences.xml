@@ -36,11 +36,16 @@
             android:key="pref_second_hand"
             android:title="@string/pref_second_hand_title" />
 
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="pref_smooth_seconds"
-            android:summary="@string/pref_smooth_summary"
-            android:title="@string/pref_smooth_title" />
+        <!-- How it goes round: the quartz's jump, a mechanical calibre's
+             eight beats a second, or a sweep. It was a switch for the
+             sweep, carried over by Prefs.secondMotionCarriedOver. -->
+        <ListPreference
+            android:defaultValue="tick"
+            android:entries="@array/second_motion_entries"
+            android:entryValues="@array/second_motion_values"
+            android:key="pref_second_motion"
+            android:title="@string/pref_second_motion_title"
+            app:useSimpleSummaryProvider="true" />
 
         <ListPreference
             android:defaultValue="none"

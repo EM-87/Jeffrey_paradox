@@ -365,7 +365,7 @@ class MenuIndentTest {
         controller.get().supportFragmentManager.beginTransaction()
             .replace(R.id.settings_container, fragment).commitNow()
         val parent = rowLeft(fragment, Prefs.SECOND_HAND)
-        for (child in listOf(Prefs.SMOOTH_SECONDS, Prefs.FAST_HAND, Prefs.TICKING)) {
+        for (child in listOf(Prefs.SECOND_MOTION, Prefs.FAST_HAND, Prefs.TICKING)) {
             assertTrue(
                 "$child starts level with the hand it belongs to",
                 rowLeft(fragment, child) > parent

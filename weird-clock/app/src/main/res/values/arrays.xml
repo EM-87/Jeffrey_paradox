@@ -100,6 +100,16 @@
         <item>roman</item>
     </string-array>
 
+    <string-array name="second_motion_entries">
+        <item>A jump each second, like quartz</item>
+        <item>8 beats a second, like a mechanical calibre (28 800 vph)</item>
+        <item>Smooth sweep</item>
+    </string-array>
+    <string-array name="second_motion_values" translatable="false">
+        <item>tick</item>
+        <item>calibre</item>
+        <item>smooth</item>
+    </string-array>
     <string-array name="fast_hand_entries">
         <item>None</item>
         <item>Tenths of a second (1 turn per second)</item>
