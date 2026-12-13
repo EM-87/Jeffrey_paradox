@@ -189,6 +189,23 @@ class DigitalBeepTest {
     }
 
     /**
+     * A bead's slider taken past an hour asks for the beep and not a bell
+     * — see [ClockView.SoundListener.onBeadHourCrossed] — whether or not
+     * the beat is on: it is the slider's sound, not the second's.
+     */
+    @Test
+    fun `a bead past the hour beeps`() {
+        settled(Face.DIGITAL, beep = null)
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            val (_, before) = c.get().soundsAskedForTest()
+            c.get().onBeadHourCrossed()
+            val (_, after) = c.get().soundsAskedForTest()
+            assertEquals("a bead past the hour asked for no beep", before + 1, after)
+        }
+    }
+
+    /**
      * And what the beat plays is the beep, on the thread that keeps the
      * beat: wanted and never asked for is a switch that does nothing.
      */

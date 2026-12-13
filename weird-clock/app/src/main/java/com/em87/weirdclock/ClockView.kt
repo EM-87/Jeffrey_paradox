@@ -90,6 +90,10 @@ class ClockView @JvmOverloads constructor(
     interface SoundListener {
         fun onTickCrossed()
         fun onHourCrossed()
+
+        /** A bead's slider taken past an hour, either way: a beep, not a bell. */
+        fun onBeadHourCrossed() = Unit
+
         fun onDayCrossed()
         fun onHandMounted()
         fun onExploded()
@@ -2595,8 +2599,15 @@ class ClockView @JvmOverloads constructor(
                 }
             }
             // A bead is a slider, and the top of its track is not an hour
-            // struck: the bell is for hands.
-            Hand.MINUTE, Hand.HOUR -> if (!beaded()) {
+            // struck: the bell is for hands. Passing it, a slider beeps
+            // instead, as a watch with a screen in it does — asked for from
+            // a phone, "un Beep en vez de campana si se pasa la hora".
+            Hand.MINUTE, Hand.HOUR -> if (beaded()) {
+                if (floor(before / 3600.0) != floor(after / 3600.0) && now - lastBellSoundAt > 150) {
+                    lastBellSoundAt = now
+                    listener.onBeadHourCrossed()
+                }
+            } else {
                 if (floor(before / 3600.0) != floor(after / 3600.0) &&
                     now - lastBellSoundAt > 150
                 ) {

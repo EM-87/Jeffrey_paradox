@@ -65,6 +65,9 @@ class ReminderSheet(
 
         /** A day already spent can be read and deleted, and nothing else. */
         fun isPastDay(year: Int, month: Int, day: Int): Boolean
+
+        /** Whether an hour, a length or a bell can be set on this face — see [Face.setsTimes]. */
+        fun setsTimes(): Boolean
     }
 
     /**
@@ -204,6 +207,7 @@ class ReminderSheet(
         }
 
         val alarmSwitch = view.findViewById<SwitchCompat>(R.id.rsheet_alarm)
+        val sets = callbacks.setsTimes()
         val soundRow = view.findViewById<View>(R.id.rsheet_row_sound)
         val snoozeRow = view.findViewById<View>(R.id.rsheet_row_snooze)
         val soundValue = view.findViewById<TextView>(R.id.rsheet_sound_value)
@@ -212,13 +216,20 @@ class ReminderSheet(
         // A reminder is a mark on the calendar first; ringing is opt-in, and
         // its settings only exist once you have opted in.
         fun paintAlarmRows() {
-            val on = alarmSwitch.isChecked
+            val on = alarmSwitch.isChecked && sets
             soundRow.visibility = if (on) View.VISIBLE else View.GONE
             snoozeRow.visibility = if (on) View.VISIBLE else View.GONE
             soundValue.text = cards.soundLabel(sound)
             snoozeValue.text = cards.leadLabel(lead)
         }
         alarmSwitch.isChecked = seed?.rings ?: existing?.rings ?: false
+        // On a face that sets no hours there is no hour, length or bell to
+        // set; a reminder that rings keeps ringing, and keeps its hour.
+        if (!sets) {
+            for (id in intArrayOf(R.id.rsheet_row_alarm, R.id.rsheet_row_time, R.id.rsheet_row_duration)) {
+                view.findViewById<View>(id).visibility = View.GONE
+            }
+        }
         alarmSwitch.setOnCheckedChangeListener { _, _ -> paintAlarmRows() }
         soundRow.setOnClickListener {
             // No SAF round trip from here; the file picker belongs to alarms

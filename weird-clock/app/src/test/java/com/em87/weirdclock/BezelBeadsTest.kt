@@ -215,8 +215,10 @@ class BezelBeadsTest {
         drag(dial, dial.beadForTest(ClockView.Hand.MINUTE)!!, 60.0, turns = 1)
         assertEquals("what the countdown was set to", 70 * 60_000L, set)
         assertEquals("what the screen says", "01:10:00", dial.readoutText())
-        // Past the top on a slider is not an hour struck.
+        // Past the top on a slider is not an hour struck; it is a beep,
+        // as a watch with a screen in it gives one.
         assertEquals("bells asked for on the way round", 0, heard.hours)
+        assertEquals("no beep passing the hour", 1, heard.beeps)
         // And back the other way to nothing, where it stops.
         val bead = dial.beadForTest(ClockView.Hand.MINUTE)!!
         val down = android.os.SystemClock.uptimeMillis()
@@ -232,14 +234,19 @@ class BezelBeadsTest {
         touch(dial, MotionEvent.ACTION_UP, at(dial, 60.0 - 800.0, out), down)
         ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS)
         assertEquals("wound back past nothing", 0L, set)
+        // And back past the hour on the way down, a beep again.
+        assertEquals("no beep passing the hour on the way back", 2, heard.beeps)
+        assertEquals("bells asked for on the way back", 0, heard.hours)
     }
 
     /** Every bell and tick asked for while a finger winds. */
     private class Heard : ClockView.SoundListener {
         var hours = 0
         var ticks = 0
+        var beeps = 0
         override fun onTickCrossed() { ticks++ }
         override fun onHourCrossed() { hours++ }
+        override fun onBeadHourCrossed() { beeps++ }
         override fun onDayCrossed() = Unit
         override fun onHandMounted() = Unit
         override fun onExploded() = Unit
@@ -285,6 +292,8 @@ class BezelBeadsTest {
             assertEquals("$what: where the bead is held", 0.0, minOf(where, 360.0 - where), 1.5)
             assertEquals("$what: the screen", "00:00:00", dial.readoutText())
             assertEquals("$what: bells asked for", 0, heard.hours)
+            // Held at nothing it has passed no hour, so it beeps for none.
+            assertEquals("$what: beeps asked for at nothing", 0, heard.beeps)
             touch(dial, MotionEvent.ACTION_UP, at(dial, -90.0, out), down)
             assertEquals("$what: what it was set to", 0L, set)
             assertFalse("$what: springs back", dial.handInPlay())

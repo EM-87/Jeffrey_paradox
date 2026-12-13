@@ -1130,6 +1130,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A keypad left open by the screen this one replaces types into
+        // nothing: what it was typing for went with that screen.
+        (supportFragmentManager.findFragmentByTag(TYPED_TIME) as? androidx.fragment.app.DialogFragment)
+            ?.dismissAllowingStateLoss()
         setContentView(R.layout.activity_main)
         // Over everything and in the way of nothing: the keys that work
         // the watches, shown without a word — see [hintTheKeys].
@@ -1345,6 +1349,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
             override fun isPastDay(year: Int, month: Int, day: Int): Boolean =
                 this@MainActivity.isPastDay(year, month, day)
+
+            override fun setsTimes(): Boolean = face.setsTimes
         })
         worldBubbles = WorldBubbles(
             host = this,
@@ -3042,6 +3048,39 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     /** For the tests: the alarms this activity is holding. */
     internal fun alarmsForTest(): List<Alarm> = alarms
 
+    /** For the tests: how many alarms there are. */
+    internal fun alarmCountForTest(): Int = alarms.size
+
+    /**
+     * For the tests: an alarm made only to be given a time, and a time
+     * asked for it, the way the + on the list does it.
+     */
+    internal fun windNewAlarmForTest(hour: Int, minute: Int): Alarm {
+        val alarm = Alarm(id = 9_001, hour = hour, minute = minute, enabled = true, sound = "")
+        alarms.add(alarm)
+        val draft = alarm.copy(extraTimes = alarm.extraTimes.toMutableList())
+        startDial(DialJob.AlarmTime(alarm, draft, isNew = true, timeIndex = 0), (hour * 3600L + minute * 60L) * 1000L)
+        return draft
+    }
+
+    /** For the tests: a new reminder's editor, on a day. */
+    internal fun showReminderSheetForTest(year: Int, month: Int, day: Int) = showReminderSheet(null, year, month, day)
+
+    /** For the tests: an existing reminder's editor, the reminder put on the calendar first. */
+    internal fun showReminderSheetForTest(existing: Reminder) {
+        reminders.add(existing)
+        showReminderSheet(existing, existing.year, existing.month, existing.day)
+    }
+
+    /** For the tests: the reminders. */
+    internal fun remindersForTest(): List<Reminder> = reminders
+
+    /** For the tests: whether a time is being set. */
+    internal fun settingForTest(): Boolean = dialJob != null
+
+    /** For the tests: the sheet on screen, if any. */
+    internal fun openSheetForTest(): android.app.Dialog? = openSheet?.takeIf { it.isShowing }
+
     /** For the tests: how loud the seconds tick would be right now. */
     internal fun tickLevelForTest(): Float = tickLevel()
 
@@ -3379,6 +3418,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * how one of them came to clear a flag the exit still needed.
      */
     private fun startDial(job: DialJob, startMs: Long, magnetOrigin: Long = 0L) {
+        if (!face.setsTimes) return
+        if (face.typesTimes) {
+            dialJob = job
+            dialMagnetOrigin = magnetOrigin
+            alarmWorkingMs = startMs
+            typeTheTime(job, startMs)
+            return
+        }
         // You cannot wind a time onto hands that are lying at the bottom of
         // the dial, and from this screen there is no way to pick them up:
         // the crown and the panic button are both gone while setting. The
@@ -3488,76 +3535,57 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private var backOutOfSetMode: androidx.activity.OnBackPressedCallback? = null
 
     /**
-     * The dial a face without hands borrows while a time is being set.
+     * A time typed rather than wound, on the face with no hands to wind —
+     * see [Face.typesTimes].
      *
-     * Setting a time winds the hands of the clock card, and on the world
-     * and the sundial the clock card has none: the dial that does the
-     * winding goes out of the card with the rest of the analogue face —
-     * see [takeAwayWhatThisFaceHasNot] — so the banner used to come up over
-     * a globe that turns back to now when it is let go, and a plate whose
-     * shadow nobody can move. "Haz que salte un reloj": the dial comes back
-     * into the card for as long as the setting lasts, on top of the face's
-     * own clock, and pops up rather than simply being there, so it reads
-     * as something brought out for the job. Wound exactly as on the
-     * analogue face — no second hand, the alarm's magnets — because it is
-     * the same dial doing the same thing.
+     * "En el Hemisférico (globo) debería usarse el teclado." The keypad,
+     * in the clock's own twelve or twenty-four hours, starting at the time
+     * being changed — for a length, at the time it ends. Its OK is the
+     * tick under the banner and its cancel the cross, so the sheet it came
+     * from comes back either way, and an alarm made only to be given a
+     * time goes if it is not given one. The world used to borrow the
+     * analogue dial for this and wind it.
      */
-    private var lentEntrance: android.animation.Animator? = null
-
-    private fun lendDial() {
-        if (face.hands || face == Face.DIGITAL) return
-        val dial = clockView ?: return
-        val card = clockContainer as? ViewGroup ?: return
-        val own: View? = hemisphereView ?: sundialView
-        if (dialJob != null) {
-            if (dial.parent == null) {
-                val above = own?.let { card.indexOfChild(it) + 1 } ?: 0
-                card.addView(
-                    dial, above,
-                    FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                )
-                dial.alpha = 0f
-                dial.scaleX = LENT_FROM
-                dial.scaleY = LENT_FROM
-                // The size overshoots a little and settles; the light does
-                // not — a dial more than fully there is not a thing.
-                lentEntrance?.cancel()
-                lentEntrance = android.animation.AnimatorSet().apply {
-                    val grow = android.animation.ObjectAnimator.ofPropertyValuesHolder(
-                        dial,
-                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, LENT_FROM, 1f),
-                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, LENT_FROM, 1f)
-                    ).apply {
-                        duration = LENT_MS
-                        interpolator = android.view.animation.OvershootInterpolator(1.4f)
-                    }
-                    val light = android.animation.ObjectAnimator.ofFloat(dial, View.ALPHA, 0f, 1f).apply {
-                        duration = LENT_MS / 2
-                        interpolator = android.view.animation.DecelerateInterpolator()
-                    }
-                    playTogether(grow, light)
-                    start()
+    private fun typeTheTime(job: DialJob, startMs: Long) {
+        val dayMs = 86_400_000L
+        val day = ((startMs % dayMs) + dayMs) % dayMs
+        val picker = com.google.android.material.timepicker.MaterialTimePicker.Builder()
+            .setInputMode(com.google.android.material.timepicker.MaterialTimePicker.INPUT_MODE_KEYBOARD)
+            .setTimeFormat(
+                if (prefs.getBoolean(Prefs.HOUR_24, true)) com.google.android.material.timepicker.TimeFormat.CLOCK_24H
+                else com.google.android.material.timepicker.TimeFormat.CLOCK_12H
+            )
+            .setHour((day / 3_600_000L).toInt())
+            .setMinute((day / 60_000L % 60L).toInt())
+            .setTitleText(
+                when {
+                    job.isLength -> R.string.set_duration_until
+                    job is DialJob.ReminderTime -> R.string.set_reminder_time
+                    else -> R.string.set_alarm_time
                 }
-            }
-            dial.visibility = View.VISIBLE
-            own?.visibility = View.INVISIBLE
-        } else if (dial.parent != null) {
-            lentEntrance?.cancel()
-            lentEntrance = null
-            (dial.parent as? ViewGroup)?.removeView(dial)
-            dial.alpha = 1f
-            dial.scaleX = 1f
-            dial.scaleY = 1f
-            own?.visibility = View.VISIBLE
-        }
+            )
+            .build()
+        picker.addOnPositiveButtonClickListener { typed(picker.hour, picker.minute) }
+        picker.addOnNegativeButtonClickListener { if (dialJob != null) exitAlarmSetMode() }
+        picker.addOnCancelListener { if (dialJob != null) exitAlarmSetMode() }
+        picker.show(supportFragmentManager, TYPED_TIME)
+    }
+
+    /** The time on the keypad, taken as the hands would have been. */
+    private fun typed(hour: Int, minute: Int) {
+        if (dialJob == null) return
+        alarmWorkingMs = (hour * 60L + minute) * 60_000L
+        confirmAlarmSet()
+    }
+
+    /** For the tests: a time typed and its OK pressed. */
+    internal fun typedTimeForTest(hour: Int, minute: Int) {
+        (supportFragmentManager.findFragmentByTag(TYPED_TIME) as? androidx.fragment.app.DialogFragment)?.dismiss()
+        typed(hour, minute)
     }
 
     private fun applyAlarmSetUi() {
         val active = dialJob != null
-        lendDial()
         backOutOfSetMode?.isEnabled = active
         alarmSetBanner?.visibility = if (active) View.VISIBLE else View.GONE
         alarmSetLabel?.setText(
@@ -5876,6 +5904,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         )
     }
 
+    override fun onBeadHourCrossed() {
+        chimePlayer.playBeep(beepLevel())
+    }
+
     override fun onDayCrossed() {
         chimePlayer.playBellSequence(
             3, pairGrouping = false,
@@ -5971,6 +6003,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
          */
         internal const val REBUILD_BEHIND_AFTER_MS = 450L
 
+        /** The keypad a time is typed on, on the faces that type them — see [typeTheTime]. */
+        internal const val TYPED_TIME = "typed_time"
+
         /**
          * When the window is handed back after the screen has arrived: past
          * the system's move between screens, which is about a third of a
@@ -6043,8 +6078,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // The borrowed dial's entrance: from this much of its size, over
         // this long, overshooting a little — it is brought out, not faded
         // up.
-        private const val LENT_FROM = 0.82f
-        private const val LENT_MS = 320L
 
         /** The clock and its two watches, between which the card being left fades. */
         private val WATCHES = setOf(Card.CLOCK, Card.STOPWATCH, Card.REVERSE)

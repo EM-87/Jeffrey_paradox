@@ -85,6 +85,29 @@ enum class Face(val key: String) {
         get() = this == ANALOG
 
     /**
+     * Whether a time is set on this face at all.
+     *
+     * "En el solar no debería haber alarmas… si hay una alarma programada
+     * y estás en solar, pues que suene, pero que no se puedan configurar
+     * las alarmas desde el solar, que haya que cambiar de modo." And "en
+     * el solar no debería teclearse nada". The sundial has no alarms'
+     * card and sets no hour: its calendar's reminders are days, and what
+     * was set to ring on another face rings here all the same.
+     */
+    val setsTimes: Boolean
+        get() = this != SUNDIAL
+
+    /**
+     * Whether a time is typed on this face, on the keypad, rather than
+     * wound on a dial.
+     *
+     * The world has no hands to wind. It used to borrow the analogue dial
+     * for it; asked for from a phone, it types its times instead.
+     */
+    val typesTimes: Boolean
+        get() = this == HEMISPHERE
+
+    /**
      * Whether this face is worth turning the phone sideways for.
      *
      * A screenful of digits gets bigger when the screen does; anything
