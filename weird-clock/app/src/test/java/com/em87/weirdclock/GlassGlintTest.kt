@@ -742,21 +742,158 @@ class GlassGlintTest {
     }
 
     /**
-     * The chronograph with a digital screen where its hands go is the same
-     * instrument with another movement in it, under the same glass.
+     * The flat glass worked out again: the look from an eye 0.3 m off to a
+     * point on the screen, thrown back about the screen's facing, straight
+     * out — R = V − 2(V·N)N — the room or the sky seen along it, as much
+     * as Schlick has Fresnel for the angle the eye meets the glass at, and
+     * shown as the dome is.
+     */
+    private fun flatWorked(x: Double, y: Double, up: DoubleArray, exposure: Double, indoors: Double): Double {
+        val eye = 0.30
+        val v = doubleArrayOf(x, -y, -eye)
+        val vn = v[2]
+        val r = doubleArrayOf(v[0], v[1], v[2] - 2 * vn)
+        val len = sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2])
+        val u = sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2])
+        val c = ((r[0] * up[0] + r[1] * up[1] + r[2] * up[2]) / (len * u)).coerceIn(-1.0, 1.0)
+        val facing = -vn / len
+        val reflects = 0.04 + 0.96 * (1 - facing).pow(5)
+        val seen = indoors * Worked.room(c) / Worked.onLevel + (1 - indoors) * Worked.sky(c)
+        return 0.35 * (1 - exp(-0.4 * reflects * seen * exposure / 0.35))
+    }
+
+    @Test
+    fun `the flat glass as worked out`() {
+        val random = java.util.Random(11)
+        var worst = 0.0
+        repeat(3000) {
+            // Out to half a metre either way, where the angle the eye meets
+            // the glass at is far from square and Fresnel says so.
+            val x = (random.nextDouble() - 0.5) * 1.0
+            val y = (random.nextDouble() - 0.5) * 1.0
+            val up = doubleArrayOf(random.nextDouble() - 0.5, random.nextDouble() - 0.5, random.nextDouble())
+            val e = exp(random.nextDouble() * 6 - 2)
+            val s = random.nextDouble()
+            worst = max(worst, abs(Glint.flatLightAt(x, y, 0.30, up[0], up[1], up[2], e, s) - flatWorked(x, y, up, e, s)))
+        }
+        println("MEASURE the flat glass against it worked out from scratch: %.2e at worst".format(worst))
+        assertTrue("the flat glass is not as worked out: $worst", worst < 1e-10)
+    }
+
+    /**
+     * "El reflejo del cristal en el cronómetro digital solo puede darse
+     * sobre el LCD y con un efecto de cristal plano." The chronograph with a
+     * screen in it: the glass is the screen's, and nowhere else changes;
+     * and it is flat — drawn, pixel by pixel over the screen wherever it is
+     * dark enough to tell, as [Glint.flatLightAt] has it from an eye 0.3 m
+     * off, lying flat, leaning back and leaning back as far as the lamp's
+     * edge, where it crosses the screen.
      */
     @Test
-    fun `the digital screen is under the same glass`() {
-        fun screen(glint: Boolean): IntArray = shot(clock(glint = glint, up = readingAngle).apply {
+    fun `the digital screen has a flat glass, and nothing else has one`() {
+        val xdpi = context.resources.displayMetrics.xdpi.toDouble().takeIf { it > 1.0 } ?: context.resources.displayMetrics.densityDpi.toDouble()
+        val metre = 0.0254 / xdpi
+        val edge = doubleArrayOf(0.0, sin(Math.toRadians(32.0)), cos(Math.toRadians(32.0)))
+        // One dial turned through the three, so that what it draws is
+        // worked out again as it turns, and a bare one to lay it against.
+        val view = clock(glint = true, up = flat).apply {
             chronoProvider = { 83_000L }
             lcdChrono = true
+        }
+        for ((what, up) in listOf("lying flat" to flat, "at the lamp's edge" to edge, "leaning back" to readingAngle)) {
+            fun screen(glint: Boolean): ClockView = clock(glint = glint, up = up).apply {
+                chronoProvider = { 83_000L }
+                lcdChrono = true
+            }
+            view.tiltForTest(up[0].toFloat(), up[1].toFloat(), up[2].toFloat())
+            val with = shot(view)
+            save(with, "glass-digital-screen-" + what.replace(' ', '-').replace("'", ""))
+            val without = shot(screen(false))
+            val glass = view.lcdGlassForTest()!!
+            val corner = glass[4]
+            fun onGlass(x: Int, y: Int, inset: Float): Boolean {
+                val px = x + 0.5f
+                val py = y + 0.5f
+                if (px < glass[0] + inset || px > glass[2] - inset || py < glass[1] + inset || py > glass[3] - inset) return false
+                val cx = px.coerceIn(glass[0] + corner, glass[2] - corner)
+                val cy = py.coerceIn(glass[1] + corner, glass[3] - corner)
+                return Math.hypot((px - cx).toDouble(), (py - cy).toDouble()) <= corner - inset
+            }
+            var outside = 0
+            var inside = 0
+            val errors = ArrayList<Double>()
+            for (y in 0 until side) for (x in 0 until side) {
+                val i = y * side + x
+                if (!onGlass(x, y, -1f)) {
+                    if (with[i] != without[i]) outside++
+                    continue
+                }
+                if (with[i] != without[i]) inside++
+                if (!onGlass(x, y, 3f)) continue
+                val drawn = laid(with, without, i) ?: continue
+                val worked = Glint.flatLightAt((x + 0.5 - side / 2.0) * metre, (y + 0.5 - side / 2.0) * metre, 0.30, up[0], up[1], up[2], STRONG, 1.0)
+                errors += abs(drawn - worked)
+            }
+            errors.sort()
+            println("MEASURE %s: the screen's glass changes %d pixels on it, %d off it; drawn against worked out over %d pixels, %.4f on average, %.4f for all but the worst hundredth".format(
+                what, inside, outside, errors.size, errors.average(), errors[(errors.size * 0.99).toInt()]
+            ))
+            assertEquals("$what: the glass changed the dial off the screen", 0, outside)
+            assertTrue("$what: no glass on the screen", inside > 5_000)
+            assertTrue("$what: the flat glass not drawn as worked out", errors.size > 5_000 && errors.average() < 0.004 && errors[(errors.size * 0.99).toInt()] < 0.02)
+        }
+        // In the lamp's colour under a roof and the sky's out of doors, read
+        // off the screen's pixels: each the bare one plus a of the way to
+        // the tint, a as the flat glass has it; the tint that fits them
+        // all, by least squares, channel by channel.
+        for ((indoors, tint) in listOf(1.0 to Glint.LAMP_TINT, 0.0 to Glint.SKY_TINT)) {
+            val ambience = doubleArrayOf(STRONG_LUX, STRONG_LEVEL, indoors)
+            val shown = clock(glint = true, up = flat, ambience = ambience).apply {
+                chronoProvider = { 83_000L }
+                lcdChrono = true
+            }
+            val lit = shot(shown)
+            val bare = shot(clock(glint = false, up = flat, ambience = ambience).apply {
+                chronoProvider = { 83_000L }
+                lcdChrono = true
+            })
+            val glass = shown.lcdGlassForTest()!!
+            val top = DoubleArray(3)
+            var bottom = 0.0
+            for (y in (glass[1] + 4).toInt() until (glass[3] - 4).toInt()) for (x in (glass[0] + glass[4]).toInt() until (glass[2] - glass[4]).toInt()) {
+                val a = Glint.flatLightAt((x + 0.5 - side / 2.0) * metre, (y + 0.5 - side / 2.0) * metre, 0.30, flat[0], flat[1], flat[2], STRONG, indoors)
+                val l = lit[y * side + x]
+                val o = bare[y * side + x]
+                top[0] += a * (Color.red(l) - (1 - a) * Color.red(o))
+                top[1] += a * (Color.green(l) - (1 - a) * Color.green(o))
+                top[2] += a * (Color.blue(l) - (1 - a) * Color.blue(o))
+                bottom += a * a
+            }
+            val got = top.map { it / bottom }
+            // Each pixel is a whole number twice over — the glass's colour
+            // premultiplied by its alpha, then laid on the screen — a level
+            // and a half at most, which the tint read back divides by a.
+            val a = Glint.flatLightAt(0.0, 0.0, 0.30, flat[0], flat[1], flat[2], STRONG, indoors)
+            val rounding = 1.5 / a
+            println("MEASURE the flat glass %s drawn in (%.1f, %.1f, %.1f), its tint (%d, %d, %d), to within %.1f".format(
+                if (indoors > 0.5) "under a roof" else "out of doors", got[0], got[1], got[2], Color.red(tint), Color.green(tint), Color.blue(tint), rounding
+            ))
+            assertEquals(Color.red(tint).toDouble(), got[0], rounding)
+            assertEquals(Color.green(tint).toDouble(), got[1], rounding)
+            assertEquals(Color.blue(tint).toDouble(), got[2], rounding)
+        }
+        // And the chronograph drawn as charts, which has no glass for its
+        // digits to be behind, has no glass — even after a screen had one.
+        view.flatChrono = true
+        val charts = shot(view)
+        val bare = shot(clock(glint = false, up = readingAngle).apply {
+            chronoProvider = { 83_000L }
+            lcdChrono = true
+            flatChrono = true
         })
-        val with = screen(true)
-        save(with, "glass-digital-screen")
-        val without = screen(false)
-        val changed = with.indices.count { with[it] != without[it] }
-        println("MEASURE over the digital screen the glass changes $changed pixels")
-        assertTrue("no glass over the digital screen", changed > 20_000)
+        val changed = charts.indices.count { charts[it] != bare[it] }
+        println("MEASURE the chronograph as charts, after a screen with glass: %d pixels changed by the glass".format(changed))
+        assertEquals("glass over charts", 0, changed)
     }
 
     /**

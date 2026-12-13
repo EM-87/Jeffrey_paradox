@@ -550,8 +550,14 @@ class PearStopwatchTest {
 
     // ------------------------------------------------------------ the beads
 
+    /**
+     * "El slider con forma de pera tampoco es la mejor idea." The beads
+     * ride a ring, round as a timer's: one distance from the middle all
+     * the way round, inside the case everywhere by more than a bead, and
+     * clear of the screen's corners.
+     */
     @Test
-    fun `the beads ride a track that keeps one distance from the edge`() {
+    fun `the beads ride a round ring inside the case`() {
         var standing = 5 * 60_000L
         val view = ClockView(context).apply {
             theme = ClockThemes.MIDNIGHT
@@ -567,36 +573,36 @@ class PearStopwatchTest {
             )
             layout(0, 0, w, h)
         }
-        val gaps = mutableListOf<Double>()
+        shoot(view, "pear-countdown")
+        val r = view.dialRadiusForTest()
+        val reaches = mutableListOf<Double>()
         for (minutes in 0 until 60 step 3) {
             standing = minutes * 60_000L + 1_000L
             val bead = view.beadForTest(ClockView.Hand.MINUTE)!!
-            // The nearest point of the case's edge, wherever it is.
-            var nearest = Double.MAX_VALUE
-            for (tenth in 0 until 3600) {
-                val deg = tenth / 10.0
-                val e = view.caseEdgeForTest(deg)
-                val x = w / 2.0 + sin(Math.toRadians(deg)) * e
-                val y = h / 2.0 - cos(Math.toRadians(deg)) * e
-                nearest = minOf(nearest, hypot(x - bead.x, y - bead.y))
-            }
-            gaps.add(nearest)
+            reaches.add(hypot(bead.x - w / 2.0, bead.y - h / 2.0))
         }
-        val r = view.dialRadiusForTest()
-        println("MEASURE from a bead to the edge: %.2f to %.2f px (%.3f of the radius)".format(
-            gaps.min(), gaps.max(), gaps.average() / r
-        ))
-        assertTrue("the track wanders from the edge: ${gaps.min()} to ${gaps.max()}", gaps.max() - gaps.min() < 1.5)
-        shoot(view, "pear-countdown")
+        val ring = reaches.average()
+        println("MEASURE the beads from the middle: %.2f to %.2f px (%.3f of the radius)".format(reaches.min(), reaches.max(), ring / r))
+        assertTrue("the ring is not round: ${reaches.min()} to ${reaches.max()}", reaches.max() - reaches.min() < 1.0)
+        // Inside the case all the way round, by more than a bead.
+        val closest = (0 until 3600).minOf { view.caseEdgeForTest(it / 10.0) - ring }
+        println("MEASURE the ring %.1f px inside the case at its narrowest".format(closest))
+        assertTrue("the ring runs out of the case: $closest", closest > r * 0.03)
+        // And clear of the screen's corners.
+        shoot(view)
+        val glass = view.lcdGlassForTest()!!
+        val corner = hypot(maxOf(abs(glass[0] - w / 2.0), abs(glass[2] - w / 2.0)), maxOf(abs(glass[1] - h / 2.0), abs(glass[3] - h / 2.0)))
+        println("MEASURE the screen's corners %.1f px from the middle, the ring %.1f".format(corner, ring))
+        assertTrue("the ring runs over the screen", corner < ring - r * 0.03)
     }
 
     /**
-     * The track's twelve marks are on it, the faint line of it is there
+     * The ring's twelve marks are on it, the faint line of it is there
      * between them, and what is lit is lit along it — clockwise from the
      * top, or the other way round on a clock that runs backwards.
      */
     @Test
-    fun `the track's marks and its lit part follow the case, either way round`() {
+    fun `the ring's marks and its lit part go round it, either way`() {
         val night = ClockThemes.MIDNIGHT
         for (backwards in listOf(false, true)) {
             val view = ClockView(context).apply {

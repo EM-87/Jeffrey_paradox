@@ -468,6 +468,50 @@ object Glint {
     }
 
     /**
+     * A flat glass — the digital screen's: "el reflejo del cristal en el
+     * cronómetro digital solo puede darse sobre el LCD y con un efecto de
+     * cristal plano". Seen from an eye [eye] metres off, straight out from
+     * where its line meets the screen, a point [x] metres to the right of
+     * that and [y] down throws the look back about the glass's one facing,
+     * straight out: R = V − 2(V·N)N leaves along (x, −y, eye), as (right,
+     * up the screen, out of it). So a flat glass shows a piece of the room
+     * no bigger than the screen's own angle at the eye — the lamp whole
+     * across it lying flat, and its edge crossing it all at once as the
+     * phone is turned — where the dome squeezes the whole room into
+     * itself. As much of it as Fresnel has glass throw back at the angle
+     * the eye meets it there, and shown as [lightAligned] shows the dome's.
+     */
+    fun flatLightAt(
+        x: Double, y: Double, eye: Double, ux: Double, uy: Double, uz: Double,
+        exposure: Double = DEFAULT_EXPOSURE, indoors: Double = 1.0
+    ): Double {
+        val u = hypot(hypot(ux, uy), uz)
+        if (u < 1e-9 || eye <= 0.0) return 0.0
+        val look = sqrt(x * x + y * y + eye * eye)
+        val cosUp = (x * ux - y * uy + eye * uz) / (look * u)
+        val thrown = GLARE * reflectance(eye / look) * light(cosUp, indoors) * exposure
+        return A_MOST * (1.0 - exp(-thrown / A_MOST))
+    }
+
+    /** The colour of the flat glass's light at the same point: the lamp's and the sky's, by their shares of it — see [flatLightAt]. */
+    fun flatTint(x: Double, y: Double, eye: Double, ux: Double, uy: Double, uz: Double, indoors: Double): Int {
+        if (indoors >= 1.0) return LAMP_TINT
+        if (indoors <= 0.0) return SKY_TINT
+        val u = hypot(hypot(ux, uy), uz)
+        val look = sqrt(x * x + y * y + eye * eye)
+        val t = if (u < 1e-9) indoors else roomShare((x * ux - y * uy + eye * uz) / (look * u), indoors)
+        fun mix(shift: Int): Int {
+            val a = (LAMP_TINT shr shift) and 0xFF
+            val b = (SKY_TINT shr shift) and 0xFF
+            return (b + (a - b) * t + 0.5).toInt().coerceIn(0, 255)
+        }
+        return (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+    }
+
+    /** How far the eye is from the screen, in metres, for the flat glass: a phone held to be read. */
+    const val EYE_M = 0.30
+
+    /**
      * The up a phone is held at when nothing says otherwise: leaning back
      * forty-five degrees, as one is held to be read.
      */

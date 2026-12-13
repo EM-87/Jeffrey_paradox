@@ -370,6 +370,7 @@ class ClockView @JvmOverloads constructor(
                 glintMap = null
                 glintPixels = null
                 glintShader = null
+                flatGlintMap = null
                 if (!(shakeDropEnabled && chronoProvider == null)) stopListeningForShakes()
                 // The paint in the exhibit may still want the screen's
                 // brightness, without the light sensor.
@@ -517,6 +518,12 @@ class ClockView @JvmOverloads constructor(
             return
         }
         glintDrawnUp = floatArrayOf((ux / u).toFloat(), (uy / u).toFloat(), (uz / u).toFloat())
+        // A screen in the case: the glass is the screen's, flat, and over
+        // nothing else.
+        if (lcd()) {
+            if (lcdGlassShown) drawFlatGlint(canvas, cx, cy, ux / u, uy / u, uz / u)
+            return
+        }
         val b = apothemRadius()
         if (b < 1f) return
         val across = Math.hypot(ux, uy)
@@ -535,6 +542,51 @@ class ClockView @JvmOverloads constructor(
         canvas.drawCircle(cx, cy, b, glintPaint)
         glintPaint.shader = null
     }
+
+    /**
+     * The screen's glass, flat — see [Glint.flatLightAt] — seen from an
+     * eye [Glint.EYE_M] off, straight out from the dial's middle, the
+     * screen's pixels measured as the display measures them: worked out
+     * texel by texel over the glass, a texel [GLINT_TEXEL] pixels across,
+     * again only when up, the light or the roof has changed, filtered up
+     * and cut to the glass's rounded corners.
+     */
+    private fun drawFlatGlint(canvas: Canvas, cx: Float, cy: Float, ux: Double, uy: Double, uz: Double) {
+        val across = maxOf(2, Math.ceil((lcdGlass.width() / GLINT_TEXEL).toDouble()).toInt())
+        val down = maxOf(2, Math.ceil((lcdGlass.height() / GLINT_TEXEL).toDouble()).toInt())
+        val exposure = glintExposure()
+        val indoors = glintIndoors()
+        val key = doubleArrayOf(ux, uy, uz, exposure, indoors, lcdGlass.left.toDouble(), lcdGlass.top.toDouble(), lcdGlass.right.toDouble(), lcdGlass.bottom.toDouble(), cx.toDouble(), cy.toDouble())
+        var map = flatGlintMap
+        if (map == null || map.width != across || map.height != down || !key.contentEquals(flatGlintKey)) {
+            val dpi = resources.displayMetrics.xdpi.takeIf { it > 1f } ?: resources.displayMetrics.densityDpi.toFloat()
+            val metre = 0.0254 / dpi
+            val pixels = IntArray(across * down)
+            for (j in 0 until down) {
+                val y = (lcdGlass.top + (j + 0.5f) * lcdGlass.height() / down - cy) * metre
+                for (i in 0 until across) {
+                    val x = (lcdGlass.left + (i + 0.5f) * lcdGlass.width() / across - cx) * metre
+                    val light = Glint.flatLightAt(x, y, Glint.EYE_M, ux, uy, uz, exposure, indoors)
+                    pixels[j * across + i] = ((light * 255.0 + 0.5).toInt().coerceIn(0, 255) shl 24) or
+                        (Glint.flatTint(x, y, Glint.EYE_M, ux, uy, uz, indoors) and 0xFFFFFF)
+                }
+            }
+            map = android.graphics.Bitmap.createBitmap(pixels, across, down, android.graphics.Bitmap.Config.ARGB_8888)
+            flatGlintMap = map
+            flatGlintKey = key
+            glintMapsMade++
+        }
+        flatGlintClip.reset()
+        flatGlintClip.addRoundRect(lcdGlass, lcdGlassCorner, lcdGlassCorner, Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(flatGlintClip)
+        canvas.drawBitmap(map, null, lcdGlass, glintPaint)
+        canvas.restore()
+    }
+
+    private var flatGlintMap: android.graphics.Bitmap? = null
+    private var flatGlintKey: DoubleArray? = null
+    private val flatGlintClip = Path()
 
     /**
      * The reflection for up [lean] radians from straight out of the
@@ -5256,14 +5308,23 @@ class ClockView @JvmOverloads constructor(
     }
 
     /**
-     * How far out [hand]'s bead is at the bearing [deg]. On a pear the
-     * track keeps the same distance inside the edge all the way round,
-     * so it is nearer the middle where the pear is narrow; anywhere else
-     * it is a circle.
+     * How far out [hand]'s bead is at the bearing [deg]: a circle, on the
+     * pear as anywhere else. "El slider con forma de pera tampoco es la
+     * mejor idea": a track that kept one distance inside the case went in
+     * and out with it, and a bead dragged round it at an even pace ran
+     * fast across the shoulders and slow round the narrow end. A timer's
+     * ring is round — see [pearRing].
      */
     private fun beadReach(hand: Hand, deg: Float): Float =
-        if (pear()) (pearCase.inner(deg.toDouble(), PEAR_TRACK_INSET) * dialRadius()).toFloat()
-        else beadTrack(hand)
+        if (pear()) pearRing() else beadTrack(hand)
+
+    /**
+     * The pear's ring, where its beads ride: round about the middle, as
+     * far out as the case lets a circle be all the way round — [PEAR_RING]
+     * of the dial's radius, inside its narrowest 0.87 — and clear of the
+     * screen's corners.
+     */
+    private fun pearRing(): Float = dialRadius() * PEAR_RING
 
     /**
      * The bead under a finger at ([x], [y]), if there is one near enough,
@@ -5323,21 +5384,14 @@ class ClockView @JvmOverloads constructor(
         // On a dial that is charts the rings are the tracks, and are lit
         // already: see [drawRings]. Only the beads are still to come.
         if (!flat()) {
-            val track = beadTrack(Hand.MINUTE)
+            val track = if (pear()) pearRing() else beadTrack(Hand.MINUTE)
             val thick = r * faceScale() * BEAD_ARC
             // The track: where a bead can be, all the way round.
             digitalPaint.style = Paint.Style.STROKE
             digitalPaint.color = theme.minorTick
             digitalPaint.alpha = 70
             digitalPaint.strokeWidth = thick * 0.45f
-            if (pear()) {
-                trackPath.reset()
-                pearCase.track(trackPath, cx, cy, r, PEAR_TRACK_INSET, 0.0, 360.0)
-                trackPath.close()
-                canvas.drawPath(trackPath, digitalPaint)
-            } else {
-                canvas.drawCircle(cx, cy, track, digitalPaint)
-            }
+            canvas.drawCircle(cx, cy, track, digitalPaint)
             // And the twelve fives of the hour, as a kitchen timer has them.
             digitalPaint.alpha = 150
             digitalPaint.style = Paint.Style.FILL
@@ -5352,17 +5406,7 @@ class ClockView @JvmOverloads constructor(
             digitalPaint.color = theme.decimal
             digitalPaint.alpha = 235
             digitalPaint.strokeWidth = thick
-            if (minutes > 0.05f && pear()) {
-                // Along the track, as the hand would go: clockwise from
-                // the top, or the other way on a clock that runs back.
-                trackPath.reset()
-                if (mirrored) {
-                    pearCase.track(trackPath, cx, cy, r, PEAR_TRACK_INSET, 360.0 - minutes, 360.0)
-                } else {
-                    pearCase.track(trackPath, cx, cy, r, PEAR_TRACK_INSET, 0.0, minutes.toDouble())
-                }
-                canvas.drawPath(trackPath, digitalPaint)
-            } else if (minutes > 0.05f) {
+            if (minutes > 0.05f) {
                 beadOval.set(cx - track, cy - track, cx + track, cy + track)
                 canvas.drawArc(beadOval, -90f, if (mirrored) -minutes else minutes, false, digitalPaint)
             }
@@ -5397,7 +5441,6 @@ class ClockView @JvmOverloads constructor(
     }
 
     private val beadOval = RectF()
-    private val trackPath = Path()
     private val barRect = RectF()
     private val barPath = Path()
 
@@ -5456,6 +5499,7 @@ class ClockView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        lcdGlassShown = false
         // Noted before the frame rather than after it, so a transition
         // started from inside a draw still counts this face as seen.
         hasDrawn = true
@@ -7750,6 +7794,15 @@ class ClockView @JvmOverloads constructor(
 
     /** Scratch for the screen panel, so onDraw allocates nothing. */
     private val screenRect = RectF()
+
+    /** Where the screen's glass was drawn this frame, its corners' radius, and whether it was. */
+    private val lcdGlass = RectF()
+    private var lcdGlassCorner = 0f
+    private var lcdGlassShown = false
+
+    /** For the tests: where the screen's glass is, and its corners' radius; null where there is none. */
+    internal fun lcdGlassForTest(): FloatArray? =
+        if (lcdGlassShown) floatArrayOf(lcdGlass.left, lcdGlass.top, lcdGlass.right, lcdGlass.bottom, lcdGlassCorner) else null
     private val screenPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /**
@@ -7829,6 +7882,9 @@ class ClockView @JvmOverloads constructor(
         }
 
         screenRect.set(cx - halfW, middle - halfH, cx + halfW, middle + halfH)
+        lcdGlass.set(screenRect)
+        lcdGlassCorner = corner
+        lcdGlassShown = true
         screenPaint.color = ScreenFrame.glass(theme.face)
         screenPaint.alpha = 255
         canvas.drawRoundRect(screenRect, corner, corner, screenPaint)
@@ -8553,7 +8609,8 @@ class ClockView @JvmOverloads constructor(
         private const val BEAD_TRACK = 0.875f
 
         /** How far inside the pear's edge its beads run, in radii: where they run inside a round case. */
-        private const val PEAR_TRACK_INSET = 1.0 - BEAD_TRACK
+        /** The pear's ring, in the dial's radius: inside the case's narrowest, 0.87, by more than a bead. */
+        private const val PEAR_RING = 0.84f
 
         /** The bearings of the pear's buttons, by number: 1 starts, 2 laps or clears, 3 is the crown's. */
         private val PEAR_BUTTON_DEG = floatArrayOf(0f, 43f, 317f, 0f)
