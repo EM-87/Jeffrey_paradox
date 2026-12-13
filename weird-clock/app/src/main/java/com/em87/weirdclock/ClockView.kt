@@ -264,7 +264,10 @@ class ClockView @JvmOverloads constructor(
             field = value
             invalidate()
             if (value) {
-                if (windowVisibility == VISIBLE) listenForShakes()
+                if (windowVisibility == VISIBLE) {
+                    listenForShakes()
+                    listenForLight()
+                }
             } else {
                 // Its map, and the texels it is made from, come to half a
                 // megabyte at the most; switched off, they are let go.
@@ -272,8 +275,66 @@ class ClockView @JvmOverloads constructor(
                 glintPixels = null
                 glintShader = null
                 if (!(shakeDropEnabled && chronoProvider == null)) stopListeningForShakes()
+                stopListeningForLight()
             }
         }
+
+    /**
+     * The light round the phone and the screen's — see [Ambience] — for
+     * the glass, which shows as much of the room or the sky as there is
+     * light in it against the screen's own. Made the first time it is
+     * wanted, and listened to only while the glass is on and on show.
+     */
+    private var ambience: Ambience? = null
+
+    /** For the tests: the light round the phone, held at [lux], with the screen at [brightness] and [indoors] likely under a roof; null lets go. */
+    private var ambienceHeld: DoubleArray? = null
+
+    internal fun ambienceForTest(lux: Double, brightness: Double, indoors: Double) {
+        ambienceHeld = doubleArrayOf(lux, brightness, indoors)
+        invalidate()
+    }
+
+    /** For the tests: what is listened to for the light, if anything has been. */
+    internal fun lightWatchForTest(): Ambience? = ambience
+
+    /** For the tests: the exposure the glass is drawn at, and how likely under a roof. */
+    internal fun glintLightForTest(): DoubleArray = doubleArrayOf(glintExposure(), glintIndoors())
+
+    private fun listenForLight() {
+        if (!glassGlint) return
+        val watch = ambience ?: Ambience(context).also { made ->
+            made.onChange = { invalidate() }
+            ambience = made
+        }
+        watch.start()
+    }
+
+    private fun stopListeningForLight() {
+        ambience?.stop()
+    }
+
+    /**
+     * How many lux on the level a candela a square metre of the screen's
+     * white is worth now — see [Glint.lightAligned]: the light sensor's
+     * reading against the screen's brightness. Before the sensor has
+     * said, or on a phone with none, a lived-in room of [GLINT_LUX], and
+     * at night [GLINT_NIGHT] of it.
+     */
+    private fun glintExposure(): Double {
+        val held = ambienceHeld
+        val watch = ambience
+        val lux = held?.get(0) ?: watch?.lux?.takeUnless { it.isNaN() } ?: (GLINT_LUX * if (theme.dimmed) GLINT_NIGHT else 1.0)
+        val level = held?.get(1) ?: watch?.brightness ?: Ambience.DEFAULT_BRIGHTNESS
+        return lux / Surroundings.screenNits(level)
+    }
+
+    /** How likely the phone is to be under a roof, for the glass: the ceiling's light until the sensor has said. */
+    private fun glintIndoors(): Double {
+        ambienceHeld?.let { return it[2] }
+        val watch = ambience ?: return 1.0
+        return if (watch.lux.isNaN()) 1.0 else watch.indoors
+    }
 
     /** Up, in the phone's own frame, as the accelerometer last smoothed it; held at a reading angle until it speaks. */
     private val glintUp = Glint.HELD.copyOf()
@@ -293,7 +354,12 @@ class ClockView @JvmOverloads constructor(
     private var glintPixels: IntArray? = null
     private var glintShader: android.graphics.BitmapShader? = null
     private var glintMapLean = Double.NaN
-    private var glintMapDim = Double.NaN
+    private var glintMapExposure = Double.NaN
+    private var glintMapIndoors = Double.NaN
+
+    /** How fast the map's texels change, at the most, as a share of white: per unit of the exposure's logarithm, and of the roof's share. */
+    private var glintMapSlopeLight = 0.0
+    private var glintMapSlopeRoof = 0.0
     private var glintMapsMade = 0
 
     private val glintPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -351,7 +417,7 @@ class ClockView @JvmOverloads constructor(
         if (b < 1f) return
         val across = Math.hypot(ux, uy)
         val size = (2f * b / GLINT_TEXEL).toInt().coerceIn(GLINT_MAP_MIN, GLINT_MAP_MAX) and 1.inv()
-        val shader = glintMapFor(Math.atan2(across, uz), if (theme.dimmed) GLINT_NIGHT else 1.0, size)
+        val shader = glintMapFor(Math.atan2(across, uz), glintExposure(), glintIndoors(), size)
         // The map's right-hand edge is where up leans: (ux, −uy) on a
         // screen whose y runs down.
         val turn = if (across < 1e-9) 0f else Math.toDegrees(Math.atan2(-uy, ux)).toFloat()
@@ -368,18 +434,24 @@ class ClockView @JvmOverloads constructor(
 
     /**
      * The reflection for up [lean] radians from straight out of the
-     * screen, in a room giving [dim] of its light, on a map [size] texels
-     * square — the one already made, if it was made for near enough the
-     * same. Each texel is the glass's light there, [Glint.texelLight], in
-     * the room's tint; the reflection is the same either side of the line
-     * up leans along, so half the map is worked out and the other half is
-     * its mirror.
+     * screen, at an [exposure] — see [Glint.lightAligned] — [indoors]
+     * likely under a roof, on a map [size] texels square: the one already
+     * made, if it was made for near enough the same — up within
+     * [GLINT_TURN_DEG], and the light and the roof near enough that no
+     * texel's colour would change by [GLINT_LEVEL]: by how fast the
+     * fastest changes with each, worked out with the map. Each texel is the
+     * glass's light there, [Glint.texelLight], in the lamp's colour or the
+     * sky's as each gives it; the reflection is the same either side of
+     * the line up leans along, so half the map is worked out and the
+     * other half is its mirror.
      */
-    private fun glintMapFor(lean: Double, dim: Double, size: Int): android.graphics.BitmapShader {
+    private fun glintMapFor(lean: Double, exposure: Double, indoors: Double, size: Int): android.graphics.BitmapShader {
         val have = glintShader
         val map0 = glintMap
-        if (have != null && map0 != null && map0.width == size && dim == glintMapDim &&
-            Math.abs(lean - glintMapLean) < Math.toRadians(GLINT_TURN_DEG)
+        if (have != null && map0 != null && map0.width == size &&
+            Math.abs(lean - glintMapLean) < Math.toRadians(GLINT_TURN_DEG) &&
+            glintMapSlopeLight * Math.abs(Math.log(exposure / glintMapExposure)) +
+            glintMapSlopeRoof * Math.abs(indoors - glintMapIndoors) < GLINT_LEVEL
         ) {
             return have
         }
@@ -392,14 +464,21 @@ class ClockView @JvmOverloads constructor(
         // Past the glass by a couple of texels, so that filtering at its
         // outline finds the edge's light and not nothing.
         val reach = 1.0 + 2.0 * texel
-        val tint = Glint.TINT and 0xFFFFFF
+        val slopes = DoubleArray(2)
+        var slopeLight = 0.0
+        var slopeRoof = 0.0
         for (j in size / 2 until size) {
             val q = (j + 0.5) * texel - 1.0
             val mirror = size - 1 - j
             for (i in 0 until size) {
                 val p = (i + 0.5) * texel - 1.0
-                val light = if (Math.hypot(p, q) > reach) 0.0 else Glint.texelLight(p, q, texel, sine, cosine, dim)
-                val colour = ((light * 255.0 + 0.5).toInt().coerceIn(0, 255) shl 24) or tint
+                val colour = if (Math.hypot(p, q) > reach) 0 else {
+                    val light = Glint.texelLight(p, q, texel, sine, cosine, exposure, indoors, slopes)
+                    slopeLight = maxOf(slopeLight, Math.abs(slopes[0]))
+                    slopeRoof = maxOf(slopeRoof, Glint.texelColourSlope(p, q, sine, cosine, indoors, light, slopes[1]))
+                    ((light * 255.0 + 0.5).toInt().coerceIn(0, 255) shl 24) or
+                        (Glint.texelTint(p, q, sine, cosine, indoors) and 0xFFFFFF)
+                }
                 pixels[j * size + i] = colour
                 pixels[mirror * size + i] = colour
             }
@@ -412,7 +491,10 @@ class ClockView @JvmOverloads constructor(
         glintPixels = pixels
         glintShader = shader
         glintMapLean = lean
-        glintMapDim = dim
+        glintMapExposure = exposure
+        glintMapIndoors = indoors
+        glintMapSlopeLight = slopeLight
+        glintMapSlopeRoof = slopeRoof
         glintMapsMade++
         return shader
     }
@@ -1501,6 +1583,7 @@ class ClockView @JvmOverloads constructor(
         super.onAttachedToWindow()
         post(ticker)
         listenForShakes()
+        listenForLight()
     }
 
     /**
@@ -1519,7 +1602,13 @@ class ClockView @JvmOverloads constructor(
      */
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
-        if (visibility == VISIBLE) listenForShakes() else stopListeningForShakes()
+        if (visibility == VISIBLE) {
+            listenForShakes()
+            listenForLight()
+        } else {
+            stopListeningForShakes()
+            stopListeningForLight()
+        }
     }
 
     /**
@@ -8202,6 +8291,18 @@ class ClockView @JvmOverloads constructor(
         private const val GLINT_MAP_MAX = 256
         private const val GLINT_TURN_DEG = 0.25
         private val GLINT_TURN_COS = Math.cos(Math.toRadians(GLINT_TURN_DEG))
+
+        /** The room the glass shows before the light sensor has said, in lux: a lived-in one. */
+        private const val GLINT_LUX = 150.0
+
+        /**
+         * How far the glass's map may be from what the light and the roof
+         * now give, in a texel's alpha, before it is worked out again:
+         * half a level of the 255, by how fast it changes — so that what
+         * that leaves out, the change's own change, still keeps it within
+         * one.
+         */
+        private const val GLINT_LEVEL = 0.5 / 255.0
 
         const val MIN_SCALE = 0.35f
         const val MAX_SCALE = 1f

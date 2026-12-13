@@ -40,9 +40,24 @@ import kotlin.math.sqrt
  * How much the glass throws back is Fresnel's, by Schlick's approximation:
  * R₀ + (1 − R₀)(1 − cos i)⁵, cos i = N·V, with R₀ = ((n − 1)/(n + 1))² =
  * 0.04 for glass of index 1.5 — four hundredths face on, nearly all of it
- * at a graze, which is why the rounded edge catches the light. And how it
- * shows over the dial is as film takes light, 1 − e^(−[EXPOSURE]·light):
- * in proportion while faint, never past white.
+ * at a graze, which is why the rounded edge catches the light.
+ *
+ * "Suaviza el efecto de reflejo en el cristal de modo que apenas sea
+ * notorio, y crea dos fuentes de reflejo, plafón y cielo." Indoors the
+ * glass shows the ceiling light; out of doors, the sky — the CIE's
+ * standard overcast sky, three times as bright overhead as at the
+ * horizon and round up as the room is, so the compass the phone may not
+ * have is still not needed — over ground that gives back a fifth of the
+ * light on it. Which it is, and every share between, is how likely the
+ * phone is to be indoors — see [Surroundings] — and both are given per
+ * lux on a level surface facing up, so that how bright they are is the
+ * light the phone's own meter reads. The light the glass throws back,
+ * against the screen's own white, is how much it shows: a lamp's
+ * reflection in a room of 300 lux is a few hundredths of a screen half
+ * up, and the open sky's a large share of one at its brightest. Shown at
+ * [GLARE] of that — a watch glass is coated, and so is this — and as film
+ * takes light, under [A_MOST]: in proportion while faint, and never so
+ * much that the dial goes.
  */
 object Glint {
 
@@ -80,11 +95,42 @@ object Glint {
     /** How far either side of the horizon, in cosines, walls give way to floor. */
     const val HORIZON = 0.05
 
-    /** How quickly reflected light whitens the glass. */
-    const val EXPOSURE = 15.0
+    /** How much of the light a bare glass would throw back this one shows: it is coated. */
+    const val GLARE = 0.4
 
-    /** The light's colour: a little cooler than white, as daylight off glass is. */
-    const val TINT = 0xFFE8F0FF.toInt()
+    /** The most of the dial a reflection ever covers, as a share of white. */
+    const val A_MOST = 0.35
+
+    /** The lamp's colour, warm as a room's light is; and the sky's, a little cooler than white, as daylight off glass is. */
+    const val LAMP_TINT = 0xFFFFF2E0.toInt()
+    const val SKY_TINT = 0xFFE8F0FF.toInt()
+
+    /** How much of the light on it the ground under the open sky gives back. */
+    const val GROUND_ALBEDO = 0.2
+
+    /**
+     * The overcast sky overhead, per lux on the level. Its light is
+     * L_z(1 + 2k)/3 a look k = cos θ from straight up, which alone would
+     * put 7πL_z/9 on a level surface, 9/7π a lux; but within [HORIZON] of
+     * the horizon, in the cosine, it gives way to the ground by the
+     * smoothstep s, and the ground, ρ/π a lux, to it. Over the upper half
+     * of all directions, dω = 2π dk:
+     *
+     *   1 = 2π [ (ρ/π) ∫₀ʰ (1 − s) k dk + L_z ∫₀¹ (1 + 2k)/3 · s · k dk ]
+     *
+     * and the smoothstep is its own mirror, 1 − s(t) = s(1 − t), which
+     * gives ∫₀ʰ (1 − s) k dk = h²/20 and ∫₀ʰ (1 − s) k² dk = h³/48; so,
+     * exactly,
+     *
+     *   L_z = (1/2π − (ρ/π) h²/20) / (7/18 − (h²/20 + h³/24)/3)
+     *
+     * — 0.409281, where the sky alone would be 0.409256.
+     */
+    val SKY_ZENITH: Double = run {
+        val h = HORIZON
+        val ground = GROUND_ALBEDO / Math.PI
+        (1.0 / (2.0 * Math.PI) - ground * h * h / 20.0) / (7.0 / 18.0 - (h * h / 20.0 + h * h * h / 24.0) / 3.0)
+    }
 
     /** Where the dome stops and the rounded edge starts, in dial radii. */
     const val CAP_END = 1.0 - EDGE
@@ -142,9 +188,10 @@ object Glint {
 
     /**
      * The room's light along a look [cosUp] — the cosine of its angle from
-     * up: the floor, the walls, and the lamp overhead in front of them.
+     * up: the floor, the walls, and the lamp overhead in front of them — in
+     * the room's own measure; see [roomLight] for it per lux.
      */
-    fun radiance(cosUp: Double): Double {
+    fun room(cosUp: Double): Double {
         val k = cosUp.coerceIn(-1.0, 1.0)
         val room = FLOOR + (WALL + WALL_RISE * max(k, 0.0) - FLOOR) * smooth(-HORIZON, HORIZON, k)
         if (k <= 0.0) return room
@@ -153,6 +200,101 @@ object Glint {
         val lamp = LAMP_LIGHT * (LAMP_RIM + (1.0 - LAMP_RIM) * k.pow(LAMP_POW))
         return room + inLamp * (lamp - room)
     }
+
+    /**
+     * The light [room] puts on a level surface facing up, in its own
+     * measure: 2π ∫ room(k) k dk, k = cos θ, from the horizon up — in four
+     * pieces, split where it is not smooth. From the horizon to [HORIZON],
+     * the floor giving way to the walls by the smoothstep, with
+     * ∫₀ʰ s k dk = 9h²/20 and ∫₀ʰ s k² dk = 15h³/48 (see [SKY_ZENITH]);
+     * then the walls, and inside the lamp's blurred edge the lamp:
+     * polynomials in k, all three, and so exactly. Across the blurred
+     * edge itself, where the smoothstep is in the angle and not its
+     * cosine, Gauss and Legendre's rule at [EDGE_NODES] points, exact for
+     * a polynomial of twice that degree less one: over an edge a degree
+     * and a half wide, it leaves nothing a double can hold.
+     */
+    val ROOM_ON_LEVEL: Double by lazy {
+        val h = HORIZON
+        val horizon = FLOOR * h * h / 2.0 + (WALL - FLOOR) * 9.0 * h * h / 20.0 + WALL_RISE * 15.0 * h * h * h / 48.0
+        val outer = Math.cos(LAMP + LAMP_SOFT)
+        val inner = Math.cos(LAMP - LAMP_SOFT)
+        val walls = WALL * (outer * outer - h * h) / 2.0 + WALL_RISE * (outer * outer * outer - h * h * h) / 3.0
+        val lamp = LAMP_LIGHT * (LAMP_RIM * (1.0 - inner * inner) / 2.0 + (1.0 - LAMP_RIM) * (1.0 - inner.pow(LAMP_POW + 2.0)) / (LAMP_POW + 2.0))
+        val edge = gaussLegendre(LAMP - LAMP_SOFT, LAMP + LAMP_SOFT, EDGE_NODES) { theta ->
+            val k = Math.cos(theta)
+            room(k) * k * Math.sin(theta)
+        }
+        2.0 * Math.PI * (horizon + walls + lamp + edge)
+    }
+
+    /** Points across the lamp's blurred edge, for [ROOM_ON_LEVEL]. */
+    const val EDGE_NODES = 16
+
+    /**
+     * ∫ f from [a] to [b] by Gauss and Legendre's rule at [n] points, an
+     * even number: the roots of the nth Legendre polynomial, found by
+     * Newton's method from Tricomi's first guess, each weighed by
+     * 2/((1 − z²)P′ₙ(z)²).
+     */
+    fun gaussLegendre(a: Double, b: Double, n: Int, f: (Double) -> Double): Double {
+        require(n >= 2 && n % 2 == 0)
+        val middle = (a + b) / 2.0
+        val half = (b - a) / 2.0
+        var sum = 0.0
+        for (i in 1..n / 2) {
+            var z = Math.cos(Math.PI * (i - 0.25) / (n + 0.5))
+            var slope = 0.0
+            for (step in 0 until 100) {
+                var p = 1.0
+                var before = 0.0
+                for (j in 1..n) {
+                    val older = before
+                    before = p
+                    p = ((2.0 * j - 1.0) * z * before - (j - 1.0) * older) / j
+                }
+                slope = n * (z * p - before) / (z * z - 1.0)
+                val was = z
+                z = was - p / slope
+                if (Math.abs(z - was) <= 1e-16) break
+            }
+            val weight = 2.0 / ((1.0 - z * z) * slope * slope)
+            sum += weight * (f(middle - half * z) + f(middle + half * z))
+        }
+        return sum * half
+    }
+
+    /** The room's light along [cosUp] per lux on the level, in candelas a square metre. */
+    fun roomLight(cosUp: Double): Double = room(cosUp) / ROOM_ON_LEVEL
+
+    /** The open air's along [cosUp] per lux on the level: the overcast sky above the horizon, the ground below. */
+    fun skyLight(cosUp: Double): Double {
+        val k = cosUp.coerceIn(-1.0, 1.0)
+        val sky = SKY_ZENITH * (1.0 + 2.0 * max(k, 0.0)) / 3.0
+        val ground = GROUND_ALBEDO / Math.PI
+        return ground + (sky - ground) * smooth(-HORIZON, HORIZON, k)
+    }
+
+    /** What is seen along [cosUp], per lux on the level, [indoors] likely under a roof. */
+    fun light(cosUp: Double, indoors: Double): Double {
+        val share = indoors.coerceIn(0.0, 1.0)
+        return share * roomLight(cosUp) + (1.0 - share) * skyLight(cosUp)
+    }
+
+    /** How much of what is seen along [cosUp] is the room's, [indoors] likely under one: for its colour. */
+    fun roomShare(cosUp: Double, indoors: Double): Double {
+        val share = indoors.coerceIn(0.0, 1.0)
+        val inside = share * roomLight(cosUp)
+        val all = inside + (1.0 - share) * skyLight(cosUp)
+        return if (all <= 0.0) share else inside / all
+    }
+
+    /**
+     * How many lux a candela a square metre of the screen's white is
+     * worth, as the dial is first drawn: a room of 150 lux and a screen of
+     * two fifths — see [Surroundings.screenNits].
+     */
+    val DEFAULT_EXPOSURE = 150.0 / Surroundings.screenNits(0.4)
 
     /**
      * The look the glass throws back at ([x], [y]) dial radii from the
@@ -171,39 +313,108 @@ object Glint {
 
     /**
      * What the glass at ([x], [y]) dial radii from the middle shows, as a
-     * share of white: the room's light along the look it throws back, as
-     * much of it as the glass reflects there, and as film takes it. Up is
-     * ([ux], [uy], [uz]) in the phone's frame, of any length; [dim] is how
-     * much of its light the room has. Nought past the edge, or with no up.
+     * share of white: the light along the look it throws back, as much of
+     * it as the glass reflects there, against the screen's white — see
+     * [shown]. Up is ([ux], [uy], [uz]) in the phone's frame, of any
+     * length; [exposure] is how many lux on the level a candela a square
+     * metre of the screen's white is worth, and [indoors] how likely the
+     * phone is to be under a roof. Nought past the edge, or with no up.
      */
-    fun lightAt(x: Double, y: Double, ux: Double, uy: Double, uz: Double, dim: Double = 1.0): Double {
+    fun lightAt(
+        x: Double, y: Double, ux: Double, uy: Double, uz: Double,
+        exposure: Double = DEFAULT_EXPOSURE, indoors: Double = 1.0
+    ): Double {
         val u = hypot(hypot(ux, uy), uz)
         if (u < 1e-9 || hypot(x, y) > 1.0) return 0.0
         val across = hypot(ux, uy)
         // Turned so that up leans along +p: the reflection is the same
         // either side of that line, and is worked out there.
-        if (across < 1e-12) return lightAligned(hypot(x, y), 0.0, 0.0, uz / u, dim)
+        if (across < 1e-12) return lightAligned(hypot(x, y), 0.0, 0.0, uz / u, exposure, indoors)
         val p = (x * ux - y * uy) / across
         val q = (x * uy + y * ux) / across
-        return lightAligned(p, q, across / u, uz / u, dim)
+        return lightAligned(p, q, across / u, uz / u, exposure, indoors)
     }
 
     /**
      * [lightAt], with the dial turned so that up leans along +[p]: [lean]
      * is the sine of up's angle from straight out of the screen, [out] its
      * cosine. Past the edge, the edge's light — the glass's outline is
-     * drawn round it.
+     * drawn round it. Given [slopes], adds to them how fast the light
+     * changes there: per unit of the exposure's natural logarithm, and per
+     * unit of [indoors].
      */
-    fun lightAligned(p: Double, q: Double, lean: Double, out: Double, dim: Double = 1.0): Double {
+    fun lightAligned(
+        p: Double, q: Double, lean: Double, out: Double,
+        exposure: Double = DEFAULT_EXPOSURE, indoors: Double = 1.0,
+        slopes: DoubleArray? = null
+    ): Double {
         val r = hypot(p, q)
         val s = slopeSine(minOf(r, 1.0))
         val c = sqrt(1.0 - s * s)
-        val s2 = 2.0 * s * c
-        val c2 = 1.0 - 2.0 * s * s
         val toward = if (r < 1e-12) 0.0 else p / r
-        val cosUp = s2 * toward * lean + c2 * out
-        val light = dim * radiance(cosUp)
-        return 1.0 - exp(-EXPOSURE * reflectance(c) * light)
+        val cosUp = 2.0 * s * c * toward * lean + (1.0 - 2.0 * s * s) * out
+        val share = indoors.coerceIn(0.0, 1.0)
+        val inside = roomLight(cosUp)
+        val outside = skyLight(cosUp)
+        val thrown = GLARE * reflectance(c) * exposure
+        val x = thrown * (share * inside + (1.0 - share) * outside)
+        val kept = exp(-x / A_MOST)
+        // a = A(1 − e^(−x/A)), x in proportion to the exposure and in
+        // a straight line with the roof's share: ∂a/∂ln e = x e^(−x/A),
+        // ∂a/∂s = e^(−x/A) ∂x/∂s.
+        if (slopes != null) {
+            slopes[0] += x * kept
+            slopes[1] += thrown * (inside - outside) * kept
+        }
+        return A_MOST * (1.0 - kept)
+    }
+
+    /** How much of what the glass shows at ([p], [q]), turned as for [lightAligned], is the room's: for its colour. */
+    fun roomShareAligned(p: Double, q: Double, lean: Double, out: Double, indoors: Double): Double {
+        val r = hypot(p, q)
+        val s = slopeSine(minOf(r, 1.0))
+        val c = sqrt(1.0 - s * s)
+        val toward = if (r < 1e-12) 0.0 else p / r
+        return roomShare(2.0 * s * c * toward * lean + (1.0 - 2.0 * s * s) * out, indoors)
+    }
+
+    /**
+     * How fast [roomShareAligned] changes with [indoors], s: of light R
+     * from the room and K from the sky, the room's share is
+     * σ = sR/(sR + (1 − s)K), and ∂σ/∂s = RK/(sR + (1 − s)K)².
+     */
+    fun roomShareSlopeAligned(p: Double, q: Double, lean: Double, out: Double, indoors: Double): Double {
+        val r = hypot(p, q)
+        val s = slopeSine(minOf(r, 1.0))
+        val c = sqrt(1.0 - s * s)
+        val toward = if (r < 1e-12) 0.0 else p / r
+        val cosUp = 2.0 * s * c * toward * lean + (1.0 - 2.0 * s * s) * out
+        val share = indoors.coerceIn(0.0, 1.0)
+        val inside = roomLight(cosUp)
+        val outside = skyLight(cosUp)
+        val all = share * inside + (1.0 - share) * outside
+        return if (all <= 0.0) 0.0 else inside * outside / (all * all)
+    }
+
+    /**
+     * How fast what a texel is drawn — its [light] in its colour, as a
+     * share of white, channel by channel — changes with the roof's share,
+     * at the most over the three: the light's own change, [lightSlope] —
+     * see [texelLight] — in the colour; and the colour's, between the
+     * lamp's and the sky's by the room's share of the light — see
+     * [roomShareSlopeAligned] — in the light.
+     */
+    fun texelColourSlope(p: Double, q: Double, lean: Double, out: Double, indoors: Double, light: Double, lightSlope: Double): Double {
+        val share = roomShareAligned(p, q, lean, out, indoors)
+        val shareSlope = roomShareSlopeAligned(p, q, lean, out, indoors)
+        var most = 0.0
+        for (shift in intArrayOf(16, 8, 0)) {
+            val lamp = ((LAMP_TINT shr shift) and 0xFF) / 255.0
+            val sky = ((SKY_TINT shr shift) and 0xFF) / 255.0
+            val colour = sky + (lamp - sky) * share
+            most = max(most, Math.abs(lightSlope * colour + light * (lamp - sky) * shareSlope))
+        }
+        return most
     }
 
     /** Steps across a texel on the rounded edge, along the radius, over which it is averaged. */
@@ -220,17 +431,40 @@ object Glint {
      * moved, so there the texel is its average across its breadth along
      * the radius, in [BAND_STEPS] steps. Round the rim the room changes
      * as slowly as on the dome: averaging two ways round as well changed
-     * no texel by as much as a ten-thousandth.
+     * no texel by as much as a ten-thousandth. Given [slopes], they are
+     * set to the texel's own, averaged the same way — see [lightAligned].
      */
-    fun texelLight(p: Double, q: Double, texel: Double, lean: Double, out: Double, dim: Double = 1.0): Double {
+    fun texelLight(
+        p: Double, q: Double, texel: Double, lean: Double, out: Double,
+        exposure: Double = DEFAULT_EXPOSURE, indoors: Double = 1.0,
+        slopes: DoubleArray? = null
+    ): Double {
+        slopes?.fill(0.0)
         val r = hypot(p, q)
-        if (r + texel < CAP_END) return lightAligned(p, q, lean, out, dim)
+        if (r + texel < CAP_END) return lightAligned(p, q, lean, out, exposure, indoors, slopes)
         var sum = 0.0
         for (i in 0 until BAND_STEPS) {
             val along = 1.0 + texel * ((i + 0.5) / BAND_STEPS - 0.5) / r
-            sum += lightAligned(p * along, q * along, lean, out, dim)
+            sum += lightAligned(p * along, q * along, lean, out, exposure, indoors, slopes)
+        }
+        if (slopes != null) {
+            slopes[0] /= BAND_STEPS
+            slopes[1] /= BAND_STEPS
         }
         return sum / BAND_STEPS
+    }
+
+    /** The colour a texel's light is, [indoors] likely under a roof: the lamp's and the sky's, by their shares of it at its middle. */
+    fun texelTint(p: Double, q: Double, lean: Double, out: Double, indoors: Double): Int {
+        if (indoors >= 1.0) return LAMP_TINT
+        if (indoors <= 0.0) return SKY_TINT
+        val t = roomShareAligned(p, q, lean, out, indoors)
+        fun mix(shift: Int): Int {
+            val a = (LAMP_TINT shr shift) and 0xFF
+            val b = (SKY_TINT shr shift) and 0xFF
+            return (b + (a - b) * t + 0.5).toInt().coerceIn(0, 255)
+        }
+        return (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
     }
 
     /**

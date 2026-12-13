@@ -76,10 +76,14 @@ class GlassGlintTest {
         set(java.util.Calendar.MILLISECOND, 0)
     }.timeInMillis
 
-    private fun clock(glint: Boolean, up: DoubleArray, night: Boolean = false): ClockView = ClockView(context).apply {
+    private fun clock(
+        glint: Boolean, up: DoubleArray, night: Boolean = false,
+        ambience: DoubleArray? = doubleArrayOf(STRONG_LUX, STRONG_LEVEL, 1.0)
+    ): ClockView = ClockView(context).apply {
         theme = if (night) ClockThemes.dim(ClockThemes.MIDNIGHT) else ClockThemes.MIDNIGHT
         shakeDropEnabled = false
         glassGlint = glint
+        ambience?.let { ambienceForTest(it[0], it[1], it[2]) }
         tiltForTest(up[0].toFloat(), up[1].toFloat(), up[2].toFloat())
         measure(
             View.MeasureSpec.makeMeasureSpec(side, View.MeasureSpec.EXACTLY),
@@ -116,8 +120,13 @@ class GlassGlintTest {
      * from it — and sloping at 78° at the rim, which says how big q is.
      * The room: the floor, the walls, and a round light overhead 32° in
      * radius whose edge blurs 0.7° either way, falling as cos⁸ to a
-     * quarter at its rim. The glass reflects as Schlick has Fresnel for
-     * glass of index 1.5, and shows it as film does, 1 − e^(−15·light).
+     * quarter at its rim — taken per lux it puts on a level surface,
+     * that light added up here by Simpson's rule. The open air: the CIE's
+     * overcast sky, (1 + 2 cos θ)/3 of its zenith, over ground giving back
+     * a fifth, as bright overhead as puts a lux on the level — by Simpson's
+     * rule again. The glass reflects as Schlick has Fresnel for
+     * glass of index 1.5, and shows two fifths of what it throws back
+     * against the screen's white, as film does under 0.35.
      */
     private object Worked {
         const val DOME = 1.6
@@ -148,7 +157,7 @@ class GlassGlintTest {
             return t * t * (3 - 2 * t)
         }
 
-        /** The room's light along a look [c] from up, as its cosine. */
+        /** The room's light along a look [c] from up, as its cosine, in its own measure. */
         fun room(c: Double): Double {
             val walls = 0.003 + (0.03 + 0.01 * max(c, 0.0) - 0.003) * smooth(-0.05, 0.05, c)
             if (c <= 0.0) return walls
@@ -157,8 +166,44 @@ class GlassGlintTest {
             return walls * (1 - inLamp) + lamp * inLamp
         }
 
-        /** What the glass at (x, y) shows, with up along [up], in a room giving [dim] of its light. */
-        fun light(x: Double, y: Double, up: DoubleArray, dim: Double = 1.0): Double {
+        /** The light the room puts on a level surface, by Simpson's rule over the angle from up, finely across the lamp's edge. */
+        val onLevel: Double by lazy {
+            val n = 180_000
+            val h = (Math.PI / 2) / n
+            fun f(t: Double) = room(cos(t)) * cos(t) * sin(t)
+            var sum = f(0.0) + f(Math.PI / 2)
+            for (i in 1 until n) sum += (if (i % 2 == 1) 4 else 2) * f(i * h)
+            2 * Math.PI * sum * h / 3
+        }
+
+        /** The open air along [c] with the sky [zenith] bright overhead: the overcast sky above the horizon, the ground below. */
+        private fun air(c: Double, zenith: Double): Double {
+            val up = zenith * (1 + 2 * max(c, 0.0)) / 3
+            val ground = 0.2 / Math.PI
+            return ground + (up - ground) * smooth(-0.05, 0.05, c)
+        }
+
+        /** What the open air puts on a level surface, its sky [zenith] bright overhead, by Simpson's rule over the angle from up. */
+        private fun airOnLevel(zenith: Double): Double {
+            val n = 180_000
+            val h = (Math.PI / 2) / n
+            fun f(t: Double) = air(cos(t), zenith) * cos(t) * sin(t)
+            var sum = f(0.0) + f(Math.PI / 2)
+            for (i in 1 until n) sum += (if (i % 2 == 1) 4 else 2) * f(i * h)
+            return 2 * Math.PI * sum * h / 3
+        }
+
+        /** The sky overhead for a lux on the level, ground and all: what it puts there is a straight line in it. */
+        val zenith: Double by lazy {
+            val none = airOnLevel(0.0)
+            (1.0 - none) / (airOnLevel(1.0) - none)
+        }
+
+        /** The open air along [c], per lux on the level. */
+        fun sky(c: Double): Double = air(c, zenith)
+
+        /** What the glass at (x, y) shows, with up along [up], at [exposure] lux a candela of the screen, [indoors] likely under a roof. */
+        fun light(x: Double, y: Double, up: DoubleArray, exposure: Double = STRONG, indoors: Double = 1.0): Double {
             if (hypot(x, y) > 1.0) return 0.0
             val n = facing(x, y)
             val nv = n[2]
@@ -166,7 +211,8 @@ class GlassGlintTest {
             val u = hypot(hypot(up[0], up[1]), up[2])
             val c = ((look[0] * up[0] + look[1] * up[1] + look[2] * up[2]) / u).coerceIn(-1.0, 1.0)
             val reflects = 0.04 + 0.96 * (1 - nv).pow(5)
-            return 1 - exp(-15.0 * reflects * room(c) * dim)
+            val seen = indoors * room(c) / onLevel + (1 - indoors) * sky(c)
+            return 0.35 * (1 - exp(-0.4 * reflects * seen * exposure / 0.35))
         }
     }
 
@@ -278,23 +324,28 @@ class GlassGlintTest {
         val c31 = cos(Math.toRadians(31.0))
         val c33 = cos(Math.toRadians(33.0))
         val c32 = cos(Math.toRadians(32.0))
-        assertEquals(0.47, Glint.radiance(1.0), 1e-12)
-        assertEquals(0.47 * (0.25 + 0.75 * c31.pow(8)), Glint.radiance(c31), 1e-12)
-        assertEquals(0.03 + 0.01 * c33, Glint.radiance(c33), 1e-12)
-        assertEquals(0.5 * (0.03 + 0.01 * c32) + 0.5 * 0.47 * (0.25 + 0.75 * c32.pow(8)), Glint.radiance(c32), 1e-9)
-        assertEquals(0.003 + 0.027 * 0.5, Glint.radiance(0.0), 1e-12)
-        assertEquals(0.003, Glint.radiance(-1.0), 1e-12)
+        assertEquals(0.47, Glint.room(1.0), 1e-12)
+        assertEquals(0.47 * (0.25 + 0.75 * c31.pow(8)), Glint.room(c31), 1e-12)
+        assertEquals(0.03 + 0.01 * c33, Glint.room(c33), 1e-12)
+        assertEquals(0.5 * (0.03 + 0.01 * c32) + 0.5 * 0.47 * (0.25 + 0.75 * c32.pow(8)), Glint.room(c32), 1e-9)
+        assertEquals(0.003 + 0.027 * 0.5, Glint.room(0.0), 1e-12)
+        assertEquals(0.003, Glint.room(-1.0), 1e-12)
+        println("MEASURE the room's light on the level: %.8f, by Simpson %.8f".format(Glint.ROOM_ON_LEVEL, Worked.onLevel))
+        assertEquals("the room's light on the level", Worked.onLevel, Glint.ROOM_ON_LEVEL, Worked.onLevel * 1e-6)
         var worst = 0.0
         val random = java.util.Random(7)
         val ups = listOf(flat, readingAngle, upright, rolled, askew, doubleArrayOf(0.2, -0.5, -0.84), doubleArrayOf(-3.0, 4.0, 5.0))
+        val exposures = doubleArrayOf(Glint.DEFAULT_EXPOSURE, STRONG, 0.12 * Glint.DEFAULT_EXPOSURE, 200.0)
+        val roofs = doubleArrayOf(1.0, 0.0, 0.5, 0.83)
         for (up in ups) for (k in 0 until 3000) {
             val x = random.nextDouble() * 2.1 - 1.05
             val y = random.nextDouble() * 2.1 - 1.05
-            val dim = if (k % 2 == 0) 1.0 else 0.12
-            worst = max(worst, abs(Glint.lightAt(x, y, up[0], up[1], up[2], dim) - Worked.light(x, y, up, dim)))
+            val exposure = exposures[k % exposures.size]
+            val indoors = roofs[(k / exposures.size) % roofs.size]
+            worst = max(worst, abs(Glint.lightAt(x, y, up[0], up[1], up[2], exposure, indoors) - Worked.light(x, y, up, exposure, indoors)))
         }
         println("MEASURE what the glass shows against it worked out from scratch: %.2e at worst".format(worst))
-        assertTrue("the glass shows something else: $worst", worst < 1e-9)
+        assertTrue("the glass shows something else: $worst", worst < 1e-8)
     }
 
     /**
@@ -325,7 +376,8 @@ class GlassGlintTest {
         }
     }
 
-    private val tint = intArrayOf(0xE8, 0xF0, 0xFF)
+    /** The lamp's colour, which the glass is drawn in indoors. */
+    private val tint = intArrayOf(0xFF, 0xF2, 0xE0)
 
     /**
      * How much of the glass's light was laid over the bare dial at pixel
@@ -349,7 +401,7 @@ class GlassGlintTest {
      * couple of texels, where the map shows averages instead (see
      * `the rounded edge drawn as the eye would average it`).
      */
-    private fun against(lit: IntArray, bare: IntArray, b: Double, up: DoubleArray, dim: Double = 1.0): Against {
+    private fun against(lit: IntArray, bare: IntArray, b: Double, up: DoubleArray, exposure: Double = STRONG, indoors: Double = 1.0): Against {
         val errors = ArrayList<Double>()
         var brightest = -1.0
         var bx = 0
@@ -359,7 +411,7 @@ class GlassGlintTest {
             val dy = (y + 0.5 - side / 2.0) / b
             if (hypot(dx, dy) > Glint.CAP_END - 0.02) continue
             val drawn = laid(lit, bare, y * side + x) ?: continue
-            errors += abs(drawn - Glint.lightAt(dx, dy, up[0], up[1], up[2], dim))
+            errors += abs(drawn - Glint.lightAt(dx, dy, up[0], up[1], up[2], exposure, indoors))
             if (drawn > brightest) {
                 brightest = drawn
                 bx = x
@@ -498,20 +550,28 @@ class GlassGlintTest {
     fun `the lamp ends cleanly, where the look leaves it`() {
         val up = readingAngle
         val edge = 1.6 * sin(Math.toRadians(6.5))
-        fun light(y: Double) = Glint.lightAt(0.0, -y, up[0], up[1], up[2])
+        // Clean, as the room is: at the light a room gives, where the
+        // glass shows it in proportion.
+        fun light(y: Double, exposure: Double = Glint.DEFAULT_EXPOSURE) = Glint.lightAt(0.0, -y, up[0], up[1], up[2], exposure)
         val dark = light(edge - 0.01)
         val lit = light(edge + 0.01)
         println("MEASURE the lamp's edge at %.4f: %.4f a hundredth inside, %.4f a hundredth out".format(edge, dark, lit))
         assertTrue("the lamp's edge is not clean: $dark, $lit", lit > 5 * dark)
-        val half = (dark + lit) / 2
-        var lo = edge - 0.01
-        var hi = edge + 0.01
-        repeat(60) {
-            val mid = (lo + hi) / 2
-            if (light(mid) < half) lo = mid else hi = mid
+        fun across(exposure: Double): Pair<Double, Double> {
+            val half = (light(edge - 0.01, exposure) + light(edge + 0.01, exposure)) / 2
+            var lo = edge - 0.01
+            var hi = edge + 0.01
+            repeat(60) {
+                val mid = (lo + hi) / 2
+                if (light(mid, exposure) < half) lo = mid else hi = mid
+            }
+            return lo to half
         }
-        println("MEASURE half way across the lamp's edge at %.5f of the way out, worked out at %.5f".format(lo, edge))
-        assertEquals("the lamp's edge is not where the look leaves it", edge, lo, 0.001)
+        val (at, _) = across(Glint.DEFAULT_EXPOSURE)
+        println("MEASURE half way across the lamp's edge at %.5f of the way out, worked out at %.5f".format(at, edge))
+        assertEquals("the lamp's edge is not where the look leaves it", edge, at, 0.001)
+        // And drawn, in a bright room, where it is read off the pixels.
+        val (strongAt, half) = across(STRONG)
         // Drawn: down the pixels straight above the middle, where the
         // light crosses half way.
         val view = clock(glint = true, up = up)
@@ -529,7 +589,7 @@ class GlassGlintTest {
             }
             below = here
         }
-        val want = side / 2.0 - edge * b
+        val want = side / 2.0 - strongAt * b
         println("MEASURE drawn, the lamp's edge crosses half way at y %.2f; worked out at %.2f".format(crossed, want))
         assertEquals("the drawn lamp's edge is not where it was worked out", want, crossed, 1.0)
     }
@@ -558,8 +618,8 @@ class GlassGlintTest {
             if (r >= Glint.CAP_END && dy < -0.9) edgeMost = max(edgeMost, drawn)
             if (dy > 0.05) lowerMost = max(lowerMost, drawn)
         }
-        val dome = Glint.lightAt(0.0, -0.8, 0.0, 1.0, 0.0)
-        val above = Glint.lightAt(0.0, -0.75, 0.0, 1.0, 0.0)
+        val dome = Glint.lightAt(0.0, -0.8, 0.0, 1.0, 0.0, STRONG)
+        val above = Glint.lightAt(0.0, -0.75, 0.0, 1.0, 0.0, STRONG)
         println("MEASURE standing up: the rounded edge at twelve %.3f, the dome at 0.8 %.3f and 0.75 %.3f, the lower half at most %.3f".format(
             edgeMost, dome, above, lowerMost
         ))
@@ -640,19 +700,20 @@ class GlassGlintTest {
     }
 
     /**
-     * At night the room is dark — [Glint.lightAt] with an eighth of the
-     * light — and drawn so: on a clock that was already showing the day,
-     * too, the moment night falls on it.
+     * Before the light sensor has said — or on a phone with none — the
+     * glass shows a lived-in room of 150 lux against a screen at two
+     * fifths, and at night an eighth of it, and is drawn so: on a clock
+     * that was already showing the day, too, the moment night falls on it.
      */
     @Test
     fun `at night the room is dark`() {
-        val view = clock(glint = true, up = readingAngle)
+        val view = clock(glint = true, up = readingAngle, ambience = null)
         shot(view)
         view.theme = ClockThemes.dim(ClockThemes.MIDNIGHT)
         val lit = shot(view)
-        val bare = shot(clock(glint = false, up = readingAngle, night = true))
-        val seen = against(lit, bare, view.glassRadiusForTest().toDouble(), readingAngle, 0.12)
-        val day = Glint.lightAt(0.0, -0.6123, 0.0, sqrt(0.5), sqrt(0.5))
+        val bare = shot(clock(glint = false, up = readingAngle, night = true, ambience = null))
+        val seen = against(lit, bare, view.glassRadiusForTest().toDouble(), readingAngle, 0.12 * Glint.DEFAULT_EXPOSURE)
+        val day = Glint.lightAt(0.0, -0.6123, 0.0, sqrt(0.5), sqrt(0.5), Glint.DEFAULT_EXPOSURE)
         println("MEASURE at night: off by %.4f on average, %.4f at worst; brightest %.3f against %.3f by day".format(seen.mean, seen.most, seen.brightest, day))
         assertTrue("at night not drawn as worked out", seen.mean < 0.003 && seen.most < 0.03)
         assertTrue("at night as bright as by day: ${seen.brightest}", seen.brightest < day / 4)
@@ -795,5 +856,15 @@ class GlassGlintTest {
 
     companion object {
         const val WINDOWS_VISIBLE = "robolectric.areWindowsMarkedVisible"
+
+        /**
+         * A bright room against a screen half up, for the tests that read
+         * the drawn glass pixel by pixel and want its light well clear of
+         * the last bit: the lamp's middle a quarter of white, as the
+         * glass was first drawn.
+         */
+        const val STRONG_LUX = 5300.0
+        const val STRONG_LEVEL = 0.5
+        val STRONG = STRONG_LUX / Surroundings.screenNits(STRONG_LEVEL)
     }
 }
