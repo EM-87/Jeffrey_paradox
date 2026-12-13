@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -148,7 +147,7 @@ class SandHourglassView @JvmOverloads constructor(
     private var cells = ByteArray(0)
     private var moved = BooleanArray(0)
 
-    /** A stable speckle per cell, so the sand has grain instead of flatness. */
+    /** A stable speckle per cell, so the sand has grain instead of flatness: which of [Sand.SHADES] it is. */
     private var speckle = ByteArray(0)
     private var pixels = IntArray(0)
     private var bitmap: Bitmap? = null
@@ -384,7 +383,7 @@ class SandHourglassView @JvmOverloads constructor(
         if (structural) {
             cells = ByteArray(cols * rows)
             moved = BooleanArray(cols * rows)
-            speckle = ByteArray(cols * rows) { Random.nextInt(4).toByte() }
+            speckle = ByteArray(cols * rows) { Sand.shadeFor(Random.nextInt(100)).toByte() }
             pixels = IntArray(cols * rows)
             bitmap = Bitmap.createBitmap(cols, rows, Bitmap.Config.ARGB_8888)
 
@@ -417,18 +416,9 @@ class SandHourglassView @JvmOverloads constructor(
         return structural
     }
 
-    /** Four shades around the sand colour, picked per cell and never changing. */
+    /** The sand's four shades — see [Sand] — one picked per cell and never changing. */
     private fun rebuildPalette() {
-        val base = theme.decimal
-        for (k in 0 until 4) {
-            val f = 0.86f + k * 0.09f
-            palette[k] = Color.argb(
-                255,
-                (Color.red(base) * f).toInt().coerceIn(0, 255),
-                (Color.green(base) * f).toInt().coerceIn(0, 255),
-                (Color.blue(base) * f).toInt().coerceIn(0, 255)
-            )
-        }
+        Sand.shades(theme).copyInto(palette)
     }
 
     /**

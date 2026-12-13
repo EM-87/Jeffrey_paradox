@@ -108,7 +108,7 @@ class HourglassView @JvmOverloads constructor(
 
         glassPaint.color = theme.rim
         glassPaint.strokeWidth = w * 0.035f
-        sandPaint.color = theme.decimal
+        sandPaint.color = Sand.colour(theme)
 
         val fraction = (remainingMs.toFloat() / totalMs).coerceIn(0f, 1f)
         val bulbHeight = midY - glassTop
