@@ -88,9 +88,12 @@ class HemisphereView @JvmOverloads constructor(
      * you, the way to the place it is overhead — round the world once a
      * day, rising in the east of the picture and setting in its west.
      */
-    private fun sunBearing(): Double {
+    private fun sunBearing(): Double = sunBearingAt(nowMs())
+
+    /** The same, at [ms]. */
+    private fun sunBearingAt(ms: Long): Double {
         if (view != Hemisphere.View.HERE) return sunAt
-        val sub = Hemisphere.subsolar(nowMs())
+        val sub = Hemisphere.subsolar(ms)
         val at = Hemisphere.project(view, sub[0], sub[1], sub[1], Hemisphere.hereSunAt(sub[1], longitude), hereLat())
         return Math.toDegrees(Math.atan2(-at[1], at[0]))
     }
@@ -362,6 +365,19 @@ class HemisphereView @JvmOverloads constructor(
     var onZoomed: ((Float) -> Unit)? = null
 
     /**
+     * Another city of the world clock: where it is, the zone its clocks
+     * keep, and its colour — see [drawPlaces].
+     */
+    class Place(val lat: Double, val lon: Double, val zone: java.util.TimeZone, val colour: Int)
+
+    /** The world clock's cities, each a dot of its own colour on the world. */
+    var places: List<Place> = emptyList()
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    /**
      * Whether the world comes in over its dial each time it comes on the
      * screen — see [enter]. The app's own globe does; one on a desk, whose
      * size is the desk's and the sky's beside it, does not, and being told
@@ -609,6 +625,212 @@ class HemisphereView @JvmOverloads constructor(
     /** For the tests: where the moon's mark is, so that it can be taken hold of. */
     internal fun moonMarkForTest(): android.graphics.PointF = moonMark()
 
+    /** Where the sun's mark is on the glass now. */
+    private fun sunMark(): android.graphics.PointF {
+        val a = Math.toRadians(sunBearing())
+        val at = marksAt(worldR())
+        return android.graphics.PointF(
+            width / 2f + (cos(a) * at).toFloat(), height / 2f - (sin(a) * at).toFloat()
+        )
+    }
+
+    /**
+     * Whether a finger at [x], [y] has come down on the sun, from over you.
+     *
+     * "Espero que se pueda girar el sol alrededor de la tierra a modo
+     * interactivo." From over you the ground stands still and the sun goes
+     * round it once a day, so its mark is the thing to take hold of — as
+     * the moon's is on the views down a pole, as widely, and only there:
+     * on those the sun is nailed and the world turns under it.
+     */
+    private fun sunUnder(x: Float, y: Float): Boolean {
+        if (view != Hemisphere.View.HERE || !showSun || dialless) return false
+        val mark = sunMark()
+        return kotlin.math.hypot(x - mark.x, y - mark.y) <= min(width, height) * MOON_REACH
+    }
+
+    /**
+     * How far the clock has to be wound for the sun's mark to stand at
+     * [bearingDeg], from over you: to the nearest time it does, before or
+     * after, in milliseconds.
+     *
+     * There is no pace to step by. The sun's way round you is a closed
+     * curve, gone round once a day, but not evenly — quickest about noon,
+     * and the faster the nearer it passes overhead — and it does not
+     * always go round you: when its parallel does not lie between you
+     * and the far side of the world, as from Dakar in June, it swings out
+     * to the east-north-east in the morning, back to the north at noon
+     * and out to the west-north-west in the afternoon, turning back at
+     * the two farthest points. So the day either side of now is walked
+     * outward a stride at a time, both ways at once, until a stride holds
+     * the bearing — the sun going through it, not round the back of the
+     * world from it — and Brent's method narrows that stride to the
+     * millisecond; where the sun passes so near overhead that it swings
+     * from east to west at once, that is the moment it is carried over
+     * the top. And where the bearing is never reached in the whole day —
+     * the finger carried on past where the sun turns — the clock goes to
+     * the moment it turns, found by golden section, and the sun waits
+     * there for the finger. Where two strides the same way out both hold
+     * it, the nearer time wins — except for a sun waiting at its turn,
+     * which goes back the way it came when the finger comes back to it:
+     * nearest is not always that way, because the sun is not as quick
+     * either side of its turn.
+     */
+    private fun windSunTo(bearingDeg: Double): Long {
+        val from = nowMs()
+        val miss = { ms: Long -> Hemisphere.wrap(sunBearingAt(ms) - bearingDeg) }
+        val here = miss(from)
+        var ahead = here
+        var behind = here
+        var after: Long? = null
+        var before: Long? = null
+        var nearest = from
+        var nearestMiss = abs(here)
+        var stride = 1L
+        while (stride * SUN_STRIDE_MS <= SUN_WALK_MS) {
+            val out = stride * SUN_STRIDE_MS
+            val aheadNext = miss(from + out)
+            val behindNext = miss(from - out)
+            if (after == null) after = sunCrossing(from + out - SUN_STRIDE_MS, ahead, from + out, aheadNext, miss)
+            if (before == null) before = sunCrossing(from - out, behindNext, from - out + SUN_STRIDE_MS, behind, miss)
+            val at = when (sunCameFrom) {
+                1 -> after
+                -1 -> before
+                else -> when {
+                    after == null -> before
+                    before == null -> after
+                    after - from <= from - before -> after
+                    else -> before
+                }
+            }
+            if (at != null) {
+                sunCameFrom = 0
+                return at - from
+            }
+            if (abs(aheadNext) < nearestMiss) { nearest = from + out; nearestMiss = abs(aheadNext) }
+            if (abs(behindNext) < nearestMiss) { nearest = from - out; nearestMiss = abs(behindNext) }
+            ahead = aheadNext
+            behind = behindNext
+            stride++
+        }
+        (after ?: before)?.let {
+            sunCameFrom = 0
+            return it - from
+        }
+        val turn = sunTurning(nearest - SUN_STRIDE_MS, nearest + SUN_STRIDE_MS) { abs(miss(it)) }
+        if (sunCameFrom == 0) sunCameFrom = java.lang.Long.signum(from - turn)
+        return turn - from
+    }
+
+    /**
+     * Which side of its turn a sun carried past it came from: later (1),
+     * earlier (−1), or neither (0) while it is not waiting at one.
+     */
+    private var sunCameFrom = 0
+
+    /**
+     * Where between [a] and [b] the sun stands at the bearing it [miss]es
+     * by [missA] and [missB] at either end, or null if it does not: the
+     * misses of opposite signs, and small enough between them that the
+     * sun went through the bearing rather than round the back of the
+     * world from it.
+     */
+    private fun sunCrossing(a: Long, missA: Double, b: Long, missB: Double, miss: (Long) -> Double): Long? {
+        val opposite = (missA <= 0.0 && missB >= 0.0) || (missA >= 0.0 && missB <= 0.0)
+        if (!opposite || abs(missA) + abs(missB) >= 180.0) return null
+        return sunBrent(a, missA, b, missB, miss)
+    }
+
+    /**
+     * Where between [a] and [b], whose misses [missA] and [missB] are of
+     * opposite signs, the miss is nought: Brent's method — inverse
+     * quadratic interpolation where it can be trusted, the secant where
+     * not, and halving where neither closes in — to half a millisecond.
+     */
+    private fun sunBrent(a: Long, missA: Double, b: Long, missB: Double, miss: (Long) -> Double): Long {
+        // Measured from a, to keep the arithmetic small.
+        var xa = 0.0
+        var fa = missA
+        var xb = (b - a).toDouble()
+        var fb = missB
+        var xc = xb
+        var fc = fb
+        var d = xb - xa
+        var e = d
+        for (look in 0 until SUN_BRENT_LOOKS) {
+            if ((fb > 0.0 && fc > 0.0) || (fb < 0.0 && fc < 0.0)) {
+                xc = xa; fc = fa; d = xb - xa; e = d
+            }
+            if (abs(fc) < abs(fb)) {
+                xa = xb; xb = xc; xc = xa
+                fa = fb; fb = fc; fc = fa
+            }
+            val half = 0.5 * (xc - xb)
+            if (abs(half) <= SUN_BRENT_MS || fb == 0.0) break
+            if (abs(e) >= SUN_BRENT_MS && abs(fa) > abs(fb)) {
+                val s = fb / fa
+                var p: Double
+                var q: Double
+                if (xa == xc) {
+                    p = 2.0 * half * s
+                    q = 1.0 - s
+                } else {
+                    val qa = fa / fc
+                    val r = fb / fc
+                    p = s * (2.0 * half * qa * (qa - r) - (xb - xa) * (r - 1.0))
+                    q = (qa - 1.0) * (r - 1.0) * (s - 1.0)
+                }
+                if (p > 0.0) q = -q
+                p = abs(p)
+                if (2.0 * p < min(3.0 * half * q - abs(SUN_BRENT_MS * q), abs(e * q))) {
+                    e = d
+                    d = p / q
+                } else {
+                    d = half
+                    e = d
+                }
+            } else {
+                d = half
+                e = d
+            }
+            xa = xb
+            fa = fb
+            xb += if (abs(d) > SUN_BRENT_MS) d else if (half > 0.0) SUN_BRENT_MS else -SUN_BRENT_MS
+            fb = miss(a + Math.round(xb))
+        }
+        return a + Math.round(xb)
+    }
+
+    /** Where between [a] and [b] the [miss] is least: golden section, to the millisecond. */
+    private fun sunTurning(a: Long, b: Long, miss: (Long) -> Double): Long {
+        val golden = (Math.sqrt(5.0) - 1.0) / 2.0
+        var lo = a.toDouble()
+        var hi = b.toDouble()
+        var x1 = hi - golden * (hi - lo)
+        var x2 = lo + golden * (hi - lo)
+        var f1 = miss(Math.round(x1))
+        var f2 = miss(Math.round(x2))
+        while (hi - lo > 1.0) {
+            if (f1 < f2) {
+                hi = x2; x2 = x1; f2 = f1
+                x1 = hi - golden * (hi - lo); f1 = miss(Math.round(x1))
+            } else {
+                lo = x1; x1 = x2; f1 = f2
+                x2 = lo + golden * (hi - lo); f2 = miss(Math.round(x2))
+            }
+        }
+        return Math.round((lo + hi) / 2.0)
+    }
+
+    /** Whether a finger has the sun, and how far off its middle it took hold. */
+    private var sunHeld = false
+    private var sunGrip = 0.0
+
+    /** For the tests: where the sun's mark is, and whether a finger has it. */
+    internal fun sunMarkForTest(): android.graphics.PointF = sunMark()
+
+    internal fun sunHeldForTest(): Boolean = sunHeld
+
     /** For the tests: whether the days are still falling away. */
     internal fun glidingForTest(): Boolean = gliding
 
@@ -633,6 +855,7 @@ class HemisphereView @JvmOverloads constructor(
         spinning = false
         spin = WorldSpin.State()
         moonHeld = false
+        sunHeld = false
         gliding = false
         wound = 0L
         zoom = Hemisphere.ZOOM_MIN
@@ -696,9 +919,19 @@ class HemisphereView @JvmOverloads constructor(
                 downX = event.x
                 downY = event.y
                 downAt = android.os.SystemClock.uptimeMillis()
-                // The moon first: it is the smaller thing, and where its
+                // The sun, from over you, where it is the thing that goes
+                // round; then the moon, on the views down a pole, before
+                // the world — it is the smaller thing, and where its
                 // reach laps over the edge of the world it is the moon
                 // that was meant.
+                sunHeld = sunUnder(event.x, event.y)
+                if (sunHeld) {
+                    sunGrip = Hemisphere.wrap(rimAngleAt(event.x, event.y) - sunBearing())
+                    sunCameFrom = 0
+                    turning = false
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    return true
+                }
                 moonHeld = moonUnder(event.x, event.y)
                 if (moonHeld) {
                     moonGrip = Hemisphere.wrap(
@@ -724,6 +957,13 @@ class HemisphereView @JvmOverloads constructor(
                 if (turning) parent?.requestDisallowInterceptTouchEvent(true)
             }
             android.view.MotionEvent.ACTION_MOVE -> {
+                if (sunHeld) {
+                    // The mark goes where the finger is, less however far
+                    // off its middle it was taken, and the clock with it.
+                    wound += windSunTo(rimAngleAt(event.x, event.y) - sunGrip)
+                    invalidate()
+                    return true
+                }
                 if (moonHeld) {
                     // The mark goes where the finger is, less however far
                     // off its middle it was taken, and the clock is wound
@@ -760,7 +1000,7 @@ class HemisphereView @JvmOverloads constructor(
                     // either is one that came down beside them: two are
                     // a pinch, and a pinch takes the world out of the
                     // hand as well.
-                    if (!moonHeld && oneFinger &&
+                    if (!moonHeld && !sunHeld && oneFinger &&
                         event.actionMasked == android.view.MotionEvent.ACTION_UP &&
                         kotlin.math.hypot(event.x - downX, event.y - downY) <=
                         android.view.ViewConfiguration.get(context).scaledTouchSlop &&
@@ -774,6 +1014,7 @@ class HemisphereView @JvmOverloads constructor(
                     // it stayed wound to whenever the pinch began, until
                     // the next touch.
                     moonHeld = false
+                    sunHeld = false
                     if (wound != 0L && !spinning) comeHome()
                     return true
                 }
@@ -1406,6 +1647,7 @@ class HemisphereView @JvmOverloads constructor(
         if (showSun && !dialless && sunLeft > 0.01f) drawSunMark(canvas, cx, cy, r, marksAt, sunLeft)
         if (moonOnRim()) drawMoonMark(canvas, cx, cy, r, marksAt, ms)
         if (ring) drawAlarms(canvas, cx, cy, ringR, fade)
+        drawPlaces(canvas, cx, cy, r, subLon)
         if (located) drawYou(canvas, cx, cy, r, subLat, subLon, ring)
         if (ring) drawHours(canvas, cx, cy, ringR, fade)
         drawLegend(canvas, cx, cy, r)
@@ -2165,6 +2407,57 @@ class HemisphereView @JvmOverloads constructor(
     }
 
     /**
+     * The world clock's cities: a dot of its own colour on each, and a
+     * string of beads in that colour pointing at the hour its clocks say.
+     *
+     * "Varios puntos como el de la coordenada GPS, de distintos colores…
+     * sobre la ciudad a la que se le quiere ver la hora, de modo que
+     * podamos tener varios puntos con varias líneas discontinuas indicando
+     * la hora de varias ciudades simultáneamente." The beads are the
+     * meridian the city's zone keeps — its offset from Greenwich, summer
+     * time included, at fifteen degrees an hour — and not the city's own:
+     * the hour on a clock in Madrid is the sun's hour some way east of
+     * Madrid, and it is the clock's hour a world clock is for. Yours has
+     * both, the red through your dot and the blue your clock keeps, and
+     * that gap is drawn for you; for another city it would be two strings
+     * of beads where one was asked for.
+     *
+     * Under your own dot, and smaller, so you stay the one with the ring
+     * that pings. On the ball, which has no ring of hours, only the dots.
+     * A city round the back of the world is faint, as you are.
+     */
+    private fun drawPlaces(canvas: Canvas, cx: Float, cy: Float, r: Float, subLon: Double) {
+        val now = nowMs()
+        for (place in places) {
+            val on = Hemisphere.project(view, place.lat, place.lon, subLon, pin, hereLat())
+            val seen = if (on[2] < 0.0) BEHIND else 1f
+            if (Hemisphere.hasRimScale(view)) {
+                val keeps = Hemisphere.project(
+                    view, place.lat, Hemisphere.zoneMeridian(place.zone.getOffset(now)), subLon, pin, hereLat()
+                )
+                val len = kotlin.math.hypot(keeps[0], keeps[1])
+                if (len > 1e-6) {
+                    beads(
+                        canvas, cx, cy, r,
+                        (keeps[0] / len).toFloat(), (keeps[1] / len).toFloat(), place.colour, PLACE_FROM, seen = seen
+                    )
+                }
+            }
+            val x = cx + (on[0] * r).toFloat()
+            val y = cy + (on[1] * r).toFloat()
+            fill.color = place.colour
+            fill.alpha = (255 * seen).toInt()
+            canvas.drawCircle(x, y, r * PLACE_DOT, fill)
+            fill.alpha = 255
+            line.color = place.colour
+            line.strokeWidth = r * 0.008f
+            line.alpha = (255 * seen).toInt()
+            canvas.drawCircle(x, y, r * PLACE_RING, line)
+            line.alpha = 255
+        }
+    }
+
+    /**
      * A meridian, as a string of beads from the middle out to the rim.
      *
      * Dashes before, and a dash is a piece of a line: two dashed lines a
@@ -2341,6 +2634,23 @@ class HemisphereView @JvmOverloads constructor(
         const val YOU = 0xFFFF4B4B.toInt()
 
         /**
+         * The world clock's cities, in order: hues clear of your red, your
+         * clock's blue, the alarms' green and the sun's yellow — orange,
+         * violet, turquoise, magenta, chartreuse — and then white.
+         */
+        val PLACE_COLOURS = intArrayOf(
+            0xFFFF8C2B.toInt(), 0xFFA97BFF.toInt(), 0xFF2DE2C4.toInt(),
+            0xFFFF5CC8.toInt(), 0xFFB8F02E.toInt(), 0xFFF2F2F2.toInt()
+        )
+
+        /** A city's dot and its ring, as shares of the world's radius: smaller than yours. */
+        const val PLACE_DOT = 0.018f
+        const val PLACE_RING = 0.040f
+
+        /** Where a city's beads start, as a share of the radius: clear of yours. */
+        const val PLACE_FROM = 0.22f
+
+        /**
          * And the meridian your clock keeps, which is a different colour
          * because it is a different claim: the red one is where you are
          * and the blue one is where your hour comes from.
@@ -2365,6 +2675,16 @@ class HemisphereView @JvmOverloads constructor(
          * a share of the shorter side: a centimetre across on a phone.
          */
         const val MOON_REACH = 0.07f
+
+        /**
+         * The walk for the sun's bearing: a stride of five minutes, half a
+         * day either way, and Brent's method to half a millisecond — in
+         * never more looks than twice what halving alone would take.
+         */
+        const val SUN_STRIDE_MS = 300_000L
+        const val SUN_WALK_MS = 43_200_000L
+        const val SUN_BRENT_MS = 0.5
+        const val SUN_BRENT_LOOKS = 40
 
         /**
          * How long the days take to fall away once the moon is let go:

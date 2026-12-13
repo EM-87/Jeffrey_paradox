@@ -5628,6 +5628,15 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             else alarms.filter { it.enabled }.map {
                 it.hour * 3_600_000L + it.minute * 60_000L
             }
+        // And the world clock's cities, a dot of its own colour on each.
+        world.places = WorldClocks.chosen(prefs).mapIndexedNotNull { i, city ->
+            ZonePlaces.of(this, city.tzId)?.let {
+                HemisphereView.Place(
+                    it.lat, it.lon, city.zone,
+                    HemisphereView.PLACE_COLOURS[i % HemisphereView.PLACE_COLOURS.size]
+                )
+            }
+        }
         DayNight.configure(this)
         world.located = DayNight.hasFix()
         if (DayNight.hasFix()) {
