@@ -60,9 +60,48 @@ object Moonlight {
 
     fun up(cosZenith: Double): Double = ((cosZenith - SET) / (RISE - SET)).coerceIn(0.0, 1.0)
 
+    /**
+     * Cloud by night: how many times more of the moon's light its top
+     * throws back than the ground the veil is for, and how much of a
+     * city's light under it it hides.
+     *
+     * "De noche siguen sin dibujarse nubes. Para velo lunar debiera no?"
+     * Measured off the satellite's picture of the night of the full moon
+     * of 26 October — see [NightLightStore] — between sixty north and
+     * south: the clear sea's grey at 61, the thickest cloud's at 228,
+     * and the same places by the new moon at 7. A hundred and sixty-
+     * seven over fifty-four: four times. The ground under the veil is
+     * mostly that sea, so cloud wears the veil four times as strong. And
+     * nine parts in ten of a city's light gone under the thickest cloud
+     * there is.
+     *
+     * Nothing else of the ground goes: by the new moon a cloud is as dark
+     * as the dark under it, and is seen only by the cities it puts out.
+     * Drawn first as the night sea's own colour, it laid dark patches on
+     * the land, which the globe draws lighter than the sea by night, and
+     * a dark band along the dusk, where cloud stands in the sun longer
+     * than the ground and is lighter, not darker.
+     */
+    const val CLOUD_ALBEDO = 4.0
+    const val CLOUD_HIDES = 0.9
+
     /** One pixel of the veil at this [lit] moon, where the moon stands this high. */
     fun pixel(lit: Double, cosZenith: Double): Int {
         val a = Math.round(alpha(lit) * up(cosZenith) * 255).toInt().coerceIn(0, 255)
         return (a shl 24) or (TINT and 0x00FFFFFF)
+    }
+
+    /**
+     * One pixel of the moonlight on the thickest cloud's top, over and
+     * above the veil already on the ground under it: laid over a veil of
+     * a, a layer of b of the same colour makes a + b(1 − a) of it, so for
+     * the cloud to wear [CLOUD_ALBEDO] times the veil in all b is
+     * (CLOUD_ALBEDO − 1)·a/(1 − a) — and a thinner cloud, cut to as much
+     * of it as there is, wears as much more as it is thick.
+     */
+    fun topPixel(lit: Double, cosZenith: Double): Int {
+        val a = alpha(lit) * up(cosZenith)
+        val b = if (a >= 1.0) 1.0 else ((CLOUD_ALBEDO - 1.0) * a / (1.0 - a)).coerceIn(0.0, 1.0)
+        return (Math.round(b * 255).toInt().coerceIn(0, 255) shl 24) or (TINT and 0x00FFFFFF)
     }
 }

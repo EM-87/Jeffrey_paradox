@@ -43,7 +43,10 @@ import kotlin.math.sqrt
  * visible picture is believed only as far as the glitter, worked out as
  * Cox and Munk have it, lets it be — and what was left, the two
  * satellites' different ways with cloud seen from far off, is evened out
- * by believing the lesser cloud at the seam.
+ * by believing the lesser cloud at the seam: in the visible picture only,
+ * and only where the step stands out from what a cloud's own edges do.
+ * The infrared has no seams to speak of, and evening it out as well was
+ * cutting clouds wherever their own edges stood near a seam.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -304,24 +307,25 @@ class CloudSeamsTest {
     /**
      * A cloud's edge that crosses a seam slantwise is a cloud's edge and
      * not a seam: a band of thick cloud forty pixels wide running down
-     * the picture at forty-five degrees through the seam at 22.75 east,
-     * on clear sea, by night — every row of it as much cloud after as the
-     * band is, and none taken off at the seam. Taken row by row, the rows
-     * where the band's edge crossed the seam would have been brought down;
-     * the middle of nine rows' steps is the band's nothing.
+     * both pictures at forty-five degrees through the seam at 22.75 east,
+     * on clear sea, with the sun overhead there — every row of it as much
+     * cloud after as the band is, and none taken off at the seam. Taken
+     * row by row, the rows where the band's edge crossed the seam would
+     * have been brought down; the middle of the rows' steps is the band's
+     * nothing.
      */
     @Test
     fun `a cloud's edge across a seam is not a seam`() {
         val w = LiveClouds.WIDTH
         val h = LiveClouds.HEIGHT
         val seam = Math.round((22.75 + 180.0) * w / 360.0).toInt()
-        val infrared = IntArray(w * h) { i ->
+        val picture = IntArray(w * h) { i ->
             val y = i / w
             val x = i % w
             val across = x - seam - (y - h / 2)
             if (y in 60 until 300 && across in -20 until 20) grey(210) else grey(60 + (x % 3))
         }
-        val field = LiveClouds.field(infrared, null, w, h, 0.0, -160.0)
+        val field = LiveClouds.field(picture, picture, w, h, 0.0, 22.75)
         var short = 0
         for (y in 80 until 280) {
             for (k in -16 until 16) {
@@ -482,5 +486,145 @@ class CloudSeamsTest {
         assertTrue("where the glitter blinds it the visible picture is still believed: ${apart / places}", apart / places < 1.0)
         assertTrue("the glitter is still cloud", glitterNow < glitterWas * 0.6)
 
+    }
+
+    // ------------------------------------------------- what is a seam at all
+
+    private val frames = listOf("2026-11-24T01", "2026-11-24T02", "2026-11-24T03", "2026-11-24T04", "2026-11-24T05", "2026-12-13T11")
+
+    /** Ten places in the middle of one satellite's sight, twelve degrees either side of where each sits: no seam. */
+    private val nowhere = LiveClouds.SATELLITES.flatMap { listOf(it - 12.0, it + 12.0) }.map { if (it < -180.0) it + 360.0 else it }
+
+    private fun hourOf(frame: String) = DailyImageStore.msOf(frame.substring(0, 10))!! + frame.substring(11).toInt() * LiveClouds.HOUR_MS
+
+    /**
+     * How much a picture's greys either side of [seam] differ, band of ten
+     * degrees by band: eleven columns a side, from two pixels off it, and
+     * of the differences between the two sides' tenth, twentieth … ninetieth
+     * percentiles, the middle one. Only bands [lit] on both sides by the
+     * tenth percentile, if asked for.
+     */
+    private fun shifts(picture: IntArray, w: Int, h: Int, seam: Double, lit: Int = 0): List<Int> {
+        val b = Math.round((seam + 180.0) * w / 360.0).toInt()
+        val out = ArrayList<Int>()
+        for (south in -65 until 65 step 10) {
+            val left = ArrayList<Int>()
+            val right = ArrayList<Int>()
+            for (y in 0 until h) {
+                val latitude = latitudeOf(y, h)
+                if (latitude < south || latitude >= south + 10) continue
+                for (k in 2..12) {
+                    val l = LiveClouds.grey(picture[y * w + Math.floorMod(b - 1 - k, w)])
+                    val r = LiveClouds.grey(picture[y * w + Math.floorMod(b + k - 1, w)])
+                    if (l < LiveClouds.NO_DATA) left += l
+                    if (r < LiveClouds.NO_DATA) right += r
+                }
+            }
+            if (left.size < 100 || right.size < 100) continue
+            left.sort()
+            right.sort()
+            if (left[left.size / 10] < lit || right[right.size / 10] < lit) continue
+            val d = (1..9).map { right[it * right.size / 10] - left[it * left.size / 10] }.sorted()
+            out += d[4]
+        }
+        return out
+    }
+
+    /**
+     * The infrared has no seams to speak of, and is taken as it is. Over
+     * the six frames, its greys either side of the five seams differ no
+     * more than either side of ten places in the middle of one
+     * satellite's sight — warmth is warmth whoever looks at it — while the
+     * visible picture's, by day, differ more: light thrown off cloud
+     * depends on where it is seen from. So the hour's cloud is the
+     * infrared's exactly where there is no visible picture to go by.
+     * Evened out as the visible picture is, it was being cut wherever a
+     * cloud's own edge stood near a seam.
+     */
+    @Test
+    fun `the infrared is taken as it is, having no seams`() {
+        val irAt = ArrayList<Int>()
+        val irNowhere = ArrayList<Int>()
+        val seenAt = ArrayList<Int>()
+        val seenNowhere = ArrayList<Int>()
+        for (frame in frames) {
+            val (w, h, infrared) = pixels("nowcoast-ir-$frame.jpg")
+            val visible = pixels("nowcoast-vis-$frame.jpg").third
+            for (seam in LiveClouds.SEAMS) {
+                irAt += shifts(infrared, w, h, seam).map { abs(it) }
+                seenAt += shifts(visible, w, h, seam, lit = 45).map { abs(it) }
+            }
+            for (place in nowhere) {
+                irNowhere += shifts(infrared, w, h, place).map { abs(it) }
+                seenNowhere += shifts(visible, w, h, place, lit = 45).map { abs(it) }
+            }
+        }
+        fun summed(v: List<Int>): Pair<Int, Int> = v.sorted().let { it[it.size / 2] to it[it.size * 9 / 10] }
+        val (irMiddle, irHigh) = summed(irAt)
+        val (irNoMiddle, irNoHigh) = summed(irNowhere)
+        val (seenMiddle, seenHigh) = summed(seenAt)
+        val (seenNoMiddle, seenNoHigh) = summed(seenNowhere)
+        println("MEASURE the infrared either side of the seams, ${irAt.size} bands: $irMiddle at the middle, $irHigh at the ninetieth percentile; " +
+            "of ten places with none, ${irNowhere.size} bands: $irNoMiddle and $irNoHigh")
+        println("MEASURE the visible picture by day either side of the seams, ${seenAt.size} bands: $seenMiddle and $seenHigh; " +
+            "of the ten places, ${seenNowhere.size} bands: $seenNoMiddle and $seenNoHigh")
+        assertTrue("the infrared steps at its seams", irMiddle <= irNoMiddle + 3 && irHigh <= irNoHigh + 5)
+        assertTrue("the visible picture does not step at its seams", seenMiddle >= seenNoMiddle + 3 && seenHigh > seenNoHigh)
+        // Taken as it is: by night, and with no visible picture, the
+        // hour's cloud is the infrared's to the last pixel.
+        val (w, h, infrared) = pixels("nowcoast-ir-2026-11-24T05.jpg")
+        val raw = LiveClouds.infraredCloud(infrared, w, h)
+        val kept = LiveClouds.kept(infrared, w, h)
+        val field = LiveClouds.field(infrared, null, w, h, 0.0, 0.0)
+        var apart = 0
+        for (i in raw.indices) {
+            val expected = if (raw[i] <= 0f) 0 else (raw[i] * ((kept[i].toInt() and 0xFF) / 255f) + 0.5f).toInt().coerceIn(0, 255)
+            if ((field[i].toInt() and 0xFF) != expected) apart++
+        }
+        assertEquals("pixels of the infrared's cloud changed", 0, apart)
+    }
+
+    /**
+     * The visible picture's seams are evened out only where they stand
+     * out from what a cloud's own edges do: at the ten places in the
+     * middle of one satellite's sight, in all six frames, by day — where
+     * whatever the evening out does is wrong — the cut it makes beside
+     * the place, row by row, is under one out of 255 by root mean square
+     * and under fifteen at worst. Taking every row's middle step as it
+     * came, it was 10.4 and 82.
+     */
+    @Test
+    fun `a seam's step is believed only where it stands out`() {
+        var squares = 0.0
+        var worst = 0.0
+        var rows = 0
+        var touched = 0
+        for (frame in frames) {
+            val (w, h, infrared) = pixels("nowcoast-ir-$frame.jpg")
+            val visible = pixels("nowcoast-vis-$frame.jpg").third
+            val sun = Hemisphere.subsolar(hourOf(frame))
+            val day = LiveClouds.infraredCloud(infrared, w, h)
+            val believed = LiveClouds.daylit(day, visible, w, h, sun[0], sun[1])
+            val evened = day.copyOf()
+            for (place in nowhere) LiveClouds.believeTheLesser(evened, w, h, place, believed)
+            for (place in nowhere) {
+                val b = Math.round((place + 180.0) * w / 360.0).toInt()
+                for (y in 0 until h) {
+                    val xs = intArrayOf(b - 3, b - 2, b + 1, b + 2).map { y * w + Math.floorMod(it, w) }
+                    if (xs.any { day[it] < 0f || believed[it] <= 0f }) continue
+                    val change = xs.map { (evened[it] - day[it]).toDouble() }
+                    val cut = (change[2] + change[3] - change[0] - change[1]) / 2.0
+                    squares += cut * cut
+                    worst = maxOf(worst, abs(cut))
+                    rows++
+                    if (cut != 0.0) touched++
+                }
+            }
+        }
+        val rms = sqrt(squares / rows)
+        println("MEASURE the cut made at ten places with no seam, six frames, $rows rows by day: %.2f by root mean square, %.1f at worst; %d rows touched".format(rms, worst, touched))
+        assertTrue("rows by day to look at: $rows", rows > 4000)
+        assertTrue("cuts made where there is no seam: %.2f by root mean square".format(rms), rms < 1.0)
+        assertTrue("a cut made where there is no seam: %.1f".format(worst), worst < 15.0)
     }
 }

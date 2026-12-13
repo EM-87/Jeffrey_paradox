@@ -382,9 +382,11 @@ class LiveCloudsOnTheGlobeTest {
             }
             // Darker is ground in a cloud's shadow, now that cloud throws
             // one. With the sun's light off the cloud is the veil it was,
-            // and a veil darkens nothing.
-            val flatBare = draw(globe(three, null, which).apply { lit = false })
-            val flatWorn = draw(globe(three, live, which).apply { lit = false })
+            // and a veil darkens nothing — by night, nothing but the
+            // cities it puts out, which are not drawn here; into the dusk
+            // it stays as the sun lights it.
+            val flatBare = draw(globe(three, null, which).apply { lit = false; mapLights = false })
+            val flatWorn = draw(globe(three, live, which).apply { lit = false; mapLights = false })
             var veiled = 0
             for (y in 0 until flatWorn.height step 2) for (x in 0 until flatWorn.width step 2) {
                 val a = (flatBare.getPixel(x, y) shr 8) and 0xFF

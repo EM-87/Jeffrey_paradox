@@ -33,9 +33,10 @@ import java.util.TimeZone
  *
  * So the visible picture is believed where the sun was well up when it
  * was taken, the infrared where it was not, and each a share between —
- * see [field]. The globe draws cloud on its daylit side only, so what is
- * seen is the visible picture nearly everywhere, and the infrared in the
- * part of the morning the sun had not reached when the frame was made.
+ * see [field]. And the globe draws cloud by night as well as by day,
+ * putting out the cities under it and lit by the moon — see
+ * [Moonlight.CLOUD_ALBEDO] — so by night it is the infrared that is seen,
+ * which sees as well then.
  *
  * Neither has any poles in it. The service answers for the mosaic as
  * far as sixty degrees; the pictures go on to seventy-three, each degree
@@ -508,9 +509,12 @@ object LiveClouds {
 
     /**
      * Where one's part of the mosaic gives way to the next's: half way
-     * between each two. Found in the frames as well — on 24 November and
-     * 13 December 2026 the pictures step at 106 west, 22.75 east, 93
-     * east and 178 west, and a little at 37.6 west.
+     * between each two. Found in the frames as well, by day: in six of
+     * them, of 24 November and 13 December 2026, the visible picture's
+     * greys either side of these differ by 16 in the middle of 148 bands
+     * of latitude, and by 40 at the ninetieth percentile, where either
+     * side of ten places in the middle of one satellite's sight they
+     * differ by 11 and 36.
      */
     val SEAMS = DoubleArray(SATELLITES.size) { i ->
         val a = SATELLITES[i]
@@ -629,34 +633,55 @@ object LiveClouds {
     /** How many rows either side a seam's step is taken the middle of, to be told from a cloud's edge. */
     const val SEAM_ROWS = 10
 
+    /** How many rows either side are asked whether a seam steps there at all. */
+    const val SEAM_SURE_ROWS = 40
+
+    /** How many of its standard errors a seam's step must be, over [SEAM_SURE_ROWS], to be believed at all. */
+    const val SEAM_SURE = 2.5
+
     /**
-     * Where two satellites' cloud steps at their seam, the lesser cloud,
-     * believed: the cloudier side brought down to the other, all the way
-     * at the seam and less and less to [SEAM_REACH_DEG] off — and, given a
-     * [believed] share for each place, only by as much as that, and the
-     * step measured only where both sides have some.
+     * Where two satellites' visible pictures step at their seam, the
+     * lesser cloud, believed: the cloudier side brought down to the
+     * other, all the way at the seam and less and less to
+     * [SEAM_REACH_DEG] off, and only by as much as the visible picture
+     * is [believed] at each place — measured only where it is.
      *
-     * What two satellites make of one place at the edges of their sight
-     * differs: cloud seen from far off against the sun shines brighter
-     * forward than back, the cold of the sky's edge whitens the
-     * infrared, the two are evened out for the sun each its own way —
-     * and every one of those adds cloud on one side; none takes it away.
-     * On 13 December at 11:00, with the glitter seen to, the cloud still
-     * stepped by up to 126 out of 255 at 93 east between forty-five and
-     * sixty-five south, in both pictures at once.
+     * What two satellites make of one place at the edge of their sight
+     * differs by day: cloud seen from far off against the sun shines
+     * brighter forward than back, and the two are evened out for the sun
+     * each its own way. On 13 December at 11:00, with the glitter seen
+     * to, the visible picture was still 20 to 72 greys brighter on
+     * Himawari's side of 93 east, all the way from twenty-five to
+     * sixty-five south. The infrared sees by warmth, not by light, and
+     * has no seam to speak of: over six frames its greys either side of
+     * the five seams differ as much as they do either side of ten places
+     * in the middle of one satellite's sight — 8 at the median, 33 and 35
+     * at the ninetieth percentile — and it is left as it is.
      *
      * The step is measured row by row a pixel clear of the seam itself,
      * which the service's resampling spreads over two, less what the
      * cloud was doing either side anyway — the middle of its steps a few
-     * pixels off — and of each row's, the middle of [SEAM_ROWS] rows
-     * either way is taken, so that a cloud's edge crossing the seam,
-     * which is a row or two of it, is not taken for one.
+     * pixels off — and the middle of [SEAM_ROWS] rows' either way is
+     * taken, so that a cloud's edge crossing the seam, which is a row or
+     * two of it, is not taken for one. And it is believed only as far as
+     * it stands out from what a cloud's own edges make of a row: over
+     * [SEAM_SURE_ROWS] rows either way, the middle of the steps has a
+     * standard error of √(π/2) times their spread — the middle of their
+     * differences from the middle, times 1.4826, for a spread — over
+     * the root of how many; a step within [SEAM_SURE] of those is none,
+     * and a bigger one is shrunk by the square of that over it, which is
+     * Breiman's garrote: next to nothing off a big step, all of a small
+     * one. Measured on the six frames at ten places with no seam, where
+     * whatever it does is wrong: the cuts it made were 10.4 out of 255
+     * by root mean square and 82 at worst taking every row's middle as
+     * it came, and are now 0.46 and 10; and at 93 east the cloud steps
+     * no more than it did.
      */
-    private fun believeTheLesser(raw: FloatArray, width: Int, height: Int, seam: Double, believed: FloatArray?) {
+    internal fun believeTheLesser(raw: FloatArray, width: Int, height: Int, seam: Double, believed: FloatArray) {
         val boundary = Math.round((seam + 180.0) * width / 360.0).toInt()
         fun at(x: Int, y: Int): Float {
             val i = y * width + Math.floorMod(x, width)
-            return if (believed != null && believed[i] <= 0f) -1f else raw[i]
+            return if (believed[i] <= 0f) -1f else raw[i]
         }
         val jump = FloatArray(height) { Float.NaN }
         val steps = ArrayList<Float>()
@@ -679,13 +704,21 @@ object LiveClouds {
             jump[y] = (r0 + r1 - l0 - l1) / 2f - 4f * steps[steps.size / 2]
         }
         val near = ArrayList<Float>()
+        val far = ArrayList<Float>()
         val reach = SEAM_REACH_DEG * width / 360.0
         for (y in 0 until height) {
             near.clear()
             for (k in maxOf(0, y - SEAM_ROWS)..minOf(height - 1, y + SEAM_ROWS)) if (!jump[k].isNaN()) near += jump[k]
             if (near.size <= SEAM_ROWS) continue
-            near.sort()
-            val step = near[near.size / 2]
+            far.clear()
+            for (k in maxOf(0, y - SEAM_SURE_ROWS)..minOf(height - 1, y + SEAM_SURE_ROWS)) if (!jump[k].isNaN()) far += jump[k]
+            if (far.size <= SEAM_SURE_ROWS) continue
+            val there = middle(far)
+            for (k in far.indices) far[k] = Math.abs(far[k] - there.toFloat())
+            val error = Math.sqrt(Math.PI / 2.0) * 1.4826 * middle(far) / Math.sqrt(far.size.toDouble())
+            val sure = SEAM_SURE * error
+            if (Math.abs(there) <= sure) continue
+            val step = (middle(near) * (1.0 - (sure / there) * (sure / there))).toFloat()
             if (step == 0f) continue
             // The cloudier side, out to the reach, with the pixel beside
             // the seam on the other side, which the resampling made half
@@ -700,32 +733,83 @@ object LiveClouds {
                 val t = (off / reach).coerceIn(0.0, 1.0)
                 var share = (1.0 - t * t * (3.0 - 2.0 * t)).toFloat()
                 if ((x >= boundary) != right) share *= 0.5f
-                if (believed != null) share *= believed[i]
+                share *= believed[i]
                 raw[i] = maxOf(0f, raw[i] - share * Math.abs(step))
             }
         }
     }
 
+    /** The middle of [values], half way between the two middle ones if there is an even number; sorts them. */
+    private fun middle(values: ArrayList<Float>): Double {
+        values.sort()
+        val n = values.size
+        return if (n % 2 == 1) values[n / 2].toDouble() else (values[n / 2 - 1] + values[n / 2]) / 2.0
+    }
+
     // ------------------------------------------------------------ the field
+
+    /** The cloud the [infrared] picture alone shows over each pixel, out of 255; −1 where it has nothing. */
+    internal fun infraredCloud(infrared: IntArray, width: Int, height: Int): FloatArray {
+        val none = nothing(infrared, width, height)
+        val clear = clearSky(infrared, width, height)
+        val raw = FloatArray(width * height) { -1f }
+        // White that is not nothing is the coldest cloud there is.
+        for (i in raw.indices) if (!none[i]) raw[i] = cover(minOf(grey(infrared[i]), NO_DATA - 1), clear[i / width]).toFloat()
+        return raw
+    }
+
+    /**
+     * The [visible] picture's answer put into [raw], each pixel's by as
+     * much as it is believed there — by the sun's height and by the
+     * glitter — and how much that is, for each.
+     */
+    internal fun daylit(raw: FloatArray, visible: IntArray, width: Int, height: Int, sunLatitude: Double, sunLongitude: Double): FloatArray {
+        val believed = FloatArray(width * height)
+        // The sun's height at a place is two numbers of its latitude and
+        // one of its longitude: worked out a row and a column at a time,
+        // not a quarter of a million times.
+        val across = DoubleArray(width) { x ->
+            Math.cos(Math.toRadians(-180.0 + (x + 0.5) * 360.0 / width - sunLongitude))
+        }
+        val sunSin = Math.sin(Math.toRadians(sunLatitude))
+        val sunCos = Math.cos(Math.toRadians(sunLatitude))
+        for (y in 0 until height) {
+            val latitude = 90.0 - (y + 0.5) * 180.0 / height
+            val up = Math.sin(Math.toRadians(latitude)) * sunSin
+            val round = Math.cos(Math.toRadians(latitude)) * sunCos
+            for (x in 0 until width) {
+                val i = y * width + x
+                if (raw[i] < 0f) continue
+                val g = grey(visible[i])
+                if (g >= NO_DATA) continue
+                val sun = daylight(up + round * across[x])
+                if (sun <= 0f) continue
+                val longitude = -180.0 + (x + 0.5) * 360.0 / width
+                val share = sun * unglinted(glint(latitude, longitude, sunLatitude, sunLongitude)).toFloat()
+                believed[i] = share
+                raw[i] += (seen(g) - raw[i]) * share
+            }
+        }
+        return believed
+    }
 
     /**
      * An hour as cloud and nothing else: how much there is over each
      * pixel, out of 255, read by [SatelliteClouds.cloudAt] exactly as
      * the daily photograph's is.
      *
-     * From the [infrared] picture — its seams evened out, see
-     * [believeTheLesser] — and the [visible] one of the same hour if there
-     * is one and it is the same size, with the place the sun stood over
-     * when they were taken. Each pixel is the visible picture's answer by
-     * as much as the sun was up there — see [daylight] — and as the
-     * satellite looking at it saw no glitter of the sun off the sea there
-     * — see [glint] — and the infrared's by the rest; where the visible
-     * picture has nothing, the infrared's alone; and where the two
-     * together still step at a seam, evened out again, by as much as the
-     * visible picture was believed — so that by night, when it says
-     * nothing, it changes nothing. And as much of it as is [kept]: none
-     * near where the mosaic has nothing, the day's photograph saying the
-     * rest there.
+     * From the [infrared] picture, as it is, and the [visible] one of the
+     * same hour if there is one and it is the same size, with the place
+     * the sun stood over when they were taken. Each pixel is the visible
+     * picture's answer by as much as the sun was up there — see
+     * [daylight] — and as the satellite looking at it saw no glitter of
+     * the sun off the sea there — see [glint] — and the infrared's by the
+     * rest; where the visible picture has nothing, the infrared's alone;
+     * and where the visible picture steps at a seam, evened out by as much
+     * as it was believed — see [believeTheLesser] — so that by night,
+     * when it says nothing, nothing is changed. And as much of it as is
+     * [kept]: none near where the mosaic has nothing, the day's
+     * photograph saying the rest there.
      */
     fun field(
         infrared: IntArray,
@@ -739,40 +823,10 @@ object LiveClouds {
         val n = width * height
         val out = ByteArray(infrared.size)
         if (width <= 0 || height <= 0 || infrared.size != n || kept.size != n) return out
-        val none = nothing(infrared, width, height)
-        val clear = clearSky(infrared, width, height)
-        val raw = FloatArray(n) { -1f }
-        // White that is not nothing is the coldest cloud there is.
-        for (i in 0 until n) if (!none[i]) raw[i] = cover(minOf(grey(infrared[i]), NO_DATA - 1), clear[i / width]).toFloat()
-        for (seam in SEAMS) believeTheLesser(raw, width, height, seam, null)
+        val raw = infraredCloud(infrared, width, height)
         val day = visible?.takeIf { it.size == n }
         if (day != null) {
-            val believed = FloatArray(n)
-            // The sun's height at a place is two numbers of its latitude
-            // and one of its longitude: worked out a row and a column at
-            // a time, not a quarter of a million times.
-            val across = DoubleArray(width) { x ->
-                Math.cos(Math.toRadians(-180.0 + (x + 0.5) * 360.0 / width - sunLongitude))
-            }
-            val sunSin = Math.sin(Math.toRadians(sunLatitude))
-            val sunCos = Math.cos(Math.toRadians(sunLatitude))
-            for (y in 0 until height) {
-                val latitude = 90.0 - (y + 0.5) * 180.0 / height
-                val up = Math.sin(Math.toRadians(latitude)) * sunSin
-                val round = Math.cos(Math.toRadians(latitude)) * sunCos
-                for (x in 0 until width) {
-                    val i = y * width + x
-                    if (raw[i] < 0f) continue
-                    val g = grey(day[i])
-                    if (g >= NO_DATA) continue
-                    val sun = daylight(up + round * across[x])
-                    if (sun <= 0f) continue
-                    val longitude = -180.0 + (x + 0.5) * 360.0 / width
-                    val share = sun * unglinted(glint(latitude, longitude, sunLatitude, sunLongitude)).toFloat()
-                    believed[i] = share
-                    raw[i] += (seen(g) - raw[i]) * share
-                }
-            }
+            val believed = daylit(raw, day, width, height, sunLatitude, sunLongitude)
             for (seam in SEAMS) believeTheLesser(raw, width, height, seam, believed)
         }
         for (i in 0 until n) {

@@ -1227,16 +1227,20 @@ class HemisphereView @JvmOverloads constructor(
      */
     private var dayDisc: Bitmap? = null
     private var nightDisc: Bitmap? = null
+    private var nightLampDisc: Bitmap? = null
     private var cloudDisc: Bitmap? = null
     private var bakedFor: String? = null
 
     private fun discard() {
         dayDisc?.recycle()
         nightDisc?.recycle()
+        nightLampDisc?.recycle()
+        nightLampDisc = null
         cloudDisc?.recycle()
         lightDisc?.recycle()
         shadow?.recycle()
         veil?.recycle()
+        tops?.recycle()
         shading?.recycle()
         air?.recycle()
         shading = null
@@ -1247,6 +1251,7 @@ class HemisphereView @JvmOverloads constructor(
         lightDisc = null
         shadow = null
         veil = null
+        tops = null
         bakedFor = null
         maskedFor = null
         veiledFor = null
@@ -1319,7 +1324,12 @@ class HemisphereView @JvmOverloads constructor(
         val lit = if (groundDue) scratch(0, count) else null
         val dark = if (whole) scratch(1, count) else null
         val dayPixels = if (groundDue) ground(mapPixels(day, 0), day) else null
-        val nightPixels = if (whole) mapPixels(night, 1) else null
+        // The night map as its ground and its lights apart — see
+        // [NightGround] — each a disc of its own.
+        val parts = if (whole) nightParts(night) else null
+        val nightPixels = parts?.first
+        val lampPixels = parts?.second
+        val mapLamps = if (whole) scratch(4, count) else null
         // And the satellite's picture, if there is one, through the same
         // inverse projection — a third disc rather than a second pass,
         // because working out which place a point of the disc is takes
@@ -1357,6 +1367,13 @@ class HemisphereView @JvmOverloads constructor(
                     sample(nightPixels, night.width, night.height, u, v)
                 }
             }
+            if (mapLamps != null && lampPixels != null) {
+                mapLamps[at] = if (smooth) {
+                    Hemisphere.between(lampPixels, night.width, night.height, u, v)
+                } else {
+                    sample(lampPixels, night.width, night.height, u, v)
+                }
+            }
             if (veil != null && sky != null) veil[at] = skyPixel(disc, sky, at, u)
             if (glow != null && lamps != null) {
                 glow[at] = NightLights.pixel(
@@ -1379,6 +1396,7 @@ class HemisphereView @JvmOverloads constructor(
             nightDisc = into(nightDisc, dark, size)
             painted[1]++
         }
+        if (mapLamps != null) nightLampDisc = into(nightLampDisc, mapLamps, size)
         if (skyDue) {
             cloudDisc = when {
                 handed != null -> {
@@ -1459,7 +1477,7 @@ class HemisphereView @JvmOverloads constructor(
     }
 
     /** The scratch pixels for one disc, kept between bakes. */
-    private val scratch = arrayOfNulls<IntArray>(4)
+    private val scratch = arrayOfNulls<IntArray>(5)
 
     private fun scratch(slot: Int, count: Int): IntArray {
         scratch[slot]?.let { if (it.size == count) return it }
@@ -1487,10 +1505,12 @@ class HemisphereView @JvmOverloads constructor(
      *
      * Two maps, half a million pixels each, copied out of their bitmaps
      * every time the world turned a degree and a half. Kept by identity:
-     * the day map is a different bitmap when the month has turned.
+     * the day map is a different bitmap when the month has turned. The
+     * night map's are kept for the whole process, taken apart — see
+     * [nightParts].
      */
-    private val mapPixelsFor = arrayOfNulls<Bitmap>(2)
-    private val mapPixelsHeld = arrayOfNulls<IntArray>(2)
+    private val mapPixelsFor = arrayOfNulls<Bitmap>(1)
+    private val mapPixelsHeld = arrayOfNulls<IntArray>(1)
 
     private fun mapPixels(map: Bitmap, slot: Int): IntArray {
         mapPixelsHeld[slot]?.let { if (mapPixelsFor[slot] === map) return it }
@@ -1499,6 +1519,25 @@ class HemisphereView @JvmOverloads constructor(
             mapPixelsFor[slot] = map
             mapPixelsHeld[slot] = it
         }
+    }
+
+    /**
+     * The night map's ground and lights — see [NightGround] — worked out
+     * once for every view there is: it is the same map, and taking it
+     * apart is a blur of half a million pixels.
+     */
+    private fun nightParts(night: Bitmap): Pair<IntArray, IntArray> = synchronized(NightGround) {
+        nightPartsHeld?.takeIf { nightPartsWidth == night.width && nightPartsHeight == night.height }
+            ?: run {
+                val pixels = IntArray(night.width * night.height)
+                night.getPixels(pixels, 0, night.width, 0, 0, night.width, night.height)
+                NightGround.split(pixels, night.width, night.height).also {
+                    nightPartsHeld = it
+                    nightPartsWidth = night.width
+                    nightPartsHeight = night.height
+                    nightSplits++
+                }
+            }
     }
 
     /**
@@ -1919,12 +1958,10 @@ class HemisphereView @JvmOverloads constructor(
         canvas.rotate(-spin, cx, cy)
         canvas.drawBitmap(day, src, dst, blit)
         canvas.restore()
-        // The clouds go on the daylit map and under the night one, which
-        // is not an ordering trick — corrected reflectance is sunlight
-        // coming back off the top of the cloud, so there is no night half
-        // of this photograph to draw. Laying it under the night layer
-        // means the dark side covers it exactly where the satellite had
-        // nothing to see.
+        // The clouds go on the daylit map, white, as the sun lights them;
+        // the night layer goes over them, where by night they are seen
+        // only by the cities they put out and the moon on their tops —
+        // see below.
         cloudDisc?.let { clouds ->
             // Its shadow first, under it: the same cloud in black, thrown
             // a little way from the sun — see [GlobeLight.shadowOffset].
@@ -1976,9 +2013,24 @@ class HemisphereView @JvmOverloads constructor(
         // And a scrim, so the unlit half reads as unlit rather than as a
         // differently coloured map.
         fill.color = 0xFF000000.toInt()
-        fill.alpha = 0x8A
+        fill.alpha = 0xFF - SCRIM_LEAVES
         canvas.drawCircle(cx, cy, r, fill)
         fill.alpha = 255
+        // The map's own lights, which [NightGround] took off the ground
+        // under them, added back as much as the scrim leaves of a light:
+        // the map as it was, to the grey, where there is no cloud; and
+        // where there is, [Moonlight.CLOUD_HIDES] of the thickest's put
+        // out, and the ground under it left as it is.
+        nightLampDisc?.takeIf { mapLights }?.let { lamps ->
+            val clouds = cloudDisc
+            val own = if (clouds != null) canvas.saveLayer(dst, added) else -1
+            canvas.save()
+            canvas.rotate(-spin, cx, cy)
+            canvas.drawBitmap(lamps, src, dst, if (clouds != null) scrimmedLamps else addedLamps)
+            if (clouds != null) canvas.drawBitmap(clouds, src, dst, putOut)
+            canvas.restore()
+            if (own >= 0) canvas.restoreToCount(own)
+        }
         // The moon's light over the half of the dark side the moon is
         // above — see [Moonlight]. Over the night map and its scrim, and
         // under the lights, so the cities stand on the moonlit ground
@@ -1994,11 +2046,37 @@ class HemisphereView @JvmOverloads constructor(
         // layer, so the same mask that cuts the night map to where the
         // sun has set cuts them too — a city lit in daylight is a photo
         // of a city, not a city.
-        lightDisc?.let {
+        // A city under a storm is not lit from space: the hour's cloud,
+        // which the infrared sees as well by night as by day, puts out
+        // [Moonlight.CLOUD_HIDES] of the lights under the thickest of it,
+        // and as much less as it is thinner — cut from the lights alone,
+        // in a layer of their own, and nothing else of the ground.
+        lightDisc?.let { lamps ->
+            val clouds = cloudDisc
+            val own = if (clouds != null) canvas.saveLayer(dst, null) else -1
             canvas.save()
             canvas.rotate(-spin, cx, cy)
-            canvas.drawBitmap(it, src, dst, blit)
+            canvas.drawBitmap(lamps, src, dst, blit)
+            if (clouds != null) canvas.drawBitmap(clouds, src, dst, putOut)
             canvas.restore()
+            if (own >= 0) canvas.restoreToCount(own)
+        }
+        // And the clouds' tops lit by the moon, as much more than the
+        // ground as the cloud throws back more of its light — see
+        // [Moonlight.topPixel] — cut to the cloud. Inside the layer, so
+        // the night's mask cuts them to the solar night; on the day side,
+        // and into the dusk, the cloud stays as the sun lights it.
+        cloudDisc?.let { clouds ->
+            moonTops(ms)?.let { tops ->
+                val layer2 = canvas.saveLayer(dst, null)
+                maskSrc.set(0, 0, tops.width, tops.height)
+                canvas.drawBitmap(tops, maskSrc, dst, blit)
+                canvas.save()
+                canvas.rotate(-spin, cx, cy)
+                canvas.drawBitmap(clouds, src, dst, onlyCloud)
+                canvas.restore()
+                canvas.restoreToCount(layer2)
+            }
         }
         maskSrc.set(0, 0, mask.width, mask.height)
         canvas.drawBitmap(mask, maskSrc, dst, cut)
@@ -2032,6 +2110,18 @@ class HemisphereView @JvmOverloads constructor(
      * against the other; nothing in the app turns it off.
      */
     internal var lit = true
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /**
+     * Whether the night map's own lights are drawn — see [NightGround].
+     * For the tests, which look at the ground by night without them;
+     * nothing in the app turns them off.
+     */
+    internal var mapLights = true
         set(value) {
             if (field == value) return
             field = value
@@ -2123,6 +2213,33 @@ class HemisphereView @JvmOverloads constructor(
     private var airedFor: String? = null
     private val airDst = RectF()
 
+    /** The night map's lights, added to what is under them as much as the scrim leaves. */
+    private val addedLamps = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
+        alpha = SCRIM_LEAVES
+    }
+
+    /** The same into a layer of their own, which [added] then adds. */
+    private val scrimmedLamps = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+        alpha = SCRIM_LEAVES
+    }
+
+    /** A layer added to what is under it. */
+    private val added = Paint().apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
+    }
+
+    /** The lights drawn, put out by [Moonlight.CLOUD_HIDES] of how much cloud there is over them. */
+    private val putOut = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+        alpha = Math.round(Moonlight.CLOUD_HIDES * 255.0).toInt()
+    }
+
+    /** What has been drawn, kept only where there is cloud, and as much as there is. */
+    private val onlyCloud = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+    }
+
     /** A cloud drawn as its own shadow: black, by how much cloud there is, and no darker than [GlobeLight.SHADOW_DEPTH]. */
     private val shade = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
         colorFilter = android.graphics.PorterDuffColorFilter(
@@ -2211,6 +2328,7 @@ class HemisphereView @JvmOverloads constructor(
         if (key == veiledFor && veil != null) return veil
         val size = MASK
         val pixels = IntArray(size * size)
+        val topPixels = IntArray(size * size)
         val half = size / 2.0
         for (py in 0 until size) {
             val y = (py + 0.5 - half) / half
@@ -2219,15 +2337,22 @@ class HemisphereView @JvmOverloads constructor(
                 val place = Hemisphere.unproject(view, x, y, pin, hereLat()) ?: continue
                 val cosZ = Hemisphere.cosZenith(place[0], place[1] - lonFromSun, moon[0])
                 pixels[py * size + px] = Moonlight.pixel(lit, cosZ)
+                topPixels[py * size + px] = Moonlight.topPixel(lit, cosZ)
             }
         }
         veil?.recycle()
         veil = Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+        tops?.recycle()
+        tops = Bitmap.createBitmap(topPixels, size, size, Bitmap.Config.ARGB_8888)
         veiledFor = key
         return veil
     }
 
+    /** The moonlight on cloud tops over the veil — see [Moonlight.topPixel] — made with the veil and kept with it. */
+    private fun moonTops(ms: Long): Bitmap? = if (moonVeil(ms) == null) null else tops
+
     private var veil: Bitmap? = null
+    private var tops: Bitmap? = null
     private var veiledFor: String? = null
 
     private var shadow: Bitmap? = null
@@ -2761,6 +2886,15 @@ class HemisphereView @JvmOverloads constructor(
             R.drawable.earth_day_07, R.drawable.earth_day_08, R.drawable.earth_day_09,
             R.drawable.earth_day_10, R.drawable.earth_day_11, R.drawable.earth_day_12
         )
+
+        /** The night map taken apart, for every view — see [nightParts] — and how many times it has been. */
+        private var nightPartsHeld: Pair<IntArray, IntArray>? = null
+        private var nightPartsWidth = 0
+        private var nightPartsHeight = 0
+        @Volatile internal var nightSplits = 0
+
+        /** As much of a light on the night map as the scrim over the night leaves: 255 less its 0x8A. */
+        const val SCRIM_LEAVES = 0xFF - 0x8A
 
         /** The moon on the rim, and an armed alarm on it. */
         const val MOON = 0xFFD8DEEA.toInt()
