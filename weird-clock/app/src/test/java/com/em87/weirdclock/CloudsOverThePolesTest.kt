@@ -122,17 +122,18 @@ class CloudsOverThePolesTest {
             println("MEASURE beyond the mosaic, 74-80 S: the hour's %.1f, the day's %.1f, worn %.1f".format(liveSouth, south, wornSouth))
             assertTrue("the day's photograph has no cloud there to give", south > 5.0)
             assertTrue("the cap round the pole is clear: %.1f of %.1f".format(wornSouth, south), wornSouth >= 0.8 * south)
-            // And where the weather satellites see, what is worn is theirs
-            // and nothing else's.
+            // And where the weather satellites have all of a place to say,
+            // what is worn is theirs and nothing else's.
             var differ = 0
-            for (y in 0 until live.height) {
-                val lat = 90.0 - (y + 0.5) * 180.0 / live.height
-                if (lat < -60.0 || lat > 60.0) continue
-                for (x in 0 until live.width) {
-                    if (live.cover[y * live.width + x] != worn.cover[y * live.width + x]) differ++
-                }
+            var theirs = 0
+            val kept = live.kept!!
+            for (i in live.cover.indices) {
+                if ((kept[i].toInt() and 0xFF) < 255) continue
+                theirs++
+                if (live.cover[i] != worn.cover[i]) differ++
             }
             assertEquals("the hour's own clouds were changed where it has them", 0, differ)
+            assertTrue("the hour has little of the world: $theirs", theirs > live.cover.size * 6 / 10)
         }
     }
 

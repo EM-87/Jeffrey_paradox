@@ -244,7 +244,7 @@ object LiveCloudStore {
      * if it has not — the globe then wears the day's photograph.
      *
      * Made of the hour's two pictures and of where the sun stood at
-     * that hour — see [LiveClouds.field] — with how much of each row is
+     * that hour — see [LiveClouds.field] — with how much of each place is
      * the satellites' to say, for the day's photograph to fill the rest:
      * see [SatelliteClouds.over]. Every hour the phone has is kept made,
      * and the same one handed back for as long as it is made of the same
@@ -266,15 +266,16 @@ object LiveCloudStore {
         val (w, h, infrared) = pixelsOf(on) ?: return null
         val visible = pixelsOf(seen)?.third
         val sun = Hemisphere.subsolar(of)
-        val kept = LiveClouds.rowsKept(LiveClouds.clearSky(infrared, w, h))
-        val field = SatelliteClouds.Field(w, h, LiveClouds.field(infrared, visible, w, h, sun[0], sun[1]), kept)
+        val kept = LiveClouds.kept(infrared, w, h)
+        val field = SatelliteClouds.Field(w, h, LiveClouds.field(infrared, visible, w, h, sun[0], sun[1], kept), kept)
         synchronized(this) { built++ }
         return shelf.keep(key, field)
     }
 
-    // Every hour the phone keeps, made: a quarter of a megabyte each and
-    // twelve hours of them, with room to spare.
-    private val shelf = Shelf<SatelliteClouds.Field>(8L shl 20) { it.cover.size + 4L * (it.kept?.size ?: 0) }
+    // Every hour the phone keeps, made: half a megabyte each — its cloud
+    // and how much of each pixel is the hour's — and twelve hours of
+    // them, with room to spare.
+    private val shelf = Shelf<SatelliteClouds.Field>(8L shl 20) { it.cover.size.toLong() + (it.kept?.size ?: 0) }
 
     private var built = 0
 

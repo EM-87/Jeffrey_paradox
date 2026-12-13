@@ -239,34 +239,35 @@ object SatelliteClouds {
      * the day before's photograph to fill this one's gaps from — see
      * [fill] — and the globe has not. Read by [cloudAt].
      */
-    class Field(val width: Int, val height: Int, val cover: ByteArray, val kept: FloatArray? = null)
+    class Field(val width: Int, val height: Int, val cover: ByteArray, val kept: ByteArray? = null)
 
     /**
      * The hour's clouds, and the day's photograph's where the hour's stop.
      *
      * The weather satellites behind the hourly mosaic sit over the
-     * equator and see no further than seventy-three degrees; [kept] says,
-     * row by row, how much of each row of the hour's field is theirs —
-     * all of it, then less over the last few degrees, then none — see
-     * [LiveClouds.rowsKept]. The day's photograph is taken by a satellite
-     * that goes over the poles. So each place is the hour's cloud by as
-     * much as the hour has it there and the day's by the rest: the same
-     * fade that used to thin the hour's cloud to nothing now hands over to
-     * the day's, and the cap round each pole is clouded rather than a
-     * circle of clear sky drawn with a compass. Where the hour has all of
-     * a row, nothing of the day's is added to it.
+     * equator and see no further than seventy-three degrees, and some of
+     * them less far; [kept] says, pixel by pixel, how much of the hour's
+     * field is theirs to say — all of it, then less over the last few
+     * degrees before where they stop, then none — see [LiveClouds.kept].
+     * The day's photograph is taken by a satellite that goes over the
+     * poles. So each place is the hour's cloud by as much as the hour has
+     * it there and the day's by the rest: the cap round each pole is
+     * clouded rather than a circle of clear sky drawn with a compass, and
+     * so is the notch any one of the hour's satellites leaves short of it.
+     * Where the hour has all of a place, nothing of the day's is added.
      */
     fun over(live: Field, daily: Field): Field {
         val kept = live.kept ?: return live
         val w = live.width
         val h = live.height
+        if (kept.size != w * h) return live
         val out = live.cover.copyOf()
-        for (y in 0 until minOf(h, kept.size)) {
-            val rest = 1f - kept[y]
-            if (rest <= 0f) continue
+        for (y in 0 until h) {
             val v = (y + 0.5) / h
             val base = y * w
             for (x in 0 until w) {
+                val rest = 1f - (kept[base + x].toInt() and 0xFF) / 255f
+                if (rest <= 0f) continue
                 val day = cloudAt(daily.cover, daily.width, daily.height, (x + 0.5) / w, v)
                 val c = (out[base + x].toInt() and 0xFF) + Math.round(rest * day)
                 out[base + x] = c.coerceAtMost(255).toByte()

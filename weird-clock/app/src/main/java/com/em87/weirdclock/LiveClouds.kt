@@ -215,8 +215,25 @@ object LiveClouds {
     const val LOW = 25
     const val HIGH = 90
 
-    /** Over how many degrees the cloud is thinned towards where the mosaic stops. */
+    /**
+     * Over how many degrees of arc the hour's cloud is handed over to the
+     * day's photograph towards where the mosaic stops — after the first
+     * [EDGE_DEG], which is not believed at all.
+     */
     const val FADE_DEG = 4.0
+
+    /**
+     * How far from where the mosaic has nothing its picture is not
+     * believed at all. The picture is a JPEG, and the white it paints its
+     * nothing with bleeds into its last few pixels as greys just short of
+     * [NO_DATA] — read as the coldest cloud there is. On the frame of
+     * 11:00 on 13 December 2026 that was a line of the thickest cloud
+     * along every edge of the mosaic, round a notch of nothing twenty
+     * degrees to ninety east between 66 and 72 north: on the globe, a
+     * white rule drawn across Siberia. A degree is two pixels here, and
+     * past them the bleed was gone.
+     */
+    const val EDGE_DEG = 1.0
 
     /** A pixel's grey. The picture is a grey one, so any of the three will do. */
     fun grey(argb: Int): Int = (argb shr 8) and 0xFF
@@ -284,33 +301,144 @@ object LiveClouds {
     }
 
     /**
-     * How much of each row's cloud is kept: all of it, less towards a
-     * row the mosaic has nothing for.
+     * How far each pixel of a frame is from the nearest place it has
+     * nothing for — [none], see [nothing] — in degrees of arc: nought on
+     * those places, and [Float.POSITIVE_INFINITY] everywhere if there is
+     * none.
      *
-     * The mosaic stops at a line, seventy-three degrees from the
-     * equator, and cloud that stops at a line on a globe is a cap drawn
-     * with a compass. Asked of the picture and not written down as a
-     * latitude, because where it stops is the service's to change.
+     * Measured as nearly on the sphere as a map lets it be: a pixel's
+     * width is cos φ of its height at latitude φ, and east and west the
+     * picture goes round. And worked out exactly for that measure, not
+     * searched for: Felzenszwalb and Huttenlocher's transform, in which
+     * the squared distance to the nearest of many places is the lower
+     * envelope of one parabola for each, found along every row — the row
+     * laid out three times over, so that the envelope goes round the
+     * world — and then down every column of what the rows found, in time
+     * in proportion to the pixels.
      */
-    fun rowsKept(clear: FloatArray): FloatArray {
-        val height = clear.size
-        val reach = Math.round(FADE_DEG * height / 180.0).toInt().coerceAtLeast(1)
-        val kept = FloatArray(height)
+    fun reach(none: BooleanArray, width: Int, height: Int): FloatArray {
+        val n = width * height
+        val out = FloatArray(maxOf(n, 0)) { Float.POSITIVE_INFINITY }
+        if (width <= 0 || height <= 0 || none.size != n) return out
+        val rows = DoubleArray(n)
+        val wide = DoubleArray(3 * width)
+        val found = DoubleArray(3 * width)
+        val v = IntArray(3 * maxOf(width, height))
+        val z = DoubleArray(3 * maxOf(width, height) + 1)
+        val across = 360.0 / width
         for (y in 0 until height) {
-            if (clear[y].isNaN()) continue
-            var off = reach
-            for (k in 1 until reach) {
-                val above = y - k
-                val below = y + k
-                if ((above >= 0 && clear[above].isNaN()) || (below < height && clear[below].isNaN())) {
-                    off = k
-                    break
-                }
+            val latitude = Math.toRadians(90.0 - (y + 0.5) * 180.0 / height)
+            val step = across * Math.cos(latitude)
+            for (i in 0 until 3 * width) {
+                wide[i] = if (none[y * width + i % width]) 0.0 else FAR
             }
-            val t = off.toFloat() / reach
-            kept[y] = t * t * (3f - 2f * t)
+            envelope(wide, 3 * width, step * step, found, v, z)
+            System.arraycopy(found, width, rows, y * width, width)
         }
-        return kept
+        val down = 180.0 / height
+        val column = DoubleArray(height)
+        val reached = DoubleArray(height)
+        for (x in 0 until width) {
+            for (y in 0 until height) column[y] = rows[y * width + x]
+            envelope(column, height, down * down, reached, v, z)
+            for (y in 0 until height) {
+                out[y * width + x] = if (reached[y] >= FAR / 2) Float.POSITIVE_INFINITY else Math.sqrt(reached[y]).toFloat()
+            }
+        }
+        return out
+    }
+
+    /**
+     * Which pixels of a frame are places the mosaic has nothing for: the
+     * white that reaches the top or the bottom of the picture — the caps
+     * round the poles and every notch in them — and not white anywhere
+     * else. The service paints its nothing at the top of the same scale
+     * the coldest cloud is at the top of, and the two all but meet: in the
+     * four frames beside the tests the coldest cloud reads one grey short
+     * of [NO_DATA]. A storm's top that reached it, taken for nothing,
+     * would be a hole five degrees across in the cloud round it; it is
+     * cloud, and the thickest. Found by flooding the white from the
+     * picture's top and bottom rows, round the world east and west.
+     */
+    fun nothing(pixels: IntArray, width: Int, height: Int): BooleanArray {
+        val n = width * height
+        val none = BooleanArray(maxOf(n, 0))
+        if (width <= 0 || height <= 0 || pixels.size != n) return none
+        val queue = IntArray(n)
+        var head = 0
+        var tail = 0
+        fun flood(i: Int) {
+            if (none[i] || grey(pixels[i]) < NO_DATA) return
+            none[i] = true
+            queue[tail++] = i
+        }
+        for (x in 0 until width) {
+            flood(x)
+            flood((height - 1) * width + x)
+        }
+        while (head < tail) {
+            val i = queue[head++]
+            val y = i / width
+            val x = i % width
+            flood(y * width + (x + 1) % width)
+            flood(y * width + (x + width - 1) % width)
+            if (y > 0) flood(i - width)
+            if (y < height - 1) flood(i + width)
+        }
+        return none
+    }
+
+    /** Further than anything on a map: a place with no nothing near it at all. */
+    private const val FAR = 1e20
+
+    /**
+     * The lower envelope of parabolas [scale]·(p − q)² + f(q), one for
+     * each q of the first [count] of [f], at every p: into [out].
+     */
+    private fun envelope(f: DoubleArray, count: Int, scale: Double, out: DoubleArray, v: IntArray, z: DoubleArray) {
+        var k = 0
+        v[0] = 0
+        z[0] = Double.NEGATIVE_INFINITY
+        z[1] = Double.POSITIVE_INFINITY
+        for (q in 1 until count) {
+            var meets: Double
+            while (true) {
+                val r = v[k]
+                meets = ((f[q] + scale * q * q) - (f[r] + scale * r * r)) / (2.0 * scale * (q - r))
+                if (meets > z[k]) break
+                k--
+            }
+            k++
+            v[k] = q
+            z[k] = meets
+            z[k + 1] = Double.POSITIVE_INFINITY
+        }
+        k = 0
+        for (p in 0 until count) {
+            while (z[k + 1] < p) k++
+            val r = v[k]
+            out[p] = scale * (p - r).toDouble() * (p - r) + f[r]
+        }
+    }
+
+    /**
+     * How much of each pixel's cloud the hour has to say, out of 255:
+     * none within [EDGE_DEG] of where the mosaic has nothing, all of it
+     * from [FADE_DEG] further in, and a curve with no corner between —
+     * the rest being the day's photograph's, see [SatelliteClouds.over].
+     *
+     * Pixel by pixel, from [reach]. It was row by row, and the mosaic
+     * does not end at a row: on 13 December 2026 the satellite over the
+     * Indian Ocean saw to 66 to 70 north where the rest saw to 72.6, and
+     * every row of that notch had enough of itself to be believed whole —
+     * a bite of clear sky out of Siberia, with straight sides.
+     */
+    fun kept(pixels: IntArray, width: Int, height: Int): ByteArray {
+        val reach = reach(nothing(pixels, width, height), width, height)
+        return ByteArray(reach.size) { i ->
+            val t = ((reach[i] - EDGE_DEG) / FADE_DEG).coerceIn(0.0, 1.0)
+            (t * t * (3.0 - 2.0 * t) * 255.0 + 0.5).toInt().toByte()
+        }
     }
 
     // ------------------------------------------------------ the visible one
@@ -369,6 +497,215 @@ object LiveClouds {
         return (t * t * (3.0 - 2.0 * t)).toFloat()
     }
 
+    // ------------------------------------------------------- the sun's glint
+
+    /**
+     * Where the five weather satellites behind the mosaic sit over the
+     * equator, in degrees east — GOES-West, GOES-East, Meteosat,
+     * Meteosat over the Indian Ocean, Himawari.
+     */
+    val SATELLITES = doubleArrayOf(-137.2, -75.2, 0.0, 45.5, 140.7)
+
+    /**
+     * Where one's part of the mosaic gives way to the next's: half way
+     * between each two. Found in the frames as well — on 24 November and
+     * 13 December 2026 the pictures step at 106 west, 22.75 east, 93
+     * east and 178 west, and a little at 37.6 west.
+     */
+    val SEAMS = DoubleArray(SATELLITES.size) { i ->
+        val a = SATELLITES[i]
+        val b = SATELLITES[(i + 1) % SATELLITES.size].let { if (it < a) it + 360.0 else it }
+        val half = (a + b) / 2.0
+        if (half > 180.0) half - 360.0 else half
+    }
+
+    /** How far a geostationary satellite is from the middle of the earth, in the earth's radii. */
+    const val ORBIT = 6.6107
+
+    /**
+     * How rough the sea is, as Cox and Munk measured it from the sun's
+     * glitter off it: the mean square slope of its facets, 0.003 +
+     * 0.00512 a metre a second of wind — here seven, about what blows
+     * over the open sea on an average day.
+     */
+    const val GLINT_SLOPES = 0.003 + 0.00512 * 7.0
+
+    /**
+     * How much the glitter adds to the clear sea's grey in the visible
+     * picture where it is brightest, and the clear sea's own grey.
+     * Measured at 93 east on 13 December at 11:00, where Himawari saw
+     * the sea at 0.63 of the most glitter there is: 145 there, against
+     * the 60 the sea was a column away in the other satellite's picture
+     * — 85 for 0.63, so 135 for all of it.
+     */
+    const val GLINT_PEAK = 135.0
+    const val CLEAR_SEA = 60
+
+    /** The satellite whose part of the mosaic a place at [longitude] degrees east is in, as where it sits. */
+    fun satelliteOver(longitude: Double): Double {
+        var best = SATELLITES[0]
+        var nearest = Double.MAX_VALUE
+        for (at in SATELLITES) {
+            val apart = Math.abs(((longitude - at) % 360.0 + 540.0) % 360.0 - 180.0)
+            if (apart < nearest) {
+                nearest = apart
+                best = at
+            }
+        }
+        return best
+    }
+
+    /**
+     * How much of the sun's own glitter the satellite looking at a place
+     * sees there, out of the most it can: one where the sea's level face
+     * would throw the sun straight at it, and less the more a facet of the
+     * sea has to be tilted to — e^(−tan²β/s²), Cox and Munk's law for how
+     * many facets are tilted by β, s² being [GLINT_SLOPES]. Over land it
+     * is not so, and nothing here knows land from sea.
+     *
+     * Found where it mattered: at 93 east on 13 December at 11:00 the
+     * visible picture stepped from 60 to 145 from one column to the next,
+     * the bright side fading over five degrees — the sea under Himawari,
+     * which saw it within 12 to 17 degrees of the sun's mirror image,
+     * beside the sea under the satellite over the Indian Ocean, which saw
+     * it from 120 degrees away. Glitter, read as cloud; and cut off at the
+     * seam, a straight cut through the cloud.
+     *
+     * The facet that throws the sun at the satellite faces half way
+     * between the two, h = (s + v)/|s + v|, s towards the sun and v
+     * towards the satellite from the place — the satellite 6.61 earth
+     * radii out, not at the far end of the sky — and β is h's angle from
+     * the place's own up. Not half the angle between the sun's mirror
+     * image and the satellite, which it is only looking straight down:
+     * with the sun low and the satellite far over, a mirror image 26
+     * degrees off wants a facet tilted 32.
+     */
+    fun glint(latitude: Double, longitude: Double, sunLatitude: Double, sunLongitude: Double): Double {
+        val la = Math.toRadians(latitude)
+        val lo = Math.toRadians(longitude)
+        val px = Math.cos(la) * Math.cos(lo)
+        val py = Math.cos(la) * Math.sin(lo)
+        val pz = Math.sin(la)
+        val at = Math.toRadians(satelliteOver(longitude))
+        var vx = ORBIT * Math.cos(at) - px
+        var vy = ORBIT * Math.sin(at) - py
+        var vz = -pz
+        val vl = Math.sqrt(vx * vx + vy * vy + vz * vz)
+        vx /= vl
+        vy /= vl
+        vz /= vl
+        val sla = Math.toRadians(sunLatitude)
+        val slo = Math.toRadians(sunLongitude)
+        val hx = Math.cos(sla) * Math.cos(slo) + vx
+        val hy = Math.cos(sla) * Math.sin(slo) + vy
+        val hz = Math.sin(sla) + vz
+        val hl = Math.sqrt(hx * hx + hy * hy + hz * hz)
+        if (hl < 1e-9) return 0.0
+        val cos = (hx * px + hy * py + hz * pz) / hl
+        if (cos <= 0.0) return 0.0
+        val tan2 = (1.0 - cos * cos) / (cos * cos)
+        return Math.exp(-tan2 / GLINT_SLOPES)
+    }
+
+    /**
+     * How far the visible picture is believed where the glitter is
+     * [glint] of the most there is: wholly with none, and not at all once
+     * the glitter alone would lift the clear sea to the grey at which the
+     * picture starts to read cloud — [SEEN_LOW], from the sea's
+     * [CLEAR_SEA], a [GLINT_PEAK] for all of it — with Hermite's curve
+     * between. The infrared, which sees by cold and not by light, has no
+     * glitter in it, and says the rest.
+     */
+    fun unglinted(glint: Double): Double {
+        val t = (GLINT_PEAK * glint / (SEEN_LOW - CLEAR_SEA)).coerceIn(0.0, 1.0)
+        return 1.0 - t * t * (3.0 - 2.0 * t)
+    }
+
+    // ------------------------------------------------------------ the seams
+
+    /** How far from a seam the cloudier side is brought down, less and less. */
+    const val SEAM_REACH_DEG = 8.0
+
+    /** How many rows either side a seam's step is taken the middle of, to be told from a cloud's edge. */
+    const val SEAM_ROWS = 10
+
+    /**
+     * Where two satellites' cloud steps at their seam, the lesser cloud,
+     * believed: the cloudier side brought down to the other, all the way
+     * at the seam and less and less to [SEAM_REACH_DEG] off — and, given a
+     * [believed] share for each place, only by as much as that, and the
+     * step measured only where both sides have some.
+     *
+     * What two satellites make of one place at the edges of their sight
+     * differs: cloud seen from far off against the sun shines brighter
+     * forward than back, the cold of the sky's edge whitens the
+     * infrared, the two are evened out for the sun each its own way —
+     * and every one of those adds cloud on one side; none takes it away.
+     * On 13 December at 11:00, with the glitter seen to, the cloud still
+     * stepped by up to 126 out of 255 at 93 east between forty-five and
+     * sixty-five south, in both pictures at once.
+     *
+     * The step is measured row by row a pixel clear of the seam itself,
+     * which the service's resampling spreads over two, less what the
+     * cloud was doing either side anyway — the middle of its steps a few
+     * pixels off — and of each row's, the middle of [SEAM_ROWS] rows
+     * either way is taken, so that a cloud's edge crossing the seam,
+     * which is a row or two of it, is not taken for one.
+     */
+    private fun believeTheLesser(raw: FloatArray, width: Int, height: Int, seam: Double, believed: FloatArray?) {
+        val boundary = Math.round((seam + 180.0) * width / 360.0).toInt()
+        fun at(x: Int, y: Int): Float {
+            val i = y * width + Math.floorMod(x, width)
+            return if (believed != null && believed[i] <= 0f) -1f else raw[i]
+        }
+        val jump = FloatArray(height) { Float.NaN }
+        val steps = ArrayList<Float>()
+        for (y in 0 until height) {
+            val l0 = at(boundary - 3, y)
+            val l1 = at(boundary - 2, y)
+            val r0 = at(boundary + 1, y)
+            val r1 = at(boundary + 2, y)
+            if (l0 < 0f || l1 < 0f || r0 < 0f || r1 < 0f) continue
+            steps.clear()
+            for (x in (boundary - 10..boundary - 5) + (boundary + 3..boundary + 8)) {
+                val a = at(x, y)
+                val b = at(x + 1, y)
+                if (a >= 0f && b >= 0f) steps += b - a
+            }
+            if (steps.size < 6) continue
+            steps.sort()
+            // From the middle of the left pair to the middle of the right
+            // is four pixels: four of the cloud's own steps.
+            jump[y] = (r0 + r1 - l0 - l1) / 2f - 4f * steps[steps.size / 2]
+        }
+        val near = ArrayList<Float>()
+        val reach = SEAM_REACH_DEG * width / 360.0
+        for (y in 0 until height) {
+            near.clear()
+            for (k in maxOf(0, y - SEAM_ROWS)..minOf(height - 1, y + SEAM_ROWS)) if (!jump[k].isNaN()) near += jump[k]
+            if (near.size <= SEAM_ROWS) continue
+            near.sort()
+            val step = near[near.size / 2]
+            if (step == 0f) continue
+            // The cloudier side, out to the reach, with the pixel beside
+            // the seam on the other side, which the resampling made half
+            // of each, brought down by half.
+            val right = step > 0f
+            val from = if (right) boundary - 1 else boundary - Math.ceil(reach).toInt() - 1
+            val to = if (right) boundary + Math.ceil(reach).toInt() + 1 else boundary
+            for (x in from..to) {
+                val i = y * width + Math.floorMod(x, width)
+                if (raw[i] < 0f) continue
+                val off = Math.abs(x + 0.5 - boundary)
+                val t = (off / reach).coerceIn(0.0, 1.0)
+                var share = (1.0 - t * t * (3.0 - 2.0 * t)).toFloat()
+                if ((x >= boundary) != right) share *= 0.5f
+                if (believed != null) share *= believed[i]
+                raw[i] = maxOf(0f, raw[i] - share * Math.abs(step))
+            }
+        }
+    }
+
     // ------------------------------------------------------------ the field
 
     /**
@@ -376,13 +713,19 @@ object LiveClouds {
      * pixel, out of 255, read by [SatelliteClouds.cloudAt] exactly as
      * the daily photograph's is.
      *
-     * From the [infrared] picture, and the [visible] one of the same
-     * hour if there is one and it is the same size, with the place the
-     * sun stood over when they were taken. Each pixel is the visible
-     * picture's answer by as much as the sun was up there — see
-     * [daylight] — and the infrared's by the rest; where the visible
-     * picture has nothing, the infrared's alone. Thinned towards the
-     * end of the mosaic, which is the same end for both.
+     * From the [infrared] picture — its seams evened out, see
+     * [believeTheLesser] — and the [visible] one of the same hour if there
+     * is one and it is the same size, with the place the sun stood over
+     * when they were taken. Each pixel is the visible picture's answer by
+     * as much as the sun was up there — see [daylight] — and as the
+     * satellite looking at it saw no glitter of the sun off the sea there
+     * — see [glint] — and the infrared's by the rest; where the visible
+     * picture has nothing, the infrared's alone; and where the two
+     * together still step at a seam, evened out again, by as much as the
+     * visible picture was believed — so that by night, when it says
+     * nothing, it changes nothing. And as much of it as is [kept]: none
+     * near where the mosaic has nothing, the day's photograph saying the
+     * rest there.
      */
     fun field(
         infrared: IntArray,
@@ -390,36 +733,52 @@ object LiveClouds {
         width: Int,
         height: Int,
         sunLatitude: Double,
-        sunLongitude: Double
+        sunLongitude: Double,
+        kept: ByteArray = kept(infrared, width, height)
     ): ByteArray {
+        val n = width * height
         val out = ByteArray(infrared.size)
-        if (width <= 0 || height <= 0 || infrared.size != width * height) return out
+        if (width <= 0 || height <= 0 || infrared.size != n || kept.size != n) return out
+        val none = nothing(infrared, width, height)
         val clear = clearSky(infrared, width, height)
-        val kept = rowsKept(clear)
-        val day = visible?.takeIf { it.size == infrared.size }
-        // The sun's height at a place is two numbers of its latitude
-        // and one of its longitude: worked out a row and a column at a
-        // time, not a quarter of a million times.
-        val across = DoubleArray(if (day == null) 0 else width) { x ->
-            Math.cos(Math.toRadians(-180.0 + (x + 0.5) * 360.0 / width - sunLongitude))
-        }
-        val sunSin = Math.sin(Math.toRadians(sunLatitude))
-        val sunCos = Math.cos(Math.toRadians(sunLatitude))
-        for (y in 0 until height) {
-            val share = kept[y]
-            if (share <= 0f) continue
-            val latitude = Math.toRadians(90.0 - (y + 0.5) * 180.0 / height)
-            val up = Math.sin(latitude) * sunSin
-            val round = Math.cos(latitude) * sunCos
-            val base = y * width
-            for (x in 0 until width) {
-                var cloud = cover(grey(infrared[base + x]), clear[y]).toFloat()
-                if (day != null) {
-                    val g = grey(day[base + x])
-                    if (g < NO_DATA) cloud += (seen(g) - cloud) * daylight(up + round * across[x])
-                }
-                out[base + x] = (cloud * share).toInt().toByte()
+        val raw = FloatArray(n) { -1f }
+        // White that is not nothing is the coldest cloud there is.
+        for (i in 0 until n) if (!none[i]) raw[i] = cover(minOf(grey(infrared[i]), NO_DATA - 1), clear[i / width]).toFloat()
+        for (seam in SEAMS) believeTheLesser(raw, width, height, seam, null)
+        val day = visible?.takeIf { it.size == n }
+        if (day != null) {
+            val believed = FloatArray(n)
+            // The sun's height at a place is two numbers of its latitude
+            // and one of its longitude: worked out a row and a column at
+            // a time, not a quarter of a million times.
+            val across = DoubleArray(width) { x ->
+                Math.cos(Math.toRadians(-180.0 + (x + 0.5) * 360.0 / width - sunLongitude))
             }
+            val sunSin = Math.sin(Math.toRadians(sunLatitude))
+            val sunCos = Math.cos(Math.toRadians(sunLatitude))
+            for (y in 0 until height) {
+                val latitude = 90.0 - (y + 0.5) * 180.0 / height
+                val up = Math.sin(Math.toRadians(latitude)) * sunSin
+                val round = Math.cos(Math.toRadians(latitude)) * sunCos
+                for (x in 0 until width) {
+                    val i = y * width + x
+                    if (raw[i] < 0f) continue
+                    val g = grey(day[i])
+                    if (g >= NO_DATA) continue
+                    val sun = daylight(up + round * across[x])
+                    if (sun <= 0f) continue
+                    val longitude = -180.0 + (x + 0.5) * 360.0 / width
+                    val share = sun * unglinted(glint(latitude, longitude, sunLatitude, sunLongitude)).toFloat()
+                    believed[i] = share
+                    raw[i] += (seen(g) - raw[i]) * share
+                }
+            }
+            for (seam in SEAMS) believeTheLesser(raw, width, height, seam, believed)
+        }
+        for (i in 0 until n) {
+            if (raw[i] <= 0f) continue
+            val share = (kept[i].toInt() and 0xFF) / 255f
+            out[i] = (raw[i] * share + 0.5f).toInt().coerceIn(0, 255).toByte()
         }
         return out
     }

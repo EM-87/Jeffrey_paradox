@@ -71,7 +71,8 @@ class LiveCloudsOnTheGlobeTest {
         val (w, ht, infrared) = pixels("nowcoast-ir-2026-11-24T%02d.jpg".format(h))
         val visible = pixels("nowcoast-vis-2026-11-24T%02d.jpg".format(h)).third
         val sun = Hemisphere.subsolar(at(h))
-        return SatelliteClouds.Field(w, ht, LiveClouds.field(infrared, visible, w, ht, sun[0], sun[1]))
+        val kept = LiveClouds.kept(infrared, w, ht)
+        return SatelliteClouds.Field(w, ht, LiveClouds.field(infrared, visible, w, ht, sun[0], sun[1], kept), kept)
     }
 
     @Before
@@ -117,18 +118,25 @@ class LiveCloudsOnTheGlobeTest {
     }
 
     /**
-     * Whether [worn] is the frame of hour [h] wherever its satellites see
-     * all of a row, which is everywhere within sixty degrees of the
-     * equator: past that it is handed over to the day's photograph.
+     * Whether [worn] is the frame of hour [h] wherever its satellites have
+     * all of a place to say — everywhere but the last few degrees before
+     * they stop, which reach down to 59 south on these frames, beside the
+     * notch the satellite over the Indian Ocean leaves at 64 south: there
+     * it is handed over to the day's photograph. And that this is most of
+     * the world.
      */
     private fun theHours(worn: SatelliteClouds.Field, h: Int): Boolean {
         val own = liveField(h)
-        for (y in 0 until own.height) {
-            val lat = 90.0 - (y + 0.5) * 180.0 / own.height
-            if (Math.abs(lat) > 60.0) continue
-            for (x in 0 until own.width) if (own.cover[y * own.width + x] != worn.cover[y * own.width + x]) return false
+        val kept = own.kept!!
+        var theirs = 0
+        for (i in own.cover.indices) {
+            if ((kept[i].toInt() and 0xFF) < 255) continue
+            theirs++
+            if (own.cover[i] != worn.cover[i]) return false
         }
-        return true
+        // The map spends a quarter of its rows past 67 degrees, where the
+        // hour hands over: the hour has the rest, less its notches.
+        return theirs > own.cover.size * 6 / 10
     }
 
     /** A second of the phone's own clock, which is how often the globe asks for its cloud. */
