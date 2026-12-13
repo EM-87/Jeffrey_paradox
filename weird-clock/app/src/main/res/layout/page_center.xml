@@ -55,6 +55,17 @@
             android:layout_height="match_parent"
             android:visibility="gone" />
 
+        <!-- And the month beside the dial, on a phone lying on its side:
+             the month on the left half and the dial on the right. See
+             Exhibit. Taken out of the layout on every face but the
+             dial's. -->
+        <com.em87.weirdclock.CalendarPageView
+            android:id="@+id/exhibit_calendar_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="8dp"
+            android:visibility="gone" />
+
         <!-- World-clock bubbles sit below the gear, which stays pressable. -->
         <FrameLayout
             android:id="@+id/bubble_layer"

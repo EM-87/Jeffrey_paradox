@@ -111,6 +111,14 @@ class CalendarPageView @JvmOverloads constructor(
     /** Fired when the user taps a day cell of the shown month. */
     var onDayTap: ((day: Int) -> Unit)? = null
 
+    /**
+     * Fired when a tap on the days lands on nothing a tap does anything
+     * to: between them, or on a day gone with nothing on it. For a month
+     * put up to be looked at — see [Exhibit] — where every tap means the
+     * same.
+     */
+    var onIdleTap: (() -> Unit)? = null
+
     /** Fired when the shown month changes (chevrons or today-jump). */
     var onMonthChanged: (() -> Unit)? = null
 
@@ -402,14 +410,16 @@ class CalendarPageView @JvmOverloads constructor(
                     }
                     return true
                 }
-                dayAt(event.x, event.y)?.let { day ->
-                    // There is nothing to schedule in the past; an old day
-                    // opens only to show what it already holds.
-                    if (isPast(day) && !markedDays.contains(day)) return true
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    onDayTap?.invoke(day)
+                val day = dayAt(event.x, event.y)
+                // There is nothing to schedule in the past; an old day
+                // opens only to show what it already holds.
+                if (day == null || (isPast(day) && !markedDays.contains(day))) {
+                    onIdleTap?.invoke()
                     return true
                 }
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                onDayTap?.invoke(day)
+                return true
             }
         }
         return super.onTouchEvent(event)
@@ -437,6 +447,20 @@ class CalendarPageView @JvmOverloads constructor(
         shown.timeInMillis = TimeKeeper.nowMs()
         shown.set(Calendar.DAY_OF_MONTH, 1)
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        onMonthChanged?.invoke()
+        invalidate()
+    }
+
+    /**
+     * This month, as a month and not a year, with nothing felt: for a
+     * page that comes onto the screen by itself — see [Exhibit] — rather
+     * than one a finger has paged.
+     */
+    fun showThisMonth() {
+        shown.timeInMillis = TimeKeeper.nowMs()
+        shown.set(Calendar.DAY_OF_MONTH, 1)
+        yearView = false
+        slideDir = 0
         onMonthChanged?.invoke()
         invalidate()
     }

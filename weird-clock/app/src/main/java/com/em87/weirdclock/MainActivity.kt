@@ -126,6 +126,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /** The solar system that stands beside the world on a phone lying on its side — see [Desk]. */
     private var deskSkyView: ClockView? = null
+
+    /** The month that stands beside the dial on a phone lying on its side — see [Exhibit]. */
+    private var exhibitCalendarView: CalendarPageView? = null
     private var orreryCardView: ClockView? = null
     private var calendarView: CalendarPageView? = null
     private var s3Sand: SandHourglassView? = null
@@ -887,6 +890,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun applyBedside() {
         if (!this::pager.isInitialized) return
         applyDesk()
+        applyExhibit()
         if (!face.bedside) return
         // Two answers, not one. The first is whether this is a bedside
         // clock at all — which is what decides whether a tap means
@@ -1010,6 +1014,62 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         sky.dialScale = Desk.skyScale(world.worldShare())
         if (keep) prefs.edit().putFloat(Prefs.DESK_ZOOM, world.zoom).apply()
     }
+
+    /** Whether the month is standing beside the dial — see [Exhibit]. */
+    private var exhibit = false
+
+    /**
+     * Stands the month beside the dial, or takes it away again.
+     *
+     * The month to the left half of the screen and the dial to the
+     * right, as the cards lie; the dial is the clock that takes the
+     * screen still — see [Bedside] — with its buttons gone and a tap
+     * bringing them back, now from the month as well. No way from here
+     * to the month's card or the alarms', as from the world's desk: the
+     * month is already on the screen, and the two are something to look
+     * at rather than a card in a row. Upright, both come back.
+     */
+    private fun applyExhibit() {
+        val dial = clockView ?: return
+        val month = exhibitCalendarView ?: return
+        val standing = Exhibit.wanted(face, showingCard(), Bedside.landscape(pager.width, pager.height))
+        val half = pager.width / 2
+        val was = exhibit
+        if (standing && (!exhibit || dial.layoutParams.width != half)) {
+            dial.layoutParams = android.widget.FrameLayout.LayoutParams(
+                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END
+            )
+            month.layoutParams = android.widget.FrameLayout.LayoutParams(
+                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START
+            )
+            month.visibility = View.VISIBLE
+            // This month, whatever was left on it last time.
+            if (!exhibit) month.showThisMonth()
+            exhibit = true
+        } else if (!standing && exhibit) {
+            exhibit = false
+            dial.layoutParams = android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            month.visibility = View.GONE
+        }
+        // The doors and the swipe only while it stands and as it goes:
+        // otherwise they are other things' to say.
+        if (!standing && !was) return
+        homeButtonRow?.let { buttons ->
+            for ((card, button) in doorsFrom(buttons)) {
+                if (card == Card.CALENDAR || card == Card.ALARM) {
+                    button?.visibility = if (standing || card !in face.cards) View.GONE else View.VISIBLE
+                }
+            }
+        }
+        pager.isUserInputEnabled = row == Row.MIDDLE && !standing
+    }
+
+    /** For the tests: whether the month stands beside the dial, and the month. */
+    internal fun exhibitForTest(): Boolean = exhibit
+
+    internal fun exhibitCalendarForTest(): CalendarPageView? = exhibitCalendarView
 
     /** For the tests: whether they are, and the sky that is beside the world when they are. */
     internal fun deskForTest(): Boolean = desk
@@ -2517,6 +2577,27 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 sky
             } else {
                 (sky.parent as? ViewGroup)?.removeView(sky)
+                null
+            }
+        }
+        // And the month beside the dial, only on the face it stands
+        // beside, taken out on the others for the same reason: a month
+        // nobody looks at still asks for its marks.
+        exhibitCalendarView = root.findViewById<CalendarPageView>(R.id.exhibit_calendar_view).let { month ->
+            if (face == Face.ANALOG) {
+                // Put up to be looked at: a day touched brings the
+                // buttons back, as the glass beside it does, rather
+                // than opening a day — see [Exhibit].
+                month.onDayTap = { revealChrome() }
+                month.onIdleTap = { revealChrome() }
+                month.onMonthChanged = { refreshCalendarMarks() }
+                month.onWeekStartChanged = { monday ->
+                    prefs.edit().putBoolean(Prefs.WEEK_START_MONDAY, monday).apply()
+                    calendarView?.weekStartsMonday = monday
+                }
+                month
+            } else {
+                (month.parent as? ViewGroup)?.removeView(month)
                 null
             }
         }
@@ -4128,7 +4209,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     }
 
     private fun refreshCalendarMarks() {
-        val cal = calendarView ?: return
+        calendarView?.let { markMonth(it) }
+        exhibitCalendarView?.let { markMonth(it) }
+    }
+
+    /** What is on each day of the month [cal] shows, put on it. */
+    private fun markMonth(cal: CalendarPageView) {
         // A repeating reminder is on the calendar every time it comes round,
         // so the marks are asked date by date rather than read off the one
         // date it was created on.
@@ -4649,7 +4735,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         showWeather()
         askTheSky()
 
-        calendarView?.let {
+        // The month's card, and the month beside the dial on its side —
+        // see [Exhibit] — dressed alike.
+        for (it in listOfNotNull(calendarView, exhibitCalendarView)) {
             it.theme = cv.theme
             // Its own answer, not the dial's. Roman numerals are a fine
             // thing to have on a clock face and a grid of thirty-one of
@@ -5491,7 +5579,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // swallowing the gesture in the dial does not stop it, because by
         // the time a swipe has been recognised the pager has been scrolling
         // for a while already. Only the middle row is safe to drag through.
-        pager.isUserInputEnabled = row == Row.MIDDLE && !desk
+        pager.isUserInputEnabled = row == Row.MIDDLE && !desk && !exhibit
         watchTheSand()
         // The watches stand upright. Asked for from a phone: on its side
         // the stopwatch laid its screen of digits over its dial, and a
