@@ -1674,10 +1674,7 @@ class DigitalClockView @JvmOverloads constructor(
      * rather than ticks.
      */
     private fun drawStar(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
-        val now = nowMs()
-        val seconds = ((now % 60_000L) + 60_000L) % 60_000L / 1000.0
-        val lit = litColour()
-        NeonStar.draw(canvas, cx, cy, radius, seconds, lit, theme.face, starScratch)
+        NeonStar.draw(canvas, cx, cy, radius, nowMs(), litColour(), starScratch)
     }
 
     private val starScratch = NeonStar.Scratch()
