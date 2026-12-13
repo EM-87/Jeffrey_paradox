@@ -566,6 +566,35 @@ class LumitimeTest {
         assertTrue("the Spanish list does not name it", es.any { it.contains("Lumitime") })
     }
 
+    /**
+     * The star's light goes no further than [NeonStar.REACH] of its
+     * window, and as far as that, as it comes round: the furthest pixel
+     * lit at all over a minute, twenty-four moments of it, in which the
+     * disc turns past one long slot to the next. The row the star ends
+     * is laid out to there.
+     */
+    @Test
+    fun `the star's light reaches as far as the row is laid out to, and no further`() {
+        val size = 800
+        val r = 200f
+        val scratch = NeonStar.Scratch()
+        var most = 0.0
+        for (k in 0 until 24) {
+            val map = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val c = Canvas(map)
+            c.drawColor(Color.BLACK)
+            NeonStar.draw(c, size / 2f, size / 2f, r, 1_786_000_000_000L + k * 2_500L, DigitalClockView.NEON, scratch)
+            for (y in 0 until size) for (x in 0 until size) {
+                val p = map.getPixel(x, y)
+                if (maxOf(Color.red(p), Color.green(p), Color.blue(p)) == 0) continue
+                most = maxOf(most, Math.hypot(x + 0.5 - size / 2.0, y + 0.5 - size / 2.0))
+            }
+        }
+        println("MEASURE the furthest the star's light goes over a minute: %.3f of its window, laid out to %.3f".format(most / r, NeonStar.REACH))
+        assertTrue("the star's light goes past where its row ends: ${most / r}", most <= NeonStar.REACH * r + 1.0)
+        assertTrue("the star's row ends a long way past its light: ${most / r}", most >= (NeonStar.REACH - 0.03) * r)
+    }
+
     private companion object {
         const val STAR_SIDE = 600
         const val STAR_R = 260f

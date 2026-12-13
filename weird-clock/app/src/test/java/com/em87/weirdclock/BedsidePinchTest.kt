@@ -112,6 +112,22 @@ class BedsidePinchTest {
         return if (right < 0) null else intArrayOf(left, top, right, bottom)
     }
 
+    /** What is lit at any of twelve moments five seconds apart, from the clock's own: a minute of it. */
+    private fun inkOverAMinute(clock: DigitalClockView): IntArray {
+        val from = clock.atMs!!
+        val out = intArrayOf(Int.MAX_VALUE, Int.MAX_VALUE, -1, -1)
+        for (k in 0 until 12) {
+            clock.atMs = from + k * 5_000L
+            val at = ink(clock)!!
+            out[0] = minOf(out[0], at[0])
+            out[1] = minOf(out[1], at[1])
+            out[2] = maxOf(out[2], at[2])
+            out[3] = maxOf(out[3], at[3])
+        }
+        clock.atMs = from
+        return out
+    }
+
     @Test
     fun `as it comes the numbers stop short of the glass, and pinched out they reach it`() {
         for (style in DigitStyle.entries) {
@@ -123,10 +139,17 @@ class BedsidePinchTest {
                 // Out as far as it will go, and then some.
                 clock.pinchBy(10f)
                 val after = ink(clock, "bedside-${style.key}-out".takeIf { !seconds })!!
-                val left = after[0]
-                val right = w - 1 - after[2]
-                val above = after[1]
-                val below = h - 1 - after[3]
+                // The Lumitime's seconds are a star of slots that turns:
+                // what of it is lit at the glass's edge changes from one
+                // second to the next, and the row is at the glass when
+                // the star's slots reach it as they come round — over a
+                // minute, in which the disc turns the eighth of a turn
+                // between one long slot and the next.
+                val reach = if (style == DigitStyle.LUMITIME && seconds) inkOverAMinute(clock) else after
+                val left = reach[0]
+                val right = w - 1 - reach[2]
+                val above = reach[1]
+                val below = h - 1 - reach[3]
                 println(
                     "MEASURE $what on its side: %d px from the edge as it comes, %d and %d pinched out (and %d above, %d below); %.2f times its size"
                         .format(margin, left, right, above, below, clock.bedsideZoomDrawnForTest())

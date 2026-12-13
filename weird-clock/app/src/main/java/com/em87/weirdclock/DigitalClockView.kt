@@ -717,8 +717,10 @@ class DigitalClockView @JvmOverloads constructor(
         Cell.Colon -> 0.34f
         Cell.Slash -> 0.5f
         is Cell.Token -> 1f
-        // A round window as wide as a digit is tall.
-        Cell.Star -> STAR_SIZE / cellRatio()
+        // A round window as wide as a digit is tall, the way from the
+        // digits to it as it was, and its cell ending where its light
+        // does — see [STAR_SPAN].
+        Cell.Star -> STAR_SIZE / cellRatio() * STAR_SPAN
     }
 
     /**
@@ -1461,7 +1463,10 @@ class DigitalClockView @JvmOverloads constructor(
                 Cell.Colon -> drawColon(canvas, x + w / 2f, cellTop, cellH, still = !keepsTime(tag))
                 Cell.Slash -> drawSlash(canvas, x, top, w, digitH)
                 is Cell.Token -> drawToken(canvas, cell.sun, x + w / 2f, top, digitH)
-                Cell.Star -> drawStar(canvas, x + w / 2f, top + digitH / 2f, w / 2f * STAR_WINDOW)
+                Cell.Star -> {
+                    val half = w / (2f * STAR_SPAN)
+                    drawStar(canvas, x + half, top + digitH / 2f, half * STAR_WINDOW)
+                }
             }
             noteCell("$tag$i", x, cellTop, w, cellH)
             if (scale != 1f) {
@@ -3059,6 +3064,19 @@ class DigitalClockView @JvmOverloads constructor(
         /** How wide the star's cell is, in digit heights, and how much of it the window takes. */
         private const val STAR_SIZE = 0.92f
         private const val STAR_WINDOW = 0.78f
+
+        /**
+         * How much of that the star's cell is: from its left edge, half
+         * of it to the middle of the window, as it always was — the way
+         * from the digits to the star — and from there only as far as the
+         * star's light goes, [NeonStar.REACH] of the window. The star had
+         * a rim and a haze round it as wide as the cell; with neither, the
+         * fifth of a radius past its light was a margin of nothing, which
+         * stood the row off the right of the glass when it was pinched
+         * out to fill it, a hundred pixels short where the first digit
+         * was at the left.
+         */
+        private const val STAR_SPAN = (1f + STAR_WINDOW * NeonStar.REACH) / 2f
 
         /** A neon lamp's orange: the Lumitime's own colour, as the theme's is the others'. */
         internal const val NEON = 0xFFFF6A1E.toInt()

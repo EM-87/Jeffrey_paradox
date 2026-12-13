@@ -430,4 +430,15 @@ internal object NeonStar {
 
     /** The bead the disc turns on, in window radii. */
     const val BEAD = 0.035f
+
+    /**
+     * How far from the middle any of the star's light goes, in window
+     * radii: the long slots' round ends and the glow round them, as they
+     * come round. Measured over a minute, twenty-four moments of it, in
+     * which the disc turns past one long slot to the next: the furthest
+     * pixel lit at all, 1.088. With no rim and no haze round the window
+     * the star is no wider than that, and the row it ends is laid out to
+     * there — see [DigitalClockView].
+     */
+    const val REACH = 1.09f
 }
