@@ -15,6 +15,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
 import java.time.Duration
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -30,10 +31,12 @@ import kotlin.math.sin
  * from the light and throws its shadow on the half below; it falls the
  * way a hinged leaf falls, faster and faster, and bounces where it lands.
  * The card is lit from above, sits on its own shadow, and has a slit and
- * the pins of its axle. A roller is a drum: each line of a number is
- * where a cylinder puts it, shorter as it turns away and darker, and the
- * drum goes a little past its stop and settles, behind a window with
- * its edges in shadow and the light on its glass.
+ * the pins of its axle. A roller is a band printed with the numbers,
+ * running over a roller behind a window cut square through a plate: each
+ * line of a number is where the roller puts it, so the number bows and
+ * the ones before and after it show going over; lit from above, the
+ * light's reflection across it, the plate's shadow down it; and the band
+ * goes a little past its stop and settles.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -311,33 +314,87 @@ class CardsAndRollersTest {
         assertEquals(0.0, DigitalClockView.drumTurn(0.0), 1e-9)
     }
 
-    /** How tall the ink is in the column [x] between [from] and [to], from its first lit row to its last. */
-    private fun inkHeight(map: Bitmap, xs: List<Int>, from: Int, to: Int): Int {
-        val lit = ClockThemes.MIDNIGHT.decimal
+    /** Whether a pixel is the number's ink, lit or in shade: blue well over red, as the theme's own colour is. */
+    private fun inky(p: Int): Boolean = Color.blue(p) > 50 && Color.blue(p) > Color.red(p) + 35
+
+    /** The run of rows with ink in them, in the columns [xs], that has row [through] in it; null if that row has none. */
+    private fun inkRun(map: Bitmap, xs: List<Int>, through: Int): IntRange? {
+        fun lit(y: Int) = y in 0 until map.height && xs.any { inky(map.getPixel(it, y)) }
+        if (!lit(through)) return null
+        var first = through
+        var last = through
+        while (lit(first - 1)) first--
+        while (lit(last + 1)) last++
+        return first..last
+    }
+
+    /** Where the ink starts and ends down a flat strip of the band, in pixels from its middle. */
+    private fun inkAlong(flat: Bitmap): Pair<Double, Double> {
         var first = -1
         var last = -1
-        for (y in from until to) {
-            if (xs.any { x ->
-                    val p = map.getPixel(x, y)
-                    Color.blue(p) > 120 && Color.blue(p) > Color.red(p) + 60 && abs(Color.green(p) - Color.green(lit)) < 140
-                }
-            ) {
+        for (y in 0 until flat.height) {
+            if ((0 until flat.width).any { Color.alpha(flat.getPixel(it, y)) > 127 }) {
                 if (first < 0) first = y
                 last = y
             }
         }
-        return if (first < 0) 0 else last - first + 1
+        return (first - flat.height / 2.0) to (last + 1 - flat.height / 2.0)
     }
 
+    /** How far below the window's middle a line [u] along the band from the front shows: R sin φ through the pinhole, φ = u/R. */
+    private fun shownAt(u: Double, r: Double, eye: Double): Double {
+        val phi = (u / r).coerceIn(-PI / 2, PI / 2)
+        return r * sin(phi) * eye / (eye + r * (1 - cos(phi)))
+    }
+
+    /** The turn round the roller that a row [y] below the window's middle sees, by bisection on [shownAt]. */
+    private fun turnSeen(y: Double, r: Double, eye: Double): Double {
+        var lo = -PI / 2
+        var hi = PI / 2
+        repeat(80) {
+            val mid = (lo + hi) / 2
+            if (shownAt(mid * r, r, eye) < y) lo = mid else hi = mid
+        }
+        return (lo + hi) / 2
+    }
+
+    /**
+     * The number standing in the window bows: each line of it where the
+     * roller puts it — R sin(u/R), seen through the pinhole, for a line u
+     * along the band from its middle — so the one is shorter on the glass
+     * than on the band, its top and bottom turned away. Measured against
+     * the flat one as printed on the band, carried over the roller here.
+     */
     @Test
-    fun `a number on a drum is shorter and darker as it turns away`() {
-        // Settled: a one, whose upright is a column of ink top to bottom.
+    fun `a number on the band bows over the roller`() {
         val still = face(DigitStyle.ROLLER, at(22, 11, 0))
         val map = shoot(still, "roller-still")
         val box = still.cellDrawnForTest("t4")!!
         val xs = ((box[0] + box[2] * 0.3f).toInt()..(box[0] + box[2] * 0.7f).toInt()).toList()
-        val upright = inkHeight(map, xs, box[1].toInt(), (box[1] + box[3]).toInt())
-        // Turning: 22:10 to 22:11, half way round, the one coming up from below.
+        val cy = box[1] + box[3] / 2.0
+        val r = still.drumRadiusForTest().toDouble()
+        val eye = still.drumEyeForTest()
+        val (u0, u1) = inkAlong(still.bandGlyphForTest("1")!!)
+        val run = inkRun(map, xs, cy.toInt())!!
+        val top = cy + shownAt(u0, r, eye)
+        val foot = cy + shownAt(u1, r, eye)
+        println("MEASURE a one %.1f px tall on the band shows %d px tall, %d to %d; over the roller %.1f to %.1f".format(
+            u1 - u0, run.last - run.first + 1, run.first, run.last, top, foot
+        ))
+        assertEquals("its top not where the roller puts it", top, run.first.toDouble(), 1.5)
+        assertEquals("its foot not where the roller puts it", foot, run.last + 1.0, 1.5)
+        assertTrue("it does not bow", (run.last - run.first + 1) < (u1 - u0) * 0.97)
+    }
+
+    /**
+     * Between numbers the band moves on by one: half way, the number
+     * arriving is half the band's spacing from the front, its top over
+     * the roller where the roller puts it; the one leaving and the one
+     * before it above, the one after below — and once it has landed, the
+     * one before above and the one after below.
+     */
+    @Test
+    fun `the band moves on by one, and the numbers either side with it`() {
         val view = face(DigitStyle.ROLLER, at(22, 10, 59))
         shoot(view)
         view.atMs = at(22, 11, 0)
@@ -345,72 +402,198 @@ class CardsAndRollersTest {
         val half = (1..1000).first { DigitalClockView.drumTurn(it / 1000.0) >= 0.5 } / 1000.0
         ShadowSystemClock.advanceBy(Duration.ofMillis((view.changeMsForTest() * half).toLong()))
         val turning = shoot(view, "roller-half")
-        val angles = view.drumForTest("t4")!!
-        val coming = angles[1]
-        // Where its spring has it, half way: a twentieth of a turn on.
-        assertEquals("the drum is not where its spring has taken it", Math.toRadians(18.0), coming, Math.toRadians(0.6))
-        val below = inkHeight(turning, xs, (box[1] + box[3] / 2f).toInt(), (box[1] + box[3]).toInt())
-        val r = view.drumRadiusForTest()
-        // What a cylinder does to a line of type at an angle φ off the
-        // front: its height on the glass shrinks by the cosine.
-        println("MEASURE the one upright is %d px tall; at %.1f degrees round the drum %d px of it shows below the middle (drum radius %.0f px)".format(
-            upright, Math.toDegrees(coming), below, r
+        val box = view.cellDrawnForTest("t4")!!
+        val r = view.drumRadiusForTest().toDouble()
+        val eye = view.drumEyeForTest()
+        val pitch = view.bandPitchForTest("t4")!!
+        val coming = view.drumForTest("t4")!![1]
+        val shift = pitch - coming * r
+        println("MEASURE half way the arriving number is %.2f degrees round the roller; half the band's spacing is %.2f".format(
+            Math.toDegrees(coming), Math.toDegrees(pitch / 2 / r)
         ))
-        assertTrue("the number coming up is not turned: %.1f degrees".format(Math.toDegrees(coming)), coming > Math.toRadians(8.0))
-        // The lower part of the incoming one: from its top (or the middle)
-        // down to the window's foot. On a cylinder its top is at
-        // R sin(φ − g/2R) below the middle; seen whole it would be cos φ
-        // shorter than upright.
-        val g = upright.toDouble()
-        val topOfIt = r * sin(coming - g / (2 * r))
-        val footOfIt = r * sin(coming + g / (2 * r))
-        val window = box[3] / 2.0
-        val expected = minOf(footOfIt, window) - maxOf(topOfIt, 0.0)
-        assertEquals("not where a cylinder puts it", expected, below.toDouble(), 6.0)
+        assertEquals("not half way", pitch / 2 / r, coming, Math.toRadians(0.6))
+        assertEquals("not the numbers either side of the change", listOf("9", "0", "1", "2"), view.bandShownForTest("t4"))
+        // The arriving one: its top over the roller, down to the window's foot.
+        val xs = ((box[0] + box[2] * 0.3f).toInt()..(box[0] + box[2] * 0.7f).toInt()).toList()
+        val cy = box[1] + box[3] / 2.0
+        val (u0, _) = inkAlong(view.bandGlyphForTest("1")!!)
+        val top = cy + shownAt(pitch - shift + u0, r, eye)
+        val opening = box[3] * view.plateInnerForTest() / 2.0
+        val run = inkRun(turning, xs, (cy + opening - 3).toInt())!!
+        println("MEASURE the arriving one shows from %d; over the roller its top is at %.1f".format(run.first, top))
+        assertEquals("the arriving one not where the roller puts it", top, run.first.toDouble(), 2.0)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(view.changeMsForTest()))
+        shoot(view)
+        assertEquals("landed, not the numbers either side", listOf("0", "1", "2"), view.bandShownForTest("t4"))
+    }
 
-        // And darker than it stands: the paper of the drum at the window's
-        // edges, against its middle.
-        val xEdge = box[0] + box[2] * 0.06f
-        val middle = around(map, xEdge, box[1] + box[3] / 2f)
-        val top = around(map, xEdge, box[1] + box[3] * 0.1f)
-        val foot = around(map, xEdge, box[1] + box[3] * 0.9f)
-        println("MEASURE the drum's paper: %.0f in the middle, %.0f near the top, %.0f near the foot".format(middle, top, foot))
-        assertTrue("the drum is not darker where it turns away", top < middle - 6 && foot < middle - 6)
-        // The lips of the window shade its very edges, top and bottom, far
-        // more than the drum's curve does a little way in: against the
-        // paper where a lip's shade ends, above the light on the glass.
-        // Looked at where the window's sides are straight, past the round
-        // of its corners: three hundredths of the way in from an edge,
-        // that is past c − √(c² − (c − 0.03h)²), for corners of radius c.
-        val c = box[3] * 0.22f
-        val d = box[3] * 0.03f
-        val xLip = box[0] + (c - kotlin.math.sqrt(c * c - (c - d) * (c - d))) + box[3] * 0.03f
-        val lipTop = around(map, xLip, box[1] + d)
-        val inTop = around(map, xLip, box[1] + box[3] * 0.15f)
-        val lipFoot = around(map, xLip, box[1] + box[3] - d)
-        val inFoot = around(map, xLip, box[1] + box[3] * 0.85f)
-        println("MEASURE the window's lips at %.0f px in: %.0f at the top, %.0f where its shade ends; %.0f at the foot, %.0f where its shade ends".format(
-            xLip - box[0], lipTop, inTop, lipFoot, inFoot
-        ))
-        assertTrue("the window's top lip is not in shadow", lipTop < inTop - 25)
-        assertTrue("the window's lower lip is not in shadow", lipFoot < inFoot - 25)
-        // And the number on the drum is lit as the paper is: the arriving
-        // one, low in the window, darker than the one standing.
-        val lit = ClockThemes.MIDNIGHT.decimal
-        fun brightestBlue(map: Bitmap, from: Float, to: Float): Int {
-            var most = 0
-            for (y in from.toInt() until to.toInt()) for (x in xs) {
-                val p = map.getPixel(x, y)
-                if (Color.blue(p) > Color.red(p) + 60) most = maxOf(most, Color.blue(p))
-            }
-            return most
+    /**
+     * And at rest, the numbers before and after the one standing show at
+     * the window's top and bottom, going over the roller: ink above the
+     * standing one's top and below its foot, in the window. Round a band
+     * of noughts to fives for the tens of minutes, noughts to twos for the
+     * tens of hours.
+     */
+    @Test
+    fun `the numbers either side show at the top and the bottom of the window`() {
+        val view = face(DigitStyle.ROLLER, at(22, 59, 0))
+        val map = shoot(view, "roller-neighbours")
+        assertEquals(listOf("4", "5", "0"), view.bandShownForTest("t3"))
+        assertEquals(listOf("8", "9", "0"), view.bandShownForTest("t4"))
+        assertEquals(listOf("1", "2", "0"), view.bandShownForTest("t0"))
+        for (key in listOf("t0", "t3", "t4")) {
+            val box = view.cellDrawnForTest(key)!!
+            val xs = ((box[0] + box[2] * 0.2f).toInt()..(box[0] + box[2] * 0.8f).toInt()).toList()
+            val cy = (box[1] + box[3] / 2f).toInt()
+            val standing = inkRun(map, xs, cy) ?: inkRun(map, xs, cy - 5) ?: inkRun(map, xs, cy + 5)!!
+            val opening = box[3] * view.plateInnerForTest() / 2f
+            val above = (box[1] + box[3] / 2f - opening).toInt() + 1 until standing.first - 1
+            val below = standing.last + 2 until (box[1] + box[3] / 2f + opening).toInt()
+            val inkAbove = above.sumOf { y -> xs.count { inky(map.getPixel(it, y)) } }
+            val inkBelow = below.sumOf { y -> xs.count { inky(map.getPixel(it, y)) } }
+            println("MEASURE %s: %d pixels of the number before above the one standing, %d of the one after below".format(key, inkAbove, inkBelow))
+            assertTrue("$key: nothing of the number before", inkAbove > 20)
+            assertTrue("$key: nothing of the number after", inkBelow > 20)
         }
-        val standing = brightestBlue(map, box[1] + box[3] * 0.45f, box[1] + box[3] * 0.55f)
-        val arriving = brightestBlue(turning, box[1] + box[3] * 0.80f, box[1] + box[3] * 0.84f)
-        println("MEASURE the number's blue: %d standing, %d arriving low in the window".format(standing, arriving))
-        // Fifteen degrees round, the cosine is 0.966 and the light 0.976:
-        // six levels of blue in two hundred and fifty-five.
-        assertTrue("the number on the drum is not shaded as it turns", arriving <= standing - 4 && Color.blue(lit) > 0)
+    }
+
+    /**
+     * Lit from above: the band over its middle brighter than under it,
+     * and darkest where it turns away at the foot; and the light's
+     * reflection a line across the roller above its middle, where the
+     * band faces half way between the lamp, thirty degrees up, and the
+     * eye — fifteen degrees round from the front. The light on a pale
+     * theme, where a few per cent of it is plain to see; the reflection on
+     * a dark one, where it is not lost in white paper. Clear of the ink.
+     */
+    @Test
+    fun `lit from above, its reflection across the roller above the middle`() {
+        val view = face(DigitStyle.ROLLER, at(22, 11, 0)).apply { theme = ClockThemes.DAYLIGHT }
+        val map = shoot(view, "roller-daylight")
+        val box = view.cellDrawnForTest("t4")!!
+        val x = box[0] + box[2] * 0.14f
+        val cy = box[1] + box[3] / 2f
+        val r = view.drumRadiusForTest().toDouble()
+        val eye = view.drumEyeForTest()
+        val over = around(map, x, cy - box[3] * 0.2f)
+        val under = around(map, x, cy + box[3] * 0.2f)
+        val foot = around(map, x, cy + box[3] * 0.42f)
+        println("MEASURE the band: %.0f a fifth over its middle, %.0f a fifth under, %.0f near its foot".format(over, under, foot))
+        assertTrue("not lit from above", over > under + 30)
+        assertTrue("not darkest where it turns away below", foot < under - 30)
+        // The brightest row, over the band between the plate's shadow and
+        // the middle: on the dark theme, where the paper is not white
+        // already and the reflection stands out of it.
+        val dark = shoot(face(DigitStyle.ROLLER, at(22, 11, 0)), "roller-reflection")
+        var best = -1.0
+        var at = 0
+        for (y in (cy - box[3] * 0.35f).toInt()..cy.toInt()) {
+            val v = around(dark, x, y.toFloat())
+            if (v > best) {
+                best = v
+                at = y
+            }
+        }
+        val worked = cy + shownAt(-r * Math.toRadians(15.0), r, eye)
+        println("MEASURE the reflection brightest at y %d, %.0f; worked out at %.1f".format(at, best, worked))
+        assertEquals("the reflection not where the band faces half way between the lamp and the eye", worked, at + 0.5, 3.0)
+    }
+
+    /**
+     * The plate's top edge throws its shadow down the band, as far as the
+     * light over it reaches: the band just under the window's top, turned
+     * well away and deep behind the plate, has only the room's light;
+     * further down it has the lamp's as well.
+     */
+    @Test
+    fun `the plate's top edge throws its shadow down the band`() {
+        val view = face(DigitStyle.ROLLER, at(22, 11, 0)).apply { theme = ClockThemes.DAYLIGHT }
+        val map = shoot(view)
+        val box = view.cellDrawnForTest("t4")!!
+        val x = box[0] + box[2] * 0.14f
+        val opening = box[3] * view.plateInnerForTest() / 2f
+        val cy = box[1] + box[3] / 2f
+        val shaded = around(map, x, cy - opening + box[3] * 0.03f)
+        val lit = around(map, x, cy - box[3] * 0.25f)
+        println("MEASURE the band in the plate's shadow %.0f, below it %.0f".format(shaded, lit))
+        assertTrue("no shadow from the plate", shaded < lit * 0.6)
+        // What the room gives it is still there: the pale paper at a
+        // little over a third of white, the room's 0.35, near enough.
+        assertEquals("the shadow took the room's light as well as the lamp's", 0.35, shaded / 765.0, 0.08)
+        // And its edge is soft, the lamp being a disc and not a point: no
+        // row is much lighter than the one above it on the way out of the
+        // shadow — a point would put the whole step in one row.
+        val column = (cy - opening).toInt() + 2..(cy - box[3] * 0.2f).toInt()
+        val values = column.map { around(map, x, it.toFloat()) }
+        val step = (1 until values.size).maxOf { values[it] - values[it - 1] }
+        println("MEASURE out of the plate's shadow, from %.0f to %.0f, the largest step between rows %.0f".format(values.first(), lit, step))
+        assertTrue("the plate's shadow has a hard edge: a step of $step", step < 0.15 * (lit - shaded))
+    }
+
+    /**
+     * Cut square: the window's corner is its wall, as its top edge is
+     * along the middle, and not the face it is cut in — which is just
+     * outside it.
+     */
+    @Test
+    fun `the window is cut square`() {
+        val view = face(DigitStyle.ROLLER, at(22, 11, 0)).apply { theme = ClockThemes.DAYLIGHT }
+        val map = shoot(view, "roller-square")
+        for (key in listOf("t0", "t4")) {
+            val box = view.cellDrawnForTest(key)!!
+            val corner = map.getPixel(box[0].toInt() + 1, box[1].toInt() + 1)
+            val edge = map.getPixel((box[0] + box[2] / 2).toInt(), box[1].toInt() + 1)
+            val outside = map.getPixel(box[0].toInt() - 3, box[1].toInt() - 3)
+            println("MEASURE %s: the corner %08x, the top edge %08x, the face outside %08x".format(key, corner, edge, outside))
+            assertTrue("$key: the corner is not the window's", abs(light(corner) - light(edge)) <= 6)
+            assertTrue("$key: the corner is the face's", abs(light(corner) - light(outside)) > 60)
+            // Its lower wall faces up, into the lamp's light as it slants;
+            // its upper one faces down and has the room's alone.
+            val lower = map.getPixel((box[0] + box[2] / 2).toInt(), (box[1] + box[3]).toInt() - 1)
+            println("MEASURE %s: the lower wall %08x".format(key, lower))
+            assertTrue("$key: the lower wall is not lit as it faces", light(lower) > light(edge) + 60)
+        }
+    }
+
+    /**
+     * The band narrows as it goes over the roller, the pinhole drawing it
+     * smaller the further off it is: at the window's middle it fills the
+     * window, and near its foot its edge has come in by as much as the
+     * pinhole says, the dark inside of the counter showing beside it.
+     */
+    @Test
+    fun `the band narrows as it goes over`() {
+        val view = face(DigitStyle.ROLLER, at(22, 11, 0)).apply { theme = ClockThemes.DAYLIGHT }
+        val map = shoot(view)
+        val box = view.cellDrawnForTest("t4")!!
+        val r = view.drumRadiusForTest().toDouble()
+        val eye = view.drumEyeForTest()
+        val inner = view.plateInnerForTest()
+        val openW = box[2] * inner
+        val left = box[0] + (box[2] - openW) / 2.0
+        val cy = box[1] + box[3] / 2.0
+        // Where the band starts from the left, to a fraction of a pixel:
+        // where the light crosses half way from the dark to the paper.
+        fun edgeAt(y: Int): Double {
+            val from = left.toInt() - 1
+            val v = DoubleArray(40) { light(map.getPixel(from + it, y)).toDouble() }
+            val dark = v.take(2).average()
+            val paper = v.drop(30).average()
+            val half = (dark + paper) / 2
+            val i = (1 until v.size).first { v[it] >= half }
+            return from + i - (v[i] - half) / (v[i] - v[i - 1]) + 0.5
+        }
+        val y = (cy + box[3] * inner * 0.45).toInt()
+        val phi = turnSeen(y + 0.5 - cy, r, eye)
+        val s = eye / (eye + r * (1 - cos(phi)))
+        val worked = left + openW / 2.0 * (1 - s)
+        val middle = edgeAt(cy.toInt())
+        val low = edgeAt(y)
+        println("MEASURE the band's edge %.2f px in at the middle, %.2f near the foot, worked out %.2f (%.1f degrees round)".format(
+            middle - left, low - left, worked - left, Math.toDegrees(phi)
+        ))
+        assertEquals("the band does not fill the window at its middle", left, middle, 1.0)
+        assertEquals("the band's edge not where the pinhole draws it", worked, low, 1.0)
     }
 
     /**
@@ -474,10 +657,9 @@ class CardsAndRollersTest {
     }
 
     /**
-     * And the paper of the drum, lit round its curve: on a pale theme,
-     * where a few per cent of the light is plain to see, darker a third
-     * of the way out from the middle than at the middle — clear of the
-     * lips and of the light on the glass.
+     * And the paper of the band, lit round the roller: on a pale theme,
+     * where a few per cent of the light is plain to see, darker three
+     * tenths of the way down from the middle than at the middle.
      */
     @Test
     fun `the paper of a drum is lit round its curve`() {
@@ -489,19 +671,6 @@ class CardsAndRollersTest {
         val out = around(map, x, box[1] + box[3] * 0.8f)
         println("MEASURE a pale drum's paper: %.0f in the middle, %.0f three tenths below".format(middle, out))
         assertTrue("the drum's paper is flat", out < middle - 6)
-    }
-
-    @Test
-    fun `the drum's window has light on its glass`() {
-        val view = face(DigitStyle.ROLLER, at(22, 11, 0))
-        val map = shoot(view)
-        val box = view.cellDrawnForTest("t4")!!
-        val x = box[0] + box[2] * 0.06f
-        // The sheen sits in the upper part of the glass and is gone by the middle.
-        val sheen = around(map, x, box[1] + box[3] * 0.22f)
-        val below = around(map, x, box[1] + box[3] * 0.78f)
-        println("MEASURE the glass: %.0f in the upper part, %.0f in the lower".format(sheen, below))
-        assertTrue("no light on the glass", sheen > below + 4)
     }
 
     @Test

@@ -103,24 +103,30 @@ class DigitLookTest {
     /**
      * Pixels that are [colour] in a light between [least] and full: each
      * channel the colour's times one number, to within the rounding. What
-     * a drum shows of its colour near its front, where it is lit almost
-     * squarely, whatever the colour is — an exact count favoured one
-     * colour over another, by how its channels happened to round.
+     * a roller's band shows of its colour where the lamp lights it,
+     * whatever the colour is — an exact count favoured one colour over
+     * another, by how its channels happened to round. And clear of the
+     * light's reflection off the band, which adds the same grey to all
+     * three: k and that grey, g, fitted by least squares, and g held to
+     * the rounding — a colour with a channel near nought noticed the
+     * reflection's faint edge as soon as it began and one without did not,
+     * and counted a different band of rows under it.
      */
     private fun shaded(map: Bitmap, colour: Int, least: Float = 0.95f): Int {
         val pixels = IntArray(map.width * map.height)
         map.getPixels(pixels, 0, map.width, 0, 0, map.width, map.height)
-        val r = (colour shr 16) and 0xFF
-        val g = (colour shr 8) and 0xFF
-        val b = colour and 0xFF
-        val top = maxOf(r, g, b).toFloat()
+        val c = doubleArrayOf(((colour shr 16) and 0xFF).toDouble(), ((colour shr 8) and 0xFF).toDouble(), (colour and 0xFF).toDouble())
+        val cc = c[0] * c[0] + c[1] * c[1] + c[2] * c[2]
+        val cs = c[0] + c[1] + c[2]
+        val det = cc * 3.0 - cs * cs
         return pixels.count { p ->
-            val pr = (p shr 16) and 0xFF
-            val pg = (p shr 8) and 0xFF
-            val pb = p and 0xFF
-            val k = maxOf(pr, pg, pb) / top
-            k in least..1.001f &&
-                kotlin.math.abs(pr - r * k) <= 2.5f && kotlin.math.abs(pg - g * k) <= 2.5f && kotlin.math.abs(pb - b * k) <= 2.5f
+            val q = doubleArrayOf(((p shr 16) and 0xFF).toDouble(), ((p shr 8) and 0xFF).toDouble(), (p and 0xFF).toDouble())
+            val qc = q[0] * c[0] + q[1] * c[1] + q[2] * c[2]
+            val qs = q[0] + q[1] + q[2]
+            // With no grey, where the colour is a grey itself and the two cannot be told apart.
+            val (k, g) = if (kotlin.math.abs(det) < 1e-6) qc / cc to 0.0 else (qc * 3.0 - qs * cs) / det to (cc * qs - cs * qc) / det
+            k in least.toDouble()..1.001 && kotlin.math.abs(g) <= 1.25 &&
+                (0..2).all { kotlin.math.abs(q[it] - (c[it] * k + g)) <= 2.5 }
         }
     }
 
@@ -201,14 +207,15 @@ class DigitLookTest {
             // Its own colour: the theme's, except on the neon, whose lamps
             // are the colour neon is until another is chosen.
             val own = if (style == DigitStyle.LUMITIME) DigitalClockView.NEON else ClockThemes.MIDNIGHT.decimal
-            // On a drum, counted as it is lit near its front: see [shaded].
+            // On a roller, counted as the band is lit, from half to full:
+            // see [shaded].
             val count: (Bitmap, Int) -> Int =
-                if (style == DigitStyle.ROLLER) { map, colour -> shaded(map, colour) } else { map, colour -> count(map, colour) }
+                if (style == DigitStyle.ROLLER) { map, colour -> shaded(map, colour, ROLLER_LEAST) } else { map, colour -> count(map, colour) }
             val plain = shoot(face(style))
-            // A drum shows its colour only where it faces you nearly
-            // squarely, a band across its middle; a thousand pixels is
-            // still thirty times the two per cent the counts are held to
-            // below.
+            // A band lit from above shows its colour, at the brightness it
+            // is lit to, wherever the lamp reaches it and its reflection
+            // does not; a thousand pixels is still thirty times the two
+            // per cent the counts are held to below.
             assertTrue("$style has none of the theme's own colour in it to begin with", count(plain, own) > 1_000)
             for (colour in listOf(DigitLook.Colour.AMBER, DigitLook.Colour.RED, DigitLook.Colour.WHITE)) {
                 val worn = shoot(face(style) { tint = colour.lit }, "digits-${style.key}-${colour.key}".takeIf { colour == DigitLook.Colour.AMBER })
@@ -227,12 +234,12 @@ class DigitLookTest {
                     println("MEASURE the neon in white: $lit pixels of it, against $before of its own orange")
                     assertTrue("$style in ${colour.key}: $lit pixels lit against $before", lit >= before && lit < before * 1.7f)
                 } else if (style == DigitStyle.ROLLER && colour == DigitLook.Colour.WHITE) {
-                    // And for the drum in white: the light on its glass is
-                    // white, and a white number under white light is still
-                    // white where a coloured one is not that colour any
-                    // more — the part of every number under the sheen
-                    // counts as well.
-                    println("MEASURE the drum in white: $lit pixels of it, against $before of its own colour")
+                    // And for the band in white: the light's reflection off
+                    // it is white, and a white number under white light is
+                    // still white where a coloured one is not that colour
+                    // any more — the part of every number under the
+                    // reflection counts as well.
+                    println("MEASURE the roller in white: $lit pixels of it, against $before of its own colour")
                     assertTrue("$style in ${colour.key}: $lit pixels lit against $before", lit >= before && lit < before * 2.2f)
                 } else {
                     assertEquals("$style in ${colour.key}: pixels lit", before.toFloat(), lit.toFloat(), before * 0.02f)
@@ -421,5 +428,10 @@ class DigitLookTest {
                 assertFalse("the colour's row is waiting, on $style", screen.waitingForTest(Prefs.DIGIT_COLOUR))
             }
         }
+    }
+
+    companion object {
+        /** The least light a roller's band is counted in: half, the lamp's and the room's together down past its middle. */
+        const val ROLLER_LEAST = 0.5f
     }
 }

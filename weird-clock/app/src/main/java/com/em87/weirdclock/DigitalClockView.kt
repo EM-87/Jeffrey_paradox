@@ -1534,7 +1534,7 @@ class DigitalClockView @JvmOverloads constructor(
                 drawAsSegments(canvas, cell.text, x, top, w, h, key)
             DigitStyle.PLAIN -> foot = drawAsPrint(canvas, cell.text, x, top, w, h)
             DigitStyle.CARD -> drawAsCard(canvas, cell.text, from, progress, x, top, w, h)
-            DigitStyle.ROLLER -> drawAsRoller(canvas, cell.text, from, progress, x, top, w, h)
+            DigitStyle.ROLLER -> drawAsRoller(canvas, cell.text, from, progress, x, top, w, h, cell.of)
             DigitStyle.LUMITIME -> drawAsNeon(canvas, cell.text, from, progress, x, top, w, h)
         }
         if (progress >= 1f) leaving.remove(key)
@@ -2279,22 +2279,42 @@ class DigitalClockView @JvmOverloads constructor(
     internal fun changeMsForTest(): Long = changeMs()
 
     /**
-     * A drum with the numbers round it, seen through a window.
+     * A band printed with the numbers, running over a roller behind a
+     * window cut square through the plate.
      *
-     * A cylinder, and drawn as one: each line of a number is where the
-     * drum puts it — R·sin φ from the middle of the window for a line at
-     * φ round the drum from the front, seen through a pinhole — so a
-     * number shortens as it turns away and its lines bunch towards the
-     * window's edge, and it is lit by how squarely it faces you, the
-     * cosine of φ. The paper of the drum the same. Between numbers the
-     * drum turns by a tenth of a turn, as a spring-loaded counter does —
-     * a little past its stop and back, see [drumTurn] — the one leaving
-     * climbing out of the top as the one arriving comes up from the
-     * bottom, the way a counter goes.
+     * "En el modo rodillo, no me convence que las esquinas estén
+     * redondeadas, no me da efecto de rodillo." It was a drum with ten
+     * numbers round it, behind a rounded window, and a drum cannot curve
+     * inside a window the height of one of its numbers without its
+     * numbers overlapping on it: they did — 0.86 of the window in ink on
+     * 0.75 of one between them — and still it hardly curved, a fifth of a
+     * turn on show and six per cent less light at the edge. So the numbers
+     * are printed on a band, [BAND_SPACING] of their height apart, and the
+     * band runs over a roller [ROLLER_RADIUS] of the window in radius, as
+     * a tape counter's does. Each line of the band is where the roller
+     * puts it: φ = s/R round from the front for a line s along the band,
+     * R sin φ from the middle of the window and R(1 − cos φ) further off,
+     * seen through a pinhole [DRUM_EYE] window heights away. So the number
+     * standing in the window bows — full height across its middle, its
+     * top and bottom turned away and pressed together; the band narrows
+     * as it goes over, its edges curving in towards the window's top and
+     * bottom corners, where the dark inside the counter shows; and the
+     * numbers before and after it on the band show at the window's top and
+     * bottom, going over the roller.
      *
-     * The window it is seen through has its top and bottom edges in
-     * shadow, and the light from above lies across the upper part of its
-     * glass.
+     * Lit from above and in front, [ROLLER_LIGHT_DEG] over the line of
+     * sight: the band as bright as it faces the light, cos(φ + α), on the
+     * [DRUM_AMBIENT] the room gives it everywhere, and the light's
+     * reflection off it, Blinn and Phong's, where it faces half way
+     * between the light and the eye — a line across the roller above its
+     * middle. The window is cut square through a plate [PLATE_THICK]
+     * thick standing [PLATE_GAP] off the band: its top edge throws its
+     * shadow down the band as far as the light over it reaches, softened
+     * by the lamp's own breadth, and the window's walls show inside its
+     * edge, lit as they face. Between numbers the band moves on by one,
+     * as a spring-loaded counter does — a little past its stop and back,
+     * see [drumTurn] — the one leaving going up over the top as the one
+     * arriving comes up from below.
      */
     private fun drawAsRoller(
         canvas: Canvas,
@@ -2304,121 +2324,317 @@ class DigitalClockView @JvmOverloads constructor(
         x: Float,
         top: Float,
         w: Float,
-        h: Float
+        h: Float,
+        of: Int
     ) {
-        val corner = h * DRUM_CORNER
-        drumWindow.reset()
-        drumWindow.addRoundRect(x, top, x + w, top + h, corner, corner, Path.Direction.CW)
-        val r = drumRadius(h)
-        // The paper, lit round its curve.
-        drumPaperShade(top, h, r)
-        card.color = 0xFFFFFFFF.toInt()
-        card.shader = android.graphics.LinearGradient(
-            0f, top, 0f, top + h, drumColours, drumStops, android.graphics.Shader.TileMode.CLAMP
-        )
-        canvas.drawPath(drumWindow, card)
+        val r = drumRadius(h).toDouble()
+        val eye = DRUM_EYE * h
+        val inner = plateInner(h)
+        val openW = w * inner
+        val openH = h * inner
+        val cx = x + w / 2f
+        val cy = top + h / 2f
+        // Behind the band, the dark inside of the counter.
         card.shader = null
+        card.color = toned(theme.face, HOUSING_TONE)
+        canvas.drawRect(x, top, x + w, top + h, card)
+        canvas.save()
+        canvas.clipRect(cx - openW / 2f, cy - openH / 2f, cx + openW / 2f, cy + openH / 2f)
+        drawBandPaper(canvas, cx, cy, openW, r, eye)
         ink.color = litColour()
         ink.typeface = faceFor()
-        fitInk(text, w, h)
-        canvas.save()
-        canvas.clipPath(drumWindow)
+        fitInk(text, openW, h * BAND_INK / FILL)
+        // A fifth of their own height between them, whichever bound their
+        // size, the window's height or its width.
+        val pitch = gauge().tall * BAND_SPACING.toDouble()
+        bandPitch[drawingKey] = pitch
         val turning = from != null && progress < 1f
-        val turn = if (turning) drumTurn(progress.toDouble()) else 1.0
-        val leaving = -turn * DRUM_STEP
-        val coming = (1.0 - turn) * DRUM_STEP
-        val stood = drumDrawn.getOrPut(drawingKey) { DoubleArray(2) }
+        val shift = if (turning) drumTurn(progress.toDouble()) * pitch else 0.0
+        val leaving = from ?: text
+        // On the band, from the top of the window down: the number before
+        // the one leaving, the one leaving, the one arriving, the one after.
+        val shown = ArrayList<Pair<String, Double>>(4)
+        shown += bandNeighbour(leaving, -1, of) to -pitch - shift
+        shown += leaving to -shift
         if (turning) {
-            onDrum(canvas, from!!, leaving, x, top, w, h, r)
-            onDrum(canvas, text, coming, x, top, w, h, r)
-            stood[0] = leaving
-            stood[1] = coming
+            shown += text to pitch - shift
+            shown += bandNeighbour(text, 1, of) to 2 * pitch - shift
         } else {
-            onDrum(canvas, text, 0.0, x, top, w, h, r)
-            stood[0] = 0.0
-            stood[1] = 0.0
+            shown += bandNeighbour(text, 1, of) to pitch
         }
-        // The window's lips, top and bottom, in shadow.
-        val lip = h * DRUM_LIP
-        shadeFrom(canvas, x, top, w, top + lip, DRUM_LIP_SHADE)
-        shadeFrom(canvas, x, top + h, w, top + h - lip, DRUM_LIP_SHADE)
-        // And the light on the glass, across its upper part.
-        card.shader = android.graphics.LinearGradient(
-            0f, top + h * DRUM_SHEEN_FROM, 0f, top + h * DRUM_SHEEN_TO,
-            intArrayOf(0, (DRUM_SHEEN_ALPHA shl 24) or 0xFFFFFF, 0),
-            floatArrayOf(0f, 0.35f, 1f),
-            android.graphics.Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(x, top + h * DRUM_SHEEN_FROM, x + w, top + h * DRUM_SHEEN_TO, card)
-        card.shader = null
+        val stood = drumDrawn.getOrPut(drawingKey) { DoubleArray(2) }
+        stood[0] = -shift / r
+        stood[1] = if (turning) (pitch - shift) / r else 0.0
+        bandShown[drawingKey] = shown.map { it.first }
+        val reach = r * PI / 2.0 + pitch / 2.0
+        for ((number, centre) in shown) {
+            if (number.isEmpty() || abs(centre) > reach) continue
+            onBand(canvas, number, centre, cx, cy, openW, r, eye, pitch)
+        }
+        // The plate's shadow down the band, and the light's reflection off
+        // it, over the band and its numbers alike: worked out row by row.
+        val rows = maxOf(1, kotlin.math.ceil(openH).toInt())
+        val columns = rollerColumns(rows, openH.toDouble(), r, eye, h.toDouble())
+        bandRect.set(cx - openW / 2f, cy - openH / 2f, cx + openW / 2f, cy + openH / 2f)
+        canvas.drawBitmap(columns.first, null, bandRect, shadePaint)
+        canvas.drawBitmap(columns.second, null, bandRect, shinePaint)
         canvas.restore()
+        drawWindowWalls(canvas, x, top, w, h, inner)
     }
 
-    /** How big the drum is behind a window [h] tall: ten numbers round it, each a little more than its own height apart. */
-    private fun drumRadius(h: Float): Float = h * DRUM_RADIUS
+    /** The number [step] places on from [text] round a band of the noughts to [of]; nothing if [text] is not a number. */
+    private fun bandNeighbour(text: String, step: Int, of: Int): String {
+        val value = text.toIntOrNull() ?: return ""
+        val count = of + 1
+        if (count <= 1) return ""
+        return (((value + step) % count + count) % count).toString()
+    }
+
+    /**
+     * How far in from the window's edge, as a share of it, the plate's
+     * back edge shows: the front edge is the window, and the back one,
+     * [PLATE_THICK] further from the eye, is drawn smaller by the pinhole —
+     * between them, the walls.
+     */
+    private fun plateInner(h: Float): Float {
+        val eye = DRUM_EYE * h
+        val front = (PLATE_GAP + PLATE_THICK) * h
+        val back = PLATE_GAP * h
+        return ((eye - front) / (eye - back)).toFloat()
+    }
+
+    /** How bright the band is a turn of [phi] round from the front, from the lamp and the room: [DRUM_AMBIENT] + (1 − it)·cos(φ + α). */
+    private fun bandLight(phi: Double): Double =
+        DRUM_AMBIENT + (1.0 - DRUM_AMBIENT) * cos(phi + ROLLER_LIGHT).coerceAtLeast(0.0)
+
+    /** Where a line [phi] round from the front of a roller [r] across shows, seen from [eye] away: how far below the window's middle, and how wide against at the front. */
+    private fun onRoller(phi: Double, r: Double, eye: Double, into: DoubleArray) {
+        val turned = phi.coerceIn(-PI / 2.0, PI / 2.0)
+        val s = eye / (eye + r * (1.0 - cos(turned)))
+        into[0] = r * sin(turned) * s
+        into[1] = s
+    }
+
+    /**
+     * The band's paper over the roller, from its top to its bottom: a mesh
+     * of [BAND_ROWS] rows, each where the roller puts it and as wide as the
+     * pinhole draws it — so its edges curve in towards the top and the
+     * bottom — in the paper's colour as lit there.
+     */
+    private fun drawBandPaper(canvas: Canvas, cx: Float, cy: Float, openW: Float, r: Double, eye: Double) {
+        val paper = cardColour()
+        val at = DoubleArray(2)
+        for (row in 0..BAND_ROWS) {
+            val phi = (row.toDouble() / BAND_ROWS - 0.5) * PI
+            onRoller(phi, r, eye, at)
+            val y = cy + at[0].toFloat()
+            val half = openW / 2f * at[1].toFloat()
+            bandVerts[row * 4] = cx - half
+            bandVerts[row * 4 + 1] = y
+            bandVerts[row * 4 + 2] = cx + half
+            bandVerts[row * 4 + 3] = y
+            val colour = toned(paper, (bandLight(phi) - 1.0).toFloat())
+            bandTint[row * 2] = colour
+            bandTint[row * 2 + 1] = colour
+        }
+        canvas.drawBitmapMesh(whitePixel, 1, BAND_ROWS, bandVerts, 0, bandTint, 0, null)
+    }
+
+    /**
+     * [text] printed on the band with its middle [centre] along it from
+     * the front of the roller: rendered flat once, a strip [pitch] tall,
+     * then laid over the roller line by line through a mesh, each row
+     * where the roller and the pinhole put it and as light as it faces
+     * the light.
+     */
+    private fun onBand(canvas: Canvas, text: String, centre: Double, cx: Float, cy: Float, openW: Float, r: Double, eye: Double, pitch: Double) {
+        val flat = drumGlyph(text, openW, pitch.toFloat())
+        val at = DoubleArray(2)
+        for (row in 0..DRUM_ROWS) {
+            val phi = (centre + (row.toDouble() / DRUM_ROWS - 0.5) * pitch) / r
+            onRoller(phi, r, eye, at)
+            val y = cy + at[0].toFloat()
+            val half = openW / 2f * at[1].toFloat()
+            drumVerts[row * 4] = cx - half
+            drumVerts[row * 4 + 1] = y
+            drumVerts[row * 4 + 2] = cx + half
+            drumVerts[row * 4 + 3] = y
+            val light = if (abs(phi) >= PI / 2.0) 0.0 else bandLight(phi)
+            val grey = (light * 255.0 + 0.5).toInt().coerceIn(0, 255)
+            val colour = (0xFF shl 24) or (grey shl 16) or (grey shl 8) or grey
+            drumTint[row * 2] = colour
+            drumTint[row * 2 + 1] = colour
+        }
+        canvas.drawBitmapMesh(flat, 1, DRUM_ROWS, drumVerts, 0, drumTint, 0, null)
+    }
+
+    /**
+     * The turn round the roller that the row [y] below the window's middle
+     * sees: Newton's method on R sin φ · e/(e + R(1 − cos φ)) = y, from
+     * the arcsine of y/R.
+     */
+    private fun turnAt(y: Double, r: Double, eye: Double): Double {
+        var phi = kotlin.math.asin((y / r).coerceIn(-1.0, 1.0))
+        repeat(8) {
+            val c = cos(phi)
+            val sn = sin(phi)
+            val s = eye / (eye + r * (1.0 - c))
+            val f = r * sn * s - y
+            val df = r * c * s - r * sn * s * s * (r * sn) / eye
+            if (df != 0.0) phi = (phi - f / df).coerceIn(-PI / 2.0, PI / 2.0)
+        }
+        return phi
+    }
+
+    /**
+     * How much of the lamp the plate hides from the band a turn of [phi]
+     * round the roller, nought to one. The ray from the band to the lamp
+     * climbs tan α for each unit it comes towards the eye; it clears the
+     * plate if it is still below the window's top edge where it passes
+     * the plate's front face. The lamp is a disc [ROLLER_LAMP_DEG] in
+     * radius, so the edge of the shadow is a band — its penumbra — the
+     * rays from the lamp's top and bottom bounding it.
+     */
+    private fun plateShadow(phi: Double, r: Double, eye: Double, h: Double): Double {
+        val up = -r * sin(phi)
+        val back = -r * (1.0 - cos(phi))
+        val front = (PLATE_GAP + PLATE_THICK) * h
+        // The window's top edge where the plate's front face is: drawn at
+        // the window's top, so half a window up through the pinhole.
+        val edge = h / 2.0 * (eye - front) / eye
+        val run = front - back
+        val low = up + run * kotlin.math.tan(ROLLER_LIGHT - ROLLER_LAMP)
+        val high = up + run * kotlin.math.tan(ROLLER_LIGHT + ROLLER_LAMP)
+        if (high <= edge) return 0.0
+        if (low >= edge) return 1.0
+        val t = (high - edge) / (high - low)
+        return t * t * (3.0 - 2.0 * t)
+    }
+
+    /**
+     * The two columns laid over the band, [rows] tall for a window [openH]
+     * across: the plate's shadow, as black taking away the lamp's share of
+     * the light where the lamp is hidden; and the light's reflection, as
+     * grey to add — Blinn and Phong's [ROLLER_GLOSS]·(N·H)^[ROLLER_SHINE],
+     * H half way between the lamp and the eye, hidden where the lamp is.
+     * Worked out per row, kept while the window keeps its size.
+     */
+    private fun rollerColumns(rows: Int, openH: Double, r: Double, eye: Double, h: Double): Pair<android.graphics.Bitmap, android.graphics.Bitmap> {
+        val key = rows * 31 + (h * 8).toInt()
+        rollerColumnsMade?.let { if (rollerColumnsKey == key) return it }
+        val shade = IntArray(rows)
+        val shine = IntArray(rows)
+        for (i in 0 until rows) {
+            val y = ((i + 0.5) / rows - 0.5) * openH
+            val phi = turnAt(y, r, eye)
+            val hidden = plateShadow(phi, r, eye, h)
+            val lit = bandLight(phi)
+            val direct = (1.0 - DRUM_AMBIENT) * cos(phi + ROLLER_LIGHT).coerceAtLeast(0.0)
+            val kept = if (lit <= 0.0) 1.0 else (lit - direct * hidden) / lit
+            val dark = ((1.0 - kept) * 255.0 + 0.5).toInt().coerceIn(0, 255)
+            shade[i] = dark shl 24
+            val gloss = ROLLER_GLOSS * Math.pow(cos(phi + ROLLER_LIGHT / 2.0).coerceAtLeast(0.0), ROLLER_SHINE) * (1.0 - hidden)
+            val grey = (gloss * 255.0 + 0.5).toInt().coerceIn(0, 255)
+            shine[i] = (0xFF shl 24) or (grey shl 16) or (grey shl 8) or grey
+        }
+        val made = android.graphics.Bitmap.createBitmap(shade, 1, rows, android.graphics.Bitmap.Config.ARGB_8888) to
+            android.graphics.Bitmap.createBitmap(shine, 1, rows, android.graphics.Bitmap.Config.ARGB_8888)
+        rollerColumnsMade = made
+        rollerColumnsKey = key
+        return made
+    }
+
+    private var rollerColumnsMade: Pair<android.graphics.Bitmap, android.graphics.Bitmap>? = null
+    private var rollerColumnsKey = -1
+
+    /**
+     * The window's walls, between its edge and the plate's back edge: the
+     * top one facing down, lit by the room alone; the sides facing across,
+     * the same; the lower one facing up, lit by the lamp as well as it
+     * slants, sin α — each against the plate's face, which faces the lamp
+     * at cos α.
+     */
+    private fun drawWindowWalls(canvas: Canvas, x: Float, top: Float, w: Float, h: Float, inner: Float) {
+        val face = DRUM_AMBIENT + (1.0 - DRUM_AMBIENT) * cos(ROLLER_LIGHT)
+        val shut = (DRUM_AMBIENT / face - 1.0).toFloat()
+        val open = (DRUM_AMBIENT + (1.0 - DRUM_AMBIENT) * sin(ROLLER_LIGHT)) / face - 1.0
+        val dy = h * (1f - inner) / 2f
+        val dx = w * (1f - inner) / 2f
+        card.shader = null
+        card.color = toned(theme.face, shut)
+        canvas.drawRect(x, top, x + w, top + dy, card)
+        canvas.drawRect(x, top + dy, x + dx, top + h - dy, card)
+        canvas.drawRect(x + w - dx, top + dy, x + w, top + h - dy, card)
+        card.color = toned(theme.face, open.toFloat())
+        canvas.drawRect(x, top + h - dy, x + w, top + h, card)
+    }
+
+    private val bandRect = android.graphics.RectF()
+    private val shadePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val shinePaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
+    }
+
+    /** A white pixel, which the band's mesh tints row by row. */
+    private val whitePixel: android.graphics.Bitmap by lazy {
+        android.graphics.Bitmap.createBitmap(intArrayOf(-1, -1, -1, -1), 2, 2, android.graphics.Bitmap.Config.ARGB_8888)
+    }
+
+    /** What each band last showed, top to bottom. */
+    private val bandShown = HashMap<String, List<String>>()
+
+    /** For the tests: that, for the cell keyed [key]. */
+    internal fun bandShownForTest(key: String): List<String>? = bandShown[key]
+
+    /** How big the roller is behind a window [h] tall. */
+    private fun drumRadius(h: Float): Float = h * ROLLER_RADIUS
 
     /** For the tests: that, for a window the height of the time's digits. */
     internal fun drumRadiusForTest(): Float = drumRadius(cellsDrawn["t0"]?.get(3) ?: 0f)
 
-    /** For the tests: how far off the glass the drum is seen from, for the same window. */
+    /** For the tests: how far off the glass the band is seen from, for the same window. */
     internal fun drumEyeForTest(): Double = DRUM_EYE * (cellsDrawn["t0"]?.get(3) ?: 0f)
 
-    /** Where the numbers last drawn on each drum stood: the one leaving, then the one arriving, in radians from the front. */
+    /** How far apart the numbers were last printed on each band, middle to middle. */
+    private val bandPitch = HashMap<String, Double>()
+
+    /** For the tests: that, for the cell keyed [key]. */
+    internal fun bandPitchForTest(key: String): Double? = bandPitch[key]
+
+    /** For the tests: how far in from the window's edge the plate's back edge shows, as a share of it. */
+    internal fun plateInnerForTest(): Float = plateInner(cellsDrawn["t0"]?.get(3) ?: 0f)
+
+    /** Where the numbers last drawn on each band stood: the one leaving, then the one arriving, in radians round the roller from the front. */
     private val drumDrawn = HashMap<String, DoubleArray>()
 
     /** For the tests: that, for the cell keyed [key]. */
     internal fun drumForTest(key: String): DoubleArray? = drumDrawn[key]
 
     /**
-     * [text] printed on the drum with its middle [phi] radians round from
-     * the front: rendered flat once, then laid on the cylinder line by
-     * line through a mesh, each row of the mesh where the drum and the
-     * pinhole put it and as light as it faces the light.
-     */
-    private fun onDrum(canvas: Canvas, text: String, phi: Double, x: Float, top: Float, w: Float, h: Float, r: Float) {
-        val flat = drumGlyph(text, w, h)
-        val cx = x + w / 2f
-        val cy = top + h / 2f
-        val eye = DRUM_EYE * h
-        var k = 0
-        for (row in 0..DRUM_ROWS) {
-            // How far down the flat number this row is, from its middle,
-            // and so how far round the drum.
-            val along = (row.toFloat() / DRUM_ROWS - 0.5f) * h
-            val at = phi + along / r
-            val facing = cos(at)
-            val depth = r * (1.0 - facing)
-            val s = (eye / (eye + depth)).toFloat()
-            val y = cy + (r * sin(at)).toFloat() * s
-            val half = w / 2f * s
-            drumVerts[k * 4] = cx - half
-            drumVerts[k * 4 + 1] = y
-            drumVerts[k * 4 + 2] = cx + half
-            drumVerts[k * 4 + 3] = y
-            val light = if (facing <= 0.0) 0.0 else DRUM_AMBIENT + (1.0 - DRUM_AMBIENT) * facing
-            val grey = (light * 255).toInt().coerceIn(0, 255)
-            val colour = (0xFF shl 24) or (grey shl 16) or (grey shl 8) or grey
-            drumTint[k * 2] = colour
-            drumTint[k * 2 + 1] = colour
-            k++
-        }
-        canvas.drawBitmapMesh(flat, 1, DRUM_ROWS, drumVerts, 0, drumTint, 0, null)
-    }
-
-    /**
-     * The number as printed flat on a strip of the drum's paper the size
-     * of the window — no paper, only the ink — kept for as long as nothing
+     * The number as printed flat on a strip of the band [tall] high and
+     * [w] across — no paper, only the ink — kept for as long as nothing
      * about it changes.
      */
-    private fun drumGlyph(text: String, w: Float, h: Float): android.graphics.Bitmap {
+    private fun drumGlyph(text: String, w: Float, tall: Float): android.graphics.Bitmap {
         val wide = maxOf(1, kotlin.math.ceil(w).toInt())
-        val tall = maxOf(1, kotlin.math.ceil(h).toInt())
-        val key = "$text|${ink.color}|${ink.textSize}|${ink.typeface?.hashCode()}|$wide|$tall"
+        val high = maxOf(1, kotlin.math.ceil(tall).toInt())
+        val key = "$text|${ink.color}|${ink.textSize}|${ink.typeface?.hashCode()}|$wide|$high"
         drumGlyphs[key]?.let { return it }
-        val bitmap = android.graphics.Bitmap.createBitmap(wide, tall, android.graphics.Bitmap.Config.ARGB_8888)
-        android.graphics.Canvas(bitmap).drawText(text, wide / 2f, tall / 2f + inkOffset(), ink)
+        val bitmap = android.graphics.Bitmap.createBitmap(wide, high, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bitmap).drawText(text, wide / 2f, high / 2f + inkOffset(), ink)
         drumGlyphs[key] = bitmap
         return bitmap
+    }
+
+    /** For the tests: [text] as printed flat on the band of the time's digits. */
+    internal fun bandGlyphForTest(text: String): android.graphics.Bitmap? {
+        val box = cellsDrawn["t0"] ?: return null
+        val h = box[3]
+        val openW = box[2] * plateInner(h)
+        ink.color = litColour()
+        ink.typeface = faceFor()
+        fitInk(text, openW, h * BAND_INK / FILL)
+        return drumGlyph(text, openW, (gauge().tall * BAND_SPACING))
     }
 
     /** The flat numbers, the most recently used kept. */
@@ -2427,36 +2643,10 @@ class DigitalClockView @JvmOverloads constructor(
             size > DRUM_GLYPHS_KEPT
     }
 
-    /**
-     * The drum's paper down the window, as a gradient: at each of its
-     * stops the angle round the drum that row of the window sees —
-     * Newton's method on the pinhole's R·sin φ · e/(e + R(1 − cos φ)) —
-     * and the light there.
-     */
-    private fun drumPaperShade(top: Float, h: Float, r: Float) {
-        val paper = cardColour()
-        val eye = DRUM_EYE * h
-        for (i in drumStops.indices) {
-            val off = (drumStops[i] - 0.5f) * h
-            var phi = kotlin.math.asin((off / r).toDouble().coerceIn(-1.0, 1.0))
-            repeat(4) {
-                val c = cos(phi)
-                val sn = sin(phi)
-                val s = eye / (eye + r * (1.0 - c))
-                val f = r * sn * s - off
-                val df = r * c * s - r * sn * s * s * (r * sn) / eye
-                if (df != 0.0) phi -= f / df
-            }
-            val light = DRUM_AMBIENT + (1.0 - DRUM_AMBIENT) * cos(phi).coerceAtLeast(0.0)
-            drumColours[i] = toned(paper, (light - 1.0).toFloat())
-        }
-    }
-
-    private val drumWindow = Path()
     private val drumVerts = FloatArray((DRUM_ROWS + 1) * 4)
     private val drumTint = IntArray((DRUM_ROWS + 1) * 2)
-    private val drumStops = FloatArray(DRUM_STOPS) { it / (DRUM_STOPS - 1f) }
-    private val drumColours = IntArray(DRUM_STOPS)
+    private val bandVerts = FloatArray((BAND_ROWS + 1) * 4)
+    private val bandTint = IntArray((BAND_ROWS + 1) * 2)
 
 
     /**
@@ -2835,40 +3025,48 @@ class DigitalClockView @JvmOverloads constructor(
         private const val DIGITS = "0123456789"
 
         /**
-         * The drum: how big it is, in window heights — ten numbers round
-         * it, each a little more than its own height from the next, the
-         * way a counter's drum is cut — how far the eye is, in window
-         * heights, and how many rows its mesh has.
-         *
-         * A drum is a cylinder seen through a slot, so the number on it
-         * curves away at the top and the bottom and the light leaves it
-         * before the edge of the window does. Without that the roller and
-         * the flip card were the same object at rest: a rounded panel
-         * with a number in it, told apart only by watching one of them
-         * change.
+         * The roller the band runs over: its radius, in window heights —
+         * small enough that the band turns through a third of a turn
+         * either way inside the window, which is what makes it read as a
+         * roller and not as a panel with a number on it — how far the eye
+         * is, in window heights, and how many rows a number's mesh has.
          */
-        private const val DRUM_RADIUS = 1.2f
+        private const val ROLLER_RADIUS = 0.66f
         private const val DRUM_EYE = 4.0
-        private const val DRUM_ROWS = 32
+        private const val DRUM_ROWS = 96
 
-        /** A tenth of a turn: from one number on the drum to the next. */
-        private const val DRUM_STEP = 2.0 * PI / 10.0
+        /**
+         * The most the numbers' ink is on the band, in window heights —
+         * less where the window's width binds them — and how far apart
+         * they are printed, middle to middle, against their own height:
+         * so that the numbers before and after show at the window's top
+         * and bottom, going over the roller, however wide the window.
+         */
+        private const val BAND_INK = 0.74f
+        private const val BAND_SPACING = 1.22f
 
-        /** What light reaches the drum where it faces away, against where it faces you. */
+        /** How many rows the band's paper is laid over the roller in, from the top of its turn to the bottom. */
+        private const val BAND_ROWS = 128
+
+        /** What light reaches the band from the room, against what the lamp gives where the band faces it. */
         private const val DRUM_AMBIENT = 0.35
 
-        /** How many stops the gradient of the drum's paper has. */
-        private const val DRUM_STOPS = 17
+        /** How far over the line of sight the lamp is, and how big it is, its radius as seen from the band. */
+        private const val ROLLER_LIGHT_DEG = 30.0
+        private val ROLLER_LIGHT = Math.toRadians(ROLLER_LIGHT_DEG)
+        private const val ROLLER_LAMP_DEG = 9.0
+        private val ROLLER_LAMP = Math.toRadians(ROLLER_LAMP_DEG)
 
-        /** The window: its corners, how far its lips' shadow reaches in and how dark, in window heights. */
-        private const val DRUM_CORNER = 0.22f
-        private const val DRUM_LIP = 0.15f
-        private const val DRUM_LIP_SHADE = 0.42f
+        /** The band's gloss: the light's reflection off it at its brightest, as a share of white, and how narrow, as Blinn and Phong's exponent. */
+        private const val ROLLER_GLOSS = 0.16
+        private const val ROLLER_SHINE = 80.0
 
-        /** The light on its glass: from and to how far down, and how strong at its brightest. */
-        private const val DRUM_SHEEN_FROM = 0.15f
-        private const val DRUM_SHEEN_TO = 0.5f
-        private const val DRUM_SHEEN_ALPHA = 0x26
+        /** The plate the windows are cut through: how far it stands off the band, and how thick it is, in window heights. */
+        private const val PLATE_GAP = 0.03f
+        private const val PLATE_THICK = 0.05f
+
+        /** The dark inside the counter, behind the band: how far the face's colour is taken towards black. */
+        private const val HOUSING_TONE = -0.82f
 
         /** How many flat numbers are kept for laying on drums. */
         private const val DRUM_GLYPHS_KEPT = 24
