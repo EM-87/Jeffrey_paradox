@@ -152,6 +152,24 @@ class CloudsByNightTest {
         }
         assertTrue("too little clear night to look at: ${clear.size}", clear.size > 300)
         assertEquals("clear night lit as though it were cloud", 0, apart)
+        // How much brighter than the moonlit sea the moonlit cloud is, over
+        // what the same sea is by the new moon: the satellite's picture of
+        // the full moon of 26 October says four times, for the thickest
+        // cloud there is — 167 over 54 — which on the glass, where the
+        // thickest is drawn as solid as the place of the disc lets it be,
+        // is one and three times that share. Pixel by pixel.
+        val r = 1000 * Hemisphere.worldRadius(1f, false, false)
+        val off = sea.mapNotNull { (x, y) ->
+            val ground = light(newOff.getPixel(x, y))
+            val clear = light(fullOff.getPixel(x, y)) - ground
+            if (clear < 20) return@mapNotNull null
+            val rho = Math.hypot(x + 0.5 - 500.0, y + 0.5 - 500.0) / r
+            val cloud = (SatelliteClouds.shade(SatelliteClouds.THICKEST, rho) ushr 24) / 255.0
+            (light(fullOn.getPixel(x, y)) - ground).toDouble() / clear - (1.0 + 3.0 * cloud)
+        }
+        println("MEASURE the moonlit cloud against four times the moonlit sea, %d pixels: %.3f apart on average".format(off.size, off.average()))
+        assertTrue("too few moonlit pixels to weigh: ${off.size}", off.size > 500)
+        assertTrue("the moonlit cloud is not four times the sea: ${off.average()}", Math.abs(off.average()) < 0.1)
     }
 
     /**
@@ -215,7 +233,9 @@ class CloudsByNightTest {
         val deep = inside(Box(44.5, 52.5, -2.0, 10.0), new, 1000)
         fun kept(x: Int, y: Int): Double {
             val rho = Math.hypot(x + 0.5 - 500.0, y + 0.5 - 500.0) / r
-            return 1.0 - Moonlight.CLOUD_HIDES * ((SatelliteClouds.shade(SatelliteClouds.THICKEST, rho) ushr 24) / 255.0)
+            // Nine parts in ten of a light gone under the thickest cloud,
+            // as thick as the cloud is drawn there.
+            return 1.0 - 0.9 * ((SatelliteClouds.shade(SatelliteClouds.THICKEST, rho) ushr 24) / 255.0)
         }
         fun ratios(off: Bitmap, on: Bitmap): List<Double> = deep.mapNotNull { (x, y) ->
             val g = light(ground.getPixel(x, y))
@@ -236,6 +256,16 @@ class CloudsByNightTest {
         assertTrue("the cloud leaves the wrong share of last night's lights: ${live.average()}", Math.abs(live.average()) < 0.03)
         assertTrue("Madrid's lights are not lit: $madridLit", madridLit > 20)
         assertEquals("a light not under the cloud changed", 0, madridApart)
+        // And the map's lights are the map's with last night's beside them:
+        // away from the two towns, the globe with both is the globe with
+        // the map's alone.
+        val both = draw(null, map = true, live = true)
+        val wide = inside(Box(36.0, 60.0, -10.0, 20.0), new, 1000)
+        val clearOfTowns = wide.filter { (x, y) -> light(liveOff.getPixel(x, y)) <= light(ground.getPixel(x, y)) + 1 }
+        val lost = clearOfTowns.count { (x, y) -> Math.abs(light(both.getPixel(x, y)) - light(mapOff.getPixel(x, y))) > 3 }
+        println("MEASURE the map's lights with last night's beside them, %d pixels away from the towns: %d changed".format(clearOfTowns.size, lost))
+        assertTrue("too little of Europe away from the towns: ${clearOfTowns.size}", clearOfTowns.size > 1000)
+        assertEquals("the map's lights changed by last night's", 0, lost)
     }
 
     /**

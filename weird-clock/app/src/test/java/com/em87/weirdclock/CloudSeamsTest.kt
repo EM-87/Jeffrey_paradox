@@ -428,6 +428,7 @@ class CloudSeamsTest {
         var glitterWas = 0.0
         var glitterNow = 0.0
         var apart = 0.0
+        var worstApart = 0
         var places = 0
         for (y in 0 until h) for (x in 0 until w) {
             val longitude = -180.0 + (x + 0.5) * 360.0 / w
@@ -435,7 +436,9 @@ class CloudSeamsTest {
             places++
             glitterWas += was[y * w + x].toInt() and 0xFF
             glitterNow += now[y * w + x].toInt() and 0xFF
-            apart += abs((now[y * w + x].toInt() and 0xFF) - (cold[y * w + x].toInt() and 0xFF))
+            val d = abs((now[y * w + x].toInt() and 0xFF) - (cold[y * w + x].toInt() and 0xFF))
+            apart += d
+            worstApart = maxOf(worstApart, d)
         }
         println("MEASURE where the sun's glitter blinds the visible picture, $places pixels: cloud %.0f on average before, %.0f now, %.1f from the infrared's".format(
             glitterWas / places, glitterNow / places, apart / places
@@ -484,6 +487,9 @@ class CloudSeamsTest {
             assertTrue("the cloud still steps by %.1f at %d, from %.1f".format(now, band, was), now <= 0.5 * was + 2.0)
         }
         assertTrue("where the glitter blinds it the visible picture is still believed: ${apart / places}", apart / places < 1.0)
+        // Not by a grey, anywhere: a seam evened out by the visible
+        // picture leaves alone what the visible picture is not believed on.
+        assertEquals("the most the cloud the glitter blinds is changed by", 0, worstApart)
         assertTrue("the glitter is still cloud", glitterNow < glitterWas * 0.6)
 
     }
@@ -626,5 +632,33 @@ class CloudSeamsTest {
         assertTrue("rows by day to look at: $rows", rows > 4000)
         assertTrue("cuts made where there is no seam: %.2f by root mean square".format(rms), rms < 1.0)
         assertTrue("a cut made where there is no seam: %.1f".format(worst), worst < 15.0)
+    }
+
+    /**
+     * A seam's step is measured only on rows where the visible picture is
+     * believed on both sides of it. Here the right of the seam is blinded
+     * on half the rows — believed nowhere — and steps there by 150, as an
+     * infrared would that saw cloud where the visible picture saw none;
+     * on the rest it is believed everywhere and does not step at all.
+     * Nothing believed is evened out: there is no step where it is.
+     */
+    @Test
+    fun `a step is measured only where the visible picture is believed`() {
+        val w = LiveClouds.WIDTH
+        val h = LiveClouds.HEIGHT
+        val seam = 0.0
+        val b = Math.round((seam + 180.0) * w / 360.0).toInt()
+        val raw = FloatArray(w * h) { 50f }
+        val believed = FloatArray(w * h) { 1f }
+        for (y in 100 until 200) for (x in b until b + 40) {
+            raw[y * w + x] = 200f
+            believed[y * w + x] = 0f
+        }
+        val before = raw.copyOf()
+        LiveClouds.believeTheLesser(raw, w, h, seam, believed)
+        var changed = 0
+        for (i in raw.indices) if (believed[i] > 0f && raw[i] != before[i]) changed++
+        println("MEASURE a step of 150 where the visible picture is blinded, none where it is believed: $changed believed pixels changed")
+        assertEquals("believed pixels evened out for a step only the blinded side has", 0, changed)
     }
 }

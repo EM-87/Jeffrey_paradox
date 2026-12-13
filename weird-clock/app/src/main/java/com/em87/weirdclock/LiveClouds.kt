@@ -665,7 +665,8 @@ object LiveClouds {
      * taken, so that a cloud's edge crossing the seam, which is a row or
      * two of it, is not taken for one. And it is believed only as far as
      * it stands out from what a cloud's own edges make of a row: over
-     * [SEAM_SURE_ROWS] rows either way, the middle of the steps has a
+     * as many of [SEAM_SURE_ROWS] rows either way as the visible picture
+     * is believed on, the middle of the steps has a
      * standard error of √(π/2) times their spread — the middle of their
      * differences from the middle, times 1.4826, for a spread — over
      * the root of how many; a step within [SEAM_SURE] of those is none,
@@ -712,7 +713,6 @@ object LiveClouds {
             if (near.size <= SEAM_ROWS) continue
             far.clear()
             for (k in maxOf(0, y - SEAM_SURE_ROWS)..minOf(height - 1, y + SEAM_SURE_ROWS)) if (!jump[k].isNaN()) far += jump[k]
-            if (far.size <= SEAM_SURE_ROWS) continue
             val there = middle(far)
             for (k in far.indices) far[k] = Math.abs(far[k] - there.toFloat())
             val error = Math.sqrt(Math.PI / 2.0) * 1.4826 * middle(far) / Math.sqrt(far.size.toDouble())
