@@ -17,8 +17,14 @@ import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
 import java.time.Duration
 import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.asin
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * The Lumitime: Tamura's clock with no electronics in it, as a mechanism
@@ -131,113 +137,195 @@ class LumitimeTest {
         return (Math.toDegrees(kotlin.math.atan2(sx, sy)) + 360.0) % 360.0
     }
 
-    /** The mean red between [from] and [to] radii out. */
-    private fun meanRed(map: Bitmap, from: Double, to: Double): Double {
-        val c = STAR_SIDE / 2.0
-        var sum = 0.0
-        var n = 0
-        for (y in 0 until STAR_SIDE) for (x in 0 until STAR_SIDE) {
-            val r = kotlin.math.hypot((x + 0.5 - c) / STAR_R, (y + 0.5 - c) / STAR_R)
-            if (r < from || r >= to) continue
-            sum += Color.red(map.getPixel(x, y))
-            n++
+    /**
+     * How much of the pixel round the point ([x], [y]) of [map] is lit,
+     * out of one, read between the four pixels round it — as a picture's
+     * light is between its samples — for where an edge is to a fraction
+     * of a pixel.
+     */
+    private fun litNear(map: Bitmap, x: Double, y: Double): Double {
+        val x0 = floor(x - 0.5).toInt()
+        val y0 = floor(y - 0.5).toInt()
+        val fx = x - 0.5 - x0
+        val fy = y - 0.5 - y0
+        fun at(px: Int, py: Int) = Color.red(map.getPixel(px, py)) / 255.0
+        return (1 - fy) * ((1 - fx) * at(x0, y0) + fx * at(x0 + 1, y0)) +
+            fy * ((1 - fx) * at(x0, y0 + 1) + fx * at(x0 + 1, y0 + 1))
+    }
+
+    /**
+     * A long tear's line by the owner's words, worked out here by halving
+     * and not by the drawing's own algebra: straight, and over the last
+     * tenth of the tear's length — from its inner end round the hook and
+     * up to the far side of its round end — turning thirty degrees on an
+     * arc, to end as near the middle as [s] says. How long the hook is,
+     * the arc's radius, how far out the hook begins, and how long the
+     * line is from the round end's middle in.
+     */
+    private class Hook(s: NeonStar.Slot) {
+        val turn = Math.toRadians(30.0)
+        val length: Double
+        val bend: Double
+        val from: Double
+        val total: Double
+
+        init {
+            fun start(h: Double): Double {
+                val b = h / turn
+                val over = b * (1.0 - cos(turn))
+                return b * sin(turn) + sqrt(s.inner * s.inner - over * over)
+            }
+            var lo = 0.0
+            var hi = 0.12
+            repeat(80) {
+                val h = (lo + hi) / 2.0
+                if (h < 0.1 * (h + s.end - start(h) + s.round)) lo = h else hi = h
+            }
+            length = (lo + hi) / 2.0
+            bend = length / turn
+            from = start(length)
+            total = s.end - from + length
         }
-        return sum / n
     }
 
     /**
      * "Ya he visto el diseño de Lumitime que has hecho y te aporto sobre
      * todo el patrón de la estrella, son dos discos." From the photographs:
-     * the disc that turns has sixteen slots shaped like tears, thin at the
-     * hub and round at the end, long and short by turns; the plate it
-     * turns over has the same kind of slots, narrower, long and short by
-     * turns too — fourteen of them, which is what puts two bright sides
-     * on the star, opposite each other, as in the photograph of it lit.
-     * The slots run straight out over the outer part and curl round as
-     * they come in to the hub, one way on the disc and the other on the
-     * plate.
+     * the disc that turns has sixteen tears, long and short by turns; the
+     * plate it turns over has the same, narrower — fourteen of them, which
+     * is what puts two bright sides on the star, opposite each other; and
+     * round them the plate has a hole at each hour, the disc a ring of
+     * forty. "Las lágrimas son rectas": from a thin strip widening evenly
+     * to a round end, so their edges are straight; and the short ones stop
+     * well short of the middle.
      */
     @Test
-    fun `the star is two discs, sixteen slots turning over a plate of fourteen`() {
+    fun `the star is two discs, sixteen tears turning over a plate of fourteen, ringed with holes`() {
         val disc = star(0L, NeonStar.Part.DISC)
         val plate = star(0L, NeonStar.Part.PLATE)
         save(disc, "lumitime-disc")
         save(plate, "lumitime-plate")
-        val counts = listOf(runs(disc, 0.93), runs(disc, 0.70), runs(plate, 0.93), runs(plate, 0.70))
-        println("MEASURE slots crossed at the long ends and at the short ones: the disc %d and %d, the plate %d and %d".format(
-            counts[0], counts[1], counts[2], counts[3]
-        ))
-        assertEquals("the disc's long slots", 8, counts[0])
-        assertEquals("the disc's slots, long and short", 16, counts[1])
-        assertEquals("the plate's long slots", 7, counts[2])
-        assertEquals("the plate's slots, long and short", 14, counts[3])
-        // The curl: the long slot whose end is nearest twelve, followed in
-        // to three tenths of the way, has come round — clockwise on the
-        // disc, back on the plate. Where a slot crosses a circle is the
-        // middle of its light there, looked for near where it was a little
-        // further out.
-        fun swing(map: Bitmap): Double {
-            fun middle(r: Double, near: Double, within: Double): Double {
-                var sum = 0.0
-                var weight = 0.0
-                var tenth = ((near - within) * 10).toInt()
-                while (tenth <= ((near + within) * 10).toInt()) {
-                    val deg = tenth / 10.0
-                    val red = redAt(map, r, deg).toDouble()
-                    sum += red * deg
-                    weight += red
-                    tenth++
+        val c = STAR_SIDE / 2.0
+        val widths = mutableMapOf<String, Double>()
+        for ((map, name, tears) in listOf(Triple(disc, "disc", 16), Triple(plate, "plate", 14))) {
+            val holes = if (name == "disc") 40 else 12
+            val counts = listOf(runs(map, 0.20), runs(map, 0.42), runs(map, 0.60), runs(map, NeonStar.RING.toDouble()))
+            println("MEASURE the %s crossed at 0.2, 0.42 and 0.6, and round its ring of holes: %s".format(name, counts))
+            assertEquals("the $name's long tears in to the middle", tears / 2, counts[0])
+            assertEquals("the $name's tears, long and short", tears, counts[1])
+            assertEquals("the $name's long tears out to their ends", tears / 2, counts[2])
+            assertEquals("the $name's holes", holes, counts[3])
+            // Straight and widening evenly: the long tear at twelve, a row
+            // of pixels across it at a time — how wide it is at the row's
+            // middle, and where its middle is.
+            val s = if (name == "disc") NeonStar.DISC_LONG else NeonStar.PLATE_LONG
+            val hook = Hook(s)
+            for (r in listOf(0.2, 0.35, 0.5)) {
+                val row = floor(c - r * STAR_R).toInt()
+                val out = (c - (row + 0.5)) / STAR_R
+                var width = 0.0
+                var moment = 0.0
+                for (x in (c - 0.08 * STAR_R).toInt()..(c + 0.08 * STAR_R).toInt()) {
+                    val v = Color.red(map.getPixel(x, row)) / 255.0
+                    width += v
+                    moment += v * (x + 0.5 - c)
                 }
-                return sum / weight
+                val wide = (2.0 * s.round + (s.strip - 2.0 * s.round) * (s.end - out) / hook.total) * STAR_R
+                println("MEASURE the %s's long tear %.3f out: %.2f pixels across (%.2f by its widening), %+.3f off twelve".format(
+                    name, out, width, wide, moment / width
+                ))
+                widths["$name $r"] = width
+                assertEquals("the $name's long tear $out out: how wide", wide, width, 0.3)
+                assertEquals("the $name's long tear $out out: off twelve", 0.0, moment / width, 0.1)
             }
-            val end = middle(0.93, 0.0, 20.0)
-            var at = end
-            var r = 0.93
-            while (r > 0.3) {
-                r -= 0.01
-                at = middle(r, at, 6.0)
+            // The short tears stop well short of the middle.
+            val short = 360.0 / tears
+            val inside = (7..22).maxOf { redAt(map, it / 100.0, short) }
+            val there = redAt(map, 0.26, short)
+            println("MEASURE the %s's short tear: %d at most from 0.07 to 0.22 out, %d at 0.26".format(name, inside, there))
+            assertEquals("the $name's short tear comes in to the middle", 0, inside)
+            assertTrue("the $name's short tear is not there: $there", there > 200)
+        }
+        // The plate's tears are the narrower, as in the photographs: the
+        // ray where two meet is as wide as the plate's.
+        for (r in listOf(0.2, 0.35, 0.5)) {
+            val d = widths["disc $r"]!!
+            val p = widths["plate $r"]!!
+            assertTrue("the plate's long tear $r out is no narrower than the disc's: $p and $d", p < d - 0.4)
+        }
+    }
+
+    /**
+     * "Solo las lágrimas largas tocan el centro, que está iluminado, y
+     * antes de tocar centro giran como 30 grados, como 1/10 o menos de su
+     * longitud." Close up on the hub, a window radius three thousand
+     * pixels across: across each long tear's hook, a tenth, three tenths
+     * and so on of the way round it, the tear is as wide as its even
+     * widening makes it there and centred on the line — its edges stand off
+     * the line along the line's own normal, so it keeps its width where it
+     * turns — turning clockwise on the disc and back on the plate; and it
+     * ends at the bead, the lit middle.
+     */
+    @Test
+    fun `the long tears turn thirty degrees into the lit hub over the last tenth of their length`() {
+        assertEquals("the long tears do not end at the bead", NeonStar.BEAD, NeonStar.DISC_LONG.inner, 0f)
+        assertEquals("the plate's long tears do not end at the bead", NeonStar.BEAD, NeonStar.PLATE_LONG.inner, 0f)
+        val c = HUB_SIDE / 2.0
+        for (part in NeonStar.Part.values()) {
+            val name = part.name.lowercase()
+            val map = Bitmap.createBitmap(HUB_SIDE, HUB_SIDE, Bitmap.Config.ARGB_8888)
+            Canvas(map).apply {
+                drawColor(Color.BLACK)
+                NeonStar.drawPartForTest(this, c.toFloat(), c.toFloat(), HUB_R, 0L, part)
             }
-            return at - end
+            save(map, "lumitime-hub-$name")
+            val s = if (part == NeonStar.Part.DISC) NeonStar.DISC_LONG else NeonStar.PLATE_LONG
+            val way = if (part == NeonStar.Part.DISC) 1.0 else -1.0
+            val hook = Hook(s)
+            fun point(q: Double): DoubleArray {
+                val a = q * hook.turn
+                return doubleArrayOf(
+                    c + way * hook.bend * (1.0 - cos(a)) * HUB_R, c - (hook.from - hook.bend * sin(a)) * HUB_R,
+                    way * sin(a), cos(a)
+                )
+            }
+            for (q in listOf(0.1, 0.3, 0.5, 0.7, 0.9)) {
+                val (x, y, dx, dy) = point(q).toList()
+                // The normal: the heading turned a quarter.
+                val nx = -dy
+                val ny = dx
+                val along = s.end - hook.from + q * hook.length
+                val wide = (2.0 * s.round + (s.strip - 2.0 * s.round) * along / hook.total) * HUB_R
+                var width = 0.0
+                var moment = 0.0
+                var u = -1.1 * wide
+                while (u <= 1.1 * wide) {
+                    val v = litNear(map, x + nx * u, y + ny * u)
+                    width += v * 0.05
+                    moment += v * u * 0.05
+                    u += 0.05
+                }
+                println("MEASURE the %s's hook %.0f%% round: %.2f pixels across (%.2f by its widening), %+.3f off its line".format(
+                    name, q * 100, width, wide, moment / width
+                ))
+                assertEquals("the $name's hook ${q * 100}% round: how wide", wide, width, 0.35)
+                assertEquals("the $name's hook ${q * 100}% round: off its line", 0.0, moment / width, 0.25)
+            }
+            // And it ends there: lit just short of its end, and nothing just past it.
+            val (x, y, dx, dy) = point(1.0).toList()
+            val short = litNear(map, x - dx * 6.0, y - dy * 6.0)
+            val past = litNear(map, x + dx * 6.0, y + dy * 6.0)
+            println("MEASURE the %s's tear six pixels short of its end %.2f lit, six past it %.2f".format(name, short, past))
+            assertTrue("the $name's tear stops short of its end: $short", short > 0.95)
+            assertTrue("the $name's tear goes on past its end: $past", past < 0.05)
         }
-        // Where a strip curls it keeps its width across itself, so a circle
-        // crossing it slantwise cuts it longer: 0.034 of a radius wide,
-        // leaning 19.3° off straight out at 0.3 (atan(0.3·2·0.7·0.5/0.6)),
-        // the circle crosses 0.034/cos 19.3° of it — 9.37 pixels here.
-        // The long slot at twelve, alone between its neighbours there.
-        val lean = Math.toDegrees(NeonStar.curl(0.30))
-        var chord = 0.0
-        var tenth = ((lean - 10.0) * 100).toInt()
-        while (tenth <= ((lean + 10.0) * 100).toInt()) {
-            chord += redAt(disc, 0.30, tenth / 100.0) / 255.0 * (0.01 * Math.PI / 180.0 * 0.30 * STAR_R)
-            tenth++
-        }
-        println("MEASURE a strip crossed at 0.3: %.2f pixels of it (9.37 by its width and lean)".format(chord))
-        assertEquals("a curling strip does not keep its width", 9.37, chord, 0.25)
-        // And from the ring out it widens towards its round end, a little
-        // at first and then more — as the 1.3th power of the way from 0.45
-        // to the end at 0.93, from 0.034 across to the end's 0.144: at
-        // 0.7, 0.034 + 0.110·(0.25/0.48)^1.3 = 0.081 of a radius, 21.1
-        // pixels.
-        var across = 0.0
-        tenth = -800
-        while (tenth <= 800) {
-            across += redAt(disc, 0.70, tenth / 100.0) / 255.0 * (0.01 * Math.PI / 180.0 * 0.70 * STAR_R)
-            tenth++
-        }
-        println("MEASURE the long slot across at 0.7: %.2f pixels (21.1 by its shape)".format(across))
-        assertEquals("the slot does not widen as it should", 21.1, across, 1.0)
-        val discSwing = swing(disc)
-        val plateSwing = swing(plate)
-        println("MEASURE from the end of a long slot in to 0.3: the disc's turns %+.1f degrees, the plate's %+.1f".format(discSwing, plateSwing))
-        assertTrue("the disc's slots do not curl", discSwing > 5.0)
-        assertTrue("the plate's slots do not curl", plateSwing < -5.0)
     }
 
     /**
      * The disc crawls — once round in eight minutes, three quarters of a
      * degree a second — and the star's bright side, where the disc's long
-     * slots come over the plate's, goes round sixty times as fast as it
-     * does: once a minute, at twelve on the minute. Two slots a minute
+     * tears come over the plate's, goes round sixty times as fast as it
+     * does: once a minute, at twelve on the minute. Two tears a minute
      * bring the disc back to the same place on its pattern, so every
      * minute is the same as the last.
      */
@@ -249,7 +337,7 @@ class LumitimeTest {
         var worst = 0.0
         for (s in 0 until 60 step 5) {
             val ms = base + s * 1_000L
-            val points = leans(star(ms), 0.86, 1.0)
+            val points = leans(star(ms), 0.48, 0.66)
             val off = abs(((points - 6.0 * s) % 360.0 + 540.0) % 360.0 - 180.0)
             worst = maxOf(worst, off)
             println("MEASURE at %2d s the star's long rays lean to %.1f degrees (the seconds at %.0f)".format(s, points, 6.0 * s))
@@ -270,93 +358,133 @@ class LumitimeTest {
     }
 
     /**
-     * What the photograph of it lit shows, from the middle out: a burst of
-     * small petals round the hub, where slots of the two discs cross at an
-     * angle near the middle; a dark ring, where they are too thin to meet;
-     * and the rays — every slot of the disc there, dim where the plate is
-     * shut behind it and bright where the plate's slots meet it.
+     * How much of the plate's hole at the hour [j] the light through both
+     * comes through, in [map] of the star: the share of the pixels in it
+     * lit as brightly as that light is, past what the glow and the faint
+     * lamp behind the disc alone come to.
+     */
+    private fun hourLit(map: Bitmap, j: Int): Double {
+        val c = STAR_SIDE / 2.0
+        val a = Math.toRadians(30.0 * j)
+        val hx = c + sin(a) * NeonStar.RING * STAR_R
+        val hy = c - cos(a) * NeonStar.RING * STAR_R
+        val size = NeonStar.PLATE_HOLE * STAR_R
+        var inside = 0
+        var lit = 0
+        for (y in floor(hy - size).toInt()..ceil(hy + size).toInt()) for (x in floor(hx - size).toInt()..ceil(hx + size).toInt()) {
+            if (hypot(x + 0.5 - hx, y + 0.5 - hy) > size) continue
+            inside++
+            if (Color.red(map.getPixel(x, y)) > 128) lit++
+        }
+        return lit.toDouble() / inside
+    }
+
+    /**
+     * The same worked out, at [ms]: the lens each of the disc's forty holes
+     * makes with the plate's where they overlap — two circles of radius ρ
+     * a distance d apart share 2ρ²·acos(d/2ρ) − (d/2)·√(4ρ² − d²) — over
+     * the hole's πρ².
+     */
+    private fun hourShare(ms: Long, j: Int): Double {
+        val disc = NeonStar.discAt(ms)
+        val rho = NeonStar.PLATE_HOLE.toDouble()
+        var shared = 0.0
+        for (k in 0 until 40) {
+            val off = ((30.0 * j - disc - 9.0 * k) % 360.0 + 540.0) % 360.0 - 180.0
+            val d = 2.0 * NeonStar.RING * sin(Math.toRadians(abs(off)) / 2.0)
+            if (d < 2.0 * rho) shared += 2.0 * rho * rho * acos(d / (2.0 * rho)) - d / 2.0 * sqrt(4.0 * rho * rho - d * d)
+        }
+        return shared / (Math.PI * rho * rho)
+    }
+
+    /**
+     * What the photograph of it lit shows, from the middle out: the hub
+     * lit; every tear of the disc a ray — dim where the plate is shut
+     * behind it, bright where the plate's tears meet it — and every hole
+     * of the disc showing; and round them the hours, each lit as much as
+     * the holes of the disc over it let through.
      */
     @Test
-    fun `petals round the hub, a dark ring, and every slot a ray`() {
+    fun `a lit hub, every tear a ray, and each hour lit as much as the holes over it let through`() {
         val base = at(22, 15, 0)
         for (s in listOf(0, 13, 27, 44)) {
-            val map = star(base + s * 1_000L)
+            val ms = base + s * 1_000L
+            val map = star(ms)
             save(map, "lumitime-star-${s}s")
-            // Over what is round the star, as in the photograph, whose
-            // ring is 2.2 times darker than its petals over the backdrop.
-            val round = meanRed(map, 1.05, 1.15)
-            val petals = meanRed(map, 0.12, 0.34) - round
-            val ring = meanRed(map, 0.40, 0.50) - round
-            println("MEASURE at %d s over what is round the star (%.1f): petals %.1f, the ring %.1f".format(s, round, petals, ring))
-            assertTrue("at $s s the ring is not darker than the petals", petals > ring * 1.8)
-            // Each of the disc's sixteen slots, at the round end.
-            val disc = NeonStar.discAt(base + s * 1_000L)
-            val ends = (0 until 16).map { k ->
-                val long = k % 2 == 0
-                val r = if (long) 0.93 else 0.70
-                val bearing = disc + k * 22.5
-                redAt(map, r, bearing)
-            }
-            println("MEASURE at %d s the slots' ends: %s".format(s, ends.joinToString(" ")))
-            assertTrue("at $s s a slot of the disc is dark: $ends", ends.min() > 12)
+            val hub = redAt(map, 0.0, 0.0)
+            assertTrue("at $s s the hub is dark: $hub", hub > 200)
+            val disc = NeonStar.discAt(ms)
+            val ends = (0 until 16).map { k -> redAt(map, if (k % 2 == 0) 0.62 else 0.45, disc + k * 22.5) }
+            val holes = (0 until 40).map { k -> redAt(map, NeonStar.RING.toDouble(), disc + k * 9.0) }
+            println("MEASURE at %d s the tears' ends: %s; the dimmest hole of the disc %d".format(s, ends.joinToString(" "), holes.min()))
+            assertTrue("at $s s a tear of the disc is dark: $ends", ends.min() > 12)
             assertTrue("at $s s the plate makes no bright side: $ends", ends.max() > ends.min() * 3)
-            // And the thin strips, curling in, show nothing of their own:
-            // along each slot's line inside the ring only what crosses it.
-            val strips = (0 until 16).map { k ->
-                redAt(map, 0.38, disc + k * 22.5 + Math.toDegrees(NeonStar.curl(0.38)))
-            }.sorted()
-            println("MEASURE at %d s along the strips inside the ring: %s".format(s, strips.joinToString(" ")))
-            assertTrue("at $s s the thin strips show: $strips", strips[8] < 15)
+            assertTrue("at $s s a hole of the disc is dark: ${holes.min()}", holes.min() > 12)
+            val seen = (0 until 12).map { hourLit(map, it) }
+            val worked = (0 until 12).map { hourShare(ms, it) }
+            val worst = (0 until 12).maxOf { abs(seen[it] - worked[it]) }
+            println("MEASURE at %d s the hours lit %s, worked out %s: at worst %.3f apart".format(
+                s, seen.joinToString(" ") { "%.3f".format(it) }, worked.joinToString(" ") { "%.3f".format(it) }, worst
+            ))
+            for (j in 0 until 12) assertEquals("at $s s the hour $j", worked[j], seen[j], 0.05)
         }
     }
 
     /**
-     * The petals move with the disc, slowly — they are where its slots
-     * cross the plate's, and it turns three quarters of a degree a second
-     * — so a quarter of a minute on, a third of a slot, the burst round
-     * the hub is another.
+     * And the bites go round: forty holes against twelve are a vernier.
+     * While one hour is under a hole of the disc, the next is three
+     * degrees short of one; so every three degrees the disc turns, four
+     * seconds, the hours lit whole move on by one, clockwise — round the
+     * dial in forty-eight seconds — and the rest are bitten into.
      */
     @Test
-    fun `the petals move as the disc turns`() {
+    fun `the bites go round the hours as the disc turns`() {
         val base = at(22, 15, 0)
-        val now = star(base + 10_000L)
-        val then = star(base + 25_000L)
-        val c = STAR_SIDE / 2.0
-        var lit = 0
-        var moved = 0
-        for (y in 0 until STAR_SIDE) for (x in 0 until STAR_SIDE) {
-            val r = kotlin.math.hypot((x + 0.5 - c) / STAR_R, (y + 0.5 - c) / STAR_R)
-            if (r < 0.10 || r > 0.36) continue
-            val a = Color.red(now.getPixel(x, y))
-            val b = Color.red(then.getPixel(x, y))
-            if (maxOf(a, b) < 120) continue
-            lit++
-            if (abs(a - b) > 60) moved++
+        for ((s, whole) in listOf(0 to setOf(0, 3, 6, 9), 4 to setOf(1, 4, 7, 10), 8 to setOf(2, 5, 8, 11))) {
+            val map = star(base + s * 1_000L)
+            val lit = (0 until 12).map { hourLit(map, it) }
+            val seen = (0 until 12).filter { lit[it] > 0.95 }.toSet()
+            println("MEASURE at %d s the hours lit whole: %s, of %s".format(s, seen, lit.joinToString(" ") { "%.2f".format(it) }))
+            assertEquals("at $s s the hours lit whole", whole, seen)
+            assertTrue("at $s s the others are not bitten into: $lit", (0 until 12).filter { it !in whole }.all { lit[it] < 0.85 })
         }
-        println("MEASURE in a quarter of a minute, %d of %d lit pixels among the petals changed".format(moved, lit))
-        assertTrue("the petals stand still", moved > lit / 5)
     }
 
     /**
      * The light glows in the glass past its own edges, and the bead the
      * disc turns on catches the lamp in the middle. On the minute the long
-     * slot at twelve lies over the plate's, a whole ray: four hundredths
-     * of a radius past its edge there is only the glow. The glow is the
-     * ray's own light spread — two fifths of it, by a Gaussian of 0.045 of
-     * a radius — so the ray keeps most of its brightness along its middle
-     * (worked out: 0.6 + 0.4·erf(0.047/(0.045·√2)) of the lamp, 225 of
-     * 255) and puts some past its edge (0.4·½(erf(0.134/(0.045·√2)) −
-     * erf(0.04/(0.045·√2))) of it, 19).
+     * tear at twelve lies over the plate's, a whole ray as wide as the
+     * plate's tear — half a width h of 0.0251 of a radius half way out.
+     * The glow is the ray's own light spread, two fifths of it, by a
+     * Gaussian of 0.045 of a radius, in a picture a sixth of the size
+     * blown back up — at most 96 pixels for 2.3 radii, each a box the
+     * light is drawn into and spread out again between, which spreads it
+     * as a Gaussian of √(0.045² + (1/12 + 1/6)·p²) for a pixel p of it,
+     * σ = 0.0466. So along its middle the ray keeps three fifths of the
+     * lamp, sharp, over the fifty of the faint lamp behind the disc's tear
+     * — 153 + 0.4·50 — and gets erf(h/σ√2) of the glow's two fifths; four
+     * hundredths of a radius past its edge, a distance p from its line,
+     * there is only the glow: ½(erf((p+h)/σ√2) − erf((p−h)/σ√2)) of it.
      */
     @Test
     fun `the light glows past its edges, and the bead in the middle is lit`() {
         val map = star(at(22, 15, 0))
-        val middle = redAt(map, 0.80, 0.0)
-        val past = redAt(map, 0.80, Math.toDegrees(kotlin.math.asin(0.087 / 0.80)))
+        val plate = NeonStar.PLATE_LONG
+        val h = (2.0 * plate.round + (plate.strip - 2.0 * plate.round) * (plate.end - 0.5) / Hook(plate).total) / 2.0
+        val pixel = 2.3 / 96.0
+        val sigma = sqrt(0.045 * 0.045 + (1.0 / 12.0 + 1.0 / 6.0) * pixel * pixel)
+        val spread = sigma * sqrt(2.0)
+        val middle = 153.0 + 0.4 * 50.0 + 102.0 * erf(h / spread)
+        val p = h + 0.04
+        val past = 102.0 * 0.5 * (erf((p + h) / spread) - erf((p - h) / spread))
+        val seenMiddle = redAt(map, 0.50, 0.0)
+        val seenPast = redAt(map, 0.50, Math.toDegrees(asin(p / 0.50)))
         val bead = redAt(map, 0.0, 0.0)
-        println("MEASURE the ray at twelve: %d along its middle, %d past its edge; the bead %d".format(middle, past, bead))
-        assertTrue("the ray's middle is not near the lamp's brightness: $middle", middle in 205..245)
-        assertTrue("no glow past the ray's edge: $past", past in 10..40)
+        println("MEASURE the ray at twelve: %d along its middle (%.1f worked out), %d past its edge (%.1f); the bead %d".format(
+            seenMiddle, middle, seenPast, past, bead
+        ))
+        assertEquals("the ray's middle", middle, seenMiddle.toDouble(), 6.0)
+        assertEquals("the glow past the ray's edge", past, seenPast.toDouble(), 4.0)
         assertTrue("the bead is dark: $bead", bead > 200)
     }
 
@@ -368,16 +496,19 @@ class LumitimeTest {
         assertTrue("there is no star among the cells", view.cellsForTest().contains(Cell.Star))
         val key = "t" + view.cellsForTest().indexOf(Cell.Star)
         val box = view.cellDrawnForTest(key)!!
-        val cx = box[0] + box[2] / 2.0
+        // The window's middle is half its cell's old width in, and the
+        // cell ends where the star's light does: (1 + 0.78·REACH)/2 of it.
+        val half = box[2] / (1.0 + 0.78 * NeonStar.REACH)
+        val cx = box[0] + half
         val cy = box[1] + box[3] / 2.0
-        val r = box[2] / 2.0 * 0.78
+        val r = half * 0.78
         var sx = 0.0
         var sy = 0.0
         for (y in (cy - r).toInt()..(cy + r).toInt()) for (x in (cx - r).toInt()..(cx + r).toInt()) {
             val dx = (x + 0.5 - cx) / r
             val dy = (y + 0.5 - cy) / r
             val d = kotlin.math.hypot(dx, dy)
-            if (d < 0.86 || d > 1.0) continue
+            if (d < 0.48 || d > 0.66) continue
             val v = Color.red(map.getPixel(x, y)).toDouble()
             val a = kotlin.math.atan2(dx, -dy)
             sx += v * sin(a)
@@ -599,5 +730,22 @@ class LumitimeTest {
         const val STAR_SIDE = 600
         const val STAR_R = 260f
         val NEON = 0xFFFF6A1A.toInt()
+
+        /** The hub close up: a square this wide about it, a window radius this many pixels. */
+        const val HUB_SIDE = 640
+        const val HUB_R = 3000f
+
+        /** The error function, by its series, which at the few sigmas needed here is good to a part in 10¹⁵. */
+        fun erf(x: Double): Double {
+            var term = x
+            var sum = x
+            var n = 0
+            while (abs(term) > 1e-17) {
+                n++
+                term *= -x * x / n
+                sum += term / (2 * n + 1)
+            }
+            return 2.0 / sqrt(Math.PI) * sum
+        }
     }
 }

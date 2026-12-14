@@ -23,23 +23,28 @@ import android.graphics.Shader
  * pierced discs do to the light that has to get through both of them.
  *
  * As photographed taken apart ("son dos discos"): the disc that turns
- * has sixteen slots shaped like tears — a thin strip from near the hub,
- * widening to a round end — long and short by turns; the plate behind
- * it has the same kind of slots, narrower, long and short by turns
- * too: fourteen of them, which is what puts two bright sides on the
- * star, opposite each other, as the photograph of it lit shows. The
- * slots run straight out over the outer part of each disc and curl
- * round as they come in to the hub, one way on the disc and the other
- * on the plate — and that is where the burst of petals round the hub
- * comes from: near the middle the disc's slots cross the plate's at an
- * angle, and each crossing is a small lozenge of light, a ring of them
- * that shifts as the disc turns. Where the curl begins the slots are
- * too thin, and already too far apart, to meet: the dark ring. Further
- * out, where they run straight, a slot of the disc that lies over one
- * of the plate's is lit from its round end in to there, a whole ray.
- * A little light gets through the frosted glass between the two
- * wherever the disc has a slot at all, so every one of its slots
- * shows, faintly.
+ * has sixteen slots shaped like tears, long and short by turns; the
+ * plate behind it has the same kind of slots, narrower, long and short
+ * by turns too — fourteen of them, which is what puts two bright sides
+ * on the star, opposite each other, as the photograph of it lit shows.
+ * And as the owner of one put it right: "las lágrimas son rectas, solo
+ * las lágrimas largas tocan el centro, que está iluminado, y antes de
+ * tocar el centro giran como 30 grados, como 1/10 o menos de su
+ * longitud… en el disco superior ocurre lo mismo pero se dan multitud de
+ * agujeros periféricos." So each tear is straight, its edges straight,
+ * from a thin strip to a round end; the short ones stop well short of
+ * the middle; the long ones come in to the lit hub, and over the last
+ * tenth of their length turn [HOOK_DEG] — on a short arc, an angle and
+ * not a curl — one way on the disc and the other on the plate, so that
+ * where they reach the hub they cross. A
+ * slot of the disc that lies over one of the plate's is lit along the
+ * whole of the stretch they share, a whole ray. Round the tears, the
+ * plate has a hole at each hour, and the disc a ring of [DISC_HOLES]
+ * as big over them: an hour is lit whole where a hole of the disc is over
+ * it and bitten into where one is part of the way, and as the disc turns
+ * the bites go round. A little light gets through the
+ * frosted glass between the two wherever the disc has an opening wide
+ * enough, so every one of its tears and holes shows, faintly.
  *
  * Why it tells the seconds: the disc's eight long slots and the plate's
  * seven agree in one place round the circle — at eight times the
@@ -61,30 +66,45 @@ internal object NeonStar {
     const val TURN_MS = 480_000L
 
     /**
-     * How a slot curls as it comes in to the hub: from [CURL_FROM] window
-     * radii in, its line comes round by [CURL] radians times the square of
-     * how far in from there it has come, as a share of the way — clockwise
-     * on the disc, anticlockwise on the plate.
+     * How far round a long tear turns as it comes in to the hub, in
+     * degrees, and over how much of its length, the last of it: on an arc
+     * of a circle — clockwise on the disc, anticlockwise on the plate.
      */
-    const val CURL = 0.7
-    const val CURL_FROM = 0.6
+    const val HOOK_DEG = 30.0
+    const val HOOK_SHARE = 0.1
 
     /** The disc on its own, or the plate, for the tests. */
     enum class Part { DISC, PLATE }
 
     /**
-     * A slot's shape, in window radii along its line: where the strip
-     * starts near the hub, how wide it is and how far out it stays that
-     * wide, then where the round end is centred and how big it is. In
-     * between it widens as the distance gone to the power [WIDENING].
+     * A tear's shape, in window radii: how near the middle its inner end
+     * comes, how wide it is there, where its round end is centred and how
+     * big that is; and whether it turns into the hub — see [HOOK_DEG].
+     * Between the two ends it widens evenly along its line: its edges are
+     * straight.
      */
-    private class Slot(val hub: Float, val strip: Float, val straight: Float, val end: Float, val round: Float)
+    class Slot(val inner: Float, val strip: Float, val end: Float, val round: Float, val hooked: Boolean)
 
-    private val DISC_LONG = Slot(0.03f, 0.034f, 0.45f, 0.93f, 0.072f)
-    private val DISC_SHORT = Slot(0.03f, 0.034f, 0.45f, 0.70f, 0.052f)
-    private val PLATE_LONG = Slot(0.03f, 0.028f, 0.45f, 0.93f, 0.064f)
-    private val PLATE_SHORT = Slot(0.03f, 0.028f, 0.45f, 0.70f, 0.047f)
-    private const val WIDENING = 1.3
+    /** The tears: the long ones to the hub, the short ones from well out; the plate's a little narrower. */
+    val DISC_LONG = Slot(0.035f, 0.014f, 0.62f, 0.034f, true)
+    val DISC_SHORT = Slot(0.24f, 0.012f, 0.45f, 0.027f, false)
+    val PLATE_LONG = Slot(0.035f, 0.012f, 0.62f, 0.030f, true)
+    val PLATE_SHORT = Slot(0.24f, 0.010f, 0.45f, 0.024f, false)
+
+    /**
+     * The ring of holes round the tears, as far out from the middle as the
+     * long tears reach 1.44 times over: the plate's twelve at the hours,
+     * the disc's as many as the ring has room for, the same size, a
+     * bridge of metal between each two — forty, nine degrees apart, so
+     * that a third of the hours are under a hole of the disc at once and
+     * the rest are cut into by one, three degrees off, the way the
+     * photograph of it lit shows one bitten into — in window radii.
+     */
+    const val RING = 0.893f
+    const val PLATE_HOLES = 12
+    const val PLATE_HOLE = 0.065f
+    const val DISC_HOLES = 40
+    const val DISC_HOLE = 0.065f
 
     /**
      * Where the disc stands at [ms], in degrees clockwise from twelve: a
@@ -93,11 +113,74 @@ internal object NeonStar {
      */
     fun discAt(ms: Long): Double = 360.0 * Math.floorMod(ms, TURN_MS) / TURN_MS
 
-    /** How far round the line of a slot has curled at [r] window radii from the middle, in radians. */
-    fun curl(r: Double): Double {
-        if (r >= CURL_FROM) return 0.0
-        val inward = 1.0 - r / CURL_FROM
-        return CURL * inward * inward
+    /**
+     * A tear's line, worked out: how long its hook is, how tight, where it
+     * begins and how long the straight part is.
+     *
+     * The hook is [HOOK_SHARE] of the tear's length — from the inner end,
+     * round the hook and up the straight part to the far side of the
+     * round end. An arc of radius b turning θ over a length h = b·θ comes
+     * in b·sin θ towards the middle and carries the inner end b·(1 − cos θ)
+     * over; for that end to be [Slot.inner] from the middle, the hook must
+     * begin f = b·sin θ + √(inner² − b²(1 − cos θ)²) out. The tear is then
+     * h + (end − f) + round long. With α = sin θ/θ, β = (1 − cos θ)/θ,
+     * a share s, K = s·(end + round) and A = 1 − s + s·α, asking h to be
+     * s of that and squaring s·√(inner² − β²h²) = K − A·h gives
+     * (A² + s²β²)h² − 2AK·h + K² − s²·inner² = 0, whose smaller root is
+     * the hook — the larger makes K − A·h negative.
+     */
+    private class Line(s: Slot) {
+        val turn = Math.toRadians(HOOK_DEG)
+        val hook: Double
+        val bend: Double
+        val from: Double
+
+        init {
+            if (s.hooked) {
+                val share = HOOK_SHARE
+                val alpha = Math.sin(turn) / turn
+                val beta = (1.0 - Math.cos(turn)) / turn
+                val k = share * (s.end + s.round)
+                val a = 1.0 - share + share * alpha
+                val q = a * a + share * share * beta * beta
+                val inner = s.inner.toDouble()
+                hook = (a * k - Math.sqrt(a * a * k * k - q * (k * k - share * share * inner * inner))) / q
+                bend = hook / turn
+                val over = bend * (1.0 - Math.cos(turn))
+                from = bend * Math.sin(turn) + Math.sqrt(inner * inner - over * over)
+            } else {
+                hook = 0.0
+                bend = 0.0
+                from = s.inner.toDouble()
+            }
+        }
+
+        val straight = s.end - from
+        val total = straight + hook
+    }
+
+    /**
+     * The line of [s], pointing to twelve, turning [way] as it comes into
+     * the hub, [along] window radii in from its round end's middle towards
+     * its inner end, into [out]: where it is (x right, y down), and the
+     * way it is heading, inwards, as (dx, dy); and, fifth, how wide the
+     * tear is there — from the round end's width at the round end to the
+     * strip's at the inner end, evenly along the line.
+     */
+    private fun line(s: Slot, l: Line, way: Int, along: Double, out: DoubleArray) {
+        if (along <= l.straight) {
+            out[0] = 0.0
+            out[1] = -(s.end - along)
+            out[2] = 0.0
+            out[3] = 1.0
+        } else {
+            val a = (along - l.straight) / l.bend
+            out[0] = way * l.bend * (1.0 - Math.cos(a))
+            out[1] = -l.from + l.bend * Math.sin(a)
+            out[2] = way * Math.sin(a)
+            out[3] = Math.cos(a)
+        }
+        out[4] = 2.0 * s.round + (s.strip - 2.0 * s.round) * along / l.total
     }
 
     /**
@@ -156,7 +239,7 @@ internal object NeonStar {
         paint.shader = RadialGradient(
             0f, 0f, UNIT,
             intArrayOf(hotter(lit, 0.7f), hotter(lit, 0.3f), lit, deeper(lit)),
-            floatArrayOf(0f, 0.35f, 0.75f, 1f), Shader.TileMode.CLAMP
+            floatArrayOf(0f, 0.22f, 0.5f, 0.96f), Shader.TileMode.CLAMP
         )
         canvas.save()
         canvas.rotate(disc)
@@ -284,10 +367,10 @@ internal object NeonStar {
         canvas.restore()
     }
 
-    /** The two discs' slots, made once, [UNIT] to a radius, the disc standing at nought. */
+    /** The two discs' tears and holes, made once, [UNIT] to a radius, the disc standing at nought. */
     private class Shapes {
-        val disc = wheel(SLOTS, DISC_LONG, DISC_SHORT, 1)
-        val plate = wheel(PLATE, PLATE_LONG, PLATE_SHORT, -1)
+        val disc = wheel(SLOTS, DISC_LONG, DISC_SHORT, 1).apply { op(holes(DISC_HOLES, DISC_HOLE), Path.Op.UNION) }
+        val plate = wheel(PLATE, PLATE_LONG, PLATE_SHORT, -1).apply { op(holes(PLATE_HOLES, PLATE_HOLE), Path.Op.UNION) }
 
         /** Everything the plate shuts: its slots turned inside out. */
         val shut = Path(plate).apply { fillType = Path.FillType.INVERSE_WINDING }
@@ -295,7 +378,17 @@ internal object NeonStar {
 
     private val shapes by lazy { Shapes() }
 
-    /** [count] slots, long and short by turns from twelve, curling clockwise in to the hub for a [way] of 1 and the other way for −1. */
+    /** [count] round holes [size] in radius on the [RING], the first at twelve. */
+    private fun holes(count: Int, size: Float): Path {
+        val all = Path()
+        for (k in 0 until count) {
+            val a = 2.0 * Math.PI * k / count
+            all.addCircle((RING * Math.sin(a) * UNIT).toFloat(), (-RING * Math.cos(a) * UNIT).toFloat(), size * UNIT, Path.Direction.CW)
+        }
+        return all
+    }
+
+    /** [count] tears, long and short by turns from twelve, the long ones turning clockwise in to the hub for a [way] of 1 and the other way for −1. */
     private fun wheel(count: Int, long: Slot, short: Slot, way: Int): Path {
         val all = Path()
         val one = Path()
@@ -311,51 +404,37 @@ internal object NeonStar {
     }
 
     /**
-     * One slot pointing to twelve: its line straight out from [CURL_FROM]
-     * and curling [way] round as it comes in, the strip's two edges either
-     * side of that line, out to the round end and back, and the round end
-     * itself. The edges stand off the line along its own normal, so the
-     * strip keeps its width where the line leans.
+     * One tear pointing to twelve: its two edges either side of its line —
+     * see [line] — standing off it along its own normal, so the strip
+     * keeps its width where the line turns; from the round end in to the
+     * inner end and back, and the round end itself. Along the straight
+     * part the edges are straight, one segment each; round the hook, a
+     * segment for every [HOOK_STEPS]th of it.
      */
     private fun slot(s: Slot, way: Int, path: Path) {
         path.reset()
-        fun at(i: Int): Double = s.hub + (s.end - s.hub).toDouble() * i / SLOT_STEPS
-        fun width(r: Double): Double {
-            if (r <= s.straight) return s.strip.toDouble()
-            val u = (r - s.straight) / (s.end - s.straight)
-            return s.strip + (2.0 * s.round - s.strip) * Math.pow(u, WIDENING)
-        }
-        val left = FloatArray(2 * (SLOT_STEPS + 1))
-        for (i in 0..SLOT_STEPS) {
-            val r = at(i)
-            val a = way * curl(r)
-            // The line, clockwise from twelve with y down, and its slope.
-            val x = r * Math.sin(a)
-            val y = -r * Math.cos(a)
-            val da = way * curlSlope(r)
-            val tx = Math.sin(a) + r * Math.cos(a) * da
-            val ty = -Math.cos(a) + r * Math.sin(a) * da
-            val length = Math.hypot(tx, ty)
-            val nx = -ty / length
-            val ny = tx / length
-            val half = width(r) / 2.0
-            val rx = ((x + nx * half) * UNIT).toFloat()
-            val ry = ((y + ny * half) * UNIT).toFloat()
+        val l = Line(s)
+        val steps = if (s.hooked) 1 + HOOK_STEPS else 1
+        fun along(i: Int): Double = if (i == 0) 0.0 else l.straight + l.hook * (i - 1) / HOOK_STEPS
+        val at = DoubleArray(5)
+        val left = FloatArray(2 * (steps + 1))
+        for (i in 0..steps) {
+            line(s, l, way, if (s.hooked) along(i) else l.total * i, at)
+            // The normal: the heading turned a quarter.
+            val nx = -at[3]
+            val ny = at[2]
+            val half = at[4] / 2.0
+            val rx = ((at[0] + nx * half) * UNIT).toFloat()
+            val ry = ((at[1] + ny * half) * UNIT).toFloat()
             if (i == 0) path.moveTo(rx, ry) else path.lineTo(rx, ry)
-            left[2 * i] = ((x - nx * half) * UNIT).toFloat()
-            left[2 * i + 1] = ((y - ny * half) * UNIT).toFloat()
+            left[2 * i] = ((at[0] - nx * half) * UNIT).toFloat()
+            left[2 * i + 1] = ((at[1] - ny * half) * UNIT).toFloat()
         }
-        for (i in SLOT_STEPS downTo 0) path.lineTo(left[2 * i], left[2 * i + 1])
+        for (i in steps downTo 0) path.lineTo(left[2 * i], left[2 * i + 1])
         path.close()
         val end = Path()
         end.addCircle(0f, -s.end * UNIT, s.round * UNIT, Path.Direction.CW)
         path.op(end, Path.Op.UNION)
-    }
-
-    /** How fast the curl changes going out, in radians a window radius: the derivative of [curl]. */
-    private fun curlSlope(r: Double): Double {
-        if (r >= CURL_FROM) return 0.0
-        return -2.0 * CURL * (1.0 - r / CURL_FROM) / CURL_FROM
     }
 
     private fun withAlpha(colour: Int, alpha: Int): Int = (colour and 0xFFFFFF) or (alpha shl 24)
@@ -402,8 +481,8 @@ internal object NeonStar {
     /** How far round the middle the layer for the light reaches, in units: past the round ends. */
     private const val LAYER = 1.1f * UNIT
 
-    /** Points along each edge of a slot's strip. */
-    private const val SLOT_STEPS = 40
+    /** Segments round a hook: a degree and a half of its turn each. */
+    private const val HOOK_STEPS = 20
 
     /**
      * How much of the lamp gets through the frosted glass to every slot of
@@ -412,8 +491,8 @@ internal object NeonStar {
      * [FAINT_FULL]. The thin strips further in show none in the photograph.
      */
     private const val FAINT_ALPHA = 50
-    private const val FAINT_FROM = 0.40f
-    private const val FAINT_FULL = 0.56f
+    private const val FAINT_FROM = 0.22f
+    private const val FAINT_FULL = 0.34f
 
     /**
      * The glow: how far it reaches in window radii, how much smaller it is
@@ -433,12 +512,12 @@ internal object NeonStar {
 
     /**
      * How far from the middle any of the star's light goes, in window
-     * radii: the long slots' round ends and the glow round them, as they
-     * come round. Measured over a minute, twenty-four moments of it, in
-     * which the disc turns past one long slot to the next: the furthest
-     * pixel lit at all, 1.088. With no rim and no haze round the window
-     * the star is no wider than that, and the row it ends is laid out to
-     * there — see [DigitalClockView].
+     * radii: the ring of holes, out to 0.958, and the glow round them, as
+     * the disc's come round over the plate's. Measured over a minute,
+     * twenty-four moments of it, in which the disc turns past one long
+     * tear to the next: the furthest pixel lit at all, 1.0447. With no rim
+     * and no haze round the window the star is no wider than that, and
+     * the row it ends is laid out to there — see [DigitalClockView].
      */
-    const val REACH = 1.09f
+    const val REACH = 1.045f
 }
