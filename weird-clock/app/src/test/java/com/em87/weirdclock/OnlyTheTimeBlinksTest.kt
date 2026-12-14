@@ -90,17 +90,23 @@ class OnlyTheTimeBlinksTest {
         return top.toInt()..kotlin.math.ceil(bottom.toDouble()).toInt()
     }
 
+    /**
+     * In every one of the six ways the digits are made, since all of them
+     * draw their colons the one way: asked again after it was done, and
+     * so checked on each, twenty seconds into the minute, when no card or
+     * roller is still turning over from the last.
+     */
     @Test
     fun `the next alarm's colon holds still while the time's blinks and breathes`() {
-        for (style in listOf(DigitStyle.SEGMENT, DigitStyle.PLAIN)) for (breathes in listOf(false, true)) {
-            val drawn = face(style, breathes, 100, alarm = true)
+        for (style in DigitStyle.entries) for (breathes in listOf(false, true)) {
+            val drawn = face(style, breathes, 20_100, alarm = true)
             shoot(drawn)
             val alarmRows = alarmRowOf(drawn)
             // What the second does to the picture: lit, and out. A
             // blink is on for a whole second and out for the next; a
             // breath is full at the top of the second and out at its half.
-            val lit = shoot(face(style, breathes, 100, alarm = true))
-            val out = shoot(face(style, breathes, if (breathes) 500 else 1100, alarm = true))
+            val lit = shoot(face(style, breathes, 20_100, alarm = true))
+            val out = shoot(face(style, breathes, if (breathes) 20_500 else 21_100, alarm = true))
             val changed = rowsApart(lit, out)
             assertTrue("$style${if (breathes) " breathing" else ""}: the time's colon did not move", changed != null)
             println("MEASURE $style${if (breathes) " breathing" else ""}: the alarm's row from ${alarmRows.first} to ${alarmRows.last} px, the second changes rows ${changed!!.first} to ${changed.last}")
