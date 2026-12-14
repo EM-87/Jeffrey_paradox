@@ -465,6 +465,18 @@ class CalendarPageView @JvmOverloads constructor(
         invalidate()
     }
 
+    /**
+     * And [year]'s [month1], quietly too: for a page standing in for
+     * another one that was showing it — see [AlarmSplit].
+     */
+    fun showMonth(year: Int, month1: Int) {
+        shown.set(year, month1 - 1, 1)
+        yearView = false
+        slideDir = 0
+        onMonthChanged?.invoke()
+        invalidate()
+    }
+
     /** As [isPast], for an arbitrary month of the shown year. */
     private fun isPastIn(monthIndex: Int, day: Int, now: Calendar): Boolean {
         val y = shown.get(Calendar.YEAR)

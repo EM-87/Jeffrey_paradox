@@ -4,7 +4,17 @@
     android:layout_height="match_parent"
     android:background="@color/app_background">
 
+    <!-- The month, on the left half when the phone lies on its side, the
+         list on the right — see AlarmSplit. Gone upright. -->
+    <com.em87.weirdclock.CalendarPageView
+        android:id="@+id/alarms_month"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="8dp"
+        android:visibility="gone" />
+
     <LinearLayout
+        android:id="@+id/alarms_list_column"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"

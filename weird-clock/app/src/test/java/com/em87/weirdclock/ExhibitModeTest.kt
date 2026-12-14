@@ -140,8 +140,9 @@ class ExhibitModeTest {
      * On its side: the month on the left half and the dial on the right,
      * the dial no smaller than it was across the whole screen, dressed as
      * the month's own card is, on this month; the card's furniture out of
-     * the way, and no door to the month's card or the alarms', nor a
-     * swipe to them.
+     * the way, and no door to the month's card or the alarms' — but the
+     * swipe, which goes to the alarms beside the same month: see
+     * [MonthBesideAlarmsTest].
      */
     @Test
     fun `on its side the month has the left half and the dial the right`() = app { app ->
@@ -177,7 +178,7 @@ class ExhibitModeTest {
         assertEquals(View.GONE, app.findViewById<View>(R.id.home_button_row).visibility)
         assertEquals("the door to the month's card", View.GONE, door(app, R.id.to_calendar_button))
         assertEquals("the door to the alarms", View.GONE, door(app, R.id.to_alarms_button))
-        assertFalse("the cards are swiped to from beside the month", app.findViewById<androidx.viewpager2.widget.ViewPager2>(R.id.pager).isUserInputEnabled)
+        assertTrue("the alarms cannot be swiped to from beside the month", app.findViewById<androidx.viewpager2.widget.ViewPager2>(R.id.pager).isUserInputEnabled)
         val map = shoot(app, "exhibit-as-it-comes")
         // Something drawn in each half.
         fun lit(x0: Int, x1: Int): Int {
