@@ -312,12 +312,12 @@ class NightBarTest {
                 "pref_touch_hands", "pref_pinch_zoom",
                 "pref_shake_drop", "pref_poke_segments",
                 "pref_countdown_float",
-                "pref_solar_time", "pref_system_time", "pref_time_speed",
+                "pref_solar_time", "pref_residence", "pref_system_time", "pref_time_speed",
                 "pref_backup_folder", "pref_backup_export", "pref_backup_import",
                 // What the app can see of itself, below a rule of its own.
                 // The one category here that reaches outside the phone.
                 "pref_ifttt", "pref_ifttt_key", "pref_ifttt_lead",
-                "pref_armed", "pref_tick_precision"
+                "pref_armed", "pref_tick_precision", "pref_residence_seen"
             )
         )
         for ((xml, expected) in screens) {

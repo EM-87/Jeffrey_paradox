@@ -34,8 +34,9 @@ object Whereabouts {
      *
      * Free: every provider is asked for its last known position and the
      * newest one wins, which costs no radio and no battery because
-     * somebody else's app has already paid for it. Returns whether there
-     * was one.
+     * somebody else's app has already paid for it. It is noted for
+     * [Residence], and what is written down is where that says to work
+     * from: the fix, or home. Returns whether anything was.
      */
     fun lastKnown(context: Context): Boolean {
         if (!allowed(context)) return false
@@ -49,10 +50,63 @@ object Whereabouts {
                 // A provider that needs the finer permission; skip it.
             }
         }
-        val found = best ?: return false
-        remember(context, found.latitude, found.longitude)
+        return take(context, best)
+    }
+
+    /**
+     * A fix arrived, or none: noted, and the place to work from written
+     * down — see [Residence.where]. Whether there was one.
+     */
+    private fun take(context: Context, fix: android.location.Location?): Boolean {
+        if (fix != null) Residence.note(context, fix)
+        val place = Residence.choose(context, fix) ?: return false
+        remember(context, place.latitude, place.longitude)
         return true
     }
+
+    /**
+     * Every fix another app asks for while the clock is in front, for
+     * nothing: the passive provider, which never turns a radio on for us.
+     * On from [listen] to [stopListening]. A phone below Android 12 lets
+     * only precise location have it, and says so by refusing; then there
+     * is nothing to listen to.
+     */
+    private var passive: android.location.LocationListener? = null
+
+    fun listen(context: Context, looper: android.os.Looper) {
+        if (passive != null || !allowed(context) || !Residence.learning(context)) return
+        val lm = context.getSystemService(LocationManager::class.java) ?: return
+        val app = context.applicationContext
+        val listener = object : android.location.LocationListener {
+            override fun onLocationChanged(location: android.location.Location) {
+                take(app, location)
+            }
+
+            override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) = Unit
+            override fun onProviderEnabled(p: String) = Unit
+            override fun onProviderDisabled(p: String) = Unit
+        }
+        try {
+            lm.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, PASSIVE_MS, 0f, listener, looper)
+            passive = listener
+        } catch (e: SecurityException) {
+            // Below Android 12, the passive provider is precise location's.
+        } catch (e: IllegalArgumentException) {
+            // No passive provider on this phone.
+        }
+    }
+
+    fun stopListening(context: Context) {
+        val listener = passive ?: return
+        passive = null
+        context.getSystemService(LocationManager::class.java)?.let { stop(it, listener) }
+    }
+
+    /** For the tests: whether it is listening. */
+    internal fun listeningForTest(): Boolean = passive != null
+
+    /** How often at most the passive provider passes a fix on. */
+    const val PASSIVE_MS = 5 * 60_000L
 
     /**
      * And one real measurement, for a phone nothing has asked before.
@@ -91,7 +145,7 @@ object Whereabouts {
                 if (answered) return
                 answered = true
                 stop(lm, this)
-                remember(context, location.latitude, location.longitude)
+                take(context, location)
                 then(true)
             }
 

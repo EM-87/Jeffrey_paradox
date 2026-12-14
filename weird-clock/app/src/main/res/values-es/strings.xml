@@ -427,6 +427,15 @@
     <string name="pref_tick_precision_title">Precisión del tic</string>
     <string name="pref_tick_precision_none">Todavía no ha sonado ninguno.</string>
     <string name="pref_tick_precision_at">%1$d tics · peor retraso %2$d ms · %3$d perdidos · %4$d rechazados</string>
+
+    <string name="pref_residence_title">Aprender dónde vives</string>
+    <string name="pref_residence_summary">Solo en este teléfono, sin copias ni envíos: con las posiciones que el móvil ya tiene, de noche, cargando, quieto y en la red de casa, para distinguir casa de un viaje. Al apagarlo se olvida.</string>
+    <string name="pref_residence_seen_title">Dónde vives</string>
+    <string name="pref_residence_off">No está aprendiendo.</string>
+    <string name="pref_residence_nothing">Todavía ninguna posición.</string>
+    <string name="pref_residence_learning">Aún aprendiendo: %1$d de las %2$d noches que necesita, con %3$d posiciones.</string>
+    <string name="pref_residence_found">Casa, tras %1$d noches, con %2$d m de margen.</string>
+    <string name="pref_residence_found_network">Casa, tras %1$d noches, con %2$d m de margen; conoce su red.</string>
     <string name="comets_title">Cometas</string>
     <string name="comets_summary">Cuatro visitantes en las órbitas largas y estrechas que los hacen visitantes. Formas reales, fechas reales: la cola crece cuando cada uno se acerca.</string>
     <string name="comet_encke">Encke</string>

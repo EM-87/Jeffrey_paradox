@@ -39,7 +39,8 @@ import kotlin.math.sqrt
  * besides; indoors, a lit room of [ROOM_LUX] or a dark one of [DARK_LUX],
  * the dark one far likelier by night. Bayes's rule weighs the reading
  * against both, starting from [ON_WIFI] for a phone on a wireless network
- * and [OFF_WIFI] for one that is not.
+ * and [OFF_WIFI] for one that is not — and from [ON_HOME_NETWORK] for one
+ * on its own home's, which [Residence] has learnt.
  */
 object Surroundings {
 
@@ -77,7 +78,8 @@ object Surroundings {
     const val DARK_BY_DAY = 0.05
     const val DARK_BY_NIGHT = 0.5
 
-    /** How likely a phone is to be indoors before its light is read: on a wireless network, and not. */
+    /** How likely a phone is to be indoors before its light is read: on its home's network, on another wireless one, and on none. */
+    const val ON_HOME_NETWORK = 0.98
     const val ON_WIFI = 0.92
     const val OFF_WIFI = 0.6
 
@@ -138,10 +140,10 @@ object Surroundings {
     /**
      * How likely the phone is to be indoors, nought to one, reading [lux]
      * — or nothing, NaN, with no light sensor — with the sun [h] degrees
-     * up, on a wireless network or not.
+     * up, on a wireless network or not, and on its home's or not.
      */
-    fun indoors(lux: Double, h: Double, onWifi: Boolean, dayOfYear: Int = 172): Double {
-        val prior = if (onWifi) ON_WIFI else OFF_WIFI
+    fun indoors(lux: Double, h: Double, onWifi: Boolean, dayOfYear: Int = 172, home: Boolean = false): Double {
+        val prior = if (home) ON_HOME_NETWORK else if (onWifi) ON_WIFI else OFF_WIFI
         if (lux.isNaN() || lux < 0.0) return prior
         // A light meter reads nought in the dark, which the logarithm
         // cannot take: a twentieth of a lux is as dark as a meter tells.

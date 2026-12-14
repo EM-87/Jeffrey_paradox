@@ -49,6 +49,9 @@ class Ambience(private val context: Context) : SensorEventListener {
     private var odds = Double.NaN
     private var onWifi = false
 
+    /** Whether that network is the home's own — see [Residence.onHomeNetwork]. */
+    private var home = false
+
     private val sensors: SensorManager? = context.getSystemService(SensorManager::class.java)
 
     private val brightnessWatch = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -68,7 +71,8 @@ class Ambience(private val context: Context) : SensorEventListener {
             listening = true
             readBrightness()
             onWifi = wifi()
-            indoors = if (odds.isNaN()) Surroundings.indoors(Double.NaN, 0.0, onWifi) else indoors
+            home = Residence.onHomeNetwork(context)
+            indoors = if (odds.isNaN()) Surroundings.indoors(Double.NaN, 0.0, onWifi, home = home) else indoors
             val resolver = context.contentResolver
             resolver.registerContentObserver(Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS), false, brightnessWatch)
             resolver.registerContentObserver(Settings.System.getUriFor(BRIGHTNESS_FLOAT), false, brightnessWatch)
@@ -121,9 +125,10 @@ class Ambience(private val context: Context) : SensorEventListener {
         // The network once in a while, not with every reading.
         if (atMs - wifiAt > WIFI_MS || wifiAt == 0L) {
             onWifi = wifi()
+            home = Residence.onHomeNetwork(context)
             wifiAt = atMs
         }
-        val p = Surroundings.indoors(lux, sunHeight(), onWifi, dayOfYear()).coerceIn(1e-4, 1.0 - 1e-4)
+        val p = Surroundings.indoors(lux, sunHeight(), onWifi, dayOfYear(), home).coerceIn(1e-4, 1.0 - 1e-4)
         val o = ln(p / (1.0 - p))
         odds = if (odds.isNaN()) o else {
             val k = 1.0 - exp(-(atMs - oddsAt).coerceAtLeast(0L).toDouble() / PLACE_MS)

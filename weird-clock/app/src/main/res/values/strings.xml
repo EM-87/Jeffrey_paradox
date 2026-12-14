@@ -440,6 +440,15 @@
     <string name="pref_tick_precision_title">Tick precision</string>
     <string name="pref_tick_precision_none">Nothing ticked yet.</string>
     <string name="pref_tick_precision_at">%1$d ticks · worst %2$d ms late · %3$d lost · %4$d refused</string>
+
+    <string name="pref_residence_title">Learn where you live</string>
+    <string name="pref_residence_summary">On this phone only, never backed up or sent: the fixes the phone already has, at night, on the charger, lying still and on the home network, to tell home from a trip. Turning it off forgets it.</string>
+    <string name="pref_residence_seen_title">Where you live</string>
+    <string name="pref_residence_off">Not learning.</string>
+    <string name="pref_residence_nothing">No fixes yet.</string>
+    <string name="pref_residence_learning">Still learning: %1$d of the %2$d nights it needs, from %3$d fixes.</string>
+    <string name="pref_residence_found">Home, from %1$d nights, to within %2$d m.</string>
+    <string name="pref_residence_found_network">Home, from %1$d nights, to within %2$d m; its own network known.</string>
     <string name="comets_title">Comets</string>
     <string name="comets_summary">Four visitors on the long thin orbits that make them visitors. Real shapes, real dates: a tail grows as each one comes round.</string>
     <!-- What a comet is called before anybody worked out it was the same

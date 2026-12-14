@@ -372,10 +372,19 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /** True while a one-shot location request is still out. */
     private var locationFixPending = false
+    /**
+     * Location, coarse or precise as the owner chooses: precise is asked
+     * for beside coarse and never needed — see [Residence] for what it
+     * adds.
+     */
     private val locationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) applyPreferences()
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+            if (granted.values.any { it }) applyPreferences()
         }
+
+    private val locationPermissions = arrayOf(
+        Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION
+    )
 
     /** Whether the calendar has been asked about since the app opened. */
     private var agendaAskedThisRun = false
@@ -482,6 +491,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private var glassTurned = false
     private var flipLowPassX = 0f
     private var flipLowPassY = 9.81f
+
+    /** Where the smoothed gravity was when the phone last settled — see [Residence.moved]. */
+    private var stillX = 0f
+    private var stillY = 9.81f
     private var lastBubbleJoltAt = 0L
     private val flipListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
@@ -489,6 +502,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             val devY = event.values[1] - flipLowPassY
             flipLowPassX = flipLowPassX * 0.8f + event.values[0] * 0.2f
             flipLowPassY = flipLowPassY * 0.8f + event.values[1] * 0.2f
+            // Lying still, for [Residence]: the gravity it feels, smoothed,
+            // has not leant more than a degree or two since it settled.
+            if (hypot(flipLowPassX - stillX, flipLowPassY - stillY) > STILL_DRIFT) {
+                stillX = flipLowPassX
+                stillY = flipLowPassY
+                Residence.moved(SystemClock.elapsedRealtime())
+            }
             // Free bubbles take any knock, not just the hand-shedding ones:
             // they get shoved in the direction the phone was struck.
             val jolt = hypot(devX, devY)
@@ -2008,7 +2028,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         applyPreferences()
         sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let {
             sensorManager?.registerListener(flipListener, it, SensorManager.SENSOR_DELAY_UI)
+            // Still from now until it is seen to move.
+            Residence.moved(SystemClock.elapsedRealtime())
         }
+        // And every fix another app asks for while the clock is in front,
+        // for the residence — see [Whereabouts.listen].
+        Whereabouts.listen(this, mainLooper)
         handler.removeCallbacks(bubblePhysics)
         bubblesRunning = false
         bubblesAllowed = true
@@ -2168,6 +2193,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // through [applyPreferences] if the face still wants it.
         sensorsAllowed = false
         sensorManager?.unregisterListener(flipListener)
+        Residence.unwatched()
+        Whereabouts.stopListening(this)
         letGoOfBearing()
         // The other half of [behind]: nothing was started, so there is
         // nothing to stop.
@@ -4851,7 +4878,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             TimeKeeper.solarOffsetMs = 0L
             if (!locationAskedThisRun) {
                 locationAskedThisRun = true
-                locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                locationPermissionLauncher.launch(locationPermissions)
             }
             return
         }
@@ -4887,7 +4914,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         if (prefs.getBoolean(Prefs.LOCATION_ASKED, false)) return
         locationAskedThisRun = true
         prefs.edit().putBoolean(Prefs.LOCATION_ASKED, true).apply()
-        locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        locationPermissionLauncher.launch(locationPermissions)
     }
 
     /**
@@ -6207,5 +6234,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
         /** How much of themselves the page's buttons keep at night: what the night leaves of a colour. */
         private const val NIGHT_BUTTONS = 0.30f
+
+        /**
+         * How far the smoothed gravity may move, in m/s², and the phone
+         * still be lying still: about two degrees of tilt — less than a
+         * hand holding it ever keeps to, more than a table ever shakes.
+         */
+        private const val STILL_DRIFT = 0.35f
     }
 }

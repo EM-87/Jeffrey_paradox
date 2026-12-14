@@ -131,6 +131,15 @@
             android:summary="@string/pref_solar_time_summary"
             android:title="@string/pref_solar_time_title" />
 
+        <!-- Where the sun is worked out from: home, once it has been
+             learnt, rather than the last coarse fix — see Residence. On
+             this screen because it is about your data, and off forgets. -->
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pref_residence"
+            android:summary="@string/pref_residence_summary"
+            android:title="@string/pref_residence_title" />
+
         <Preference
             android:key="pref_system_time"
             android:summary="@string/pref_system_time_summary"
@@ -215,5 +224,10 @@
         android:key="pref_tick_precision"
         android:selectable="false"
         android:title="@string/pref_tick_precision_title" />
+
+    <Preference
+        android:key="pref_residence_seen"
+        android:selectable="false"
+        android:title="@string/pref_residence_seen_title" />
 
 </PreferenceScreen>

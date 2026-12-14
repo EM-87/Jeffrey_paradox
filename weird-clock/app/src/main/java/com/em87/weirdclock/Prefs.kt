@@ -796,6 +796,12 @@ object Prefs {
     const val LOCATION_ASKED = "pref_location_asked"
 
     /**
+     * Whether the app learns where it lives — see [Residence]. On unless
+     * turned off, and turning it off forgets what it had learnt.
+     */
+    const val RESIDENCE = "pref_residence"
+
+    /**
      * The way in to the cycle sheet. Not a value — nothing is stored under
      * it; the record itself lives in [CycleStore] under its own key.
      */

@@ -1189,6 +1189,15 @@ class SettingsActivity : AppCompatActivity() {
                     )
                 }
             }
+            // And where it lives, as far as it has learnt: how many nights,
+            // how sure, and whether it knows the home's network — never
+            // where, on a screen anybody holding the phone can read.
+            findPreference<Preference>("pref_residence_seen")?.summary = residenceSummary()
+            findPreference<SwitchPreferenceCompat>(Prefs.RESIDENCE)?.setOnPreferenceChangeListener { _, on ->
+                if (on == false) Residence.forget(requireContext())
+                findPreference<Preference>("pref_residence_seen")?.summary = residenceSummary(on == true)
+                true
+            }
             updateBackupFolderSummary()
 
             findPreference<SeekBarPreference>(Prefs.TIME_SPEED)
@@ -1437,6 +1446,27 @@ class SettingsActivity : AppCompatActivity() {
                 .setMessage(R.string.speed_warning_message)
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
+        }
+
+        /**
+         * What has been learnt of where the phone lives — see [Residence]:
+         * nothing while it is not learning; how far along it is; or home,
+         * how many nights it stands on and how sure, and whether its
+         * network is known. [on] is the switch as it is about to be.
+         */
+        private fun residenceSummary(on: Boolean = Residence.learning(requireContext())): String {
+            if (!on) return getString(R.string.pref_residence_off)
+            val learned = Residence.learned(requireContext())
+            val home = learned.home
+            return when {
+                learned.count == 0 -> getString(R.string.pref_residence_nothing)
+                home == null -> getString(
+                    R.string.pref_residence_learning,
+                    (learned.best?.nights ?: 0).coerceAtMost(Residence.MIN_NIGHTS), Residence.MIN_NIGHTS, learned.count
+                )
+                learned.networks.isEmpty() -> getString(R.string.pref_residence_found, home.nights, Math.round(home.accuracyM).toInt())
+                else -> getString(R.string.pref_residence_found_network, home.nights, Math.round(home.accuracyM).toInt())
+            }
         }
 
         /** The key row's summary: whether there is one, then what it is for. */
