@@ -696,6 +696,20 @@ class ClockView @JvmOverloads constructor(
         }
 
     /**
+     * How much of that date is drawn, nought to one: all of it, except
+     * beside the turning world on a phone on its side, where it comes in
+     * as the two are made small and the world's ring of hours comes back
+     * — see [Desk]. Nothing of it, and it is not there to be touched.
+     */
+    var dateShare = 1f
+        set(value) {
+            val v = value.coerceIn(0f, 1f)
+            if (field == v) return
+            field = v
+            invalidate()
+        }
+
+    /**
      * Asked of every step of a pinch before this dial does anything
      * with it: how much larger the fingers have made it. True means it
      * has been dealt with.
@@ -7105,6 +7119,9 @@ class ClockView @JvmOverloads constructor(
     /** How far the sky is zoomed, 1 to [Orrery.MAX_ZOOM]. */
     internal fun orreryZoomForTest(): Float = orreryZoom
 
+    /** Whether the solar system has been pushed out at all, towards the year's calendar. */
+    fun orreryZoomed(): Boolean = orreryZoom > 1.0001f
+
     /** For the tests: which planets are lying in the case. */
     internal fun fallenPlanetsForTest(): Set<Orrery.Body> = fallenPlanets
 
@@ -7611,6 +7628,23 @@ class ClockView @JvmOverloads constructor(
             orreryZoom, orreryBusyDays.keys, fallenPlanets, sunFallen, cometsEnabled,
             facePath, zodiacShown, resources
         )
+        // The row under it, as much of it as is asked for — see
+        // [dateShare] — faded as one, whatever script it is written in.
+        if (dateShare >= 0.999f) {
+            drawOrreryDate(canvas, cx, cy, r, fade)
+        } else if (dateShare > 0.01f && writesDate) {
+            val layer = canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (255f * dateShare).toInt())
+            drawOrreryDate(canvas, cx, cy, r, fade)
+            canvas.restoreToCount(layer)
+        } else {
+            scripts.nothingWritten()
+            sevenBarChars = 0
+            dateRow.setEmpty()
+        }
+    }
+
+    /** The sky's date, and what is said under it, below the dial. */
+    private fun drawOrreryDate(canvas: Canvas, cx: Float, cy: Float, r: Float, fade: Float) {
         // Under the dial rather than on it, in the same place and at the
         // same size as the chronograph's readout — which is where this
         // clock already puts a row of digits, so it needs no explaining.

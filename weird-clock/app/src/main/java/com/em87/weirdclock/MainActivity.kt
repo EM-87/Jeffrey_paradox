@@ -975,27 +975,34 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             sky.visibility = View.VISIBLE
             // Its size is the desk's: it does not come in by itself.
             world.entersOpened = false
-            // And no dial round the world, before its sizes are asked:
-            // without the ring it leaves no room round itself.
-            world.dialless = true
+            // Its ring of hours goes as the two are made large and comes
+            // back as they are made small — see [Desk.dated] — and the
+            // sky's date with it.
             world.zoomMost = world.zoomFor(Desk.WORLD_MOST)
-            world.onZoomed = { sizeTheDesk(it) }
+            world.onZoomed = { sizeTheDesk(world.worldShare()) }
             // A pinch on the sky is the same pinch: so much larger, of
-            // the size the two of them are.
+            // the size the two of them are — until they are as large as
+            // they go, when opening it further pushes the solar system
+            // out to the year's calendar, as on its own card; and closing
+            // it brings the solar system back before it makes the two
+            // smaller.
             sky.onPinched = { by ->
-                sizeTheDesk(world.zoomFor(world.worldShare() * by))
-                true
+                if (sky.orreryZoomed() || (by > 1f && world.zoom >= world.zoomMost)) {
+                    false
+                } else {
+                    sizeTheDesk(world.worldShare() * by)
+                    true
+                }
             }
             world.onMarginTapped = { revealChrome() }
             desk = true
-            sizeTheDesk(prefs.getFloat(Prefs.DESK_ZOOM, Hemisphere.ZOOM_MIN), keep = false)
+            sizeTheDesk(Desk.keptShare(prefs), keep = false)
         } else if (!standing && desk) {
             desk = false
             world.layoutParams = android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
             sky.visibility = View.GONE
-            world.dialless = false
             world.entersOpened = true
             world.onZoomed = null
             world.onMarginTapped = null
@@ -1027,17 +1034,22 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     }
 
     /**
-     * Opens the world out to [zoom], or as near as it may come, and
-     * makes the sky beside it the same size; and writes it down, unless
-     * it is only being put where it was written.
+     * Opens the world out to [share] of the shorter side of its half, or
+     * as near as it may come, and makes the sky beside it the same size,
+     * its date there as far as the world's ring is; and writes it down,
+     * unless it is only being put where it was written.
      */
-    private fun sizeTheDesk(zoom: Float, keep: Boolean = true) {
+    private fun sizeTheDesk(share: Float, keep: Boolean = true) {
         val world = hemisphereView ?: return
         val sky = deskSkyView ?: return
-        world.zoom = if (zoom.isFinite()) zoom else Hemisphere.ZOOM_MIN
+        world.zoom = world.zoomFor(if (share.isFinite()) share else 0f)
         sky.dialScale = Desk.skyScale(world.worldShare())
-        if (keep) prefs.edit().putFloat(Prefs.DESK_ZOOM, world.zoom).apply()
+        sky.dateShare = Desk.dated(world.zoom)
+        if (keep) prefs.edit().putFloat(Prefs.DESK_SHARE, world.worldShare()).apply()
     }
+
+    /** For the tests: the desk made [share] of its half, as a pinch would. */
+    internal fun sizeTheDeskForTest(share: Float) = sizeTheDesk(share)
 
     /** Whether the month is standing beside the dial — see [Exhibit]. */
     private var exhibit = false
@@ -2728,8 +2740,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 // — it has no hands — so it is given nobody to tell.
                 sky.shakeDropEnabled = false
                 sky.skyOnly = true
-                // And no date under it — see [ClockView.writesDate].
-                sky.writesDate = false
                 // What is behind the world beside it, so that the two
                 // halves of the screen are one piece of space.
                 sky.setBackgroundColor(HemisphereView.SPACE)

@@ -294,12 +294,12 @@ class DeskModeTest {
         val r = worldRadius(world)
         println("MEASURE on a screen ${screen.width}x${screen.height}: the world %.1f px in radius and the solar system %.1f, each in a half ${world.width} wide".format(r, sky.dialRadiusForTest()))
         assertEquals("the solar system's radius beside a world of $r", r, sky.dialRadiusForTest(), 1f)
-        // As it comes: the least it goes, which with no dial round the
-        // world — asked for from a phone, as the sky's date was — is the
-        // bare world's size and not the size it has inside its ring.
-        assertEquals(Hemisphere.ZOOM_MIN, world.zoom, 0f)
-        assertTrue("the world beside the sky wears its dial", world.dialless)
+        // As it comes: the size it always came at, the bare world's —
+        // which is a world opened out past where its ring of hours has
+        // faded, so with no dial round it, and no date under the sky.
         assertEquals("the world's size as it comes", Hemisphere.WORLD_BARE, world.worldShare(), 1e-4f)
+        assertEquals("the ring round the world as it comes", 0f, Hemisphere.ringFade(world.zoom), 0f)
+        assertEquals("the sky's date as it comes", 0f, sky.dateShare, 0f)
         // Neither runs out of its half, and they do not meet.
         assertTrue("the two meet in the middle", 2f * r < world.width)
         assertTrue(2f * r <= world.height)
@@ -347,33 +347,74 @@ class DeskModeTest {
             relaid(app)
             assertEquals("$what: the sky's radius beside a world of ${worldRadius(world)}", worldRadius(world), sky.dialRadiusForTest(), 1f)
         }
-        val least = worldRadius(world)
+        val start = worldRadius(world)
         shoot(app, "desk-before-the-pinch")
-        // Two fingers on the sky, moved apart: well apart, since the
-        // first centimetre of a pinch is the phone making up its mind.
-        pinch(sky, 600f, 860f)
-        val grown = worldRadius(world)
-        println("MEASURE two fingers on the solar system from 600 to 860 px apart: both from %.1f px to %.1f".format(least, grown))
-        assertTrue("a pinch on the sky left the world at $grown", grown > least * 1.05f)
-        same("after a pinch on the sky")
-        // And it has not pushed the sky's orbits out as well, which is
-        // what a pinch does on the sky's own card. Asked here, while a
-        // pinch outwards is the last thing that happened: closed again,
-        // orbits that had been pushed out would be back where they were.
-        assertEquals("how far out the sky's orbits are after a pinch on it", 1f, sky.orreryZoomForTest(), 0f)
-        assertEquals("what was written down", world.zoom, prefs.getFloat(Prefs.DESK_ZOOM, 0f), 0f)
-        // And on the world, moved together again.
-        pinch(world, 860f, 640f)
-        val shrunk = worldRadius(world)
-        assertTrue("a pinch on the world left it at $shrunk", shrunk < grown * 0.97f)
-        same("after a pinch on the world")
-        assertEquals(world.zoom, prefs.getFloat(Prefs.DESK_ZOOM, 0f), 0f)
-        // All the way in, and it stops at the least: the world with its
-        // ring of hours.
+        // "Si reduces mucho el radio de ambos … ahí cuadra meter dial para
+        // el globo y fecha para el orrery": all the way in, and it stops at
+        // the least — the world inside its ring of hours, as on its own
+        // card, and the sky's date under it.
         repeat(3) { pinch(sky, 900f, 520f) }
-        assertEquals("the least the two go", least, worldRadius(world), 0.5f)
+        val least = worldRadius(world)
+        println("MEASURE all the way in: from %.1f px to %.1f".format(start, least))
         assertEquals(Hemisphere.ZOOM_MIN, world.zoom, 0f)
+        assertEquals("the world's size at the least", Hemisphere.WORLD_RINGED, world.worldShare(), 1e-4f)
+        assertEquals("the ring round the world at the least", 1f, Hemisphere.ringFade(world.zoom), 0f)
+        assertEquals("the sky's date at the least", 1f, sky.dateShare, 0f)
         same("at the least")
+        val small = shoot(app, "desk-at-its-least")
+        assertTrue("no date drawn under the sky at the least", sky.sevenBarCharsForTest() + sky.screenCharsForTest() > 0)
+        assertFalse("a date drawn and not to be touched", sky.dateRowForTest().isEmpty)
+        // The ring on the glass: round the world, outside its air, lit.
+        val wx = world.left + world.width / 2
+        val wy = world.top + world.height / 2
+        var dial = 0
+        for (y in 0 until small.height step 2) for (x in world.left until world.right step 2) {
+            if (Math.hypot((x - wx).toDouble(), (y - wy).toDouble()) < least * 1.12) continue
+            val p = small.getPixel(x, y)
+            if ((p shr 16 and 0xFF) + (p shr 8 and 0xFF) + (p and 0xFF) > 120) dial++
+        }
+        println("MEASURE what is lit round the world at the least: $dial pixels")
+        assertTrue("no dial round the world at the least: $dial pixels", dial > 500)
+        // How bright the date is: the most of blue over the black in its row.
+        fun dateLight(map: Bitmap): Int {
+            val row = sky.dateRowForTest()
+            var most = 0
+            for (y in (sky.top + row.top).toInt() until (sky.top + row.bottom).toInt().coerceAtMost(map.height)) {
+                for (x in (sky.left + row.left).toInt() until (sky.left + row.right).toInt()) {
+                    most = maxOf(most, map.getPixel(x, y) and 0xFF)
+                }
+            }
+            return most - (HemisphereView.SPACE and 0xFF)
+        }
+        val whole = dateLight(small)
+        // Part of the way back out, both part there, faded in together.
+        app.sizeTheDeskForTest(Hemisphere.worldRadius(Hemisphere.ZOOM_MIN + 0.16f * (Hemisphere.ZOOM_MAX - Hemisphere.ZOOM_MIN), ringed = true))
+        println("MEASURE part of the way out: the ring %.3f there, the date %.3f".format(Hemisphere.ringFade(world.zoom), sky.dateShare))
+        assertTrue("the ring is all or nothing", Hemisphere.ringFade(world.zoom) in 0.2f..0.8f)
+        assertEquals("the date does not come with the ring", Hemisphere.ringFade(world.zoom), sky.dateShare, 0f)
+        val part = dateLight(shoot(app, "desk-part-way"))
+        println("MEASURE the date's light: %d over the black whole, %d with %.2f of it".format(whole, part, sky.dateShare))
+        assertEquals("the date drawn other than as much as it is there", whole * sky.dateShare, part.toFloat(), whole * 0.12f)
+        repeat(3) { pinch(sky, 900f, 520f) }
+        // Two fingers on the sky, moved apart — well apart, since the
+        // first centimetre of a pinch is the phone making up its mind —
+        // and still short of the most.
+        pinch(sky, 600f, 800f)
+        val grown = worldRadius(world)
+        println("MEASURE two fingers on the solar system from 600 to 800 px apart: both from %.1f px to %.1f".format(least, grown))
+        assertTrue("a pinch on the sky left the world at $grown", grown > least * 1.05f)
+        assertTrue("a pinch short of the most reached it", world.zoom < world.zoomMost)
+        same("after a pinch on the sky")
+        // And short of the most it has not pushed the sky's orbits out,
+        // which is what a pinch does on the sky's own card.
+        assertEquals("how far out the sky's orbits are after a pinch on it", 1f, sky.orreryZoomForTest(), 0f)
+        assertEquals("what was written down", world.worldShare(), prefs.getFloat(Prefs.DESK_SHARE, 0f), 1e-6f)
+        // And on the world, moved together again.
+        pinch(world, 860f, 700f)
+        val shrunk = worldRadius(world)
+        assertTrue("a pinch on the world left it at $shrunk", shrunk < grown * 0.98f)
+        same("after a pinch on the world")
+        assertEquals(world.worldShare(), prefs.getFloat(Prefs.DESK_SHARE, 0f), 1e-6f)
         // All the way out, and it stops at the most: the largest the
         // sky's own dial is drawn, inside its half.
         repeat(4) { pinch(world, 520f, 1000f) }
@@ -388,11 +429,7 @@ class DeskModeTest {
         same("at the most")
         assertTrue("the most, $most, runs out of a half ${world.height} tall", 2f * most <= world.height)
         assertTrue("the two meet in the middle at their most", 2f * most < world.width)
-        // With no dial round the world the least is already the bare
-        // world's size, so the pinch opens only the last of the room:
-        // 518 to 567 px on this screen, where it was 438 to 567 round a
-        // ring of hours.
-        assertTrue("the most is $most and the least $least", most > least * 1.05f)
+        assertTrue("the most is $most and the least $least", most > least * 1.2f)
         val large = shoot(app, "desk-at-its-most")
         oneSizeOnTheGlass(large, "at their most")
         // Pinched out to the height of the screen there is no date drawn
@@ -407,7 +444,36 @@ class DeskModeTest {
         assertEquals("pixels of a date across the foot of the sky", 0, dated)
         assertEquals(0, sky.sevenBarCharsForTest() + sky.screenCharsForTest())
         assertTrue("a date that is not drawn can still be touched at ${sky.dateRowForTest()}", sky.dateRowForTest().isEmpty)
-        assertEquals(1f, sky.orreryZoomForTest(), 0f)
+    }
+
+    /**
+     * "Permite también hacer zoom dentro del Orrery para dejarlo como
+     * calendario": at their most, opening the sky further pushes its
+     * orbits out towards the year's calendar, as on its own card, and the
+     * two stay as large as they are; closing it brings the orbits back in
+     * before it makes the two smaller.
+     */
+    @Test
+    fun `at their most a pinch on the sky opens it into the year's calendar`() = app { app ->
+        relaid(app)
+        val world = app.hemisphereForTest()!!
+        val sky = app.deskSkyForTest()!!
+        repeat(4) { pinch(world, 520f, 1000f) }
+        val most = world.zoom
+        assertEquals(world.zoomMost, most, 0f)
+        pinch(sky, 500f, 800f)
+        val pushed = sky.orreryZoomForTest()
+        println("MEASURE at their most, two fingers on the sky from 500 to 800 px: its orbits pushed out %.3f times, the world at %.3f".format(pushed, world.zoom))
+        assertTrue("the sky's orbits were not pushed out: $pushed", pushed > 1.3f)
+        assertEquals("the world moved with the sky's orbits", most, world.zoom, 0f)
+        shoot(app, "desk-sky-as-calendar")
+        // Closing it: the orbits first, and the two not until they are home.
+        pinch(sky, 800f, 600f)
+        assertTrue("the orbits did not come in", sky.orreryZoomForTest() < pushed)
+        assertEquals("the two got smaller with the orbits still out", most, world.zoom, 0f)
+        repeat(3) { pinch(sky, 900f, 500f) }
+        assertEquals("the orbits are not home", 1f, sky.orreryZoomForTest(), 0f)
+        assertTrue("and then the two did not get smaller", world.zoom < most)
     }
 
     /**
@@ -432,6 +498,20 @@ class DeskModeTest {
         }
     }
 
+    /**
+     * A size written down before it was kept as a share was the zoom of
+     * the world without its ring: read as the size it gave, once.
+     */
+    @Test
+    fun `a size written down the old way is read as the size it was`() {
+        prefs.edit().putFloat(Prefs.DESK_ZOOM, 1.5f).commit()
+        app { app ->
+            relaid(app)
+            val world = app.hemisphereForTest()!!
+            assertEquals("the old size", Hemisphere.worldRadius(1.5f, ringed = false), world.worldShare(), 1e-4f)
+        }
+    }
+
     @Test
     fun `the size is kept for the next time, and a broken one is the least`() {
         var kept = 0f
@@ -446,9 +526,9 @@ class DeskModeTest {
             assertEquals("how far out the world is the next time", kept, app.hemisphereForTest()!!.zoom, 0f)
             assertEquals(worldRadius(app.hemisphereForTest()!!), app.deskSkyForTest()!!.dialRadiusForTest(), 1f)
         }
-        prefs.edit().putFloat(Prefs.DESK_ZOOM, Float.NaN).commit()
+        prefs.edit().putFloat(Prefs.DESK_SHARE, Float.NaN).commit()
         app { app -> assertEquals(Hemisphere.ZOOM_MIN, app.hemisphereForTest()!!.zoom, 0f) }
-        prefs.edit().putFloat(Prefs.DESK_ZOOM, 40f).commit()
+        prefs.edit().putFloat(Prefs.DESK_SHARE, 40f).commit()
         app { app ->
             relaid(app)
             val world = app.hemisphereForTest()!!
@@ -485,7 +565,7 @@ class DeskModeTest {
         app.applyBedsideForTest()
         relaid(app)
         assertTrue(app.deskForTest())
-        assertEquals(prefs.getFloat(Prefs.DESK_ZOOM, 0f), world.zoom, 0f)
+        assertEquals(prefs.getFloat(Prefs.DESK_SHARE, 0f), world.worldShare(), 1e-6f)
         assertEquals(worldRadius(world), sky.dialRadiusForTest(), 1f)
     }
 
@@ -561,19 +641,18 @@ class DeskModeTest {
             // The card's own furniture back, which on the same card
             // nothing but the desk going gives it.
             assertEquals("the settings button, stood up", View.VISIBLE, app.findViewById<View>(R.id.settings_button).visibility)
-            assertFalse("stood up, the world is without its dial", world.dialless)
             assertEquals("the row of buttons, stood up", View.VISIBLE, app.findViewById<View>(R.id.home_button_row).visibility)
             assertTrue("the system's bars, stood up", barsShown(app))
             repeat(4) { pinch(world, 300f, 900f) }
             val standing = world.zoom
             assertEquals("how far the world opens standing up", Hemisphere.ZOOM_MAX, standing, 0f)
-            assertFalse("a pinch on the world standing up was written down as the size of the two", prefs.contains(Prefs.DESK_ZOOM))
-            // Laid down: the two at their own size, which is the least
-            // until it has been set.
+            assertFalse("a pinch on the world standing up was written down as the size of the two", prefs.contains(Prefs.DESK_SHARE))
+            // Laid down: the two at their own size, which is the bare
+            // world's until it has been set.
             turned(app, wide, tall)
             assertTrue(app.deskForTest())
-            assertEquals("the size of the two, never set", Hemisphere.ZOOM_MIN, world.zoom, 0f)
-            pinch(sky, 600f, 760f)
+            assertEquals("the size of the two, never set", Hemisphere.WORLD_BARE, world.worldShare(), 1e-4f)
+            pinch(sky, 680f, 580f)
             val lying = world.zoom
             assertTrue(lying > Hemisphere.ZOOM_MIN && lying < standing)
             // The window given another width while it lies there: the
@@ -592,7 +671,7 @@ class DeskModeTest {
             assertFalse(app.deskForTest())
             println("MEASURE the world opened to %.2f standing up, the two to %.2f lying down, and stood up again the world at %.2f".format(standing, lying, world.zoom))
             assertEquals("how far out the world is, stood up again", standing, world.zoom, 0f)
-            assertEquals("the size of the two, after standing up", lying, prefs.getFloat(Prefs.DESK_ZOOM, 0f), 0f)
+            assertEquals("the size of the two, after standing up", world.worldShareAtForTest(lying), prefs.getFloat(Prefs.DESK_SHARE, 0f), 1e-6f)
             turned(app, wide, tall)
             assertEquals("the size of the two, laid down again", lying, world.zoom, 0f)
         }

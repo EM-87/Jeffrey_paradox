@@ -41,4 +41,31 @@ object Desk {
      */
     fun skyScale(worldShare: Float): Float =
         (worldShare / (0.5f * ClockView.DIAL_FILL)).coerceIn(ClockView.MIN_SCALE, ClockView.MAX_SCALE)
+
+    /**
+     * "Haz que si reduces el tamaño aparezcan fecha y dial, no tiene
+     * demasiado sentido hacer un globo y orrery pequeños… si reduces
+     * mucho el radio de ambos pierde el sentido y ahí cuadra meter dial
+     * para el globo y fecha para el orrery." The world keeps its ring of
+     * hours here as it does on its own: gone once it is opened out — see
+     * [Hemisphere.ringFade] — so that the two come in large and bare as
+     * they always did, and back as they are made small, the ring faded in
+     * as the world draws away from where it stands. The sky's date comes
+     * and goes with it, by as much.
+     */
+    fun dated(worldZoom: Float): Float = Hemisphere.ringFade(worldZoom)
+
+    /**
+     * The size the two were left at, as a share of the shorter side of a
+     * half: written down as that, or, from before it was, the zoom of the
+     * world without its ring read as the size it gave; and the bare
+     * world's size, as they always came, with neither.
+     */
+    fun keptShare(prefs: android.content.SharedPreferences): Float = when {
+        prefs.contains(Prefs.DESK_SHARE) -> prefs.getFloat(Prefs.DESK_SHARE, Hemisphere.WORLD_BARE)
+        prefs.contains(Prefs.DESK_ZOOM) -> prefs.getFloat(Prefs.DESK_ZOOM, Hemisphere.ZOOM_MIN).let { zoom ->
+            if (zoom.isFinite()) Hemisphere.worldRadius(zoom, ringed = false) else Hemisphere.WORLD_BARE
+        }
+        else -> Hemisphere.WORLD_BARE
+    }
 }

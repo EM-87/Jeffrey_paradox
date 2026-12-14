@@ -78,6 +78,14 @@ object Prefs {
     const val DESK_ZOOM = "pref_desk_zoom"
 
     /**
+     * And what that is now kept as: how large the world is, as a share of
+     * the shorter side of its half — see [Desk]. The zoom it replaces
+     * meant the world without its ring; one written down before is read
+     * that way once, and kept as this.
+     */
+    const val DESK_SHARE = "pref_desk_share"
+
+    /**
      * The plainest one: the phone's own type, at whatever size fits.
      *
      * Everything else on this face is an object — bars behind a mask, a
