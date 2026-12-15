@@ -320,8 +320,14 @@ class DigitalBeepTest {
         }
     }
 
+    /**
+     * The beat's thread: the newest of that name still running. Any one
+     * of the name was taken before, and after other tests it could be a
+     * screen's from one of them, left running, while this screen's beat
+     * went unsettled and counted a note of the second before.
+     */
     private fun ticksLooper() =
-        (Thread.getAllStackTraces().keys.firstOrNull { it.name == "ticks" } as? android.os.HandlerThread)?.looper
+        (Thread.getAllStackTraces().keys.filter { it.name == "ticks" && it.isAlive }.maxByOrNull { it.id } as? android.os.HandlerThread)?.looper
 
     /** Only while the clock is the card on screen: not over the alarms, not over a chronograph. */
     @Test
