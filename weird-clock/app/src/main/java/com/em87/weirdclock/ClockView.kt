@@ -487,6 +487,14 @@ class ClockView @JvmOverloads constructor(
     /** For the tests: how many times the reflection has been worked out. */
     internal fun glintMapsMadeForTest(): Int = glintMapsMade
 
+    /** For the tests: the gravity the fallen hands feel, in px/s² along the screen's right and down; and the glass's up, along its right, up and out. */
+    internal fun gravityForTest(): FloatArray = floatArrayOf(debris.gravityX, debris.gravityY)
+
+    internal fun glintUpForTest(): FloatArray = glintUp.copyOf()
+
+    /** For the tests: what has come off the dial, as it is now. */
+    internal fun debrisForTest(): List<DialDebris.Body> = debris.bodies.toList()
+
     /** Whether up has turned, since the glass was last drawn, by more than shows. */
     private fun glintTurned(): Boolean {
         val was = glintDrawnUp
@@ -1554,9 +1562,14 @@ class ClockView @JvmOverloads constructor(
             lowPassX = lowPassX * 0.92f + ax * 0.08f
             lowPassY = lowPassY * 0.92f + ay * 0.08f
             lowPassZ = lowPassZ * 0.92f + az * 0.08f
-            // Device +X points right, +Y up the screen; view +Y is downward.
-            var gx = -lowPassX / 9.81f
-            var gy = lowPassY / 9.81f
+            // The phone's own axes, as the screen's: upright its +X points
+            // right and +Y up the screen, and on its side the picture turns
+            // and they do not — see [ScreenAxes]. View +Y is downward.
+            val rotation = ScreenAxes.rotationOf(this@ClockView)
+            val screenX = ScreenAxes.right(rotation, lowPassX, lowPassY)
+            val screenY = ScreenAxes.up(rotation, lowPassX, lowPassY)
+            var gx = -screenX / 9.81f
+            var gy = screenY / 9.81f
             if (kotlin.math.abs(gx) < 0.04f) gx = 0f
             if (kotlin.math.abs(gy) < 0.04f) gy = 0f
             tiltX = gx
@@ -1566,8 +1579,8 @@ class ClockView @JvmOverloads constructor(
             // The glass follows up as the smoothing has it, and the dial is
             // drawn again when up has turned enough to see.
             if (glassGlint) {
-                glintUp[0] = lowPassX
-                glintUp[1] = lowPassY
+                glintUp[0] = screenX
+                glintUp[1] = screenY
                 glintUp[2] = lowPassZ
                 if (glintTurned()) invalidate()
             }
@@ -1583,7 +1596,7 @@ class ClockView @JvmOverloads constructor(
             val now = SystemClock.uptimeMillis()
             if (jolt > SHAKE_THRESHOLD && now - lastShakeAt > 1200) {
                 lastShakeAt = now
-                onKnock(-devX, devY)
+                onKnock(-ScreenAxes.right(rotation, devX, devY), ScreenAxes.up(rotation, devX, devY))
             }
         }
 

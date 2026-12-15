@@ -227,8 +227,11 @@ class SandHourglassView @JvmOverloads constructor(
                 lowX = lowX * 0.93f + event.values[0] * 0.07f
                 lowY = lowY * 0.93f + event.values[1] * 0.07f
             }
-            var gx = -lowX / 9.81f
-            var gy = lowY / 9.81f
+            // The phone's axes as the screen's, whichever way the picture
+            // is turned — see [ScreenAxes].
+            val rotation = ScreenAxes.rotationOf(this@SandHourglassView)
+            var gx = -ScreenAxes.right(rotation, lowX, lowY) / 9.81f
+            var gy = ScreenAxes.up(rotation, lowX, lowY) / 9.81f
             val inPlane = hypot(gx, gy)
             if (inPlane < 0.35f) {
                 // Phone lying flat: gravity points into the screen, so there

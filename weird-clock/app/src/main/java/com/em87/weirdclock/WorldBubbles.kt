@@ -125,6 +125,9 @@ class WorldBubbles(
     /** For the tests: the little dials themselves. */
     internal fun clocksForTest(): List<ClockView> = bubbles.mapNotNull { it.clock }
 
+    /** For the tests: how fast each one is going, across and down. */
+    internal fun velocitiesForTest(): List<FloatArray> = bubbles.map { floatArrayOf(it.vx, it.vy) }
+
     /**
      * Bubbles are for the dial, and only for the dial.
      *

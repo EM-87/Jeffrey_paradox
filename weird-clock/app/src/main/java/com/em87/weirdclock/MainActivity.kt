@@ -513,12 +513,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 Residence.moved(SystemClock.elapsedRealtime())
             }
             // Free bubbles take any knock, not just the hand-shedding ones:
-            // they get shoved in the direction the phone was struck.
+            // they get shoved in the direction the phone was struck — on the
+            // screen, whichever way its picture is turned.
             val jolt = hypot(devX, devY)
             val now = SystemClock.uptimeMillis()
             if (jolt > 3.5f && now - lastBubbleJoltAt > 120L) {
                 lastBubbleJoltAt = now
-                worldBubbles.jolt(devX, devY)
+                val rotation = screenRotation()
+                worldBubbles.jolt(ScreenAxes.right(rotation, devX, devY), ScreenAxes.up(rotation, devX, devY))
             }
             val nowInverted = when {
                 flipLowPassY < -6f -> true
@@ -544,9 +546,20 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
 
-    /** Gravity in view coordinates (unit-ish), for the bubbles' buoyancy. */
-    private fun viewGravityX(): Float = -flipLowPassX / 9.81f
-    private fun viewGravityY(): Float = flipLowPassY / 9.81f
+    /**
+     * Gravity in view coordinates (unit-ish), for the bubbles' buoyancy:
+     * the phone's smoothed reading, as the screen's right and down — see
+     * [ScreenAxes]. Whether it is upside down, for the hourglass, stays
+     * the phone's own.
+     */
+    private fun viewGravityX(): Float = -ScreenAxes.right(screenRotation(), flipLowPassX, flipLowPassY) / 9.81f
+    private fun viewGravityY(): Float = ScreenAxes.up(screenRotation(), flipLowPassX, flipLowPassY) / 9.81f
+
+    /** Which way the picture is turned on the screen. */
+    private fun screenRotation(): Int = ScreenAxes.rotationOf(window.decorView)
+
+    /** For the tests: the gravity the bubbles feel, along the screen's right and down. */
+    internal fun bubbleGravityForTest(): FloatArray = floatArrayOf(viewGravityX(), viewGravityY())
 
     private fun onDeviceFlipped() {
         // The sand view needs no rotation: its grains obey real gravity, so
@@ -3728,11 +3741,16 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         if (bearingListener != null) return
         val sensor = sensors.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR)
             ?: return
+        val phoneMatrix = FloatArray(9)
         val matrix = FloatArray(9)
         val angles = FloatArray(3)
         val listener = object : android.hardware.SensorEventListener {
             override fun onSensorChanged(event: android.hardware.SensorEvent) {
-                android.hardware.SensorManager.getRotationMatrixFromVector(matrix, event.values)
+                // The phone's frame, then the picture's: the bearing is where
+                // the top of what is on the screen points, and the plate is
+                // held as the screen is — see [ScreenAxes].
+                android.hardware.SensorManager.getRotationMatrixFromVector(phoneMatrix, event.values)
+                ScreenAxes.remap(screenRotation(), phoneMatrix, matrix)
                 android.hardware.SensorManager.getOrientation(matrix, angles)
                 val degrees = (Math.toDegrees(angles[0].toDouble()) + 360.0) % 360.0
                 sundialView?.phoneBearing = degrees
