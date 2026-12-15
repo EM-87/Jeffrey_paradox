@@ -253,14 +253,50 @@ class SundialView @JvmOverloads constructor(
         drawInstruments(canvas, cx, h / 2f, r, h)
         if (Sundial.collapses(kind, latitude)) {
             drawNoDial(canvas, cx, h / 2f, r)
+            // The stars, though, are as good on the equator as anywhere.
+            drawNight(canvas, cx, h / 2f, r, sky)
             return
         }
         drawHourLines(canvas, cx, cy, r, hangs)
         drawShadow(canvas, cx, cy, r, sky, hangs)
         drawGnomon(canvas, cx, cy, r, hangs)
         drawEngraving(canvas, cx, h / 2f, r, sky)
+        drawNight(canvas, cx, h / 2f, r, sky)
         if (compass) drawCompass(canvas, cx, h / 2f, r, sky)
     }
+
+    /**
+     * After sunset the dial has no shadow and tells nothing; a nocturnal
+     * does — see [Nocturnal] — and stands over the plate as the twilight
+     * goes, all of it once the sun is ten degrees down.
+     */
+    private fun drawNight(canvas: Canvas, cx: Float, cy: Float, r: Float, sky: Sky) {
+        val night = Nocturnal.nightness(sky.altitude)
+        nightDrawn = night
+        if (night <= 0.0) return
+        val layer = if (night < 1.0) {
+            canvas.saveLayerAlpha(cx - r * 1.02f, cy - r * 1.02f, cx + r * 1.02f, cy + r * 1.02f, (255 * night).toInt())
+        } else {
+            -1
+        }
+        Nocturnal.draw(canvas, cx, cy, r, nowMs(), latitude, longitude, roman, theme, nocturnalPaints)
+        nightsDrawn++
+        if (layer >= 0) canvas.restoreToCount(layer)
+    }
+
+    /**
+     * How many times the night has been worked out and drawn, for the
+     * tests: never by day, when it would be four hundred stars carried to
+     * the date to be drawn at nothing.
+     */
+    internal var nightsDrawn = 0
+        private set
+
+    private val nocturnalPaints by lazy { Nocturnal.Paints() }
+
+    /** How much of the nocturnal was over the dial when it was last drawn, for the tests. */
+    internal var nightDrawn = 0.0
+        private set
 
     // ------------------------------------------------------------- plate
 
