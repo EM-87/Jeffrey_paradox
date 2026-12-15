@@ -68,6 +68,20 @@ class WidgetOwnTest {
         TimeKeeper.standingAtForTest = null
     }
 
+    /**
+     * Midday today, here. Once the sun is down the sundial's stone is
+     * under the night sky — see [Nocturnal] — whatever the widget is told;
+     * what these ask about is the colours a widget is told to wear, not
+     * the hour the suite happens to be run at, and run after dark they
+     * failed.
+     */
+    private fun midday(): Long = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.HOUR_OF_DAY, 12)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
     private fun tell(id: Int, name: String, value: String) {
         prefs.edit().putString(WidgetOwn.key(id, name), value).commit()
     }
@@ -213,8 +227,9 @@ class WidgetOwnTest {
         prefs.edit().putBoolean(Prefs.WEATHER, true).commit()
         // One instant for every picture: the sundial's shadow is where the
         // sun is, and two of them drawn a few milliseconds apart were a
-        // few pixels apart on the days the shadow crossed one.
-        val at = TimeKeeper.nowMs()
+        // few pixels apart on the days the shadow crossed one. At midday,
+        // so that the sundial is a sundial.
+        val at = midday()
         TimeKeeper.standingAtForTest = at
         val kinds: List<Pair<String, (Int) -> Bitmap>> = listOf(
             "the digits" to { id -> WidgetRenderer.dress(context, WidgetKind.DIGITS, WidgetRenderer.digitalBitmap(context, 480, 240, id), id) },
@@ -305,6 +320,7 @@ class WidgetOwnTest {
      */
     @Test
     fun `through the launcher, what is on each card is the night's or the day's with it`() {
+        TimeKeeper.standingAtForTest = midday()
         tell(11, WidgetOwn.LOOK, WidgetOwn.LOOK_NIGHT)
         tell(12, WidgetOwn.LOOK, WidgetOwn.LOOK_DAY)
         prefs.edit().putBoolean(Prefs.WEATHER, true)

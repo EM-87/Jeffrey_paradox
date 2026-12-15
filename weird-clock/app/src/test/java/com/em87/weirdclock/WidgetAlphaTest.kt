@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +34,11 @@ class WidgetAlphaTest {
     @Before
     fun wipe() {
         PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
+    }
+
+    @After
+    fun standing() {
+        TimeKeeper.standingAtForTest = null
     }
 
     /** Full is full, and the ends of the slider mean what they say. */
@@ -280,6 +286,12 @@ class WidgetAlphaTest {
      */
     @Test
     fun `the home-screen sundial has its own projection`() {
+        // At midday: after dark the stone of either is under the same
+        // night sky — see [Nocturnal] — and the two are the same picture.
+        TimeKeeper.standingAtForTest = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 12)
+            set(java.util.Calendar.MINUTE, 0)
+        }.timeInMillis
         val prefs = androidx.preference.PreferenceManager
             .getDefaultSharedPreferences(context)
         prefs.edit()
