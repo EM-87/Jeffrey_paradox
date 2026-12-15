@@ -42,6 +42,21 @@ class Ambience(private val context: Context) : SensorEventListener {
     /** Told whenever any of the three changes. */
     var onChange: (() -> Unit)? = null
 
+    /** How many readings the light sensor has given this one. */
+    var readings = 0
+        private set
+
+    /** When the light sensor last saw light — see [LightSensor] — as written down, or since. */
+    private var seenAt = LightSensor.seenAt(context)
+
+    /**
+     * Whether what the light sensor reads is believed: it has seen light
+     * lately — see [LightSensor]. A sensor reading nothing but nought,
+     * covered or dead, is not, and the glass is lit as with none.
+     */
+    val believed: Boolean
+        get() = LightSensor.believed(seenAt, LightSensor.now())
+
     private var listening = false
     private var luxAt = 0L
     private var oddsAt = 0L
@@ -115,6 +130,12 @@ class Ambience(private val context: Context) : SensorEventListener {
      * and the room or the sky weighed again with it.
      */
     internal fun read(reading: Double, atMs: Long) {
+        readings++
+        if (reading >= LightSensor.SEEN) {
+            val now = LightSensor.now()
+            seenAt = now
+            LightSensor.saw(context, now)
+        }
         val l = ln(reading.coerceAtLeast(MIN_LUX))
         logLux = if (logLux.isNaN()) l else {
             val k = 1.0 - exp(-(atMs - luxAt).coerceAtLeast(0L).toDouble() / LUX_MS)

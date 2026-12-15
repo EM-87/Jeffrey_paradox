@@ -423,22 +423,24 @@ class ClockView @JvmOverloads constructor(
      * How many lux on the level a candela a square metre of the screen's
      * white is worth now — see [Glint.lightAligned]: the light sensor's
      * reading against the screen's brightness. Before the sensor has
-     * said, or on a phone with none, a lived-in room of [GLINT_LUX], and
-     * at night [GLINT_NIGHT] of it.
+     * said, on a phone with none, or with one not believed — one that has
+     * not seen light lately, see [LightSensor] — a lived-in room of
+     * [GLINT_LUX], and at night [GLINT_NIGHT] of it.
      */
     private fun glintExposure(): Double {
         val held = ambienceHeld
         val watch = ambience
-        val lux = held?.get(0) ?: watch?.lux?.takeUnless { it.isNaN() } ?: (GLINT_LUX * if (theme.dimmed) GLINT_NIGHT else 1.0)
+        val lux = held?.get(0) ?: watch?.takeIf { it.believed }?.lux?.takeUnless { it.isNaN() }
+            ?: (GLINT_LUX * if (theme.dimmed) GLINT_NIGHT else 1.0)
         val level = held?.get(1) ?: watch?.brightness ?: Ambience.DEFAULT_BRIGHTNESS
         return lux / Surroundings.screenNits(level)
     }
 
-    /** How likely the phone is to be under a roof, for the glass: the ceiling's light until the sensor has said. */
+    /** How likely the phone is to be under a roof, for the glass: the ceiling's light until the sensor has said, and is believed. */
     private fun glintIndoors(): Double {
         ambienceHeld?.let { return it[2] }
         val watch = ambience ?: return 1.0
-        return if (watch.lux.isNaN()) 1.0 else watch.indoors
+        return if (watch.lux.isNaN() || !watch.believed) 1.0 else watch.indoors
     }
 
     /** Up, in the phone's own frame, as the accelerometer last smoothed it; held at a reading angle until it speaks. */

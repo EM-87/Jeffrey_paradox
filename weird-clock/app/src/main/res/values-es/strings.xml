@@ -21,6 +21,11 @@
     <string name="pref_second_motion_title">Cómo avanza el segundero</string>
     <string name="pref_glass_glint_title">Reflejo en el cristal</string>
     <string name="pref_glass_glint_summary">La luz del techo se refleja en el cristal del reloj y se mueve al inclinar el teléfono</string>
+    <string name="pref_light_sensor_title">Sensor de luz</string>
+    <string name="light_sensor_none">Este teléfono no tiene: el cristal refleja una habitación iluminada.</string>
+    <string name="light_sensor_silent">%1$s: aún sin lectura.</string>
+    <string name="light_sensor_dark">%1$s: %2$s lux. No ha visto luz en dos días —a oscuras, tapado o sin funcionar—, así que el cristal refleja una habitación iluminada.</string>
+    <string name="light_sensor_working">%1$s: %2$s lux. El cristal lo sigue.</string>
     <string name="pref_lume_title">Luminiscencia de noche</string>
     <string name="pref_lume_summary">De noche, las agujas y las horas brillan como pintura luminiscente, que se va apagando hasta la mañana</string>
     <string name="pref_fast_hand_title">Manecilla rápida</string>

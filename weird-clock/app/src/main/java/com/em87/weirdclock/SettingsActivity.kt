@@ -1086,6 +1086,53 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
         }
+
+        /** The light sensor listened to while this screen is up, for the row that says what it reads. */
+        private var lightWatch: android.hardware.SensorEventListener? = null
+
+        override fun onResume() {
+            super.onResume()
+            watchTheLight()
+        }
+
+        override fun onPause() {
+            lightWatch?.let { requireContext().getSystemService(android.hardware.SensorManager::class.java)?.unregisterListener(it) }
+            lightWatch = null
+            super.onPause()
+        }
+
+        /**
+         * Says under the reflection's row whether the phone has a light
+         * sensor, what it reads as it reads it, and whether it is believed
+         * — see [LightSensor]: "lo podemos identificar, ¿verdad? Si tiene
+         * o no tiene LDR y si da o no señal." Light seen here is light
+         * seen, and written down as such.
+         */
+        private fun watchTheLight() {
+            val row = findPreference<Preference>(Prefs.LIGHT_SENSOR) ?: return
+            val context = requireContext()
+            val sensors = context.getSystemService(android.hardware.SensorManager::class.java)
+            val sensor = sensors?.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT)
+            var readings = 0
+            var lux = Double.NaN
+            fun tell() {
+                row.summary = LightSensor.describe(context, sensor, readings, lux, LightSensor.believed(context))
+            }
+            tell()
+            if (sensors == null || sensor == null) return
+            val watch = object : android.hardware.SensorEventListener {
+                override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                    readings++
+                    lux = event.values[0].toDouble()
+                    if (lux >= LightSensor.SEEN) LightSensor.saw(context, LightSensor.now())
+                    tell()
+                }
+
+                override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
+            }
+            sensors.registerListener(watch, sensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
+            lightWatch = watch
+        }
     }
 
     /**

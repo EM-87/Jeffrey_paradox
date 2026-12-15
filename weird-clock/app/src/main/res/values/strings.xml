@@ -22,6 +22,11 @@
     <string name="pref_second_motion_title">How the second hand goes</string>
     <string name="pref_glass_glint_title">Reflection in the glass</string>
     <string name="pref_glass_glint_summary">The light overhead shows in the watch glass and moves as you tilt the phone</string>
+    <string name="pref_light_sensor_title">Light sensor</string>
+    <string name="light_sensor_none">This phone has none: the glass shows a lit room.</string>
+    <string name="light_sensor_silent">%1$s: no reading yet.</string>
+    <string name="light_sensor_dark">%1$s: %2$s lux. It has seen no light in two days — in the dark, covered or not working — so the glass shows a lit room.</string>
+    <string name="light_sensor_working">%1$s: %2$s lux. The glass follows it.</string>
     <string name="pref_lume_title">Night luminescence</string>
     <string name="pref_lume_summary">At night the hands and the hours glow like luminous paint, fading slowly until morning</string>
     <string name="pref_fast_hand_title">Fast hand</string>

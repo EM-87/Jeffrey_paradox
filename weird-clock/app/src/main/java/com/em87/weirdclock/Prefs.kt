@@ -642,6 +642,12 @@ object Prefs {
     /** The lamp overhead seen in the watch glass, moving as the phone is tilted — see [Glint]. Off by default. */
     const val GLASS_GLINT = "pref_glass_glint"
 
+    /** The row under it that says what the light sensor is and reads — see [LightSensor]; nothing is kept under it. */
+    const val LIGHT_SENSOR = "pref_light_sensor"
+
+    /** When the light sensor last saw light, wall-clock milliseconds — see [LightSensor]. */
+    const val LIGHT_SEEN_AT = "pref_light_seen_at"
+
     /**
      * Set when the phone refused an exact alarm and the app had to fall
      * back to a one-minute window.

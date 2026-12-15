@@ -411,6 +411,15 @@
             android:summary="@string/pref_glass_glint_summary"
             android:title="@string/pref_glass_glint_title" />
 
+        <!-- And what lights it: whether the phone has a light sensor, what
+             it reads, and whether it is believed — see LightSensor. Told
+             as it reads, while this screen is up. -->
+        <Preference
+            android:key="pref_light_sensor"
+            android:persistent="false"
+            android:selectable="false"
+            android:title="@string/pref_light_sensor_title" />
+
         <!-- Which hours count as night. Down from the first screen, where
              the switch stays: whether the dial dims at night is something
              you might change any evening, and which hours those are is a
