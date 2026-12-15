@@ -36,7 +36,7 @@ open class HalvesLayout @JvmOverloads constructor(
         val inside = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
         for (i in 0 until childCount) {
             val half = getChildAt(i).layoutParams as? Half ?: continue
-            val atTheEnd = (half.gravity and Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.RIGHT
+            val atTheEnd = (half.gravity and Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK) == Gravity.END
             half.width = if (atTheEnd) inside - inside / 2 else inside / 2
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)

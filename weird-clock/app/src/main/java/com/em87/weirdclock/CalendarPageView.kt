@@ -133,6 +133,9 @@ class CalendarPageView @JvmOverloads constructor(
     private var dropStart = 0L
     private val capBounds = android.graphics.Rect()
 
+    /** The card the month or the year is drawn on, set again each frame rather than made anew. */
+    private val card = RectF()
+
     /** Fired when the user taps a day cell of the shown month. */
     var onDayTap: ((day: Int) -> Unit)? = null
 
@@ -652,10 +655,8 @@ class CalendarPageView @JvmOverloads constructor(
         // readable whatever the system light/dark background does.
         moonDarkPaint.color = theme.face
         moonDarkPaint.alpha = 255
-        canvas.drawRoundRect(
-            RectF(w * 0.015f, h * 0.015f, w * 0.985f, h * if (centred) CARD_ENDS_CENTRED else 0.93f),
-            w * 0.05f, w * 0.05f, moonDarkPaint
-        )
+        card.set(w * 0.015f, h * 0.015f, w * 0.985f, h * if (centred) CARD_ENDS_CENTRED else 0.93f)
+        canvas.drawRoundRect(card, w * 0.05f, w * 0.05f, moonDarkPaint)
 
         titlePaint.color = theme.numeral
         chevronPaint.color = theme.decimal
@@ -962,10 +963,8 @@ class CalendarPageView @JvmOverloads constructor(
         headerPaint.color = theme.minorTick
         moonDarkPaint.color = theme.face
         moonDarkPaint.alpha = 255
-        canvas.drawRoundRect(
-            RectF(w * 0.015f, h * 0.015f, w * 0.985f, h * 0.96f),
-            w * 0.05f, w * 0.05f, moonDarkPaint
-        )
+        card.set(w * 0.015f, h * 0.015f, w * 0.985f, h * 0.96f)
+        canvas.drawRoundRect(card, w * 0.05f, w * 0.05f, moonDarkPaint)
 
         // The year slides in like the months do.
         val yearSlide = if (slideDir != 0) {
