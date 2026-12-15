@@ -52,6 +52,14 @@ class StageLayout @JvmOverloads constructor(
     private val slop = ViewConfiguration.get(context).scaledPagingTouchSlop
     private var downX = 0f
     private var downY = 0f
+
+    /**
+     * Where the swipe is measured from once it is the stage's: where the
+     * finger went down, and the slop it had to go before it was — so that
+     * the stage moves on from where it stood as the finger goes on, rather
+     * than jumping the slop the moment it is taken up.
+     */
+    private var originX = 0f
     private var dragging = false
     private var tracker: VelocityTracker? = null
 
@@ -65,7 +73,7 @@ class StageLayout @JvmOverloads constructor(
                 dragging = false
             }
             MotionEvent.ACTION_MOVE -> if (!dragging && sideways(event)) {
-                dragging = true
+                takeUp(event)
                 listener?.onStageStart()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -91,10 +99,10 @@ class StageLayout @JvmOverloads constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!dragging && sideways(event)) {
-                    dragging = true
+                    takeUp(event)
                     stage.onStageStart()
                 }
-                if (dragging) stage.onStageMove(event.x - downX)
+                if (dragging) stage.onStageMove(event.x - originX)
             }
             MotionEvent.ACTION_UP -> {
                 if (dragging) {
@@ -102,7 +110,7 @@ class StageLayout @JvmOverloads constructor(
                         it.computeCurrentVelocity(1000)
                         it.xVelocity
                     } ?: 0f
-                    stage.onStageRelease(event.x - downX, speed)
+                    stage.onStageRelease(event.x - originX, speed)
                 } else {
                     stage.onStageTap()
                 }
@@ -110,12 +118,18 @@ class StageLayout @JvmOverloads constructor(
                 forget()
             }
             MotionEvent.ACTION_CANCEL -> {
-                if (dragging) stage.onStageRelease(event.x - downX, 0f)
+                if (dragging) stage.onStageRelease(event.x - originX, 0f)
                 dragging = false
                 forget()
             }
         }
         return true
+    }
+
+    /** The swipe the stage's from here: measured from past the slop, the way the finger went. */
+    private fun takeUp(event: MotionEvent) {
+        dragging = true
+        originX = downX + if (event.x < downX) -slop.toFloat() else slop.toFloat()
     }
 
     private fun sideways(event: MotionEvent): Boolean {

@@ -358,6 +358,121 @@ class StageTest {
         }
     }
 
+    /**
+     * The spring the stage comes to rest on — see [Stage.Spring]: it starts
+     * where it was let go and as fast as it was going, comes to the stand,
+     * and never past it, however hard it was flung; and is still by then.
+     */
+    @Test
+    fun `let go, the stage goes on as fast as it was going, and comes to its stand without passing it`() {
+        for (from in listOf(-0.8, -0.5, -0.2, -0.05, 0.3, 0.7)) {
+            for (going in listOf(-12.0, -4.0, -1.0, 0.0, 1.0, 4.0, 12.0)) {
+                val spring = Stage.Spring(from, going)
+                assertEquals("where it starts", from, spring.offset(0.0), 1e-12)
+                assertEquals("how fast it starts", going, spring.speed(0.0), 1e-9)
+                // The speed is the way the distance changes, everywhere.
+                for (t in listOf(0.0, 0.01, 0.05, 0.2)) {
+                    val h = 1e-6
+                    val slope = (spring.offset(t + h) - spring.offset(t - h).let { if (t == 0.0) spring.offset(0.0) else it }) / (if (t == 0.0) h else 2 * h)
+                    assertEquals("$from at $going: its speed at $t", spring.speed(t), slope, 1e-3 * (1 + Math.abs(going)))
+                }
+                var t = 0.0
+                while (t < spring.seconds + 0.2) {
+                    assertTrue("$from at $going: past the stand at $t (${spring.offset(t)})", spring.offset(t) * from >= -1e-12)
+                    t += 0.002
+                }
+                assertTrue("$from at $going: not there in ${spring.seconds} s", Math.abs(spring.offset(spring.seconds)) < 1e-3)
+                assertTrue("$from at $going: too long, ${spring.seconds} s", spring.seconds < 1.2)
+            }
+        }
+        // Let go at its stand but going away from it, it goes out and comes
+        // back — it is not stopped dead for being, that instant, there.
+        val away = Stage.Spring(-3e-4, -4.0)
+        val furthest = (0..1000).maxOf { Math.abs(away.offset(it / 1000.0)) }
+        assertTrue("stopped dead at its stand: ${away.seconds} s", away.seconds > 0.2 && furthest > 0.05)
+        // Let go slowly half a stand short, it takes a breath to get there.
+        val slow = Stage.Spring(-0.5, 0.0)
+        println("MEASURE half a stand short, let go still: there in %.0f ms, half way in %.0f ms".format(
+            slow.seconds * 1000, (0..2000).first { Math.abs(slow.offset(it / 1000.0)) <= 0.25 }.toDouble()
+        ))
+    }
+
+    /**
+     * A flick, as it is let go: the stage goes on from there as fast as
+     * the finger was going — not faster, not slower — and comes to its
+     * stand without passing it. A light one let go near where it began,
+     * which the curve it used to settle on threw on at nearly three times
+     * the finger's speed, and a hard one let go past half way, which it
+     * caught at less than half. The settling is run through by hand: a
+     * frame in these tests is not a frame on a phone.
+     */
+    @Test
+    fun `a flick goes on from the finger as fast as it was going`() = app { app ->
+        val stage = card(app)
+        val w = stage.width
+        val stand = w / 2f
+        for ((case, gesture) in listOf("light, near where it began" to Triple(0.6f, 0.55f, 40L), "hard, past half way" to Triple(0.7f, 0.4f, 40L))) {
+            val (from, to, ms) = gesture
+            val begun = app.stageForTest()
+            swipe(stage, from, to, ms = ms, lift = false)
+            val at = app.stageForTest()
+            val now = android.os.SystemClock.uptimeMillis()
+            val e = MotionEvent.obtain(now, now, MotionEvent.ACTION_UP, w * to, stage.height * 0.5f, 0)
+            stage.dispatchTouchEvent(e)
+            e.recycle()
+            val finger = (from - to) * w / (ms / 1000f) / stand
+            val settling = app.settlingForTest()!!
+            settling.currentPlayTime = 0L
+            val s0 = app.stageForTest()
+            settling.currentPlayTime = 2L
+            val s2 = app.stageForTest()
+            val going = (s2 - s0) / 0.002f
+            val stand1 = begun + 1f
+            var past = 0f
+            var t = 0L
+            while (t <= settling.duration) {
+                settling.currentPlayTime = t
+                past = maxOf(past, app.stageForTest() - stand1)
+                t += 4L
+            }
+            println("MEASURE %s: let go at %.3f, the finger going %.2f stands a second; the stage went on at %.2f, and past its stand by %.5f".format(case, at, finger, going, past))
+            assertEquals("$case: where it went on from", at, s0, 1e-4f)
+            assertTrue("$case: it went on at $going, the finger was going $finger", going in finger * 0.75f..finger * 1.25f)
+            assertTrue("$case: past its stand by $past", past <= 1e-4f)
+            idle()
+            assertEquals(stand1, app.stageForTest(), 0f)
+        }
+    }
+
+    /**
+     * Taken up, the stage moves from where it was with the finger, not by
+     * the slop the finger had to go before it was the stage's.
+     */
+    @Test
+    fun `taken up, the stage does not jump the slop`() = app { app ->
+        val stage = card(app)
+        val slop = android.view.ViewConfiguration.get(context).scaledPagingTouchSlop
+        val down = android.os.SystemClock.uptimeMillis()
+        val x0 = stage.width * 0.7f
+        val y = stage.height * 0.5f
+        fun send(action: Int, x: Float) {
+            val e = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
+            stage.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, x0)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+        send(MotionEvent.ACTION_MOVE, x0 - slop - 6f)
+        assertTrue("not taken up", stage.draggingForTest())
+        ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+        send(MotionEvent.ACTION_MOVE, x0 - slop - 10f)
+        val stand = stage.width / 2f
+        println("MEASURE taken up %d px past the slop of %d: at %.4f stands".format(10, slop, app.stageForTest()))
+        assertEquals("it jumped the slop", 10f / stand, app.stageForTest(), 1f / stand)
+        send(MotionEvent.ACTION_CANCEL, x0 - slop - 10f)
+        idle()
+    }
+
     /** A short slow drag goes back where it was; a short quick one goes on. */
     @Test
     fun `a short drag goes back, a flick goes on`() = app { app ->

@@ -112,6 +112,60 @@ object Stage {
     fun rest(face: Face, at: Int): Int = if (loops(face)) Math.floorMod(at, last(face) + 1) else at
 
     /**
+     * How the stage comes to rest at a stand once it is let go: as a
+     * spring just stiff enough not to swing past it — critically damped —
+     * that starts where it was let go, [from] stands from the stand, going
+     * as fast as it was, [going] stands a second; so that neither where it
+     * is nor how fast it goes jumps when the finger leaves it.
+     *
+     * "Que una vez llegados a un punto si sueltas ya vayan ellos solos a su
+     * posición animadamente y sin saltos … si haces el swipe como un
+     * lanzamiento abruptamente se posicionan." It used to be taken there on
+     * a fixed curve, in a time worked out from the distance alone, starting
+     * as fast as that curve starts whatever the finger had been doing: a
+     * flick let go near the end was thrown the rest of the way at twice or
+     * three times the speed it had.
+     *
+     * Its distance from the stand is u(t) = (u₀ + (v₀ + ω u₀) t) e^(−ω t),
+     * which starts at u₀ going v₀ and comes to rest without a swing. Going
+     * towards the stand faster than ω|u₀| it would carry on past and come
+     * back; there ω is raised to |v₀/u₀|, which makes it u₀ e^(−ω t) —
+     * still going v₀ as it starts, and never past.
+     */
+    class Spring(private val from: Double, private val going: Double) {
+        private val omega = if (from * going < 0.0) maxOf(STIFFNESS, -going / from) else STIFFNESS
+        private val b = going + omega * from
+
+        /** How far from the stand it is, in stands, [t] seconds after it was let go. */
+        fun offset(t: Double): Double = (from + b * t) * Math.exp(-omega * t)
+
+        /** And how fast it is going then, stands a second. */
+        fun speed(t: Double): Double = (going - omega * b * t) * Math.exp(-omega * t)
+
+        /**
+         * How long until it is as good as there and as good as still —
+         * nearer than [REST] of a stand, slower than [REST_SPEED] — found a
+         * millisecond at a time; neither grows again once it is past the
+         * furthest it goes.
+         */
+        val seconds: Double = run {
+            var t = 0.0
+            while (t < LONGEST && (Math.abs(offset(t)) >= REST || Math.abs(speed(t)) >= REST_SPEED)) t += 0.001
+            t
+        }
+    }
+
+    /** How stiff the stage's spring is, a second: let go still half a stand short, it is half way there in a tenth of a second. */
+    private const val STIFFNESS = 14.0
+
+    /** Nearer than this, in stands — under a pixel on any phone — and slower than this, stands a second, the stage is at rest. */
+    private const val REST = 5e-4
+    private const val REST_SPEED = 0.02
+
+    /** And never longer than this, seconds, whatever happens. */
+    private const val LONGEST = 3.0
+
+    /**
      * Where a finger may take the stage from the stand [from] on [face]:
      * a stand either way at most, and for the dial not past its ends.
      */

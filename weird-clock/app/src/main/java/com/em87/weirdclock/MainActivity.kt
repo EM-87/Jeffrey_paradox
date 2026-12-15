@@ -1329,24 +1329,31 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         override fun onStageRelease(dx: Float, speed: Float) {
             val at = Stage.held(face, stageFrom, stageStart - dx / standWidth())
             val fling = STAGE_FLING_DP * resources.displayMetrics.density / standWidth()
-            settleStage(at, Stage.settle(face, stageFrom, at, -speed / standWidth(), fling))
+            // The finger's speed, as the stage's: stands a second, the
+            // other way about, since a finger going left takes it on.
+            val going = -speed / standWidth()
+            settleStage(at, Stage.settle(face, stageFrom, at, going, fling), going)
         }
 
         override fun onStageTap() = revealChrome()
     }
 
     /**
-     * Takes the stage from [at] to the stand [to], slowing as it comes, in
-     * a time as long as the way is; and writes the dial's stand down, to be
-     * the one it stands at next time.
+     * Takes the stage from [at], going [going] stands a second, to the
+     * stand [to] on its spring — see [Stage.Spring] — from where it was and
+     * as fast as it was going, to rest there without passing it; and
+     * writes the dial's stand down, to be the one it stands at next time.
+     * Run as an animator through the spring's own time, so that the
+     * system's animation speed, and turning animations off, still hold.
      */
-    private fun settleStage(at: Float, to: Int) {
+    private fun settleStage(at: Float, to: Int, going: Float = 0f) {
         stageSettling?.cancel()
-        val settling = android.animation.ValueAnimator.ofFloat(at, to.toFloat())
-        settling.duration = (STAGE_MS * Math.abs(to - at).coerceIn(0.25f, 1f)).toLong()
-        settling.interpolator = android.view.animation.DecelerateInterpolator()
+        val spring = Stage.Spring((at - to).toDouble(), going.toDouble())
+        val settling = android.animation.ValueAnimator.ofFloat(0f, 1f)
+        settling.duration = Math.round(spring.seconds * 1000).coerceAtLeast(1L)
+        settling.interpolator = android.view.animation.LinearInterpolator()
         settling.addUpdateListener {
-            stage = it.animatedValue as Float
+            stage = (to + spring.offset(it.animatedFraction * spring.seconds)).toFloat()
             placeStage()
         }
         settling.addListener(object : android.animation.AnimatorListenerAdapter() {
@@ -1371,6 +1378,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /** For the tests: where the stage stands. */
     internal fun stageForTest(): Float = stage
+
+    /** For the tests: the stage settling, to be run through by hand. */
+    internal fun settlingForTest(): android.animation.ValueAnimator? = stageSettling
 
     /**
      * Stands the month beside the alarms on a phone on its side, or puts
@@ -6631,11 +6641,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         private const val NIGHT_BUTTONS = 0.30f
 
         /**
-         * The stage's settling — see [Stage]: the longest it takes, for a
-         * whole stand, and how fast a swipe must be going, in dp a second,
-         * to count as flung — the pager's own feel.
+         * How fast a swipe on the stage must be going, in dp a second, to
+         * count as flung — the pager's own feel. How it settles is the
+         * stage's spring — see [Stage.Spring].
          */
-        private const val STAGE_MS = 300f
         private const val STAGE_FLING_DP = 400f
 
         /** Room at the foot of the alarms' list on the stage, where there is no button over it. */
