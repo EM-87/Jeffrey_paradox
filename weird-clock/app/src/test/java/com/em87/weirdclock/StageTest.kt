@@ -11,6 +11,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -259,8 +260,7 @@ class StageTest {
         assertEquals("the list's half", stage.width - stage.width / 2, column.width)
         assertEquals("the month beside the alarms is beside the dial", View.GONE, app.alarmsMonthForTest()!!.visibility)
         assertEquals("the alarms' card covers the dial", null, alarms.background)
-        val fab = app.findViewById<View>(R.id.add_alarm_fab)
-        assertTrue("the way to add an alarm is not on the alarms' half", x(fab) >= w / 2)
+        assertEquals("a way to add an alarm on the stage", View.GONE, app.findViewById<View>(R.id.add_alarm_fab).visibility)
         shoot(app, "stage-dial-2")
         // And so it stays when the card is dressed again — the pages
         // painted, the month beside the alarms asked for on its side.
@@ -503,6 +503,152 @@ class StageTest {
             idle()
             assertEquals(2f, app.stageForTest(), 0f)
         }
+    }
+
+    /**
+     * "En este modo exposición quita el cabecero de Alarms, y el botón show
+     * alarms on dial, esta pantalla es solo para activar o desactivar
+     * alarmas, no para configurar … quita también el botón de crear alarma
+     * de ambas." On the stage the alarms are a list of switches: no title
+     * over them, no switch for the dial and no line under it, no button to
+     * add one; a card touched brings the buttons back, as anything on the
+     * stage does, rather than opening it; a card held is not picked up to
+     * be carried; and the month beside them, on the digits, is to be
+     * looked at. On their own card all of it is theirs again — and a card
+     * held there is carried, which says the hold is a real one.
+     */
+    @Test
+    fun `on the stage the alarms are only turned on and off`() {
+        for (face in listOf(Face.ANALOG, Face.DIGITAL)) {
+            settle(face)
+            // Whatever the face before opened is that face's.
+            org.robolectric.shadows.ShadowDialog.reset()
+            prefs.edit().putBoolean(Prefs.ALARM_EXAMPLES, true).commit()
+            AlarmStore.all(context).apply {
+                clear()
+                for (i in 0 until 4) add(Alarm(i + 1, 6 + i, 0, false, Prefs.ALARM_SOUND_BELLS))
+            }
+            AlarmStore.save(context)
+            app { app ->
+                val stage = card(app)
+                // Stood up and laid down again with the app open, which is
+                // how a stage is usually put up: nothing else comes round
+                // to draw the cards again.
+                val screen = app.findViewById<View>(android.R.id.content)
+                val w = screen.width
+                val h = screen.height
+                turned(app, h, w)
+                turned(app, w, h)
+                swipe(stage, 0.8f, 0.3f)
+                if (face == Face.ANALOG) swipe(stage, 0.8f, 0.3f)
+                relaid(app)
+                val alarms = app.findViewById<View>(R.id.alarms_container)
+                assertSame("the alarms not on the stage", stage, alarms.parent)
+                val furniture = listOf(R.id.alarms_header, R.id.alarms_rule, R.id.add_alarm_fab)
+                for (id in furniture) {
+                    assertEquals("$face: ${app.resources.getResourceEntryName(id)} on the stage", View.GONE, app.findViewById<View>(id).visibility)
+                }
+                val empty = app.findViewById<android.widget.TextView>(R.id.alarms_empty)
+                assertEquals("$face: none, on the stage", app.getString(R.string.alarms_empty_stage), empty.text.toString())
+                shoot(app, "stage-alarms-${face.key}")
+                val settings = app.findViewById<View>(R.id.settings_button)
+                val list = app.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.alarms_recycler)
+                assertTrue("no alarm drawn on the stage", list.childCount > 0)
+                val density = app.resources.displayMetrics.density
+                assertTrue("$face: room kept at the foot of the list for a button not there", list.paddingBottom < 48 * density)
+                // And no card asks for a label it cannot be given there.
+                fun asking(on: androidx.recyclerview.widget.RecyclerView) = (0 until on.childCount).count {
+                    on.getChildAt(it).findViewById<View>(R.id.alarm_name).visibility == View.VISIBLE
+                }
+                assertEquals("$face: cards on the stage asking for a label", 0, asking(list))
+                // A card touched: nothing opened, the buttons back.
+                val shown = settings.visibility
+                list.getChildAt(0).performClick()
+                idle()
+                assertNull("$face: a card on the stage opened its sheet", org.robolectric.shadows.ShadowDialog.getLatestDialog())
+                assertTrue("$face: a card touched did not bring the buttons back", settings.visibility != shown)
+                // A card held and carried down: left where it was.
+                val order = AlarmStore.all(context).map { it.id }
+                carry(app, list)
+                assertEquals("$face: a card carried on the stage", order, AlarmStore.all(context).map { it.id })
+                val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+                if (face == Face.DIGITAL) {
+                    // A day touched on the month beside them: one to come,
+                    // which on their card opens a reminder, and one gone,
+                    // which is nothing to open anywhere.
+                    val month = app.alarmsMonthForTest()!!
+                    for ((what, y) in listOf("a day to come" to year + 1, "a day gone" to year - 1)) {
+                        month.showMonth(y, 6)
+                        relaid(app)
+                        val was = settings.visibility
+                        tap(app, month, 0.5f, 0.6f)
+                        assertNull("$what beside the alarms on the stage opened something", org.robolectric.shadows.ShadowDialog.getLatestDialog())
+                        assertTrue("$what touched beside the alarms did not bring the buttons back", settings.visibility != was)
+                    }
+                }
+                // And on their own card, theirs again.
+                app.goToForTest(Card.ALARM)
+                idle(2000)
+                app.applyBedsideForTest()
+                idle()
+                relaid(app)
+                assertTrue("the alarms still lent", alarms.parent !== stage)
+                for (id in furniture) {
+                    assertEquals("$face: ${app.resources.getResourceEntryName(id)} on the alarms' card", View.VISIBLE, app.findViewById<View>(id).visibility)
+                }
+                assertEquals(app.getString(R.string.alarms_empty), empty.text.toString())
+                val home = app.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.alarms_recycler)
+                assertEquals("$face: no room at the foot of the list for its button", Math.round(96 * density), home.paddingBottom)
+                assertEquals("$face: cards on their own card not asking for a label", home.childCount, asking(home))
+                carry(app, home)
+                assertTrue("$face: a card held on the alarms' card was not carried", order != AlarmStore.all(context).map { it.id })
+                // And a day to come beside them opens, as it always has.
+                val month = app.alarmsMonthForTest()!!
+                month.showMonth(year + 1, 6)
+                relaid(app)
+                tap(app, month, 0.5f, 0.6f)
+                assertTrue("$face: a day to come beside the alarms on their card opened nothing", org.robolectric.shadows.ShadowDialog.getLatestDialog() != null)
+            }
+        }
+    }
+
+    /** A tap at ([x], [y]) of [view], sent through the window. */
+    private fun tap(app: MainActivity, view: View, x: Float, y: Float) {
+        val down = android.os.SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            touch(app, view, action, x, y, down)
+            ShadowSystemClock.advanceBy(Duration.ofMillis(60))
+        }
+        idle()
+    }
+
+    /**
+     * A finger held on the first card of [list] until it is a long press,
+     * carried down a card and a half — past the middle of the next, and
+     * short of the foot of the list, where the list would scroll under a
+     * card held there for as long as it was held — and lifted.
+     */
+    private fun carry(app: MainActivity, list: androidx.recyclerview.widget.RecyclerView) {
+        val view = list.getChildAt(0)
+        val by = 1.5f * view.height
+        assertTrue("a card carried that far reaches the foot of the list", view.bottom + by < list.height - list.paddingBottom)
+        val at = IntArray(2).also { view.getLocationInWindow(it) }
+        val x = at[0] + view.width * 0.3f
+        val y = at[1] + view.height * 0.5f
+        val down = android.os.SystemClock.uptimeMillis()
+        fun send(action: Int, dy: Float) {
+            val e = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, x, y + dy, 0)
+            app.window.decorView.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, 0f)
+        idle(android.view.ViewConfiguration.getLongPressTimeout() + 100L)
+        for (i in 1..12) {
+            send(MotionEvent.ACTION_MOVE, by * i / 12f)
+            idle(32)
+        }
+        send(MotionEvent.ACTION_UP, by)
+        idle()
     }
 
     /** A tap beside the dial alone brings the buttons back, as one on the dial does. */

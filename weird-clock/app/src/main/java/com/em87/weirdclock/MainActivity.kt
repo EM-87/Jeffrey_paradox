@@ -1225,6 +1225,39 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
         if (face == Face.ANALOG) alarms.background = null
+        dressTheAlarms(onStage = true)
+    }
+
+    /** Whether the alarms' card is lent to the stage. */
+    private fun alarmsLent(): Boolean = alarmsHome != null
+
+    /** The room at the foot of the alarms' list on its own page, for the button over it. */
+    private var listFoot = 0
+
+    /**
+     * The alarms' card dressed for the stage, or for its own page.
+     *
+     * "Esta pantalla es solo para activar o desactivar alarmas, no para
+     * configurar." On the stage it is a list of switches: no title over
+     * it, no switch for the dial and no line under them, no button to add
+     * one and no word about one when there are none, no card asking for a
+     * label, and no room kept at the foot of the list for that button.
+     * What would open or carry a
+     * card is turned away where it is asked — see [alarmsLent]. On its
+     * page, all of it is back.
+     */
+    private fun dressTheAlarms(onStage: Boolean) {
+        val alarms = alarmsContainer ?: return
+        val furniture = if (onStage) View.GONE else View.VISIBLE
+        for (id in intArrayOf(R.id.alarms_header, R.id.alarms_rule, R.id.add_alarm_fab)) {
+            alarms.findViewById<View>(id)?.visibility = furniture
+        }
+        (alarmsEmpty as? android.widget.TextView)?.setText(if (onStage) R.string.alarms_empty_stage else R.string.alarms_empty)
+        alarmCards.onStage = onStage
+        alarmsRecycler?.let { list ->
+            val foot = if (onStage) Math.round(STAGE_LIST_FOOT_DP * resources.displayMetrics.density) else listFoot
+            list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, foot)
+        }
     }
 
     /** And gives it back to its page, laid out as the page had it. */
@@ -1235,6 +1268,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         (alarms.parent as? ViewGroup)?.removeView(alarms)
         alarms.translationX = 0f
         home.addView(alarms, alarmsHomeIndex.coerceIn(0, home.childCount), alarmsHomeParams)
+        dressTheAlarms(onStage = false)
         paintPages()
         // The list across the card again: on its side, the split puts it
         // back on the right half beside the month — see [applyAlarmSplit].
@@ -1632,7 +1666,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             hoursOnDial = ::readHoursOnDial,
             dialShape = ::readDialShape,
             onToggled = { alarm, checked -> toggleAlarm(alarm, checked) },
-            onOpen = { alarm -> showAlarmSheet(alarm) }
+            // On the stage a card is not opened: a touch on it is a touch
+            // on the stage — see [dressTheAlarms].
+            onOpen = { alarm -> if (alarmsLent()) revealChrome() else showAlarmSheet(alarm) }
         )
         alarmSheet = AlarmSheet(this, alarmCards, alarms, object : AlarmSheet.Callbacks {
             override fun animateSheet(
@@ -2729,7 +2765,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // taken out on the others, as the exhibit's month is.
         alarmsMonthView = root.findViewById<CalendarPageView>(R.id.alarms_month).let { month ->
             if (AlarmSplit.possible(face)) {
-                month.onDayTap = { day -> onCalendarDayTap(day, month) }
+                // On the stage, to be looked at: a day touched brings the
+                // buttons back, as the month beside the dial does.
+                month.onDayTap = { day -> if (alarmsLent()) revealChrome() else onCalendarDayTap(day, month) }
+                month.onIdleTap = { if (alarmsLent()) revealChrome() }
                 month.onMonthChanged = {
                     refreshCalendarMarks()
                     exhibitCalendarView?.let { other -> sameMonth(month, other) }
@@ -2742,6 +2781,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             }
         }
         alarmsRecycler = root.findViewById<RecyclerView>(R.id.alarms_recycler).also {
+            listFoot = it.paddingBottom
             it.layoutManager = LinearLayoutManager(this)
             it.adapter = alarmCards.adapter
             attachAlarmDrag(it)
@@ -4132,6 +4172,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 }
 
                 override fun onSwiped(holder: RecyclerView.ViewHolder, direction: Int) = Unit
+
+                // Not on the stage, where the list is only switches — see
+                // [dressTheAlarms].
+                override fun isLongPressDragEnabled(): Boolean = !alarmsLent()
 
                 override fun onSelectedChanged(
                     holder: RecyclerView.ViewHolder?,
@@ -6589,6 +6633,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
          */
         private const val STAGE_MS = 300f
         private const val STAGE_FLING_DP = 400f
+
+        /** Room at the foot of the alarms' list on the stage, where there is no button over it. */
+        private const val STAGE_LIST_FOOT_DP = 24f
 
         /**
          * How far the smoothed gravity may move, in m/s², and the phone

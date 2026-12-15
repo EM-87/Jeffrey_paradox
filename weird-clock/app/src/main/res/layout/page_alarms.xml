@@ -24,7 +24,11 @@
         android:paddingTop="24dp"
         android:paddingEnd="16dp">
 
+        <!-- The card's title and its switch for the dial; not on the
+             exhibit's stage, where the list is only switches — see
+             MainActivity.lendTheAlarms. -->
         <LinearLayout
+            android:id="@+id/alarms_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
@@ -74,6 +78,7 @@
         </LinearLayout>
 
         <View
+            android:id="@+id/alarms_rule"
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="10dp"

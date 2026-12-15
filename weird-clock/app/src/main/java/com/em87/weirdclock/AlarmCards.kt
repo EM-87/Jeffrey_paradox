@@ -51,6 +51,14 @@ class AlarmCards(
     val adapter = Adapter()
 
     /**
+     * Set while the list is on the exhibit's stage, where it is only
+     * switches: a card with no label says nothing there, rather than ask
+     * for one it cannot be given. Read as each card is bound, and the
+     * cards are bound afresh as the list is moved on to the stage and back.
+     */
+    var onStage = false
+
+    /**
      * How early a reminder speaks up. Minutes for the same-day nudge, days
      * for the ones you need to prepare for — a birthday is no use to anyone
      * fifteen minutes early.
@@ -311,6 +319,7 @@ class AlarmCards(
 
             holder.name.text = alarm.label.ifBlank { host.getString(R.string.alarm_label_hint) }
             holder.name.alpha = if (alarm.label.isBlank()) 0.45f else 1f
+            holder.name.visibility = if (onStage && alarm.label.isBlank()) View.GONE else View.VISIBLE
 
             // The weekday strip: lit letters are the days it rings on. A
             // one-shot has no days to light, so it says what it is instead

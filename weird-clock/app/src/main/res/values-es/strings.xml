@@ -69,6 +69,8 @@
     <string name="category_alarms">Alarmas</string>
     <string name="alarms_title">Alarmas</string>
     <string name="alarms_empty">Sin alarmas. Toca + para añadir una.</string>
+    <!-- On the exhibit's stage, where nothing is added: see MainActivity.lendTheAlarms. -->
+    <string name="alarms_empty_stage">Sin alarmas.</string>
     <string name="alarm_add">Añadir alarma</string>
     <string name="alarm_delete">Eliminar alarma</string>
     <string name="alarm_add_time">Añadir</string>
