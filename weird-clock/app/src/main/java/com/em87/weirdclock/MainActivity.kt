@@ -3883,9 +3883,18 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         alarmWorkingMs = startMs
         row = Row.MIDDLE
         keepScreenAwake()
+        // On the stage a time is set where the clock stands, and the stage
+        // is put back as it was after, rather than the alarms' own card:
+        // the digits brought on if the month beside the alarms was
+        // showing — see [Stage]. Beside the dial, the dial is on the screen.
+        settingFrom = if (exhibit) Stage.rest(face, Math.round(stage)) else null
+        if (exhibit && face == Face.DIGITAL && settingFrom != Stage.DIGITS) settleStage(stage, Math.round(stage) + 1)
         pager.currentItem = Cards.positionOf(PAGE_HOME, face)
         applyAlarmSetUi()
     }
+
+    /** The stand the stage was at when a time began to be set from it, to put it back at after. */
+    private var settingFrom: Int? = null
 
     /**
      * The hands are where you want them. Each job knows what to do with the
@@ -3958,13 +3967,20 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             if (alarms.removeAll { it.id == job.draft.id }) persistAlarms()
         }
         applyAlarmSetUi()
-        pager.currentItem = Cards.positionOf(
-            when (job) {
-                is DialJob.ReminderTime, is DialJob.ReminderLength -> PAGE_LEFT
-                else -> PAGE_RIGHT
-            },
-            face
-        )
+        val from = settingFrom
+        settingFrom = null
+        if (from != null && exhibit) {
+            // Back the way the digits came on.
+            if (face == Face.DIGITAL && from != Stage.DIGITS) settleStage(stage, Math.round(stage) - 1)
+        } else {
+            pager.currentItem = Cards.positionOf(
+                when (job) {
+                    is DialJob.ReminderTime, is DialJob.ReminderLength -> PAGE_LEFT
+                    else -> PAGE_RIGHT
+                },
+                face
+            )
+        }
         when (job) {
             is DialJob.AlarmTime -> showAlarmSheet(job.target, job.draft)
             is DialJob.AlarmLength -> showAlarmSheet(job.target, job.draft)
@@ -4031,6 +4047,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     private fun applyAlarmSetUi() {
         val active = dialJob != null
+        // While a time is set, the swipe is nobody's: not the pager's, and
+        // not the stage's, which would take the clock off the screen.
+        (clockContainer as? StageLayout)?.listener = if (exhibit && !active) stageListener else null
         backOutOfSetMode?.isEnabled = active
         alarmSetBanner?.visibility = if (active) View.VISIBLE else View.GONE
         alarmSetLabel?.setText(

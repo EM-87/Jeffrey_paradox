@@ -499,4 +499,56 @@ class StageTest {
             assertEquals("the pager moved", page, pager.currentItem)
         }
     }
+
+    /**
+     * A time set from the month beside the alarms is set on the digits:
+     * they come on while it is wound, the swipe is not the stage's in the
+     * meantime, and after it the stage is back where it was — not the
+     * alarms' own card, which the pager went to and took the stage down.
+     */
+    @Test
+    fun `a time set from beside the alarms is set on the digits, and the stage comes back`() {
+        settle(Face.DIGITAL)
+        app { app ->
+            val stage = card(app)
+            val pager = app.findViewById<ViewPager2>(R.id.pager)
+            val page = pager.currentItem
+            swipe(stage, 0.8f, 0.3f)
+            assertEquals(1f, app.stageForTest(), 0f)
+            app.windNewAlarmForTest(7, 30)
+            idle()
+            assertTrue(app.settingForTest())
+            assertEquals("the digits not brought on to be set", 0f, app.stageForTest(), 0f)
+            assertEquals(0f, x(app.findViewById(R.id.digital_view)), 1f)
+            assertEquals("the stage swipes while a time is set", null, stage.listener)
+            app.confirmAlarmSetForTest()
+            idle()
+            assertFalse(app.settingForTest())
+            assertTrue("the stage was taken down", app.exhibitForTest())
+            assertEquals("the pager went to the alarms' card", page, pager.currentItem)
+            assertEquals("not back beside the alarms", 1f, app.stageForTest(), 0f)
+            assertEquals(0f, x(app.findViewById(R.id.alarms_container)), 1f)
+            assertTrue("the stage does not swipe again", stage.listener != null)
+            assertTrue("the alarm's sheet did not come back", app.openSheetForTest() != null)
+        }
+    }
+
+    /** And beside the dial, where the dial is on the screen with the alarms, the stage does not move at all. */
+    @Test
+    fun `a time set beside the dial leaves the stage where it was`() = app { app ->
+        val stage = card(app)
+        val pager = app.findViewById<ViewPager2>(R.id.pager)
+        val page = pager.currentItem
+        swipe(stage, 0.8f, 0.3f)
+        swipe(stage, 0.8f, 0.3f)
+        assertEquals(2f, app.stageForTest(), 0f)
+        app.windNewAlarmForTest(7, 30)
+        idle()
+        assertEquals(2f, app.stageForTest(), 0f)
+        app.confirmAlarmSetForTest()
+        idle()
+        assertTrue(app.exhibitForTest())
+        assertEquals(page, pager.currentItem)
+        assertEquals(2f, app.stageForTest(), 0f)
+    }
 }
