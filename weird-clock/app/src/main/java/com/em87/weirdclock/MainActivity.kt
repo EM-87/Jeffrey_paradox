@@ -1025,7 +1025,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 }
             }
         }
-        pager.isUserInputEnabled = row == Row.MIDDLE && !standing
+        pager.isUserInputEnabled = row == Row.MIDDLE && !standing && !exhibit
         if (!standing) return
         val bare = !chromeIsBeingShown()
         settingsButton?.visibility = if (bare) View.GONE else View.VISIBLE
@@ -1051,53 +1051,69 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     /** For the tests: the desk made [share] of its half, as a pinch would. */
     internal fun sizeTheDeskForTest(share: Float) = sizeTheDesk(share)
 
-    /** Whether the month is standing beside the dial — see [Exhibit]. */
+    /** Whether the clock's card is a stage — see [Exhibit] and [Stage]. */
     private var exhibit = false
 
     /**
-     * Stands the month beside the dial, or takes it away again.
+     * Where the stage stands, in stands — see [Stage] — and between two
+     * while a finger moves it or it settles; the stand a swipe began at and
+     * where the stage was then; and the settling.
+     */
+    private var stage = 0f
+    private var stageFrom = 0
+    private var stageStart = 0f
+    private var stageSettling: android.animation.ValueAnimator? = null
+    private val stageOffsets = FloatArray(3)
+
+    /**
+     * The alarms' card's own place while it is lent to the stage: its page,
+     * its place among that page's cards, and how it was laid out there.
+     */
+    private var alarmsHome: ViewGroup? = null
+    private var alarmsHomeIndex = 0
+    private var alarmsHomeParams: ViewGroup.LayoutParams? = null
+
+    /** How much of its light the dial has left for what is beside it — see [Lume]. */
+    private var besideLeft = 1f
+
+    /**
+     * Makes the clock's card a stage on a phone on its side, or the card it
+     * was — see [Exhibit] and [Stage].
      *
-     * The month to the left half of the screen and the dial to the
-     * right, as the cards lie; the dial is the clock that takes the
-     * screen still — see [Bedside] — with its buttons gone and a tap
-     * bringing them back, now from the month as well. No door from here
-     * to the month's card or the alarms': the month is already on the
-     * screen, and the two are something to look at rather than a card in
-     * a row. But the swipe: it goes to the alarms beside the same month,
-     * the month standing still — see [AlarmSplit]. Upright, the doors
-     * come back.
+     * The dial: the month on the left half of the screen and the dial on
+     * the right, as the cards lie; a swipe to the left sends the month off
+     * and brings the dial to the middle, another takes the dial on to the
+     * left half and brings the alarms in on the right, and to the right
+     * back again. The digits: the whole screen, and a swipe either way
+     * brings the month beside the alarms in across it, and a swipe either
+     * way takes it off again. The clock is the one that takes the screen
+     * still — see [Bedside] — with its buttons gone and a tap bringing them
+     * back, from anything beside it as well. The alarms are the alarms' own
+     * card, lent to the stage while it stands and given back when it goes,
+     * so that there is one list to keep. No doors to the month's card or the
+     * alarms': they are on the stage, and the swipe is the stage's. Upright
+     * or on another card, the doors and the pager's swipe come back.
      */
     private fun applyExhibit() {
-        val dial = clockView ?: return
-        val month = exhibitCalendarView ?: return
+        val room = clockContainer as? StageLayout ?: return
         val standing = Exhibit.wanted(face, showingCard(), Bedside.landscape(pager.width, pager.height))
-        val half = pager.width / 2
         val was = exhibit
-        if (standing && (!exhibit || dial.layoutParams.width != half)) {
-            dial.layoutParams = android.widget.FrameLayout.LayoutParams(
-                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END
-            )
-            month.layoutParams = android.widget.FrameLayout.LayoutParams(
-                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START
-            )
-            month.visibility = View.VISIBLE
-            // This month, whatever was left on it last time.
-            if (!exhibit) month.showThisMonth()
-            exhibit = true
-        } else if (!standing && exhibit) {
-            exhibit = false
-            dial.layoutParams = android.widget.FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            month.visibility = View.GONE
+        if (standing && !exhibit) openStage(room) else if (!standing && exhibit) closeStage(room)
+        if (standing) {
+            dressStage()
+            placeStage()
         }
         // At night the paint on the dial keeps its own light as the screen
         // is turned down, and the dial goes down round it — see [Lume] —
-        // and the month beside it goes down as far: at a hundredth of the
+        // and what is beside it goes down as far: at a hundredth of the
         // screen's brightness, only the paint is left to read the time by.
-        dial.exhibit = standing
-        dial.onDialLeft = if (standing) ({ left -> month.alpha = left }) else null
-        if (!standing) month.alpha = 1f
+        clockView?.let { dial ->
+            val beside = standing && face == Face.ANALOG
+            dial.exhibit = beside
+            dial.onDialLeft = if (beside) ({ left -> besideLeft = left; lightBeside() }) else null
+            if (!beside) besideLeft = 1f
+            lightBeside()
+        }
         // The doors and the swipe only while it stands and as it goes:
         // otherwise they are other things' to say.
         if (!standing && !was) return
@@ -1108,10 +1124,216 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 }
             }
         }
-        // The swipe stays: from beside the month it goes to the month
-        // beside the alarms — see [AlarmSplit] — the month standing still.
-        pager.isUserInputEnabled = row == Row.MIDDLE && !desk
+        pager.isUserInputEnabled = row == Row.MIDDLE && !desk && !exhibit
     }
+
+    /** Puts the stage up: at the stand it was left at beside the dial, at the digits for the digits. */
+    private fun openStage(room: StageLayout) {
+        exhibit = true
+        stage = if (face == Face.ANALOG) {
+            prefs.getInt(Prefs.EXHIBIT_STAND, Stage.MONTH_AND_DIAL).coerceIn(0, Stage.last(face)).toFloat()
+        } else {
+            Stage.DIGITS.toFloat()
+        }
+        exhibitCalendarView?.let { month ->
+            month.visibility = View.VISIBLE
+            // This month, whatever was left on it last time.
+            month.showThisMonth()
+        }
+        lendTheAlarms(room)
+        room.listener = stageListener
+    }
+
+    /** And takes it down: everything back where the card has it. */
+    private fun closeStage(room: StageLayout) {
+        exhibit = false
+        stageSettling?.cancel()
+        stageSettling = null
+        room.listener = null
+        returnTheAlarms()
+        clockView?.let { dial ->
+            dial.layoutParams = android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            dial.translationX = 0f
+        }
+        digitalView?.translationX = 0f
+        exhibitCalendarView?.let { month ->
+            month.visibility = View.GONE
+            month.translationX = 0f
+        }
+    }
+
+    /**
+     * The stage's things laid out for the screen as it is now: beside the
+     * dial the halves are half of it, and the alarms there are the list
+     * alone on the right half — the month beside them is the dial's. The
+     * digits' month beside the alarms is the alarms' card's own, as on its
+     * side it always is — see [applyAlarmSplit].
+     */
+    private fun dressStage() {
+        if (face != Face.ANALOG) return
+        val half = pager.width / 2
+        clockView?.let { dial ->
+            if (dial.layoutParams.width != half) {
+                dial.layoutParams = android.widget.FrameLayout.LayoutParams(
+                    half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END
+                )
+            }
+        }
+        exhibitCalendarView?.let { month ->
+            if (month.layoutParams.width != half) {
+                month.layoutParams = android.widget.FrameLayout.LayoutParams(
+                    half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START
+                )
+            }
+        }
+        val alarms = alarmsContainer?.takeIf { it.parent === clockContainer } ?: return
+        alarmsMonthView?.visibility = View.GONE
+        val column = alarms.findViewById<View>(R.id.alarms_list_column) ?: return
+        if (column.layoutParams.width != half) {
+            column.layoutParams = android.widget.FrameLayout.LayoutParams(
+                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END
+            )
+            alarmsEmpty?.layoutParams = android.widget.FrameLayout.LayoutParams(
+                half, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL
+            )
+            (alarmsEmpty as? android.widget.TextView)?.gravity = android.view.Gravity.CENTER
+        }
+    }
+
+    /**
+     * Lends the alarms' card to the stage: over the dial and the month and
+     * under the buttons. Beside the dial it is the list on the right half
+     * and nothing on the left, where the dial goes; the digits' is a card
+     * of its own, the whole screen wide.
+     */
+    private fun lendTheAlarms(room: StageLayout) {
+        val alarms = alarmsContainer ?: return
+        if (alarms.parent === room) return
+        val home = alarms.parent as? ViewGroup ?: return
+        alarmsHome = home
+        alarmsHomeIndex = home.indexOfChild(alarms)
+        alarmsHomeParams = alarms.layoutParams
+        home.removeView(alarms)
+        val under = room.indexOfChild(room.findViewById(R.id.bubble_layer)).let { if (it < 0) room.childCount else it }
+        room.addView(
+            alarms, under,
+            android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+        if (face == Face.ANALOG) alarms.background = null
+    }
+
+    /** And gives it back to its page, laid out as the page had it. */
+    private fun returnTheAlarms() {
+        val alarms = alarmsContainer ?: return
+        val home = alarmsHome ?: return
+        alarmsHome = null
+        (alarms.parent as? ViewGroup)?.removeView(alarms)
+        alarms.translationX = 0f
+        home.addView(alarms, alarmsHomeIndex.coerceIn(0, home.childCount), alarmsHomeParams)
+        paintPages()
+        // The list across the card again: on its side, the split puts it
+        // back on the right half beside the month — see [applyAlarmSplit].
+        alarms.findViewById<View>(R.id.alarms_list_column)?.layoutParams = android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        alarmsEmpty?.layoutParams = android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER
+        )
+        alarmsMonthView?.visibility = View.GONE
+        alarms.alpha = shownAlpha(alarms)
+    }
+
+    /** What is beside the dial, as lit as the dial leaves it. */
+    private fun lightBeside() {
+        exhibitCalendarView?.alpha = besideLeft
+        alarmsContainer?.takeIf { exhibit && face == Face.ANALOG && it.parent === clockContainer }?.let {
+            it.alpha = besideLeft * shownAlpha(it)
+        }
+    }
+
+    /** Moves the stage's things to where [stage] has them — see [Stage]. */
+    private fun placeStage() {
+        val room = clockContainer ?: return
+        val width = (if (room.width > 0) room.width else pager.width).toFloat()
+        val alarms = alarmsContainer?.takeIf { it.parent === room }
+        if (face == Face.ANALOG) {
+            Stage.dial(stage, width, stageOffsets)
+            exhibitCalendarView?.translationX = stageOffsets[0]
+            clockView?.translationX = stageOffsets[1]
+            alarms?.translationX = stageOffsets[2]
+        } else {
+            Stage.digits(stage, width, stageOffsets)
+            digitalView?.translationX = stageOffsets[0]
+            alarms?.translationX = stageOffsets[1]
+        }
+    }
+
+    /** How far the stage's things go for a stand: half the screen beside the dial, all of it for the digits. */
+    private fun standWidth(): Float {
+        val width = (clockContainer?.width?.takeIf { it > 0 } ?: pager.width).toFloat().coerceAtLeast(1f)
+        return if (face == Face.ANALOG) width / 2f else width
+    }
+
+    private val stageListener = object : StageLayout.Listener {
+        override fun onStageStart() {
+            stageSettling?.cancel()
+            stageSettling = null
+            stageFrom = Math.round(stage)
+            stageStart = stage
+        }
+
+        override fun onStageMove(dx: Float) {
+            stage = Stage.held(face, stageFrom, stageStart - dx / standWidth())
+            placeStage()
+        }
+
+        override fun onStageRelease(dx: Float, speed: Float) {
+            val at = Stage.held(face, stageFrom, stageStart - dx / standWidth())
+            val fling = STAGE_FLING_DP * resources.displayMetrics.density / standWidth()
+            settleStage(at, Stage.settle(face, stageFrom, at, -speed / standWidth(), fling))
+        }
+
+        override fun onStageTap() = revealChrome()
+    }
+
+    /**
+     * Takes the stage from [at] to the stand [to], slowing as it comes, in
+     * a time as long as the way is; and writes the dial's stand down, to be
+     * the one it stands at next time.
+     */
+    private fun settleStage(at: Float, to: Int) {
+        stageSettling?.cancel()
+        val settling = android.animation.ValueAnimator.ofFloat(at, to.toFloat())
+        settling.duration = (STAGE_MS * Math.abs(to - at).coerceIn(0.25f, 1f)).toLong()
+        settling.interpolator = android.view.animation.DecelerateInterpolator()
+        settling.addUpdateListener {
+            stage = it.animatedValue as Float
+            placeStage()
+        }
+        settling.addListener(object : android.animation.AnimatorListenerAdapter() {
+            private var stopped = false
+
+            override fun onAnimationCancel(animation: android.animation.Animator) {
+                stopped = true
+            }
+
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                if (stopped) return
+                stageSettling = null
+                val rest = Stage.rest(face, to)
+                stage = rest.toFloat()
+                placeStage()
+                if (face == Face.ANALOG) prefs.edit().putInt(Prefs.EXHIBIT_STAND, rest).apply()
+            }
+        })
+        stageSettling = settling
+        settling.start()
+    }
+
+    /** For the tests: where the stage stands. */
+    internal fun stageForTest(): Float = stage
 
     /**
      * Stands the month beside the alarms on a phone on its side, or puts
@@ -1121,6 +1343,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         val month = alarmsMonthView ?: return
         val column = alarmsContainer?.findViewById<View>(R.id.alarms_list_column) ?: return
         val empty = alarmsEmpty
+        // Not while the list is lent to the dial's stage: there the stage
+        // lays it out, beside the dial — see [dressStage] — and this, seeing
+        // its month showing, would put the list back across the card, over
+        // the dial.
+        if (exhibit && face == Face.ANALOG) return
         val side = AlarmSplit.wanted(face, Bedside.landscape(pager.width, pager.height))
         val half = pager.width / 2
         if (side && (month.visibility != View.VISIBLE || month.layoutParams.width != half)) {
@@ -1157,6 +1384,17 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     /** For the tests: the month beside the alarms. */
     internal fun alarmsMonthForTest(): CalendarPageView? = alarmsMonthView
 
+    /**
+     * The week turned to start on a Monday, or a Sunday, on any of the
+     * three months — the calendar's card, the one beside the dial and the
+     * one beside the alarms: written down, and the other two turned too.
+     * Each of them used to tell some of the others and not all.
+     */
+    private fun weekStartChanged(monday: Boolean) {
+        prefs.edit().putBoolean(Prefs.WEEK_START_MONDAY, monday).apply()
+        for (month in listOfNotNull(calendarView, exhibitCalendarView, alarmsMonthView)) month.weekStartsMonday = monday
+    }
+
     /** [to] showing the month [from] does, unless it already is. */
     private fun sameMonth(from: CalendarPageView, to: CalendarPageView) {
         if (to.shownYear != from.shownYear || to.shownMonth1 != from.shownMonth1) {
@@ -1164,49 +1402,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         }
     }
 
-    /**
-     * Between the dial beside the month and the alarms beside it, on a
-     * phone on its side, the month stands still — see [AlarmSplit]: the
-     * one beside the dial, as its page goes left, held where it was, with
-     * the dial passing under it; the one beside the alarms, as its page
-     * comes in, held there too and coming up over it. Only the right half
-     * is seen to change. Held where its page is not, a month is drawn
-     * outside its page, so for as long as it is held nothing between it
-     * and the screen clips it. Everywhere else, and at rest, they are
-     * where their pages put them.
-     */
-    private fun holdTheMonth(page: View, position: Float) {
-        val width = page.width.toFloat()
-        val moving = exhibit && alarmsMonthView?.visibility == View.VISIBLE &&
-            position > -1f && position < 1f
-        page.findViewById<View>(R.id.exhibit_calendar_view)?.let { month ->
-            val held = moving && position < 0f
-            month.translationX = if (held) -position * width else 0f
-            unclip(month, page, held)
-        }
-        page.findViewById<View>(R.id.alarms_month)?.let { month ->
-            val held = moving && position > 0f
-            month.translationX = if (held) -position * width else 0f
-            month.alpha = if (held) 1f - position else 1f
-            unclip(month, page, held)
-        }
-    }
-
-    /** Lets [view] be drawn outside [page], and the page outside the pager, while [loose]; or clips them again. */
-    private fun unclip(view: View, page: View, loose: Boolean) {
-        var at = view.parent as? ViewGroup
-        while (at != null) {
-            at.clipChildren = !loose
-            if (at === page) break
-            at = at.parent as? ViewGroup
-        }
-        (page.parent as? ViewGroup)?.clipChildren = !loose
-    }
-
-    /** For the tests: the pages as the pager's transformer leaves them at [position] of the way. */
-    internal fun holdTheMonthForTest(page: View, position: Float) = holdTheMonth(page, position)
-
-    /** For the tests: whether the month stands beside the dial, and the month. */
+    /** For the tests: whether the clock's card is a stage, and the month on it. */
     internal fun exhibitForTest(): Boolean = exhibit
 
     internal fun exhibitCalendarForTest(): CalendarPageView? = exhibitCalendarView
@@ -1574,9 +1770,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         SystemChrome.padForBars(pager)
         pager.offscreenPageLimit = 2
         pager.adapter = PagerAdapter()
-        // Between the dial and the alarms on a phone on its side the month
-        // stands still — see [holdTheMonth].
-        pager.setPageTransformer { page, position -> holdTheMonth(page, position) }
         // The app opens on the clock, with calendar and alarms one swipe
         // away on either side.
         pager.setCurrentItem(Cards.positionOf(PAGE_HOME, face), false)
@@ -2430,6 +2623,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             page.setBackgroundColor(ground)
             page.findViewById<View>(R.id.alarms_container)?.setBackgroundColor(ground)
         }
+        // Lent to the dial's stage, the alarms' card is the list on its
+        // right half and nothing over the dial.
+        if (exhibit && face == Face.ANALOG) alarmsContainer?.takeIf { it.parent === clockContainer }?.background = null
     }
 
     /** C-1 calendar / S-1 stopwatch. */
@@ -2447,9 +2643,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         calendarView = root.findViewById<CalendarPageView>(R.id.calendar_view).also {
             it.onDayTap = { day -> onCalendarDayTap(day) }
             it.onMonthChanged = { refreshCalendarMarks() }
-            it.onWeekStartChanged = { monday ->
-                prefs.edit().putBoolean(Prefs.WEEK_START_MONDAY, monday).apply()
-            }
+            it.onWeekStartChanged = { monday -> weekStartChanged(monday) }
         }
         // On the face that is already a picture of where the earth is, a
         // grid of days is the wrong neighbour: one step further out is
@@ -2541,11 +2735,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                     refreshCalendarMarks()
                     exhibitCalendarView?.let { other -> sameMonth(month, other) }
                 }
-                month.onWeekStartChanged = { monday ->
-                    prefs.edit().putBoolean(Prefs.WEEK_START_MONDAY, monday).apply()
-                    calendarView?.weekStartsMonday = monday
-                    exhibitCalendarView?.weekStartsMonday = monday
-                }
+                month.onWeekStartChanged = { monday -> weekStartChanged(monday) }
                 month
             } else {
                 (month.parent as? ViewGroup)?.removeView(month)
@@ -2761,14 +2951,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 month.onIdleTap = { revealChrome() }
                 month.onMonthChanged = {
                     refreshCalendarMarks()
-                    // The month beside the alarms is this one, held still
-                    // as the swipe goes between them: the same page.
+                    // The month beside the alarms is this one: the same
+                    // page, whichever of the two it was turned on.
                     alarmsMonthView?.let { other -> sameMonth(month, other) }
                 }
-                month.onWeekStartChanged = { monday ->
-                    prefs.edit().putBoolean(Prefs.WEEK_START_MONDAY, monday).apply()
-                    calendarView?.weekStartsMonday = monday
-                }
+                month.onWeekStartChanged = { monday -> weekStartChanged(monday) }
                 month
             } else {
                 (month.parent as? ViewGroup)?.removeView(month)
@@ -5754,7 +5941,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // swallowing the gesture in the dial does not stop it, because by
         // the time a swipe has been recognised the pager has been scrolling
         // for a while already. Only the middle row is safe to drag through.
-        pager.isUserInputEnabled = row == Row.MIDDLE && !desk
+        pager.isUserInputEnabled = row == Row.MIDDLE && !desk && !exhibit
         watchTheSand()
         // The watches stand upright. Asked for from a phone: on its side
         // the stopwatch laid its screen of digits over its dial, and a
@@ -6355,10 +6542,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         /** The buttons along a card's foot, going: quicker than the card — see [dissolveThrough]. */
         private const val FOOT_FADE_MS = 300f
 
-        // The borrowed dial's entrance: from this much of its size, over
-        // this long, overshooting a little — it is brought out, not faded
-        // up.
-
         /** The clock and its two watches, between which the card being left fades. */
         private val WATCHES = setOf(Card.CLOCK, Card.STOPWATCH, Card.REVERSE)
 
@@ -6375,6 +6558,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
         /** How much of themselves the page's buttons keep at night: what the night leaves of a colour. */
         private const val NIGHT_BUTTONS = 0.30f
+
+        /**
+         * The stage's settling — see [Stage]: the longest it takes, for a
+         * whole stand, and how fast a swipe must be going, in dp a second,
+         * to count as flung — the pager's own feel.
+         */
+        private const val STAGE_MS = 300f
+        private const val STAGE_FLING_DP = 400f
 
         /**
          * How far the smoothed gravity may move, in m/s², and the phone

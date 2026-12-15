@@ -7,7 +7,9 @@
     android:layout_height="match_parent"
     android:background="@color/app_background">
 
-    <FrameLayout
+    <!-- On a phone on its side, a stage the swipe moves things across:
+         see Stage. -->
+    <com.em87.weirdclock.StageLayout
         android:id="@+id/clock_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
@@ -201,7 +203,7 @@
                 android:contentDescription="@string/a11y_alarms"
                 android:src="@drawable/ic_alarm_clock" />
         </LinearLayout>
-    </FrameLayout>
+    </com.em87.weirdclock.StageLayout>
 
     <FrameLayout
         android:id="@+id/stopwatch_container"

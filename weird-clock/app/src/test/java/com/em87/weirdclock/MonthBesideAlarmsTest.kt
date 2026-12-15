@@ -213,65 +213,12 @@ class MonthBesideAlarmsTest {
     }
 
     /**
-     * The exhibit: beside the month, the dial's card can be swiped to the
-     * alarms; and as it goes, the month stands still — the one beside the
-     * dial held where it was and the one beside the alarms coming up over
-     * it in the same place — while the dial goes left under them. A real
-     * drag of the pager, two fifths of the way.
+     * Back from the stopwatch, the clock's card is a stage again: the swipe
+     * the stage's and not the pager's, as the row the clock is on and the
+     * month beside it both say.
      */
     @Test
-    fun `from beside the month the dial gives way to the alarms, the month standing still`() {
-        settle(Face.ANALOG)
-        app { app ->
-            assertTrue("not standing beside the month", app.exhibitForTest())
-            val pager = app.findViewById<ViewPager2>(R.id.pager)
-            assertTrue("the alarms cannot be swiped to from beside the month", pager.isUserInputEnabled)
-            val screen = app.findViewById<View>(android.R.id.content)
-            val beside = app.exhibitCalendarForTest()!!
-            val alarmsMonth = app.alarmsMonthForTest()!!
-            assertEquals("no month waiting beside the alarms", View.VISIBLE, alarmsMonth.visibility)
-            val dial = app.clockForTest()
-            val dialWas = onScreen(dial)[0]
-            assertEquals("the month beside the dial", 0, onScreen(beside)[0])
-            pager.beginFakeDrag()
-            pager.fakeDragBy(-0.4f * pager.width)
-            idle()
-            val besideAt = onScreen(beside)[0]
-            val alarmsMonthAt = onScreen(alarmsMonth)[0]
-            val dialAt = onScreen(dial)[0]
-            println("MEASURE two fifths of the way: the month beside the dial at %d, beside the alarms at %d (seen %.2f); the dial from %d to %d".format(
-                besideAt, alarmsMonthAt, alarmsMonth.alpha, dialWas, dialAt
-            ))
-            assertEquals("the month beside the dial moved", 0, besideAt)
-            assertEquals("the month beside the alarms is not where it was", 0, alarmsMonthAt)
-            assertEquals("the month beside the alarms comes up as the swipe goes", 0.4f, alarmsMonth.alpha, 0.02f)
-            assertEquals("the dial does not go with the swipe", (dialWas - 0.4 * pager.width), dialAt.toDouble(), 2.0)
-            // Held outside their pages, nothing between them and the screen clips them.
-            assertTrue("the month beside the alarms is cut off by its page", !(alarmsMonth.parent as android.view.ViewGroup).clipChildren)
-            assertTrue("the month beside the dial is cut off by its page", !(beside.parent as android.view.ViewGroup).clipChildren)
-            shoot(app, "exhibit-to-alarms-two-fifths")
-            // On past half way, and let go: it settles on the alarms.
-            pager.fakeDragBy(-0.3f * pager.width)
-            idle()
-            pager.endFakeDrag()
-            idle(2)
-            // At rest on the alarms, where its page put it.
-            assertEquals(Card.ALARM, app.showingCardForTest())
-            assertEquals(0f, alarmsMonth.translationX, 0f)
-            assertEquals(1f, alarmsMonth.alpha, 0f)
-            assertTrue("at rest, still drawn outside its page", (alarmsMonth.parent as android.view.ViewGroup).clipChildren)
-            assertEquals(0, onScreen(alarmsMonth)[0])
-            shoot(app, "exhibit-to-alarms-there")
-        }
-    }
-
-    /**
-     * And the swipe is still there after going down to the stopwatch and
-     * back up: the row the clock is on says so, as the month beside it
-     * does.
-     */
-    @Test
-    fun `back from the stopwatch beside the month the swipe is still there`() {
+    fun `back from the stopwatch beside the month the stage is there again`() {
         settle(Face.ANALOG)
         app { app ->
             val pager = app.findViewById<ViewPager2>(R.id.pager)
@@ -280,7 +227,31 @@ class MonthBesideAlarmsTest {
             assertTrue("the stopwatch's row swipes", !pager.isUserInputEnabled)
             app.goToForTest(Card.CLOCK)
             idle(2)
-            assertTrue("back beside the month and the alarms cannot be swiped to", pager.isUserInputEnabled)
+            assertTrue("back beside the month and no stage", app.exhibitForTest())
+            assertTrue("back beside the month and the pager has the swipe", !pager.isUserInputEnabled)
+            assertNotNull(app.findViewById<StageLayout>(R.id.clock_container).listener)
+        }
+    }
+
+    /**
+     * And they start their weeks on one day: turned on any of the three
+     * months, the other two turn with it.
+     */
+    @Test
+    fun `the week turned on one month is turned on the others`() {
+        settle(Face.ANALOG)
+        app { app ->
+            val beside = app.exhibitCalendarForTest()!!
+            val alarmsMonth = app.alarmsMonthForTest()!!
+            val card = app.findViewById<CalendarPageView>(R.id.calendar_view)
+            for ((turned, monday) in listOf(beside to true, alarmsMonth to false, card to true, beside to false)) {
+                turned.weekStartsMonday = monday
+                turned.onWeekStartChanged!!.invoke(monday)
+                for (month in listOf(beside, alarmsMonth, card)) {
+                    assertEquals("turned on one, not on another", monday, month.weekStartsMonday)
+                }
+                assertEquals(monday, prefs.getBoolean(Prefs.WEEK_START_MONDAY, !monday))
+            }
         }
     }
 

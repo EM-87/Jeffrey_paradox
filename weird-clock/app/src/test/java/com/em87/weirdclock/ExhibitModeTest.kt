@@ -126,11 +126,11 @@ class ExhibitModeTest {
     private fun door(app: MainActivity, id: Int): Int = app.findViewById<View>(id).visibility
 
     @Test
-    fun `it is the dial's clock, on its side, and nothing else`() {
+    fun `it is the dial's clock and the digits', on its side, and nothing else`() {
         for (face in Face.entries) for (card in Card.entries + null) for (landscape in listOf(true, false)) {
             assertEquals(
                 "$face, $card, on its side $landscape",
-                face == Face.ANALOG && card == Card.CLOCK && landscape,
+                (face == Face.ANALOG || face == Face.DIGITAL) && card == Card.CLOCK && landscape,
                 Exhibit.wanted(face, card, landscape)
             )
         }
@@ -140,9 +140,8 @@ class ExhibitModeTest {
      * On its side: the month on the left half and the dial on the right,
      * the dial no smaller than it was across the whole screen, dressed as
      * the month's own card is, on this month; the card's furniture out of
-     * the way, and no door to the month's card or the alarms' — but the
-     * swipe, which goes to the alarms beside the same month: see
-     * [MonthBesideAlarmsTest].
+     * the way, and no door to the month's card or the alarms' — and the
+     * swipe the stage's, not the pager's: see [StageTest].
      */
     @Test
     fun `on its side the month has the left half and the dial the right`() = app { app ->
@@ -178,7 +177,8 @@ class ExhibitModeTest {
         assertEquals(View.GONE, app.findViewById<View>(R.id.home_button_row).visibility)
         assertEquals("the door to the month's card", View.GONE, door(app, R.id.to_calendar_button))
         assertEquals("the door to the alarms", View.GONE, door(app, R.id.to_alarms_button))
-        assertTrue("the alarms cannot be swiped to from beside the month", app.findViewById<androidx.viewpager2.widget.ViewPager2>(R.id.pager).isUserInputEnabled)
+        assertFalse("the pager takes the stage's swipe", app.findViewById<androidx.viewpager2.widget.ViewPager2>(R.id.pager).isUserInputEnabled)
+        assertTrue("nothing takes the swipe", app.findViewById<StageLayout>(R.id.clock_container).listener != null)
         val map = shoot(app, "exhibit-as-it-comes")
         // Something drawn in each half.
         fun lit(x0: Int, x1: Int): Int {
@@ -255,13 +255,17 @@ class ExhibitModeTest {
         assertEquals("the month left gone down", 1f, month.alpha, 0f)
     }
 
-    /** Only the dial: the other faces have no month beside them. */
+    /**
+     * Only the dial has the month beside it; the digits are a stage too —
+     * see [StageTest] — but the month there is beside the alarms; the
+     * sundial and the world are not one.
+     */
     @Test
     fun `no other face has a month beside it`() {
         for (face in listOf(Face.DIGITAL, Face.SUNDIAL, Face.HEMISPHERE)) {
             settle(face)
             app { app ->
-                assertFalse("$face is beside a month", app.exhibitForTest())
+                assertEquals("$face is a stage", face == Face.DIGITAL, app.exhibitForTest())
                 assertNull("$face has the month in its layout", app.exhibitCalendarForTest())
                 assertNull(app.findViewById<View>(R.id.exhibit_calendar_view))
             }

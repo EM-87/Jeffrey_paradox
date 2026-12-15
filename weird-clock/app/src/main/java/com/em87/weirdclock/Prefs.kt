@@ -86,6 +86,13 @@ object Prefs {
     const val DESK_SHARE = "pref_desk_share"
 
     /**
+     * Which of the dial's three stands its stage was left at on a phone on
+     * its side — see [Stage] — the month beside it, the dial alone, or the
+     * alarms beside it: where it stands next time.
+     */
+    const val EXHIBIT_STAND = "pref_exhibit_stand"
+
+    /**
      * The plainest one: the phone's own type, at whatever size fits.
      *
      * Everything else on this face is an object — bars behind a mask, a

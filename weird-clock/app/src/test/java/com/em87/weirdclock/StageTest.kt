@@ -1,0 +1,502 @@
+package com.em87.weirdclock
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.MotionEvent
+import android.view.View
+import androidx.preference.PreferenceManager
+import androidx.test.core.app.ApplicationProvider
+import androidx.viewpager2.widget.ViewPager2
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
+import java.io.File
+import java.time.Duration
+
+/**
+ * The exhibit as a stage — see [Stage] — swiped across with a finger.
+ *
+ * "En el modo exposición del digital, haz que se pueda hacer swipe a
+ * izquierda o derecha, y siempre aparezca otra card con el calendario a la
+ * izquierda y las alarmas a la derecha … En el modo exposición analógico
+ * haz que swipe a la izquierda expulse el calendario a la izquierda y la
+ * esfera de reloj se centre en pantalla, otro swipe a la izquierda
+ * descentraría el reloj hacia la izquierda y entrarían por la derecha las
+ * alarmas … y lo viceversa swipeando a la derecha."
+ *
+ * The swipes are real ones: a finger put down on the card, moved across it
+ * in steps over a fifth of a second, and lifted, and the settling after it
+ * run to its end.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w891dp-h411dp-land-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class StageTest {
+
+    private val context: android.content.Context
+        get() = ApplicationProvider.getApplicationContext()
+
+    private val prefs get() = PreferenceManager.getDefaultSharedPreferences(context)
+
+    @Before
+    fun clean() = settle(Face.ANALOG)
+
+    @After
+    fun cleanAgain() {
+        prefs.edit().clear().commit()
+        AlarmStore.forget()
+    }
+
+    private fun settle(face: Face) {
+        prefs.edit().clear()
+            .putBoolean(Prefs.OVERLAY_ASKED, true)
+            .putBoolean(Prefs.FACE_ASKED, true)
+            .putString(Prefs.FACE, face.key)
+            .commit()
+        AlarmStore.forget()
+    }
+
+    private fun idle(ms: Long = 1000) =
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    private fun app(look: (MainActivity) -> Unit) {
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            idle()
+            c.get().applyBedsideForTest()
+            idle()
+            relaid(c.get())
+            look(c.get())
+        }
+    }
+
+    private fun relaid(app: MainActivity) {
+        val screen = app.findViewById<View>(android.R.id.content)
+        screen.measure(
+            View.MeasureSpec.makeMeasureSpec(screen.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(screen.height, View.MeasureSpec.EXACTLY)
+        )
+        screen.layout(0, 0, screen.width, screen.height)
+    }
+
+    /** The screen become [w] by [h]: the phone stood up or laid down. */
+    private fun turned(app: MainActivity, w: Int, h: Int) {
+        val screen = app.findViewById<View>(android.R.id.content)
+        fun lay() {
+            screen.measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+            )
+            screen.layout(0, 0, w, h)
+        }
+        lay()
+        app.applyBedsideForTest()
+        idle()
+        lay()
+    }
+
+    private fun card(app: MainActivity): StageLayout = app.findViewById(R.id.clock_container)
+
+    /**
+     * A finger across [view] from [from] to [to] of its width, at [y] of
+     * its height, in eight steps over [ms]; and, unless [lift] is false,
+     * lifted and the settling run out.
+     */
+    private fun swipe(view: View, from: Float, to: Float, y: Float = 0.5f, ms: Long = 200, lift: Boolean = true) {
+        val down = android.os.SystemClock.uptimeMillis()
+        val py = view.height * y
+        fun send(action: Int, fx: Float) {
+            val e = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, view.width * fx, py, 0)
+            view.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, from)
+        for (i in 1..8) {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(ms / 8))
+            send(MotionEvent.ACTION_MOVE, from + (to - from) * i / 8f)
+        }
+        if (!lift) return
+        send(MotionEvent.ACTION_UP, to)
+        idle()
+    }
+
+    /**
+     * A finger at ([x], [y]) of [view], sent to the window as the phone
+     * sends it — down through everything above the view, so that what
+     * turns a touch down is not handed the rest of it.
+     */
+    private fun touch(app: MainActivity, view: View, action: Int, x: Float, y: Float, down: Long) {
+        val at = IntArray(2).also { view.getLocationInWindow(it) }
+        val e = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, at[0] + view.width * x, at[1] + view.height * y, 0)
+        app.window.decorView.dispatchTouchEvent(e)
+        e.recycle()
+    }
+
+    /** Where [view] is on the screen, its left edge, moved as it is. */
+    private fun x(view: View): Float = IntArray(2).also { view.getLocationOnScreen(it) }[0].toFloat()
+
+    private fun shoot(app: MainActivity, name: String) {
+        val screen = app.findViewById<View>(android.R.id.content)
+        val map = Bitmap.createBitmap(screen.width, screen.height, Bitmap.Config.ARGB_8888)
+        screen.draw(Canvas(map))
+        File(File("build/screenshots").apply { mkdirs() }, "$name.png").outputStream().use {
+            map.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    @Test
+    fun `the dial's three stands, as the swipe moves them`() {
+        val out = FloatArray(3)
+        val w = 2000f
+        Stage.dial(0f, w, out)
+        assertArrayEquals(floatArrayOf(0f, 0f, 1000f), out, 0.01f)
+        // Half way to the middle: the month half gone, the dial an eighth on.
+        Stage.dial(0.5f, w, out)
+        assertArrayEquals(floatArrayOf(-500f, -250f, 1000f), out, 0.01f)
+        Stage.dial(1f, w, out)
+        assertArrayEquals(floatArrayOf(-1000f, -500f, 1000f), out, 0.01f)
+        Stage.dial(1.5f, w, out)
+        assertArrayEquals(floatArrayOf(-1000f, -750f, 500f), out, 0.01f)
+        Stage.dial(2f, w, out)
+        assertArrayEquals(floatArrayOf(-1000f, -1000f, 0f), out, 0.01f)
+    }
+
+    @Test
+    fun `the digits' two stands go round`() {
+        val out = FloatArray(2)
+        val w = 2000f
+        Stage.digits(0f, w, out)
+        assertArrayEquals(floatArrayOf(0f, 2000f), out, 0.01f)
+        // To the left: the digits go left and the card comes in from the right.
+        Stage.digits(0.25f, w, out)
+        assertArrayEquals(floatArrayOf(-500f, 1500f), out, 0.01f)
+        Stage.digits(1f, w, out)
+        assertArrayEquals(floatArrayOf(2000f, 0f), out, 0.01f)
+        // To the right from the digits: the card comes in from the left.
+        Stage.digits(-0.25f, w, out)
+        assertArrayEquals(floatArrayOf(500f, -1500f), out, 0.01f)
+        // And on from the card, either way, the digits come back.
+        Stage.digits(1.25f, w, out)
+        assertArrayEquals(floatArrayOf(1500f, -500f), out, 0.01f)
+        Stage.digits(0.75f, w, out)
+        assertArrayEquals(floatArrayOf(-1500f, 500f), out, 0.01f)
+    }
+
+    @Test
+    fun `a swipe settles a stand on, or back, and no further`() {
+        val fling = 0.4f
+        // Slow and short: back. Slow past half way: on. Flung: on, however short.
+        assertEquals(0, Stage.settle(Face.ANALOG, 0, 0.3f, 0.1f, fling))
+        assertEquals(1, Stage.settle(Face.ANALOG, 0, 0.6f, 0.1f, fling))
+        assertEquals(1, Stage.settle(Face.ANALOG, 0, 0.1f, 2f, fling))
+        // Flung back the way it came: back — whichever way that was.
+        assertEquals(0, Stage.settle(Face.ANALOG, 0, 0.6f, -2f, fling))
+        assertEquals(1, Stage.settle(Face.ANALOG, 1, 0.6f, 2f, fling))
+        // Past the ends, nowhere.
+        assertEquals(0, Stage.settle(Face.ANALOG, 0, 0f, -2f, fling))
+        assertEquals(2, Stage.settle(Face.ANALOG, 2, 2f, 2f, fling))
+        // Round the digits' two, either way is the other one.
+        assertEquals(-1, Stage.settle(Face.DIGITAL, 0, -0.6f, -2f, fling))
+        assertEquals(1, Stage.rest(Face.DIGITAL, -1))
+        assertEquals(2, Stage.settle(Face.DIGITAL, 1, 1.7f, 0f, fling))
+        assertEquals(0, Stage.rest(Face.DIGITAL, 2))
+        // And a finger takes it one stand at most, and not past the dial's ends.
+        assertEquals(1f, Stage.held(Face.ANALOG, 0, 3f), 0f)
+        assertEquals(0f, Stage.held(Face.ANALOG, 0, -0.5f), 0f)
+        assertEquals(-0.5f, Stage.held(Face.DIGITAL, 0, -0.5f), 0f)
+    }
+
+    /**
+     * The dial: the month and the dial; a swipe left and the month goes off
+     * to the left and the dial comes to the middle; another and the dial
+     * goes on to the left half and the alarms come in on the right — the
+     * alarms' own list, lent; a third, nothing. And back by two to the
+     * right, and a third to the right nothing.
+     */
+    @Test
+    fun `beside the dial a swipe to the left goes along the stands, and to the right back`() = app { app ->
+        val stage = card(app)
+        val w = stage.width.toFloat()
+        val month = app.exhibitCalendarForTest()!!
+        val dial = app.clockForTest()
+        val alarms = app.findViewById<View>(R.id.alarms_container)
+        val pager = app.findViewById<ViewPager2>(R.id.pager)
+        val page = pager.currentItem
+        assertTrue(app.exhibitForTest())
+        assertFalse("the pager would take the swipe", pager.isUserInputEnabled)
+        assertSame("the alarms are not lent to the stage", stage, alarms.parent)
+        assertEquals(0f, app.stageForTest(), 0f)
+        assertEquals("the month on the left", 0f, x(month), 1f)
+        assertEquals("the dial on the right", w / 2, x(dial), 1f)
+        val column = app.findViewById<View>(R.id.alarms_list_column)
+        assertTrue("the alarms on the screen", x(column) >= w - 1)
+        shoot(app, "stage-dial-0")
+
+        swipe(stage, 0.8f, 0.3f)
+        assertEquals(1f, app.stageForTest(), 0f)
+        assertEquals("the month not gone", -w / 2, x(month), 1f)
+        assertEquals("the dial not in the middle", w / 4, x(dial), 1f)
+        assertTrue("the alarms on the screen", x(column) >= w - 1)
+        shoot(app, "stage-dial-1")
+
+        swipe(stage, 0.8f, 0.3f)
+        assertEquals(2f, app.stageForTest(), 0f)
+        assertEquals("the dial not on the left half", 0f, x(dial), 1f)
+        assertEquals("the alarms not in", 0f, x(alarms), 1f)
+        assertEquals("the list not on the right half", w / 2, x(column), 1f)
+        assertEquals("the list's half", (w / 2).toInt(), column.width)
+        assertEquals("the month beside the alarms is beside the dial", View.GONE, app.alarmsMonthForTest()!!.visibility)
+        assertEquals("the alarms' card covers the dial", null, alarms.background)
+        val fab = app.findViewById<View>(R.id.add_alarm_fab)
+        assertTrue("the way to add an alarm is not on the alarms' half", x(fab) >= w / 2)
+        shoot(app, "stage-dial-2")
+        // And so it stays when the card is dressed again — the pages
+        // painted, the month beside the alarms asked for on its side.
+        app.applyPreferencesForTest()
+        app.applyBedsideForTest()
+        idle()
+        assertEquals("painted over the dial", null, alarms.background)
+        assertEquals("the month beside the alarms came back over the dial", View.GONE, app.alarmsMonthForTest()!!.visibility)
+        assertEquals("the list moved", w / 2, x(column), 1f)
+        // At night the alarms beside the dial go down as far as the dial
+        // does, as the month beside it does — see [Lume].
+        val lit = alarms.alpha
+        app.clockForTest().onDialLeft!!(0.3f)
+        assertEquals("the alarms not gone down with the dial", 0.3f * lit, alarms.alpha, 1e-6f)
+        app.clockForTest().onDialLeft!!(1f)
+        assertEquals(lit, alarms.alpha, 1e-6f)
+
+        swipe(stage, 0.8f, 0.3f)
+        assertEquals("on past the last stand", 2f, app.stageForTest(), 0f)
+
+        swipe(stage, 0.3f, 0.8f)
+        assertEquals(1f, app.stageForTest(), 0f)
+        swipe(stage, 0.3f, 0.8f)
+        assertEquals(0f, app.stageForTest(), 0f)
+        assertEquals("the month not back", 0f, x(month), 1f)
+        assertEquals("the dial not back on the right", w / 2, x(dial), 1f)
+        swipe(stage, 0.3f, 0.8f)
+        assertEquals("back past the first stand", 0f, app.stageForTest(), 0f)
+        assertEquals("the pager moved", page, pager.currentItem)
+    }
+
+    /** A short slow drag goes back where it was; a short quick one goes on. */
+    @Test
+    fun `a short drag goes back, a flick goes on`() = app { app ->
+        val stage = card(app)
+        swipe(stage, 0.6f, 0.5f, ms = 1600)
+        assertEquals("a slow fifth of a stand went on", 0f, app.stageForTest(), 0f)
+        swipe(stage, 0.6f, 0.5f, ms = 80)
+        assertEquals("a flick did not go on", 1f, app.stageForTest(), 0f)
+    }
+
+    /** And it stays where it was left: stood up and laid down again, or another day. */
+    @Test
+    fun `the dial's stand is kept`() {
+        app { app ->
+            val stage = card(app)
+            swipe(stage, 0.8f, 0.3f)
+            swipe(stage, 0.8f, 0.3f)
+            assertEquals(2, prefs.getInt(Prefs.EXHIBIT_STAND, -1))
+            val screen = app.findViewById<View>(android.R.id.content)
+            val w = screen.width
+            val h = screen.height
+            // Stood up: the alarms back on their own card, the list across it, and the dial the whole screen.
+            turned(app, h, w)
+            assertFalse(app.exhibitForTest())
+            val alarms = app.findViewById<View>(R.id.alarms_container)
+            assertTrue("the alarms not given back", alarms.parent !== stage)
+            assertEquals(0f, alarms.translationX, 0f)
+            assertEquals("the list stood up", h, app.findViewById<View>(R.id.alarms_list_column).width)
+            assertEquals(h, app.clockForTest().width)
+            assertEquals(0f, app.clockForTest().translationX, 0f)
+            assertTrue("the cards cannot be swiped to upright", app.findViewById<ViewPager2>(R.id.pager).isUserInputEnabled)
+            // Laid down again: the alarms beside the dial, as it was left.
+            turned(app, w, h)
+            assertEquals(2f, app.stageForTest(), 0f)
+            assertSame(stage, alarms.parent)
+        }
+        app { app ->
+            assertEquals("another day, not where it was left", 2f, app.stageForTest(), 0f)
+            assertEquals(0f, IntArray(2).also { app.clockForTest().getLocationOnScreen(it) }[0].toFloat(), 1f)
+        }
+    }
+
+    /**
+     * Up and down on the dial is not the stage's either, a little aslant
+     * as a thumb goes, though it begins on something that does not scroll.
+     */
+    @Test
+    fun `a swipe up the dial is not the stage's`() = app { app ->
+        val stage = card(app)
+        val slop = android.view.ViewConfiguration.get(context).scaledPagingTouchSlop
+        val down = android.os.SystemClock.uptimeMillis()
+        val dial = app.clockForTest()
+        touch(app, dial, MotionEvent.ACTION_DOWN, 0.5f, 0.8f, down)
+        for (i in 1..8) {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(20))
+            val at = IntArray(2).also { dial.getLocationInWindow(it) }
+            val e = MotionEvent.obtain(
+                down, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE,
+                at[0] + dial.width * 0.5f - 2f * slop * i / 8f, at[1] + dial.height * (0.8f - 0.06f * i), 0
+            )
+            app.window.decorView.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        assertFalse("the stage took a swipe up the dial", stage.draggingForTest())
+        touch(app, dial, MotionEvent.ACTION_CANCEL, 0.5f, 0.32f, down)
+        idle()
+        assertEquals(0f, app.stageForTest(), 0f)
+    }
+
+    /**
+     * Back from the alarms' own card, where on its side the month stands
+     * beside them, the dial's stage lends the list without that month:
+     * beside the dial, the dial is what is beside them.
+     */
+    @Test
+    fun `back from the alarms' card the month beside them stays there`() = app { app ->
+        app.goToForTest(Card.ALARM)
+        idle(2000)
+        app.applyBedsideForTest()
+        idle()
+        relaid(app)
+        assertEquals("no month beside the alarms on their card", View.VISIBLE, app.alarmsMonthForTest()!!.visibility)
+        // Back as the swipe or the button brings it: the page arrives, and
+        // the card is put up once.
+        app.goToForTest(Card.CLOCK)
+        idle(2000)
+        relaid(app)
+        assertTrue(app.exhibitForTest())
+        val stage = card(app)
+        val w = stage.width.toFloat()
+        val column = app.findViewById<View>(R.id.alarms_list_column)
+        assertTrue("the list over the dial: at ${x(column)}", x(column) >= w - 1)
+        assertEquals("the list's half", (w / 2).toInt(), column.width)
+        assertEquals("the month beside the alarms came over the month beside the dial", View.GONE, app.alarmsMonthForTest()!!.visibility)
+        swipe(stage, 0.8f, 0.3f)
+        swipe(stage, 0.8f, 0.3f)
+        assertEquals(2f, app.stageForTest(), 0f)
+        assertEquals("the month beside the alarms came over the dial", View.GONE, app.alarmsMonthForTest()!!.visibility)
+        assertEquals(0f, x(app.clockForTest()), 1f)
+    }
+
+    /** The alarms on the stage are the alarms' card: what is on it is on the list, and up and down is the list's. */
+    @Test
+    fun `on the stage the alarms are the alarms`() {
+        AlarmStore.all(context).apply {
+            clear()
+            for (i in 0 until 12) add(Alarm(i + 1, 6 + i, 0, true, Prefs.ALARM_SOUND_BELLS))
+        }
+        AlarmStore.save(context)
+        app { app ->
+            val stage = card(app)
+            swipe(stage, 0.8f, 0.3f)
+            swipe(stage, 0.8f, 0.3f)
+            val list = app.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.alarms_recycler)
+            relaid(app)
+            assertEquals(12, list.adapter!!.itemCount)
+            assertTrue("no alarm drawn on the stage", list.childCount > 0)
+            // Up the list, a little aslant as a thumb goes: the stage leaves
+            // it alone.
+            val slop = android.view.ViewConfiguration.get(context).scaledPagingTouchSlop
+            val e = { action: Int, i: Int ->
+                MotionEvent.obtain(
+                    0, android.os.SystemClock.uptimeMillis(), action,
+                    stage.width * 0.75f - 2f * slop * i / 8f, stage.height * (0.8f - 0.06f * i), 0
+                )
+            }
+            stage.dispatchTouchEvent(e(MotionEvent.ACTION_DOWN, 0))
+            for (i in 1..8) {
+                ShadowSystemClock.advanceBy(Duration.ofMillis(20))
+                stage.dispatchTouchEvent(e(MotionEvent.ACTION_MOVE, i))
+            }
+            assertFalse("the stage took a swipe up the list", stage.draggingForTest())
+            stage.dispatchTouchEvent(e(MotionEvent.ACTION_UP, 8))
+            idle()
+            assertEquals(2f, app.stageForTest(), 0f)
+        }
+    }
+
+    /** A tap beside the dial alone brings the buttons back, as one on the dial does. */
+    @Test
+    fun `a tap beside the dial in the middle brings the buttons back`() = app { app ->
+        val stage = card(app)
+        swipe(stage, 0.8f, 0.3f)
+        assertEquals(1f, app.stageForTest(), 0f)
+        assertEquals(View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
+        val down = android.os.SystemClock.uptimeMillis()
+        // Beside the dial, where nothing is: the left eighth.
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            touch(app, stage, action, 0.06f, 0.5f, down)
+            ShadowSystemClock.advanceBy(Duration.ofMillis(60))
+        }
+        idle()
+        assertEquals("a tap beside the dial left the buttons away", View.VISIBLE, app.findViewById<View>(R.id.settings_button).visibility)
+    }
+
+    /**
+     * The digits: the whole screen, and a swipe either way brings the month
+     * beside the alarms across it — from the side the finger came from —
+     * and a swipe either way from there brings the digits back.
+     */
+    @Test
+    fun `on the digits a swipe either way brings the month beside the alarms, and either way back`() {
+        settle(Face.DIGITAL)
+        // The dial's stand, left beside its alarms, is the dial's: the
+        // digits begin at the digits.
+        prefs.edit().putInt(Prefs.EXHIBIT_STAND, Stage.DIAL_AND_ALARMS).commit()
+        app { app ->
+            val stage = card(app)
+            val w = stage.width.toFloat()
+            val digits = app.findViewById<View>(R.id.digital_view)
+            val alarms = app.findViewById<View>(R.id.alarms_container)
+            val pager = app.findViewById<ViewPager2>(R.id.pager)
+            val page = pager.currentItem
+            assertTrue(app.exhibitForTest())
+            assertFalse(pager.isUserInputEnabled)
+            assertSame(stage, alarms.parent)
+            assertEquals("the digits did not begin at the digits", 0f, app.stageForTest(), 0f)
+            assertEquals(0f, x(digits), 1f)
+            assertEquals(w, x(alarms), 1f)
+            // To the right: the card in from the left, as the finger goes.
+            swipe(stage, 0.3f, 0.6f, lift = false)
+            assertTrue("the card is not coming in from the left: ${x(alarms)}", x(alarms) < 0f && x(alarms) > -w)
+            assertTrue("the digits are not going right: ${x(digits)}", x(digits) > 0f)
+            val up = MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, w * 0.6f, stage.height * 0.5f, 0)
+            stage.dispatchTouchEvent(up)
+            idle()
+            assertEquals(1f, app.stageForTest(), 0f)
+            assertEquals("the card not on the screen", 0f, x(alarms), 1f)
+            val month = app.alarmsMonthForTest()!!
+            assertEquals(View.VISIBLE, month.visibility)
+            assertEquals("the month not on the left half", 0f, x(month), 1f)
+            assertEquals("the list not on the right half", w / 2, x(app.findViewById(R.id.alarms_list_column)), 1f)
+            shoot(app, "stage-digits-1")
+            // To the right again: the digits back, from the left.
+            swipe(stage, 0.3f, 0.8f)
+            assertEquals(0f, app.stageForTest(), 0f)
+            assertEquals(0f, x(digits), 1f)
+            // To the left: the card in from the right; to the left again: the digits.
+            swipe(stage, 0.8f, 0.3f)
+            assertEquals(1f, app.stageForTest(), 0f)
+            assertEquals(0f, x(alarms), 1f)
+            swipe(stage, 0.8f, 0.3f)
+            assertEquals(0f, app.stageForTest(), 0f)
+            assertEquals(0f, x(digits), 1f)
+            assertEquals("the pager moved", page, pager.currentItem)
+        }
+    }
+}

@@ -20,10 +20,18 @@ package com.em87.weirdclock
  * Like the desk and the clock that takes the screen — see [Bedside] —
  * it is not a setting, and the same three things have to agree: the
  * face, the card, and the screen being wider than it is tall.
+ *
+ * And since then a stage — see [Stage] — that the digits are on too: a
+ * swipe moves the month off and the alarms on beside the dial, and brings
+ * the month beside the alarms across the digits.
  */
 object Exhibit {
 
-    /** Whether the month stands beside the dial, given all three. */
+    /**
+     * Whether the clock's card is a stage — see [Stage] — given all three:
+     * the dial's and the digits', the two faces with a month and alarms to
+     * put beside them.
+     */
     fun wanted(face: Face, card: Card?, landscape: Boolean): Boolean =
-        face == Face.ANALOG && card == Card.CLOCK && landscape
+        (face == Face.ANALOG || face == Face.DIGITAL) && card == Card.CLOCK && landscape
 }
