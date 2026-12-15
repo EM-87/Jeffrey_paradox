@@ -281,15 +281,15 @@ class DeskModeTest {
         val sky = app.deskSkyForTest()!!
         val screen = app.findViewById<View>(android.R.id.content)
         assertEquals(View.VISIBLE, sky.visibility)
-        assertEquals("the world's half", screen.width / 2, world.width)
+        // The left half the width halved and rounded down, the right half
+        // the rest — see [HalvesLayout]: they meet, and reach both edges.
+        assertEquals("the world's half", screen.width - screen.width / 2, world.width)
         assertEquals("the sky's half", screen.width / 2, sky.width)
         // The sky on the left and the world on the right, as the two
         // stand in the list of clocks: asked for from a phone.
         assertEquals("where the sky's half begins", 0, sky.left)
-        // To the right-hand edge, which on a screen an odd number of
-        // pixels wide is a pixel past the middle.
         assertEquals("where the world's half ends", screen.width, world.right)
-        assertEquals("where the world's half begins", screen.width / 2f, world.left.toFloat(), 1f)
+        assertEquals("where the world's half begins", sky.right, world.left)
         assertEquals(world.height, sky.height)
         val r = worldRadius(world)
         println("MEASURE on a screen ${screen.width}x${screen.height}: the world %.1f px in radius and the solar system %.1f, each in a half ${world.width} wide".format(r, sky.dialRadiusForTest()))
@@ -336,6 +336,54 @@ class DeskModeTest {
         // And no date under the sky: the world beside it says when it is.
         assertEquals("the date under the solar system at its least", 0, sky.sevenBarCharsForTest() + sky.screenCharsForTest())
         assertTrue("a date that is not there can be touched", sky.dateRowForTest().isEmpty)
+    }
+
+    /**
+     * "En el modo exposición del hemisférico se nota una raya divisoria en
+     * medio." The two halves were laid out in pixels, half of the width
+     * the screen had when the desk was put up — with the navigation bar
+     * still in it — and stayed so when the bars went: a strip of the card
+     * between the sky and the world as wide as the bar had been. And on a
+     * screen an odd number of pixels wide, a pixel of it between two
+     * halves each rounded down. Two halves of the screen as it is, meeting
+     * in the middle, with space behind them right across.
+     */
+    @Test
+    fun `the two halves meet in the middle, whatever width the screen has come to`() = app { app ->
+        val screen = app.findViewById<View>(android.R.id.content)
+        val w = screen.width
+        val h = screen.height
+        val strip = (48 * app.resources.displayMetrics.density).toInt()
+        fun lay(width: Int) {
+            screen.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+            )
+            screen.layout(0, 0, width, h)
+        }
+        lay(w - strip)
+        app.applyBedsideForTest()
+        idle()
+        lay(w - strip)
+        val world = app.hemisphereForTest()!!
+        val sky = app.deskSkyForTest()!!
+        for (width in listOf(w, w - 1)) {
+            lay(width)
+            idle()
+            println("MEASURE $width wide: the sky ${sky.left}..${sky.right}, the world ${world.left}..${world.right}")
+            assertEquals("the sky's half", 0, sky.left)
+            assertEquals("the sky and the world do not meet", sky.right, world.left)
+            assertEquals("the world's half does not reach the edge", width, world.right)
+            assertTrue("halves not halves: ${sky.width} and ${world.width}", Math.abs(sky.width - world.width) <= 1)
+            val map = Bitmap.createBitmap(width, h, Bitmap.Config.ARGB_8888)
+            screen.draw(Canvas(map))
+            var line = 0
+            for (x in sky.right - 3..sky.right + 2) for (y in 0 until h step 4) {
+                if (map.getPixel(x, y) != HemisphereView.SPACE) line++
+            }
+            println("MEASURE $width wide: $line pixels down the middle that are not space")
+            assertEquals("a line down the middle, $width wide", 0, line)
+        }
     }
 
     @Test

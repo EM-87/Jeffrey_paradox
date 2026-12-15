@@ -152,7 +152,7 @@ class ExhibitModeTest {
         assertEquals(View.VISIBLE, month.visibility)
         assertEquals("the month's half", screen.width / 2, month.width)
         assertEquals("where the month's half begins", 0, month.left)
-        assertEquals("the dial's half", screen.width / 2, dial.width)
+        assertEquals("the dial's half", screen.width - screen.width / 2, dial.width)
         assertEquals("where the dial's half ends", screen.width, dial.right)
         assertEquals(dial.height, month.height)
         // No smaller for it: the same dial given the whole screen again.
@@ -232,7 +232,7 @@ class ExhibitModeTest {
         // And on its side again.
         turned(app, w, h)
         assertTrue(app.exhibitForTest())
-        assertEquals(w / 2, dial.width)
+        assertEquals(w - w / 2, dial.width)
         assertEquals(View.VISIBLE, month.visibility)
     }
 

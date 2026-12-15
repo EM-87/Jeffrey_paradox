@@ -135,9 +135,9 @@ class MonthBesideAlarmsTest {
         val column = app.findViewById<View>(R.id.alarms_list_column)
         assertEquals(View.VISIBLE, month!!.visibility)
         assertEquals("the month's half", screen.width / 2, month.width)
-        assertEquals("the list's half", screen.width / 2, column.width)
+        assertEquals("the list's half", screen.width - screen.width / 2, column.width)
         assertEquals("the month on the left", 0, onScreen(month)[0])
-        assertEquals("the list on the right", screen.width - screen.width / 2, onScreen(column)[0])
+        assertEquals("the list on the right, where the month ends", screen.width / 2, onScreen(column)[0])
         val fab = app.findViewById<View>(R.id.add_alarm_fab)
         assertTrue("the way to add an alarm is not on the alarms' half", onScreen(fab)[0] >= screen.width / 2)
         // With none, the word for none in the middle of the alarms' half.

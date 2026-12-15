@@ -973,18 +973,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         val world = hemisphereView ?: return
         val sky = deskSkyView ?: return
         val standing = Desk.wanted(face, showingCard(), Bedside.landscape(pager.width, pager.height))
-        val half = pager.width / 2
-        if (standing && (!desk || world.layoutParams.width != half)) {
+        if (standing && (!desk || world.layoutParams !is HalvesLayout.Half)) {
             if (!desk) zoomBeforeDesk = world.zoom
             // The sky on the left and the world on the right, as the two
             // stand in the list of clocks to choose from: asked for from
             // a phone, so that the desk is not the menu the wrong way round.
-            world.layoutParams = android.widget.FrameLayout.LayoutParams(
-                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END
-            )
-            sky.layoutParams = android.widget.FrameLayout.LayoutParams(
-                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START
-            )
+            // Halves of the screen as wide as it is — see [HalvesLayout].
+            world.layoutParams = HalvesLayout.Half(android.view.Gravity.END)
+            sky.layoutParams = HalvesLayout.Half(android.view.Gravity.START)
             sky.visibility = View.VISIBLE
             // Its size is the desk's: it does not come in by itself.
             world.entersOpened = false
@@ -1155,6 +1151,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         }
         lendTheAlarms(room)
         room.listener = stageListener
+        // Put where the stage has them again as soon as it is another
+        // width: on its side the bars go after it is put up.
+        room.resized = { placeStage() }
     }
 
     /** And takes it down: everything back where the card has it. */
@@ -1163,6 +1162,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         stageSettling?.cancel()
         stageSettling = null
         room.listener = null
+        room.resized = null
         returnTheAlarms()
         clockView?.let { dial ->
             dial.layoutParams = android.widget.FrameLayout.LayoutParams(
@@ -1186,30 +1186,20 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      */
     private fun dressStage() {
         if (face != Face.ANALOG) return
-        val half = pager.width / 2
+        // Halves of the stage as wide as it is — see [HalvesLayout].
         clockView?.let { dial ->
-            if (dial.layoutParams.width != half) {
-                dial.layoutParams = android.widget.FrameLayout.LayoutParams(
-                    half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END
-                )
-            }
+            if (dial.layoutParams !is HalvesLayout.Half) dial.layoutParams = HalvesLayout.Half(android.view.Gravity.END)
         }
         exhibitCalendarView?.let { month ->
-            if (month.layoutParams.width != half) {
-                month.layoutParams = android.widget.FrameLayout.LayoutParams(
-                    half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START
-                )
-            }
+            if (month.layoutParams !is HalvesLayout.Half) month.layoutParams = HalvesLayout.Half(android.view.Gravity.START)
         }
         val alarms = alarmsContainer?.takeIf { it.parent === clockContainer } ?: return
         alarmsMonthView?.visibility = View.GONE
         val column = alarms.findViewById<View>(R.id.alarms_list_column) ?: return
-        if (column.layoutParams.width != half) {
-            column.layoutParams = android.widget.FrameLayout.LayoutParams(
-                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END
-            )
-            alarmsEmpty?.layoutParams = android.widget.FrameLayout.LayoutParams(
-                half, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL
+        if (column.layoutParams !is HalvesLayout.Half) {
+            column.layoutParams = HalvesLayout.Half(android.view.Gravity.END)
+            alarmsEmpty?.layoutParams = HalvesLayout.Half(
+                android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL, ViewGroup.LayoutParams.WRAP_CONTENT
             )
             (alarmsEmpty as? android.widget.TextView)?.gravity = android.view.Gravity.CENTER
         }
@@ -1362,17 +1352,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // the dial.
         if (exhibit && face == Face.ANALOG) return
         val side = AlarmSplit.wanted(face, Bedside.landscape(pager.width, pager.height))
-        val half = pager.width / 2
-        if (side && (month.visibility != View.VISIBLE || month.layoutParams.width != half)) {
-            month.layoutParams = android.widget.FrameLayout.LayoutParams(
-                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START
-            )
-            column.layoutParams = android.widget.FrameLayout.LayoutParams(
-                half, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END
-            )
+        if (side && (month.visibility != View.VISIBLE || month.layoutParams !is HalvesLayout.Half)) {
+            // Halves of the card as wide as it is — see [HalvesLayout].
+            month.layoutParams = HalvesLayout.Half(android.view.Gravity.START)
+            column.layoutParams = HalvesLayout.Half(android.view.Gravity.END)
             // "No alarms" in the middle of the alarms' half, not of the card.
-            empty?.layoutParams = android.widget.FrameLayout.LayoutParams(
-                half, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL
+            empty?.layoutParams = HalvesLayout.Half(
+                android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL, ViewGroup.LayoutParams.WRAP_CONTENT
             )
             (empty as? android.widget.TextView)?.gravity = android.view.Gravity.CENTER
             if (month.visibility != View.VISIBLE) {

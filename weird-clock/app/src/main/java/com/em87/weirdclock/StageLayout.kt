@@ -6,7 +6,6 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.ViewConfiguration
-import android.widget.FrameLayout
 
 /**
  * The clock's card, which on a phone on its side is a stage — see
@@ -22,7 +21,7 @@ import android.widget.FrameLayout
 class StageLayout @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
-) : FrameLayout(context, attrs) {
+) : HalvesLayout(context, attrs) {
 
     /** What the stage is told: a swipe begun, how far it has gone, and let go. */
     interface Listener {
@@ -37,6 +36,18 @@ class StageLayout @JvmOverloads constructor(
             field = value
             dragging = false
         }
+
+    /**
+     * Told when it comes to be another size — the bars going out of the
+     * screen, or coming back — so that what stands on it can be put where
+     * that width has it, in the same layout.
+     */
+    var resized: (() -> Unit)? = null
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        resized?.invoke()
+    }
 
     private val slop = ViewConfiguration.get(context).scaledPagingTouchSlop
     private var downX = 0f

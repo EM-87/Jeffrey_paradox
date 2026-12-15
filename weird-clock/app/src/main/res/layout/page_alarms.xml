@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Halves of itself as wide as it is, on a phone on its side: see
+     HalvesLayout and AlarmSplit. -->
+<com.em87.weirdclock.HalvesLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/app_background">
@@ -107,4 +109,4 @@
         android:contentDescription="@string/alarm_add"
         android:src="@android:drawable/ic_input_add" />
 
-</FrameLayout>
+</com.em87.weirdclock.HalvesLayout>

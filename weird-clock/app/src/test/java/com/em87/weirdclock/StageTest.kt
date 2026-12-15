@@ -256,7 +256,7 @@ class StageTest {
         assertEquals("the dial not on the left half", 0f, x(dial), 1f)
         assertEquals("the alarms not in", 0f, x(alarms), 1f)
         assertEquals("the list not on the right half", w / 2, x(column), 1f)
-        assertEquals("the list's half", (w / 2).toInt(), column.width)
+        assertEquals("the list's half", stage.width - stage.width / 2, column.width)
         assertEquals("the month beside the alarms is beside the dial", View.GONE, app.alarmsMonthForTest()!!.visibility)
         assertEquals("the alarms' card covers the dial", null, alarms.background)
         val fab = app.findViewById<View>(R.id.add_alarm_fab)
@@ -292,6 +292,72 @@ class StageTest {
         assertEquals("the pager moved", page, pager.currentItem)
     }
 
+    /**
+     * "El digital nada más poner en horizontal salta un glitch, se ve como
+     * medio centímetro de calendario por la derecha; cuando haces swipe ya
+     * se coloca." The stage was put up on the first layout on its side,
+     * with the navigation bar still taking its strip of the screen; then
+     * the bars went, the screen widened by the strip, and what had been
+     * put a screen's width away — and the halves, half of the screen — were
+     * so for the narrower screen. Laid out for the screen it has, whenever
+     * it comes to have it.
+     */
+    @Test
+    fun `as the bars go and the screen widens, the stage is laid out for the screen it has`() {
+        for (face in listOf(Face.DIGITAL, Face.ANALOG)) {
+            settle(face)
+            app { app ->
+                val screen = app.findViewById<View>(android.R.id.content)
+                val w = screen.width
+                val h = screen.height
+                val strip = (48 * app.resources.displayMetrics.density).toInt()
+                fun lay(width: Int) {
+                    screen.measure(
+                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+                    )
+                    screen.layout(0, 0, width, h)
+                }
+                // Put up with the bar in its strip, as on the first layout.
+                lay(w - strip)
+                app.applyBedsideForTest()
+                idle()
+                lay(w - strip)
+                // And the bars go, with nobody asking anything again.
+                for (width in listOf(w, w - 1)) {
+                    lay(width)
+                    idle(100)
+                    assertEquals(width, card(app).width)
+                    val alarms = app.findViewById<View>(R.id.alarms_container)
+                    val column = app.findViewById<View>(R.id.alarms_list_column)
+                    if (face == Face.DIGITAL) {
+                        val digits = app.findViewById<View>(R.id.digital_view)
+                        val month = app.alarmsMonthForTest()!!
+                        println("MEASURE $width wide: the digits at ${x(digits)}, the month beside the alarms at ${x(alarms)}, the halves ${month.width} and ${column.width}")
+                        assertEquals("the digits", 0f, x(digits), 0.5f)
+                        assertEquals("the digits' width", width, digits.width)
+                        assertTrue("the month beside the alarms peeks in at the right: ${x(alarms)} of $width", x(alarms) >= width)
+                        assertEquals("the month's half", 0, month.left)
+                        assertEquals("the halves do not meet", month.right, column.left)
+                        assertEquals("the list's half does not reach the edge", width, column.right)
+                        assertTrue("halves not halves: ${month.width} and ${column.width}", Math.abs(month.width - column.width) <= 1)
+                    } else {
+                        val month = app.exhibitCalendarForTest()!!
+                        val dial = app.clockForTest()
+                        println("MEASURE $width wide: the month ${month.left}..${month.right}, the dial ${dial.left}..${dial.right}, the alarms at ${x(column)}")
+                        assertEquals("the month's half", 0, month.left)
+                        assertEquals("the month and the dial do not meet", month.right, dial.left)
+                        assertEquals("the dial's half does not reach the edge", width, dial.right)
+                        assertTrue("halves not halves: ${month.width} and ${dial.width}", Math.abs(month.width - dial.width) <= 1)
+                        assertEquals("the month moved", 0f, x(month), 0.5f)
+                        assertEquals("the dial moved", dial.left.toFloat(), x(dial), 0.5f)
+                        assertTrue("the alarms peek in at the right: ${x(column)} of $width", x(column) >= width)
+                    }
+                }
+            }
+        }
+    }
+
     /** A short slow drag goes back where it was; a short quick one goes on. */
     @Test
     fun `a short drag goes back, a flick goes on`() = app { app ->
@@ -323,6 +389,15 @@ class StageTest {
             assertEquals(h, app.clockForTest().width)
             assertEquals(0f, app.clockForTest().translationX, 0f)
             assertTrue("the cards cannot be swiped to upright", app.findViewById<ViewPager2>(R.id.pager).isUserInputEnabled)
+            // And laid out again narrower, a bar at its side: the stage is
+            // down, and nothing on the card is moved where a stage would.
+            screen.measure(
+                View.MeasureSpec.makeMeasureSpec(h - 100, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)
+            )
+            screen.layout(0, 0, h - 100, w)
+            assertEquals("the dial moved by a stage that is down", 0f, app.clockForTest().translationX, 0f)
+            turned(app, h, w)
             // Laid down again: the alarms beside the dial, as it was left.
             turned(app, w, h)
             assertEquals(2f, app.stageForTest(), 0f)
@@ -384,7 +459,7 @@ class StageTest {
         val w = stage.width.toFloat()
         val column = app.findViewById<View>(R.id.alarms_list_column)
         assertTrue("the list over the dial: at ${x(column)}", x(column) >= w - 1)
-        assertEquals("the list's half", (w / 2).toInt(), column.width)
+        assertEquals("the list's half", stage.width - stage.width / 2, column.width)
         assertEquals("the month beside the alarms came over the month beside the dial", View.GONE, app.alarmsMonthForTest()!!.visibility)
         swipe(stage, 0.8f, 0.3f)
         swipe(stage, 0.8f, 0.3f)
