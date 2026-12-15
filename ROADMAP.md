@@ -867,3 +867,132 @@ Lo que queda:
   suelo, pero un nocturlabio de verdad no serviría allí.
 - **La neblina** al entrar en el globo sigue sin verse en un teléfono.
 - **Nada de esto se ha visto en un teléfono.**
+
+## Lo pedido el 15 de diciembre: la 40.25
+
+Ocho cosas pedidas desde el teléfono, casi todas del teléfono tumbado, y
+dos más encontradas buscando lo mismo. Una verdad incómoda primero:
+ninguna prueba giraba la pantalla. Todas tumbaban el teléfono cambiando el
+ancho y el alto, nunca la rotación del dibujo, y por eso la gravedad iba de
+lado en horizontal y ninguna revisión lo vio. Ahora hay pruebas que giran
+la pantalla las cuatro maneras.
+
+**La gravedad, con el teléfono tumbado** — "si inclino el móvil, se me van
+a la derecha… se ha perdido la paridad gravitatoria". Los sensores dan sus
+lecturas en los ejes del propio teléfono, gire como gire el dibujo; todo lo
+que cae, fluye o gira las leía como los de la pantalla, cosa que solo es
+cierta en vertical. Ahora se giran por la rotación de la pantalla (y la
+matriz de rotación con `remapCoordinateSystem`, los mismos ejes): las
+agujas caídas, el reflejo del cristal, las burbujas, la arena, el golpe que
+tira las agujas y el empujón a las burbujas, y la brújula, cuyo rumbo es
+ahora hacia donde apunta lo alto del dibujo. Si el teléfono está boca abajo
+(para el reloj de arena) y si está quieto (para el lugar donde vives) siguen
+siendo cosas del teléfono, no de la pantalla. Medido con el teléfono
+inclinado 30° en las cuatro rotaciones: las agujas caen (1300, 2252) px/s²,
+lo que corresponde, en todas; antes, tumbado, caían (−2600, 0), de lado. Un
+golpe tumbado lanza las agujas hacia abajo de la pantalla (−28, 1162) px/s.
+Roto a propósito: 12; se escapó una (los cuartos de vuelta intercambiados
+de lado) porque todas las lecturas eran del teléfono derecho, sin
+componente lateral, y por eso las pruebas lo inclinan ahora 30°.
+
+**Medio centímetro de tarjeta asomando, y la raya en medio del globo** —
+la misma causa. El escenario, el escritorio del globo y el mes junto a las
+alarmas se colocaban en la primera maquetación tras girar, con la barra de
+navegación aún ocupando su franja, y las mitades se daban en píxeles de ese
+ancho. Al irse las barras la pantalla crecía la franja y nadie volvía a
+colocar nada: la tarjeta mes|alarmas asomaba 144 px (48 dp, el medio
+centímetro) por la derecha del digital, entre el cielo y el globo quedaban
+145 px de fondo, y la esfera del analógico quedaba fuera de su mitad. Y dos
+mitades de un ancho impar, redondeadas las dos hacia abajo, dejaban un
+píxel suelto en medio. Ahora las mitades se miden a la mitad del ancho que
+haya en cada pasada de maquetación (la de la izquierda el ancho entre dos
+redondeado hacia abajo, la de la derecha el resto: se tocan y llegan a los
+dos bordes), y el escenario se recoloca cada vez que cambia de tamaño.
+Roto a propósito: 8 de 8.
+
+**En el escenario, las alarmas solo se encienden y se apagan** — "esta
+pantalla es solo para activar o desactivar alarmas, no para configurar".
+Fuera, en el analógico y en el digital: el título, «mostrar alarmas en la
+esfera» con su interruptor, la raya de debajo, el botón para añadir y el
+hueco que se le guardaba al pie de la lista, el «toca + para añadir una»
+del texto vacío y el «Añade una etiqueta…» de cada tarjeta sin etiqueta.
+Tocar una tarjeta trae los botones (como cualquier toque en el escenario)
+en vez de abrir el editor; mantenerla pulsada no la levanta para
+reordenarla; un día del mes junto a las alarmas trae los botones en vez de
+abrir un recordatorio. En su propia tarjeta, todo vuelve. Roto a propósito:
+15; se escapó uno, un aviso de redibujar que nada podía notar (las
+tarjetas se vuelven a vincular solas al pasar la lista de un sitio a
+otro), quitado, y la prueba gira ahora el teléfono con la aplicación
+abierta, que es como se monta de verdad el escenario.
+
+**El mes, centrado** — "es necesario centrar el calendario, está alzado".
+Se dibujaba desde arriba reservando seis filas de días las tuviera o no, en
+una tarjeta que acababa lejos del borde de abajo: un mes de cinco filas
+tenía una fila y pico de tarjeta vacía debajo. Los dos meses que solo
+existen con el teléfono tumbado (junto a la esfera y junto a las alarmas)
+tienen ahora la tarjeta tan lejos del borde de abajo como del de arriba, y
+lo que hay en ella tan lejos de arriba hasta lo alto de las mayúsculas del
+título como de lo más bajo de su última fila (el pie de los números, o las
+lunitas debajo) hasta abajo, para las filas que tenga ese mes, medido sobre
+la propia tipografía. Un mes de otro número de filas se desliza a su centro
+mientras entra, sin saltar. Los días y las flechas se tocan donde se
+dibujan. El mes de la tarjeta del calendario sigue como estaba. Medido en
+píxeles, meses de cuatro, cinco y seis filas con lunas y sin ellas: 246/246,
+175/175, 105/104, 231/232, 160/161 y 90/90 px por encima y por debajo.
+Roto a propósito: 10; se escapó un cambio en la tarjeta de la vista del año
+que nadie puede ver (la del mes se dibuja debajo, del mismo color), y se
+quitó.
+
+**Sin reloj digital bajo la esfera en la exposición** — al tirar las agujas
+de un golpe junto al mes, la esfera ya no deletrea la hora debajo, donde no
+hay sitio. De pie sí, como siempre; y la lectura de una hora que se está
+fijando no cambia.
+
+**El escenario suelto se asienta como un muelle** — "que una vez llegados a
+un punto si sueltas ya vayan ellos solos a su posición animadamente y sin
+saltos… si haces el swipe como un lanzamiento, abruptamente se posicionan".
+Se llevaba a su sitio por una curva fija, en un tiempo calculado solo con
+la distancia, arrancando a la velocidad de la curva fuera cual fuera la del
+dedo: un toque suave soltado cerca del principio salía a 6,6 posiciones por
+segundo con el dedo a 2,5. Ahora es un muelle críticamente amortiguado que
+arranca donde se soltó y a la velocidad que llevaba, u(t) = (u₀ + (v₀ +
+ωu₀)t)e^(−ωt); donde eso lo llevaría a pasarse, ω sube a |v₀/u₀|, que lo
+deja en u₀e^(−ωt): sigue arrancando a v₀ y nunca se pasa. Y al empezar a
+arrastrar ya no salta los 96 px de holgura que el dedo tiene que recorrer
+antes de que el arrastre sea del escenario. Medido recorriendo la
+animación a mano: toque suave 2,59 con el dedo a 2,50; lanzamiento fuerte
+14,1 con el dedo a 15,0; nada pasado de su sitio. Roto a propósito: 9 de 9.
+
+**El sensor de luz** — "lo podemos identificar, ¿verdad? Si tiene o no
+tiene LDR y si da o no señal". El reflejo se ilumina con lo que lee el
+sensor, y un sensor que está pero solo dice cero (tapado por una pantalla
+puesta encima, o muerto) se leía como una habitación a oscuras: nunca
+había reflejo. Ahora el sensor solo se cree si se le ha visto ver luz (10
+lux o más) en los dos últimos días, cosa que uno que funciona hace a
+diario; mientras tanto el cristal se ilumina como en un teléfono sin
+sensor. Se anota cuándo vio luz por última vez (como mucho cada diez
+minutos), así que se le cree desde la primera lectura al día siguiente, y
+uno que deja de ver se suelta a los dos días. Bajo «Reflejo en el
+cristal», una fila nueva dice en vivo si el teléfono tiene sensor de luz,
+su nombre y fabricante, lo que lee y si se le cree. Roto a propósito: 12;
+se escaparon tres por defectos de la prueba (el reloj de la prueba no
+avanzaba entre lecturas, comparaba el texto con la misma función que lo
+escribe, y no comprobaba que la fila no salga en el digital), corregidos.
+
+**Dos liebres más**, buscando lo que se rompe al tumbar el teléfono:
+
+- **Las burbujas del reloj mundial se salían de la pantalla.** Las
+  aparcadas se colocan al elegir las ciudades, tocar la corona o recoger, y
+  nunca más; con cuatro ciudades o más, la fila de debajo de la esfera,
+  puesta en vertical, quedaba bajo el borde al tumbar el teléfono (y = 2157
+  en una pantalla de 1233 de alto), para siempre; y una en vuelo chocaba
+  con un borde que no había tocado. Ahora cada una conserva su centro en la
+  misma proporción del ancho y del alto, y entera dentro. Roto a propósito:
+  5 de 5.
+- **Lo caído de la esfera quedaba fuera de la caja.** Las piezas se guardan
+  en píxeles de la vista, y la esfera se dibuja en su centro tan grande como
+  deja su lado corto: al girar cambian el centro y el tamaño, y las piezas
+  se quedaban donde estaban, a 1,1–1,5 radios del centro y del tamaño de la
+  esfera vieja. Ahora se llevan con la esfera, como ya se hacía al
+  agrandarla con los dedos. Roto a propósito: 3; se escapó uno porque la
+  prueba giraba sin cambiar el lado corto, y ahora lo cambia.
