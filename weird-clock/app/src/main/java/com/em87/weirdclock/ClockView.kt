@@ -548,44 +548,88 @@ class ClockView @JvmOverloads constructor(
      * eye [Glint.EYE_M] off, straight out from the dial's middle, the
      * screen's pixels measured as the display measures them: worked out
      * texel by texel over the glass, a texel [GLINT_TEXEL] pixels across,
-     * again only when up, the light or the roof has changed, filtered up
-     * and cut to the glass's rounded corners.
+     * filtered up and cut to the glass's rounded corners.
+     *
+     * And again only when it would look different, as the round glass's
+     * is — see [glintMapFor]: up turned more than [GLINT_TURN_DEG] from
+     * the up it was made for, or the light and the roof moved so far that
+     * some texel would change by [GLINT_LEVEL]. How far that is comes with
+     * the map: the light's own slope is exact — the glass's light
+     * a = A(1 − e^(−t/A)) for a throw t in proportion to the exposure, so
+     * da/d ln E = t·e^(−t/A), which a alone gives — and the roof's is
+     * taken across a thousandth of it, the tint's change with the light it
+     * is laid down with.
      */
     private fun drawFlatGlint(canvas: Canvas, cx: Float, cy: Float, ux: Double, uy: Double, uz: Double) {
         val across = maxOf(2, Math.ceil((lcdGlass.width() / GLINT_TEXEL).toDouble()).toInt())
         val down = maxOf(2, Math.ceil((lcdGlass.height() / GLINT_TEXEL).toDouble()).toInt())
         val exposure = glintExposure()
         val indoors = glintIndoors()
-        val key = doubleArrayOf(ux, uy, uz, exposure, indoors, lcdGlass.left.toDouble(), lcdGlass.top.toDouble(), lcdGlass.right.toDouble(), lcdGlass.bottom.toDouble(), cx.toDouble(), cy.toDouble())
+        val place = flatGlintPlace
+        val sameGlass = place[0] == lcdGlass.left && place[1] == lcdGlass.top && place[2] == lcdGlass.right &&
+            place[3] == lcdGlass.bottom && place[4] == cx && place[5] == cy
+        val made = flatGlintMadeFor
         var map = flatGlintMap
-        if (map == null || map.width != across || map.height != down || !key.contentEquals(flatGlintKey)) {
+        val kept = map != null && map.width == across && map.height == down && sameGlass &&
+            ux * made[0] + uy * made[1] + uz * made[2] > Math.cos(Math.toRadians(GLINT_TURN_DEG)) &&
+            flatGlintSlopeLight * Math.abs(Math.log(exposure / made[3])) + flatGlintSlopeRoof * Math.abs(indoors - made[4]) < GLINT_LEVEL
+        if (!kept) {
             val dpi = resources.displayMetrics.xdpi.takeIf { it > 1f } ?: resources.displayMetrics.densityDpi.toFloat()
             val metre = 0.0254 / dpi
             val pixels = IntArray(across * down)
+            val step = if (indoors > 0.5) -FLAT_ROOF_STEP else FLAT_ROOF_STEP
+            var slopeLight = 0.0
+            var slopeRoof = 0.0
             for (j in 0 until down) {
                 val y = (lcdGlass.top + (j + 0.5f) * lcdGlass.height() / down - cy) * metre
                 for (i in 0 until across) {
                     val x = (lcdGlass.left + (i + 0.5f) * lcdGlass.width() / across - cx) * metre
                     val light = Glint.flatLightAt(x, y, Glint.EYE_M, ux, uy, uz, exposure, indoors)
-                    pixels[j * across + i] = ((light * 255.0 + 0.5).toInt().coerceIn(0, 255) shl 24) or
-                        (Glint.flatTint(x, y, Glint.EYE_M, ux, uy, uz, indoors) and 0xFFFFFF)
+                    val tint = Glint.flatTint(x, y, Glint.EYE_M, ux, uy, uz, indoors)
+                    pixels[j * across + i] = ((light * 255.0 + 0.5).toInt().coerceIn(0, 255) shl 24) or (tint and 0xFFFFFF)
+                    val left = (1.0 - light / Glint.A_MOST).coerceAtLeast(1e-12)
+                    slopeLight = maxOf(slopeLight, -Glint.A_MOST * Math.log(left) * left)
+                    val lightThere = Glint.flatLightAt(x, y, Glint.EYE_M, ux, uy, uz, exposure, indoors + step)
+                    val tintThere = Glint.flatTint(x, y, Glint.EYE_M, ux, uy, uz, indoors + step)
+                    var tintMoved = 0
+                    for (shift in intArrayOf(16, 8, 0)) {
+                        tintMoved = maxOf(tintMoved, Math.abs(((tint shr shift) and 0xFF) - ((tintThere shr shift) and 0xFF)))
+                    }
+                    slopeRoof = maxOf(slopeRoof, (Math.abs(lightThere - light) + light * tintMoved / 255.0) / FLAT_ROOF_STEP)
                 }
             }
             map = android.graphics.Bitmap.createBitmap(pixels, across, down, android.graphics.Bitmap.Config.ARGB_8888)
             flatGlintMap = map
-            flatGlintKey = key
+            made[0] = ux
+            made[1] = uy
+            made[2] = uz
+            made[3] = exposure
+            made[4] = indoors
+            place[0] = lcdGlass.left
+            place[1] = lcdGlass.top
+            place[2] = lcdGlass.right
+            place[3] = lcdGlass.bottom
+            place[4] = cx
+            place[5] = cy
+            flatGlintSlopeLight = slopeLight
+            flatGlintSlopeRoof = slopeRoof
             glintMapsMade++
         }
         flatGlintClip.reset()
         flatGlintClip.addRoundRect(lcdGlass, lcdGlassCorner, lcdGlassCorner, Path.Direction.CW)
         canvas.save()
         canvas.clipPath(flatGlintClip)
-        canvas.drawBitmap(map, null, lcdGlass, glintPaint)
+        canvas.drawBitmap(map!!, null, lcdGlass, glintPaint)
         canvas.restore()
     }
 
     private var flatGlintMap: android.graphics.Bitmap? = null
-    private var flatGlintKey: DoubleArray? = null
+
+    /** What the flat glass's map was made for: up, the exposure and the roof; and where the glass was. */
+    private val flatGlintMadeFor = DoubleArray(5)
+    private val flatGlintPlace = FloatArray(6) { Float.NaN }
+    private var flatGlintSlopeLight = 0.0
+    private var flatGlintSlopeRoof = 0.0
     private val flatGlintClip = Path()
 
     /**
@@ -8513,6 +8557,9 @@ class ClockView @JvmOverloads constructor(
         private const val GLINT_MAP_MIN = 64
         private const val GLINT_MAP_MAX = 256
         private const val GLINT_TURN_DEG = 0.25
+
+        /** How far the roof is moved to see how fast the flat glass changes with it — see [drawFlatGlint]. */
+        private const val FLAT_ROOF_STEP = 1e-3
         private val GLINT_TURN_COS = Math.cos(Math.toRadians(GLINT_TURN_DEG))
 
         /** The room the glass shows before the light sensor has said, in lux: a lived-in one. */

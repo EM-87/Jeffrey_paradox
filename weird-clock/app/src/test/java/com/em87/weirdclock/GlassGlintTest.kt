@@ -679,6 +679,47 @@ class GlassGlintTest {
         assertEquals("the map kept while the reflection was off", 11, view.glintMapsMadeForTest())
     }
 
+    /**
+     * The screen's flat glass, as the round one: worked out again only
+     * when it would look different. A tenth of a degree — a hand's
+     * tremor, which is every frame a phone is held — or a thousandth more
+     * light, and the map is the one made; a degree, or twice the light, a
+     * new one. It was worked out again, all thirty thousand texels of it,
+     * every time the smoothed gravity moved at all.
+     */
+    @Test
+    fun `the flat glass is not worked out again for a hand's tremor`() {
+        val view = clock(glint = true, up = readingAngle).apply {
+            chronoProvider = { 83_000L }
+            lcdChrono = true
+        }
+        shot(view)
+        val made = view.glintMapsMadeForTest()
+        fun lean(degrees: Double) {
+            val a = Math.toRadians(degrees)
+            view.tiltForTest(0f, sin(a).toFloat(), cos(a).toFloat())
+            shot(view)
+        }
+        lean(45.1)
+        assertEquals("worked out again for a tenth of a degree", made, view.glintMapsMadeForTest())
+        lean(45.0)
+        assertEquals("worked out again for coming back", made, view.glintMapsMadeForTest())
+        lean(46.0)
+        assertEquals("not worked out again for a degree", made + 1, view.glintMapsMadeForTest())
+        view.ambienceForTest(STRONG_LUX * 1.001, STRONG_LEVEL, 1.0)
+        shot(view)
+        assertEquals("worked out again for a thousandth more light", made + 1, view.glintMapsMadeForTest())
+        view.ambienceForTest(STRONG_LUX * 2.0, STRONG_LEVEL, 1.0)
+        shot(view)
+        assertEquals("not worked out again for twice the light", made + 2, view.glintMapsMadeForTest())
+        view.ambienceForTest(STRONG_LUX * 2.0, STRONG_LEVEL, 0.999)
+        shot(view)
+        assertEquals("worked out again for a thousandth of the roof", made + 2, view.glintMapsMadeForTest())
+        view.ambienceForTest(STRONG_LUX * 2.0, STRONG_LEVEL, 0.0)
+        shot(view)
+        assertEquals("not worked out again out of doors", made + 3, view.glintMapsMadeForTest())
+    }
+
     /** Near the rim it stays on the glass: nothing is added beyond it. */
     @Test
     fun `nothing past the glass`() {
