@@ -60,5 +60,15 @@ class DebrisTurnedTest {
         for ((was, now) in lengths.zip(dial.debrisForTest().map { it.halfLen / dial.dialRadiusForTest() })) {
             assertEquals("the dial's size", was, now, 1e-4f)
         }
+        // And a shape whose shorter side is shorter: a smaller dial, with
+        // the pieces smaller in it and as far out.
+        lay(dial, 1300, 900)
+        for ((was, now) in before.zip(shares(dial))) {
+            assertEquals("across, smaller", was.first, now.first, 1e-4f)
+            assertEquals("down, smaller", was.second, now.second, 1e-4f)
+        }
+        for ((was, now) in lengths.zip(dial.debrisForTest().map { it.halfLen / dial.dialRadiusForTest() })) {
+            assertEquals("the smaller dial's size", was, now, 1e-4f)
+        }
     }
 }
