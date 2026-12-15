@@ -2407,6 +2407,9 @@ class DigitalClockView @JvmOverloads constructor(
     private fun bandLight(phi: Double): Double =
         DRUM_AMBIENT + (1.0 - DRUM_AMBIENT) * cos(phi + ROLLER_LIGHT).coerceAtLeast(0.0)
 
+    /** Where [onRoller] puts a line, drawn into here a frame at a time rather than into a new pair each time. */
+    private val rollerAt = DoubleArray(2)
+
     /** Where a line [phi] round from the front of a roller [r] across shows, seen from [eye] away: how far below the window's middle, and how wide against at the front. */
     private fun onRoller(phi: Double, r: Double, eye: Double, into: DoubleArray) {
         val turned = phi.coerceIn(-PI / 2.0, PI / 2.0)
@@ -2423,7 +2426,7 @@ class DigitalClockView @JvmOverloads constructor(
      */
     private fun drawBandPaper(canvas: Canvas, cx: Float, cy: Float, openW: Float, r: Double, eye: Double) {
         val paper = cardColour()
-        val at = DoubleArray(2)
+        val at = rollerAt
         for (row in 0..BAND_ROWS) {
             val phi = (row.toDouble() / BAND_ROWS - 0.5) * PI
             onRoller(phi, r, eye, at)
@@ -2449,7 +2452,7 @@ class DigitalClockView @JvmOverloads constructor(
      */
     private fun onBand(canvas: Canvas, text: String, centre: Double, cx: Float, cy: Float, openW: Float, r: Double, eye: Double, pitch: Double) {
         val flat = drumGlyph(text, openW, pitch.toFloat())
-        val at = DoubleArray(2)
+        val at = rollerAt
         for (row in 0..DRUM_ROWS) {
             val phi = (centre + (row.toDouble() / DRUM_ROWS - 0.5) * pitch) / r
             onRoller(phi, r, eye, at)

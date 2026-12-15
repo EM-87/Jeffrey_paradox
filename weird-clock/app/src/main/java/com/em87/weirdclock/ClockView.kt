@@ -517,7 +517,10 @@ class ClockView @JvmOverloads constructor(
             glintDrawnUp = null
             return
         }
-        glintDrawnUp = floatArrayOf((ux / u).toFloat(), (uy / u).toFloat(), (uz / u).toFloat())
+        val drawn = glintDrawnUp ?: FloatArray(3).also { glintDrawnUp = it }
+        drawn[0] = (ux / u).toFloat()
+        drawn[1] = (uy / u).toFloat()
+        drawn[2] = (uz / u).toFloat()
         // A screen in the case: the glass is the screen's, flat, and over
         // nothing else.
         if (lcd()) {
