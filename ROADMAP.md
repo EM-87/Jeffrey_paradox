@@ -1003,7 +1003,18 @@ diga lo que diga el widget, y esas pruebas fijaban el reloj a la hora a la
 que se ejecutaban; la suite de la 40.24 pasó porque se ejecutó de día, la
 primera de esta, a las seis de la tarde de diciembre, no. Lo que preguntan
 es por los colores que se le piden a un widget, así que ahora se ejecutan a
-mediodía.
+mediodía. Y otras dos, más viejas, que se vieron fallar en la segunda
+pasada de esta: el Lumitime sin su estrella espera al siguiente segundo del
+reloj real, que a menos de un trigésimo de segundo de él es tan corto como
+el fotograma de la estrella (una vez de cada treinta, más o menos), y la
+del deslizamiento leía el reloj real dos veces queriendo el mismo
+milisegundo. La primera pregunta lejos del cambio de segundo; la segunda
+admite el milisegundo o dos entre sus lecturas.
+
+Suite completa, sobre el código del APK: 2097 pruebas, ninguna falla (y
+otra pasada igual antes del último cambio). Lint sin errores; de sus 113
+avisos, los dos que tocaban código de esta versión (un `Gravity.RIGHT` y un
+rectángulo nuevo en cada fotograma del mes) quitados.
 
 Lo que queda:
 
