@@ -8692,7 +8692,6 @@ class ClockView @JvmOverloads constructor(
          */
         private const val BEAD_TRACK = 0.875f
 
-        /** How far inside the pear's edge its beads run, in radii: where they run inside a round case. */
         /** The pear's ring, in the dial's radius: inside the case's narrowest, 0.87, by more than a bead. */
         private const val PEAR_RING = 0.84f
 
