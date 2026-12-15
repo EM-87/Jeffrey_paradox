@@ -672,3 +672,198 @@ Lo que queda:
   se ve (como los dos puntos que respiran); no se ha medido lo que cuesta de
   batería en un teléfono.
 - **Nada de esto se ha visto en un teléfono.**
+
+## Lo pedido en diciembre: la 40.24
+
+Veintidós cosas pedidas en cuatro mensajes, y una revisión general al final.
+Igual que siempre: cada una con su prueba escrita antes y luego rota a
+propósito, pieza a pieza, en una copia aparte; lo que ninguna prueba notaba
+se probó o se quitó.
+
+**El solar de noche es un nocturlabio** — el instrumento con que se leía la
+hora en las estrellas entre los siglos XIII y XVIII:
+
+- **El cielo de verdad** alrededor del polo que está arriba: las 426
+  estrellas del Bright Star Catalogue de Yale (Hoffleit y Warren, 1991) de
+  magnitud 4,5 o más brillantes a menos de 55° del polo, más las débiles que
+  dibujan la Osa Menor; llevadas a la fecha por su movimiento propio y la
+  precesión IAU 2006 (Capitaine, Wallace y Chapront, 2003), giradas por el
+  tiempo sidéreo de las IERS Conventions 2010, y dibujadas mirando al polo
+  en proyección estereográfica, que conserva la forma de las figuras (el
+  Carro, la Osa Menor, Casiopea, Cefeo; la Cruz y los Punteros en el sur).
+  Mirando al norte el cielo gira al revés de las agujas; mirando al sur, a
+  favor. Lo que está bajo el horizonte queda bajo un suelo.
+- **Cada estrella del color de su temperatura**: su índice B−V a kelvin
+  (Ballesteros, 2012), al color del cuerpo negro por el lugar de Planck
+  (splines de Kim et al., 2002) y a sRGB (IEC 61966-2-1), pálido como se
+  ve con los ojos hechos a la oscuridad; con un perfil gaussiano, no un
+  disco.
+- **El cielo más claro hacia el horizonte por su propia luz**: el
+  resplandor del aire visto a través de más de sí mismo cuanto más bajo, y
+  apagado por el aire de debajo (Krisciunas y Schaefer, 1991: B = X·10^
+  (−0,4·0,172·(X−1)), X = (1 − 0,96 sen²Z)^−½), calculado píxel a píxel sin
+  tomar un solo ángulo, en luz lineal y tramado por una matriz de Bayer de
+  8×8 para que no salgan anillos.
+- **El anillo de las horas girado para la fecha** de modo que el brazo,
+  tendido por Dubhe (por Acrux en el sur), lee la hora del sol, la misma que
+  da el cuadrante de día. Las horas grabadas a lo largo del anillo, como en
+  los instrumentos, y encendidas según la noche de esa fecha: brillantes las
+  de noche, tenues las del día, a medias las del crepúsculo. El brazo,
+  remachado en el polo con un remache hueco que es el agujero de mira (la
+  Polar dentro); su punta se detiene en las marcas, sin tapar el número que
+  señala; su línea se interrumpe alrededor de cada estrella brillante que
+  cruza (Dubhe y Merak).
+- **Entra con el crepúsculo** (nada con el sol a −2°, todo a −10°, suave en
+  medio), baja al 30 % con el modo noche como el resto, y también en el
+  ecuador, donde el cuadrante horizontal no funciona.
+- Medido: el tiempo sidéreo es el de SOFA (las propias pruebas de la IAU) a
+  una billonésima de radián, y el de Meeus a 0,05″, que es lo que separa la
+  fórmula de 1982 de la de 2006; θ Persei llevado a 2028 como Meeus, a
+  0,07″ y 0,04″ (y a medio segundo de arco desde el catálogo, que redondea
+  a eso); el Iluminante A de la CIE desde los splines a 0,0005; el Sol
+  (B−V 0,653) a 5767 K frente a 5772; el anillo frente a la ascensión recta
+  del Sol a 1,7 segundos; el cielo dibujado, 2,307 veces más luz a 10° que a
+  70°, frente a 2,311 del modelo; el suelo sobre exactamente las estrellas
+  bajo el horizonte (5 debajo y 207 encima comprobadas).
+- Roto a propósito: 32 piezas; se escapó una, dibujar la noche de día (con
+  opacidad cero no se ve, pero son 426 estrellas calculadas en cada
+  fotograma), que ahora se cuenta.
+
+**La exposición es un escenario.** Con el teléfono tumbado, la tarjeta del
+reloj ya no se deja con el deslizamiento: el deslizamiento mueve cosas sobre
+ella.
+
+- **El analógico tiene tres posiciones**: el mes y la esfera; un
+  deslizamiento a la izquierda expulsa el mes y centra la esfera; otro la
+  lleva a la mitad izquierda y entran las alarmas por la derecha; a la
+  derecha, al revés; más allá de los extremos, nada. Se queda donde se dejó.
+- **El digital da la vuelta**: el reloj a pantalla completa, y un
+  deslizamiento a cualquier lado trae la tarjeta del mes junto a las alarmas
+  desde el lado del que viene el dedo; otro a cualquier lado devuelve el
+  reloj.
+- Sigue al dedo y se asienta una posición adelante o atrás como el
+  paginador (lanzado o pasado de la mitad); arriba y abajo es de lo que se
+  desplaza. Las alarmas son la propia tarjeta de alarmas, prestada al
+  escenario y devuelta, así que hay una sola lista. Una hora fijada desde el
+  escenario se fija donde está el reloj (en el digital, los dígitos vienen
+  a pantalla) y el escenario vuelve a donde estaba.
+- Recoge lo hecho antes en esta misma versión: **el mes junto a la esfera** (N4: mitad
+  izquierda el mes, mitad derecha la esfera, la esfera igual de grande, 567,2
+  px de radio en su mitad y en la pantalla entera) y **el mes junto a las
+  alarmas** en la tarjeta de alarmas tumbada (D16), que sigue ahí cuando se
+  llega a ella por otro camino. Los tres meses son la misma página, y el
+  inicio de semana cambiado en uno cambia los otros dos.
+- Roto a propósito: 29 piezas; cinco escapes, que eran pruebas flojas (un
+  lanzamiento hacia atrás tras arrastrar al revés, un deslizamiento casi
+  vertical sobre la esfera, toques enviados por la ventana y no directamente
+  al contenedor, volver de la tarjeta de alarmas con su mes a la vista, el
+  digital ignorando la posición del analógico) y ahora se notan.
+
+**El globo:**
+
+- **Las ciudades del reloj mundial** son un punto de su color donde están,
+  con su sarta de cuentas hasta su hora en el borde (el meridiano de su zona,
+  con horario de verano). Dónde está cada una sale de 518 zonas de la base
+  de datos tz de la IANA (2026f).
+- **Desde encima de ti se puede coger el sol y llevarlo**, y el reloj va con
+  él: la hora que da ese rumbo, por el método de Brent, esperando en el
+  punto donde da la vuelta en los trópicos (sección áurea); al soltarlo
+  vuelve a ahora.
+- **El escritorio pequeño** recupera el anillo de horas del globo y la fecha
+  del planetario, desvaneciéndose al agrandarlo; en su tamaño máximo, abrir
+  más el planetario lo lleva al calendario del año.
+- **Nubes**: el corte del satélite del Índico a 66-70° N, la raya blanca del
+  JPEG en cada borde y el brillo del sol en el mar a 93° E (Cox-Munk, mar a
+  7 m/s) ya no cortan la nube: de 65-126 a 0-31 de salto. **De noche la nube
+  apaga las ciudades** de debajo y sus cimas llevan la luz de la luna.
+
+**El analógico:**
+
+- **Segundero de calibre mecánico** (ocho golpes por segundo, 28 800 a la
+  hora) como tercera forma junto al salto y el barrido.
+- **Pintura luminiscente de noche**: tiras en las agujas y puntos en las
+  horas, que se apagan como la pintura real (ley de potencias, no
+  exponencial) vistos por la raíz cúbica de Stevens. **Tumbado, conserva
+  sus candelas** al bajar el brillo de la pantalla (curva ajustada a las
+  medidas DIN 67510-1 de Honeywell Lumilux SN-F25: 0,690, 0,350 y 0,050
+  cd/m² a 5, 10 y 60 minutos), la esfera baja alrededor por debajo de un 10
+  % de brillo y al 1 % solo queda la pintura; medido, el punto de las doce a
+  0,344 cd/m² del 60 % al 0 % del deslizador.
+- **El reflejo del cristal**: una cúpula con su borde redondeado, Fresnel
+  por Schlick, que se mueve con la inclinación; **casi imperceptible**, con
+  **dos fuentes**, el plafón de una habitación o un cielo cubierto CIE, y la
+  intensidad del sensor de luz decidida por Bayes (dentro o fuera).
+
+**El digital:**
+
+- **La estrella del Lumitime** son sus dos discos, como en las fotos: 16
+  lágrimas girando sobre una placa de 14; **rectas**, solo las largas llegan
+  al centro iluminado, girando 30° en su último décimo (resuelto en forma
+  cerrada para que el extremo caiga en la cuenta), y cuarenta agujeros en el
+  disco con las horas encendidas por la lente que comparten.
+- **Los rodillos** son una banda impresa sobre un rodillo detrás de una
+  ventana cortada en cuadro, sin esquinas redondeadas; se ven el número
+  anterior y el siguiente, la banda se estrecha al pasar por encima, con su
+  sombra y su reflejo (Blinn-Phong).
+- **El cronómetro digital**: su reflejo solo sobre la pantalla y plano, y
+  las cuentas de la cuenta atrás en un anillo redondo y no en la pera.
+- **La arena es color arena**: cuatro tonos de cuarzo tamizado, por granos.
+- **Los dos puntos de la próxima alarma** no laten en ninguno de los seis
+  estilos; los de las otras ciudades sí.
+- **El solar no fija alarmas**, **el globo fija las horas con teclado** y
+  **la cuenta atrás de cuentas pita** al pasar una hora.
+
+**El lugar donde vives**, solo en el teléfono: cada posición que el teléfono
+ya tiene, más las que piden otras aplicaciones mientras el reloj está
+delante (el proveedor pasivo, sin radio nuestra), anotada con la hora, el
+cargador, si lleva veinte minutos quieto y un resumen con sal de la red; se
+agrupan en lugares (150 m más lo seguras que sean), cuentan las noches
+dormidas allí (vida media de 30 días), la casa necesita tres noches y la
+mitad más que la siguiente; distancias de Vincenty y centros sobre el
+elipsoide WGS-84. Con una posición fresca en casa se usa el centro de la
+casa, más seguro que cualquier posición. Nunca sale de la aplicación ni
+entra en las copias de seguridad; un interruptor la apaga y la olvida. La
+ubicación precisa se ofrece junto a la aproximada, nunca se exige; una
+aproximada no puede de-ofuscarse promediando (Android desplaza la suya
+despacio, con memoria), y no se ha prometido.
+
+Roto a propósito, además de lo dicho: el escritorio 14 de 14; el mes junto
+a las alarmas 21, tres pruebas reforzadas y un término que sobraba quitado;
+el lugar donde vives 35, cuatro reforzadas; las lágrimas del Lumitime 16 de
+16; el cronómetro digital 13, una reforzada; las candelas 23 de 23; los
+rodillos 20, una reforzada; la arena 8, dos reforzadas; el reflejo de dos
+fuentes 68, y una guarda que nada podía observar, quitada.
+
+**La revisión general**, mirando el lote entero con ojos nuevos:
+
+- **El reflejo plano del cronómetro digital se recalculaba en cada
+  fotograma** con el teléfono en la mano (unos 30 000 téxeles y un mapa
+  nuevo cada vez que la gravedad suavizada se movía): ahora, como el
+  redondo, solo si la vertical gira un cuarto de grado o la luz cambia lo
+  bastante para mover algún téxel medio nivel, con la pendiente de la luz
+  exacta desde la curva del propio cristal.
+- **El inicio de semana** cambiado en uno de los tres meses no cambiaba
+  todos los demás.
+- **La cabecera del mes mezclaba nombres enteros e iniciales** (SUNDAY
+  MONDAY TUESDAY W THURSDAY) cuando no cabía uno solo; ahora una regla para
+  la fila entera.
+- **Una hora fijada desde el escenario** se fijaba con los dígitos fuera de
+  pantalla y al terminar el paginador iba a la tarjeta de alarmas
+  desmontando el escenario (encontrado al revisar D18; arreglado arriba).
+- Arrays nuevos en cada fotograma en los rodillos y el reflejo, y dos
+  notas que ya no describían lo que tenían debajo: quitados.
+- **La prueba del pitido** fallaba solo en la suite completa (19 notas por
+  18): buscaba el hilo del pulso por su nombre entre todos los del proceso
+  y daba con uno que había dejado la pantalla de otra prueba. Ahora toma el
+  más reciente vivo; el conjunto de clases que lo provocaba pasa.
+
+Suite completa: 2073 pruebas, ninguna falla. Lint sin errores.
+
+Lo que queda:
+
+- **El nocturlabio cerca del ecuador** se lee por una estrella que a menudo
+  está bajo el horizonte (el Carro, en Quito a las siete de la tarde de
+  diciembre): la lectura es correcta y la estrella se ve tenue bajo el
+  suelo, pero un nocturlabio de verdad no serviría allí.
+- **La neblina** al entrar en el globo sigue sin verse en un teléfono.
+- **Nada de esto se ha visto en un teléfono.**
