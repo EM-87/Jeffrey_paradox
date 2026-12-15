@@ -530,6 +530,11 @@ class LumitimeTest {
         assertEquals("a frame every", 33L, star.frameDelayForTest())
         val none = face(seconds = false)
         assertFalse("a star with the seconds off", none.cellsForTest().contains(Cell.Star))
+        // Without the star it waits for the next second of the phone's own
+        // clock, which within a thirtieth of a second of the next one is as
+        // short as the star's frame: asked away from that, so the two
+        // cannot be mistaken for each other.
+        while (Ticker.delayToNext(System.currentTimeMillis()) < 200L) Thread.sleep(5L)
         assertTrue("a star's frames without a star", none.frameDelayForTest() > 33L)
         // The other mechanisms still write their seconds in digits.
         val segments = face().apply { style = DigitStyle.SEGMENT }

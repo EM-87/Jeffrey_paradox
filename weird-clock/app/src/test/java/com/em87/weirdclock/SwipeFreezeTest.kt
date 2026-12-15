@@ -84,7 +84,9 @@ class SwipeFreezeTest {
         tick(2_100)
         // Fifteen seconds past the minute, fifty milliseconds short of the beat.
         TimeKeeper.solarOffsetMs = 14_950L - Math.floorMod(TimeKeeper.nowMs(), 60_000L)
-        assertEquals(14_950L, Math.floorMod(TimeKeeper.nowMs(), 60_000L))
+        // Read again on the phone's own clock, which may have gone on a
+        // millisecond or two between the two readings.
+        assertEquals(14_950.0, Math.floorMod(TimeKeeper.nowMs(), 60_000L).toDouble(), 3.0)
         assertTrue("the tick is not even wanted before the swipe", activity.ticksWantedForTest())
         return activity to clock
     }
