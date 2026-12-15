@@ -220,20 +220,41 @@ class CalendarPageView @JvmOverloads constructor(
      * month page — in every screenshot, unread, because nobody looks at
      * the part of a picture they already know the shape of.
      *
-     * So the name is measured against the column it has to fit in, and cut
-     * to its first letter when it does not. That is also the right answer
-     * for a language whose narrow names are two characters wide.
+     * So the names are measured against the column they have to fit in,
+     * and cut to their first letters when they do not — all seven, if any
+     * one does not: cut one at a time, a row read SUNDAY MONDAY TUESDAY W
+     * THURSDAY. That is also the right answer for a language whose narrow
+     * names are two characters wide.
      */
-    private fun weekdayInitial(day: Date, columnWidth: Float): String {
-        val name = if (latin()) {
+    private fun weekdayName(day: Date): String =
+        if (latin()) {
             Latin.DAYS_SHORT[Calendar.getInstance().apply { time = day }.get(Calendar.DAY_OF_WEEK) - 1]
         } else {
             weekdayFormat.format(day).uppercase(Locale.getDefault())
         }
-        if (name.isEmpty()) return name
-        if (headerPaint.measureText(name) <= columnWidth * 0.86f) return name
-        return name.substring(0, name.offsetByCodePoints(0, 1))
+
+    /** The seven over the columns from [firstDow], [columnWidth] wide each, by that one rule: worked out again only when one of them changes. */
+    private fun weekdayHeader(firstDow: Int, columnWidth: Float): Array<String> {
+        val key = "$firstDow ${latin()} $columnWidth ${headerPaint.textSize} ${Locale.getDefault()}"
+        if (key == headerKey) return header
+        val day = Calendar.getInstance()
+        for (i in 0 until 7) {
+            day.set(2024, Calendar.JANUARY, 1)
+            while (day.get(Calendar.DAY_OF_WEEK) != ((firstDow - 1 + i) % 7 + 1)) day.add(Calendar.DAY_OF_MONTH, 1)
+            header[i] = weekdayName(Date(day.timeInMillis))
+        }
+        if (header.any { headerPaint.measureText(it) > columnWidth * 0.86f }) {
+            for (i in 0 until 7) if (header[i].isNotEmpty()) header[i] = header[i].substring(0, header[i].offsetByCodePoints(0, 1))
+        }
+        headerKey = key
+        return header
     }
+
+    private val header = Array(7) { "" }
+    private var headerKey = ""
+
+    /** For the tests: the names over the columns as last drawn. */
+    internal fun headerForTest(): List<String> = header.toList()
 
     private fun dayLabel(day: Int): String =
         if (numeralStyle == ClockView.NumeralStyle.ROMAN) Roman.of(day) else day.toString()
@@ -630,17 +651,9 @@ class CalendarPageView @JvmOverloads constructor(
         }
         canvas.save()
         canvas.translate(weekSlide, 0f)
+        val names = weekdayHeader(firstDow, cellW)
         for (i in 0 until 7) {
-            scratch.set(2024, Calendar.JANUARY, 1)
-            while (scratch.get(Calendar.DAY_OF_WEEK) != ((firstDow - 1 + i) % 7 + 1)) {
-                scratch.add(Calendar.DAY_OF_MONTH, 1)
-            }
-            canvas.drawText(
-                weekdayInitial(Date(scratch.timeInMillis), cellW),
-                gridLeft + cellW * (i + 0.5f),
-                headerY,
-                headerPaint
-            )
+            canvas.drawText(names[i], gridLeft + cellW * (i + 0.5f), headerY, headerPaint)
         }
         canvas.restore()
 

@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -115,5 +116,31 @@ class CalendarHeaderTest {
             "the days of the week ran into each other: $runs marks across $ink columns",
             7, runs
         )
+    }
+
+    /**
+     * One rule for the row: whole names where all seven fit, first
+     * letters where any one does not — never SUNDAY MONDAY TUESDAY W
+     * THURSDAY, which a page half a screen wide drew, cutting each name
+     * by itself.
+     */
+    @Test
+    fun `the weekday names are all whole or all cut`() {
+        for (width in listOf(500, 900, 1340, 2200, 4000)) {
+            val page = CalendarPageView(context).apply {
+                theme = ClockThemes.DAYLIGHT
+                measure(
+                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY)
+                )
+                layout(0, 0, width, 1200)
+            }
+            page.draw(Canvas(Bitmap.createBitmap(width, 1200, Bitmap.Config.ARGB_8888)))
+            val names = page.headerForTest()
+            val cut = names.count { it.codePointCount(0, it.length) == 1 }
+            println("MEASURE $width px across: $names")
+            assertEquals(7, names.size)
+            assertTrue("$width px: some cut and some not: $names", cut == 0 || cut == 7)
+        }
     }
 }
