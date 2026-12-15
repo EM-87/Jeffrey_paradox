@@ -2765,6 +2765,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // taken out on the others, as the exhibit's month is.
         alarmsMonthView = root.findViewById<CalendarPageView>(R.id.alarms_month).let { month ->
             if (AlarmSplit.possible(face)) {
+                // Only ever on a phone on its side: in the middle of its card.
+                month.centred = true
                 // On the stage, to be looked at: a day touched brings the
                 // buttons back, as the month beside the dial does.
                 month.onDayTap = { day -> if (alarmsLent()) revealChrome() else onCalendarDayTap(day, month) }
@@ -2983,6 +2985,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // nobody looks at still asks for its marks.
         exhibitCalendarView = root.findViewById<CalendarPageView>(R.id.exhibit_calendar_view).let { month ->
             if (face == Face.ANALOG) {
+                // Only ever on a phone on its side: in the middle of its card.
+                month.centred = true
                 // Put up to be looked at: a day touched brings the
                 // buttons back, as the glass beside it does, rather
                 // than opening a day — see [Exhibit].

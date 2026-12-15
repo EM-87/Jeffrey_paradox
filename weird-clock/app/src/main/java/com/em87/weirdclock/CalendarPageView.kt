@@ -108,6 +108,31 @@ class CalendarPageView @JvmOverloads constructor(
     var pastStyle = PastStyle.NONE
         set(value) { field = value; invalidate() }
 
+    /**
+     * Whether the month stands in the middle of its card, up and down, on
+     * a card as far from the bottom as from the top — as on a phone on its
+     * side, beside the dial or the alarms — or from the top of a card that
+     * ends short of the bottom, as on the calendar's own card.
+     *
+     * "Es necesario centrar el calendario, está alzado." It was drawn from
+     * the top with six rows of days kept whether the month had them or not,
+     * so a month of five rows had a row and more of empty card under it.
+     * See [drop].
+     */
+    var centred = false
+        set(value) {
+            if (field == value) return
+            field = value
+            dropTo = Float.NaN
+            invalidate()
+        }
+
+    /** The month's way down to the middle of its card: from, to, and since when — see [drop]. */
+    private var dropFrom = 0f
+    private var dropTo = Float.NaN
+    private var dropStart = 0L
+    private val capBounds = android.graphics.Rect()
+
     /** Fired when the user taps a day cell of the shown month. */
     var onDayTap: ((day: Int) -> Unit)? = null
 
@@ -396,13 +421,15 @@ class CalendarPageView @JvmOverloads constructor(
             }
             return true
         }
+        // Read as the month is drawn: as far down as it has been moved.
+        val dropped = drop()
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
-                downY = event.y
+                downY = event.y - dropped
                 // Title and header rows own their horizontal swipes; the
                 // hosting pager must not steal them.
-                if (event.y < height * 0.19f) {
+                if (downY < height * 0.19f) {
                     parent?.requestDisallowInterceptTouchEvent(true)
                 }
                 return true
@@ -423,7 +450,7 @@ class CalendarPageView @JvmOverloads constructor(
                     return true
                 }
                 if (swipe) return true
-                if (event.y < height * 0.16f) {
+                if (event.y - dropped < height * 0.16f) {
                     when {
                         event.x < width * 0.28f -> pageMonth(-1)
                         event.x > width * 0.72f -> pageMonth(+1)
@@ -520,8 +547,9 @@ class CalendarPageView @JvmOverloads constructor(
         }
     }
 
-    /** The day of the shown month under (x, y), or null. */
-    private fun dayAt(x: Float, y: Float): Int? {
+    /** The day of the shown month drawn under (x, y), or null. */
+    private fun dayAt(x: Float, at: Float): Int? {
+        val y = at - drop()
         val gridLeft = width * 0.06f
         val gridRight = width * 0.94f
         val gridTop = height * 0.19f
@@ -536,6 +564,84 @@ class CalendarPageView @JvmOverloads constructor(
 
     // ----------------------------------------------------------------- draw
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // Another size is another middle, gone to at once.
+        dropTo = Float.NaN
+    }
+
+    /** How many rows of days the shown month takes, its week begun where it is. */
+    private fun rowsShown(): Int {
+        val leadBlank = ((shown.get(Calendar.DAY_OF_WEEK) - firstDow()) + 7) % 7
+        return (leadBlank + shown.getActualMaximum(Calendar.DAY_OF_MONTH) + 6) / 7
+    }
+
+    /**
+     * How far down the month is drawn — its title, its weekdays and its
+     * days — and its taps read, to stand in the middle of its card when
+     * it is [centred]: as far from the card's top to the top of the
+     * title's capitals as from the lowest thing in its last row of days —
+     * the numerals' feet, or the little moons under them — to the card's
+     * bottom, for the rows this month has. Measured on the type itself,
+     * not guessed from its size. A month of another number of rows goes
+     * to its own middle as it slides in, over as long, rather than
+     * jumping there; the first month shown, or a new size, is put there.
+     */
+    private fun drop(): Float {
+        if (!centred || width <= 0 || height <= 0) return 0f
+        val target = dropFor(rowsShown())
+        val now = android.os.SystemClock.uptimeMillis()
+        if (dropTo.isNaN()) {
+            dropFrom = target
+            dropTo = target
+            dropStart = now - DROP_MS.toLong()
+        } else if (target != dropTo) {
+            dropFrom = dropAt(now)
+            dropTo = target
+            dropStart = now
+        }
+        return dropAt(now)
+    }
+
+    private fun dropAt(now: Long): Float {
+        val t = ((now - dropStart) / DROP_MS).coerceIn(0f, 1f)
+        val eased = 1f - (1f - t) * (1f - t)
+        return dropFrom + (dropTo - dropFrom) * eased
+    }
+
+    private fun dropping(): Boolean =
+        centred && !dropTo.isNaN() && android.os.SystemClock.uptimeMillis() - dropStart < DROP_MS
+
+    /** The [drop] that puts a month of [rows] rows in the middle of its card, as the month is drawn. */
+    private fun dropFor(rows: Int): Float {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val wasTitle = titlePaint.textSize
+        titlePaint.textSize = h * 0.036f
+        titlePaint.getTextBounds("H", 0, 1, capBounds)
+        titlePaint.textSize = wasTitle
+        val capTop = h * 0.09f + capBounds.top
+        val cellW = (w * 0.94f - w * 0.06f) / 7f
+        val gridTop = h * 0.19f
+        val cellH = (h * 0.88f - gridTop) / 6f
+        val cy = gridTop + cellH * (rows - 1 + if (showsSky) DAY_HEIGHT else DAY_HEIGHT_PLAIN)
+        val lowest = if (showsSky) {
+            // The little moon under the day, and its round foot.
+            cy + cellH * 0.34f + minOf(cellW, cellH) * 0.10f
+        } else {
+            // The numerals stand on their baseline, which is where the
+            // day is centred to: half the type's height under its middle.
+            val wasDay = dayPaint.textSize
+            dayPaint.textSize = minOf(cellH, cellW) * DAY_SIZE_PLAIN
+            val foot = cy - (dayPaint.ascent() + dayPaint.descent()) / 2f
+            dayPaint.textSize = wasDay
+            foot
+        }
+        val cardTop = h * 0.015f
+        val cardBottom = h * CARD_ENDS_CENTRED
+        return ((cardTop + cardBottom) - (capTop + lowest)) / 2f
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
@@ -547,7 +653,7 @@ class CalendarPageView @JvmOverloads constructor(
         moonDarkPaint.color = theme.face
         moonDarkPaint.alpha = 255
         canvas.drawRoundRect(
-            RectF(w * 0.015f, h * 0.015f, w * 0.985f, h * 0.93f),
+            RectF(w * 0.015f, h * 0.015f, w * 0.985f, h * if (centred) CARD_ENDS_CENTRED else 0.93f),
             w * 0.05f, w * 0.05f, moonDarkPaint
         )
 
@@ -580,6 +686,9 @@ class CalendarPageView @JvmOverloads constructor(
             canvas.restore()
             return
         }
+        // Down to the middle of the card, when it stands there — see [drop].
+        canvas.translate(0f, drop())
+        if (dropping()) postInvalidateOnAnimation()
         headerPaint.color = theme.minorTick
         todayRingPaint.color = theme.decimal
         moonDarkPaint.color = theme.minorTick
@@ -1077,6 +1186,12 @@ class CalendarPageView @JvmOverloads constructor(
          */
         internal const val DAY_SIZE = 0.34f
         internal const val DAY_HEIGHT = 0.42f
+
+        /** Where a [centred] month's card ends: as far from the bottom as it begins from the top. */
+        private const val CARD_ENDS_CENTRED = 0.985f
+
+        /** How long a [centred] month takes to its own middle, as long as it takes to slide in. */
+        private const val DROP_MS = 280f
 
         /**
          * And on a page with no sky on it: nearly half the square, in the
