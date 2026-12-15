@@ -43,6 +43,7 @@ class WorldBubbles(
     /** Set once the home page has been bound; null before that. */
     var layer: FrameLayout? = null
         set(value) {
+            field?.removeOnLayoutChangeListener(resized)
             field = value
             // Two fingers on two bubbles is two children of this layer each
             // getting their own pointer, which a ViewGroup only does while
@@ -50,7 +51,29 @@ class WorldBubbles(
             // by a theme, which is too quiet a way to lose a two-player
             // game.
             value?.isMotionEventSplittingEnabled = true
+            value?.addOnLayoutChangeListener(resized)
         }
+
+    /**
+     * The table another size — the phone turned, the bars come or gone:
+     * every bubble kept where it was as a share of the table, and on it —
+     * see [refit]. A parked bubble is put where it goes only when the
+     * cities are chosen or the scene is tidied, and never stepped; so the
+     * row under the dial, put there upright, was off the bottom of a
+     * screen turned on its side for good. And a moving one past the new
+     * edge was struck by a cushion it had never touched.
+     */
+    private val resized = View.OnLayoutChangeListener { _, left, top, right, bottom, wasLeft, wasTop, wasRight, wasBottom ->
+        val w = (right - left).toFloat()
+        val h = (bottom - top).toFloat()
+        val wasW = (wasRight - wasLeft).toFloat()
+        val wasH = (wasBottom - wasTop).toFloat()
+        for (b in bubbles) {
+            b.x = refit(b.x, b.sizePx, wasW, w)
+            b.y = refit(b.y, b.sizePx, wasH, h)
+            b.place()
+        }
+    }
 
     /**
      * One floating city.
@@ -633,16 +656,28 @@ class WorldBubbles(
         }
     }
 
-    private companion object {
-        const val BUOYANCY = 300f
+    companion object {
+        /**
+         * Where a bubble [size] across at [at] goes along a table that was
+         * [was] long and is [now]: its middle kept at the same share of the
+         * way along, and the whole of it on the table. A table that was no
+         * length at all — its first size — has no share to keep: it stays
+         * where it is, on the table.
+         */
+        fun refit(at: Float, size: Float, was: Float, now: Float): Float {
+            val middle = if (was > 0f) (at + size / 2f) / was * now else at + size / 2f
+            return (middle - size / 2f).coerceIn(0f, maxOf(0f, now - size))
+        }
+
+        private const val BUOYANCY = 300f
 
         /** How much of the bubble's own acceleration its contents feel. */
-        const val CARRIER_SHARE = 0.3f
+        private const val CARRIER_SHARE = 0.3f
 
         /** How much of a hand's speed a struck bubble takes away with it. */
-        const val STROKE = 1.4f
+        private const val STROKE = 1.4f
 
         /** And never more than this, however hard it hits a cushion. */
-        const val CARRIER_MAX = 3f * DialDebris.BASE_GRAVITY
+        private const val CARRIER_MAX = 3f * DialDebris.BASE_GRAVITY
     }
 }
