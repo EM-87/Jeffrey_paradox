@@ -996,3 +996,36 @@ escribe, y no comprobaba que la fila no salga en el digital), corregidos.
   esfera vieja. Ahora se llevan con la esfera, como ya se hacía al
   agrandarla con los dedos. Roto a propósito: 3; se escapó uno porque la
   prueba giraba sin cambiar el lado corto, y ahora lo cambia.
+
+**Tres pruebas de los widgets solo pasaban de día.** Desde la 40.24 la
+piedra del cuadrante queda bajo el cielo nocturno cuando el sol se pone,
+diga lo que diga el widget, y esas pruebas fijaban el reloj a la hora a la
+que se ejecutaban; la suite de la 40.24 pasó porque se ejecutó de día, la
+primera de esta, a las seis de la tarde de diciembre, no. Lo que preguntan
+es por los colores que se le piden a un widget, así que ahora se ejecutan a
+mediodía.
+
+Lo que queda:
+
+- **Fijar una hora junto al mes.** Con el teléfono tumbado, al fijar la
+  hora de una alarma girando la esfera (se llega desde la tarjeta de
+  alarmas tumbada), la lectura «07:30» se dibuja sobre el pie de la esfera,
+  encima del 6 y cortada por el aro (la esfera ocupa todo el alto y no hay
+  sitio debajo), y el letrero «Fijar la hora ✓ ✗» se centra en la pantalla
+  entera, pisando la esfera por arriba. Encontrado al mirarlo al cerrar,
+  sin arreglar: hay que decidir dónde van letrero y lectura en cada una de
+  las tres posiciones del escenario (en la del medio no queda una mitad
+  libre).
+- **Leer la rotación de la pantalla en cada lectura del sensor** cuesta una
+  llamada al sistema en Android 10 o anterior; no está medido en un
+  teléfono.
+- **Un sensor de luz que, tapado, diga una cantidad fija de 10 lux o más**
+  (la luz de fondo de una pantalla LCD que se cuele, por ejemplo) se
+  creería; la fila nueva de los ajustes lo enseñaría.
+- **La raya del escritorio del globo**: la causa encontrada (el hueco de la
+  barra de navegación y el píxel de los anchos impares) da una raya del
+  color de la tarjeta justo en medio; si en el teléfono sigue viéndose, era
+  otra cosa.
+- **El nocturlabio cerca del ecuador** y **la neblina** al entrar en el
+  globo, como en la 40.24.
+- **Nada de esto se ha visto en un teléfono.**
