@@ -716,23 +716,42 @@ class ClockView @JvmOverloads constructor(
         set(value) {
             val next = value.coerceIn(MIN_SCALE, MAX_SCALE)
             // Fallen pieces live in dial space: rescale them with it.
-            if (next != field && field > 0f && debris.bodies.isNotEmpty()) {
-                val f = next / field
-                val cx = width / 2f
-                val cy = height / 2f
-                for (b in debris.bodies) {
-                    b.x = cx + (b.x - cx) * f
-                    b.y = cy + (b.y - cy) * f
-                    b.vx *= f
-                    b.vy *= f
-                    b.halfLen *= f
-                    b.strokeWidth *= f
-                    b.textSize *= f
-                }
-            }
+            if (next != field && field > 0f) carryDebris(width / 2f, height / 2f, width / 2f, height / 2f, next / field)
             field = next
             invalidate()
         }
+
+    /**
+     * The pieces lying in the case carried with the dial, from a dial
+     * round ([fromX], [fromY]) to one round ([toX], [toY]) [by] times its
+     * size: each as far round and as far out as it was, as large and as
+     * fast for the dial it is in.
+     */
+    private fun carryDebris(fromX: Float, fromY: Float, toX: Float, toY: Float, by: Float) {
+        for (b in debris.bodies) {
+            b.x = toX + (b.x - fromX) * by
+            b.y = toY + (b.y - fromY) * by
+            b.vx *= by
+            b.vy *= by
+            b.halfLen *= by
+            b.strokeWidth *= by
+            b.textSize *= by
+        }
+    }
+
+    /**
+     * Another shape — the phone turned over, the bars come or gone: the
+     * dial is drawn round the middle of the view as large as its shorter
+     * side allows, so its middle moves and its size changes, and what has
+     * fallen off it goes with it. Left in the view's own pixels, it was
+     * outside the new case and the old dial's size.
+     */
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (oldw > 0 && oldh > 0) {
+            carryDebris(oldw / 2f, oldh / 2f, w / 2f, h / 2f, min(w, h).toFloat() / min(oldw, oldh))
+        }
+    }
     var onDialScaleChanged: ((Float) -> Unit)? = null
 
     /**
