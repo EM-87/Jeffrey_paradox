@@ -215,6 +215,32 @@ class ExhibitModeTest {
     }
 
     /** Stood up, it is the dial's card as it was: the whole screen, the doors and the swipe back. */
+    /**
+     * "En analógico en modo exposición he roto las agujas de un golpe y
+     * salta el reloj digital debajo, pero no tiene espacio; en este modo
+     * exposición mejor quitarlo." Beside the month a dial with its hands
+     * knocked off spells out no time under itself; stood up, it does, as
+     * it always has; and laid down again, not.
+     */
+    @Test
+    fun `beside the month a dial with its hands knocked off spells out no time under itself`() = app { app ->
+        val dial = app.clockForTest()
+        assertTrue(app.exhibitForTest())
+        dial.knockHandsOff()
+        idle()
+        assertTrue("the hands did not come off", dial.isDisarranged())
+        assertNull("digits under the dial beside the month", dial.readoutText())
+        val screen = app.findViewById<View>(android.R.id.content)
+        val w = screen.width
+        val h = screen.height
+        turned(app, h, w)
+        assertFalse(app.exhibitForTest())
+        assertTrue("stood up, no digits for the hands lying in the case", dial.readoutText()?.matches(Regex("\\d\\d:\\d\\d:\\d\\d")) == true)
+        turned(app, w, h)
+        assertTrue(app.exhibitForTest())
+        assertNull("laid down again, digits under the dial", dial.readoutText())
+    }
+
     @Test
     fun `stood up the dial has the screen again`() = app { app ->
         val screen = app.findViewById<View>(android.R.id.content)

@@ -6066,6 +6066,11 @@ class ClockView @JvmOverloads constructor(
         // system, what the digits are for is saying which year you have
         // wound yourself to.
         orreryShowing() -> null
+        // Beside the month on a phone on its side there is no room under
+        // the dial for a row of digits, and the dial is put up to be
+        // looked at: the hands lie in the case and say nothing — see
+        // [exhibit]. "En este modo exposición mejor quitarlo."
+        exhibit -> null
         anyHandFallen() -> {
             cal.timeInMillis = displayNowMs()
             String.format(
