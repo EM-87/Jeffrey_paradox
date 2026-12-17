@@ -1962,7 +1962,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             dialIsObstacle = { row == Row.MIDDLE },
             gravityX = ::viewGravityX,
             gravityY = ::viewGravityY,
-            wake = ::kickBubbles
+            wake = ::kickBubbles,
+            buzz = { hard -> Knock.buzz(this, hard) }
         )
         chimePlayer.prepareTick(this)
         sortAlarms()

@@ -37,7 +37,9 @@ class WorldBubbles(
     private val dialIsObstacle: () -> Boolean,
     private val gravityX: () -> Float,
     private val gravityY: () -> Float,
-    private val wake: () -> Unit = {}
+    private val wake: () -> Unit = {},
+    /** Two bubbles knocking together, as hard as they met, nought to one — see [Knock]. */
+    private val buzz: (Float) -> Unit = {}
 ) {
 
     /** Set once the home page has been bound; null before that. */
@@ -150,6 +152,17 @@ class WorldBubbles(
 
     /** For the tests: how fast each one is going, across and down. */
     internal fun velocitiesForTest(): List<FloatArray> = bubbles.map { floatArrayOf(it.vx, it.vy) }
+
+    /** For the tests: the [i]th bubble put at ([x], [y]) and thrown at ([vx], [vy]). */
+    internal fun throwForTest(i: Int, x: Float, y: Float, vx: Float, vy: Float) {
+        val b = bubbles[i]
+        b.x = x
+        b.y = y
+        b.vx = vx
+        b.vy = vy
+        b.moving = true
+        b.place()
+    }
 
     /**
      * Bubbles are for the dial, and only for the dial.
@@ -488,6 +501,22 @@ class WorldBubbles(
         }
     }
 
+    /** When two bubbles last knocked in the hand — see [knock]. */
+    private var lastKnockAt = 0L
+
+    /**
+     * Two bubbles meeting at [relVn] towards each other, felt: once for a
+     * knock however many frames they are touching for — the collision is
+     * only answered while they are still closing — and not as a hum when a
+     * pile of them meets at once.
+     */
+    private fun knock(relVn: Float) {
+        val now = SystemClock.uptimeMillis()
+        if (lastKnockAt != 0L && now - lastKnockAt < KNOCK_GAP_MS) return
+        lastKnockAt = now
+        buzz((relVn / 1400f).coerceIn(0.08f, 1f))
+    }
+
     private fun cushion(v: Float) {
         if (abs(v) > 150f && allowCollisionSound()) {
             chimePlayer.playCushion((abs(v) / 1400f).coerceIn(0.08f, 1f))
@@ -614,6 +643,8 @@ class WorldBubbles(
                         if (relVn > 90f && allowCollisionSound()) {
                             chimePlayer.playClack((relVn / 1400f).coerceIn(0.08f, 1f))
                         }
+                        // And felt, as hard as it is heard.
+                        if (relVn > 90f) knock(relVn)
                         val impulse = relVn * 0.92f
                         a.vx -= impulse * nx
                         a.vy -= impulse * ny
@@ -670,6 +701,9 @@ class WorldBubbles(
         }
 
         private const val BUOYANCY = 300f
+
+        /** The least time between two knocks felt in the hand. */
+        private const val KNOCK_GAP_MS = 80L
 
         /** How much of the bubble's own acceleration its contents feel. */
         private const val CARRIER_SHARE = 0.3f
