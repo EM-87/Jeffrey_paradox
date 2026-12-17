@@ -28,7 +28,7 @@
     <string name="light_sensor_dark">%1$s: %2$s lux. It has seen no light in two days — in the dark, covered or not working — so the glass shows a lit room.</string>
     <string name="light_sensor_working">%1$s: %2$s lux. The glass follows it.</string>
     <string name="pref_lume_title">Night luminescence</string>
-    <string name="pref_lume_summary">At night the hands and the hours glow like luminous paint, fading slowly until morning</string>
+    <string name="pref_lume_summary">In the night hours the dial goes dark and its hands and hours glow like luminous paint, fading slowly until morning</string>
     <string name="pref_fast_hand_title">Fast hand</string>
 
     <string name="pref_touch_hands_title">Grab the hands</string>

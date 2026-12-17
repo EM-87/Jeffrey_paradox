@@ -123,6 +123,53 @@ class FadedRowTest {
         assertEquals("and never came back", 1f, lit!!, 0.001f)
     }
 
+    /**
+     * The night's hours wait on the night mode, and on the dial's
+     * luminous paint as well, which glows in them whether the night mode
+     * is on or not — see [MainActivity]. With the paint on and the night
+     * mode off they are not waiting on anything; with both off they are;
+     * and on the digits, which have no paint, the paint left on from the
+     * dial does not light them.
+     */
+    @Test
+    fun `the night's hours wait on the night mode or the paint`() {
+        val title = context.getString(R.string.pref_night_window_title)
+        fun alphaWith(face: Face, nightMode: Boolean, paint: Boolean): Float {
+            PreferenceManager.getDefaultSharedPreferences(context).edit().clear()
+                .putBoolean(Prefs.OVERLAY_ASKED, true)
+                .putBoolean(Prefs.FACE_ASKED, true)
+                .putString(Prefs.FACE, face.key)
+                .putBoolean(Prefs.NIGHT_DIM, nightMode)
+                .putBoolean(Prefs.LUME, paint)
+                .commit()
+            return advancedAlphaOf(title) ?: throw AssertionError("no night hours on the $face's screen")
+        }
+        val paintOnly = alphaWith(Face.ANALOG, nightMode = false, paint = true)
+        val neither = alphaWith(Face.ANALOG, nightMode = false, paint = false)
+        val digitsWithPaint = alphaWith(Face.DIGITAL, nightMode = false, paint = true)
+        println("MEASURE the night's hours: %.2f with the paint alone, %.2f with neither, %.2f on the digits with the paint left on".format(paintOnly, neither, digitsWithPaint))
+        assertEquals("the night's hours faded while the paint glows in them", 1f, paintOnly, 0.001f)
+        assertTrue("the night's hours not faded with nothing to do", neither < 0.99f)
+        assertTrue("the paint the digits have not got lit their night's hours", digitsWithPaint < 0.99f)
+    }
+
+    /**
+     * And the paint's own switch, on the first screen, waits on nothing:
+     * it brings its night with it.
+     */
+    @Test
+    fun `the paint waits on no other switch`() {
+        PreferenceManager.getDefaultSharedPreferences(context).edit().clear()
+            .putBoolean(Prefs.OVERLAY_ASKED, true)
+            .putBoolean(Prefs.FACE_ASKED, true)
+            .putString(Prefs.FACE, Face.ANALOG.key)
+            .putBoolean(Prefs.NIGHT_DIM, false)
+            .commit()
+        val alpha = alphaOf(context.getString(R.string.pref_lume_title))
+        assertNotNull("no paint on the dial's first screen", alpha)
+        assertEquals("the paint waits on the night mode", 1f, alpha!!, 0.001f)
+    }
+
     /** The same reading, on the screen behind the first one. */
     private fun advancedAlphaOf(title: String): Float? {
         val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()

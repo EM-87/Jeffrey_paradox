@@ -39,10 +39,17 @@ import kotlin.math.sqrt
  * ajuste para conservar esas X candelas mientras pueda… a brillos bajos
  * (un 10 %, digamos) dimmar la esfera entera (a excepción del Glow in the
  * dark)… y debería llegar un punto (digamos 1 %) donde prácticamente solo
- * se vean los puntos." The paint gives what such paint gives, measured —
- * see [Lume.CANDELAS] — and the screen gives it back as far as it can;
- * the dial round it goes down from a tenth of the screen's brightness to
+ * se vean los puntos." The paint gives, with the screen at the top of its
+ * slider, the light it gives upright, and keeps those candelas as the
+ * screen is turned down, as far as the screen can give them — see
+ * [Lume.kept] — always added to the light of what it is painted on; the
+ * dial round it goes down from a tenth of the screen's brightness to
  * nothing at a hundredth.
+ *
+ * Its candelas were once those a real paint is measured to give, a
+ * twentieth of one an hour into the night: on a screen half up, under
+ * one level of its green, and laid over the hands rather than added to
+ * them — a black stripe down each, which is what "no funciona" was.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w891dp-h411dp-land-xxhdpi")
@@ -111,54 +118,38 @@ class ExhibitLumeTest {
         0.2126 * linear(Color.red(p)) + 0.7152 * linear(Color.green(p)) + 0.0722 * linear(Color.blue(p))
 
     /**
-     * The paint's light just charged: the measurements — 0.690, 0.350 and
-     * 0.050 cd/m² at five, ten and sixty minutes — over the curve's own
-     * shape at those times, their geometric mean. And how near the shape
-     * comes to each.
+     * The paint's light added to a pixel's, as light adds: each channel's
+     * light, undone from sRGB, is what was there and the share asked of
+     * the paint's colour, to within a pixel's rounding — over black, over
+     * the dimmed dial's greys and over a colour. Where the screen cannot
+     * give that much, as much as it can in the paint's own colour: the
+     * channel nearest its top at its top, and the light added in each
+     * channel still in the paint's proportions.
      */
     @Test
-    fun `the paint gives what such paint is measured to give`() {
-        val minutes = doubleArrayOf(5.0, 10.0, 60.0)
-        val measured = doubleArrayOf(0.690, 0.350, 0.050)
-        fun shape(m: Double) = (1.0 + m * 60_000.0 / 90_000.0).pow(-1.1)
-        val worked = exp(minutes.indices.sumOf { ln(measured[it] / shape(minutes[it])) } / minutes.size)
-        println("MEASURE the paint just charged: %.4f cd/m², worked out %.4f".format(Lume.CANDELAS, worked))
-        assertEquals(worked, Lume.CANDELAS, 1e-9)
-        for (i in minutes.indices) {
-            val given = Lume.candelas((minutes[i] * 60_000).toLong())
-            println("MEASURE at %.0f minutes: %.3f cd/m², measured %.3f".format(minutes[i], given, measured[i]))
-            assertEquals("at ${minutes[i]} minutes", 1.0, given / measured[i], 0.12)
-        }
-    }
-
-    /**
-     * The screen gives the paint's candelas back while it can: a pixel of
-     * [Lume.onScreen], its light by Rec. 709 times the screen's white,
-     * comes to what was asked, to within its rounding; and where the
-     * screen's white is too little for it, the paint's full colour.
-     */
-    @Test
-    fun `the screen gives the paint's candelas back while it can`() {
-        val full = luminance(Lume.COLOUR)
+    fun `the paint's light is added as light adds, while the screen can`() {
+        val unders = intArrayOf(0xFF000000.toInt(), 0xFF080810.toInt(), 0xFF454545.toInt(), 0xFF4C1818.toInt(), 0xFF05090C.toInt())
         var worst = 0.0
-        for (nits in doubleArrayOf(500.0, 201.2, 51.8, 15.0, 6.98, 2.0)) {
-            for (candelas in doubleArrayOf(3.24, 1.0, 0.344, 0.054)) {
-                val p = Lume.onScreen(candelas, nits)
-                if (candelas >= nits * full) {
-                    assertEquals("at $nits nits, $candelas cd/m² is more than the screen has", Lume.COLOUR, p)
-                    continue
-                }
-                val given = luminance(p) * nits
-                // A pixel is a whole number in each channel: within half a
-                // step of the green that carries most of the light.
-                val g = Color.green(p)
-                val step = (linear(minOf(255, g + 1)) - linear(maxOf(0, g - 1))) / 2 * 0.7152 * nits
-                worst = maxOf(worst, abs(given - candelas) / step)
-                assertEquals("at $nits nits, $candelas cd/m²", candelas, given, step)
+        for (under in unders) for (share in doubleArrayOf(0.0, 0.013, 0.12, 0.47, 0.9, 3.0)) {
+            val p = Lume.over(under, share)
+            assertEquals("not opaque", 0xFF, p ushr 24)
+            val added = DoubleArray(3) { i -> val shift = 16 - 8 * i; linear((p shr shift) and 0xFF) - linear((under shr shift) and 0xFF) }
+            val paint = DoubleArray(3) { i -> linear((Lume.COLOUR shr (16 - 8 * i)) and 0xFF) }
+            val room = DoubleArray(3) { i -> val shift = 16 - 8 * i; (1.0 - linear((under shr shift) and 0xFF)) / paint[i] }
+            val can = room.minOrNull()!!
+            val given = minOf(share, can)
+            for (i in 0..2) {
+                val code = (p shr (16 - 8 * i)) and 0xFF
+                val step = (linear(minOf(255, code + 1)) - linear(maxOf(0, code - 1))) / 4 + 1e-9
+                worst = maxOf(worst, Math.abs(added[i] - given * paint[i]) / step)
+                assertEquals("over %08x, %.3f of the paint, channel $i".format(under, share), given * paint[i], added[i], step)
+            }
+            if (share > can) {
+                val top = room.indices.minByOrNull { room[it] }!!
+                assertEquals("over %08x, %.3f of the paint: the screen's most not given".format(under, share), 255, (p shr (16 - 8 * top)) and 0xFF)
             }
         }
-        println("MEASURE the paint on screen against what was asked: at worst %.2f of a step of its green".format(worst))
-        assertEquals(0.0, Lume.dialLeft(0.005).toDouble(), 0.0)
+        println("MEASURE the paint's light over a pixel's: at worst %.2f of a half step off what was asked".format(worst))
     }
 
     /** The dial goes down from a tenth of the screen's brightness to nothing at a hundredth, evenly in the logarithm. */
@@ -183,28 +174,82 @@ class ExhibitLumeTest {
         return dot[1].toInt() * side + dot[0].toInt()
     }
 
+    /** A pixel's light against what was under it, in candelas, on a screen whose white is [nits]: Rec. 709's weights on what each channel added. */
+    private fun addedCandelas(p: Int, under: Int, nits: Double): Double =
+        (0.2126 * (linear(Color.red(p)) - linear(Color.red(under))) +
+            0.7152 * (linear(Color.green(p)) - linear(Color.green(under))) +
+            0.0722 * (linear(Color.blue(p)) - linear(Color.blue(under)))) * nits
+
     /**
      * In the exhibit at night the paint keeps its candelas as the screen
-     * goes down: the dot on twelve, its light by the pixel times the
-     * screen's white, is the paint's ten minutes into the night at every
-     * level the screen can give it at — and at the bottom of the slider,
-     * where it cannot, as much as the screen has.
+     * goes down: five hours into the night, on the minute hand, its light
+     * over the hand's own — the same hand bare by its tip — comes to what
+     * it gives upright with the screen at the top of its slider, at every
+     * level the screen can give it at; where the screen cannot, its green
+     * is at the screen's most. And at no level is it darker than the hand
+     * it is painted on, in any channel: the black stripe it was.
      */
     @Test
     fun `in the exhibit the paint keeps its candelas as the screen goes down`() {
-        val want = Lume.candelas(charged)
-        for (level in doubleArrayOf(0.6, 0.2, 0.05, 0.02, 0.0)) {
-            val view = clock(exhibit = true, level = level)
-            val p = shot(view, "exhibit-lume-%.2f".format(level))[twelve(view)]
+        // Five hours into the night, when the screen can give it down to
+        // a fifth of its brightness and not below a twentieth.
+        val since = 5 * 3_600_000L
+        val want = Lume.glow(since) * Surroundings.SCREEN_MOST * luminance(Lume.COLOUR)
+        for (level in doubleArrayOf(1.0, 0.6, 0.2, 0.05, 0.02, 0.0)) {
+            val view = clock(exhibit = true, level = level).apply { lumeChargedAtMs = at() - since }
+            val map = shot(view, "exhibit-lume-%.2f".format(level))
+            val on = view.lumeOnForTest(ClockView.Hand.MINUTE)
+            val off = view.bareHandForTest(ClockView.Hand.MINUTE)
+            val p = map[on[1].toInt() * side + on[0].toInt()]
+            val under = map[off[1].toInt() * side + off[0].toInt()]
             val nits = Surroundings.screenNits(level)
-            val given = luminance(p) * nits
-            println("MEASURE the screen at %.2f, %.1f nits: the paint's dot %08x gives %.3f cd/m², the paint %.3f".format(level, nits, p, given, want))
-            if (want < nits * luminance(Lume.COLOUR)) {
-                assertEquals("not the paint's candelas at $level", want, given, want * 0.05)
+            val given = addedCandelas(p, under, nits)
+            println("MEASURE the screen at %.2f, %.1f nits: the minute hand's paint %08x over the hand's %08x gives %.2f cd/m², the paint %.2f".format(level, nits, p, under, given, want))
+            for ((name, shift) in listOf("red" to 16, "green" to 8, "blue" to 0)) {
+                assertTrue("darker than the hand in its $name at $level: %08x over %08x".format(p, under), (p shr shift and 0xFF) >= (under shr shift and 0xFF))
+            }
+            val can = (1.0 - linear(Color.green(under))) * luminance(Lume.COLOUR) * nits
+            if (want < can * 0.98) {
+                assertEquals("not the paint's candelas at $level", want, given, want * 0.04)
             } else {
-                assertEquals("not as much as the screen has at $level", luminance(Lume.COLOUR) * nits, given, 0.05 * nits)
+                assertTrue("not as much as the screen has at $level: %08x".format(p), Color.green(p) >= 254)
             }
         }
+    }
+
+    /**
+     * The light the paint throws round it is a twentieth of what it gives,
+     * however far the screen is turned down: round the dot at twelve, on
+     * the face beside it, against the face further out. Taken from what
+     * the paint asks rather than what it gives, at a fiftieth of the
+     * screen's brightness the light round each dot was as strong as the
+     * dot — a ring of the paint round every mark.
+     */
+    @Test
+    fun `the paint's light round it is a twentieth of what it gives`() {
+        for (level in doubleArrayOf(0.6, 0.2, 0.02)) {
+            val view = clock(exhibit = true, level = level)
+            val map = shot(view)
+            val dot = view.lumeHourForTest(0)
+            val y = dot[1].toInt()
+            fun at(x: Float) = map[y * side + x.toInt()]
+            val core = at(dot[0])
+            val round = at(dot[0] + dot[2] * 1.5f)
+            val face = at(dot[0] + dot[2] * 3f)
+            val mark = keptMark(level)
+            val gives = linear(Color.green(core)) - linear(Color.green(mark))
+            val throws = linear(Color.green(round)) - linear(Color.green(face))
+            println("MEASURE at %.2f: the dot %08x over its mark %08x gives %.4f of the green's light, and round it %08x over the face %08x %.4f — %.3f of it".format(level, core, mark, gives, round, face, throws, throws / gives))
+            assertEquals("the light round the dot at $level", 0.05, throws / gives, 0.012)
+        }
+    }
+
+    /** The mark at twelve as the dial going down leaves it at [level]: the dimmed theme's mark, taken down to what the dial keeps. */
+    private fun keptMark(level: Double): Int {
+        val tick = ClockThemes.dim(ClockThemes.MIDNIGHT).tick
+        val keep = (Lume.dialLeft(level) * 255f + 0.5f).toInt()
+        fun channel(shift: Int) = (((tick shr shift) and 0xFF) * keep + 127) / 255
+        return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
 
     /** Whether a pixel is the paint's colour, at any strength: green well over red and blue, or nothing. */
@@ -251,16 +296,14 @@ class ExhibitLumeTest {
             println("MEASURE %s: %d pixels changed between half the screen's brightness and a hundredth".format(what, changed))
             assertEquals("$what: the screen's brightness changed the dial", 0, changed)
         }
-        // And upright at night the paint is as it was, as strong as the eye
-        // takes its glow — not the few candelas it gives, which on a screen
-        // half up are hardly a level of its green.
-        val upright = clock(exhibit = false, level = 0.5)
+        // And with the screen at the top of its slider the exhibit's paint
+        // is the paint upright: the light it keeps is the light it had.
+        val upright = clock(exhibit = false, level = 1.0)
         val p = shot(upright)[twelve(upright)]
-        val exhibited = clock(exhibit = true, level = 0.5)
+        val exhibited = clock(exhibit = true, level = 1.0)
         val q = shot(exhibited)[twelve(exhibited)]
-        println("MEASURE the paint's dot with the screen half up: upright %08x, in the exhibit %08x".format(p, q))
-        assertTrue("upright the paint is not as the eye takes it", Color.green(p) > 100)
-        assertTrue("in the exhibit the paint is not its candelas", Color.green(q) < 20)
+        println("MEASURE the paint's dot with the screen at its most: upright %08x, in the exhibit %08x".format(p, q))
+        assertEquals("the exhibit's paint is not the upright paint at the top of the slider", p, q)
     }
 
     /**

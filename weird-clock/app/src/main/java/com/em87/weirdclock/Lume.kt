@@ -11,16 +11,22 @@ package com.em87.weirdclock
  * the time, because the charge is held in traps of every depth and the
  * shallow ones empty first: L(t) = L₀·(1 + t/[TAU_MS])^(−[POWER]), with τ
  * a minute and a half and the power 1.1 — the shape such afterglows are
- * found to have, a power a little over one. By it the paint gives at ten
- * minutes a fifth of what it gave at the first, and at the hour a
- * thirtieth.
+ * found to have, a power a little over one, and the shape of one measured
+ * by DIN 67510-1 (Honeywell's Lumilux SN-F25: 0.690, 0.350 and 0.050
+ * cd/m² at five, ten and sixty minutes) to within a tenth. By it the paint
+ * gives at ten minutes a fifth of what it gave at the first, and at the
+ * hour a thirtieth.
  *
  * The eye does not see luminance; it sees brightness, which in the dark
  * goes roughly as its cube root (Stevens' law for a patch seen dark
- * adapted, exponent a third). So what is drawn is that: a glow that has
- * lost half of itself to the eye in the first ten minutes, a quarter is
- * left after an hour, and still a faint tenth at dawn — as the paint is
- * still just visible to an eye that has been in the dark all night.
+ * adapted, exponent a third): a glow that has lost half of itself to the
+ * eye in the first ten minutes, a quarter is left after an hour, and still
+ * a tenth at dawn. A screen cannot be as dark as the room — the paint's
+ * own candelas, a twentieth of one an hour into the night, are less than
+ * one level of a screen's green and less than an LCD gives for its black —
+ * so the paint is drawn as the eye takes it and not as a photometer would:
+ * its light that share of the screen's white, [glow], in its colour, added
+ * to the light of what it is painted on as light adds — see [over].
  */
 object Lume {
 
@@ -40,33 +46,6 @@ object Lume {
     /** And how bright that looks, from one at the start towards nought. */
     fun glow(ms: Long): Float = Math.pow(luminance(ms), SEEN).toFloat()
 
-    /**
-     * What such paint gives, measured: its luminance by DIN 67510-1, in
-     * candelas a square metre, five, ten and sixty minutes after the
-     * light went — 0.690, 0.350 and 0.050 for a strontium aluminate green
-     * (Honeywell's Lumilux SN-F25) — against the minutes.
-     */
-    private val MEASURED_MINUTES = doubleArrayOf(5.0, 10.0, 60.0)
-    private val MEASURED_CANDELAS = doubleArrayOf(0.690, 0.350, 0.050)
-
-    /**
-     * The paint's light just charged, in candelas a square metre: the
-     * curve of [luminance] laid on the measurements by least squares in
-     * the logarithm, its shape kept and its height fitted — 3.24. The
-     * shape agrees with them to within a tenth: ten minutes give 0.53 of
-     * five against 0.51 measured, the hour 0.16 of ten against 0.14.
-     */
-    val CANDELAS: Double = run {
-        var sum = 0.0
-        for (i in MEASURED_MINUTES.indices) {
-            sum += Math.log(MEASURED_CANDELAS[i]) - Math.log(luminance((MEASURED_MINUTES[i] * 60_000.0).toLong()))
-        }
-        Math.exp(sum / MEASURED_MINUTES.size)
-    }
-
-    /** The paint's light [ms] after it was charged, in candelas a square metre. */
-    fun candelas(ms: Long): Double = CANDELAS * luminance(ms)
-
     /** sRGB's curve undone: the light a channel's number [code], 0 to 255, stands for, nought to one. */
     fun light(code: Int): Double {
         val v = code / 255.0
@@ -80,24 +59,61 @@ object Lume {
         return (v * 255.0 + 0.5).toInt().coerceIn(0, 255)
     }
 
-    /** How much of the light of the screen's white the paint's colour gives, at full: Rec. 709's weights on its channels' light. */
-    val COLOUR_Y: Double =
-        0.2126 * light((COLOUR shr 16) and 0xFF) + 0.7152 * light((COLOUR shr 8) and 0xFF) + 0.0722 * light(COLOUR and 0xFF)
+    /**
+     * A pixel of [under] with the paint's light added: [share] of the
+     * light the paint's own colour gives at full, in each channel, added
+     * to the light that channel had — undone from sRGB, summed and put
+     * back, as light adds — and the colour that makes. Where the screen
+     * cannot give that much, as much as it can in the paint's colour: the
+     * share taken down until the channel nearest its top reaches it, so
+     * the paint never turns another colour for want of light.
+     */
+    fun over(under: Int, share: Double): Int {
+        val k = given(under, share)
+        var out = 0xFF shl 24
+        for (shift in CHANNELS) {
+            out = out or (code(light((under shr shift) and 0xFF) + k * light((COLOUR shr shift) and 0xFF)) shl shift)
+        }
+        return out
+    }
+
+    /** How much of [share] the screen can give over a pixel of [under] in the paint's colour: all of it, or as far as the channel nearest its top goes. */
+    fun given(under: Int, share: Double): Double {
+        var k = share.coerceAtLeast(0.0)
+        for (shift in CHANNELS) {
+            k = minOf(k, (1.0 - light((under shr shift) and 0xFF)) / light((COLOUR shr shift) and 0xFF))
+        }
+        return k
+    }
 
     /**
-     * The colour to light the screen's pixels with so that they give
-     * [candelas] a square metre — [share] of them, for the light the paint
-     * throws round it — on a screen whose white is [nits]: the paint's
-     * colour taken down in light by candelas / (nits · Y), as far as the
-     * screen goes. At its full colour it gives what the screen has, and no
-     * more: "que al bajar el brillo de la pantalla suban su valor luminoso
-     * de modo que se ajuste para conservar esas X candelas mientras pueda".
+     * What to add, channel by channel, to a pixel of [under] for it to
+     * become [over] it with [share] of the paint: for the light the paint
+     * throws round it, added to whatever it falls on — exact where that is
+     * [under]. Never less than nothing: light added never lowers a
+     * channel, and sRGB's curve there and back gives every number back.
      */
-    fun onScreen(candelas: Double, nits: Double, share: Double = 1.0): Int {
-        val k = if (nits <= 0.0) 1.0 else (candelas * share / (nits * COLOUR_Y)).coerceIn(0.0, 1.0)
-        fun channel(shift: Int) = code(light((COLOUR shr shift) and 0xFF) * k)
-        return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+    fun added(under: Int, share: Double): Int {
+        val to = over(under, share)
+        var out = 0xFF shl 24
+        for (shift in CHANNELS) {
+            out = out or ((((to shr shift) and 0xFF) - ((under shr shift) and 0xFF)) shl shift)
+        }
+        return out
     }
+
+    /**
+     * The paint's share of the screen's white in the exhibit, its [glow]
+     * now and the screen's white [nits] candelas a square metre: the light
+     * it gives upright with the screen at the top of its slider, kept as
+     * the screen is turned down — its share growing as the white shrinks —
+     * "para conservar esas X candelas mientras pueda"; [over] gives what
+     * the screen can of it.
+     */
+    fun kept(glow: Float, nits: Double): Double = glow * Surroundings.SCREEN_MOST / nits
+
+    /** Where red, green and blue sit in a colour. */
+    private val CHANNELS = intArrayOf(16, 8, 0)
 
     /**
      * How much of its light the dial keeps, the paint aside, with the

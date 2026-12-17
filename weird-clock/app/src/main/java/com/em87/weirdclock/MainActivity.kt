@@ -468,8 +468,55 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             }
         }
 
-    /** Whether the dial is currently wearing its dimmed night colors. */
+    /**
+     * Whether the night mode is keeping the house quiet now: the ticking
+     * turned down and the bells held — see [Prefs.NIGHT_DIM].
+     */
     private var appliedNightDim = false
+
+    /**
+     * Whether the screen is wearing the night now, dimmed: the night
+     * mode's night, or the one the dial's luminous paint brings with it —
+     * see [paintWanted]. The paint brings the dark and not the quiet.
+     */
+    private var appliedNightLook = false
+
+    /** Whether the dial wears its luminous paint: switched on, on the face that has it — see [Lume]. */
+    private fun paintWanted(): Boolean = FaceOptions.shows(face, Prefs.LUME) && prefs.getBoolean(Prefs.LUME, false)
+
+    /** Whether the paint was on when the preferences were last applied; null before the first time. */
+    private var paintWas: Boolean? = null
+
+    /** When the dial began showing its night to someone who had just put the paint on by day, by the phone's clock; and until when, by uptime. */
+    private var paintShownFrom = 0L
+    private var paintShownUntil = 0L
+
+    private fun paintShowing(): Boolean = SystemClock.uptimeMillis() < paintShownUntil
+
+    /**
+     * "Acabo de probar ambas activadas, tampoco aparecen las marcas
+     * luminiscentes" — at a quarter to nine in the evening, before the
+     * night's hours, when the paint had nothing to glow in, and an option
+     * that does nothing when it is switched on looks like one that does
+     * not work. So the paint put on outside the night is shown: the next
+     * time the dial is looked at, it has its night for [PAINT_SHOWN_MS],
+     * the paint just charged, and goes back to its day.
+     */
+    private fun showPaintIfPutOnByDay(paint: Boolean, night: Boolean) {
+        if (paintWas == false && paint && !night) {
+            paintShownFrom = TimeKeeper.nowMs()
+            paintShownUntil = SystemClock.uptimeMillis() + PAINT_SHOWN_MS
+        }
+        if (!paint) paintShownUntil = 0L
+        paintWas = paint
+    }
+
+    /** The night the screen should be wearing now, and the quiet the house should have: what [appliedNightLook] and [appliedNightDim] are kept to. */
+    private fun nightWanted(): Pair<Boolean, Boolean> {
+        val night = isNightNow()
+        val quiet = prefs.getBoolean(Prefs.NIGHT_DIM, false) && night
+        return (quiet || (paintWanted() && (night || paintShowing()))) to quiet
+    }
 
     /** Last seen uiMode, to recreate on system light/dark changes. */
     private var lastUiMode = 0
@@ -794,12 +841,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             }
             s3Sand?.setTime(countdownTotalMs, countdownRemaining())
 
-            // Night falls (or lifts) while the app is open: re-dress the dial.
-            if (prefs.getBoolean(Prefs.NIGHT_DIM, false) &&
-                isNightNow() != appliedNightDim
-            ) {
-                applyPreferences()
-            }
+            // Night falls (or lifts) while the app is open, or the paint's
+            // night shown by day is over: re-dress the dial.
+            if (nightWanted() != (appliedNightLook to appliedNightDim)) applyPreferences()
 
             showReassembleIfNeeded()
 
@@ -831,7 +875,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         if (surroundColour == 0) return
         window.setBackgroundDrawable(
             android.graphics.drawable.ColorDrawable(
-                if (appliedNightDim) ClockThemes.dimColour(surroundColour) else surroundColour
+                if (appliedNightLook) ClockThemes.dimColour(surroundColour) else surroundColour
             )
         )
     }
@@ -3608,7 +3652,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * of undoing it.
      */
     private fun shownAlpha(view: View): Float =
-        if (view === alarmsContainer && appliedNightDim) NIGHT_DIM_ALPHA else 1f
+        if (view === alarmsContainer && appliedNightLook) NIGHT_DIM_ALPHA else 1f
 
     private val fadeTokens = HashMap<View, Int>()
 
@@ -5233,8 +5277,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // being wound: it is one of the two hands you are placing.
         cv.showMinuteHand = prefs.getBoolean(Prefs.MINUTE_HAND, true)
         cv.secondMotion = DialSettings.secondMotion(prefs)
-        cv.lume = prefs.getBoolean(Prefs.LUME, false)
-        cv.lumeChargedAtMs = NightWindow.lastStart(
+        val paint = paintWanted()
+        showPaintIfPutOnByDay(paint, isNightNow())
+        cv.lume = paint
+        // Charged by the day and giving it back from the moment the night
+        // began — or, shown by day, just now.
+        cv.lumeChargedAtMs = if (paintShowing()) paintShownFrom else NightWindow.lastStart(
             TimeKeeper.nowMs(), prefs.getInt(Prefs.NIGHT_FROM, NightWindow.DEFAULT_FROM)
         )
         cv.mirrored = prefs.getBoolean(Prefs.MIRROR, false)
@@ -5243,8 +5291,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // to — see applyMode().
         cv.fastHand = if (dialJob != null) ClockView.FastHandMode.NONE else readFastHand()
         // Night mode: after 22:00 (and before 07:00) the whole outfit dims
-        // to 30% so the bedroom stays dark.
-        appliedNightDim = prefs.getBoolean(Prefs.NIGHT_DIM, false) && isNightNow()
+        // to 30% so the bedroom stays dark, and the house goes quiet. The
+        // dial's luminous paint brings the dark without the quiet: a paint
+        // that glows only when another switch is on as well was one that,
+        // switched on by itself, did nothing at all.
+        nightWanted().let { (look, quiet) ->
+            appliedNightLook = look
+            appliedNightDim = quiet
+        }
         val resolvedTheme = ClockThemes.resolve(this, prefs.getString(Prefs.THEME, "midnight"))
             // A pale theme chosen by name is a pale theme on the faces
             // that have a day. On the one that has not it is the night
@@ -5254,8 +5308,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             .let { if (face.alwaysNight && ClockThemes.isPaleFace(it)) ClockThemes.MIDNIGHT else it }
             // The digits on the black theme, or on any dark one at night,
             // stand on black: their pixels off — see [ClockThemes.PITCH].
-            .let { if (face == Face.DIGITAL && ClockThemes.digitsOnBlack(it, appliedNightDim)) ClockThemes.pitch(it) else it }
-            .let { if (appliedNightDim) ClockThemes.dim(it) else it }
+            .let { if (face == Face.DIGITAL && ClockThemes.digitsOnBlack(it, appliedNightLook)) ClockThemes.pitch(it) else it }
+            .let { if (appliedNightLook) ClockThemes.dim(it) else it }
         cv.theme = resolvedTheme
         pagesOnBlack = resolvedTheme.face == ClockThemes.PITCH
         paintPages()
@@ -5263,7 +5317,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // phone's own grey at three fifths and three quarters, they were the
         // brightest thing on a screen dimmed for the night: 153, 149 and
         // 159 beside digits at 0, 68 and 76.
-        val buttons = if (appliedNightDim) NIGHT_BUTTONS else 1f
+        val buttons = if (appliedNightLook) NIGHT_BUTTONS else 1f
         homeButtonRow?.alpha = buttons
         settingsButton?.alpha = settingsRest * buttons
         paintSurround()
@@ -6888,6 +6942,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
         /** How much of themselves the page's buttons keep at night: what the night leaves of a colour. */
         private const val NIGHT_BUTTONS = 0.30f
+
+        /** How long the dial shows its night to someone who has just put the luminous paint on by day: long enough to look, and go back. */
+        private const val PAINT_SHOWN_MS = 8_000L
 
         /**
          * How fast a swipe on the stage must be going, in dp a second, to

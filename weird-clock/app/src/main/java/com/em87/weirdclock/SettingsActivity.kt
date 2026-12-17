@@ -1018,7 +1018,13 @@ class SettingsActivity : AppCompatActivity() {
             // style up before turning the bells on is an ordinary thing to
             // want, and hiding the row would have refused it while looking
             // like the app had lost the setting.
-            dimmedWhen(Prefs.NIGHT_DIM, Prefs.NIGHT_WINDOW, Prefs.LUME)
+            // The night's hours are the night mode's, and the dial's
+            // luminous paint glows in them too, night mode or not.
+            dimmedUnless(Prefs.NIGHT_WINDOW) {
+                val prefs = preferenceManager.sharedPreferences
+                prefs?.getBoolean(Prefs.NIGHT_DIM, false) == true ||
+                    (prefs?.getBoolean(Prefs.LUME, false) == true && FaceOptions.shows(face(), Prefs.LUME))
+            }
             dimmedWhen(
                 Prefs.BELLS,
                 Prefs.BELL_MARKS, Prefs.BELL_STYLE, Prefs.BELL_STYLE_SUNDIAL, Prefs.BELLS_BACKGROUND,
