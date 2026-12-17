@@ -1,5 +1,16 @@
 package com.em87.weirdclock
 
+import android.app.AlarmManager
+import android.app.KeyguardManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.preference.PreferenceManager
+import java.util.Calendar
+
 /**
  * The clock on the bedside table: put on its charger at night, at home,
  * the phone comes up by itself as the clock on its side — see [Exhibit].
@@ -143,6 +154,121 @@ object Nightstand {
         Verdict.BUSY -> Plan(null, nowMs + SOON_MS, true)
         Verdict.AWAY -> Plan(null, nowMs + AWAY_MS, true)
     }
+
+    // ------------------------------------------------------------ the phone
+
+    /**
+     * Looks: what is true now, decided — see [decide] — acted on, and the
+     * next look booked — see [plan]. Called by its own two alarms, by the
+     * phone starting, the app being updated and the clock being set or
+     * moved — see [RearmReceiver] — by the settings, by the clock coming
+     * to the front, and by the charger coming out under the clock. What
+     * it decided, for whoever asks.
+     */
+    fun look(context: Context, nowMs: Long = System.currentTimeMillis()): Verdict {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val from = prefs.getInt(Prefs.NIGHT_FROM, NightWindow.DEFAULT_FROM)
+        val armed = prefs.getBoolean(Prefs.NIGHTSTAND_ARMED, false)
+        val verdict = decide(
+            Facts(
+                on = prefs.getBoolean(Prefs.NIGHTSTAND, false),
+                mayOpen = mayOpen(context),
+                nightOnly = prefs.getBoolean(Prefs.NIGHTSTAND_NIGHT, true),
+                hour = Calendar.getInstance().apply { timeInMillis = nowMs }.get(Calendar.HOUR_OF_DAY),
+                from = from,
+                to = prefs.getInt(Prefs.NIGHT_TO, NightWindow.DEFAULT_TO),
+                plugged = Residence.charging(context),
+                armed = armed,
+                inHand = inHand(context),
+                busy = AlarmService.ringing || OnTheLine.now(context),
+                homeOnly = prefs.getBoolean(Prefs.NIGHTSTAND_HOME, true),
+                atHome = { Residence.atHomeNow(context, nowMs) }
+            )
+        )
+        // Written before the screen is asked for, so that the screen's own
+        // first look, or a second alarm due at the same moment, finds it
+        // spent.
+        val after = armedAfter(verdict, armed)
+        if (after != armed) prefs.edit().putBoolean(Prefs.NIGHTSTAND_ARMED, after).apply()
+        if (verdict == Verdict.SHOW) open(context, nowMs)
+        book(context, plan(verdict, nowMs, from))
+        return verdict
+    }
+
+    /**
+     * Whether Android lets the app bring its screen up from behind: before
+     * Android 10, always; from it, with leave to draw over other apps,
+     * which the owner gives in the phone's settings.
+     */
+    fun mayOpen(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context)
+
+    /** Whether the phone is in somebody's hands: its screen on, and not locked. */
+    fun inHand(context: Context): Boolean =
+        context.getSystemService(PowerManager::class.java)?.isInteractive == true &&
+            context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
+
+    /** What brings the clock up as the bedside clock: a screen of its own, over whatever was left before. */
+    fun intent(context: Context): Intent = Intent(context, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        .putExtra(MainActivity.EXTRA_NIGHTSTAND, true)
+
+    /**
+     * Asks for the screen, and notes when: a screen that never says it
+     * came — see [cameUp] — is Android having said no, which the settings
+     * then say.
+     */
+    private fun open(context: Context, nowMs: Long) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putLong(Prefs.NIGHTSTAND_TRIED, nowMs).apply()
+        try {
+            context.startActivity(intent(context))
+        } catch (e: RuntimeException) {
+            // Refused outright: the same as refused in silence, and noted
+            // the same way, by the screen never saying it came.
+        }
+    }
+
+    /** The screen came, at [nowMs]: see [open]. */
+    fun cameUp(context: Context, nowMs: Long = System.currentTimeMillis()) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putLong(Prefs.NIGHTSTAND_CAME, nowMs).apply()
+    }
+
+    /**
+     * Books the next look: the glance on the clock that does not wake the
+     * phone, exact, and allowed through the deep sleep so that the ration
+     * Android keeps on an app's ordinary alarms by how recently it was
+     * opened never holds it back — see [ClockWidgetProvider] — and the
+     * round on the one that does, through the deep sleep or not as the
+     * plan says. Either one not wanted is taken back.
+     */
+    private fun book(context: Context, plan: Plan) {
+        val manager = context.getSystemService(AlarmManager::class.java) ?: return
+        val glance = pending(context, ACTION_GLANCE)
+        val round = pending(context, ACTION_ROUND)
+        if (plan.glanceAt == null) manager.cancel(glance) else exact(manager, AlarmManager.RTC, plan.glanceAt, glance, true)
+        if (plan.wakeAt == null) manager.cancel(round) else exact(manager, AlarmManager.RTC_WAKEUP, plan.wakeAt, round, plan.throughDoze)
+    }
+
+    private fun exact(manager: AlarmManager, type: Int, at: Long, operation: PendingIntent, throughDoze: Boolean) {
+        try {
+            if (throughDoze) manager.setExactAndAllowWhileIdle(type, at, operation) else manager.setExact(type, at, operation)
+        } catch (e: SecurityException) {
+            // No exact alarms on this phone: a look a little late is still
+            // a look.
+            if (throughDoze) manager.setAndAllowWhileIdle(type, at, operation) else manager.set(type, at, operation)
+        }
+    }
+
+    private fun pending(context: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        0,
+        Intent(context, NightstandReceiver::class.java).setAction(action),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    /** The two alarms' own names: the glance, which never wakes the phone, and the round, which does. */
+    const val ACTION_GLANCE = "com.em87.weirdclock.action.NIGHTSTAND_GLANCE"
+    const val ACTION_ROUND = "com.em87.weirdclock.action.NIGHTSTAND_ROUND"
 
     /** How often it glances, on the clock that does not wake the phone. */
     const val GLANCE_MS = 2 * 60_000L

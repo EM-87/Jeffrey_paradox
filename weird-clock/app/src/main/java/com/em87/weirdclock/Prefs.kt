@@ -823,6 +823,26 @@ object Prefs {
     const val RESIDENCE = "pref_residence"
 
     /**
+     * The bedside clock — see [Nightstand]: whether the phone comes up as
+     * the clock on its side when it is put on its charger. Off unless
+     * turned on; and, refining it, only in the night's hours and only at
+     * home, both on unless turned off.
+     */
+    const val NIGHTSTAND = "pref_nightstand"
+    const val NIGHTSTAND_NIGHT = "pref_nightstand_night"
+    const val NIGHTSTAND_HOME = "pref_nightstand_home"
+
+    /**
+     * Findings, not settings, like [EXACT_DENIED]: whether the next time
+     * on the charger may bring the clock up — see [Nightstand.armedAfter]
+     * — and when it last tried to, and when the screen last said it came,
+     * wall-clock milliseconds. Nothing writes them but [Nightstand].
+     */
+    const val NIGHTSTAND_ARMED = "pref_nightstand_armed"
+    const val NIGHTSTAND_TRIED = "pref_nightstand_tried"
+    const val NIGHTSTAND_CAME = "pref_nightstand_came"
+
+    /**
      * The way in to the cycle sheet. Not a value — nothing is stored under
      * it; the record itself lives in [CycleStore] under its own key.
      */

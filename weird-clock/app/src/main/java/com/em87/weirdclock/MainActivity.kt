@@ -6604,6 +6604,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
          */
         const val EXTRA_SHOW_FACE = "extra_show_face"
 
+        /**
+         * From the bedside clock's watch — see [Nightstand]: the phone has
+         * been put on its charger, and the clock comes up on its side, over
+         * the lock, and stays lit until the charger comes out.
+         */
+        const val EXTRA_NIGHTSTAND = "extra_nightstand"
+
         // The pager's three columns. Which card of each is showing is the
         // row's business, and both live in Cards, where the shape is.
         const val PAGE_LEFT = Cards.PAGE_LEFT

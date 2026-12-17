@@ -190,6 +190,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- The bedside clock's looks: its own two alarms, nobody else's. -->
+        <receiver
+            android:name=".NightstandReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".ClockWidgetProvider"
             android:exported="false"

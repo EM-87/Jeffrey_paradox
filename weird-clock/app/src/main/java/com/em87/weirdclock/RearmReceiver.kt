@@ -47,6 +47,9 @@ class RearmReceiver : BroadcastReceiver() {
                 IftttStore.moveKeyOut(context)
                 AlarmScheduler.update(context)
                 BellScheduler.update(context)
+                // And the bedside clock's watch, which is two alarms of the
+                // same kind with the same four problems.
+                Nightstand.look(context)
             }
         }
     }
