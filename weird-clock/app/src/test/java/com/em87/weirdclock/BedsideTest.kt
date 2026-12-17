@@ -1,5 +1,6 @@
 package com.em87.weirdclock
 
+import android.view.MotionEvent
 import android.view.View
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
@@ -11,6 +12,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
 
 /**
  * The clock on its side, with the screen to itself.
@@ -115,30 +118,27 @@ class BedsideTest {
     /**
      * And the dial: its buttons go, and the bars, which the page keeps
      * clear of and which on its side come out of the shorter side — the
-     * one the dial is as big as. A tap on the glass, anywhere a tap does
-     * not already mean something, brings them back for a moment.
+     * one the dial is as big as. And a tap on the glass brings none of
+     * them back: "si hago tap una vez sale del modo expo, me figuran las
+     * barras … el engranaje de opciones y los cronómetros, esto no debería
+     * pasar". Put up to be looked at, the dial has nothing for a tap on
+     * nothing to do; standing the phone up is the way back.
      */
     @Test
-    fun `a dial on its side loses its buttons and the bars, and a tap brings them back`() {
+    fun `a dial on its side loses its buttons and the bars, and a tap brings nothing back`() {
         settled(Face.ANALOG)
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             val app = c.get()
             val dial = app.findViewById<ClockView>(R.id.clock_view)
             assertTrue("upright, the bars", barsShown(app))
-            assertEquals("upright, a tap on the dial", null, dial.onPlainTap)
             turnSideways(app)
-            assertTrue("the dial on its side is not a bedside clock", app.bedsideForTest())
-            assertEquals("the row of buttons", View.GONE, app.findViewById<View>(R.id.home_button_row).visibility)
-            assertEquals("the gear", View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
-            assertFalse("the bars", barsShown(app))
-
-            dial.onPlainTap!!.invoke()
-            assertFalse("the tap did nothing", app.bedsideForTest())
-            assertEquals(View.VISIBLE, app.findViewById<View>(R.id.home_button_row).visibility)
-            assertTrue(barsShown(app))
-            dial.onPlainTap!!.invoke()
-            assertTrue("a second tap did not put them away", app.bedsideForTest())
+            away(app, "on its side")
+            // Between the middle and the twelve, where no numeral is.
+            tap(dial, dial.width * 0.5f, dial.height * 0.5f - dial.width * 0.2f)
+            away(app, "after a tap on the dial")
+            tap(dial, dial.width * 0.5f, dial.height * 0.5f - dial.width * 0.2f)
+            away(app, "after a second")
         }
     }
 
@@ -146,35 +146,53 @@ class BedsideTest {
     private fun barsShown(app: MainActivity): Boolean =
         app.window.decorView.rootWindowInsets.isVisible(android.view.WindowInsets.Type.statusBars())
 
+    /** Still the bedside clock: no row of buttons, no gear, no bars. */
+    private fun away(app: MainActivity, what: String) {
+        assertTrue("$what: no longer the bedside clock", app.bedsideForTest())
+        assertEquals("$what: the row of buttons", View.GONE, app.findViewById<View>(R.id.home_button_row).visibility)
+        assertEquals("$what: the gear", View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
+        assertFalse("$what: the bars", barsShown(app))
+    }
+
+    /** One finger down and up on [view], and long enough after for it to be sure it was one tap. */
+    private fun tap(view: View, x: Float, y: Float) {
+        val down = android.os.SystemClock.uptimeMillis()
+        for ((action, at) in listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 60)) {
+            val e = MotionEvent.obtain(down, at, action, x, y, 0)
+            view.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+    }
+
     /**
-     * A tap brings the buttons back, and a second one puts them away.
+     * Nor does a tap on the digits, once or twice, and they stay as big as
+     * the screen.
      *
-     * The only way off a screen with nothing on it for somebody who does
-     * not know that a swipe is one. A control that only works in one
-     * direction is half a control, so both directions are checked.
+     * It used to be the only way off a screen with nothing on it for
+     * somebody who did not know that a swipe was one; the phone stood up
+     * again is the way off now, which anybody finds.
      */
     @Test
-    fun `a tap on the glass brings the buttons back, and another puts them away`() {
+    fun `a tap on the digits brings nothing back`() {
         settled(Face.DIGITAL)
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             val app = c.get()
             val digits = app.digitalForTest()!!
             turnSideways(app)
-            assertTrue(app.bedsideForTest())
-
-            digits.onTapped!!.invoke()
-            assertFalse("the tap did nothing", app.bedsideForTest())
-            assertEquals(
-                View.VISIBLE,
-                app.findViewById<View>(R.id.home_button_row).visibility
-            )
-            // The digits stay big while the buttons are up: this is still
-            // the bedside clock, with its controls showing for a moment.
-            assertTrue(digits.fullScreen)
-
-            digits.onTapped!!.invoke()
-            assertTrue("a second tap did not put them away", app.bedsideForTest())
+            away(app, "on its side")
+            tap(digits, digits.width * 0.5f, digits.height * 0.5f)
+            away(app, "after a tap on the digits")
+            assertTrue("the digits are card-sized again", digits.fullScreen)
+            tap(digits, digits.width * 0.3f, digits.height * 0.7f)
+            away(app, "after a second")
+            // And stood up, everything is back.
+            app.findViewById<View>(R.id.pager).layout(0, 0, 411, 891)
+            app.applyBedsideForTest()
+            assertFalse("stood up, still the bedside clock", app.bedsideForTest())
+            assertEquals("stood up, the row of buttons", View.VISIBLE, app.findViewById<View>(R.id.home_button_row).visibility)
+            assertTrue("stood up, the bars", barsShown(app))
         }
     }
 

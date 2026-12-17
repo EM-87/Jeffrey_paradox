@@ -266,13 +266,11 @@ class BedsidePinchTest {
     }
 
     @Test
-    fun `two fingers moved apart make it larger, together smaller, and neither is a tap`() {
-        var taps = 0
+    fun `two fingers moved apart make it larger, together smaller`() {
         var written = 0f
         // The plain one, which comes with the most margin to be pinched
         // out into: a tenth of its size.
         val clock = bedside(DigitStyle.PLAIN) {
-            onTapped = { taps++ }
             onBedsideZoomed = { written = it }
         }
         ink(clock)
@@ -290,12 +288,9 @@ class BedsidePinchTest {
         assertTrue("fingers moved together by a quarter made it $smaller where it was $larger", smaller < larger * 0.85f)
         assertTrue("and smaller than it may be: $smaller", smaller >= 0.6f)
         assertEquals("what was written down that time", smaller, written, 0f)
-        assertEquals("taps counted in two pinches", 0, taps)
-        // Nor is one made by a single finger moving while the other
-        // stays where it came down and is lifted inside the time a tap
-        // takes: the finger that stayed has done everything a tap does.
-        // The two before could not have said, both of their fingers
-        // having moved further than a tap may.
+        // And one made with a single finger moving while the other stays
+        // where it came down, lifted inside the time a tap takes, is a
+        // pinch all the same.
         val before = clock.bedsideZoomDrawnForTest()
         val began = android.os.SystemClock.uptimeMillis()
         val still = clock.width / 2f - 400f
@@ -315,18 +310,17 @@ class BedsidePinchTest {
         ink(clock)
         assertTrue("the pinch with one finger still took $took ms, which is inside a tap", took < 400L)
         assertTrue("and was a pinch: ${clock.bedsideZoomDrawnForTest()} from $before", clock.bedsideZoomDrawnForTest() > before * 1.05f)
-        assertEquals("taps counted in a pinch whose first finger never moved", 0, taps)
         pinch(clock, 1400f, 1050f)
         ink(clock)
         assertEquals("what was written down the last time", clock.bedsideZoomDrawnForTest(), written, 0f)
         val smallest = clock.bedsideZoomDrawnForTest()
-        // One finger down and up is still a tap.
+        // One finger down and up changes the size of nothing.
         val down = android.os.SystemClock.uptimeMillis()
         one(clock, MotionEvent.ACTION_DOWN, 500f, 500f, down)
         ShadowSystemClock.advanceBy(Duration.ofMillis(60))
         one(clock, MotionEvent.ACTION_UP, 500f, 500f, down)
-        assertEquals("a tap after the pinches", 1, taps)
-        assertEquals("and it changed the size of nothing", smallest, clock.bedsideZoomDrawnForTest(), 0f)
+        ink(clock)
+        assertEquals("a tap after the pinches", smallest, clock.bedsideZoomDrawnForTest(), 0f)
     }
 
     // ---------------------------------------------------------------- the app

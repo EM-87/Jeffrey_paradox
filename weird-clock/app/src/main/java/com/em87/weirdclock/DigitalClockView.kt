@@ -382,16 +382,6 @@ class DigitalClockView @JvmOverloads constructor(
     internal fun bedsideZoomDrawnForTest(): Float = zoomDrawn
     internal fun bedsideZoomRoomForTest(): Float = zoomRoom
 
-    /**
-     * A tap on the glass, when there is nothing else for a tap to do.
-     *
-     * The bedside clock has no buttons on it, and something has to bring
-     * them back for somebody who does not know that a swipe is the way
-     * out. A tap is that something; it is not offered while a bar can be
-     * poked out or a drum turned, because those are what a tap means then.
-     */
-    var onTapped: (() -> Unit)? = null
-
     /** Whether the unlit bars are drawn faintly behind the lit ones. */
     var ghosts: Boolean = true
         set(value) {
@@ -1736,7 +1726,6 @@ class DigitalClockView @JvmOverloads constructor(
         // whatever one finger would have done there.
         if (fullScreen && pinchTouch(event)) return true
         if (pokeable && style == DigitStyle.SEGMENT) return pokeTouch(event)
-        if (onTapped != null) return tapTouch(event)
         return super.onTouchEvent(event)
     }
 
@@ -1791,44 +1780,6 @@ class DigitalClockView @JvmOverloads constructor(
             parent?.requestDisallowInterceptTouchEvent(true)
         }
         return pinched
-    }
-
-    /** Where and when a finger came down, for telling a tap from a swipe. */
-    private var tapX = 0f
-    private var tapY = 0f
-    private var tapAt = 0L
-
-    /**
-     * A tap, and only a tap.
-     *
-     * Down and up in the same place inside the time it takes to tap is a
-     * tap; anything else is the pager's sideways swipe or a finger resting
-     * on the glass, and both of those have to go on working — which is why
-     * this measures rather than treating every touch as a press.
-     */
-    private fun tapTouch(event: android.view.MotionEvent): Boolean {
-        when (event.actionMasked) {
-            android.view.MotionEvent.ACTION_DOWN -> {
-                tapX = event.x
-                tapY = event.y
-                tapAt = android.os.SystemClock.uptimeMillis()
-            }
-            android.view.MotionEvent.ACTION_UP -> {
-                val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
-                val moved = kotlin.math.hypot(event.x - tapX, event.y - tapY)
-                val took = android.os.SystemClock.uptimeMillis() - tapAt
-                if (moved <= slop && took <= TAP_MS) {
-                    performClick()
-                    onTapped?.invoke()
-                }
-            }
-        }
-        return true
-    }
-
-    override fun performClick(): Boolean {
-        super.performClick()
-        return true
     }
 
     /**
@@ -2935,8 +2886,6 @@ class DigitalClockView @JvmOverloads constructor(
         private const val BLOCK_FILL = 0.95f
         private const val CHIP_BLOCK_FILL = 0.80f
 
-        /** The longest a press can be and still count as a tap. */
-        private const val TAP_MS = 400L
 
         /**
          * The ladder of other cities: how big a rung is, how much air is

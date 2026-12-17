@@ -194,24 +194,29 @@ class ExhibitModeTest {
     }
 
     /**
-     * A tap anywhere on the month brings the buttons back, as one on the
-     * dial does, and does not open the day: this is a month put up to be
+     * "Si hago tap una vez sale del modo expo, me figuran las barras … el
+     * engranaje de opciones y los cronómetros, esto no debería pasar." A
+     * tap anywhere on the month is nothing: it opens no day, and brings
+     * back neither the buttons nor the bars. This is a month put up to be
      * looked at. On a day to come and on one gone alike.
      */
     @Test
-    fun `a tap on the month brings the buttons back`() = app { app ->
+    fun `a tap on the month is nothing`() = app { app ->
         val month = app.exhibitCalendarForTest()!!
-        assertEquals(View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
+        fun away() {
+            assertEquals("the gear", View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
+            assertEquals("the row of buttons", View.GONE, app.findViewById<View>(R.id.home_button_row).visibility)
+            assertFalse("the bars", app.window.decorView.rootWindowInsets.isVisible(android.view.WindowInsets.Type.statusBars()))
+        }
+        away()
         // The grid of days is the lower four fifths: the middle of it.
         tap(month, month.width * 0.5f, month.height * 0.6f)
-        assertEquals("a tap on the month left the buttons away", View.VISIBLE, app.findViewById<View>(R.id.settings_button).visibility)
+        away()
         assertNull("a tap on the month opened something", org.robolectric.shadows.ShadowDialog.getLatestDialog())
-        // Away again after their while.
-        idle(Bedside.CHROME_MS / 1000 + 1)
-        assertEquals(View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
+        assertEquals("and clicked as if it had", -1, org.robolectric.Shadows.shadowOf(month).lastHapticFeedbackPerformed())
         // And the top left of the grid, a day gone or not one at all.
         tap(month, month.width * 0.1f, month.height * 0.3f)
-        assertEquals("a tap on the month's first row left the buttons away", View.VISIBLE, app.findViewById<View>(R.id.settings_button).visibility)
+        away()
     }
 
     /** Stood up, it is the dial's card as it was: the whole screen, the doors and the swipe back. */

@@ -139,14 +139,6 @@ class CalendarPageView @JvmOverloads constructor(
     /** Fired when the user taps a day cell of the shown month. */
     var onDayTap: ((day: Int) -> Unit)? = null
 
-    /**
-     * Fired when a tap on the days lands on nothing a tap does anything
-     * to: between them, or on a day gone with nothing on it. For a month
-     * put up to be looked at — see [Exhibit] — where every tap means the
-     * same.
-     */
-    var onIdleTap: (() -> Unit)? = null
-
     /** Fired when the shown month changes (chevrons or today-jump). */
     var onMonthChanged: (() -> Unit)? = null
 
@@ -461,15 +453,15 @@ class CalendarPageView @JvmOverloads constructor(
                     }
                     return true
                 }
-                val day = dayAt(event.x, event.y)
+                val day = dayAt(event.x, event.y) ?: return true
                 // There is nothing to schedule in the past; an old day
                 // opens only to show what it already holds.
-                if (day == null || (isPast(day) && !markedDays.contains(day))) {
-                    onIdleTap?.invoke()
-                    return true
-                }
+                if (isPast(day) && !markedDays.contains(day)) return true
+                // And a month put up to be looked at opens nothing, and
+                // does not click as if it had: see [Exhibit].
+                val open = onDayTap ?: return true
                 performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                onDayTap?.invoke(day)
+                open(day)
                 return true
             }
         }

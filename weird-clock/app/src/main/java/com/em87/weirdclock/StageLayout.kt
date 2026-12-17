@@ -23,12 +23,15 @@ class StageLayout @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : HalvesLayout(context, attrs) {
 
-    /** What the stage is told: a swipe begun, how far it has gone, and let go. */
+    /**
+     * What the stage is told: a swipe begun, how far it has gone, and let
+     * go. Not a tap: the stage is put up to be looked at, and a tap on it
+     * is nothing — see [Bedside].
+     */
     interface Listener {
         fun onStageStart()
         fun onStageMove(dx: Float)
         fun onStageRelease(dx: Float, speed: Float)
-        fun onStageTap()
     }
 
     var listener: Listener? = null
@@ -91,7 +94,7 @@ class StageLayout @JvmOverloads constructor(
         when (event.actionMasked) {
             // Down on nothing — beside the dial, or under the alarms' empty
             // half — is the stage's to watch: a swipe from there is as good
-            // as one from anywhere, and a tap there brings the buttons back.
+            // as one from anywhere.
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
                 downY = event.y
@@ -111,8 +114,6 @@ class StageLayout @JvmOverloads constructor(
                         it.xVelocity
                     } ?: 0f
                     stage.onStageRelease(event.x - originX, speed)
-                } else {
-                    stage.onStageTap()
                 }
                 dragging = false
                 forget()

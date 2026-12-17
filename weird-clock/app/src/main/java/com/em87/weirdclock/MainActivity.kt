@@ -1037,7 +1037,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      */
     private var bedside = false
 
-    /** Set while a tap has brought the buttons back for a few seconds. */
+    /** Set while a tap beside the world's desk has brought its buttons back for a few seconds — see [Desk]. */
     private var chromeShownAt = 0L
 
     private val hideChromeAgain = Runnable { applyBedside() }
@@ -1056,18 +1056,19 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         applyExhibit()
         applyAlarmSplit()
         if (!face.bedside) return
-        // Two answers, not one. The first is whether this is a bedside
-        // clock at all — which is what decides whether a tap means
-        // anything — and the second is whether its buttons happen to be
-        // showing this second, which a tap has just changed.
-        val standing = Bedside.wanted(
+        // On its side it is put up to be looked at, and nothing on it
+        // brings the card's furniture back: "si hago tap una vez sale del
+        // modo expo, me figuran las barras … el engranaje de opciones y
+        // los cronómetros, esto no debería pasar". A tap that did was a
+        // tap that left the stage; the way back to the buttons is to
+        // stand the phone up.
+        val want = Bedside.wanted(
             face, showingCard(), Bedside.landscape(pager.width, pager.height)
         )
-        val want = standing && !chromeIsBeingShown()
         bedside = want
         // The digits grow into the screen; the dial is as big as its
         // shorter side already, once the bars are out of it.
-        digitalView?.fullScreen = standing
+        digitalView?.fullScreen = want
         val furniture = if (want) View.GONE else View.VISIBLE
         settingsButton?.visibility = furniture
         homeButtonRow?.visibility = furniture
@@ -1076,8 +1077,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // showing it is not.
         if (want) reassembleButton?.visibility = View.GONE else showReassembleIfNeeded()
         SystemChrome.bars(this, hidden = want)
-        digitalView?.onTapped = if (standing) ({ revealChrome() }) else null
-        clockView?.onPlainTap = if (standing && face.hands) ({ revealChrome() }) else null
     }
 
     /** Whether the world and the solar system are standing side by side — see [Desk]. */
@@ -1223,8 +1222,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * back again. The digits: the whole screen, and a swipe either way
      * brings the month beside the alarms in across it, and a swipe either
      * way takes it off again. The clock is the one that takes the screen
-     * still — see [Bedside] — with its buttons gone and a tap bringing them
-     * back, from anything beside it as well. The alarms are the alarms' own
+     * still — see [Bedside] — with its buttons gone, and nothing on the
+     * stage brings them back: a tap on it is nothing. The alarms are the alarms' own
      * card, lent to the stage while it stands and given back when it goes,
      * so that there is one list to keep. No doors to the month's card or the
      * alarms': they are on the stage, and the swipe is the stage's. Upright
@@ -1381,6 +1380,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         }
         (alarmsEmpty as? android.widget.TextView)?.setText(if (onStage) R.string.alarms_empty_stage else R.string.alarms_empty)
         alarmCards.onStage = onStage
+        // On the stage, to be looked at: a day touched there opens nothing,
+        // and does not click as if it had, as on the month beside the dial.
+        alarmsMonthView?.let { month -> month.onDayTap = if (onStage) null else { day -> onCalendarDayTap(day, month) } }
         alarmsRecycler?.let { list ->
             val foot = if (onStage) Math.round(STAGE_LIST_FOOT_DP * resources.displayMetrics.density) else listFoot
             list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, foot)
@@ -1462,7 +1464,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             settleStage(at, Stage.settle(face, stageFrom, at, going, fling), going)
         }
 
-        override fun onStageTap() = revealChrome()
     }
 
     /**
@@ -1587,7 +1588,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             android.os.SystemClock.uptimeMillis() - chromeShownAt < Bedside.CHROME_MS
 
     /**
-     * Brings the buttons back for a moment.
+     * Brings the world's desk's buttons back for a moment.
      *
      * The way out of a screen with nothing on it. A second tap puts them
      * away again rather than making somebody wait for the timer, because a
@@ -1812,9 +1813,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             hoursOnDial = ::readHoursOnDial,
             dialShape = ::readDialShape,
             onToggled = { alarm, checked -> toggleAlarm(alarm, checked) },
-            // On the stage a card is not opened: a touch on it is a touch
-            // on the stage — see [dressTheAlarms].
-            onOpen = { alarm -> if (alarmsLent()) revealChrome() else showAlarmSheet(alarm) }
+            // On the stage a card is not opened: only its switch is the
+            // stage's to turn — see [dressTheAlarms].
+            onOpen = { alarm -> if (!alarmsLent()) showAlarmSheet(alarm) }
         )
         alarmSheet = AlarmSheet(this, alarmCards, alarms, object : AlarmSheet.Callbacks {
             override fun animateSheet(
@@ -2955,10 +2956,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             if (AlarmSplit.possible(face)) {
                 // Only ever on a phone on its side: in the middle of its card.
                 month.centred = true
-                // On the stage, to be looked at: a day touched brings the
-                // buttons back, as the month beside the dial does.
-                month.onDayTap = { day -> if (alarmsLent()) revealChrome() else onCalendarDayTap(day, month) }
-                month.onIdleTap = { if (alarmsLent()) revealChrome() }
+                // Taken away while the card is on the stage — see
+                // [dressTheAlarms].
+                month.onDayTap = { day -> onCalendarDayTap(day, month) }
                 month.onMonthChanged = {
                     refreshCalendarMarks()
                     exhibitCalendarView?.let { other -> sameMonth(month, other) }
@@ -3175,11 +3175,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             if (face == Face.ANALOG) {
                 // Only ever on a phone on its side: in the middle of its card.
                 month.centred = true
-                // Put up to be looked at: a day touched brings the
-                // buttons back, as the glass beside it does, rather
-                // than opening a day — see [Exhibit].
-                month.onDayTap = { revealChrome() }
-                month.onIdleTap = { revealChrome() }
+                // Put up to be looked at: a day touched opens nothing —
+                // see [Exhibit]. Its arrows still turn it.
                 month.onMonthChanged = {
                     refreshCalendarMarks()
                     // The month beside the alarms is this one: the same

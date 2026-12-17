@@ -13,12 +13,12 @@ import org.robolectric.shadows.ShadowLooper
 import java.util.concurrent.TimeUnit
 
 /**
- * A tap on the dial that means nothing else is a tap on the glass.
+ * A tap on the dial that means nothing else means nothing.
  *
- * What a bedside dial answers with its buttons, for a moment — see
- * [Bedside]. A tap on a numeral marks the numeral, as it always has, and
- * is not also a tap on the glass: the buttons coming up under a finger
- * that was choosing seven o'clock would be two answers to one question.
+ * It used to be a tap on the glass, which a dial on its side answered with
+ * its buttons for a moment; put up to be looked at, it now answers with
+ * nothing at all — see [Bedside]. A tap on a numeral marks the numeral, as
+ * it always has.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -53,7 +53,7 @@ class TapOnTheGlassTest {
     }
 
     @Test
-    fun `a tap on nothing is a tap on the glass, and a tap on a numeral is the numeral's`() {
+    fun `a tap on nothing marks nothing, and a tap on a numeral is the numeral's`() {
         // Eight minutes past ten and thirty-seven seconds: no hand anywhere
         // near the three, which a finger on the three would take hold of.
         TimeKeeper.standingAtForTest = java.util.Calendar.getInstance().apply {
@@ -61,17 +61,19 @@ class TapOnTheGlassTest {
             set(java.util.Calendar.MILLISECOND, 0)
         }.timeInMillis
         val dial = dial()
-        var taps = 0
-        dial.onPlainTap = { taps++ }
         var marked: Set<Int> = emptySet()
-        dial.onSelectedHoursChanged = { marked = it }
+        var changes = 0
+        dial.onSelectedHoursChanged = { marked = it; changes++ }
         // Off the dial, in the corner of the card.
         tap(dial, 40f, 40f)
-        assertEquals("a tap on nothing", 1, taps)
+        assertEquals("a tap on nothing marked something", 0, changes)
         // On the three.
         val three = dial.numeralPositionForTest(3)
         tap(dial, three.x, three.y)
         assertEquals("the three was not marked", setOf(3), marked)
-        assertEquals("and a tap on a numeral was a tap on the glass too", 1, taps)
+        assertEquals("once", 1, changes)
+        // And on the three again: unmarked.
+        tap(dial, three.x, three.y)
+        assertEquals("the three was not unmarked", emptySet<Int>(), marked)
     }
 }

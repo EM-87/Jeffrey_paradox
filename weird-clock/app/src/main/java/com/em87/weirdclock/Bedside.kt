@@ -34,10 +34,14 @@ object Bedside {
     fun landscape(width: Int, height: Int): Boolean = width > height
 
     /**
-     * How long the buttons stay after a tap brings them back.
+     * How long the world's desk keeps its buttons after a tap beside the
+     * world brings them back — see [Desk].
      *
-     * Long enough to reach one, short enough that the clock is a clock
-     * again by the time you have looked away and back.
+     * Long enough to reach one, short enough that the desk is a desk again
+     * by the time you have looked away and back. The dial and the digits
+     * on their side bring nothing back: "si hago tap una vez sale del modo
+     * expo … esto no debería pasar". They are put up to be looked at, and
+     * the way to their buttons is to stand the phone up.
      */
     const val CHROME_MS = 4000L
 }

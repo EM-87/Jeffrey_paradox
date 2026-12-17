@@ -626,8 +626,8 @@ class StageTest {
      * alarmas, no para configurar … quita también el botón de crear alarma
      * de ambas." On the stage the alarms are a list of switches: no title
      * over them, no switch for the dial and no line under it, no button to
-     * add one; a card touched brings the buttons back, as anything on the
-     * stage does, rather than opening it; a card held is not picked up to
+     * add one; a card touched opens nothing and brings nothing back — the
+     * stage is to be looked at; a card held is not picked up to
      * be carried; and the month beside them, on the digits, is to be
      * looked at. On their own card all of it is theirs again — and a card
      * held there is carried, which says the hold is a real one.
@@ -676,12 +676,11 @@ class StageTest {
                     on.getChildAt(it).findViewById<View>(R.id.alarm_name).visibility == View.VISIBLE
                 }
                 assertEquals("$face: cards on the stage asking for a label", 0, asking(list))
-                // A card touched: nothing opened, the buttons back.
-                val shown = settings.visibility
+                // A card touched: nothing opened, and the buttons still away.
                 list.getChildAt(0).performClick()
                 idle()
                 assertNull("$face: a card on the stage opened its sheet", org.robolectric.shadows.ShadowDialog.getLatestDialog())
-                assertTrue("$face: a card touched did not bring the buttons back", settings.visibility != shown)
+                assertEquals("$face: a card touched brought the buttons back", View.GONE, settings.visibility)
                 // A card held and carried down: left where it was.
                 val order = AlarmStore.all(context).map { it.id }
                 carry(app, list)
@@ -695,10 +694,10 @@ class StageTest {
                     for ((what, y) in listOf("a day to come" to year + 1, "a day gone" to year - 1)) {
                         month.showMonth(y, 6)
                         relaid(app)
-                        val was = settings.visibility
                         tap(app, month, 0.5f, 0.6f)
                         assertNull("$what beside the alarms on the stage opened something", org.robolectric.shadows.ShadowDialog.getLatestDialog())
-                        assertTrue("$what touched beside the alarms did not bring the buttons back", settings.visibility != was)
+                        assertEquals("$what beside the alarms on the stage clicked", -1, shadowOf(month).lastHapticFeedbackPerformed())
+                        assertEquals("$what touched beside the alarms brought the buttons back", View.GONE, settings.visibility)
                     }
                 }
                 // And on their own card, theirs again.
@@ -766,9 +765,9 @@ class StageTest {
         idle()
     }
 
-    /** A tap beside the dial alone brings the buttons back, as one on the dial does. */
+    /** A tap beside the dial alone is nothing, as one on the dial is: the buttons stay away. */
     @Test
-    fun `a tap beside the dial in the middle brings the buttons back`() = app { app ->
+    fun `a tap beside the dial in the middle is nothing`() = app { app ->
         val stage = card(app)
         swipe(stage, 0.8f, 0.3f)
         assertEquals(1f, app.stageForTest(), 0f)
@@ -780,7 +779,21 @@ class StageTest {
             ShadowSystemClock.advanceBy(Duration.ofMillis(60))
         }
         idle()
-        assertEquals("a tap beside the dial left the buttons away", View.VISIBLE, app.findViewById<View>(R.id.settings_button).visibility)
+        assertEquals("a tap beside the dial brought the buttons back", View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
+        assertEquals("or the row of them", View.GONE, app.findViewById<View>(R.id.home_button_row).visibility)
+        // And one on the dial itself, between its middle and its rim.
+        val dial = app.clockForTest()
+        val at = IntArray(2).also { dial.getLocationInWindow(it) }
+        val root = IntArray(2).also { stage.getLocationInWindow(it) }
+        val x = (at[0] - root[0] + dial.width * 0.5f) / stage.width
+        val y = (at[1] - root[1] + dial.height * 0.3f) / stage.height
+        val again = android.os.SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            touch(app, stage, action, x, y, again)
+            ShadowSystemClock.advanceBy(Duration.ofMillis(60))
+        }
+        idle()
+        assertEquals("a tap on the dial brought the buttons back", View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
     }
 
     /**

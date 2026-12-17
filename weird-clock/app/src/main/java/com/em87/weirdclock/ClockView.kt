@@ -2015,11 +2015,11 @@ class ClockView @JvmOverloads constructor(
                     if (!glideOrreryHome()) toggleOrrery()
                     return true
                 }
-                // And a tap on nothing in particular is a tap on the glass,
-                // which a bedside dial answers with its buttons — see
-                // [onPlainTap]. Not a tap on a numeral as well: that one
-                // has already been answered.
-                if (tapCandidate && !handleNumeralTap(e.x, e.y)) onPlainTap?.invoke()
+                // And a tap on a numeral marks it. A tap on nothing in
+                // particular is nothing: on its side the dial is put up to
+                // be looked at, and its buttons do not come back for one —
+                // see [Bedside].
+                if (tapCandidate) handleNumeralTap(e.x, e.y)
                 return true
             }
 
@@ -3278,14 +3278,6 @@ class ClockView @JvmOverloads constructor(
         }
         return false
     }
-
-    /**
-     * A tap on the dial that lands on nothing that answers taps: no hand,
-     * no numeral, no planet, no sun or moon. Null leaves such a tap doing
-     * nothing, which is what it did before there was a bedside dial to
-     * bring its buttons back with it.
-     */
-    var onPlainTap: (() -> Unit)? = null
 
     /** Toggling a numeral frantically shakes it loose from the dial. */
     private fun registerToggleAndMaybeDrop(hour: Int, pos: PointF) {

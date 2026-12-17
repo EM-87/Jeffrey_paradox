@@ -123,8 +123,8 @@ enum class Face(val key: String) {
 
     /**
      * Whether this face is a bedside clock with the phone on its side: the
-     * card's buttons go and the bars with them, and a tap on the glass
-     * brings them back for a moment — see [Bedside].
+     * card's buttons go and the bars with them, and stay gone until the
+     * phone is stood up again — see [Bedside].
      *
      * The digits, which grow as well — see [fills] — and the dial, which
      * does not need to. Asked for from a phone: on its side the dial kept
