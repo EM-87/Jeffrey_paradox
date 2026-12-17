@@ -70,6 +70,12 @@ class WorldBubbles(
         val h = (bottom - top).toFloat()
         val wasW = (wasRight - wasLeft).toFloat()
         val wasH = (wasBottom - wasTop).toFloat()
+        // Beside the dial and still, they stand where the new table puts
+        // them: their places are worked out from it — see [beside].
+        if (place == Place.BESIDE && bubbles.none { it.moving || it.dragged }) {
+            if (w != wasW || h != wasH) dock()
+            return@OnLayoutChangeListener
+        }
         for (b in bubbles) {
             b.x = refit(b.x, b.sizePx, wasW, w)
             b.y = refit(b.y, b.sizePx, wasH, h)
@@ -105,6 +111,18 @@ class WorldBubbles(
         var dragged = false
         var sizePx = 0f
 
+        /** Let go to float up off the top of the screen — see [Place.GONE]. */
+        var leaving = false
+
+        /** Rising into its place beside the dial, at ([tx], [ty]) — see [Place.BESIDE]. */
+        var arriving = false
+        var tx = 0f
+        var ty = 0f
+
+        /** How long it has been floating away, and where in its sway it set off. */
+        var aloft = 0f
+        var sway = 0f
+
         fun centerX() = x + sizePx / 2f
         fun centerY() = y + sizePx / 2f
         fun place() {
@@ -117,7 +135,109 @@ class WorldBubbles(
     private var tzsApplied: List<String> = emptyList()
 
     /** True while anything is still in flight, so the scene counts as untidy. */
-    fun anyMoving(): Boolean = bubbles.any { it.moving }
+    fun anyMoving(): Boolean = bubbles.any { it.moving && !it.leaving && !it.arriving }
+
+    /**
+     * Where the bubbles are: on the card, docked over and under the dial;
+     * beside the dial alone on its stage — see [Stage] — docked down either
+     * side of it; or gone from the stage, beside the month or the alarms,
+     * where they would be in the way.
+     *
+     * "Debería presentarse solo a los laterales de la card en la que la
+     * esfera está sola, y expulsarse de la pantalla al swipear … podrías
+     * 'soltar' las burbujas para que floten, y eliminar el techo … al
+     * volver a swipear … no hay manera elegante de hacerlos aparecer."
+     */
+    enum class Place { CARD, BESIDE, GONE }
+
+    var place = Place.CARD
+        private set
+
+    /**
+     * Puts the bubbles [to] a place. With [drift], the way a bubble goes:
+     * from beside the dial, let go to float up and off the top of the
+     * screen, with no ceiling over it, the way a bubble does; and back
+     * beside it, rising from below the screen into its place, all of them
+     * together as they stand, and settling there with a bob. Without, at
+     * once.
+     */
+    fun moveTo(to: Place, drift: Boolean) {
+        if (to == place) return
+        val from = place
+        place = to
+        when {
+            drift && to == Place.GONE && from == Place.BESIDE -> floatAway()
+            drift && to == Place.BESIDE && from == Place.GONE -> riseInto()
+            else -> dock()
+        }
+        wake()
+    }
+
+    /** Moves the bubbles floating away across by [dx], as the dial they were beside is moved. */
+    fun carry(dx: Float) {
+        if (dx == 0f) return
+        for (b in bubbles) {
+            if (!b.leaving) continue
+            b.x += dx
+            b.place()
+        }
+    }
+
+    /** Let go, every one that is to be seen, to float away. */
+    private fun floatAway() {
+        for ((i, b) in bubbles.withIndex()) {
+            if (b.view.visibility != View.VISIBLE) continue
+            b.arriving = false
+            b.dragged = false
+            b.leaving = true
+            b.moving = true
+            // Going up already it keeps that; going down it is caught.
+            b.vy = minOf(b.vy, 0f)
+            b.aloft = 0f
+            b.sway = i * 2.1f
+        }
+    }
+
+    /**
+     * Every one put below the foot of the screen, under its place, the
+     * whole of them as they stand together moved down just out of sight,
+     * and on its way up to its place.
+     */
+    private fun riseInto() {
+        val layer = this.layer ?: return
+        val w = layer.width.toFloat()
+        val h = layer.height.toFloat()
+        val spots = besideSpots(w, h)
+        if (spots == null) {
+            dock()
+            return
+        }
+        val gap = 8 * host.resources.displayMetrics.density
+        val highest = spots.minOf { it[1] }
+        val down = h - highest + gap
+        for ((i, b) in bubbles.withIndex()) {
+            b.tx = spots[i][0]
+            b.ty = spots[i][1]
+            b.x = b.tx
+            b.y = b.ty + down
+            b.vx = 0f
+            b.vy = 0f
+            b.leaving = false
+            b.dragged = false
+            b.arriving = true
+            b.moving = true
+            b.view.visibility = View.VISIBLE
+            b.place()
+        }
+    }
+
+    /** Where each bubble stands beside the dial on a table [w] by [h], or null with no table or no bubbles. */
+    private fun besideSpots(w: Float, h: Float): List<FloatArray>? {
+        val size = bubbles.firstOrNull()?.sizePx ?: return null
+        if (w <= 0f || h <= 0f) return null
+        val density = host.resources.displayMetrics.density
+        return beside(bubbles.size, w, h, mainDial()?.currentDialRadius() ?: 0f, size, 8 * density)
+    }
 
     /**
      * Whether there is any point in stepping this at sixty a second.
@@ -248,6 +368,41 @@ class WorldBubbles(
     fun dock() {
         val layer = this.layer ?: return
         layer.post {
+            for (b in bubbles) {
+                b.leaving = false
+                b.arriving = false
+                b.view.visibility = if (place == Place.GONE) View.INVISIBLE else View.VISIBLE
+            }
+            when (place) {
+                Place.BESIDE -> {
+                    val spots = besideSpots(layer.width.toFloat(), layer.height.toFloat())
+                    if (spots != null) {
+                        for ((i, b) in bubbles.withIndex()) {
+                            b.moving = false
+                            b.vx = 0f
+                            b.vy = 0f
+                            b.x = spots[i][0]
+                            b.y = spots[i][1]
+                            b.place()
+                        }
+                        wake()
+                        return@post
+                    }
+                }
+                Place.GONE -> {
+                    // Out of sight over the top, where nothing reaches them.
+                    for (b in bubbles) {
+                        b.moving = false
+                        b.vx = 0f
+                        b.vy = 0f
+                        b.y = -b.sizePx - 1f
+                        b.place()
+                    }
+                    wake()
+                    return@post
+                }
+                Place.CARD -> Unit
+            }
             val density = host.resources.displayMetrics.density
             val gap = 8 * density
             val size = bubbles.firstOrNull()?.sizePx ?: return@post
@@ -276,6 +431,7 @@ class WorldBubbles(
     /** A knock on the main dial shakes every bubble loose too. */
     fun free() {
         for (b in bubbles) {
+            if (b.view.visibility != View.VISIBLE || b.leaving || b.arriving) continue
             b.moving = true
             b.vx = (Math.random().toFloat() - 0.5f) * 400f
             b.vy = -Math.random().toFloat() * 250f
@@ -523,6 +679,54 @@ class WorldBubbles(
         }
     }
 
+    /**
+     * One step of a bubble let go: buoyant, its lift against a drag that
+     * holds it to 1,100 dp a second, swaying a little as it goes, as a
+     * bubble does — and with nothing over it. Out over the top, it is
+     * gone, and still.
+     */
+    private fun floatUp(b: Bubble, dt: Float, density: Float) {
+        b.aloft += dt
+        b.vy += (-RISE_LIFT * density - RISE_DRAG * b.vy) * dt
+        // The sway eases in, so that letting go is not a jerk sideways.
+        b.vx = RISE_SWAY * density * Math.sin((RISE_SWAY_RATE * b.aloft + b.sway).toDouble()).toFloat() *
+            minOf(1f, b.aloft / RISE_SWAY_EASE)
+        b.x += b.vx * dt
+        b.y += b.vy * dt
+        b.place()
+        if (b.y + b.sizePx < 0f) {
+            b.leaving = false
+            b.moving = false
+            b.vx = 0f
+            b.vy = 0f
+            b.view.visibility = View.INVISIBLE
+        }
+    }
+
+    /**
+     * One step of a bubble rising into its place: a spring to it, a little
+     * under critically damped so that it bobs once as it arrives, the way
+     * a float does. Integrated semi-implicitly, which a spring this stiff
+     * at sixty steps a second keeps steady.
+     */
+    private fun settleIn(b: Bubble, dt: Float, density: Float) {
+        val w2 = ARRIVE_OMEGA * ARRIVE_OMEGA
+        val c = 2f * ARRIVE_DAMPING * ARRIVE_OMEGA
+        b.vx += (-w2 * (b.x - b.tx) - c * b.vx) * dt
+        b.vy += (-w2 * (b.y - b.ty) - c * b.vy) * dt
+        b.x += b.vx * dt
+        b.y += b.vy * dt
+        if (abs(b.x - b.tx) < 0.5f && abs(b.y - b.ty) < 0.5f && hypot(b.vx, b.vy) < 4f * density) {
+            b.x = b.tx
+            b.y = b.ty
+            b.vx = 0f
+            b.vy = 0f
+            b.arriving = false
+            b.moving = false
+        }
+        b.place()
+    }
+
     fun step() {
         if (!needsFrames()) return
         val layer = this.layer ?: return
@@ -551,7 +755,17 @@ class WorldBubbles(
         }
         lastHands = hands.map { floatArrayOf(it.x2, it.y2) }
 
+        val density = host.resources.displayMetrics.density
         for (b in bubbles) {
+            if (b.leaving) {
+                floatUp(b, dt, density)
+                continue
+            }
+            if (b.arriving) {
+                settleIn(b, dt, density)
+                continue
+            }
+            if (b.view.visibility != View.VISIBLE) continue
             if (!b.moving) {
                 // Parked, but still hittable: a club does not care whether
                 // the ball was going anywhere.
@@ -624,6 +838,9 @@ class WorldBubbles(
                 val a = bubbles[i]
                 val c = bubbles[j]
                 if (!a.moving && !c.moving) continue
+                // Not while going or coming: they keep their formation.
+                if (a.leaving || a.arriving || c.leaving || c.arriving) continue
+                if (a.view.visibility != View.VISIBLE || c.view.visibility != View.VISIBLE) continue
                 val dx = c.centerX() - a.centerX()
                 val dy = c.centerY() - a.centerY()
                 val d = hypot(dx, dy)
@@ -661,6 +878,7 @@ class WorldBubbles(
         }
 
         for (b in bubbles) {
+            if (b.leaving || b.arriving) continue
             if (!b.moving) {
                 // Parked: nothing is carrying it anywhere, so the contents
                 // feel only the phone. Cleared rather than left at whatever
@@ -700,10 +918,51 @@ class WorldBubbles(
             return (middle - size / 2f).coerceIn(0f, maxOf(0f, now - size))
         }
 
+        /**
+         * Where [count] bubbles [size] across stand beside a dial of
+         * [dialR] in the middle of a table [w] by [h], [gap] apart: by
+         * turns on its left and its right, each side a column in the
+         * middle of the margin between the dial and the edge, and down the
+         * middle of the height — the first on each side at the top. Each
+         * as its left and its top. A margin narrower than a bubble keeps it
+         * on the table, against its edge.
+         */
+        fun beside(count: Int, w: Float, h: Float, dialR: Float, size: Float, gap: Float): List<FloatArray> {
+            val margin = maxOf(0f, w / 2f - dialR)
+            val leftX = (margin / 2f - size / 2f).coerceIn(0f, maxOf(0f, w - size))
+            val rightX = (w - margin / 2f - size / 2f).coerceIn(0f, maxOf(0f, w - size))
+            val onLeft = (count + 1) / 2
+            val onRight = count / 2
+            fun column(n: Int): Float = (h - (n * size + (n - 1) * gap)) / 2f
+            return (0 until count).map { i ->
+                val left = i % 2 == 0
+                val row = i / 2
+                val top = column(if (left) onLeft else onRight)
+                floatArrayOf(if (left) leftX else rightX, maxOf(0f, top + row * (size + gap)))
+            }
+        }
+
         private const val BUOYANCY = 300f
 
         /** The least time between two knocks felt in the hand. */
         private const val KNOCK_GAP_MS = 80L
+
+        /**
+         * A bubble let go: its lift, dp a second a second, and the drag
+         * that holds it to their quotient; how far it sways either way, dp a
+         * second, how fast, a second, and how long the sway takes to come
+         * in. Up from the middle of a phone on its side it is gone in
+         * about two thirds of a second.
+         */
+        private const val RISE_LIFT = 2200f
+        private const val RISE_DRAG = 2f
+        private const val RISE_SWAY = 46f
+        private const val RISE_SWAY_RATE = 7f
+        private const val RISE_SWAY_EASE = 0.3f
+
+        /** And one rising into its place: its spring, a second, and how far under critically damped. */
+        private const val ARRIVE_OMEGA = 6.5f
+        private const val ARRIVE_DAMPING = 0.72f
 
         /** How much of the bubble's own acceleration its contents feel. */
         private const val CARRIER_SHARE = 0.3f

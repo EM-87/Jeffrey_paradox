@@ -1236,6 +1236,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private var stageSettling: android.animation.ValueAnimator? = null
     private val stageOffsets = FloatArray(3)
 
+    /** Where the dial was last put across the stage, so the bubbles floating off it are carried as far. */
+    private var dialShift = Float.NaN
+
     /**
      * The alarms' card's own place while it is lent to the stage: its page,
      * its place among that page's cards, and how it was laid out there.
@@ -1307,6 +1310,15 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun openStage(room: StageLayout) {
         exhibit = true
         stage = standTurnedTo().toFloat()
+        // The world clock's bubbles beside the dial alone, and nowhere
+        // else on the stage — see [WorldBubbles.Place].
+        if (face == Face.ANALOG) {
+            dialShift = Float.NaN
+            worldBubbles.moveTo(
+                if (stage == Stage.DIAL.toFloat()) WorldBubbles.Place.BESIDE else WorldBubbles.Place.GONE,
+                drift = false
+            )
+        }
         exhibitCalendarView?.let { month ->
             month.visibility = View.VISIBLE
             // This month, whatever was left on it last time.
@@ -1324,6 +1336,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         exhibit = false
         stageSettling?.cancel()
         stageSettling = null
+        worldBubbles.moveTo(WorldBubbles.Place.CARD, drift = false)
         room.listener = null
         room.resized = null
         returnTheAlarms()
@@ -1462,6 +1475,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             exhibitCalendarView?.translationX = stageOffsets[0]
             clockView?.translationX = stageOffsets[1]
             alarms?.translationX = stageOffsets[2]
+            // The bubbles that were beside the dial alone go as soon as it
+            // does, let go to float away, and carried across as it is.
+            if (!dialShift.isNaN()) worldBubbles.carry(stageOffsets[1] - dialShift)
+            dialShift = stageOffsets[1]
+            if (Math.abs(stage - Stage.DIAL) > BUBBLES_LET_GO && worldBubbles.place == WorldBubbles.Place.BESIDE) {
+                worldBubbles.moveTo(WorldBubbles.Place.GONE, drift = true)
+            }
         } else {
             Stage.digits(stage, width, stageOffsets)
             digitalView?.translationX = stageOffsets[0]
@@ -1535,6 +1555,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 val rest = Stage.rest(face, to)
                 stage = rest.toFloat()
                 placeStage()
+                // Come to rest beside nothing, the bubbles rise back in.
+                if (face == Face.ANALOG && rest == Stage.DIAL) {
+                    worldBubbles.moveTo(WorldBubbles.Place.BESIDE, drift = true)
+                }
                 if (face == Face.ANALOG) prefs.edit().putInt(Prefs.EXHIBIT_STAND, rest).apply()
             }
         })
@@ -6863,6 +6887,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
          * stage's spring — see [Stage.Spring].
          */
         private const val STAGE_FLING_DP = 400f
+
+        /** How far off the dial alone, in stands, the stage goes before its bubbles are let go. */
+        private const val BUBBLES_LET_GO = 0.04f
 
         /** Room at the foot of the alarms' list on the stage, where there is no button over it. */
         private const val STAGE_LIST_FOOT_DP = 24f
