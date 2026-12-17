@@ -1040,3 +1040,134 @@ Lo que queda:
 - **El nocturlabio cerca del ecuador** y **la neblina** al entrar en el
   globo, como en la 40.24.
 - **Nada de esto se ha visto en un teléfono.**
+
+## Lo pedido el 17 de diciembre: la 40.26
+
+"¿Sería posible lanzar la app cuando se detecte carga? … La idea es poner
+el modo exposición, pero que solo ocurra (opcionalmente) en los horarios
+del modo nocturno, y haciendo uso de la detección de domicilio. De esta
+manera salta solo cuando te vas a la cama, y como dices no en el coche ni
+cuando le pides al del bar que te lo cargue un rato."
+
+**El reloj de mesilla al cargar.** Al ponerlo a cargar de noche, en casa,
+con la pantalla apagada o bloqueada, el teléfono se enciende solo como el
+reloj tumbado (el escenario con el mes y las alarmas en el analógico y el
+digital, el escritorio en el globo), por encima del bloqueo, y sigue
+encendido hasta que lo desenchufas.
+
+- **Cómo se entera de que lo has enchufado.** Android no le dice a una app
+  dormida que ha entrado un cargador: ese aviso dejó de llegar a las apps
+  en segundo plano en Android 8, y lo que ofrece a cambio (un trabajo
+  "mientras carga") espera a que la batería gane un uno por ciento y luego
+  un cuarto de hora más. Así que mira: un vistazo cada dos minutos con el
+  reloj que no despierta al teléfono, que con el teléfono dormido no cuesta
+  nada y que Android entrega en cuanto algo lo despierta (y enchufarlo
+  enciende la pantalla); y una ronda cada diez minutos que sí lo despierta,
+  para los teléfonos cuya pantalla no se enciende al enchufar (con la
+  pantalla siempre activa, por ejemplo), que el sueño profundo retiene y
+  el propio cargador, al acabar con él, deja pasar. El vistazo es exacto
+  y de los que Android deja pasar en reposo, que son los únicos que no
+  raciona a las apps que no se han abierto hace poco. Fuera del horario
+  nocturno, si se pide, una sola llamada al empezar la noche.
+- **Una vez por enchufada.** Sale al enchufarlo, y solo si se enchufó con
+  la vigilancia en marcha: un teléfono que ya cargaba cuando empezó la
+  noche, o cuando encendiste el interruptor, no cuenta. Si lo quitas (atrás,
+  inicio, otra app) no vuelve hasta que lo desenchufes y lo vuelvas a
+  enchufar. Si lo apagas con el botón de encendido sigue siendo el reloj
+  al volver a pulsarlo.
+- **Nunca con el teléfono en la mano**, ni en una llamada ni con una alarma
+  sonando: si lo enchufas mientras lo usas, espera mirando cada minuto y
+  sale cuando lo bloqueas.
+- **Solo en casa**: por la red de casa o por una posición de hace menos de
+  veinte minutos. No saberlo no es estar en casa: en el coche (datos
+  móviles) o en el bar (otra wifi) no sale. Aquí había un problema de
+  verdad: desde segundo plano Android no dice a qué punto de acceso está
+  conectado el teléfono (hace falta la ubicación con la app delante), y
+  con la ubicación precisa permitida la red de casa se había aprendido
+  justo por eso. Ahora, con la app delante y en la red de casa, se apunta
+  al lado lo que esa red dice de sí misma (sus routers, sus servidores de
+  nombres, quién da las direcciones y su dominio), que es lo que se puede
+  leer desde detrás, en el mismo archivo que no se copia ni se envía. Y se
+  lee la red del edificio aunque Android le esconda a una app en segundo
+  plano cuál es la red en uso, y la del edificio y no la de un túnel (VPN)
+  por encima de ella.
+- **Sobre el bloqueo, solo para mirar.** Con un bloqueo de PIN, patrón o
+  huella, tocar el reloj pide desbloquear (la pantalla de Android) y el
+  toque no llega a nada: ni se apaga una alarma ni se pasa el mes. Ni se
+  pregunta nada encima del bloqueo: ni permisos, ni la salida de una alarma
+  que insiste, ni avisos de una vez. Un bloqueo que cualquiera desliza no
+  deja fuera a nadie, y ahí el reloj se toca como siempre. Desbloqueado,
+  todo funciona.
+- **Se acaba** al desenchufar (lo oye el propio reloj, o lo descubre al
+  volver si se desenchufó sin que nada escuchara), y al dejarlo por otra
+  app. Al rehacerse la pantalla por los colores de la hora sigue siendo el
+  reloj; restaurada desde las recientes después de acabado, no.
+- **Ajustes.** «Reloj de mesilla al cargar», en General de la primera
+  pantalla, apagado de serie. «Solo en horario nocturno» y «Solo en casa»,
+  en las opciones avanzadas justo debajo del horario nocturno, encendidos de
+  serie y atenuados mientras el interruptor está apagado. Necesita
+  «Mostrar sobre otras apps» (Android 10 y posteriores no dejan que una app
+  abra su pantalla desde detrás sin él): al encenderlo sin ese permiso se
+  abre la pantalla de Android para darlo. La línea del interruptor dice qué
+  espera: el permiso, un horario nocturno con horas, saber dónde vives, la
+  red de tu casa; cuándo salió la última vez; o que lo intentó a tal hora y
+  Android no le dejó abrirse, que es lo primero que hay que mirar si no
+  sale.
+
+Roto a propósito: la decisión 13 de 13; la casa desde detrás 16 de 16; la
+vigilancia 21 de 21; la pantalla 30, de los que se escaparon cuatro: una
+línea que fijaba la orientación dos veces (quitada), una prueba que soltaba
+al oyente del cargador antes de destruir la pantalla (ahora la destruye
+dormida, que es cuando importa), el tragarse el resto de un toque después
+del primer dedo, que resultó ser lo que el propio marco de la ventana ya
+hace (comprobado con un segundo dedo; quitado), y un salto a la tarjeta
+del reloj que la pantalla nueva ya hacía (quitado, y la prueba de pedirlo
+con la app abierta parte ahora de otra tarjeta); los ajustes 25, de los
+que uno no compilaba (reescrito, atrapado), uno era equivalente (el orden
+de dos ramas que no pueden darse a la vez), una lectura repetida de la
+línea (quitada) y una prueba que no separaba las dos pantallas (separada).
+
+**Dos cosas que pilló la suite completa**: las pruebas nuevas movían la
+zona horaria a mano en vez de por `PhoneZone` (corregido), y el título en
+inglés no cabía en su fila (ahora «Bedside clock on charge»). Y al medir
+en español los títulos nuevos salieron **cinco títulos viejos cortados** con
+puntos suspensivos: «Registrar como alarma del sistema» y «Alarma de
+cuenta atrás persistente» perdían ocho letras, y otros tres dos. Ahora:
+«Como alarma del sistema», «Cuenta atrás persistente», «Volumen
+creciente», «Ver las barras apagadas» y «Pellizcar para escalar»; y la
+prueba que mide las filas corre también en español.
+
+Suite completa, sobre el código del APK: 2143 pruebas, ninguna falla. Lint
+sin errores, y los mismos 113 avisos de antes: ninguno en código de esta
+versión. APK 40.26 (versión 207), firmado con la misma clave.
+
+Lo que queda:
+
+- **Nada de esto se ha visto en un teléfono**, y la mitad de esta función
+  es cómo se porta un teléfono de verdad. En particular el momento de
+  enchufar: cuenta con que el teléfono encienda la pantalla al enchufarlo,
+  que es lo normal; con la pantalla siempre activa algunos no lo hacen, y
+  entonces sale con la ronda, hasta diez minutos después (o en cuanto el
+  cargador saque al teléfono del sueño profundo).
+- **Samsung puede dormir la app** («Aplicaciones en suspensión»): dormida,
+  sus alarmas no llegan y no sale nada, y la línea de los ajustes no lo
+  puede decir, porque solo sabe de las veces que lo intentó. Si no sale,
+  lo primero es poner el reloj en «Aplicaciones que nunca entran en
+  suspensión».
+- **La casa por la red, con la ubicación precisa permitida**: el nombre de
+  la red que se lee desde detrás se aprende la primera vez que se abre la
+  app en casa con esta versión; hasta entonces «Solo en casa» solo
+  reconoce la casa por una posición de hace minutos. Con el wifi apagado
+  de noche no sabe dónde está y no sale.
+- **Siempre tumbado**: un teléfono de pie en un soporte vería el reloj de
+  lado.
+- **La pantalla, encendida toda la noche** con el brillo del teléfono
+  (automático o no) y la atenuación nocturna de la app si está puesta;
+  nada más la baja.
+- **Sobre el bloqueo se ven los nombres de las alarmas** en la mitad de las
+  alarmas del escenario; solo se ven, no se tocan.
+- **Batería**: desenchufado de noche, la ronda despierta al teléfono cada
+  diez minutos hasta que entra en sueño profundo; el vistazo no cuesta
+  nada mientras duerme.
+- **Fijar una hora junto al mes**, de la 40.25: sigue esperando que elijas
+  dónde van el letrero y la lectura.
