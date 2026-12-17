@@ -579,6 +579,7 @@ object OrreryDial {
 
     private val monthPath = android.graphics.Path()
     private val monthOval = android.graphics.RectF()
+    private val capBounds = android.graphics.Rect()
 
     /**
      * The months, written round the ring in the arc each one occupies.
@@ -599,6 +600,16 @@ object OrreryDial {
      * way up: over the top of the dial that is clockwise on the screen,
      * underneath it is the other way, and a version that picks one for the
      * whole ring has half its months upside down.
+     *
+     * And the two directions hang a word off opposite sides of its line:
+     * over the top its capitals stand outwards from the baseline, under
+     * the bottom inwards. So for both to stand in one band the baseline
+     * goes on that band's inner edge over the top and on its outer edge
+     * under the bottom — a capital's height further out. "Jun y jul están
+     * más separados del perímetro que dic y nov": the underside had been
+     * set a text height and a half in instead, and the months from April
+     * to September stood five hundredths of the radius nearer the middle
+     * than the rest, measured on the glass — see OrreryMonthsTest.
      */
     private fun drawMonthNames(
         canvas: Canvas,
@@ -616,6 +627,12 @@ object OrreryDial {
         text.textSize = r * 0.045f
         text.textAlign = Paint.Align.CENTER
         val radius = r * 0.94f - r * 0.075f
+        // Where the baseline goes off the line, over the top — inwards by
+        // nearly a text height, the capitals standing out from it to the
+        // ticks — and under the bottom, the same band from its other edge.
+        text.getTextBounds("H", 0, 1, capBounds)
+        val over = text.textSize * 0.95f
+        val under = -capBounds.top - over
         monthOval.set(cx - radius, cy - radius, cx + radius, cy + radius)
         var day = first
         val end = first + yearLength(first)
@@ -650,16 +667,7 @@ object OrreryDial {
             }
             val label = names.getOrNull(month - 1).orEmpty()
             if (label.isNotEmpty() && sweep > 12f) {
-                // The two directions hang the glyphs off opposite sides of
-                // the path, so the offset that centres them in the band is
-                // not the same number twice. Measured off the render, not
-                // reasoned about: the underside sat a text height nearer
-                // the ticks than the top did.
-                canvas.drawTextOnPath(
-                    label, monthPath, 0f,
-                    if (overTheTop) text.textSize * 0.95f else -text.textSize * 1.4f,
-                    text
-                )
+                canvas.drawTextOnPath(label, monthPath, 0f, if (overTheTop) over else under, text)
             }
             day = monthEnd
         }
