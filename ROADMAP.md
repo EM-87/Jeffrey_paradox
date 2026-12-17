@@ -1171,3 +1171,72 @@ Lo que queda:
   nada mientras duerme.
 - **Fijar una hora junto al mes**, de la 40.25: sigue esperando que elijas
   dónde van el letrero y la lectura.
+
+## La 40.27, en pausa (17 de diciembre)
+
+Parada a petición del propietario antes del límite de la sesión; sin
+APK nueva todavía (la última entregada es la 40.26, versionCode 207). Lo
+hecho, cada pieza con sus pruebas escritas antes y saboteada en una copia
+gemela, en la rama `claude/analog-clock-android-fhmquw`:
+
+- Exposición: un toque no saca nada; muelle más suave (rigidez por
+  anchura de la estancia) y cambio de tarjeta del digital sin tirón; a
+  qué posición lleva tumbar cada tarjeta (`OnItsSide`).
+- Reloj mundial: el digital tumbado no se descentra (las ciudades solo
+  al pellizcar); en el analógico, burbujas al lado de la esfera sola, que
+  flotan y vuelven, con un golpe háptico al chocar (`Knock`).
+- Hemisférico: el orrery tumbado lleva al escritorio; las alarmas solo
+  de pie; la opción del reloj mundial recuperada; meses de debajo a la
+  misma distancia del borde que los de encima; fondos del mundo en el
+  negro del globo; entradas al calendario y al globo sin salto
+  (smootherstep sobre el logaritmo del zoom).
+- Luminiscencia nocturna (eff6a78): la pintura trae su propia noche (sin
+  depender del modo noche; los tics y campanadas siguen siendo del modo
+  noche), se muestra 8 s al encenderla de día, se dibuja como luz sumada
+  a lo que tiene debajo, y en horizontal conserva sus candelas al bajar
+  el brillo. Su sabotaje quedó a medias al pararse (16 de 17 casos
+  corridos sin que ninguno escapara no está comprobado: el informe se
+  perdió con la parada); repetirlo antes de cerrar.
+
+Pendiente, con las palabras del propietario:
+
+- X7 Solar: «cancela el modo horizontal en la card de alarmas [el reloj
+  de arena en el solar]; aquí el modo exposición será como en el
+  hemisférico: desde esfera o desde calendario genera una card
+  horizontal de calendario|hora sin swipe ni zoom, pero durante este modo
+  cambiará de reloj en el suelo a reloj en pared»; y en la brújula «un
+  punto de referencia o figura geométrica (rectángulo para dar módulo a
+  la flecha, o trapezoide para agrandarla) para dar a intuir al usuario
+  que debe poner ambas en paridad sin uso de lenguaje».
+- X8 Solar: «con movimiento activado me ha arrancado con un eje
+  cambiado»; «las variaciones de lectura del sensor me hacen bailar la
+  sombra… estabilización de la lectura, e independizar el movimiento de
+  la aguja del de la sombra para que la sombra tenga una respuesta más
+  física, como las agujas reposicionándose, mientras que la flecha pueda
+  tener una lectura rápida que indique al usuario el norte».
+- X10 Hemisférico: implementación de FUTURO.md (rama de otra sesión,
+  `origin/claude/zen-planck-yyw477`, commit fe85c27).
+- X12 Digital: «que las Flip cards del mecanismo digital hagan sonido al
+  pasar».
+- X13 Digital: «hay problemas de renderizado en su reloj mundial» (el de
+  las tarjetas).
+- X14 Digital: «en el mecanismo Rome Comet el dígito 6 y el 9 están mal
+  dibujados» — con una foto del tubo real que conviene volver a pedir: en
+  ella el 6 es una diagonal de arriba a la derecha hasta el medio a la
+  izquierda sobre el lazo inferior, y el 9 el lazo superior con una
+  diagonal del medio a la derecha hasta abajo a la izquierda, como el
+  palo del 7.
+- X15 Digital: «igual que hay un slider absurdamente amplio para seconds
+  between beeps, haz otro igual para how long a blink lasts».
+- Plantilla de primera instalación a partir de una copia de seguridad que
+  mandará el propietario (solo claves de ajustes; nada personal).
+- Cierre: versionCode 208 / «40.27», suite completa, lint, APK firmada
+  con tamaño y md5, esta sección completa e informe.
+- Sigue abierto de antes: la neblina (A7/H11, sin reproducir) y, de la
+  40.25, la elección A/B del rótulo de la hora de alarma.
+
+Lección de la parada: la herramienta de sabotaje escribe en `WC_ROOT`, y
+sin él, en el árbol principal — al pararla a mitad de un caso dejó una
+línea saboteada en `SettingsActivity.kt`, que se restauró y comprobó
+caso por caso antes de guardar. Correrla siempre con `WC_ROOT` apuntando
+a la copia gemela.
