@@ -32,7 +32,7 @@
 
     <string name="pref_touch_hands_title">Agarrar las manecillas</string>
     <string name="pref_touch_hands_summary">Dale cuerda a cualquier manecilla: las demás la siguen como engranajes, con campanadas a cada hora cruzada. Al soltarla vuelve rebotando, deshaciendo las mismas vueltas.</string>
-    <string name="pref_pinch_zoom_title">Pellizcar para redimensionar</string>
+    <string name="pref_pinch_zoom_title">Pellizcar para escalar</string>
     <string name="pref_pinch_zoom_summary">Pellizca para reducir o agrandar la esfera; doble toque para restaurar</string>
     <string name="pref_shake_drop_title">Derribar las manecillas</string>
     <string name="pref_shake_drop_summary">Un agitón fuerte hace caer las manecillas, que ruedan dentro de la esfera; arrastra cada una hasta el eje para recolocarla</string>
@@ -170,7 +170,7 @@
         <item>La alarma espera a las campanadas</item>
     </string-array>
     <string name="pref_bells_background_summary">Las campanas dan las horas desde segundo plano, rearmándose solas cada vez</string>
-    <string name="pref_bells_as_alarm_title">Registrar como alarma del sistema</string>
+    <string name="pref_bells_as_alarm_title">Como alarma del sistema</string>
     <string name="pref_bells_as_alarm_summary">La única clase de alarma que ninguna política de batería puede retrasar. El móvil mostrará entonces la próxima campanada como su próxima alarma, en la pantalla de bloqueo y en la barra de estado</string>
     <string name="bells_last_strike">La última campanada, prevista a las %1$s, llegó %2$s tarde; la peor hasta ahora, %3$s</string>
     <string name="bells_restricted">El uso de batería de esta app está en Restringido: nada de lo que programe puede sonar hasta que se quite</string>
@@ -188,11 +188,11 @@
     <string name="alarm_ringing">Alarma de Weird Clock</string>
     <string name="alarm_stop">Detener</string>
 
-    <string name="pref_countdown_persistent_title">Alarma de cuenta atrás persistente</string>
+    <string name="pref_countdown_persistent_title">Cuenta atrás persistente</string>
     <string name="pref_countdown_persistent_summary">Al terminar la cuenta atrás, suena hasta que la valides</string>
     <string name="pref_solar_time_title">Hora del sol</string>
     <string name="pref_solar_time_summary">Todo el reloj corre en hora solar aparente local: el mediodía es cuando el sol cruza de verdad tu meridiano (una lectura de ubicación aproximada; las alarmas siguen en hora civil)</string>
-    <string name="pref_alarm_ramp_title">Volumen creciente de alarma</string>
+    <string name="pref_alarm_ramp_title">Volumen creciente</string>
     <string name="pref_alarm_ramp_summary">Las alarmas empiezan suaves y suben a volumen completo en un minuto</string>
     <string name="alarm_label_title">Etiqueta de la alarma</string>
     <string name="alarm_label_hint">Añadir etiqueta…</string>
@@ -524,7 +524,7 @@
     <string name="pref_advanced_summary_digital">Cómo se hacen los dígitos, las campanadas y cómo se comportan las alarmas. Se ajusta una vez y se olvida.</string>
     <string name="pref_world_clock_summary_digital">La hora de otras ciudades, en una lista bajo esta</string>
     <string name="pref_segment_weight_title">Grosor de las barras</string>
-    <string name="pref_segment_ghosts_title">Mostrar las barras apagadas</string>
+    <string name="pref_segment_ghosts_title">Ver las barras apagadas</string>
     <string name="pref_segment_ghosts_summary">El ocho tenue detrás del siete, que es lo que se ve en un display de verdad</string>
     <string name="pref_poke_segments_title">Fundir segmentos</string>
     <string name="pref_poke_segments_summary">Toca una barra y se muere. El reloj sigue con la hora y deja de darla — la caja de herramientas las repone</string>

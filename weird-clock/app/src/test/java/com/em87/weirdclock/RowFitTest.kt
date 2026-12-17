@@ -36,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class RowFitTest {
+open class RowFitTest {
 
     private val context: android.content.Context
         get() = ApplicationProvider.getApplicationContext()
@@ -173,3 +173,14 @@ class RowFitTest {
         )
     }
 }
+
+/**
+ * And in Spanish, which is the other language the app speaks and the one
+ * its owner reads: five titles ran off their rows in it — "Registrar como
+ * alarma del sistema" lost eight letters — and nothing held them to this
+ * until the bedside clock's own titles were measured in both.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "es-w411dp-h891dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class RowFitSpanishTest : RowFitTest()
