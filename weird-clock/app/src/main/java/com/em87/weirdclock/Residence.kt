@@ -352,6 +352,27 @@ internal object Residence {
         return home?.let { at(it, Why.HOME) }
     }
 
+    /**
+     * Whether the phone is at home now, on the evidence of now rather than
+     * of habit — unlike [where], which works from home when nothing else
+     * is known. On one of the home's own networks: yes — by the
+     * [network] it was learnt by, or by its [link], what the network says
+     * of itself, which is all the phone says of it from behind: one the
+     * home's networks were learnt as, or one seen [links] with one of
+     * them. Otherwise a [fix] of the last [NOW_MS] says, within reach of
+     * home or not. Otherwise nothing does, and nor does anything without
+     * a home learnt: null.
+     */
+    fun atHomeNow(learned: Learned, fix: Sighting?, nowMs: Long, network: Long, link: Long, links: Set<Long>): Boolean? {
+        val home = learned.home ?: return null
+        if (network != 0L && network in learned.networks) return true
+        if (link != 0L && (link in learned.networks || link in links)) return true
+        if (fix != null && Math.abs(nowMs - fix.atMs) <= NOW_MS) {
+            return distanceM(home.latitude, home.longitude, fix.latitude, fix.longitude) <= reach(home.accuracyM, fix)
+        }
+        return null
+    }
+
     // ------------------------------------------------------------- the phone
 
     /** Whether it is to learn at all: a switch in the settings, on unless turned off, and turning it off forgets. */
@@ -362,6 +383,7 @@ internal object Residence {
     fun forget(context: Context) {
         synchronized(this) {
             file(context).delete()
+            File(context.noBackupFilesDir, LINKS_FILE).delete()
             kept = null
             learnt = null
         }
@@ -406,25 +428,56 @@ internal object Residence {
     fun networkNow(context: Context): Long = networkForTest ?: try {
         val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
         val net = cm?.activeNetwork
-        val caps = net?.let { cm.getNetworkCapabilities(it) }
-        val building = caps != null && (
-            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ||
-                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)
-            )
-        if (!building) {
+        if (cm == null || net == null || !building(cm.getNetworkCapabilities(net))) {
             0L
         } else {
-            val said = accessPoint(context) ?: net?.let { cm.getLinkProperties(it) }?.let { lp ->
-                val gates = lp.routes.filter { it.isDefaultRoute }.mapNotNull { it.gateway?.hostAddress }.sorted()
-                val names = lp.dnsServers.mapNotNull { it.hostAddress }.sorted()
-                val dhcp = if (android.os.Build.VERSION.SDK_INT >= 30) lp.dhcpServerAddress?.hostAddress else null
-                "net|" + gates.joinToString(",") + "|" + names.joinToString(",") + "|" + (dhcp ?: "") + "|" + (lp.domains ?: "")
-            }
-            if (said == null || said == "net||||") 0L else hash(context, said)
+            val said = accessPoint(context) ?: cm.getLinkProperties(net)?.let { said(it) }
+            if (said == null || said == NOTHING_SAID) 0L else hash(context, said)
         }
     } catch (e: RuntimeException) {
         0L
     }
+
+    /**
+     * Which network the phone is on now, by what the network says of itself
+     * alone, never by its access point — see [networkNow] — salted and
+     * hashed, nought for none: what can be told from behind, where the
+     * phone does not say which access point it is on. Nor, to an app
+     * behind whose network it is holding back, which network is the one in
+     * use: then whichever building's network the phone is on.
+     */
+    @Suppress("DEPRECATION")
+    fun linkNow(context: Context): Long = linkForTest ?: try {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val all = cm?.let { listOfNotNull(it.activeNetwork) + it.allNetworks }.orEmpty()
+            .filter { building(cm?.getNetworkCapabilities(it)) }
+        // The building's own rather than a tunnel through it, which says
+        // what the far end of the tunnel is.
+        val net = all.firstOrNull {
+            cm?.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == false
+        } ?: all.firstOrNull()
+        val said = net?.let { cm?.getLinkProperties(it) }?.let { said(it) }
+        if (said == null || said == NOTHING_SAID) 0L else hash(context, said)
+    } catch (e: RuntimeException) {
+        0L
+    }
+
+    /** Whether [caps] are a building's network — its wireless or its cable — rather than the phone's own. */
+    private fun building(caps: android.net.NetworkCapabilities?): Boolean = caps != null && (
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)
+        )
+
+    /** What a network says of itself: the routers it goes out through, its name servers, the server that gave the address and its domain. */
+    private fun said(lp: android.net.LinkProperties): String {
+        val gates = lp.routes.filter { it.isDefaultRoute }.mapNotNull { it.gateway?.hostAddress }.sorted()
+        val names = lp.dnsServers.mapNotNull { it.hostAddress }.sorted()
+        val dhcp = if (android.os.Build.VERSION.SDK_INT >= 30) lp.dhcpServerAddress?.hostAddress else null
+        return "net|" + gates.joinToString(",") + "|" + names.joinToString(",") + "|" + (dhcp ?: "") + "|" + (lp.domains ?: "")
+    }
+
+    /** What a network that says nothing of itself says. */
+    private const val NOTHING_SAID = "net||||"
 
     /** The access point's address, where the phone lets it be read: with precise location allowed and on. */
     @Suppress("DEPRECATION")
@@ -531,6 +584,64 @@ internal object Residence {
         return now != 0L && now in networks
     }
 
+    /**
+     * Whether the phone is at home now, on the evidence of now — see the
+     * pure [atHomeNow]: from the network it is on, by either of its two
+     * names, and from the newest fix noted, which is the clock's own last
+     * look round. Null when it is not learning, or has no home, or nothing
+     * of now says.
+     */
+    fun atHomeNow(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean? {
+        if (!learning(context)) return null
+        val learned = learned(context, nowMs)
+        if (learned.home == null) return null
+        val newest = synchronized(this) { load(context).maxByOrNull { it.atMs } }
+        return atHomeNow(learned, newest, nowMs, networkNow(context), linkNow(context), links(context, learned))
+    }
+
+    /**
+     * Notes, with the clock in front, what the home's network says of
+     * itself: when the phone says which access point it is on and that is
+     * one of the home's networks, the link it is on is kept beside it —
+     * see [linkNow] — so that from behind, where the phone will not say
+     * which access point it is on, the home is still known by it. Kept as
+     * long as the network it was seen with is one of the home's.
+     */
+    fun noteLink(context: Context) {
+        if (!learning(context)) return
+        val network = networkNow(context)
+        if (network == 0L || network !in learned(context).networks) return
+        val link = linkNow(context)
+        if (link == 0L) return
+        synchronized(this) {
+            val f = File(context.noBackupFilesDir, LINKS_FILE)
+            val pairs = readLinks(f)
+            if (network to link in pairs) return
+            val kept2 = (pairs + (network to link)).takeLast(MOST_LINKS)
+            val spare = File(f.path + ".new")
+            spare.writeText(kept2.joinToString("") { "${it.first},${it.second}\n" })
+            spare.renameTo(f)
+        }
+    }
+
+    /** The links seen with one of [learned]'s home networks — see [noteLink]. */
+    private fun links(context: Context, learned: Learned): Set<Long> = synchronized(this) {
+        readLinks(File(context.noBackupFilesDir, LINKS_FILE))
+            .filter { it.first in learned.networks }
+            .map { it.second }
+            .toSet()
+    }
+
+    private fun readLinks(f: File): List<Pair<Long, Long>> =
+        if (!f.isFile) emptyList() else f.readLines().mapNotNull { line ->
+            val two = line.split(',')
+            if (two.size != 2) null else try {
+                two[0].toLong() to two[1].toLong()
+            } catch (e: NumberFormatException) {
+                null
+            }
+        }
+
     private var kept: MutableList<Sighting>? = null
     private var learnt: Learned? = null
     private var learntAt = 0L
@@ -555,6 +666,10 @@ internal object Residence {
     /** For the tests: the network the phone is on, said rather than asked; null to ask. */
     @Volatile
     internal var networkForTest: Long? = null
+
+    /** For the tests: and what it says of itself — see [linkNow]. */
+    @Volatile
+    internal var linkForTest: Long? = null
 
     /** For the tests: [sightings] noted, as they are, in place of anything that was. */
     internal fun keepForTest(context: Context, sightings: List<Sighting>) {
@@ -642,6 +757,13 @@ internal object Residence {
     const val FRESH_MS = 6 * HOUR_MS
     const val CUE_MS = 10 * 60_000L
 
+    /**
+     * How new a fix has to be to say whether the phone is at home this
+     * minute — see [atHomeNow] — rather than where to work from: less
+     * than the walk from the bar to bed.
+     */
+    const val NOW_MS = 20 * 60_000L
+
     /** What is kept: this many fixes at most, and none older than this. */
     const val MOST = 1500
     const val KEEP_MS = 120 * DAY_MS
@@ -655,4 +777,8 @@ internal object Residence {
     /** The file, in the folder Android's backup never takes, and its salt's. */
     const val FILE = "residence.csv"
     private const val SALT_FILE = "residence.salt"
+
+    /** And the links seen with the home's networks — see [noteLink] — of which this many at most. */
+    const val LINKS_FILE = "residence.links"
+    const val MOST_LINKS = 16
 }

@@ -52,6 +52,7 @@ class ResidenceTest {
         Whereabouts.stopListening(context)
         Residence.forget(context)
         Residence.networkForTest = null
+        Residence.linkForTest = null
     }
 
     /** A day of the tests' calendar, at [hour] local time in a zone an hour ahead of UTC, as milliseconds. */
@@ -584,6 +585,216 @@ class ResidenceTest {
         assertEquals(context.getString(R.string.pref_residence_off), fragment.findPreference<androidx.preference.Preference>("pref_residence_seen")!!.summary.toString())
         assertFalse("off and not forgotten", File(context.noBackupFilesDir, Residence.FILE).exists())
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(Prefs.RESIDENCE, true).commit()
+    }
+
+    // ------------------------------------------------------------ home now
+
+    /**
+     * For the bedside clock — see [Nightstand] — whether the phone is at
+     * home this minute: what now says, never habit. The home's network by
+     * either of its names, or a fix of the last minutes within reach of
+     * home; nothing else is home, and nothing at all, nor any home learnt,
+     * is not knowing — where [Residence.where] would still have worked
+     * from home.
+     */
+    @Test
+    fun `at home now is what now says, not habit`() {
+        val learned = Residence.learn(nights(6, -1, HOME_LAT, HOME_LON, network = 77L, charging = true), now)
+        assertNotNull(learned.home)
+        assertEquals("on the home's network", true, Residence.atHomeNow(learned, null, now, 77L, 0L, emptySet()))
+        assertEquals("by its link, learnt as the network itself", true, Residence.atHomeNow(learned, null, now, 0L, 77L, emptySet()))
+        assertEquals("by its link, seen with it", true, Residence.atHomeNow(learned, null, now, 55L, 66L, setOf(66L)))
+        assertNull("on another network", Residence.atHomeNow(learned, null, now, 55L, 56L, setOf(66L)))
+        val nearby = off(HOME_LAT, HOME_LON, 60.0, -40.0)
+        val away = off(HOME_LAT, HOME_LON, 2_000.0, 0.0)
+        fun fixAt(p: DoubleArray, ago: Long) = Residence.Sighting(now - ago, p[0], p[1], 30.0, 60, null, null, 0L)
+        assertEquals("a fix of minutes ago at home", true, Residence.atHomeNow(learned, fixAt(nearby, 5 * 60_000L), now, 0L, 0L, emptySet()))
+        assertEquals("a fix of minutes ago two kilometres off", false, Residence.atHomeNow(learned, fixAt(away, 5 * 60_000L), now, 0L, 0L, emptySet()))
+        assertEquals("on the edge of now", true, Residence.atHomeNow(learned, fixAt(nearby, Residence.NOW_MS), now, 0L, 0L, emptySet()))
+        assertNull("past it", Residence.atHomeNow(learned, fixAt(nearby, Residence.NOW_MS + 1), now, 0L, 0L, emptySet()))
+        assertEquals("the network is now, the fix minutes ago", true, Residence.atHomeNow(learned, fixAt(away, 5 * 60_000L), now, 77L, 0L, emptySet()))
+        assertEquals("where the app works from, with nothing to go on", Residence.Why.HOME, Residence.where(learned, null, now, 0L)!!.why)
+        assertNull("nothing to go on", Residence.atHomeNow(learned, null, now, 0L, 0L, emptySet()))
+        val none = Residence.learn(emptyList(), now)
+        assertNull("no home learnt", Residence.atHomeNow(none, fixAt(nearby, 60_000L), now, 77L, 77L, setOf(77L)))
+    }
+
+    /**
+     * From behind — where the bedside clock asks — a phone does not say
+     * which access point it is on, which is what the home's network was
+     * learnt by when precise location is allowed: so, with the clock in
+     * front, what that network says of itself is noted beside it, and is
+     * enough from behind. Only for the home's own networks, kept where
+     * backup never takes it, and forgotten with the rest.
+     */
+    @Test
+    fun `from behind, the home is known by what its network says of itself`() {
+        val sleptAt = recent(nights(5, -1, HOME_LAT, HOME_LON, network = 77L, charging = true))
+        Residence.keepForTest(context, sleptAt)
+        Residence.networkForTest = 77L
+        Residence.linkForTest = 66L
+        Residence.noteLink(context)
+        Residence.networkForTest = 66L
+        assertEquals("from behind, by the link", true, Residence.atHomeNow(context))
+        Residence.networkForTest = 44L
+        Residence.linkForTest = 44L
+        assertNull("another building's", Residence.atHomeNow(context))
+        // Seen beside a network that is not the home's: not kept.
+        Residence.networkForTest = 55L
+        Residence.linkForTest = 45L
+        Residence.noteLink(context)
+        Residence.networkForTest = 45L
+        assertNull("a link seen with another network", Residence.atHomeNow(context))
+        // Nor do a night's worth of other places' crowd the home's out.
+        for (k in 0 until 40) {
+            Residence.networkForTest = 1_000L + k
+            Residence.linkForTest = 2_000L + k
+            Residence.noteLink(context)
+        }
+        Residence.networkForTest = 66L
+        Residence.linkForTest = 66L
+        assertEquals("the home's link, after forty other places", true, Residence.atHomeNow(context))
+        val file = File(context.noBackupFilesDir, Residence.LINKS_FILE)
+        assertTrue("not kept where backup cannot take it", file.isFile)
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        prefs.edit().putBoolean(Prefs.RESIDENCE, false).commit()
+        Residence.networkForTest = 77L
+        assertNull("not learning", Residence.atHomeNow(context))
+        prefs.edit().putBoolean(Prefs.RESIDENCE, true).commit()
+        Residence.forget(context)
+        assertFalse("forgotten with the rest", file.exists())
+        Residence.keepForTest(context, sleptAt)
+        Residence.networkForTest = 66L
+        Residence.linkForTest = 66L
+        assertNull("the link, once forgotten", Residence.atHomeNow(context))
+        // A move: the link of the old home's network says nothing of the new.
+        Residence.networkForTest = 77L
+        Residence.noteLink(context)
+        Residence.networkForTest = 66L
+        assertEquals(true, Residence.atHomeNow(context))
+        val moved = off(HOME_LAT, HOME_LON, 9_000.0, 4_000.0)
+        Residence.keepForTest(
+            context,
+            recent(nights(5, -60, HOME_LAT, HOME_LON, network = 77L, charging = true) + nights(9, -1, moved[0], moved[1], network = 88L, charging = true))
+        )
+        assertEquals("the new home's network", setOf(88L), Residence.learned(context).networks)
+        assertNull("the old home's link", Residence.atHomeNow(context))
+    }
+
+    /** What is kept of the links is little: each once, the newest [Residence.MOST_LINKS] of them. */
+    @Test
+    fun `the links kept are few, and the newest`() {
+        Residence.keepForTest(context, recent(nights(5, -1, HOME_LAT, HOME_LON, network = 77L, charging = true)))
+        Residence.networkForTest = 77L
+        Residence.linkForTest = 66L
+        Residence.noteLink(context)
+        Residence.noteLink(context)
+        val file = File(context.noBackupFilesDir, Residence.LINKS_FILE)
+        assertEquals("noted twice", 1, file.readLines().size)
+        for (k in 0 until 40) {
+            Residence.linkForTest = 3_000L + k
+            Residence.noteLink(context)
+        }
+        assertEquals("kept", Residence.MOST_LINKS, file.readLines().size)
+        Residence.networkForTest = 3_039L
+        Residence.linkForTest = 3_039L
+        assertEquals("the newest", true, Residence.atHomeNow(context))
+        Residence.networkForTest = 66L
+        Residence.linkForTest = 66L
+        assertNull("the oldest", Residence.atHomeNow(context))
+    }
+
+    /** The link is noted with the clock in front, which is where the phone says which access point it is on. */
+    @Test
+    fun `the clock in front notes the home's link`() {
+        Residence.keepForTest(context, recent(nights(5, -1, HOME_LAT, HOME_LON, network = 77L, charging = true)))
+        Residence.networkForTest = 77L
+        Residence.linkForTest = 66L
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
+            .putBoolean(Prefs.OVERLAY_ASKED, true)
+            .putBoolean(Prefs.FACE_ASKED, true)
+            .commit()
+        org.robolectric.Robolectric.buildActivity(MainActivity::class.java).use { it.setup() }
+        Residence.networkForTest = 66L
+        assertEquals(true, Residence.atHomeNow(context))
+        PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
+    }
+
+    /**
+     * And what the network says of itself is the same thing whichever way
+     * it is asked: in front, with the access point unknown; and from
+     * behind when Android holds the network back from an app behind and
+     * says none is in use — the building's is still there to be read. A
+     * phone on its own data has none.
+     */
+    @Test
+    fun `what the network says of itself, held back or not`() {
+        Residence.networkForTest = null
+        Residence.linkForTest = null
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val shadow = shadowOf(cm)
+        shadow.clearAllNetworks()
+        // Robolectric finds the network in use by its type, so each is
+        // numbered by its type.
+        val wifi = org.robolectric.shadows.ShadowNetwork.newInstance(android.net.ConnectivityManager.TYPE_WIFI)
+        val info = org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+            android.net.NetworkInfo.DetailedState.CONNECTED, android.net.ConnectivityManager.TYPE_WIFI, 0, true,
+            android.net.NetworkInfo.State.CONNECTED
+        )
+        shadow.addNetwork(wifi, info)
+        val caps = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        shadowOf(caps).addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+        shadow.setNetworkCapabilities(wifi, caps)
+        val lp = android.net.LinkProperties()
+        lp.setDnsServers(listOf(java.net.InetAddress.getByName("192.168.1.1")))
+        lp.domains = "lan"
+        shadow.setLinkProperties(wifi, lp)
+        shadow.setActiveNetworkInfo(info)
+        val inFront = Residence.networkNow(context)
+        val link = Residence.linkNow(context)
+        println("MEASURE the network in front %x, its link %x".format(inFront, link))
+        assertTrue("nothing said", link != 0L)
+        assertEquals("the access point unknown", inFront, link)
+        shadow.setDefaultNetworkActive(false)
+        println("MEASURE held back: the network in use %x, the link %x".format(Residence.networkNow(context), Residence.linkNow(context)))
+        assertEquals("held back, the network in use", 0L, Residence.networkNow(context))
+        assertEquals("held back, the link", link, Residence.linkNow(context))
+        shadow.setDefaultNetworkActive(true)
+        shadow.clearAllNetworks()
+        val data = org.robolectric.shadows.ShadowNetwork.newInstance(android.net.ConnectivityManager.TYPE_MOBILE)
+        val dataInfo = org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+            android.net.NetworkInfo.DetailedState.CONNECTED, android.net.ConnectivityManager.TYPE_MOBILE, 0, true,
+            android.net.NetworkInfo.State.CONNECTED
+        )
+        shadow.addNetwork(data, dataInfo)
+        val dataCaps = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        shadowOf(dataCaps).addTransportType(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
+        shadow.setNetworkCapabilities(data, dataCaps)
+        shadow.setLinkProperties(data, lp)
+        shadow.setActiveNetworkInfo(dataInfo)
+        assertEquals("the phone's own data", 0L, Residence.linkNow(context))
+        // A tunnel in use over the building's wireless says what its far
+        // end is: the building's own is the one read.
+        shadow.clearAllNetworks()
+        shadow.addNetwork(wifi, info)
+        shadow.setNetworkCapabilities(wifi, caps)
+        shadow.setLinkProperties(wifi, lp)
+        val vpn = org.robolectric.shadows.ShadowNetwork.newInstance(android.net.ConnectivityManager.TYPE_VPN)
+        val vpnInfo = org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+            android.net.NetworkInfo.DetailedState.CONNECTED, android.net.ConnectivityManager.TYPE_VPN, 0, true,
+            android.net.NetworkInfo.State.CONNECTED
+        )
+        shadow.addNetwork(vpn, vpnInfo)
+        val vpnCaps = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        shadowOf(vpnCaps).addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+        shadowOf(vpnCaps).addTransportType(android.net.NetworkCapabilities.TRANSPORT_VPN)
+        shadow.setNetworkCapabilities(vpn, vpnCaps)
+        val tunnel = android.net.LinkProperties()
+        tunnel.setDnsServers(listOf(java.net.InetAddress.getByName("10.8.0.1")))
+        tunnel.domains = "tunnel"
+        shadow.setLinkProperties(vpn, tunnel)
+        shadow.setActiveNetworkInfo(vpnInfo)
+        assertEquals("a tunnel over the building's", link, Residence.linkNow(context))
     }
 
     /** "Inmovilidad prolongada": still from when it is last moved, for twenty minutes, while something watches. */

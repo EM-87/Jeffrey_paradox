@@ -2388,6 +2388,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // And every fix another app asks for while the clock is in front,
         // for the residence — see [Whereabouts.listen].
         Whereabouts.listen(this, mainLooper)
+        // In front is where the phone says which access point it is on:
+        // the home's network is noted by what it says of itself as well,
+        // which is all the bedside clock hears from behind — see
+        // [Residence.noteLink].
+        Residence.noteLink(this)
         handler.removeCallbacks(bubblePhysics)
         bubblesRunning = false
         bubblesAllowed = true
