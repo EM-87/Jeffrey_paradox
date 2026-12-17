@@ -392,21 +392,22 @@ class HemisphereView @JvmOverloads constructor(
      * makes it once in front of them, every time it comes on, and the
      * ring of hours and the sun go the way they go under a pinch — see
      * [Hemisphere.ringFade]. Held for [ENTRANCE_HOLD_MS] first, or it is
-     * only a world that grows; then over [ENTRANCE_MS], on the curve the
-     * material guidelines call emphasised — away briskly and a long time
-     * arriving, as a camera does that has found what it was looking for.
-     * A finger on the glass stops it where it is: whoever touches it has
-     * taken it over.
+     * only a world that grows; then over [ENTRANCE_MS], evenly as a ratio
+     * and without a jerk at either end — see [Entrance]. It came in on
+     * the curve the material guidelines call emphasised, away briskly and
+     * a long time arriving, and away briskly was a jump. A finger on the
+     * glass stops it where it is: whoever touches it has taken it over.
      */
     fun enter() {
         holdStill()
         entrances++
         zoom = Hemisphere.ZOOM_MIN
-        entrance = android.animation.ValueAnimator.ofFloat(Hemisphere.ZOOM_MIN, zoomMost).apply {
+        val most = zoomMost
+        entrance = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
             startDelay = ENTRANCE_HOLD_MS
             duration = ENTRANCE_MS
-            interpolator = android.view.animation.PathInterpolator(0.3f, 0f, 0.05f, 1f)
-            addUpdateListener { zoom = it.animatedValue as Float }
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener { zoom = Entrance.scale(Hemisphere.ZOOM_MIN, most, it.animatedFraction) }
             start()
         }
     }

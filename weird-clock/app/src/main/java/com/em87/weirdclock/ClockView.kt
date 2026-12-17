@@ -6849,13 +6849,14 @@ class ClockView @JvmOverloads constructor(
             calendarEntrance?.cancel()
             calendarEntrance = null
             if (value) {
-                calendarEntrance = android.animation.ValueAnimator.ofFloat(1f, Orrery.MAX_ZOOM).apply {
+                calendarEntrance = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
                     startDelay = CALENDAR_HOLD_MS
                     duration = CALENDAR_ZOOM_MS
-                    // The globe's entrance's curve — see [HemisphereView.enter].
-                    interpolator = android.view.animation.PathInterpolator(0.3f, 0f, 0.05f, 1f)
+                    // Evenly as a ratio, and without a jerk at either end —
+                    // see [Entrance]; the globe's entrance comes in the same.
+                    interpolator = android.view.animation.LinearInterpolator()
                     addUpdateListener {
-                        orreryZoom = it.animatedValue as Float
+                        orreryZoom = Entrance.scale(1f, Orrery.MAX_ZOOM, it.animatedFraction)
                         invalidate()
                     }
                     start()

@@ -94,6 +94,27 @@ class ZoomedEntranceTest {
         return out
     }
 
+    private fun MutableList<Pair<Long, Float>>.addAllFrom(more: List<Pair<Long, Float>>) = addAll(more)
+
+    /**
+     * A zoom recorded a frame at a time came in evenly as a ratio: no
+     * frame's step in its logarithm more than twice the average of the
+     * frames it moved in, and the first and last of them small — it set
+     * off and arrived without a jerk. The emphasised curve it used to come
+     * in on, counted as a number, took one frame two and a half times the
+     * average and the first frames at a jump.
+     */
+    private fun assertEven(what: String, zooms: List<Float>) {
+        val steps = zooms.zipWithNext { a, b -> Math.log((b / a).toDouble()) }.filter { it > 1e-6 }
+        assertTrue("$what did not move", steps.size > 10)
+        val average = steps.average()
+        val most = steps.maxOrNull()!!
+        println("MEASURE $what came in over ${steps.size} frames: at most %.2f of the average step, %.2f on the first, %.2f on the last".format(most / average, steps.first() / average, steps.last() / average))
+        assertTrue("$what jumped: one frame %.2f of the average".format(most / average), most <= 2.0 * average)
+        assertTrue("$what set off at a jump: %.2f of the average".format(steps.first() / average), steps.first() <= 0.25 * average)
+        assertTrue("$what arrived with a bump: %.2f of the average".format(steps.last() / average), steps.last() <= 0.25 * average)
+    }
+
     // The pages are built a frame or two after the app opens: the world,
     // as soon as it is on the screen, and how long that took.
     private fun worldOf(app: MainActivity): HemisphereView {
@@ -119,12 +140,15 @@ class ZoomedEntranceTest {
             val off = path.first { it.second > Hemisphere.ZOOM_MIN }.first
             val there = path.first { it.second >= Hemisphere.ZOOM_MAX - 1e-4f }.first
             val middle = path.first { it.first >= (off + there) / 2 }.second
-            val share = (middle - Hemisphere.ZOOM_MIN) / (Hemisphere.ZOOM_MAX - Hemisphere.ZOOM_MIN)
-            println("MEASURE the world coming in: held $off ms, in by $there ms, %.0f%% of the way at the middle of the journey".format(share * 100))
+            // How far along as a ratio, which is what the eye reads.
+            val share = Math.log((middle / Hemisphere.ZOOM_MIN).toDouble()) / Math.log((Hemisphere.ZOOM_MAX / Hemisphere.ZOOM_MIN).toDouble())
+            println("MEASURE the world coming in: held $off ms, in by $there ms, %.0f%% of the way as a ratio at the middle of the journey".format(share * 100))
             assertTrue("the world did not wait to be seen with its dial: off at $off ms", off >= HemisphereView.ENTRANCE_HOLD_MS - 50)
             assertTrue("the journey took ${there - off} ms", Math.abs((there - off) - HemisphereView.ENTRANCE_MS) <= 120)
-            // Quickly at first and slower as it arrives.
-            assertTrue("not slowing as it arrives: ${share * 100}% at the middle", share > 0.6f)
+            // Evenly as a ratio: half way at the middle, and no frame more
+            // than twice the average step — see [Entrance].
+            assertEquals("not half way as a ratio at the middle", 0.5, share, 0.06)
+            assertEven("the world", path.map { it.second })
             // And all the way, over the ring of hours and the sun.
             val opened = world.zoom
             assertEquals("the world is not opened out", Hemisphere.ZOOM_MAX, opened, 1e-4f)
@@ -192,9 +216,10 @@ class ZoomedEntranceTest {
             // The whole solar system first.
             assertEquals("the sky did not wait to be seen whole", 1f, sky.orreryZoomForTest(), 0f)
             shoot(app, "entrance-calendar-held")
-            idle(ClockView.CALENDAR_HOLD_MS + ClockView.CALENDAR_ZOOM_MS / 2)
+            val path = trace(ClockView.CALENDAR_HOLD_MS + ClockView.CALENDAR_ZOOM_MS / 2) { sky.orreryZoomForTest() }.toMutableList()
             val halfway = sky.orreryZoomForTest()
-            idle(ClockView.CALENDAR_ZOOM_MS + 100)
+            path.addAllFrom(trace(ClockView.CALENDAR_ZOOM_MS / 2 + 400) { sky.orreryZoomForTest() })
+            assertEven("the calendar", path.map { it.second })
             println("MEASURE the calendar coming in: 1 held, %.3f halfway through, %.3f at the end of %.3f".format(halfway, sky.orreryZoomForTest(), Orrery.MAX_ZOOM))
             assertEquals("the Earth's orbit is not on the rim", Orrery.MAX_ZOOM, sky.orreryZoomForTest(), 1e-4f)
             assertTrue("not on its way halfway through: $halfway", halfway > 1f && halfway < Orrery.MAX_ZOOM)
