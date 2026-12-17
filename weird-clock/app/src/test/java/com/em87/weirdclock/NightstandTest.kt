@@ -9,7 +9,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
-import java.util.TimeZone
 
 /**
  * The clock on the bedside table, decided.
@@ -26,10 +25,8 @@ import java.util.TimeZone
  */
 class NightstandTest {
 
-    private val zone = TimeZone.getDefault()
-
     @After
-    fun zoneBack() = TimeZone.setDefault(zone)
+    fun zoneBack() = PhoneZone.goHome()
 
     /** Everything agreeing, so that each test changes the one thing it is about. */
     private fun facts(
@@ -171,7 +168,7 @@ class NightstandTest {
 
     @Test
     fun `when it looks again`() {
-        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Madrid"))
+        PhoneZone.move("Europe/Madrid")
         val now = at(2026, 12, 17, 23, 12)
         val minute = 60_000L
         for (v in listOf(Verdict.OFF, Verdict.BARRED)) {
@@ -225,7 +222,7 @@ class NightstandTest {
 
     @Test
     fun `the next start of the night`() {
-        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Madrid"))
+        PhoneZone.move("Europe/Madrid")
         assertEquals("the afternoon", at(2026, 12, 17, 22), NightWindow.nextStart(at(2026, 12, 17, 15), 22))
         assertEquals("on the hour is already gone", at(2026, 12, 18, 22), NightWindow.nextStart(at(2026, 12, 17, 22), 22))
         assertEquals("in the night", at(2026, 12, 18, 22), NightWindow.nextStart(at(2026, 12, 17, 23, 30), 22))

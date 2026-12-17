@@ -457,7 +457,7 @@
     <string name="pref_residence_found">Home, from %1$d nights, to within %2$d m.</string>
     <string name="pref_residence_found_network">Home, from %1$d nights, to within %2$d m; its own network known.</string>
 
-    <string name="pref_nightstand_title">Bedside clock on the charger</string>
+    <string name="pref_nightstand_title">Bedside clock on charge</string>
     <string name="pref_nightstand_summary">Put on its charger at night, at home, the phone comes up by itself as the clock on its side, over the lock, and stays lit until the charger comes out.</string>
     <string name="category_nightstand">Bedside clock</string>
     <string name="pref_nightstand_night_title">Only in the night hours</string>

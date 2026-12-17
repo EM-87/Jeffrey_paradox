@@ -27,7 +27,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowSettings
 import java.util.Calendar
-import java.util.TimeZone
 
 /**
  * The bedside clock's watch, on the phone: the charger read off the
@@ -46,11 +45,9 @@ class NightstandWatchTest {
 
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(context)
 
-    private val zone = TimeZone.getDefault()
-
     @Before
     fun setUp() {
-        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Madrid"))
+        PhoneZone.move("Europe/Madrid")
         prefs.edit().clear()
             .putBoolean(Prefs.NIGHTSTAND, true)
             .putBoolean(Prefs.NIGHTSTAND_HOME, false)
@@ -64,7 +61,7 @@ class NightstandWatchTest {
 
     @After
     fun tearDown() {
-        TimeZone.setDefault(zone)
+        PhoneZone.goHome()
         prefs.edit().clear().commit()
         AlarmService.ringingSince = 0L
         Residence.forget(context)
