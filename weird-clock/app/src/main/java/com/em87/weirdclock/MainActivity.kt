@@ -897,6 +897,133 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         }
     }
 
+    // ------------------------------------------------- the bedside table
+
+    /**
+     * Whether this screen is the bedside clock — see [Nightstand]: brought
+     * up by the watch when the phone went on its charger, shown over the
+     * lock, on its side, and lit until the charger comes out or somebody
+     * leaves it.
+     */
+    internal var nightstand = false
+        private set
+
+    /** What hears the charger come out while it is one — see [leaveNightstand]. */
+    private var unplugged: android.content.BroadcastReceiver? = null
+
+    /**
+     * Becomes the bedside clock: shown over the lock and turning the
+     * screen on, on its side whichever way the phone lies — see
+     * [orientationWanted], which the cards ask as they are laid out — and
+     * listening for the charger to come out. [arrived] when the watch
+     * asked for it, rather than a screen being built again as one: that
+     * is noted, so that the settings can say it came.
+     */
+    private fun enterNightstand(arrived: Boolean) {
+        nightstand = true
+        overTheLock(true)
+        if (unplugged == null) {
+            val receiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: android.content.Context, intent: Intent) {
+                    leaveNightstand()
+                    // The look the next glance would have had: armed for
+                    // the next time on the charger — or not, by day.
+                    Nightstand.look(this@MainActivity)
+                }
+            }
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                receiver,
+                android.content.IntentFilter(Intent.ACTION_POWER_DISCONNECTED),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            unplugged = receiver
+        }
+        if (arrived) Nightstand.cameUp(this)
+        keepScreenAwake()
+    }
+
+    /**
+     * Stops being the bedside clock: behind the lock again, standing as
+     * the phone stands, and sleeping when the phone says. The request is
+     * forgotten with it, so that a screen built again later — for the
+     * morning's colours — is not the bedside clock all over again.
+     */
+    private fun leaveNightstand() {
+        if (!nightstand) return
+        nightstand = false
+        intent?.removeExtra(EXTRA_NIGHTSTAND)
+        overTheLock(false)
+        unplugged?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (e: IllegalArgumentException) {
+                // Already let go of.
+            }
+        }
+        unplugged = null
+        requestedOrientation = orientationWanted()
+        keepScreenAwake()
+    }
+
+    private fun overTheLock(on: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(on)
+            setTurnScreenOn(on)
+        } else {
+            @Suppress("DEPRECATION")
+            val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (on) window.addFlags(flags) else window.clearFlags(flags)
+        }
+    }
+
+    /**
+     * Which way the screen stands: on its side, for the bedside clock —
+     * either side, by the phone's own sense of which way is down, and
+     * whether or not its owner locked the rotation, so that a phone flat
+     * on a table is on its side too; upright, for the watches — see
+     * [applyRow]; otherwise as the phone is held.
+     */
+    private fun orientationWanted(): Int = when {
+        nightstand -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        row == Row.BOTTOM -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    /**
+     * Whether the phone is locked with a lock that keeps other people out:
+     * then the bedside clock over it is there to be looked at, and
+     * anything more — an alarm switched off, the month, the diary — asks
+     * for the phone to be unlocked first.
+     */
+    private fun lockedAway(): Boolean {
+        val keyguard = getSystemService(android.app.KeyguardManager::class.java) ?: return false
+        return keyguard.isKeyguardLocked && keyguard.isKeyguardSecure
+    }
+
+    /**
+     * A touch on the bedside clock over a locked phone asks for the phone
+     * to be unlocked, and goes no further. Its first finger is enough to
+     * stop: the rest of a touch whose start nothing took — the moves, the
+     * lift, a second finger — is kept by the window's own frame and
+     * reaches nothing inside it. Unlocked, it is the clock's as ever.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (nightstand && ev.actionMasked == MotionEvent.ACTION_DOWN && lockedAway()) {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                getSystemService(android.app.KeyguardManager::class.java)
+                    ?.requestDismissKeyguard(this, object : android.app.KeyguardManager.KeyguardDismissCallback() {})
+            }
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_NIGHTSTAND, nightstand)
+    }
+
     // ------------------------------------------------- the bedside clock
 
     /**
@@ -1569,6 +1696,15 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Asked for by the bedside clock's watch, or built again while it
+        // was one: before anything is shown, so that what is shown first
+        // is over the lock and on its side. A screen built again goes by
+        // what it was — the request it was opened with may be long over.
+        if (savedInstanceState?.getBoolean(STATE_NIGHTSTAND)
+                ?: intent.getBooleanExtra(EXTRA_NIGHTSTAND, false)
+        ) {
+            enterNightstand(arrived = savedInstanceState == null)
+        }
         // A keypad left open by the screen this one replaces types into
         // nothing: what it was typing for went with that screen.
         (supportFragmentManager.findFragmentByTag(TYPED_TIME) as? androidx.fragment.app.DialogFragment)
@@ -1990,8 +2126,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /** The introductions that only make sense once we know what we are. */
     private fun settleInAfterTheFaceIsChosen() {
-        maybeIntroduceFloatingHourglass()
-        maybeWarnAboutExactAlarms()
+        // Not over the lock at night, where nobody asked anything: the
+        // next time the app is opened by hand.
+        if (!nightstand) {
+            maybeIntroduceFloatingHourglass()
+            maybeWarnAboutExactAlarms()
+        }
         // Started with the phone already on its side, which is how a
         // bedside clock is usually started.
         applyBedsideOnceItIsThatShape()
@@ -2012,6 +2152,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      */
     private fun offerToCallOffTheNag() {
         if (!Nag.pending(prefs)) return
+        // Not from the bedside clock, which may be over the lock: the way
+        // out of an alarm is not anybody's who picks the phone up.
+        if (nightstand) return
         if (nagDialog?.isShowing == true) return
         val at = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
             .format(java.util.Date(Nag.bookedAt(prefs)))
@@ -2138,6 +2281,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // much as the others. On a face being built again, the screen
         // built in this one's place answers it.
         if (intent.getBooleanExtra(EXTRA_OPEN_CLOCK, false)) openTheClockAsked()
+        // The bedside clock is the clock, whatever card the app was left
+        // on. A screen of its own, as the watch asks for it, opens on the
+        // clock anyway.
+        if (intent.getBooleanExtra(EXTRA_NIGHTSTAND, false)) {
+            enterNightstand(arrived = true)
+            goTo(Card.CLOCK, scroll = false)
+        }
     }
 
     /** The visit a widget asked for is over: the clock is its own again. */
@@ -2260,6 +2410,15 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         started = false
         // Stopped by anything but our own settings is the app being left.
         if (borrowedFace != null && !inOwnSettings) leftWhileBorrowed = true
+        // The bedside clock put to sleep with the power button is still
+        // the bedside clock when the button is pressed again, and so is a
+        // screen being built again for the hour's colours; left for
+        // another app, or for the home screen past the lock, it is over.
+        if (nightstand && !isChangingConfigurations &&
+            getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
+        ) {
+            leaveNightstand()
+        }
         super.onStop()
     }
 
@@ -2357,6 +2516,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 updateCountdownUi()
             }
         }
+        // The bedside clock whose charger came out while nothing was
+        // listening — the app gone and back — is over. And every coming
+        // to the front is a look for its watch: what the settings changed
+        // while away, or a permission given, starts it watching.
+        if (nightstand && Residence.charging(this) == false) leaveNightstand()
+        Nightstand.look(this)
         keepScreenAwake()
         for (after in WINDOW_SETTLES_AFTER_MS) handler.postDelayed(settleTheWindow, after)
         offerToCallOffTheNag()
@@ -2619,6 +2784,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         handler.removeCallbacks(rebuildBehindNow)
         handler.removeCallbacks(endVisitIfLeft)
         chimePlayer.release()
+        unplugged?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (e: IllegalArgumentException) {
+                // Already let go of.
+            }
+        }
+        unplugged = null
         super.onDestroy()
     }
 
@@ -5270,6 +5443,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * would be the app arguing with them.
      */
     private fun askAboutTheCalendarOnce() {
+        // Nothing is asked of whoever is looking at the bedside clock, which
+        // may be over the lock in the dark: the app opened by hand asks.
+        if (nightstand) return
         if (!prefs.getBoolean(Prefs.AGENDA, false)) return
         if (AgendaStore.allowed(this) || agendaAskedThisRun) return
         agendaAskedThisRun = true
@@ -5290,7 +5466,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             PackageManager.PERMISSION_GRANTED
         ) {
             TimeKeeper.solarOffsetMs = 0L
-            if (!locationAskedThisRun) {
+            if (!locationAskedThisRun && !nightstand) {
                 locationAskedThisRun = true
                 locationPermissionLauncher.launch(locationPermissions)
             }
@@ -5324,7 +5500,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             if (readLongitude() == null) requestOneFix()
             return
         }
-        if (locationAskedThisRun) return
+        if (locationAskedThisRun || nightstand) return
         if (prefs.getBoolean(Prefs.LOCATION_ASKED, false)) return
         locationAskedThisRun = true
         prefs.edit().putBoolean(Prefs.LOCATION_ASKED, true).apply()
@@ -6034,11 +6210,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // watch is worked with the volume keys as well as a finger — which
         // is when a phone gets shaken about, after a win, and a screen
         // that turned over then went mad. Off them it is the phone's again.
-        requestedOrientation = if (row == Row.BOTTOM) {
-            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        } else {
-            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
+        // And the bedside clock on its side — see [orientationWanted].
+        requestedOrientation = orientationWanted()
         carryFallenHands()
         updateCountdownUi()
     }
@@ -6610,6 +6783,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
          * the lock, and stays lit until the charger comes out.
          */
         const val EXTRA_NIGHTSTAND = "extra_nightstand"
+
+        /** Kept across a screen built again: whether it was the bedside clock. */
+        private const val STATE_NIGHTSTAND = "state_nightstand"
 
         // The pager's three columns. Which card of each is showing is the
         // row's business, and both live in Cards, where the shape is.
