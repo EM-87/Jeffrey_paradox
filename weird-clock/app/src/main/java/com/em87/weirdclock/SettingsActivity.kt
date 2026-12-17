@@ -720,6 +720,23 @@ class SettingsActivity : AppCompatActivity() {
             }
             updateCitiesSummary()
             updateBirthdaySummary()
+            // The bedside clock, which happens while nobody is looking: its
+            // line says what it is waiting for — see [onResume]. Turned on
+            // without leave to come up from behind, the phone's own screen
+            // for that leave is opened, as the floating hourglass's is.
+            findPreference<SwitchPreferenceCompat>(Prefs.NIGHTSTAND)?.setOnPreferenceChangeListener { _, newValue ->
+                if (newValue == true && !Nightstand.mayOpen(requireContext())) {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${requireContext().packageName}")
+                        )
+                    )
+                }
+                // Read again once the answer is written, which is after this.
+                view?.post { updateNightstandSummary() }
+                true
+            }
             // A row whose answer only matters once another row is on does
             // not appear until it is — and appears straight away when it
             // does, rather than on the next visit to this screen. Which is
@@ -740,10 +757,24 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
+        override fun onResume() {
+            super.onResume()
+            // On the way in, and back from the phone's own screen for the
+            // leave or from the advanced page, where what it waits for may
+            // have changed.
+            updateNightstandSummary()
+        }
+
         override fun onPause() {
             // Background bells re-arm whenever their settings change.
             BellScheduler.update(requireContext())
+            // And so does the bedside clock's watch — see [Nightstand.look].
+            Nightstand.look(requireContext())
             super.onPause()
+        }
+
+        private fun updateNightstandSummary() {
+            findPreference<SwitchPreferenceCompat>(Prefs.NIGHTSTAND)?.summary = Nightstand.describe(requireContext())
         }
 
         override fun onPreferenceTreeClick(preference: Preference): Boolean {
@@ -947,6 +978,11 @@ class SettingsActivity : AppCompatActivity() {
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.advanced_preferences, rootKey)
             keepOnlyFor(face())
+            // The bedside clock's refinements wait, faded, on its switch on
+            // the first screen.
+            for (row in listOf(Prefs.NIGHTSTAND_NIGHT, Prefs.NIGHTSTAND_HOME)) {
+                dimmedUnless(row) { preferenceManager.sharedPreferences?.getBoolean(Prefs.NIGHTSTAND, false) == true }
+            }
             // The beep's own rows, under it and only while it is on; its
             // loudness heard as the slider is moved.
             follows(Prefs.DIGITAL_BEEP, Prefs.BEEP_VOLUME, Prefs.BEEP_EVERY, Prefs.BEEP_TWICE)
@@ -1098,6 +1134,9 @@ class SettingsActivity : AppCompatActivity() {
         override fun onPause() {
             lightWatch?.let { requireContext().getSystemService(android.hardware.SensorManager::class.java)?.unregisterListener(it) }
             lightWatch = null
+            // The bedside clock's watch, for its two rows and the night's
+            // hours above them — see [Nightstand.look].
+            Nightstand.look(requireContext())
             super.onPause()
         }
 

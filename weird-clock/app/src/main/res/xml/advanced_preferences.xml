@@ -430,6 +430,27 @@
 
     </PreferenceCategory>
 
+    <!-- The bedside clock's two refinements, straight under the night's
+         hours the first of them keeps to. Faded while the clock's switch,
+         on the first screen, is off, as the bells' rows are. -->
+    <PreferenceCategory
+        android:key="cat_nightstand"
+        android:title="@string/category_nightstand">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pref_nightstand_night"
+            android:summary="@string/pref_nightstand_night_summary"
+            android:title="@string/pref_nightstand_night_title" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pref_nightstand_home"
+            android:summary="@string/pref_nightstand_home_summary"
+            android:title="@string/pref_nightstand_home_title" />
+
+    </PreferenceCategory>
+
     <!--
         The bells' own settings, down from the first screen.
 

@@ -443,6 +443,24 @@
     <string name="pref_residence_learning">Aún aprendiendo: %1$d de las %2$d noches que necesita, con %3$d posiciones.</string>
     <string name="pref_residence_found">Casa, tras %1$d noches, con %2$d m de margen.</string>
     <string name="pref_residence_found_network">Casa, tras %1$d noches, con %2$d m de margen; conoce su red.</string>
+
+    <string name="pref_nightstand_title">Reloj de mesilla al cargar</string>
+    <string name="pref_nightstand_summary">Al ponerlo a cargar de noche, en casa, el teléfono se enciende solo como reloj tumbado, sobre el bloqueo, y sigue encendido hasta que lo desenchufas.</string>
+    <string name="category_nightstand">Reloj de mesilla</string>
+    <string name="pref_nightstand_night_title">Solo en horario nocturno</string>
+    <string name="pref_nightstand_night_summary">Entre las horas de noche de arriba, para que un teléfono cargando por la tarde se quede como está.</string>
+    <string name="pref_nightstand_home_title">Solo en casa</string>
+    <string name="pref_nightstand_home_summary">La reconoce por la red de tu casa o por dónde estaba el teléfono hace unos minutos: ni en el coche ni en el bar. No saberlo no es estar en casa.</string>
+    <string name="nightstand_needs_overlay">Activado, pero necesita permiso para mostrarse sobre otras apps antes de poder salir solo. Apaga y enciende el interruptor para ir allí.</string>
+    <string name="nightstand_no_night">Activado, pero el horario nocturno no tiene horas, así que nunca sale.</string>
+    <string name="nightstand_no_home">Activado, pero aún no sabe dónde vives, así que espera. O deja que salga en cualquier sitio, en las opciones avanzadas.</string>
+    <string name="nightstand_no_home_network">Activado, pero conoce tu casa y aún no su red, que es como la reconoce a oscuras. Con un par de noches en el wifi de casa basta.</string>
+    <string name="nightstand_refused">Activado, pero lo intentó %1$s y Android no le dejó abrirse. Comprueba que puede mostrarse sobre otras apps.</string>
+    <string name="nightstand_ready_night_home">Al cargar en casa, %1$s.</string>
+    <string name="nightstand_ready_night">Al cargar, %1$s, esté donde esté.</string>
+    <string name="nightstand_ready_home">Al cargar en casa, a cualquier hora.</string>
+    <string name="nightstand_ready_always">Al cargar, en cualquier sitio y a cualquier hora.</string>
+    <string name="nightstand_came">La última vez salió %1$s.</string>
     <string name="comets_title">Cometas</string>
     <string name="comets_summary">Cuatro visitantes en las órbitas largas y estrechas que los hacen visitantes. Formas reales, fechas reales: la cola crece cuando cada uno se acerca.</string>
     <string name="comet_encke">Encke</string>

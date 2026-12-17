@@ -228,6 +228,18 @@
             android:key="pref_world_cities"
             android:title="@string/pref_world_cities_title" />
 
+        <!-- The bedside clock: the phone, put on its charger at night,
+             coming up by itself as the clock on its side. The switch here,
+             where it is changed; which nights and where, on the advanced
+             page beside the night's own hours. Its line says what it is
+             waiting for, which is the thing to know about something that
+             happens while nobody is looking. -->
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="pref_nightstand"
+            android:summary="@string/pref_nightstand_summary"
+            android:title="@string/pref_nightstand_title" />
+
     </PreferenceCategory>
 
     <!-- No title on purpose: it is a rule across the page, not a heading.

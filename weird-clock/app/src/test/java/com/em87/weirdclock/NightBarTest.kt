@@ -249,6 +249,8 @@ class NightBarTest {
                 // token on the dial was its door; the token is the
                 // weather's now and the switch has gone with the door.
                 "pref_world_clock", "pref_world_seconds", "pref_world_cities",
+                // The bedside clock on the charger — see [Nightstand].
+                "pref_nightstand",
                 // And the way further on
                 "pref_very_advanced", "pref_version"
             ),
@@ -268,6 +270,8 @@ class NightBarTest {
                 "pref_hand_shadows", "pref_shadow_surface", "pref_glass_glint", "pref_light_sensor",
                 // Which hours count as night, down from the first screen.
                 "pref_night_window",
+                // And the bedside clock's two refinements under them.
+                "cat_nightstand", "pref_nightstand_night", "pref_nightstand_home",
                 // The bells' own settings, faded while the bells are off
                 // and configurable all the same.
                 "pref_bell_marks", "pref_bell_style", "pref_bell_style_sundial", "pref_bells_background",

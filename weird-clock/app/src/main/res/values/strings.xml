@@ -456,6 +456,24 @@
     <string name="pref_residence_learning">Still learning: %1$d of the %2$d nights it needs, from %3$d fixes.</string>
     <string name="pref_residence_found">Home, from %1$d nights, to within %2$d m.</string>
     <string name="pref_residence_found_network">Home, from %1$d nights, to within %2$d m; its own network known.</string>
+
+    <string name="pref_nightstand_title">Bedside clock on the charger</string>
+    <string name="pref_nightstand_summary">Put on its charger at night, at home, the phone comes up by itself as the clock on its side, over the lock, and stays lit until the charger comes out.</string>
+    <string name="category_nightstand">Bedside clock</string>
+    <string name="pref_nightstand_night_title">Only in the night hours</string>
+    <string name="pref_nightstand_night_summary">Between the night hours set above, so that a phone charging in the afternoon is left alone.</string>
+    <string name="pref_nightstand_home_title">Only at home</string>
+    <string name="pref_nightstand_home_summary">Known by your home\'s own network, or by where the phone was a few minutes ago: not in the car, nor at the bar. Not knowing is not home.</string>
+    <string name="nightstand_needs_overlay">On, but it needs leave to appear over other apps before it can come up by itself. Tap the switch off and on to be taken there.</string>
+    <string name="nightstand_no_night">On, but the night hours are set to none, so it never comes up.</string>
+    <string name="nightstand_no_home">On, but it does not know where you live yet, so it waits. Or let it come up anywhere, on the advanced page.</string>
+    <string name="nightstand_no_home_network">On, but it knows your home and not yet its network, which is how it tells home in the dark. A couple of nights on your home\'s wifi will do.</string>
+    <string name="nightstand_refused">On, but it tried %1$s and Android did not let it open. Check that it may appear over other apps.</string>
+    <string name="nightstand_ready_night_home">On the charger at home, %1$s.</string>
+    <string name="nightstand_ready_night">On the charger, %1$s, wherever it is.</string>
+    <string name="nightstand_ready_home">On the charger at home, at any hour.</string>
+    <string name="nightstand_ready_always">On the charger, anywhere, at any hour.</string>
+    <string name="nightstand_came">Last came up %1$s.</string>
     <string name="comets_title">Comets</string>
     <string name="comets_summary">Four visitors on the long thin orbits that make them visitors. Real shapes, real dates: a tail grows as each one comes round.</string>
     <!-- What a comet is called before anybody worked out it was the same

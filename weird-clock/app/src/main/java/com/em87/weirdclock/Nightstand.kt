@@ -266,6 +266,57 @@ object Nightstand {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
+    /**
+     * What the settings say under its switch: what it is, while it is off;
+     * on, what it is waiting for, which is the thing to know about
+     * something that happens while nobody is looking — leave to come up
+     * from behind, a night with hours in it, a home known, and known by
+     * its network, which is how it is told in the dark — and with nothing
+     * missing, when it comes up and when it last came; or that it tried
+     * and Android said no.
+     */
+    fun describe(context: Context, nowMs: Long = System.currentTimeMillis()): String {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        if (!prefs.getBoolean(Prefs.NIGHTSTAND, false)) return context.getString(R.string.pref_nightstand_summary)
+        if (!mayOpen(context)) return context.getString(R.string.nightstand_needs_overlay)
+        val nightOnly = prefs.getBoolean(Prefs.NIGHTSTAND_NIGHT, true)
+        val homeOnly = prefs.getBoolean(Prefs.NIGHTSTAND_HOME, true)
+        val from = prefs.getInt(Prefs.NIGHT_FROM, NightWindow.DEFAULT_FROM)
+        val to = prefs.getInt(Prefs.NIGHT_TO, NightWindow.DEFAULT_TO)
+        if (nightOnly && Math.floorMod(from, 24) == Math.floorMod(to, 24)) {
+            return context.getString(R.string.nightstand_no_night)
+        }
+        if (homeOnly) {
+            val learned = if (Residence.learning(context)) Residence.learned(context, nowMs) else null
+            if (learned?.home == null) return context.getString(R.string.nightstand_no_home)
+            if (learned.networks.isEmpty()) return context.getString(R.string.nightstand_no_home_network)
+        }
+        val tried = prefs.getLong(Prefs.NIGHTSTAND_TRIED, 0L)
+        val came = prefs.getLong(Prefs.NIGHTSTAND_CAME, 0L)
+        if (tried > 0L && came < tried && nowMs - tried > ARRIVAL_MS) {
+            return context.getString(R.string.nightstand_refused, whenOf(context, tried))
+        }
+        val window = NightWindow.label(from, to)
+        val ready = when {
+            nightOnly && homeOnly -> context.getString(R.string.nightstand_ready_night_home, window)
+            nightOnly -> context.getString(R.string.nightstand_ready_night, window)
+            homeOnly -> context.getString(R.string.nightstand_ready_home)
+            else -> context.getString(R.string.nightstand_ready_always)
+        }
+        return if (came > 0L) ready + " " + context.getString(R.string.nightstand_came, whenOf(context, came)) else ready
+    }
+
+    /** A moment, as the phone writes a date and a time. */
+    private fun whenOf(context: Context, ms: Long): String = android.text.format.DateUtils.formatDateTime(
+        context,
+        ms,
+        android.text.format.DateUtils.FORMAT_SHOW_TIME or android.text.format.DateUtils.FORMAT_SHOW_DATE or
+            android.text.format.DateUtils.FORMAT_ABBREV_MONTH
+    )
+
+    /** How long a screen asked for may take to say it came, before it is taken to have been refused. */
+    const val ARRIVAL_MS = 60_000L
+
     /** The two alarms' own names: the glance, which never wakes the phone, and the round, which does. */
     const val ACTION_GLANCE = "com.em87.weirdclock.action.NIGHTSTAND_GLANCE"
     const val ACTION_ROUND = "com.em87.weirdclock.action.NIGHTSTAND_ROUND"
