@@ -161,6 +161,30 @@ class FaceMenuTest {
     }
 
     /**
+     * "No me sale el reloj mundial recientemente diseñado, pero ni
+     * siquiera la opción en el menú, algo ha pasado." The world has its
+     * other cities now — a dot of its own colour on the globe for each,
+     * with a string of beads out to its hour — and the row that turns them
+     * on and the one that chooses them were still kept off its menu by the
+     * owner's first answer, "no world clock here", which the owner's own
+     * later request overruled. The dots were drawn and nothing on the
+     * world's menu could ask for them. Said as the globe has them, not as
+     * mini dials.
+     */
+    @Test
+    fun `the world's menu has its world clock, said as the globe has it`() {
+        val world = everyKeyFor(Face.HEMISPHERE)
+        assertTrue("the world clock is not on the world's menu", Prefs.WORLD_CLOCK in world)
+        assertTrue("nor the cities to put on it", Prefs.WORLD_CITIES in world)
+        wearing(Face.HEMISPHERE)
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val root = controller.get().supportFragmentManager.fragments.first() as PreferenceFragmentCompat
+        val row = root.findPreference<Preference>(Prefs.WORLD_CLOCK)
+        assertNotNull("not on the first screen", row)
+        assertEquals(context.getString(R.string.pref_world_clock_summary_world), row!!.summary.toString())
+    }
+
+    /**
      * Two faces, two questions, two answers.
      *
      * They shared one for five versions, on the argument that the question
@@ -393,8 +417,9 @@ class FaceMenuTest {
             // No month page — the calendar's card holds the solar system.
             Prefs.BIRTHDAY, Prefs.CYCLE, Prefs.PAST_DAYS,
             Prefs.CALENDAR_NUMERALS, Prefs.CALENDAR_NUMERALS_DIGITAL, Prefs.CALENDAR_NUMERALS_SUNDIAL,
-            // No other cities, by its owner's own instruction.
-            Prefs.WORLD_CLOCK, Prefs.WORLD_CITIES,
+            // Its other cities are dots on the globe — see the test after
+            // this — and a dot has no second hand.
+            Prefs.WORLD_SECONDS,
             // And nowhere at all that a date is printed.
             Prefs.SHOW_DATE
         )) {

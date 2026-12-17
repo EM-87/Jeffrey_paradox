@@ -320,6 +320,40 @@ class TurnedOnItsSideTest {
     }
 
     /**
+     * "Las alarmas no deberían ponerse en horizontal" — of the world. Its
+     * alarms stand upright whichever way the phone is held, as the
+     * watches do: asked for as the card comes, by its button or by a
+     * swipe, and given back as it goes. The dial's and the digits' turn
+     * into the stage instead, and are the phone's to turn.
+     */
+    @Test
+    fun `the world's alarms stand upright`() {
+        val upright = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        val free = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        settle(Face.HEMISPHERE)
+        app { app ->
+            assertEquals("the clock held upright", free, app.requestedOrientation)
+            on(app, Card.ALARM)
+            assertEquals("the alarms not held upright", upright, app.requestedOrientation)
+            // Swiped back to the clock, and across to the alarms again.
+            val pager = app.findViewById<androidx.viewpager2.widget.ViewPager2>(R.id.pager)
+            pager.setCurrentItem(Cards.positionOf(Card.CLOCK.page, Face.HEMISPHERE), false)
+            idle()
+            assertEquals("swiped to the clock, still held upright", free, app.requestedOrientation)
+            pager.setCurrentItem(Cards.positionOf(Card.ALARM.page, Face.HEMISPHERE), false)
+            idle()
+            assertEquals("swiped to the alarms, not held upright", upright, app.requestedOrientation)
+        }
+        for (face in listOf(Face.ANALOG, Face.DIGITAL)) {
+            settle(face)
+            app { app ->
+                on(app, Card.ALARM)
+                assertEquals("$face: the alarms held upright", free, app.requestedOrientation)
+            }
+        }
+    }
+
+    /**
      * The month beside the alarms is only ever on the stage, put up to be
      * looked at — the alarms' own card is never on its side now — so a day
      * touched on it opens nothing, and the dial, whose stage has the dial

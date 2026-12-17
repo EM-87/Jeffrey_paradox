@@ -982,11 +982,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * either side, by the phone's own sense of which way is down, and
      * whether or not its owner locked the rotation, so that a phone flat
      * on a table is on its side too; upright, for the watches — see
-     * [applyRow]; otherwise as the phone is held.
+     * [applyRow] — and for the cards that have nothing to be on their
+     * side, see [OnItsSide.upright]; otherwise as the phone is held.
      */
     private fun orientationWanted(): Int = when {
         nightstand -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         row == Row.BOTTOM -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        this::pager.isInitialized && OnItsSide.upright(face, showingCard()) ->
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
@@ -1980,6 +1983,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 // here as well as wherever the row moves.
                 keepScreenAwake()
                 applyBedside()
+                // A card that stands upright, come to or left by a swipe —
+                // see [orientationWanted].
+                requestedOrientation = orientationWanted()
                 carryFallenHands()
                 closeSheetLeftBehind()
                 // Landing on the alarms: whatever happened while away — a

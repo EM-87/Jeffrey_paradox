@@ -209,13 +209,16 @@ enum class Face(val key: String) {
     /**
      * Whether this face can show the time in other cities.
      *
-     * Two faces can and they do it differently — bubbles thrown about a
-     * dial, a ladder under the digits — and the other two simply cannot:
-     * there is nowhere on a plate or a planet to put five more clocks,
-     * and neither of them tried. The rows were on both menus anyway.
+     * Three faces can and each does it its own way — bubbles thrown about
+     * a dial, a ladder under the digits, a dot of its own colour on the
+     * globe for each city with a string of beads out to its hour — and a
+     * plate cannot: there is nowhere on it to put five more clocks. The
+     * globe was not one of them at first, by its owner's word, and when
+     * the owner asked for the dots this went on saying it was not: they
+     * were drawn and nothing on the world's menu could ask for them.
      */
     val showsOtherCities: Boolean
-        get() = this == ANALOG || this == DIGITAL
+        get() = this == ANALOG || this == DIGITAL || this == HEMISPHERE
 
     /**
      * Whether this face prints the date anywhere.
@@ -428,9 +431,9 @@ object FaceOptions {
      * And the rows about the time somewhere else.
      *
      * A dial throws them about as bubbles and a screenful of digits
-     * stacks them under the time. A plate and a planet do neither, and
-     * both rows sat on both menus doing nothing — on the world's menu
-     * against its owner's explicit "no world clock here".
+     * stacks them under the time, and the globe puts a dot on each. A
+     * plate does none of these, and both rows sat on its menu doing
+     * nothing — see [Face.showsOtherCities].
      */
     private val needsOtherCities = setOf(
         Prefs.WORLD_CLOCK,
@@ -621,6 +624,8 @@ object FaceOptions {
                 // to the second screen does not open onto dial shapes.
                 Prefs.NIGHT_DIM -> R.string.pref_night_dim_summary_world
                 "pref_advanced" -> R.string.pref_advanced_summary_world
+                // Not mini dials: a dot on the globe for each city.
+                Prefs.WORLD_CLOCK -> R.string.pref_world_clock_summary_world
                 else -> null
             }
         }

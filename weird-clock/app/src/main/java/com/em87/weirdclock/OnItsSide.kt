@@ -37,6 +37,14 @@ object OnItsSide {
     }
 
     /**
+     * Whether [card] on [face] stands upright whichever way the phone is
+     * held, as the watches do: the world's alarms — "las alarmas no
+     * deberían ponerse en horizontal" — which have no stage to turn into,
+     * the world's clock putting the sky beside it rather than its alarms.
+     */
+    fun upright(face: Face, card: Card?): Boolean = face == Face.HEMISPHERE && card == Card.ALARM
+
+    /**
      * Where the stage on [face] stands turned from [from] — null for the
      * clock's own card: the month beside the dial, the dial beside the
      * alarms, the month beside the digits' alarms, and for the clock's own

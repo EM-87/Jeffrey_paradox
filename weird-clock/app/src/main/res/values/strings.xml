@@ -625,6 +625,7 @@
     <string name="pref_show_date_summary_digital">A small date under the time</string>
     <string name="pref_advanced_summary_digital">How the digits are made, the bells, and how alarms behave. Set once and forgotten.</string>
     <string name="pref_world_clock_summary_digital">The time in other cities, listed under this one</string>
+    <string name="pref_world_clock_summary_world">Other cities as coloured dots on the globe, each with a line to its hour</string>
     <string name="pref_hour_24_title">Twenty-four hour</string>
     <string name="pref_hour_24_summary">Off: twelve hours, with the sun or the moon beside them instead of AM and PM</string>
     <string name="pref_leading_zero_title">Nought in front</string>
