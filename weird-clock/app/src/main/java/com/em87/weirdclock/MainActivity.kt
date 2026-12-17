@@ -2884,14 +2884,22 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private var pagesOnBlack = false
 
     /**
-     * The ground of every page: black under digits on black, and the app's
-     * own blue-grey otherwise. The cards on them wear the face's theme
-     * already, and a black card on that blue-grey left a frame of it round
-     * each one: 11 % of the screen round the calendar, 68 % round the
-     * stopwatch and nearly all of the alarms' list.
+     * The ground of every page: black under digits on black, the globe's
+     * own space under the world, and the app's own blue-grey otherwise.
+     * The cards on them wear the face's theme already, and a black card on
+     * that blue-grey left a frame of it round each one: 11 % of the screen
+     * round the calendar, 68 % round the stopwatch and nearly all of the
+     * alarms' list. And on the world, "orrery, alarmas y globo deberían
+     * tener mismo color de fondo, por armonización": the globe stood in
+     * its space and the solar system and the alarms beside it on the
+     * night blue-grey, a shade lighter, with a seam at every swipe.
      */
     private fun paintPages() {
-        val ground = if (pagesOnBlack) ClockThemes.PITCH else ContextCompat.getColor(this, R.color.app_background)
+        val ground = when {
+            face == Face.HEMISPHERE -> HemisphereView.SPACE
+            pagesOnBlack -> ClockThemes.PITCH
+            else -> ContextCompat.getColor(this, R.color.app_background)
+        }
         for (page in pages) {
             page.setBackgroundColor(ground)
             page.findViewById<View>(R.id.alarms_container)?.setBackgroundColor(ground)
