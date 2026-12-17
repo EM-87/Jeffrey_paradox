@@ -304,7 +304,7 @@ class CentredMonthTest {
         assertEquals("the year's card ends elsewhere", monthFoot.toFloat(), yearFoot.toFloat(), 1f)
     }
 
-    /** Beside the dial and beside the alarms, centred; on the calendar's own card, as it was. */
+    /** Beside the dial and beside the digits' alarms, centred; on the calendar's own card, as it was. */
     @Test
     fun `the months on a phone on its side are centred, and only they`() {
         for (face in listOf(Face.ANALOG, Face.DIGITAL)) {
@@ -318,7 +318,7 @@ class CentredMonthTest {
                 shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
                 val app = c.get()
                 app.exhibitCalendarForTest()?.let { assertTrue("$face: the month beside the dial", it.centred) }
-                assertTrue("$face: the month beside the alarms", app.alarmsMonthForTest()!!.centred)
+                if (face == Face.DIGITAL) assertTrue("$face: the month beside the alarms", app.alarmsMonthForTest()!!.centred)
                 assertFalse("$face: the calendar's own card", app.findViewById<CalendarPageView>(R.id.calendar_view).centred)
             }
         }

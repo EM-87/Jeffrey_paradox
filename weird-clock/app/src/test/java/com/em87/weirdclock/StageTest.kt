@@ -65,6 +65,9 @@ class StageTest {
             .putBoolean(Prefs.OVERLAY_ASKED, true)
             .putBoolean(Prefs.FACE_ASKED, true)
             .putString(Prefs.FACE, face.key)
+            // The dial left beside the month, where these swipes begin: the
+            // first time on its side it stands alone — see TurnedOnItsSideTest.
+            .putInt(Prefs.EXHIBIT_STAND, Stage.MONTH_AND_DIAL)
             .commit()
         AlarmStore.forget()
     }
@@ -258,17 +261,16 @@ class StageTest {
         assertEquals("the alarms not in", 0f, x(alarms), 1f)
         assertEquals("the list not on the right half", w / 2, x(column), 1f)
         assertEquals("the list's half", stage.width - stage.width / 2, column.width)
-        assertEquals("the month beside the alarms is beside the dial", View.GONE, app.alarmsMonthForTest()!!.visibility)
+        assertNull("the dial has a month beside its alarms", app.alarmsMonthForTest())
         assertEquals("the alarms' card covers the dial", null, alarms.background)
         assertEquals("a way to add an alarm on the stage", View.GONE, app.findViewById<View>(R.id.add_alarm_fab).visibility)
         shoot(app, "stage-dial-2")
         // And so it stays when the card is dressed again — the pages
-        // painted, the month beside the alarms asked for on its side.
+        // painted, the card asked for on its side again.
         app.applyPreferencesForTest()
         app.applyBedsideForTest()
         idle()
         assertEquals("painted over the dial", null, alarms.background)
-        assertEquals("the month beside the alarms came back over the dial", View.GONE, app.alarmsMonthForTest()!!.visibility)
         assertEquals("the list moved", w / 2, x(column), 1f)
         // At night the alarms beside the dial go down as far as the dial
         // does, as the month beside it does — see [Lume].
@@ -747,38 +749,6 @@ class StageTest {
         assertEquals(0f, app.stageForTest(), 0f)
     }
 
-    /**
-     * Back from the alarms' own card, where on its side the month stands
-     * beside them, the dial's stage lends the list without that month:
-     * beside the dial, the dial is what is beside them.
-     */
-    @Test
-    fun `back from the alarms' card the month beside them stays there`() = app { app ->
-        app.goToForTest(Card.ALARM)
-        idle(2000)
-        app.applyBedsideForTest()
-        idle()
-        relaid(app)
-        assertEquals("no month beside the alarms on their card", View.VISIBLE, app.alarmsMonthForTest()!!.visibility)
-        // Back as the swipe or the button brings it: the page arrives, and
-        // the card is put up once.
-        app.goToForTest(Card.CLOCK)
-        idle(2000)
-        relaid(app)
-        assertTrue(app.exhibitForTest())
-        val stage = card(app)
-        val w = stage.width.toFloat()
-        val column = app.findViewById<View>(R.id.alarms_list_column)
-        assertTrue("the list over the dial: at ${x(column)}", x(column) >= w - 1)
-        assertEquals("the list's half", stage.width - stage.width / 2, column.width)
-        assertEquals("the month beside the alarms came over the month beside the dial", View.GONE, app.alarmsMonthForTest()!!.visibility)
-        swipe(stage, 0.8f, 0.3f)
-        swipe(stage, 0.8f, 0.3f)
-        assertEquals(2f, app.stageForTest(), 0f)
-        assertEquals("the month beside the alarms came over the dial", View.GONE, app.alarmsMonthForTest()!!.visibility)
-        assertEquals(0f, x(app.clockForTest()), 1f)
-    }
-
     /** The alarms on the stage are the alarms' card: what is on it is on the list, and up and down is the list's. */
     @Test
     fun `on the stage the alarms are the alarms`() {
@@ -825,8 +795,8 @@ class StageTest {
      * add one; a card touched opens nothing and brings nothing back — the
      * stage is to be looked at; a card held is not picked up to
      * be carried; and the month beside them, on the digits, is to be
-     * looked at. On their own card all of it is theirs again — and a card
-     * held there is carried, which says the hold is a real one.
+     * looked at. On their own card all of it is theirs again — see
+     * TurnedOnItsSideTest, where a phone stood up is a real one.
      */
     @Test
     fun `on the stage the alarms are only turned on and off`() {
@@ -896,28 +866,6 @@ class StageTest {
                         assertEquals("$what touched beside the alarms brought the buttons back", View.GONE, settings.visibility)
                     }
                 }
-                // And on their own card, theirs again.
-                app.goToForTest(Card.ALARM)
-                idle(2000)
-                app.applyBedsideForTest()
-                idle()
-                relaid(app)
-                assertTrue("the alarms still lent", alarms.parent !== stage)
-                for (id in furniture) {
-                    assertEquals("$face: ${app.resources.getResourceEntryName(id)} on the alarms' card", View.VISIBLE, app.findViewById<View>(id).visibility)
-                }
-                assertEquals(app.getString(R.string.alarms_empty), empty.text.toString())
-                val home = app.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.alarms_recycler)
-                assertEquals("$face: no room at the foot of the list for its button", Math.round(96 * density), home.paddingBottom)
-                assertEquals("$face: cards on their own card not asking for a label", home.childCount, asking(home))
-                carry(app, home)
-                assertTrue("$face: a card held on the alarms' card was not carried", order != AlarmStore.all(context).map { it.id })
-                // And a day to come beside them opens, as it always has.
-                val month = app.alarmsMonthForTest()!!
-                month.showMonth(year + 1, 6)
-                relaid(app)
-                tap(app, month, 0.5f, 0.6f)
-                assertTrue("$face: a day to come beside the alarms on their card opened nothing", org.robolectric.shadows.ShadowDialog.getLatestDialog() != null)
             }
         }
     }

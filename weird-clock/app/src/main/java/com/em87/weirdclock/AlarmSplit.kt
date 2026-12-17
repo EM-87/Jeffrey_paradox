@@ -12,25 +12,23 @@ package com.em87.weirdclock
  * On its side the alarms' card was a list half as tall as before and
  * twice as wide, its rows stretched across a screen with nothing to put in
  * them. The other half has an obvious tenant: the month, which the
- * reminders on that same card are about, and whose days open them. So on
- * its side the alarms' card is the month on the left half and the alarms
- * on the right, one swipe from the digits, as the alarms always were.
+ * reminders on that same card are about. So on the digits' stage — see
+ * [Stage] — the alarms' card stands as the month on the left half and the
+ * alarms on the right, one swipe from the digits.
  *
- * And it answers the exhibit — see [Exhibit] — where the month already
- * stands on the left half beside the dial. The swipe from it leaves the
- * month where it is and takes the dial away for the alarms: half the
- * screen changes, not all of it, and the half that stays is what both
- * have in common.
- *
- * Only on a face with both a month and alarms: the digits and the dial.
- * The world keeps its solar system on the calendar's card, and a sundial
- * has no alarms. And not a setting, like the clock that takes the screen
- * — see [Bedside]: it is what the card is on its side.
+ * Only there. Beside the dial the stage stands the dial by the alarms,
+ * with the month on its other side; the world keeps its solar system where
+ * the month would be, and a sundial has no alarms. And the alarms' own
+ * card is never on its side now: turned over, it is the stage — see
+ * [OnItsSide] — so the month beside the alarms is only ever put up to be
+ * looked at, and a day touched on it opens nothing. Not a setting, like
+ * the clock that takes the screen — see [Bedside]: it is what the card is
+ * on the stage.
  */
 object AlarmSplit {
 
-    /** Whether [face] has a month to stand beside its alarms at all. */
-    fun possible(face: Face): Boolean = face.hasCalendar && Card.ALARM in face.cards
+    /** Whether [face] stands a month beside its alarms at all: the digits alone. */
+    fun possible(face: Face): Boolean = face == Face.DIGITAL
 
     /** Whether the month stands beside the alarms, on [face], the screen on its side or not. */
     fun wanted(face: Face, landscape: Boolean): Boolean = landscape && possible(face)

@@ -121,10 +121,11 @@ class MonthBesideAlarmsTest {
     private fun onScreen(view: View): IntArray = IntArray(2).also { view.getLocationOnScreen(it) }
 
     /**
-     * On the digits, on its side, the alarms' card is the month on the
-     * left half and the alarms on the right — this month, marked as the
-     * calendar's card is — reached by the swipe that always reached the
-     * alarms; stood up, the list across the card again.
+     * On the digits, on its side, the alarms' card is the stage's month
+     * on the left half and the alarms on the right — see [OnItsSide] —
+     * this month, marked as the calendar's card is, and no way to add an
+     * alarm: the stage is put up to be looked at. Stood up, the alarms'
+     * own card, the list across it and the way to add one back.
      */
     @Test
     fun `on its side the alarms' card is the month beside the alarms`() = app { app ->
@@ -132,6 +133,8 @@ class MonthBesideAlarmsTest {
         val screen = app.findViewById<View>(android.R.id.content)
         val month = app.alarmsMonthForTest()
         assertNotNull("no month beside the alarms", month)
+        assertEquals("not on the stage", Card.CLOCK, app.showingCardForTest())
+        assertEquals("not the month beside the alarms", Stage.MONTH_AND_ALARMS.toFloat(), app.stageForTest(), 0f)
         val column = app.findViewById<View>(R.id.alarms_list_column)
         assertEquals(View.VISIBLE, month!!.visibility)
         assertEquals("the month's half", screen.width / 2, month.width)
@@ -139,7 +142,7 @@ class MonthBesideAlarmsTest {
         assertEquals("the month on the left", 0, onScreen(month)[0])
         assertEquals("the list on the right, where the month ends", screen.width / 2, onScreen(column)[0])
         val fab = app.findViewById<View>(R.id.add_alarm_fab)
-        assertTrue("the way to add an alarm is not on the alarms' half", onScreen(fab)[0] >= screen.width / 2)
+        assertEquals("a way to add an alarm on the stage", View.GONE, fab.visibility)
         // With none, the word for none in the middle of the alarms' half.
         val empty = app.findViewById<android.widget.TextView>(R.id.alarms_empty)
         assertEquals(View.VISIBLE, empty.visibility)
@@ -147,41 +150,25 @@ class MonthBesideAlarmsTest {
         val now = Calendar.getInstance().apply { timeInMillis = TimeKeeper.nowMs() }
         assertEquals(now.get(Calendar.YEAR), month.shownYear)
         assertEquals(now.get(Calendar.MONTH) + 1, month.shownMonth1)
-        assertTrue("the swipe to it is gone", app.findViewById<ViewPager2>(R.id.pager).isUserInputEnabled)
+        assertTrue("the pager has the stage's swipe", !app.findViewById<ViewPager2>(R.id.pager).isUserInputEnabled)
         shoot(app, "month-beside-alarms")
-        // Stood up: the list across the card, and no month.
+        // Stood up: the alarms' card, the list across it, and no month.
         turned(app, screen.height, screen.width)
+        assertEquals("stood up, not the alarms' card", Card.ALARM, app.showingCardForTest())
         assertEquals(View.GONE, month.visibility)
         assertEquals("the list stood up", screen.width, column.width)
         assertEquals("'no alarms' stood up, in the middle", (screen.width - empty.width) / 2.0, onScreen(empty)[0].toDouble(), 2.0)
+        assertEquals("stood up, no way to add one", View.VISIBLE, fab.visibility)
     }
 
     /**
-     * A day touched on that month opens the day, as the calendar's card
-     * does — that day of the month it shows, paged on to next month.
-     */
-    @Test
-    fun `a day touched on the month beside the alarms opens it`() = app { app ->
-        toAlarms(app)
-        val month = app.alarmsMonthForTest()!!
-        val next = Calendar.getInstance().apply { timeInMillis = TimeKeeper.nowMs(); add(Calendar.MONTH, 1) }
-        month.showMonth(next.get(Calendar.YEAR), next.get(Calendar.MONTH) + 1)
-        month.onDayTap!!.invoke(15)
-        idle()
-        val sheet = app.openSheetForTest()
-        assertNotNull("touching a day opened nothing", sheet)
-        val date = sheet!!.findViewById<android.widget.TextView>(R.id.rsheet_date).text.toString()
-        assertEquals("the day opened", "15/%02d/%04d".format(next.get(Calendar.MONTH) + 1, next.get(Calendar.YEAR)), date)
-    }
-
-    /**
-     * And it is the calendar's month: dressed as the dial is, and with
-     * what is on each day marked on it — a reminder at nine in the
-     * morning on the twentieth, in the morning's half.
+     * And it is the calendar's month: dressed as the calendar's card is,
+     * and with what is on each day marked on it — a reminder at nine in
+     * the morning on the twentieth, in the morning's half.
      */
     @Test
     fun `the month beside the alarms is dressed and marked as the calendar's`() {
-        settle(Face.ANALOG)
+        settle(Face.DIGITAL)
         val now = Calendar.getInstance().apply { timeInMillis = TimeKeeper.nowMs() }
         val next = (now.clone() as Calendar).apply { add(Calendar.MONTH, 1) }
         ReminderStore.all(context).apply {
@@ -193,7 +180,7 @@ class MonthBesideAlarmsTest {
         app { app ->
             toAlarms(app)
             val month = app.alarmsMonthForTest()!!
-            assertEquals("dressed otherwise than the dial", app.clockForTest().theme, month.theme)
+            assertEquals("dressed otherwise than the calendar's card", app.findViewById<CalendarPageView>(R.id.calendar_view).theme, month.theme)
             assertTrue("the twentieth's reminder is not marked: ${month.morningDays}", 20 in month.morningDays)
             // Paged on, next month's marks.
             month.showMonth(next.get(Calendar.YEAR), next.get(Calendar.MONTH) + 1)
@@ -234,40 +221,26 @@ class MonthBesideAlarmsTest {
     }
 
     /**
-     * And they start their weeks on one day: turned on any of the three
-     * months, the other two turn with it.
+     * And they start their weeks on one day: turned on the month on the
+     * stage — beside the dial, or beside the digits' alarms — the
+     * calendar's card turns with it, and the other way about.
      */
     @Test
     fun `the week turned on one month is turned on the others`() {
-        settle(Face.ANALOG)
-        app { app ->
-            val beside = app.exhibitCalendarForTest()!!
-            val alarmsMonth = app.alarmsMonthForTest()!!
-            val card = app.findViewById<CalendarPageView>(R.id.calendar_view)
-            for ((turned, monday) in listOf(beside to true, alarmsMonth to false, card to true, beside to false)) {
-                turned.weekStartsMonday = monday
-                turned.onWeekStartChanged!!.invoke(monday)
-                for (month in listOf(beside, alarmsMonth, card)) {
-                    assertEquals("turned on one, not on another", monday, month.weekStartsMonday)
+        for (face in listOf(Face.ANALOG, Face.DIGITAL)) {
+            settle(face)
+            app { app ->
+                val staged = if (face == Face.ANALOG) app.exhibitCalendarForTest()!! else app.alarmsMonthForTest()!!
+                val card = app.findViewById<CalendarPageView>(R.id.calendar_view)
+                for ((turned, monday) in listOf(staged to true, card to false, staged to false, card to true)) {
+                    turned.weekStartsMonday = monday
+                    turned.onWeekStartChanged!!.invoke(monday)
+                    for (month in listOf(staged, card)) {
+                        assertEquals("$face: turned on one, not on another", monday, month.weekStartsMonday)
+                    }
+                    assertEquals(monday, prefs.getBoolean(Prefs.WEEK_START_MONDAY, !monday))
                 }
-                assertEquals(monday, prefs.getBoolean(Prefs.WEEK_START_MONDAY, !monday))
             }
-        }
-    }
-
-    /** The two months are one page: paged on one, the other shows the same. */
-    @Test
-    fun `the month beside the dial and the month beside the alarms are the same page`() {
-        settle(Face.ANALOG)
-        app { app ->
-            val beside = app.exhibitCalendarForTest()!!
-            val alarmsMonth = app.alarmsMonthForTest()!!
-            val next = Calendar.getInstance().apply { timeInMillis = TimeKeeper.nowMs(); add(Calendar.MONTH, 1) }
-            beside.showMonth(next.get(Calendar.YEAR), next.get(Calendar.MONTH) + 1)
-            assertEquals(next.get(Calendar.MONTH) + 1, alarmsMonth.shownMonth1)
-            next.add(Calendar.MONTH, 1)
-            alarmsMonth.showMonth(next.get(Calendar.YEAR), next.get(Calendar.MONTH) + 1)
-            assertEquals(next.get(Calendar.MONTH) + 1, beside.shownMonth1)
         }
     }
 }
