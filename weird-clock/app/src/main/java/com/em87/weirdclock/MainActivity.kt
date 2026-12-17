@@ -1456,11 +1456,16 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         }
 
         override fun onStageRelease(dx: Float, speed: Float) {
-            val at = Stage.held(face, stageFrom, stageStart - dx / standWidth())
+            val free = stageStart - dx / standWidth()
+            val at = Stage.held(face, stageFrom, free)
             val fling = STAGE_FLING_DP * resources.displayMetrics.density / standWidth()
             // The finger's speed, as the stage's: stands a second, the
-            // other way about, since a finger going left takes it on.
-            val going = -speed / standWidth()
+            // other way about, since a finger going left takes it on. But
+            // only while the finger had it: held at an end, the stage was
+            // still however fast the finger went on, and going on from
+            // there it went out past the end, where nothing is drawn, and
+            // stuck there until it came back.
+            val going = if (at != free) 0f else -speed / standWidth()
             settleStage(at, Stage.settle(face, stageFrom, at, going, fling), going)
         }
 
@@ -1476,7 +1481,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      */
     private fun settleStage(at: Float, to: Int, going: Float = 0f) {
         stageSettling?.cancel()
-        val spring = Stage.Spring((at - to).toDouble(), going.toDouble())
+        val spring = Stage.Spring((at - to).toDouble(), going.toDouble(), Stage.stiffness(standWidth() / resources.displayMetrics.density))
         val settling = android.animation.ValueAnimator.ofFloat(0f, 1f)
         settling.duration = Math.round(spring.seconds * 1000).coerceAtLeast(1L)
         settling.interpolator = android.view.animation.LinearInterpolator()

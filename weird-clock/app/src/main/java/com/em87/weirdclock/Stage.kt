@@ -127,13 +127,26 @@ object Stage {
      * three times the speed it had.
      *
      * Its distance from the stand is u(t) = (u₀ + (v₀ + ω u₀) t) e^(−ω t),
-     * which starts at u₀ going v₀ and comes to rest without a swing. Going
-     * towards the stand faster than ω|u₀| it would carry on past and come
-     * back; there ω is raised to |v₀/u₀|, which makes it u₀ e^(−ω t) —
-     * still going v₀ as it starts, and never past.
+     * which starts at u₀ going v₀ and comes to rest without a swing. As it
+     * is let go it is pulled at −ω²u₀ − 2ωv₀: the spring towards the stand
+     * and its damping against the way it goes. "Lo que es el muelle es un
+     * poco tenso" — and of the digits, "la animación de cambio de card
+     * resulta algo violenta": flung towards the stand slower than the
+     * spring would take it, the stage was taken hold of with a jolt and
+     * thrown on faster than it was flung; flung faster, it was taken hold
+     * of the other way and stopped hard.
+     *
+     * So going towards the stand, ω is never less than 2|v₀/u₀|, where the
+     * two cancel as it is let go: then u(t) = (u₀ − v₀ t) e^(−ω t), which
+     * goes on exactly as the finger left it, slows from there without a
+     * jolt, never goes faster than it was flung, and never past — its
+     * speed is v₀(1 + ω t) e^(−ω t). Only one let go slower than that is
+     * pulled on, by the spring's own [stiffness] — see [Stage.stiffness] —
+     * and never past either, since then ω|u₀| ≥ 2|v₀| keeps u₀ + (v₀ + ω
+     * u₀) t on the side it began.
      */
-    class Spring(private val from: Double, private val going: Double) {
-        private val omega = if (from * going < 0.0) maxOf(STIFFNESS, -going / from) else STIFFNESS
+    class Spring(private val from: Double, private val going: Double, stiffness: Double) {
+        private val omega = if (from * going < 0.0) maxOf(stiffness, -2.0 * going / from) else stiffness
         private val b = going + omega * from
 
         /** How far from the stand it is, in stands, [t] seconds after it was let go. */
@@ -155,8 +168,20 @@ object Stage {
         }
     }
 
-    /** How stiff the stage's spring is, a second: let go still half a stand short, it is half way there in a tenth of a second. */
-    private const val STIFFNESS = 14.0
+    /**
+     * How stiff the stage's spring is, a second, for a stand [standDp]
+     * wide: as stiff as pulls a stage let go still a whole stand short at
+     * [PULL]. So the dial's half screen and the digits' whole one are
+     * pulled alike, and the digits' card, twice as far, takes √2 times as
+     * long rather than going twice as fast. On a phone 891 dp across on
+     * its side, the dial's is 9.5 — let go still half a stand short, half
+     * way there in 0.18 s — and the digits' 6.7; both were 14, and the
+     * digits' card went at 2,300 dp a second.
+     */
+    fun stiffness(standDp: Float): Double = Math.sqrt(PULL / standDp)
+
+    /** The pull on a stage let go still a whole stand short, dp a second a second. */
+    private const val PULL = 40_000.0
 
     /** Nearer than this, in stands — under a pixel on any phone — and slower than this, stands a second, the stage is at rest. */
     private const val REST = 5e-4

@@ -365,9 +365,9 @@ class StageTest {
      */
     @Test
     fun `let go, the stage goes on as fast as it was going, and comes to its stand without passing it`() {
-        for (from in listOf(-0.8, -0.5, -0.2, -0.05, 0.3, 0.7)) {
+        for (stiffness in springs) for (from in listOf(-0.8, -0.5, -0.2, -0.05, 0.3, 0.7)) {
             for (going in listOf(-12.0, -4.0, -1.0, 0.0, 1.0, 4.0, 12.0)) {
-                val spring = Stage.Spring(from, going)
+                val spring = Stage.Spring(from, going, stiffness)
                 assertEquals("where it starts", from, spring.offset(0.0), 1e-12)
                 assertEquals("how fast it starts", going, spring.speed(0.0), 1e-9)
                 // The speed is the way the distance changes, everywhere.
@@ -382,19 +382,82 @@ class StageTest {
                     t += 0.002
                 }
                 assertTrue("$from at $going: not there in ${spring.seconds} s", Math.abs(spring.offset(spring.seconds)) < 1e-3)
-                assertTrue("$from at $going: too long, ${spring.seconds} s", spring.seconds < 1.2)
+                // Eleven and a half of its own time constants, at most: from
+                // a whole stand short and going the other way at twelve.
+                assertTrue("$from at $going: too long, ${spring.seconds} s at $stiffness", spring.seconds * stiffness < 11.5)
             }
         }
         // Let go at its stand but going away from it, it goes out and comes
         // back — it is not stopped dead for being, that instant, there.
-        val away = Stage.Spring(-3e-4, -4.0)
+        val away = Stage.Spring(-3e-4, -4.0, springs[0])
         val furthest = (0..1000).maxOf { Math.abs(away.offset(it / 1000.0)) }
         assertTrue("stopped dead at its stand: ${away.seconds} s", away.seconds > 0.2 && furthest > 0.05)
-        // Let go slowly half a stand short, it takes a breath to get there.
-        val slow = Stage.Spring(-0.5, 0.0)
-        println("MEASURE half a stand short, let go still: there in %.0f ms, half way in %.0f ms".format(
-            slow.seconds * 1000, (0..2000).first { Math.abs(slow.offset(it / 1000.0)) <= 0.25 }.toDouble()
+    }
+
+    /** The springs of the dial's stand and the digits' on this test's screen, and the digits' on a wide tablet's. */
+    private val springs = listOf(Stage.stiffness(445.5f), Stage.stiffness(891f), Stage.stiffness(1280f))
+
+    /**
+     * "La animación, lo que es el muelle es un poco tenso, podrías
+     * aflojarlo que vaya más suave" — and of the digits, "la animación de
+     * cambio de card resulta algo violenta". Flung towards its stand, the
+     * stage is not taken hold of as the finger leaves it: no jolt — it goes
+     * on slowing as smoothly as it was going — and it never goes faster
+     * than it was flung. Only a stage let go slower than its spring would
+     * take it is pulled on, and no harder than the spring pulls from
+     * there.
+     */
+    @Test
+    fun `flung towards its stand, it is neither jolted nor thrown on as the finger leaves it`() {
+        for (stiffness in springs) for (from in listOf(-0.9, -0.6, -0.3, -0.1, 0.2, 0.5, 0.8)) {
+            for (fast in listOf(0.5, 1.0, 2.5, 5.0, 12.0)) {
+                val going = -Math.signum(from) * fast
+                val spring = Stage.Spring(from, going, stiffness)
+                val h = 1e-6
+                val jolt = (spring.speed(h) - spring.speed(0.0)) / h
+                val what = "%.2f stands short going %.1f, on a spring of %.2f".format(-from, fast, stiffness)
+                if (2 * fast >= stiffness * Math.abs(from)) {
+                    assertEquals("$what: jolted as it was let go", 0.0, jolt, 1e-3 * fast * stiffness * (1 + 2 * fast / Math.abs(from) / stiffness))
+                    var t = 0.0
+                    while (t < spring.seconds) {
+                        assertTrue("$what: going ${spring.speed(t)} at $t", Math.abs(spring.speed(t)) <= fast * (1 + 1e-9))
+                        t += 0.001
+                    }
+                } else {
+                    // Pulled on, the way it was going, by the spring.
+                    assertTrue("$what: pulled the wrong way, $jolt", jolt * going >= 0.0)
+                    assertTrue("$what: pulled at $jolt", Math.abs(jolt) <= stiffness * stiffness * Math.abs(from) + 1e-6)
+                }
+            }
+        }
+    }
+
+    /**
+     * And how stiff it is goes with how far a stand is: the same pull a
+     * whole stand short, so the digits' card, a whole screen across, takes
+     * √2 times as long as the dial's half screen rather than going twice
+     * as fast. Looser than it was for both: the dial let go still half a
+     * stand short was half way there in 0.12 s, and the digits' card went
+     * twice as fast as that.
+     */
+    @Test
+    fun `the spring is as soft as its stand is far`() {
+        val dial = Stage.stiffness(445.5f)
+        val digits = Stage.stiffness(891f)
+        fun halfWay(stiffness: Double): Double {
+            val slow = Stage.Spring(-0.5, 0.0, stiffness)
+            return (0..3000).first { Math.abs(slow.offset(it / 1000.0)) <= 0.25 } / 1000.0
+        }
+        fun fastest(stiffness: Double, stand: Double): Double {
+            val slow = Stage.Spring(-0.5, 0.0, stiffness)
+            return (0..3000).maxOf { Math.abs(slow.speed(it / 1000.0)) } * stand
+        }
+        println("MEASURE half a stand short, let go still: the dial half way in %.0f ms and at most %.0f dp/s, the digits' card in %.0f ms and %.0f dp/s".format(
+            halfWay(dial) * 1000, fastest(dial, 445.5), halfWay(digits) * 1000, fastest(digits, 891.0)
         ))
+        assertEquals("the digits' card not √2 as long as the dial", Math.sqrt(2.0), halfWay(digits) / halfWay(dial), 0.02)
+        assertTrue("the dial as tense as it was: half way in ${halfWay(dial)} s", halfWay(dial) in 0.15..0.25)
+        assertTrue("the digits' card as fast as it was: ${fastest(digits, 891.0)} dp/s", fastest(digits, 891.0) < 1200.0)
     }
 
     /**
@@ -441,6 +504,139 @@ class StageTest {
             assertTrue("$case: past its stand by $past", past <= 1e-4f)
             idle()
             assertEquals(stand1, app.stageForTest(), 0f)
+        }
+    }
+
+    /**
+     * Flung on past the dial's last stand, or back past its first, where
+     * nothing is drawn — the things on it go no further than their ends —
+     * the stage does not go out there unseen and back: it was still as it
+     * was let go, however fast the finger was going. It used to go out a
+     * third of a stand and back, and a finger put down in that time found
+     * the stage stuck until it had come back the same third.
+     */
+    @Test
+    fun `flung past an end of the dial, the stage does not go out where nothing is drawn`() {
+        for ((stand, way) in listOf(Stage.DIAL_AND_ALARMS to 1, Stage.MONTH_AND_DIAL to -1)) {
+            settle(Face.ANALOG)
+            prefs.edit().putInt(Prefs.EXHIBIT_STAND, stand).commit()
+            app { app ->
+                val stage = card(app)
+                assertEquals(stand.toFloat(), app.stageForTest(), 0f)
+                val (from, to) = if (way > 0) 0.7f to 0.4f else 0.3f to 0.6f
+                swipe(stage, from, to, ms = 40, lift = false)
+                val now = android.os.SystemClock.uptimeMillis()
+                val e = MotionEvent.obtain(now, now, MotionEvent.ACTION_UP, stage.width * to, stage.height * 0.5f, 0)
+                stage.dispatchTouchEvent(e)
+                e.recycle()
+                var out = 0f
+                app.settlingForTest()?.let { settling ->
+                    var t = 0L
+                    while (t <= settling.duration) {
+                        settling.currentPlayTime = t
+                        out = maxOf(out, (app.stageForTest() - stand) * way)
+                        t += 4L
+                    }
+                }
+                println("MEASURE flung past stand $stand: out past it by %.4f stands".format(out))
+                assertTrue("flung past stand $stand, it went out $out stands where nothing is drawn", out <= 1e-4f)
+                idle()
+                assertEquals(stand.toFloat(), app.stageForTest(), 0f)
+            }
+        }
+    }
+
+    /**
+     * And the digits' card, flicked: it goes on no faster than the finger
+     * left it going — "la animación de cambio de card resulta algo
+     * violenta": it used to be thrown on at a third as fast again.
+     */
+    @Test
+    fun `a flick on the digits takes the card on no faster than it was flicked`() {
+        settle(Face.DIGITAL)
+        app { app ->
+            val stage = card(app)
+            assertEquals(0f, app.stageForTest(), 0f)
+            swipe(stage, 0.6f, 0.45f, ms = 40, lift = false)
+            val at = app.stageForTest()
+            val now = android.os.SystemClock.uptimeMillis()
+            val e = MotionEvent.obtain(now, now, MotionEvent.ACTION_UP, stage.width * 0.45f, stage.height * 0.5f, 0)
+            stage.dispatchTouchEvent(e)
+            e.recycle()
+            val settling = app.settlingForTest()!!
+            settling.currentPlayTime = 0L
+            val s0 = app.stageForTest()
+            settling.currentPlayTime = 1L
+            val going = (app.stageForTest() - s0) / 0.001f
+            var fastest = 0f
+            var last = s0
+            var t = 1L
+            while (t <= settling.duration) {
+                settling.currentPlayTime = t
+                fastest = maxOf(fastest, (app.stageForTest() - last) / 0.001f)
+                last = app.stageForTest()
+                t += 1L
+            }
+            println("MEASURE the digits flicked from %.3f: let go going %.2f stands a second, at the most %.2f".format(at, going, fastest))
+            assertEquals("where it went on from", at, s0, 1e-4f)
+            assertTrue("not flicked on at all: $going", going > 1f)
+            assertTrue("thrown on at $fastest, let go at $going", fastest <= going * 1.01f)
+            idle()
+            assertEquals(1f, app.stageForTest(), 0f)
+        }
+    }
+
+    /**
+     * Let go still, the dial and the digits' card come to their stands on
+     * the springs their stands are as wide as — see [Stage.stiffness]: on
+     * this screen, 891 dp across, the dial's half a screen and the digits'
+     * whole one. Measured on the activity, from the finger, so that the
+     * stand it is given is the one it has and in the units it is asked in.
+     */
+    @Test
+    fun `let go still, the stage comes to its stand as softly as its stand is far`() {
+        for ((face, drag) in listOf(Face.ANALOG to 0.3f, Face.DIGITAL to 0.6f)) {
+            settle(face)
+            prefs.edit().putInt(Prefs.EXHIBIT_STAND, Stage.DIAL).commit()
+            app { app ->
+                val stage = card(app)
+                val begun = app.stageForTest()
+                // Taken across and held there a moment, so that it is let go still.
+                swipe(stage, 0.7f, 0.7f - drag, ms = 300, lift = false)
+                val down = android.os.SystemClock.uptimeMillis()
+                for (i in 1..12) {
+                    ShadowSystemClock.advanceBy(Duration.ofMillis(25))
+                    val e = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, stage.width * (0.7f - drag), stage.height * 0.5f, 0)
+                    stage.dispatchTouchEvent(e)
+                    e.recycle()
+                }
+                val at = app.stageForTest()
+                val now = android.os.SystemClock.uptimeMillis()
+                val e = MotionEvent.obtain(now, now, MotionEvent.ACTION_UP, stage.width * (0.7f - drag), stage.height * 0.5f, 0)
+                stage.dispatchTouchEvent(e)
+                e.recycle()
+                // On to the next stand: let go still, past half way.
+                val to = begun + 1f
+                assertEquals("not past half way: $at", to, Math.round(at).toFloat(), 0f)
+                val settling = app.settlingForTest()!!
+                settling.currentPlayTime = 1L
+                assertEquals("$face: not let go still", at, app.stageForTest(), 1e-4f)
+                val short = to - at
+                var half = -1L
+                var t = 0L
+                while (t <= settling.duration && half < 0) {
+                    settling.currentPlayTime = t
+                    if (to - app.stageForTest() <= short / 2f) half = t
+                    t += 1L
+                }
+                val stiffness = Stage.stiffness(if (face == Face.ANALOG) 445.5f else 891f)
+                // Half way from still: (1 + ωt) e^(−ωt) = ½, at ωt = 1.6783.
+                val expected = 1678.3 / stiffness
+                println("MEASURE $face let go still %.3f stands short: half way in %d ms, its spring says %.0f".format(short, half, expected))
+                assertEquals("$face: half way in $half ms", expected, half.toDouble(), 3.0)
+                idle()
+                assertEquals(to, app.stageForTest(), 0f)
+            }
         }
     }
 
