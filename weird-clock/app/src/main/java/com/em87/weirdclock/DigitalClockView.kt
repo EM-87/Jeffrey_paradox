@@ -550,6 +550,14 @@ class DigitalClockView @JvmOverloads constructor(
     /** For the tests: that, for the row named [tag] — "t" the time, "a" the next alarm. */
     internal fun rowDrawnForTest(tag: String): Pair<Float, Float>? = rowsDrawn[tag]
 
+    /** How much of the ladder of other cities was last drawn, nought to one — see [citiesShown]. */
+    private var ladderShown = 0f
+
+    /** And the size, as a share of the size it comes at, at which all of it is in — see [citiesShown]. */
+    private var ladderAllIn = 0f
+
+    internal fun ladderShownForTest(): Float = ladderShown
+
     private fun moving(): Boolean =
         drawn.values.any { android.os.SystemClock.uptimeMillis() - it.changedAt < changeMs() }
 
@@ -938,7 +946,10 @@ class DigitalClockView @JvmOverloads constructor(
         // narrow before it is too short, and a home-screen widget pulled
         // four cells wide and one tall is the other way round. That widget
         // drew its date through the bottom of its own panel.
-        val stack = stackOf(cells, date, said, ladder, alarm != null) +
+        // With the screen to itself the ladder is not part of the block
+        // that is fitted and centred: it comes in under it only when two
+        // fingers have left it the room — see [citiesShown].
+        val stack = stackOf(cells, date, said, if (fullScreen) emptyList() else ladder, alarm != null) +
             if (rails != null) 2f * (CometPanel.RAIL + CometPanel.RAIL_GAP) else 0f
         val byHeight = height * (if (chip) CHIP_BLOCK_FILL else BLOCK_FILL) / stack * cellRatio()
         val fits = if (widest > 0f) minOf(room / widest, tallest, byHeight) else 0f
@@ -985,7 +996,22 @@ class DigitalClockView @JvmOverloads constructor(
         )
         val railGap = digitH * CometPanel.RAIL_GAP
         val railsH = if (rails == null) 0f else 2f * (railH + railGap)
-        val top = (height - digitH - railsH - dateH - capH - ladderH - alarmH) / 2f
+        val blockH = digitH + railsH + dateH + capH + alarmH
+        // Everything on the screen is as big as the time is, so the clock
+        // and the whole ladder take room in proportion to the size two
+        // fingers have made it: the size at which the pair just fits is
+        // this one over how many times the room they take now.
+        val fit = if (height > 0) (blockH + ladderH) / (height * BLOCK_FILL) else 0f
+        ladderAllIn = if (fullScreen && ladder.isNotEmpty() && fit > 0f) minOf(zoomDrawn / fit, 1f / FADE_FROM) else 0f
+        ladderShown = when {
+            ladder.isEmpty() -> 0f
+            fullScreen -> citiesShown(ladderAllIn, zoomDrawn)
+            else -> 1f
+        }
+        // Centred with as much of the ladder as is shown: all of it on the
+        // card, and on the screen as it comes none, the time alone in the
+        // middle of it.
+        val top = (height - blockH - ladderShown * ladderH) / 2f
         // The panel, top rail first, so the time lands between the two.
         val timeTop = if (rails == null) top else top + railH + railGap
         rails?.let { drawRail(canvas, it.first, top, railH) }
@@ -1012,17 +1038,25 @@ class DigitalClockView @JvmOverloads constructor(
                 timeTop + digitH + railsH / 2f + dateH + digitH * CAPTION_SCALE * 1.2f, ink
             )
         }
-        if (ladder.isNotEmpty()) {
+        // On the card the ladder sits between the date and the next alarm;
+        // with the screen to itself, under the lot, rising into the room
+        // a pinch has made.
+        val ladderAt = if (fullScreen) dateH + capH + alarmH else dateH + capH
+        rowsDrawn.keys.removeAll { it.startsWith("w") }
+        if (ladderShown > 0f) {
+            val faded = ladderShown < 1f
+            if (faded) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), Math.round(ladderShown * 255f))
             drawCities(
                 canvas, ladder,
-                timeTop + digitH + railsH / 2f + dateH + capH + digitH * CITY_GAP,
+                timeTop + digitH + railsH / 2f + ladderAt + digitH * CITY_GAP,
                 digitW * CITY_SCALE, rungH
             )
+            if (faded) canvas.restore()
         }
         if (alarm != null) {
             drawAlarmLine(
                 canvas, alarm,
-                timeTop + digitH + railsH / 2f + dateH + capH + ladderH + digitH * ALARM_GAP,
+                timeTop + digitH + railsH / 2f + dateH + capH + (if (fullScreen) 0f else ladderH) + digitH * ALARM_GAP,
                 digitW * ALARM_SCALE, digitH * ALARM_SCALE,
                 // The panel has a bell lamp of its own, at the end of the
                 // time. Two bells on one card is the same fault as the two
@@ -1032,6 +1066,77 @@ class DigitalClockView @JvmOverloads constructor(
             )
         }
     }
+
+    /**
+     * How much of the ladder of other cities is shown with the screen to
+     * itself, nought to one, at [zoom] — the size two fingers have made
+     * the clock, as a share of the size it comes at — when all of it is
+     * in at [allIn]: none as it comes, nor while it is still too big for
+     * the two to share the screen; all of it once it is small enough that
+     * they do; and between, as two fingers make it smaller, a fade, from
+     * [FADE_FROM] times that size down to it. [allIn] is never more than
+     * the size the fade has room to finish in before the size it comes
+     * at, so that as it comes there is never any of it — one city fits
+     * under a big clock nearly whole, and came in a quarter of the way.
+     * Smoothstepped, so it begins and ends without a jolt; and the ladder
+     * rises with it, the pair being centred on as much of it as is shown.
+     * Let go part way, it does not stay there — see [pinchEnded].
+     *
+     * "No debería figurar el reloj mundial, o al menos no debería
+     * descentrar el reloj principal ya que lo alza, o tan solo debería
+     * aparecer con un fade si se reduce el tamaño pellizcando." The
+     * ladder was part of the block, and lifted the time by half its own
+     * height.
+     */
+    private fun citiesShown(allIn: Float, zoom: Float): Float {
+        if (allIn <= 0f) return 0f
+        val x = ((FADE_FROM * allIn - zoom) / ((FADE_FROM - 1f) * allIn)).coerceIn(0f, 1f)
+        return x * x * (3f - 2f * x)
+    }
+
+    /** The size settling after a pinch let go part way through the cities' fade. */
+    private var zoomSettling: android.animation.ValueAnimator? = null
+
+    /**
+     * The pinch over: the size written down where it is — unless it was
+     * let go part way through the cities' fade, when it settles first to
+     * the nearer of none of them and all of them, and is written down
+     * there. Half a ladder, cut by the foot of the screen, is a way in and
+     * not a place to stay. If the nearer is a size two fingers cannot
+     * make — all of them in, below the smallest it goes — the other.
+     */
+    private fun pinchEnded() {
+        val shown = ladderShown
+        if (!fullScreen || shown <= 0f || shown >= 1f || ladderAllIn <= 0f) {
+            onBedsideZoomed?.invoke(bedsideZoom)
+            return
+        }
+        val all = ladderAllIn
+        val none = FADE_FROM * all
+        val can = BEDSIDE_ZOOM_LEAST..zoomRoom
+        val to = when {
+            shown >= 0.5f && all in can -> all
+            none in can -> none
+            else -> all.coerceIn(BEDSIDE_ZOOM_LEAST, zoomRoom)
+        }
+        zoomSettling?.cancel()
+        zoomSettling = android.animation.ValueAnimator.ofFloat(zoomDrawn, to).apply {
+            duration = ZOOM_SETTLE_MS
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { bedsideZoom = it.animatedValue as Float }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    zoomSettling = null
+                    onBedsideZoomed?.invoke(bedsideZoom)
+                }
+            })
+            start()
+        }
+    }
+
+    internal fun pinchEndedForTest() = pinchEnded()
+
+    internal fun zoomSettlingForTest(): android.animation.ValueAnimator? = zoomSettling
 
     /**
      * The date, with the day of the week beside it.
@@ -1741,7 +1846,7 @@ class DigitalClockView @JvmOverloads constructor(
             }
 
             override fun onScaleEnd(detector: android.view.ScaleGestureDetector) {
-                onBedsideZoomed?.invoke(bedsideZoom)
+                pinchEnded()
             }
         }
     )
@@ -1773,7 +1878,11 @@ class DigitalClockView @JvmOverloads constructor(
      * is not a tap.
      */
     private fun pinchTouch(event: android.view.MotionEvent): Boolean {
-        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) pinched = false
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            pinched = false
+            // Taken hold of again while it settles: the fingers have it.
+            zoomSettling?.cancel()
+        }
         pincher.onTouchEvent(event)
         if (event.pointerCount > 1 && !pinched) {
             pinched = true
@@ -2904,6 +3013,12 @@ class DigitalClockView @JvmOverloads constructor(
         private const val CITY_NAME = 0.62f
         private const val CITY_GUTTER = 0.55f
         private const val CITY_ALPHA = 170
+
+        /** How much more than the room the clock and its cities take when the cities begin to come in. */
+        private const val FADE_FROM = 1.25f
+
+        /** How long the size takes to settle out of the cities' fade, let go part way. */
+        private const val ZOOM_SETTLE_MS = 260L
 
         /**
          * The day of the week beside the date: how big the label is
