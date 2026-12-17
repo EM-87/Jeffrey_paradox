@@ -48,6 +48,23 @@ object NightWindow {
         return cal.timeInMillis
     }
 
+    /**
+     * The next time the night begins after [nowMs]: the first [from]
+     * o'clock still to come, today or tomorrow, by the phone's own clock —
+     * a calendar day on, not twenty-four hours, so that the night the
+     * clocks change still begins at the hour it says.
+     */
+    fun nextStart(nowMs: Long, from: Int): Long {
+        val cal = java.util.Calendar.getInstance()
+        cal.timeInMillis = nowMs
+        cal.set(java.util.Calendar.HOUR_OF_DAY, ((from % 24) + 24) % 24)
+        cal.set(java.util.Calendar.MINUTE, 0)
+        cal.set(java.util.Calendar.SECOND, 0)
+        cal.set(java.util.Calendar.MILLISECOND, 0)
+        if (cal.timeInMillis <= nowMs) cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+        return cal.timeInMillis
+    }
+
     /** The hours in a day, and so the number of sections on the bar. */
     const val HOURS = 24
 
