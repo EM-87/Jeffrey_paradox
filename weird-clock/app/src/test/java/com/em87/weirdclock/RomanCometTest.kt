@@ -18,7 +18,8 @@ import org.junit.runner.RunWith
  * tube counting `12345678` pinned most of the rest, and the owner of the
  * display pinned the last of it: the dash at the waist is the `4`'s and
  * nobody else's, and the `0` is the half-height nought of Sharp's
- * handwritten style.
+ * handwritten style. A second photograph, the ten numerals one by one,
+ * put right the `4`, the `6` and the `9`.
  *
  * What the tests below look for is not "does 5 equal what I typed for 5",
  * which is a mirror. It is the handful of things that are true of this
@@ -109,12 +110,12 @@ class RomanCometTest {
     @Test
     fun `the one is the two stems and stands in the middle`() {
         assertEquals(stems, of('1'))
-        // And the stems belong to the three digits with a stroke through
-        // the middle. Anything else lighting one is a digit with a bar
-        // across its face.
+        // And the stems belong to the four digits with a stroke through
+        // the middle, or a tail down it. Anything else lighting one is a
+        // digit with a bar across its face.
         for (c in '0'..'9') {
             val hasStem = of(c) and stems != 0
-            assertEquals("$c disagrees about its stem", c in "147", hasStem)
+            assertEquals("$c disagrees about its stem", c in "1479", hasStem)
         }
     }
 
@@ -130,12 +131,36 @@ class RomanCometTest {
     fun `eight is every digit that has no stroke through it`() {
         val eight = of('8')
         assertEquals("eight lit a stem", 0, eight and stems)
-        for (c in "023569") {
+        for (c in "02356") {
             assertEquals("$c goes outside the eight", 0, of(c) and eight.inv())
         }
         // And it really is all six of the rest.
         val every = Segments.bars(nine).fold(0) { a, b -> a or b.bit }
         assertEquals(every and (stems or Segments.WAIST).inv(), eight)
+    }
+
+    /** The top half of the module, and the bottom: the waist is neither. */
+    private val topHalf = Segments.ROOF or Segments.ARM_NW or Segments.ARM_NE or Segments.STEM_UP
+    private val bottomHalf = Segments.ARM_SW or Segments.ARM_SE or Segments.STEM_DOWN or Segments.FLOOR
+
+    /**
+     * "El dígito 6 y el 9 están mal dibujados." A second photograph of the
+     * real tube, its ten numerals one by one, and they are written as a
+     * hand writes them rather than as an `8` with pieces off — the seven-
+     * bar `6` and `9` they had been. The `6` is the nought with the
+     * top-right arm coming down into it: no roof and no arm on the left.
+     * The `9` is the `8`'s top loop with the `7`'s tail, the stem down the
+     * middle: no floor. And the same photograph shows the `4`'s upright is
+     * the `1`'s upper stem, crossed by the left arm and the dash — not the
+     * top-right arm it had been read as.
+     */
+    @Test
+    fun `the four, six and nine are the tube's`() {
+        assertEquals("the six is not the nought with the arm from the top right", of('0') or Segments.ARM_NE, of('6'))
+        assertEquals("the nine's top is not the eight's", of('8') and topHalf, of('9') and topHalf)
+        assertEquals("the nine's tail is not the seven's", of('7') and bottomHalf, of('9') and bottomHalf)
+        assertEquals("the four's upright is not the one's", Segments.ARM_NW or (of('1') and topHalf), of('4') and topHalf)
+        assertEquals("the four's foot is not the one's", of('1') and bottomHalf, of('4') and bottomHalf)
     }
 
     /** A calculator has ten digits and a minus, and not one letter. */

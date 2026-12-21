@@ -79,9 +79,8 @@ object Segments {
          *    one of the nine is a rectangle.
          *  - There is no middle rail. A `2` runs its top-right arm into
          *    its bottom-left one and they meet in the centre on their own.
-         *    The waist dash only fills the corner that crossing leaves
-         *    open, which is why it lights on `4`, `5`, `6`, `8` and `9`
-         *    and not on `2` or `3`.
+         *    The waist dash is the end of the `4`'s crossbar on the far
+         *    side of its stem, and lights on the `4` alone.
          *  - The `1` is a stroke up the middle rather than the two
          *    right-hand bars, so it stands in its own cell instead of
          *    leaning against the next digit.
@@ -263,18 +262,28 @@ object Segments {
      * so a full-height nought is the `8`'s figure, and with the dash gone
      * from the `8` the two were the same metal. Sharp's handwritten
      * displays had already answered it: their nought is a small one.
+     *
+     * The `4`, `6` and `9` are a second photograph of the real tube, the
+     * ten numerals one by one: "el dígito 6 y el 9 están mal dibujados".
+     * They are written as a hand writes them, not as an `8` with pieces
+     * off. The `6` is the nought with the top-right arm coming down into
+     * it — no roof, no arm on the left: it was the seven-bar `6`. The `9`
+     * is the top loop with the `7`'s tail, the stem down the middle, and
+     * no floor: it was the seven-bar `9`. And the `4`'s upright is the
+     * `1`'s upper stem, the left arm and the dash crossing it, where the
+     * first photograph had been read as the top-right arm.
      */
     private val COMET = intArrayOf(
         ARM_SW or ARM_SE or FLOOR,                                       // 0
         STEM_UP or STEM_DOWN,                                            // 1
         ROOF or ARM_NE or ARM_SW or FLOOR,                               // 2
         ROOF or ARM_NE or ARM_SE or FLOOR,                               // 3
-        ARM_NW or ARM_NE or WAIST or STEM_DOWN,                          // 4
+        ARM_NW or STEM_UP or WAIST or STEM_DOWN,                         // 4
         ROOF or ARM_NW or ARM_SE or FLOOR,                               // 5
-        ROOF or ARM_NW or ARM_SW or ARM_SE or FLOOR,                     // 6
+        ARM_NE or ARM_SW or ARM_SE or FLOOR,                             // 6
         ROOF or ARM_NE or STEM_DOWN,                                     // 7
         ROOF or ARM_NW or ARM_NE or ARM_SW or ARM_SE or FLOOR,           // 8
-        ROOF or ARM_NW or ARM_NE or ARM_SE or FLOOR                      // 9
+        ROOF or ARM_NW or ARM_NE or STEM_DOWN                            // 9
     )
 
     // ------------------------------------------------------- the shapes
