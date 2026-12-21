@@ -143,11 +143,14 @@ object ClockThemes {
      */
     fun dimColour(c: Int): Int {
         val a = c ushr 24
-        val r = ((c shr 16 and 0xFF) * 0.30).toInt()
-        val g = ((c shr 8 and 0xFF) * 0.30).toInt()
-        val b = ((c and 0xFF) * 0.30).toInt()
+        val r = ((c shr 16 and 0xFF) * NIGHT_SHARE).toInt()
+        val g = ((c shr 8 and 0xFF) * NIGHT_SHARE).toInt()
+        val b = ((c and 0xFF) * NIGHT_SHARE).toInt()
         return (a shl 24) or (r shl 16) or (g shl 8) or b
     }
+
+    /** What the night leaves of a colour: thirty per cent of each channel. */
+    const val NIGHT_SHARE = 0.30
 
     /**
      * Night mode: the same theme with every colour at 30% brightness, so the

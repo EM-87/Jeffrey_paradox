@@ -880,6 +880,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         )
     }
 
+    /** For the tests: the ground the pages lie on. */
+    internal fun pageGroundForTest(): Int = (pages.firstOrNull()?.background as? android.graphics.drawable.ColorDrawable)?.color ?: 0
+
     /** For the tests: the colour behind everything. */
     internal fun surroundColourForTest(): Int =
         (window.decorView.background as? android.graphics.drawable.ColorDrawable)?.color ?: 0
@@ -1317,6 +1320,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         val standing = Exhibit.wanted(face, showingCard(), Bedside.landscape(pager.width, pager.height))
         val was = exhibit
         if (standing && !exhibit) openStage(room) else if (!standing && exhibit) closeStage(room)
+        // At night the stage is dressed for the dark, and the card for its
+        // own page again when it goes: the dial's colours, the pages'
+        // ground, the alarms' ink.
+        if (exhibit != was && appliedNightLook) applyPreferences()
         if (standing) {
             dressStage()
             placeStage()
@@ -1507,7 +1514,44 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         alarmsContainer?.takeIf { exhibit && face == Face.ANALOG && it.parent === clockContainer }?.let {
             it.alpha = besideLeft * shownAlpha(it)
         }
+        inkTheStage()
     }
+
+    /** Whether the stage stands at night: on its side, in the night's look — see [appliedNightLook]. */
+    private fun stageAtNight(): Boolean = exhibit && appliedNightLook
+
+    /**
+     * The alarms lent to the stage, in the night's ink while it stands at
+     * night — see [NightInk]: their light turned the other way round where
+     * the phone is in light mode, so the page they were drawn on is the
+     * dark and the words on it the light, and all of it taken down as the
+     * dial is. Their card's own ground goes, the stage's black being under
+     * it; and the share the night takes off the card on its page is not
+     * taken twice.
+     */
+    private fun inkTheStage() {
+        val list = alarmsContainer ?: return
+        val inked = stageAtNight() && list.parent === clockContainer
+        if (inked == alarmsInked) return
+        alarmsInked = inked
+        if (inked) {
+            list.background = null
+            val light = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) !=
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            list.setLayerType(View.LAYER_TYPE_HARDWARE, android.graphics.Paint().apply {
+                colorFilter = android.graphics.ColorMatrixColorFilter(NightInk.matrix(turned = light, keep = ClockThemes.NIGHT_SHARE.toFloat()))
+            })
+        } else {
+            list.setLayerType(View.LAYER_TYPE_NONE, null)
+        }
+        list.alpha = besideLeft * shownAlpha(list)
+    }
+
+    /** Whether the alarms beside the stage are in the night's ink now. */
+    private var alarmsInked = false
+
+    /** For the tests: that. */
+    internal fun alarmsInkedForTest(): Boolean = alarmsInked
 
     /** Moves the stage's things to where [stage] has them — see [Stage]. */
     private fun placeStage() {
@@ -2941,7 +2985,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun paintPages() {
         val ground = when {
             face == Face.HEMISPHERE -> HemisphereView.SPACE
-            pagesOnBlack -> ClockThemes.PITCH
+            // On its side at night the stage is the dark, every pixel of it
+            // off that is not saying something.
+            pagesOnBlack || stageAtNight() -> ClockThemes.PITCH
+            // And upright the night takes the page down with the dial, as
+            // it takes the window behind it — see [paintSurround]. It took
+            // only the window, and the pages lie over the window: in light
+            // mode the dimmed dial stood on the page's own pale grey.
+            appliedNightLook -> ClockThemes.dimColour(ContextCompat.getColor(this, R.color.app_background))
             else -> ContextCompat.getColor(this, R.color.app_background)
         }
         for (page in pages) {
@@ -3652,7 +3703,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * of undoing it.
      */
     private fun shownAlpha(view: View): Float =
-        if (view === alarmsContainer && appliedNightLook) NIGHT_DIM_ALPHA else 1f
+        if (view === alarmsContainer && appliedNightLook && !alarmsInked) NIGHT_DIM_ALPHA else 1f
 
     private val fadeTokens = HashMap<View, Int>()
 
@@ -5304,6 +5355,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // face's answer to "ivory" was a cream solar system beside a
             // black sky.
             .let { if (face.alwaysNight && ClockThemes.isPaleFace(it)) ClockThemes.MIDNIGHT else it }
+            // And on its side at night, where the stage is the dark: a pale
+            // dial dimmed was a grey disc on a grey card on a sheet of
+            // paper, "mucha luz con tanto gris". The night twin, dimmed.
+            .let { if (stageAtNight() && ClockThemes.isPaleFace(it)) ClockThemes.MIDNIGHT else it }
             // The digits on the black theme, or on any dark one at night,
             // stand on black: their pixels off — see [ClockThemes.PITCH].
             .let { if (face == Face.DIGITAL && ClockThemes.digitsOnBlack(it, appliedNightLook)) ClockThemes.pitch(it) else it }

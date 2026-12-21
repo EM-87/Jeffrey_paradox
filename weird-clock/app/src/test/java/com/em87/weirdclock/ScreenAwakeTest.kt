@@ -161,8 +161,18 @@ class ScreenAwakeTest {
             .putInt(Prefs.NIGHT_FROM, thisHour())
             .putInt(Prefs.NIGHT_TO, (thisHour() + 2) % 24)
             .commit()
+        var pageByDay = 0
+        var pageByNight = 0
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            // The page the dial lies on, by day.
+            prefs.edit().putBoolean(Prefs.NIGHT_DIM, false).commit()
+            c.setup()
+            pageByDay = c.get().pageGroundForTest()
+        }
+        prefs.edit().putBoolean(Prefs.NIGHT_DIM, true).commit()
         val byNight = Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
+            pageByNight = c.get().pageGroundForTest()
             c.get().surroundColourForTest()
         }
         fun brightness(c: Int) =
@@ -171,6 +181,14 @@ class ScreenAwakeTest {
         assertTrue(
             "the page stayed as bright at night (${brightness(byNight)}) as by day (${brightness(byDay)})",
             brightness(byNight) < brightness(byDay) * 0.5
+        )
+        // And the pages themselves, which lie over the window: the dimmed
+        // dial stood on the page's own pale grey in light mode.
+        println("MEASURE the page under the dial: %08x by day, %08x at night".format(pageByDay, pageByNight))
+        assertTrue("no page ground at all", brightness(pageByDay) > 0)
+        assertTrue(
+            "the page under the dial stayed as bright at night (${brightness(pageByNight)}) as by day (${brightness(pageByDay)})",
+            brightness(pageByNight) < brightness(pageByDay) * 0.5
         )
     }
 }
