@@ -69,6 +69,7 @@ class ExhibitLumeTest {
     @After
     fun asItWas() {
         System.clearProperty(WINDOWS_VISIBLE)
+        TimeKeeper.standingAtForTest = null
     }
 
     /** Eight minutes past ten and a quarter: no hand near twelve. */
@@ -389,6 +390,68 @@ class ExhibitLumeTest {
             view.lume = true
             assertTrue("the paint put on in the exhibit, and not listening", watching())
         }
+    }
+
+    /**
+     * "El analógico en modo horizontal pierde el glow in the dark." Through
+     * the app itself, on its side at half past eleven with the paint on and
+     * the night mode off: the dial is the exhibit's, dark for the night,
+     * and its paint glows on it — measured on the dot at twelve against the
+     * same dial with the paint taken off, and on the minute hand's strip
+     * against the hand bare by its tip.
+     */
+    @Test
+    fun `on its side the dial keeps its glow`() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        prefs.edit().clear()
+            .putBoolean(Prefs.OVERLAY_ASKED, true)
+            .putBoolean(Prefs.FACE_ASKED, true)
+            .putString(Prefs.FACE, Face.ANALOG.key)
+            .putBoolean(Prefs.LUME, true)
+            .putInt(Prefs.NIGHT_FROM, 22)
+            .putInt(Prefs.NIGHT_TO, 7)
+            .commit()
+        TimeKeeper.standingAtForTest = java.util.Calendar.getInstance().apply {
+            set(2026, java.util.Calendar.DECEMBER, 13, 23, 30, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val app = c.get()
+            val dial = app.clockForTest()
+            assertTrue("not on the stage on its side", app.exhibitForTest())
+            assertTrue("the dial does not know it is exhibited", dial.exhibit)
+            assertTrue("the dial is not dark for the paint's night", dial.theme.dimmed)
+            assertTrue("the dial has no size", dial.width > 0 && dial.height > 0)
+            fun shotOfIt(name: String): IntArray {
+                val map = Bitmap.createBitmap(dial.width, dial.height, Bitmap.Config.ARGB_8888)
+                map.eraseColor(0xFF000000.toInt())
+                dial.draw(Canvas(map))
+                save(map, name)
+                return IntArray(dial.width * dial.height).also { map.getPixels(it, 0, dial.width, 0, 0, dial.width, dial.height) }
+            }
+            val dot = dial.lumeHourForTest(0)
+            val on = dial.lumeOnForTest(ClockView.Hand.MINUTE)
+            val off = dial.bareHandForTest(ClockView.Hand.MINUTE)
+            fun at(map: IntArray, p: FloatArray) = map[p[1].toInt() * dial.width + p[0].toInt()]
+            val lit = shotOfIt("exhibit-lume-app")
+            dial.lume = false
+            val bare = shotOfIt("exhibit-lume-app-bare")
+            dial.lume = true
+            val greener = Color.green(at(lit, dot)) - Color.green(at(bare, dot))
+            val strip = at(lit, on)
+            val hand = at(lit, off)
+            println("MEASURE on its side at half past eleven: the dot at twelve %08x, %d greener than without the paint; the minute hand's strip %08x over the hand's %08x".format(at(lit, dot), greener, strip, hand))
+            assertTrue("the dot at twelve does not glow on its side: $greener", greener > 60)
+            assertTrue("the minute hand's strip is not brighter than the hand: %08x over %08x".format(strip, hand), Color.green(strip) > Color.green(hand) + 40)
+        }
+    }
+
+    /** Saves [map] where the pictures go. */
+    private fun save(map: Bitmap, name: String) {
+        val dir = File("build/screenshots").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { map.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     companion object {
