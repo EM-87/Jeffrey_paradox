@@ -1448,17 +1448,25 @@ class DigitalClockView @JvmOverloads constructor(
         val timeW = rows.maxOf { rowWidth(it.second) } * digitW
         ink.typeface = PRINT
         ink.textSize = digitH * CITY_NAME
-        ink.textAlign = Paint.Align.RIGHT
         val nameW = rows.maxOf { ink.measureText(it.first.name) }
         val gutter = digitH * CITY_GUTTER
         val block = nameW + gutter + timeW
         val left = (width - block) / 2f
         var y = top
         for ((city, cells) in rows) {
+            // The name in the caption's type and ending where the digits
+            // begin; then the ink is the digits' again, centred in their
+            // cells. Both every time round: a time printed in the digits'
+            // own face leaves that face on the ink for the next name, and
+            // a name left aligned to its end wrote the next time's digits
+            // with their right edges on their cards' middles.
+            ink.typeface = PRINT
+            ink.textAlign = Paint.Align.RIGHT
             ink.color = theme.numeral
             ink.alpha = CITY_ALPHA
             canvas.drawText(city.name, left + nameW, y + digitH * 0.78f, ink)
             ink.alpha = 255
+            ink.textAlign = Paint.Align.CENTER
             // Right-aligned against the far edge, so the minutes of every
             // city line up whatever the hours are written in.
             drawRow(
@@ -1467,7 +1475,6 @@ class DigitalClockView @JvmOverloads constructor(
             )
             y += digitH * (1f + CITY_STEP)
         }
-        ink.textAlign = Paint.Align.CENTER
     }
 
     /** What time it is in one of them, to the minute. */
