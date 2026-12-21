@@ -48,15 +48,17 @@
             android:summary="@string/pref_colon_breathes_summary"
             android:title="@string/pref_colon_breathes_title" />
 
-        <!-- And how long one of them takes, blink or breath. Faded with
-             the two above, for the same reason. -->
-        <ListPreference
-            android:defaultValue="1000"
-            android:entries="@array/colon_period_entries"
-            android:entryValues="@array/colon_period_values"
-            android:key="pref_colon_period"
+        <!-- And how long one of them takes, blink or breath: a slider from
+             half a second to ten, its length said in seconds beside it.
+             Faded with the two above, for the same reason. -->
+        <com.em87.weirdclock.SecondsBarPreference
+            android:defaultValue="10"
+            android:key="pref_colon_tenths"
+            android:max="100"
+            android:summary="@string/pref_colon_period_summary"
             android:title="@string/pref_colon_period_title"
-            app:useSimpleSummaryProvider="true" />
+            app:min="5"
+            app:seekBarIncrement="1" />
 
         <!-- The one sound this face makes by itself. Off unless it is
              asked for: a beep every second is not a default. -->

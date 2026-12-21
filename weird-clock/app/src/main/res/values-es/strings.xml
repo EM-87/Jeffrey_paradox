@@ -541,11 +541,7 @@
     <string name="pref_blink_colon_title">Dos puntos parpadeando</string>
     <string name="pref_blink_colon_summary">Los dos puntos se apagan un segundo sí y otro no, como en un reloj barato</string>
     <string name="pref_colon_period_title">Lo que dura un parpadeo</string>
-    <string-array name="colon_period_entries">
-        <item>Medio segundo</item>
-        <item>Un segundo</item>
-        <item>Dos segundos</item>
-    </string-array>
+    <string name="pref_colon_period_summary">De medio segundo a diez</string>
     <string-array name="digit_style_entries">
         <item>Segmentos encendidos</item>
         <item>Tipografía simple</item>

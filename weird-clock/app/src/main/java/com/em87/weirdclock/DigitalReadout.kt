@@ -320,6 +320,33 @@ object DigitalReadout {
     /** What a colon does by default, which is what a cheap clock does. */
     const val SECOND_MS = 1000L
 
+    /** The blink's length the slider allows, in tenths of a second: half a second to ten. */
+    const val BLINK_SHORTEST = 5
+    const val BLINK_LONGEST = 100
+
+    /** How long a blink lasts, from the settings, in milliseconds — see [Prefs.COLON_TENTHS]. */
+    fun blinkMs(prefs: android.content.SharedPreferences): Long {
+        carryBlink(prefs)
+        return prefs.getInt(Prefs.COLON_TENTHS, (SECOND_MS / 100L).toInt())
+            .coerceIn(BLINK_SHORTEST, BLINK_LONGEST) * 100L
+    }
+
+    /**
+     * Whoever chose the blink's length from the list it was keeps the
+     * choice: half a second, one or two, carried over to the slider once
+     * and the list's entry let go — before the clock reads it, and before
+     * the settings show it.
+     */
+    fun carryBlink(prefs: android.content.SharedPreferences) {
+        if (prefs.contains(Prefs.COLON_TENTHS) || !prefs.contains(Prefs.COLON_PERIOD)) return
+        val was = (try { prefs.getString(Prefs.COLON_PERIOD, null) } catch (e: ClassCastException) { null })
+            ?.toLongOrNull() ?: SECOND_MS
+        prefs.edit()
+            .putInt(Prefs.COLON_TENTHS, (was / 100L).toInt().coerceIn(BLINK_SHORTEST, BLINK_LONGEST))
+            .remove(Prefs.COLON_PERIOD)
+            .apply()
+    }
+
     /**
      * Twelve rather than nought, and one to twelve rather than thirteen to
      * twenty-three. Midnight is XII on a Roman face and 12 on ours, which

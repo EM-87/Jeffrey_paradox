@@ -371,7 +371,7 @@ object FaceOptions {
         Prefs.BEEP_EVERY,
         Prefs.BEEP_TWICE,
         Prefs.COLON_BREATHES,
-        Prefs.COLON_PERIOD,
+        Prefs.COLON_TENTHS,
         Prefs.LEADING_ZERO,
         Prefs.BLINK_COLON,
         Prefs.SEGMENT_WEIGHT,

@@ -5223,9 +5223,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         face.showSeconds = prefs.getBoolean(Prefs.DIGITAL_SECONDS, false)
         face.smallSeconds = prefs.getBoolean(Prefs.SECONDS_SMALL, true)
         face.breathingColon = prefs.getBoolean(Prefs.COLON_BREATHES, false)
-        face.colonPeriodMs =
-            prefs.getString(Prefs.COLON_PERIOD, null)?.toLongOrNull()
-                ?: DigitalReadout.SECOND_MS
+        face.colonPeriodMs = DigitalReadout.blinkMs(prefs)
         face.showDate = prefs.getBoolean(Prefs.SHOW_DATE, false)
         face.showWeekday = prefs.getBoolean(Prefs.SHOW_WEEKDAY, true)
         face.bedsideSeconds = prefs.getBoolean(Prefs.BEDSIDE_SECONDS, false)

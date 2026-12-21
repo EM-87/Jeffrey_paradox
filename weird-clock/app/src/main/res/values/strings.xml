@@ -660,16 +660,7 @@
         <item>hemisphere</item>
     </string-array>
     <string name="pref_colon_period_title">How long a blink lasts</string>
-    <string-array name="colon_period_entries">
-        <item>Half a second</item>
-        <item>A second</item>
-        <item>Two seconds</item>
-    </string-array>
-    <string-array name="colon_period_values" translatable="false">
-        <item>500</item>
-        <item>1000</item>
-        <item>2000</item>
-    </string-array>
+    <string name="pref_colon_period_summary">From half a second to ten</string>
     <string-array name="digit_style_entries">
         <item>Lit segments</item>
         <item>Plain type</item>

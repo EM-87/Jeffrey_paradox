@@ -976,6 +976,9 @@ class SettingsActivity : AppCompatActivity() {
         }.replace("%", "%%")
 
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+            // The blink's length chosen from the list it was, on the slider
+            // it is before the slider is drawn — see [DigitalReadout.carryBlink].
+            preferenceManager.sharedPreferences?.let { DigitalReadout.carryBlink(it) }
             setPreferencesFromResource(R.xml.advanced_preferences, rootKey)
             keepOnlyFor(face())
             // The bedside clock's refinements wait, faded, on its switch on
@@ -1011,7 +1014,7 @@ class SettingsActivity : AppCompatActivity() {
 
             // Breathing is how the blink is done, so it means nothing
             // with the blink off.
-            dimmedWhen(Prefs.BLINK_COLON, Prefs.COLON_BREATHES, Prefs.COLON_PERIOD)
+            dimmedWhen(Prefs.BLINK_COLON, Prefs.COLON_BREATHES, Prefs.COLON_TENTHS)
 
             // The rows whose switch is two screens away. Faded rather than
             // hidden, and still usable — see [dimmedWhen]. Setting the bell

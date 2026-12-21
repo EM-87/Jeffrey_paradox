@@ -247,15 +247,22 @@ object Prefs {
     const val COLON_BREATHES = "pref_colon_breathes"
 
     /**
-     * How long one blink, or one breath, takes.
-     *
-     * Stored as milliseconds in a string, because it is a list and a list
-     * of numbers is still a list. A second is what a cheap clock does and
-     * is the default; two is a slow pulse that reads as breathing rather
-     * than as a fault, which is what somebody asked for after living with
-     * the one-second version for a version.
+     * How long one blink, or one breath, took when it was a list: half a
+     * second, one or two, as milliseconds in a string. Kept only to carry
+     * whoever chose from it over to [COLON_TENTHS] — see
+     * [DigitalReadout.carryBlink].
      */
     const val COLON_PERIOD = "pref_colon_period"
+
+    /**
+     * How long one blink, or one breath, takes, in tenths of a second: a
+     * slider from half a second to ten, as wide as the one for the
+     * seconds between beeps — "igual que hay un slider absurdamente amplio
+     * para seconds between beeps, haz otro igual". A second is what a
+     * cheap clock does and is the default; two is a slow pulse that reads
+     * as breathing rather than as a fault.
+     */
+    const val COLON_TENTHS = "pref_colon_tenths"
 
     /**
      * The next alarm, on the face.
