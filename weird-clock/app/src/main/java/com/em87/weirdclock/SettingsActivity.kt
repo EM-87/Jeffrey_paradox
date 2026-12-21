@@ -436,10 +436,51 @@ class SettingsActivity : AppCompatActivity() {
         internal fun bellStyleForTest(): String? = bellStyle()
 
         /**
-         * A player for the loudness sliders, made the first time one is
-         * moved, so a slider is heard at where it is put.
+         * A player for the sounds a screen makes — the loudness sliders,
+         * heard at where they are put, and the bells' own row — made the
+         * first time one is wanted.
          */
         private var sounder: ChimePlayer? = null
+
+        private fun sounder(): ChimePlayer = sounder ?: ChimePlayer().also {
+            it.prepareTick(requireContext())
+            sounder = it
+        }
+
+        /** For the tests: what the bells' row last played. */
+        internal var pealTestedForTest: Bells.Peal? = null
+            private set
+
+        /**
+         * The row that lets the bells be heard, on whichever screen it is.
+         *
+         * "Test the bells no suena." It moved to the second screen with
+         * the bells' other rows, and what it did when pressed stayed on the
+         * first, in that screen's list of rows it answers — so pressed
+         * where it is, it was nobody's, and did nothing. Answered here, it
+         * is every screen's.
+         */
+        override fun onPreferenceTreeClick(preference: Preference): Boolean {
+            if (preference.key == Prefs.TEST_BELLS) {
+                playTestBells()
+                return true
+            }
+            return super.onPreferenceTreeClick(preference)
+        }
+
+        /**
+         * Plays a sample of whatever bell style is currently selected.
+         *
+         * This was the third copy of the striking rule, and the one most
+         * likely to drift: adding a style meant remembering that the button
+         * which exists to let you hear it also needed telling, or it would
+         * cheerfully play the previous style instead.
+         */
+        private fun playTestBells() {
+            val peal = Bells.sample(bellStyle() ?: return)
+            pealTestedForTest = peal
+            sounder().play(peal)
+        }
 
         /** For the tests: the level a loudness slider was last heard at. */
         internal var heardAtForTest: Float = -1f
@@ -456,11 +497,7 @@ class SettingsActivity : AppCompatActivity() {
                 row.setOnPreferenceChangeListener { _, value ->
                     val level = Ticker.volume((value as? Int) ?: return@setOnPreferenceChangeListener true, night = false)
                     heardAtForTest = level
-                    val player = sounder ?: ChimePlayer().also {
-                        it.prepareTick(requireContext())
-                        sounder = it
-                    }
-                    if (beep) player.playBeep(level) else player.playTick(level)
+                    if (beep) sounder().playBeep(level) else sounder().playTick(level)
                     true
                 }
             }
@@ -576,8 +613,6 @@ class SettingsActivity : AppCompatActivity() {
 
     /** The simple menu: only what the average user comes looking for. */
     class RootSettingsFragment : Screen() {
-
-        private val chimePlayer = ChimePlayer()
 
         /** Taps so far on the version row. Seven opens the hidden metronome. */
         private var versionTaps = 0
@@ -779,10 +814,6 @@ class SettingsActivity : AppCompatActivity() {
 
         override fun onPreferenceTreeClick(preference: Preference): Boolean {
             when (preference.key) {
-                Prefs.TEST_BELLS -> {
-                    playTestBells()
-                    return true
-                }
                 Prefs.ADVANCED -> {
                     go(AdvancedSettingsFragment())
                     return true
@@ -840,11 +871,6 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
             return super.onPreferenceTreeClick(preference)
-        }
-
-        override fun onDestroy() {
-            chimePlayer.release()
-            super.onDestroy()
         }
 
         // -------------------------------------------------- world cities
@@ -937,18 +963,6 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
-        }
-
-        /**
-         * Plays a sample of whatever bell style is currently selected.
-         *
-         * This was the third copy of the striking rule, and the one most
-         * likely to drift: adding a style meant remembering that the button
-         * which exists to let you hear it also needed telling, or it would
-         * cheerfully play the previous style instead.
-         */
-        private fun playTestBells() {
-            chimePlayer.play(Bells.sample(bellStyle() ?: return))
         }
     }
 
