@@ -256,6 +256,8 @@ class BedsideCitiesTest {
         assertTrue("not settling for long", settling!!.running)
         // Run by hand to a fifth of the way: a frame in a test is not a frame on a phone.
         settling.standAtForTest(settling.lastsMs / 5)
+        var written = -1f
+        view.onBedsideZoomed = { written = it }
         val e = android.view.MotionEvent.obtain(0L, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_DOWN, w / 2f, h / 2f, 0)
         view.dispatchTouchEvent(e)
         e.recycle()
@@ -264,6 +266,7 @@ class BedsideCitiesTest {
         assertTrue("it had not begun to settle", held < most)
         assertTrue("it went on settling under the finger", !settling.running)
         assertNull(view.zoomSettlingForTest())
+        assertEquals("the size it was stopped at is not written down", held, written, 0f)
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
         assertEquals("it went on settling under the finger", held, view.bedsideZoom, 0f)
     }

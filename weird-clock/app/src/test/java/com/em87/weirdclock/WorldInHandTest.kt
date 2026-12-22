@@ -131,6 +131,22 @@ class WorldInHandTest {
     }
 
     /**
+     * And the edge of the world is where it is drawn. Opened out with no
+     * moon beside it that is the edge of the glass, and a finger there is
+     * on it.
+     */
+    @Test
+    fun `a finger on the edge of an opened world turns it`() {
+        val globe = world().apply {
+            showMoon = false
+            zoom = Hemisphere.ZOOM_MAX
+        }
+        touch(globe, MotionEvent.ACTION_DOWN, 980f, 500f)
+        for (step in 1..8) touch(globe, MotionEvent.ACTION_MOVE, 980f - step * 4f, 500f - step * 30f)
+        assertTrue("it was taken for the margin", globe.woundForTest() != 0L)
+    }
+
+    /**
      * Thrown, it keeps going; left alone, it comes back.
      *
      * The arithmetic is [WorldSpin] and is measured there. What is

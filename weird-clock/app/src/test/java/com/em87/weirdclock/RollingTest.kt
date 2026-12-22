@@ -90,6 +90,26 @@ class RollingTest {
     }
 
     /**
+     * Thrown, a drum runs on and slows to a stop: half way through its
+     * time it has done most of its way, and at the end all of it.
+     */
+    @Test
+    fun `a drum that is thrown slows to a stop`() {
+        val view = face(at(7, 0))
+        view.flingForTest(1, 1_000_000f)
+        val glide = view.glideForTest()!!
+        fun minutes() = (view.settingMs!! / 60_000L - 7 * 60).toInt()
+        glide.standAtForTest(glide.lastsMs)
+        val all = minutes()
+        assertTrue("it hardly moved: $all", all >= 10)
+        view.settingMs = at(7, 0)
+        view.flingForTest(1, 1_000_000f)
+        view.glideForTest()!!.let { it.standAtForTest(it.lastsMs / 2) }
+        assertTrue("half way through its time it has done ${minutes()} of $all", minutes() in all * 8 / 10 until all)
+        view.glideForTest()!!.cancel()
+    }
+
+    /**
      * A drag that goes down and comes back up ends where it started.
      *
      * The drum pays out detents against where the finger went down, not

@@ -260,6 +260,12 @@ object AlarmScheduler {
      * Here rather than where an alarm is switched on, because there are
      * three of those — the switch on its card, the sheet it is made in and
      * the assistant's door — and all three end by coming here.
+     *
+     * One that is on with none of its hours left starts again, each of
+     * them still to come: nobody has said since when, or it is one nobody
+     * rang, because the phone was off or because it has just come out of a
+     * backup. Left for [MISSED_MS] first, since until it has been switched
+     * off an alarm that is ringing looks exactly like that.
      */
     private fun sinceWhen(context: Context) {
         val now = System.currentTimeMillis()
@@ -267,9 +273,10 @@ object AlarmScheduler {
         for (alarm in AlarmStore.all(context)) {
             val since = when {
                 !alarm.once || !alarm.enabled -> 0L
-                // Armed later than now is a phone whose clock has been put
-                // back since, and its hours are ahead of it again.
-                alarm.armedAt == 0L || alarm.armedAt > now -> now
+                leftOf(alarm, now - MISSED_MS).isEmpty() -> now
+                // A phone whose clock has been put back since: its hours
+                // are ahead of it again.
+                alarm.armedAt > now -> now
                 else -> alarm.armedAt
             }
             if (since != alarm.armedAt) {
@@ -279,6 +286,9 @@ object AlarmScheduler {
         }
         if (changed) AlarmStore.save(context)
     }
+
+    /** How long after the last of a one-off's hours it is one nobody rang. */
+    private const val MISSED_MS = 10L * 60L * 1000L
 
     /**
      * What a one-off still has to ring: each of its hours once, the first
@@ -338,7 +348,7 @@ object AlarmScheduler {
         val rings = alarms.filter { it.enabled }.flatMap { alarm ->
             // A one-off's hours are instants already, whichever day is
             // asked about; the others come round on every day they are for.
-            if (alarm.once) leftOf(alarm, now).ifEmpty { listOf(nextOccurrence(alarm, now)) }
+            if (alarm.once) leftOf(alarm, now)
             else alarm.allTimes().map { (h, m) -> nextOccurrenceOf(alarm, h, m, from) }
                 .filter { it != alarm.skippedOccurrence }
         } + reminders.filter { it.rings }.map { it.ringAtMillis(from) }

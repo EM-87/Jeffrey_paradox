@@ -114,11 +114,11 @@ Lo que queda:
   casi siempre sobre nieve.
 - **Sin polos en directo**. El mosaico acaba a 72,7° de latitud y el
   servicio solo responde de él hasta 60°.
-- **El velo sigue saliendo de MODIS Terra**, con el relleno. Pasarlo a la
-  foto de NOAA-20, que no deja cuñas, ahorraría el relleno, pero la regla
-  del velo está ajustada a ojo sobre MODIS: con la misma regla VIIRS da un
-  20 % menos de nube (24 % del globo frente a 30 %) y habría que volver a
-  ajustarla.
+- **El velo salía de MODIS Terra**, con el relleno. Desde la 40.29 sale
+  primero de NOAA-20, que no deja cuñas, porque Terra solo manda negro
+  desde el 2 de diciembre de 2026. La regla del velo estaba ajustada a ojo
+  sobre MODIS y no se ha vuelto a ajustar: con ella, VIIRS da un 20 %
+  menos de nube (24 % del globo frente a 30 %).
 - **Costura de la foto del día**. Donde la foto se acaba se funde con el
   mapa a lo largo de 4°; el mar de la foto y el del mapa no son del mismo
   azul y el cambio se ve como una banda.

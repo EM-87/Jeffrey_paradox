@@ -55,8 +55,7 @@ class HandClocked(
     private fun at(ms: Long) {
         if (ms < lastsMs) {
             if (ms >= 0L) step(ms.toFloat() / lastsMs)
-            // Asked after the step, which may have stopped it.
-            if (running) Choreographer.getInstance().postFrameCallback(this)
+            Choreographer.getInstance().postFrameCallback(this)
         } else {
             step(1f)
             if (!running) return

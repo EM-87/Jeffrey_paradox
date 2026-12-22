@@ -392,7 +392,9 @@ class WorldPlacesOnTheGlobeTest {
             assertEquals("America/New_York", first("nueva york"))
             assertEquals("America/New_York", first("new york"))
             assertEquals("Europe/London", first("londr"))
-            assertEquals("accents are minded", "America/Mexico_City", first("mexico"))
+            // By a name with an accent that its zone does not spell.
+            assertEquals("accents are minded", "America/Mexico_City", first("ciudad de mexico"))
+            assertEquals("and typed, they are", "America/Mexico_City", first("Ciudad de México"))
             assertEquals(0, finder.find("atlantis").size)
             assertEquals("nothing typed is not every city", finder.all.size, finder.find("  ").size)
             println("MEASURE ${finder.all.size} cities to find; the first by name: ${finder.all.take(4).map { it.name }}")
@@ -422,6 +424,12 @@ class WorldPlacesOnTheGlobeTest {
             world.places = listOf(tokyo)
             glass(world, "world-names-24")
             assertEquals("Tokio 21:00", tokyo.said)
+            // And goes on telling it: a minute later it is a minute later there.
+            world.atMs = world.atMs!! + 60_000L
+            glass(world)
+            assertEquals("Tokio 21:01", tokyo.said)
+            world.atMs = world.atMs!! - 60_000L
+            glass(world)
             android.provider.Settings.System.putString(context.contentResolver, android.provider.Settings.System.TIME_12_24, "24")
             world.hour24 = false
             glass(world, "world-names-12")

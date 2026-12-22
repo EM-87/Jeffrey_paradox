@@ -295,6 +295,54 @@ class WorldFramesTest {
     }
 
     /**
+     * The clouds do not wait for last night's lights, which take as long
+     * again to be made: each is worn as it comes, the clouds first. And it
+     * is not over until both have come.
+     */
+    @Test
+    fun `the clouds are on before the lights are looked for`() {
+        val which = Hemisphere.View.NORTH
+        DiscProjection.of(which, HemisphereView.BAKE)
+        val asked = mutableListOf<String>()
+        val queue = ArrayDeque<Runnable>()
+        var sky = halfCloud()
+        var told = 0
+        val world = globe(which).apply {
+            clouds = null
+            cloudsOn = { asked += "clouds"; sky }
+            lightsOn = { asked += "lights"; null }
+            onDressed = { told++ }
+            lookUp = java.util.concurrent.Executor { queue.addLast(it) }
+        }
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        fun one() { queue.removeFirst().run(); main.idle() }
+        fun all() { while (queue.isNotEmpty()) one() }
+        frame(world)
+        assertEquals("looked up on the thread that draws", emptyList<String>(), asked)
+        while (asked.isEmpty()) one()
+        assertEquals("the lights went first", listOf("clouds"), asked)
+        assertSame("the clouds are kept waiting", sky, world.clouds)
+        assertEquals("nobody was told it is dressed", 1, told)
+        assertTrue("over, with the lights to come", world.lookingUpForTest())
+        all()
+        assertEquals(listOf("clouds", "lights"), asked)
+        assertTrue("never over", !world.lookingUpForTest())
+        // The next hour, with the same cloud on it: asked for and not told
+        // of, since it is what it was wearing. With another, told.
+        world.atMs = noon() + 3_600_000L
+        frame(world)
+        all()
+        assertEquals(2, asked.count { it == "clouds" })
+        assertEquals("told again of the same", 1, told)
+        sky = halfCloud()
+        world.atMs = noon() + 2 * 3_600_000L
+        frame(world)
+        all()
+        assertSame(sky, world.clouds)
+        assertEquals("not told of another", 2, told)
+    }
+
+    /**
      * Another hour is asked about at once, as another day always was.
      * The hourly clouds are a picture an hour, and a world turned through
      * them that asked only once a second wore one hour for several and

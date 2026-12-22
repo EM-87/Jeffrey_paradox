@@ -468,6 +468,10 @@ class LiveCloudStoreTest {
         put(at(5) - 30 * hour)
         // A visible picture whose infrared never landed is thrown away with the rest.
         put(at(5) - 20 * hour, "-v")
+        // What an hour was made into goes with the hour.
+        fun made(atMs: Long) = File(context.cacheDir, "live-${atMs / 60_000L}.made")
+        val gone = made(at(5) - 30 * hour).also { it.writeBytes(ByteArray(10)) }
+        val stays = made(at(5) - LiveCloudStore.KEEP_MS + hour).also { it.writeBytes(ByteArray(10)) }
         // And something else in the cache that is not this store's.
         val other = File(context.cacheDir, "clouds-2026-11-22.jpg").also { it.writeBytes(ByteArray(10)) }
         LiveCloudStore.refresh(context, now)
@@ -477,6 +481,8 @@ class LiveCloudStoreTest {
             listOf(at(5) - LiveCloudStore.KEEP_MS + hour, at(3), at(4), at(5)).map { "live-${it / 60_000L}-v.jpg" }.sorted(),
             context.cacheDir.list()!!.filter { it.endsWith("-v.jpg") }.sorted()
         )
+        assertFalse("what it was made into was left behind", gone.exists())
+        assertTrue("and one that stays lost its own", stays.exists())
         assertTrue("another store's file went with them", other.exists())
         other.delete()
         assertEquals(12 * hour, LiveCloudStore.KEEP_MS)
@@ -554,11 +560,18 @@ class LiveCloudStoreTest {
             LiveCloudStore.cached(context, now)!!
             assertEquals("not made again for another $name", 2 + n, LiveCloudStore.builtForTest() - built)
         }
+        // Another version of the app, which may make another cloud of the
+        // same two pictures.
+        org.robolectric.Shadows.shadowOf(context.packageManager)
+            .getInternalMutablePackageInfo(context.packageName).lastUpdateTime += 1_000L
+        LiveCloudStore.closeForTest()
+        LiveCloudStore.cached(context, now)!!
+        assertEquals("another version's was taken for this one's", 4, LiveCloudStore.builtForTest() - built)
         // Cut short, as a phone that was turned off may leave it.
         kept.writeBytes(kept.readBytes().let { it.copyOf(it.size / 2) })
         LiveCloudStore.closeForTest()
         assertTrue(LiveCloudStore.cached(context, now)!!.cover.contentEquals(made.cover))
-        assertEquals("half of one was taken for all of it", 4, LiveCloudStore.builtForTest() - built)
+        assertEquals("half of one was taken for all of it", 5, LiveCloudStore.builtForTest() - built)
         // And it goes with its hour.
         LiveCloudStore.forget(context)
         assertEquals("left behind", emptyList<String>(), context.cacheDir.list()!!.filter { it.startsWith("live-") })

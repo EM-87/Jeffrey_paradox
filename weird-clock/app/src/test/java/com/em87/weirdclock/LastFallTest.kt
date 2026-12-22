@@ -19,6 +19,7 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowActivityManager
+import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.time.Duration
 
@@ -47,12 +48,12 @@ class LastFallTest {
         prefs.edit().clear().commit()
     }
 
-    private fun phoneNotes(reason: Int, importance: Int, atMs: Long, says: String = "") {
+    private fun phoneNotes(reason: Int, importance: Int, atMs: Long, says: String = "", trace: String = "") {
         val shadow = Shadows.shadowOf(context.getSystemService(ActivityManager::class.java))
         shadow.addApplicationExitInfo(
             ShadowActivityManager.ApplicationExitInfoBuilder.newBuilder()
                 .setProcessName(context.packageName).setReason(reason).setImportance(importance)
-                .setTimestamp(atMs).setDescription(says).build()
+                .setTimestamp(atMs).setDescription(says).setTraceInputStream(trace.byteInputStream()).build()
         )
     }
 
@@ -81,6 +82,21 @@ class LastFallTest {
         assertTrue("the process is not ours", context is WeirdClockApp)
         val handler = Thread.getDefaultUncaughtExceptionHandler()!!
         assertTrue("nobody is listening: ${handler.javaClass}", handler.javaClass.name.startsWith("com.em87.weirdclock.LastFall"))
+        // Whoever was listening before is the phone, and it is its listening
+        // that ends the app.
+        var ended: Pair<Thread, Throwable>? = null
+        try {
+            Thread.setDefaultUncaughtExceptionHandler { thread, error -> ended = thread to error }
+            ReflectionHelpers.setStaticField(LastFall::class.java, "listening", false)
+            LastFall.listen(context)
+            val thread = Thread(Runnable { }, "pictures")
+            val error = IllegalStateException("the sky fell")
+            Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(thread, error)
+            assertTrue("not written down", "the sky fell" in LastFall.report(context))
+            assertEquals("kept from the phone", thread to error, ended)
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(handler)
+        }
     }
 
     /** What the phone kept of the falls from before the app wrote any of it down. */
@@ -99,6 +115,19 @@ class LastFallTest {
         assertEquals(listOf(R.string.fall_frozen, R.string.fall_memory, R.string.fall_error), falls.map { it.kind })
         assertTrue(LastFall.summary(context)!!.contains(context.getString(R.string.fall_frozen)))
         assertTrue("Input dispatching timed out" in LastFall.report(context))
+    }
+
+    /** A screen that stopped answering is told with what it was doing. */
+    @Test
+    fun `where it was stuck is in what is sent`() {
+        phoneNotes(
+            ApplicationExitInfo.REASON_ANR, ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND, 5_000_000L,
+            "Input dispatching timed out",
+            "\"main\" prio=5 tid=1 Runnable\n  at com.em87.weirdclock.NightGround.split(NightGround.kt:90)\n\n\"pictures\" prio=5\n"
+        )
+        val told = LastFall.report(context)
+        assertTrue("not where it was:\n$told", "NightGround.split(NightGround.kt:90)" in told)
+        assertFalse("and all the rest of it:\n$told", "\"pictures\"" in told)
     }
 
     @Test

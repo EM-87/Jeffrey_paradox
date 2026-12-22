@@ -46,6 +46,9 @@ class WeatherAheadTest {
             assertTrue("it jumped at $minutes minutes", last - left < 0.005f)
             last = left
         }
+        // And no corner at either end, where a finger would feel it start.
+        assertEquals("ten minutes on", 1f, WeatherAhead.left(10 * 60_000L), 0.005f)
+        assertEquals("ten minutes from none", 0f, WeatherAhead.left(6 * hour - 10 * 60_000L), 0.005f)
     }
 
     @Test
@@ -104,6 +107,34 @@ class WeatherAheadTest {
         // The cloud's shadow under it goes as well, which is not quite in step.
         for ((h, s) in seen) assertEquals("$h hours ahead", WeatherAhead.left(h * hour).toDouble(), s, 0.05)
         for ((h, s) in seen.takeLast(2)) assertEquals("$h hours ahead there is some left", 0.0, s, 1e-9)
+    }
+
+    /**
+     * And the first of it comes on: a world opens in its map alone, and
+     * the clouds it is handed a moment later are not on it all at once.
+     */
+    @Test
+    fun `the first of the weather comes on over a moment`() {
+        val queue = ArrayDeque<Runnable>()
+        val white = cloudOf(Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.WHITE) })
+        val world = globe().apply {
+            cloudsOn = { white }
+            lookUp = java.util.concurrent.Executor { queue.addLast(it) }
+        }
+        val bare = lit(world)
+        while (queue.isNotEmpty()) queue.removeFirst().run()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals("handed its clouds, and has them on", bare, lit(world), 3.0)
+        var last = 0f
+        for (step in 1..40) {
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(100))
+            val shown = world.weatherShownForTest()
+            assertTrue("it went back at $step", shown >= last)
+            assertTrue("it jumped at $step: $last to $shown", shown - last < 0.35f)
+            last = shown
+        }
+        assertEquals("never all of it", 1f, last, 0f)
+        assertTrue("and no brighter for it", lit(world) - bare > 30)
     }
 
     @Test

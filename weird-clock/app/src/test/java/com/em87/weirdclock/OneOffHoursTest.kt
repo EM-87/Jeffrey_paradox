@@ -149,6 +149,25 @@ class OneOffHoursTest {
         assertEquals("still armed since, and off", 0L, AlarmStore.all(context)[0].armedAt)
     }
 
+    /**
+     * Its hours gone by, and still on: nobody rang it. The phone was off,
+     * or it has come out of a backup. Every one of them is still to come.
+     */
+    @Test
+    fun `one that nobody rang starts again`() {
+        val missed = once(-180, -60, armed = -300)
+        AlarmScheduler.update(context)
+        assertTrue("still armed since then", missed.armedAt >= now)
+        assertEquals("hours to come", 2, AlarmScheduler.leftOf(missed).size)
+        // And not while it is being rung: whatever asks for the alarms to
+        // be armed in the minute the last of its hours comes round must
+        // not have it ring tomorrow.
+        val ringing = once(-180, -1, armed = -300)
+        val since = ringing.armedAt
+        AlarmScheduler.update(context)
+        assertEquals("started again as it rang", since, ringing.armedAt)
+    }
+
     /** A new hour is a new start; a new name is not. */
     @Test
     fun `changing its hours starts it again`() {

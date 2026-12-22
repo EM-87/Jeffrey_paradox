@@ -120,7 +120,7 @@ class AlarmSchedulerTest {
         )
         // Let off one of the three, it has the other two, and that day only.
         val off = pills.copy(skippedOccurrence = at(2026, 7, 15, 14, 0))
-        assertEquals(listOf(8 to 0, 22 to 0), AlarmScheduler.hoursOn(off, wednesdayMorning))
+        assertEquals(listOf(8 to 0, 22 to 0), AlarmScheduler.hoursOn(off, wednesdayMorning + 30_123L))
         assertEquals(3, AlarmScheduler.hoursOn(off, at(2026, 7, 16, 10, 15)).size)
     }
 

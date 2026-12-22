@@ -142,4 +142,33 @@ class NightGroundTest {
         }
         assertTrue("the night map taken apart more than once: ${HemisphereView.nightSplits - before} times", HemisphereView.nightSplits - before <= 1)
     }
+
+    /**
+     * A blur of half a million pixels, which a world on a screen does not
+     * wait for: it is done where the weather is looked up, and the lights
+     * are drawn on the ground they came with until it has been.
+     */
+    @Test
+    fun `a world on a screen has it taken apart somewhere else`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        org.robolectric.util.ReflectionHelpers.setStaticField(HemisphereView::class.java, "nightPartsHeld", null)
+        val before = HemisphereView.nightSplits
+        val queue = ArrayDeque<Runnable>()
+        val world = HemisphereView(context).apply {
+            view = Hemisphere.View.GLOBE
+            lookUp = java.util.concurrent.Executor { queue.addLast(it) }
+            measure(android.view.View.MeasureSpec.makeMeasureSpec(300, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(300, android.view.View.MeasureSpec.EXACTLY))
+            layout(0, 0, 300, 300)
+        }
+        fun frame() = world.draw(android.graphics.Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)))
+        frame()
+        assertEquals("taken apart by the thread that draws", before, HemisphereView.nightSplits)
+        while (queue.isNotEmpty()) {
+            queue.removeFirst().run()
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+        assertEquals("never taken apart", before + 1, HemisphereView.nightSplits)
+        frame()
+        assertTrue("taken apart again", queue.isEmpty() && HemisphereView.nightSplits == before + 1)
+    }
 }

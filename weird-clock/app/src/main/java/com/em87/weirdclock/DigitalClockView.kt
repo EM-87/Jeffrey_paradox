@@ -2048,6 +2048,12 @@ class DigitalClockView @JvmOverloads constructor(
         }.also { it.start() }
     }
 
+    /** For the tests: a drum that has been thrown, on its way. */
+    internal fun glideForTest(): HandClocked? = glide
+
+    /** For the tests: the drum worth [weight] minutes thrown at so many pixels a second. */
+    internal fun flingForTest(weight: Int, perSecond: Float) = flingOn(weight, perSecond)
+
     /** For the tests: turn the drum worth [weight] minutes by [steps]. */
     internal fun rollForTest(weight: Int, steps: Int) = step(weight, steps)
 

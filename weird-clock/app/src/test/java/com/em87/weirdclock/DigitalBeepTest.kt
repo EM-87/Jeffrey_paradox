@@ -67,17 +67,27 @@ class DigitalBeepTest {
         assertTrue(player.whole(file))
         assertEquals("left something beside it", listOf("tick.wav"), dir.list()!!.toList())
         val all = file.readBytes()
+        // Written beside it and put in its place whole: whoever has the old
+        // one open goes on having all of the old one.
+        file.inputStream().use { old ->
+            player.writeWav(file, player.toPcm(player.beepSamples()))
+            assertTrue("written over the one that is there", old.readBytes().contentEquals(all))
+        }
+        assertFalse(file.readBytes().contentEquals(all))
+        file.writeBytes(all)
         for (left in listOf(0, 20, 44, 1_000, all.size - 2)) {
             file.writeBytes(all.copyOf(left))
             assertFalse("$left bytes of ${all.size} are taken for all of it", player.whole(file))
         }
-        // And the app's own, found cut short as it opens.
-        val tick = File(context.cacheDir, "tick3.wav")
-        tick.writeBytes(all.copyOf(1_000))
+        // And the app's own, found cut short as it opens: the tick, the
+        // beep and the cards, the last of them written last.
+        val own = listOf("tick3.wav", "beep3.wav", ChimePlayer.flipFile(FlipSound.COUNT - 1))
+            .map { File(context.cacheDir, it) }
+        for (sound in own) sound.writeBytes(all.copyOf(1_000))
         player.prepareTick(context)
-        val deadline = System.currentTimeMillis() + 10_000L
-        while (!player.whole(tick) && System.currentTimeMillis() < deadline) Thread.sleep(20)
-        assertTrue("the tick is half a tick still", player.whole(tick))
+        val deadline = System.currentTimeMillis() + 20_000L
+        while (own.any { !player.whole(it) } && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        for (sound in own) assertTrue("${sound.name} is half a sound still", player.whole(sound))
     }
 
     /** How much of [samples] is at [hz], as the height of a sine of that pitch. */

@@ -53,7 +53,7 @@ object CivilDays {
     fun nameOf(epochDay: Int): String {
         val (year, month, day) = dateOf(epochDay)
         return buildString(10) {
-            append(year.toString().padStart(4, '0')).append('-')
+            append(year).append('-')
             if (month < 10) append('0')
             append(month).append('-')
             if (day < 10) append('0')

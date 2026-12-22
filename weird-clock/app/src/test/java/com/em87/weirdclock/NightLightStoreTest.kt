@@ -115,6 +115,53 @@ class NightLightStoreTest {
         assertNull(sky.raw)
     }
 
+    /**
+     * The night's floor, for the settings' row: a dozen passes over a
+     * megapixel, so it is worked out where nothing is waiting, once, and
+     * is the floor of the night on the phone and of no other.
+     */
+    @Test
+    fun `the night's floor is measured elsewhere, once, and is that night's`() {
+        val now = utc(2026, 11, 5, 15)
+        TimeKeeper.standingAtForTest = now
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        try {
+            NightLightStore.refresh(context, now)
+            assertNull("known before it was measured", NightLightStore.residueFloorNow(context))
+            PreferenceManager.getDefaultSharedPreferences(context).edit()
+                .putString(Prefs.FACE, Face.HEMISPHERE.key).commit()
+            // The settings' row, opened before anybody has measured it, asks
+            // for it and says it when it comes.
+            val settings = org.robolectric.Robolectric.buildActivity(SettingsActivity::class.java).setup()
+            val screen = SettingsActivity.AdvancedSettingsFragment()
+            settings.get().supportFragmentManager.beginTransaction()
+                .replace(R.id.settings_container, screen).commitNow()
+            fun says() = screen.findPreference<androidx.preference.ListPreference>(Prefs.HEMISPHERE_LIGHTS)!!.summary.toString()
+            val before = says()
+            val deadline = System.currentTimeMillis() + 20_000L
+            while (says() == before && System.currentTimeMillis() < deadline) {
+                Thread.sleep(20)
+                main.idle()
+            }
+            val floor = NightLightStore.residueFloorNow(context)
+            assertNotNull("never measured", floor)
+            assertEquals(NightLightStore.skyFor(context, now)!!.residueFloor, floor)
+            assertEquals("not said by the row", NightLightStore.describe(context), says())
+            assertTrue("it said it before it was known", before != says())
+            // Known, there is nothing to work out and nobody to tell.
+            var told = 0
+            NightLightStore.measure(context) { told++ }
+            Thread.sleep(400)
+            main.idle()
+            assertEquals("measured again", 0, told)
+            // The night before has a floor of its own, and nobody has asked for it.
+            assertTrue(NightLightStore.daysNow(context, now - 24 * 3_600_000L).let { it.first != null && it.second != null })
+            assertNull("another night's", NightLightStore.residueFloorNow(context, now - 24 * 3_600_000L))
+        } finally {
+            TimeKeeper.standingAtForTest = null
+        }
+    }
+
     /** NOAA-20 is asked first and, answering, is what is kept. */
     @Test
     fun `NOAA-20 answers and Suomi is not asked`() {

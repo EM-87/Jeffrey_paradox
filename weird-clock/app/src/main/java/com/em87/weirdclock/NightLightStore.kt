@@ -385,5 +385,6 @@ object NightLightStore {
         haze = null
         hazeFloor = 255
         rawFloorFor = null
+        measured = null
     }
 }
