@@ -576,6 +576,17 @@
             android:summary="@string/pref_zodiac_summary"
             android:title="@string/pref_zodiac_title" />
 
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pref_orrery_future"
+            android:summary="@string/pref_orrery_future_summary"
+            android:title="@string/pref_orrery_future_title" />
+
+        <Preference
+            android:key="pref_future_restart"
+            android:summary="@string/pref_future_restart_summary"
+            android:title="@string/pref_future_restart_title" />
+
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/category_calendar">

@@ -147,8 +147,13 @@ object OrreryDial {
      * dial; at [Orrery.MAX_ZOOM] the Earth's is the one on the rim and the
      * four outer planets have gone off the edge of it.
      */
-    fun ringRadius(body: Orrery.Body, r: Float, zoom: Float = 1f): Float =
-        Orrery.ringFraction(body) * r * zoom
+    fun ringRadius(body: Orrery.Body, r: Float, zoom: Float = 1f, atMs: Long = 0L, built: Int = 0): Float {
+        // The Earth moved out, past the year three thousand — see
+        // [Future.earthOut] — and back where it was with the year of days
+        // on the rim, so that the calendar there stays exact.
+        val out = if (body == Orrery.Body.EARTH && built > 0) Future.earthOut(atMs, built) * (1f - Orrery.dayMarkFade(zoom)) else 0f
+        return (Orrery.ringFraction(body) + out) * r * zoom
+    }
 
     /**
      * How big a body is drawn, in pixels.
@@ -178,14 +183,15 @@ object OrreryDial {
         r: Float,
         atMs: Long,
         moonLongitude: Double,
-        zoom: Float = 1f
+        zoom: Float = 1f,
+        built: Int = 0
     ): PointF {
         if (body == Orrery.Body.MOON) {
-            val earth = positionOf(Orrery.Body.EARTH, cx, cy, r, atMs, moonLongitude, zoom)
+            val earth = positionOf(Orrery.Body.EARTH, cx, cy, r, atMs, moonLongitude, zoom, built)
             val ring = Orrery.MOON_RING * r * (1f + (zoom - 1f) * 0.75f)
             return pointOn(earth.x, earth.y, ring, moonLongitude)
         }
-        return pointOn(cx, cy, ringRadius(body, r, zoom), Orrery.longitude(body, atMs))
+        return pointOn(cx, cy, ringRadius(body, r, zoom, atMs, built), Orrery.longitude(body, atMs))
     }
 
     private fun pointOn(cx: Float, cy: Float, radius: Float, longitudeDeg: Double): PointF {
@@ -242,7 +248,8 @@ object OrreryDial {
         atMs: Long,
         moonLongitude: Double,
         zoom: Float = 1f,
-        skip: Set<Orrery.Body> = emptySet()
+        skip: Set<Orrery.Body> = emptySet(),
+        built: Int = 0
     ): Orrery.Body? {
         var best: Orrery.Body? = null
         var bestScore = Float.MAX_VALUE
@@ -253,9 +260,11 @@ object OrreryDial {
         // hold of. Worked out here rather than passed in, so that what can
         // be grabbed and what is drawn can never disagree.
         val unknown = SkyAge.unknownAt(atMs)
+        // And one taken apart, past the year three thousand — see [Future.goneAt].
+        val gone = Future.goneAt(atMs, built)
         for (body in Orrery.planets + Orrery.Body.MOON) {
-            if (body in skip || body in unknown) continue
-            val p = positionOf(body, cx, cy, r, atMs, moonLongitude, zoom)
+            if (body in skip || body in unknown || body in gone) continue
+            val p = positionOf(body, cx, cy, r, atMs, moonLongitude, zoom, built)
             val dot = dotRadius(body, r, zoom)
             // A planet the zoom has pushed clear off the edge is not there
             // to be taken hold of. One with half of it still showing is:
@@ -279,7 +288,7 @@ object OrreryDial {
                 // the Earth does.
                 gap / reach
             } else {
-                val ring = ringRadius(body, r, zoom)
+                val ring = ringRadius(body, r, zoom, atMs, built)
                 val outward = kotlin.math.abs(fingerR - ring)
                 val alongArc = ring * Math.toRadians(
                     Orrery.separation(
@@ -327,10 +336,16 @@ object OrreryDial {
         comets: Boolean = true,
         face: android.graphics.Path? = null,
         zodiac: Boolean = false,
-        res: android.content.res.Resources? = null
+        res: android.content.res.Resources? = null,
+        built: Int = 0,
+        unseen: Int = 0,
+        uptimeMs: Long = 0L
     ) {
         if (alpha <= 0.01f) return
         val a = alpha.coerceIn(0f, 1f)
+        // Past the year three thousand, what has been imagined — see
+        // [Future]. Nought built is the sky as it always was.
+        val gone = Future.goneAt(atMs, built)
 
         // Wound back far enough the sky thins out: Neptune goes in 1846,
         // Uranus in 1781, and the five that can be seen with an eye go
@@ -361,19 +376,22 @@ object OrreryDial {
             canvas.clipPath(clip)
         }
 
-        drawRings(canvas, cx, cy, r, theme, a, zoom, unknown)
+        drawRings(canvas, cx, cy, r, theme, a, zoom, unknown, atMs, built)
         if (comets) drawComets(canvas, cx, cy, r, theme, atMs, a, zoom)
         if (aligned.size >= 3) drawAlignment(canvas, cx, cy, r, theme, atMs, aligned, a, zoom)
-        if (!sunIsDown) drawSun(canvas, cx, cy, r, theme, a)
+        if (built > 0) FutureDial.drawUnder(canvas, cx, cy, r, theme, atMs, a, zoom, built)
+        if (!sunIsDown) drawSun(canvas, cx, cy, r, theme, a, atMs, built)
 
         for (body in Orrery.planets) {
             // A planet that has been knocked off its orbit is lying in the
             // case, and the case draws it.
             if (body in fallen) continue
-            // One that has not been discovered yet is not lying anywhere.
-            if (body in unknown) continue
-            val p = positionOf(body, cx, cy, r, atMs, moonLongitude, zoom)
-            val dot = dotRadius(body, r, zoom)
+            // One that has not been discovered yet is not lying anywhere,
+            // and one taken apart is nowhere either.
+            if (body in unknown || body in gone) continue
+            val p = positionOf(body, cx, cy, r, atMs, moonLongitude, zoom, built)
+            val dot = dotRadius(body, r, zoom) *
+                (if (body == Orrery.Body.MERCURY && built > 0) FutureDial.mercuryShare(atMs, built) else 1f)
             // Pushed clear off the edge by the zoom: not drawn at all,
             // which saves the work. Anything still touching the face is
             // drawn and the clip takes the half that is over the rim —
@@ -382,14 +400,45 @@ object OrreryDial {
             // then disappeared in one frame.
             if (hypot(p.x - cx, p.y - cy) > r + dot * 2f) continue
             if (body == Orrery.Body.SATURN) drawSaturnsRing(canvas, p.x, p.y, r, theme, a, zoom)
-            drawBody(canvas, p.x, p.y, dot, colourOf(body, theme), a)
+            val colour = when {
+                built <= 0 -> colourOf(body, theme)
+                body == Orrery.Body.VENUS -> FutureDial.venusColour(colourOf(body, theme), atMs, built)
+                body == Orrery.Body.MARS -> FutureDial.marsColour(colourOf(body, theme), atMs, built)
+                else -> colourOf(body, theme)
+            }
+            drawBody(canvas, p.x, p.y, dot, colour, a)
+            if (built > 0) FutureDial.drawOn(canvas, body, p.x, p.y, dot, cx, cy, r, theme, atMs, a, built)
             if (body == grabbed) drawHeld(canvas, p.x, p.y, dot, theme, a)
             if (body == Orrery.Body.EARTH && Orrery.Body.MOON !in fallen) {
-                drawMoon(canvas, cx, cy, r, theme, atMs, moonLongitude, detachedMoon, a, grabbed, zoom)
+                drawMoon(canvas, cx, cy, r, theme, atMs, moonLongitude, detachedMoon, a, grabbed, zoom, built)
             }
+        }
+        // And a ring breathing round each piece built and not yet asked about.
+        if (built > 0 && unseen != 0) {
+            FutureDial.drawPulses(canvas, r, theme, a, futureSpots(cx, cy, r, atMs, moonLongitude, zoom, built), unseen, uptimeMs)
         }
         canvas.restore()
     }
+
+    /** Where the future's pieces are to be found on the glass — see [FutureDial.spots]. */
+    fun futureSpots(cx: Float, cy: Float, r: Float, atMs: Long, moonLongitude: Double, zoom: Float, built: Int): List<FutureDial.Spot> {
+        val earth = positionOf(Orrery.Body.EARTH, cx, cy, r, atMs, moonLongitude, zoom, built)
+        return FutureDial.spots(
+            cx, cy, r, atMs, built, zoom,
+            place = { body -> positionOf(body, cx, cy, r, atMs, moonLongitude, zoom, built).let { it.x to it.y } },
+            reachOf = { body -> maxOf(dotRadius(body, r, zoom) * 2.4f, r * REACH_FLOOR) },
+            earth = earth.x to earth.y,
+            moonRing = Orrery.MOON_RING * r * (1f + (zoom - 1f) * 0.75f),
+            moonLongitude = moonLongitude
+        )
+    }
+
+    /** Which of the future's pieces a finger at ([x], [y]) is on — see [FutureDial.stagesAt]. */
+    fun futureAt(
+        x: Float, y: Float, cx: Float, cy: Float, r: Float, atMs: Long, moonLongitude: Double, zoom: Float, built: Int
+    ): List<Future.Stage> =
+        if (built <= 0) emptyList()
+        else FutureDial.stagesAt(x, y, cx, cy, futureSpots(cx, cy, r, atMs, moonLongitude, zoom, built))
 
     /** Scratch, for the round face that has no path of its own. */
     private val clip = android.graphics.Path()
@@ -836,7 +885,9 @@ object OrreryDial {
     private fun drawRings(
         canvas: Canvas, cx: Float, cy: Float, r: Float,
         theme: ClockTheme, a: Float, zoom: Float,
-        unknown: Set<Orrery.Body> = emptySet()
+        unknown: Set<Orrery.Body> = emptySet(),
+        atMs: Long = 0L,
+        built: Int = 0
     ) {
         stroke.color = theme.minorTick
         stroke.strokeWidth = r * 0.004f
@@ -854,8 +905,11 @@ object OrreryDial {
             // The outer rings fainter than the inner ones, which is what
             // stops eight concentric circles reading as a target.
             val depth = Orrery.planets.indexOf(body) / (Orrery.planets.size - 1f)
-            stroke.alpha = ((90 - 40 * depth) * a * lift).toInt().coerceAtMost(255)
-            val radius = ringRadius(body, r, zoom)
+            // Mercury's fading as Mercury is taken apart — see [Future].
+            val left = if (body == Orrery.Body.MERCURY && built > 0) FutureDial.mercuryRing(atMs, built) else 1f
+            if (left <= 0f) continue
+            stroke.alpha = ((90 - 40 * depth) * a * lift * left).toInt().coerceAtMost(255)
+            val radius = ringRadius(body, r, zoom, atMs, built)
             // A ring wider than the face has no part of it inside the face,
             // so there is nothing to draw. The whole sky is clipped to the
             // face now — see [draw] — which is what lets a ring that is
@@ -946,12 +1000,17 @@ object OrreryDial {
     internal fun sunColour(theme: ClockTheme): Int =
         if (theme.dimmed) darkened(SUN, 0.70f) else SUN
 
-    private fun drawSun(canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, a: Float) {
-        val sr = r * 0.055f
-        fill.color = sunColour(theme)
+    private fun drawSun(canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, a: Float, atMs: Long = 0L, built: Int = 0) {
+        // Past the year three thousand it is lightened, and covered by the
+        // swarm as far as the swarm is built — see [FutureDial.sunShows].
+        val shows = if (built > 0) FutureDial.sunShows(atMs, built) else 1f
+        val sr = r * 0.055f * (if (built > 0) FutureDial.sunSize(atMs, built) else 1f)
+        val colour = if (built > 0) FutureDial.sunColour(sunColour(theme), atMs, built) else sunColour(theme)
+        fill.color = if (built > 0) FutureDial.haloColour(colour, atMs, built) else colour
         fill.alpha = (60 * a).toInt()
         canvas.drawCircle(cx, cy, sr * 1.75f, fill)
-        fill.alpha = (255 * a).toInt()
+        fill.color = colour
+        fill.alpha = (255 * a * shows).toInt()
         canvas.drawCircle(cx, cy, sr, fill)
     }
 
@@ -997,17 +1056,20 @@ object OrreryDial {
         detached: Boolean,
         a: Float,
         grabbed: Orrery.Body?,
-        zoom: Float
+        zoom: Float,
+        built: Int = 0
     ) {
-        val earth = positionOf(Orrery.Body.EARTH, cx, cy, r, atMs, moonLongitude, zoom)
+        val earth = positionOf(Orrery.Body.EARTH, cx, cy, r, atMs, moonLongitude, zoom, built)
         stroke.color = theme.minorTick
         stroke.alpha = ((if (detached) 40 else 70) * a).toInt()
         stroke.strokeWidth = r * 0.003f
         val moonRing = Orrery.MOON_RING * r * (1f + (zoom - 1f) * 0.75f)
         canvas.drawCircle(earth.x, earth.y, moonRing, stroke)
 
-        val p = positionOf(Orrery.Body.MOON, cx, cy, r, atMs, moonLongitude, zoom)
+        val p = positionOf(Orrery.Body.MOON, cx, cy, r, atMs, moonLongitude, zoom, built)
         val rad = dotRadius(Orrery.Body.MOON, r, zoom)
+        // O'Neill's habitats, on the Moon's ring either side of it.
+        if (built > 0) FutureDial.drawLagrange(canvas, earth.x, earth.y, moonRing, rad, moonLongitude, atMs, a, built)
         if (detached) {
             // Let go of the mechanism: an outline, so it is plainly not
             // being driven rather than plainly broken.

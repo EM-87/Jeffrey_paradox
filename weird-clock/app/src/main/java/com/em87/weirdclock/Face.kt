@@ -455,7 +455,9 @@ object FaceOptions {
      */
     private val needsTheSky = setOf(
         Prefs.COMETS,
-        Prefs.ZODIAC
+        Prefs.ZODIAC,
+        Prefs.ORRERY_FUTURE,
+        Prefs.FUTURE_RESTART
     )
 
     /** And the rows only a shadow on a plate has. */

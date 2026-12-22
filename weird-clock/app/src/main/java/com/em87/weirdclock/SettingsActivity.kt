@@ -465,6 +465,17 @@ class SettingsActivity : AppCompatActivity() {
                 playTestBells()
                 return true
             }
+            // The imagined future, taken down, after asking — see [FutureLog].
+            if (preference.key == Prefs.FUTURE_RESTART) {
+                AlertDialog.Builder(requireContext())
+                    .setMessage(R.string.future_restart_ask)
+                    .setPositiveButton(R.string.future_restart_yes) { _, _ ->
+                        FutureLog.restart(preferenceManager.sharedPreferences ?: return@setPositiveButton)
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+                return true
+            }
             return super.onPreferenceTreeClick(preference)
         }
 

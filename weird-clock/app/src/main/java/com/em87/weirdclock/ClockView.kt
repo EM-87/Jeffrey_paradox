@@ -1987,13 +1987,7 @@ class ClockView @JvmOverloads constructor(
                 // which one that is, and nothing else on the sky answers a
                 // tap in that spot.
                 if (orreryUp) {
-                    OrreryDial.bodyAt(
-                        e.x, e.y, width / 2f, height / 2f, dialRadius(),
-                        orreryMs(), orreryMoonLongitude(), orreryZoom, fallenPlanets
-                    )?.let { body ->
-                        showMarkBubble(bodyName(body), e.x, e.y)
-                        return true
-                    }
+                    if (nameOnSky(e.x, e.y)) return true
                     // And a visitor, which is worth asking about for the
                     // same reason a planet is: four thin ellipses over
                     // eight circles, and no way to tell which is which.
@@ -2013,6 +2007,7 @@ class ClockView @JvmOverloads constructor(
                 // where in time you are, so pressing it goes somewhere
                 // else in time: the next day the sky does something.
                 if (orreryUp && dateRowAt(e.x, e.y)) {
+                    if (futureLeap(e.x, e.y)) return true
                     if (leapToNextSkyEvent()) return true
                 }
                 if (orreryUp && tapCandidate) {
@@ -2453,6 +2448,110 @@ class ClockView @JvmOverloads constructor(
     private var bubbleX = 0f
     private var bubbleY = 0f
     private var bubbleSince = 0L
+    private var bubbleLife = BUBBLE_MS
+
+    /** For the tests: what the bubble says now, and for how long. */
+    internal fun bubbleForTest(): Pair<String?, Long> = bubbleText to bubbleLife
+
+    // ------------------------------------------------- the imagined future
+
+    /** Where the future is kept: how much of it is built, and what has been asked about — see [FutureLog]. */
+    private val futurePrefs: android.content.SharedPreferences by lazy {
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+    }
+
+    /** How many of the future's stages to draw: those built, or none with it turned off. */
+    private fun futureBuilt(): Int = if (FutureLog.enabled(futurePrefs)) FutureLog.built(futurePrefs) else 0
+
+    /** And which of them breathe, built and not yet asked about. */
+    private fun futureUnseen(): Int = if (FutureLog.enabled(futurePrefs)) FutureLog.unseen(futurePrefs) else 0
+
+    /** Whether the sky was travelling or being carried, the last frame. */
+    private var wasMoving = false
+
+    /**
+     * Builds the next stage of the future if the sky has come to rest at
+     * the front of what is built, with a day gone since the last — see
+     * [Future.canBuild] — and travels on to the end of its stretch, so
+     * that it is seen being built while the planets turn. Asked when the
+     * sky comes to rest, not on every frame.
+     */
+    private fun maybeBuildTheFuture() {
+        if (!FutureLog.enabled(futurePrefs) || !orreryShowing()) return
+        if (winding.travelling() || grabbedBody != null) return
+        if (!Future.canBuild(orreryMs(), FutureLog.built(futurePrefs), FutureLog.builtAt(futurePrefs), TimeKeeper.nowMs())) return
+        buildTheFuture()
+    }
+
+    private fun buildTheFuture() {
+        val built = FutureLog.build(futurePrefs, TimeKeeper.nowMs())
+        glideOrreryTo(orreryTargetOffsetMs() + (Future.endOfStretchMs(built) - orreryTargetMs()))
+        invalidate()
+    }
+
+    /**
+     * The date pressed with the sky past the year three thousand: on to the
+     * end of the next stretch built, if there is one ahead; the next stage,
+     * at the front, if a day has gone since the last; and at the front
+     * otherwise, a word that it is built a day at a time. Below the year
+     * three thousand, or with the future turned off, nothing: the next day
+     * the sky does something, as ever.
+     */
+    private fun futureLeap(x: Float, y: Float): Boolean {
+        if (!FutureLog.enabled(futurePrefs)) return false
+        val at = orreryTargetMs()
+        val stretches = Future.stretchesAt(at)
+        if (stretches <= 0.0) return false
+        val built = FutureLog.built(futurePrefs)
+        when {
+            stretches < built -> {
+                val next = (kotlin.math.floor(stretches).toInt() + 1).coerceAtMost(built)
+                glideOrreryTo(orreryTargetOffsetMs() + (Future.endOfStretchMs(next) - at))
+            }
+            Future.canBuild(at, built, FutureLog.builtAt(futurePrefs), TimeKeeper.nowMs()) -> buildTheFuture()
+            else -> showMarkBubble(context.getString(R.string.future_tomorrow), x, y, FUTURE_BUBBLE_MS)
+        }
+        return true
+    }
+
+    /**
+     * Names what a finger has landed on in the sky: the future's pieces
+     * there and the body they stand on — what each is and who imagined it,
+     * under the body's name — marking them asked about, so they stop
+     * breathing; or the body alone. Whether there was anything.
+     */
+    private fun nameOnSky(x: Float, y: Float): Boolean {
+        val built = futureBuilt()
+        val pieces = OrreryDial.futureAt(
+            x, y, width / 2f, height / 2f, dialRadius(),
+            orreryMs(), orreryMoonLongitude(), orreryZoom, built
+        )
+        val body = OrreryDial.bodyAt(
+            x, y, width / 2f, height / 2f, dialRadius(),
+            orreryMs(), orreryMoonLongitude(), orreryZoom, fallenPlanets, built
+        )
+        if (pieces.isNotEmpty()) {
+            val words = pieces.map { context.getString(FutureDial.creditOf(it)) }
+            showMarkBubble((listOfNotNull(body?.let { bodyName(it) }) + words).joinToString("\n"), x, y, FUTURE_BUBBLE_MS)
+            FutureLog.see(futurePrefs, pieces)
+            return true
+        }
+        body ?: return false
+        showMarkBubble(bodyName(body), x, y)
+        return true
+    }
+
+    /** For the tests: a finger on the sky at ([x], [y]). */
+    internal fun nameOnSkyForTest(x: Float, y: Float): Boolean = nameOnSky(x, y)
+
+    /** For the tests: the sky come to rest, as a frame would find it. */
+    internal fun restForTest() {
+        wasMoving = false
+        maybeBuildTheFuture()
+    }
+
+    /** For the tests: the date pressed. */
+    internal fun pressDateForTest(): Boolean = futureLeap(0f, 0f) || leapToNextSkyEvent()
 
     /**
      * Which mark is under (x, y), by name.
@@ -2495,10 +2594,11 @@ class ClockView @JvmOverloads constructor(
         return null
     }
 
-    private fun showMarkBubble(label: String, x: Float, y: Float) {
+    private fun showMarkBubble(label: String, x: Float, y: Float, lifeMs: Long = BUBBLE_MS) {
         bubbleText = label
         bubbleX = x
         bubbleY = y
+        bubbleLife = lifeMs
         bubbleSince = android.os.SystemClock.uptimeMillis()
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         invalidate()
@@ -2514,7 +2614,9 @@ class ClockView @JvmOverloads constructor(
     private fun drawMarkBubble(canvas: Canvas, r: Float) {
         val text = bubbleText ?: return
         val age = android.os.SystemClock.uptimeMillis() - bubbleSince
-        val life = 2200L
+        // Longer for what the future's pieces are and who imagined them,
+        // which is a line or two to read and not a name.
+        val life = bubbleLife
         val fade = 400L
         if (age > life) {
             bubbleText = null
@@ -3447,10 +3549,12 @@ class ClockView @JvmOverloads constructor(
                     )
                 )
             }
+            val gone = Future.goneAt(orreryMs(), futureBuilt())
             for (body in Orrery.planets + Orrery.Body.MOON) {
-                if (body in fallenPlanets) continue
+                // Nor one that is not there: taken apart past the year three thousand.
+                if (body in fallenPlanets || body in gone) continue
                 val p = OrreryDial.positionOf(
-                    body, cx, cy, r, orreryMs(), orreryMoonLongitude(), orreryZoom
+                    body, cx, cy, r, orreryMs(), orreryMoonLongitude(), orreryZoom, futureBuilt()
                 )
                 if (hypot(p.x - cx, p.y - cy) > r) continue
                 fallenPlanets.add(body)
@@ -7128,7 +7232,9 @@ class ClockView @JvmOverloads constructor(
     internal fun orreryAligned(): List<Orrery.Body> {
         val at = orreryMs()
         val unknown = SkyAge.unknownAt(at)
-        val up = Orrery.aligned(at, ALIGNMENT_ARC).filterNot { it in unknown }
+        // Nor one taken apart, past the year three thousand — see [Future.goneAt].
+        val gone = Future.goneAt(at, futureBuilt())
+        val up = Orrery.aligned(at, ALIGNMENT_ARC).filterNot { it in unknown || it in gone }
         // Three is what makes a line. Two planets are always in a line with
         // the sun and it means nothing.
         return if (up.size >= 3) up else emptyList()
@@ -7340,7 +7446,7 @@ class ClockView @JvmOverloads constructor(
         if (!orreryShowing()) return false
         val body = OrreryDial.bodyAt(
             x, y, width / 2f, height / 2f, dialRadius(), orreryMs(),
-            orreryMoonLongitude(), orreryZoom, fallenPlanets
+            orreryMoonLongitude(), orreryZoom, fallenPlanets, futureBuilt()
         ) ?: return false
         grabbedBody = body
         // A hand on a planet ends the journey home wherever it has got to.
@@ -7376,7 +7482,7 @@ class ClockView @JvmOverloads constructor(
         if (body != Orrery.Body.MOON) return OrreryDial.longitudeOf(cx, cy, x, y)
         val earth = OrreryDial.positionOf(
             Orrery.Body.EARTH, cx, cy, dialRadius(), orreryMs(),
-            orreryMoonLongitude(), orreryZoom
+            orreryMoonLongitude(), orreryZoom, futureBuilt()
         )
         return OrreryDial.longitudeOf(earth.x, earth.y, x, y)
     }
@@ -7727,8 +7833,16 @@ class ClockView @JvmOverloads constructor(
             canvas, cx, cy, r, skyTheme(), orreryMs(), fade,
             orreryMoonLongitude(), orreryAligned(), orreryMoonDetached(), grabbedBody,
             orreryZoom, orreryBusyDays.keys, fallenPlanets, sunFallen, cometsEnabled,
-            facePath, zodiacShown, resources
+            facePath, zodiacShown, resources,
+            futureBuilt(), futureUnseen(), SystemClock.uptimeMillis()
         )
+        // A piece built and not asked about breathes, which takes frames.
+        if (futureUnseen() != 0 && Future.stretchesAt(orreryMs()) > 0.0) postInvalidateOnAnimation()
+        // And standing still at the front of what is built, the next piece
+        // is built — see [maybeBuildTheFuture].
+        val moving = winding.travelling() || grabbedBody != null
+        if (wasMoving && !moving) maybeBuildTheFuture()
+        wasMoving = moving
         // The row under it, as much of it as is asked for — see
         // [dateShare] — faded as one, whatever script it is written in.
         if (dateShare >= 0.999f) {
@@ -8568,6 +8682,9 @@ class ClockView @JvmOverloads constructor(
     }
 
     companion object {
+        /** How long a name stays in its bubble, and the future's longer words. */
+        const val BUBBLE_MS = 2200L
+        const val FUTURE_BUBBLE_MS = 4000L
         /**
          * How high a fallen piece lies above the face, against the lowest
          * mounted hand.

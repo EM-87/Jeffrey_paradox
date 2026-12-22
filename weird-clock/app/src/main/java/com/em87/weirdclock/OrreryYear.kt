@@ -190,7 +190,8 @@ object OrreryYear {
         year < ARABIC_FROM -> Script.ROMAN
         year < SEGMENTS_FROM -> Script.PRINTED
         year < SCREEN_FROM -> Script.DIGITS
-        year < 3000 -> Script.SCREEN
+        // The future past it is in glyphs nobody reads — see [Future].
+        year < Future.STARS_FROM -> Script.SCREEN
         else -> Script.YAUTJA
     }
 
