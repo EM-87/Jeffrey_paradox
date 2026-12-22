@@ -88,8 +88,11 @@ object Moonlight {
     const val CLOUD_HIDES = 0.9
 
     /** One pixel of the veil at this [lit] moon, where the moon stands this high. */
-    fun pixel(lit: Double, cosZenith: Double): Int {
-        val a = Math.round(alpha(lit) * up(cosZenith) * 255).toInt().coerceIn(0, 255)
+    fun pixel(lit: Double, cosZenith: Double): Int = veil(alpha(lit), cosZenith)
+
+    /** The same for a moon this [strength], which is [alpha]: one number, and a power, for the whole of a picture. */
+    fun veil(strength: Double, cosZenith: Double): Int {
+        val a = Math.round(strength * up(cosZenith) * 255).toInt().coerceIn(0, 255)
         return (a shl 24) or (TINT and 0x00FFFFFF)
     }
 
@@ -101,8 +104,11 @@ object Moonlight {
      * (CLOUD_ALBEDO − 1)·a/(1 − a) — and a thinner cloud, cut to as much
      * of it as there is, wears as much more as it is thick.
      */
-    fun topPixel(lit: Double, cosZenith: Double): Int {
-        val a = alpha(lit) * up(cosZenith)
+    fun topPixel(lit: Double, cosZenith: Double): Int = tops(alpha(lit), cosZenith)
+
+    /** The same for a moon this [strength], as [veil] is to [pixel]. */
+    fun tops(strength: Double, cosZenith: Double): Int {
+        val a = strength * up(cosZenith)
         val b = if (a >= 1.0) 1.0 else ((CLOUD_ALBEDO - 1.0) * a / (1.0 - a)).coerceIn(0.0, 1.0)
         return (Math.round(b * 255).toInt().coerceIn(0, 255) shl 24) or (TINT and 0x00FFFFFF)
     }

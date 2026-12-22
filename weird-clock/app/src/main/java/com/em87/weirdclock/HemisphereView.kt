@@ -1423,6 +1423,15 @@ class HemisphereView @JvmOverloads constructor(
         val cleanLights = lamps?.clean
         val rawLights = lamps?.raw
         val smooth = Hemisphere.smoothMaps(view)
+        // The maps' sizes, asked for here and not at every point: a
+        // bitmap answers through a check that it has not been thrown
+        // away, up to eight times for each of a quarter of a million, and
+        // that was a third of the time all of this took on a phone that
+        // had just been given a new version of the app.
+        val dayW = day.width
+        val dayH = day.height
+        val nightW = night.width
+        val nightH = night.height
         // Nothing to project when the one disc due was handed in painted.
         val projecting = lit != null || plain != null || dark != null || veil != null || glow != null
         for (at in 0 until if (projecting) count else 0) {
@@ -1431,30 +1440,30 @@ class HemisphereView @JvmOverloads constructor(
             val v = disc.v[at].toDouble()
             if (lit != null && dayPixels != null) {
                 lit[at] = if (smooth) {
-                    Hemisphere.between(dayPixels, day.width, day.height, u, v)
+                    Hemisphere.between(dayPixels, dayW, dayH, u, v)
                 } else {
-                    sample(dayPixels, day.width, day.height, u, v)
+                    sample(dayPixels, dayW, dayH, u, v)
                 }
             }
             if (plain != null && plainPixels != null) {
                 plain[at] = if (smooth) {
-                    Hemisphere.between(plainPixels, day.width, day.height, u, v)
+                    Hemisphere.between(plainPixels, dayW, dayH, u, v)
                 } else {
-                    sample(plainPixels, day.width, day.height, u, v)
+                    sample(plainPixels, dayW, dayH, u, v)
                 }
             }
             if (dark != null && nightPixels != null) {
                 dark[at] = if (smooth) {
-                    Hemisphere.between(nightPixels, night.width, night.height, u, v)
+                    Hemisphere.between(nightPixels, nightW, nightH, u, v)
                 } else {
-                    sample(nightPixels, night.width, night.height, u, v)
+                    sample(nightPixels, nightW, nightH, u, v)
                 }
             }
             if (mapLamps != null && lampPixels != null) {
                 mapLamps[at] = if (smooth) {
-                    Hemisphere.between(lampPixels, night.width, night.height, u, v)
+                    Hemisphere.between(lampPixels, nightW, nightH, u, v)
                 } else {
-                    sample(lampPixels, night.width, night.height, u, v)
+                    sample(lampPixels, nightW, nightH, u, v)
                 }
             }
             if (veil != null && sky != null) veil[at] = skyPixel(disc, sky, at, u)
@@ -2367,6 +2376,24 @@ class HemisphereView @JvmOverloads constructor(
     private var shadedFor: String? = null
 
     /**
+     * How high a light stands over a point of the picture, as the cosine
+     * of its angle from straight up — over the point of the edge nearest,
+     * for one off the world: [far] is its distance from the middle,
+     * squared, and [toward] the way to the light in the picture's own
+     * frame, which is [Hemisphere.project] of the place it is overhead.
+     *
+     * The point's own direction on the ball against the light's. It is
+     * what [Hemisphere.unproject] and [Hemisphere.cosZenith] come to
+     * between them, without the eight trigonometric functions they come
+     * to it by; and from over you all of these pictures are made again at
+     * every step of a turn, since there it is the sun that goes round.
+     */
+    private fun heightOver(x: Double, y: Double, far: Double, toward: DoubleArray): Double {
+        val across = x * toward[0] + y * toward[1]
+        return if (far < 1.0) across + Math.sqrt(1.0 - far) * toward[2] else across / Math.sqrt(far)
+    }
+
+    /**
      * The air at the edge of the world, as a picture a little larger
      * than the world: see [GlobeLight.air]. Kept until the sun has
      * moved.
@@ -2383,14 +2410,10 @@ class HemisphereView @JvmOverloads constructor(
             val y = (py + 0.5 - half) / half * reach
             for (px in 0 until size) {
                 val x = (px + 0.5 - half) / half * reach
-                val rho = Math.hypot(x, y)
-                if (rho > reach) continue
-                // Outside the world the ground nearest is the edge itself.
-                val out = if (rho > 1.0) rho else 1.0
-                val nx = x / out
-                val ny = y / out
-                val nz = Math.sqrt((1.0 - nx * nx - ny * ny).coerceAtLeast(0.0))
-                pixels[py * size + px] = GlobeLight.air(rho, nx * sun[0] + ny * sun[1] + nz * sun[2])
+                val far = x * x + y * y
+                if (far > reach * reach) continue
+                val rho = Math.sqrt(far)
+                pixels[py * size + px] = GlobeLight.air(rho, heightOver(x, y, far, sun))
             }
         }
         air?.recycle()
@@ -2442,9 +2465,7 @@ class HemisphereView @JvmOverloads constructor(
     /**
      * Where the sun has set, as an alpha mask over the disc.
      *
-     * Worked out per pixel and kept until the sun has moved: a hundred
-     * and twenty-eight squared is sixteen thousand answers, which is a
-     * few milliseconds, against a projection of a quarter of a million.
+     * Worked out per pixel and kept until the sun has moved.
      *
      * Soft on purpose. The terminator on the real earth is not a line —
      * the sun is half a degree wide and the air carries the light some way
@@ -2452,10 +2473,19 @@ class HemisphereView @JvmOverloads constructor(
      * the sun's height, from [DAWN] to [DUSK], which is also what stops
      * it looking like a shape laid on a photograph. ("A couple of
      * degrees", this said, for as long as nobody worked it out.)
+     *
+     * It is a small picture stretched over the disc, and its corners are
+     * off the world: they are as dark as the point of the edge nearest.
+     * They were left empty, and stretched, the emptiness ran into the
+     * last pixel of the world all the way round, so the night was thinner
+     * along its own edge and the daylit map under it showed there as a
+     * pale fringe. Found by asking whether lighting the day had left the
+     * night alone, which it had everywhere but there.
      */
     private fun nightMask(subLat: Double): Bitmap? {
         val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(pin * 2.0)}/${hereLat()}"
         if (key == maskedFor && shadow != null) return shadow
+        val sun = Hemisphere.project(view, subLat, 0.0, 0.0, pin, hereLat())
         val size = MASK
         val pixels = IntArray(size * size)
         val half = size / 2.0
@@ -2463,8 +2493,7 @@ class HemisphereView @JvmOverloads constructor(
             val y = (py + 0.5 - half) / half
             for (px in 0 until size) {
                 val x = (px + 0.5 - half) / half
-                val place = placeAt(x, y) ?: continue
-                val cosZ = Hemisphere.cosZenith(place[0], place[1], subLat)
+                val cosZ = heightOver(x, y, x * x + y * y, sun)
                 // One where the sun is well down and nought where it is
                 // up, with the fade between. Written the other way round
                 // first, which made the whole world dark at noon and lit
@@ -2481,30 +2510,11 @@ class HemisphereView @JvmOverloads constructor(
     }
 
     /**
-     * The place of the world drawn at a point of the disc — or, off the
-     * disc, at the point of its edge nearest.
-     *
-     * For [nightMask], which is a small picture stretched over the disc.
-     * Its corners are off the world, and they were left empty:
-     * stretched, the emptiness ran into the last pixel of the world all
-     * the way round, so the night was thinner along its own edge and the
-     * daylit map under it showed there as a pale fringe. Found by asking
-     * whether lighting the day had left the night alone, which it had
-     * everywhere but there.
-     *
-     * [moonVeil] has the same corners and is left as it was: a veil that
-     * thins at the edge is the moonlight thinning, and hides nothing.
-     */
-    private fun placeAt(x: Double, y: Double): DoubleArray? {
-        val out = Math.hypot(x, y)
-        if (out <= EDGE) return Hemisphere.unproject(view, x, y, pin, hereLat())
-        return Hemisphere.unproject(view, x / out * EDGE, y / out * EDGE, pin, hereLat())
-    }
-
-    /**
      * Where the moon is up, as a tinted veil over the disc, kept until the
      * moon or the sun has moved — the same size and the same arithmetic
-     * as [nightMask], asked about the other light.
+     * as [nightMask], asked about the other light. Its corners, off the
+     * world, are empty where the night's are not: a veil that thins at
+     * the edge is the moonlight thinning, and hides nothing.
      */
     private fun moonVeil(ms: Long): Bitmap? {
         if (!moonlight) return null
@@ -2517,6 +2527,8 @@ class HemisphereView @JvmOverloads constructor(
         val key = "$view/${Math.round(moon[0] * 4.0)}/${Math.round(lonFromSun * 2.0)}" +
             "/${Math.round(pin * 2.0)}/${Math.round(lit * 100.0)}/${hereLat()}"
         if (key == veiledFor && veil != null) return veil
+        val toMoon = Hemisphere.project(view, moon[0], lonFromSun, 0.0, pin, hereLat())
+        val strength = Moonlight.alpha(lit)
         val size = MASK
         val pixels = IntArray(size * size)
         val topPixels = IntArray(size * size)
@@ -2525,10 +2537,11 @@ class HemisphereView @JvmOverloads constructor(
             val y = (py + 0.5 - half) / half
             for (px in 0 until size) {
                 val x = (px + 0.5 - half) / half
-                val place = Hemisphere.unproject(view, x, y, pin, hereLat()) ?: continue
-                val cosZ = Hemisphere.cosZenith(place[0], place[1] - lonFromSun, moon[0])
-                pixels[py * size + px] = Moonlight.pixel(lit, cosZ)
-                topPixels[py * size + px] = Moonlight.topPixel(lit, cosZ)
+                val far = x * x + y * y
+                if (far > 1.0) continue
+                val cosZ = heightOver(x, y, far, toMoon)
+                pixels[py * size + px] = Moonlight.veil(strength, cosZ)
+                topPixels[py * size + px] = Moonlight.tops(strength, cosZ)
             }
         }
         veil?.recycle()
@@ -2548,6 +2561,9 @@ class HemisphereView @JvmOverloads constructor(
 
     private var shadow: Bitmap? = null
     private var maskedFor: String? = null
+
+    /** For the tests: the pictures laid over the disc as they were last worked out — the night, the moon's veil, the cloud tops', the air. */
+    internal fun lightsForTest(): List<Bitmap?> = listOf(shadow, veil, tops, air)
     private val maskSrc = Rect()
     private val cut = Paint(Paint.FILTER_BITMAP_FLAG).apply {
         xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
@@ -3113,12 +3129,6 @@ class HemisphereView @JvmOverloads constructor(
          * at the mask's size that is two pixels of it.
          */
         const val AIR_SIZE = 256
-
-        /**
-         * How far out on the disc there is still world to ask about: its
-         * edge, less a hair — see [placeAt].
-         */
-        private const val EDGE = 0.999999
 
         /** The sun, and you. */
         const val SUN = 0xFFFFC93C.toInt()

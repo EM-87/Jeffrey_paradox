@@ -96,6 +96,8 @@ object GlobeLight {
      * side. The air there is as thick and nothing lights it.
      */
     fun air(rho: Double, cosZenith: Double): Int {
+        // Half the world, and the power below is the dear part of this.
+        if (cosZenith <= AIR_DARK) return AIR
         val lit = ((cosZenith - AIR_DARK) / (AIR_LIT - AIR_DARK)).coerceIn(0.0, 1.0)
         val depth = if (rho <= 1.0) {
             val facing = Math.sqrt((1.0 - rho * rho).coerceAtLeast(0.0))
