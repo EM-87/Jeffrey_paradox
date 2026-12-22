@@ -932,7 +932,7 @@ class SettingsActivity : AppCompatActivity() {
             // By name: a zone chosen by another of its names is the same city.
             val names = chosen.map { cityName(it) }.toSet()
             val finder = CityFinder(context)
-            val clock = android.text.format.DateFormat.getTimeFormat(context)
+            val clock = WorldClocks.hours(preferenceManager.sharedPreferences?.getBoolean(Prefs.HOUR_24, true) ?: true)
             val found = ArrayList(finder.all.filter { it.name !in names })
             val rows = object : android.widget.BaseAdapter() {
                 override fun getCount() = found.size

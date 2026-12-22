@@ -432,6 +432,38 @@ class WorldPlacesOnTheGlobeTest {
         }
     }
 
+    /** And the list a city is chosen from tells its hours the same way, whatever the phone's own is. */
+    @Test
+    fun `the cities to choose from tell their hours as the clock does`() {
+        for ((all, shape) in listOf(true to Regex("[0-2]\\d:[0-5]\\d"), false to Regex("1?\\d:[0-5]\\d\\s\\S.*"))) {
+            android.provider.Settings.System.putString(context.contentResolver, android.provider.Settings.System.TIME_12_24, if (all) "12" else "24")
+            prefs.edit().clear()
+                .putBoolean(Prefs.OVERLAY_ASKED, true)
+                .putBoolean(Prefs.FACE_ASKED, true)
+                .putString(Prefs.FACE, Face.HEMISPHERE.key)
+                .putBoolean(Prefs.WORLD_CLOCK, true)
+                .putBoolean(Prefs.HOUR_24, all)
+                .commit()
+            Robolectric.buildActivity(SettingsActivity::class.java).setup().use { c ->
+                val root = c.get().supportFragmentManager.fragments.first() as androidx.preference.PreferenceFragmentCompat
+                root.findPreference<androidx.preference.Preference>(Prefs.WORLD_CITIES)!!.performClick()
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+                fun list(dialog: android.app.Dialog): android.widget.ListView {
+                    fun find(v: View): android.widget.ListView? = v as? android.widget.ListView
+                        ?: (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+                    return find(dialog.window!!.decorView)!!
+                }
+                val chosen = list(org.robolectric.shadows.ShadowDialog.getLatestDialog())
+                chosen.performItemClick(chosen, chosen.adapter.count - 1, 0L)
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+                val cities = list(org.robolectric.shadows.ShadowDialog.getLatestDialog())
+                assertTrue("only ${cities.adapter.count} cities", cities.adapter.count > 300)
+                val said = cities.adapter.getView(0, null, cities).findViewById<android.widget.TextView>(android.R.id.text2).text.toString()
+                assertTrue("out of twenty-four $all: $said", shape.matches(said))
+            }
+        }
+    }
+
     /** Switched on with nothing chosen, there is something on the globe. It was UTC, which is nowhere. */
     @Test
     fun `switched on for the first time the world clock has cities, and all of them a place`() {

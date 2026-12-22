@@ -2842,7 +2842,7 @@ class HemisphereView @JvmOverloads constructor(
 
     /** A city and its hour at [now], with the day after or before said as one: Tokio 02:45 +1. */
     internal fun placeSays(place: Place, now: Long): String {
-        val there = java.text.SimpleDateFormat(if (hour24) "HH:mm" else "h:mm a", java.util.Locale.getDefault())
+        val there = WorldClocks.hours(hour24)
         there.timeZone = place.zone
         val here = java.util.TimeZone.getDefault().getOffset(now)
         val days = Math.floorDiv(now + place.zone.getOffset(now), Hemisphere.DAY_MS) - Math.floorDiv(now + here, Hemisphere.DAY_MS)

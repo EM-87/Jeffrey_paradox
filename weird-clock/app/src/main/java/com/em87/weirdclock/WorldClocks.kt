@@ -80,6 +80,14 @@ object WorldClocks {
      */
     const val MOST = 6
 
+    /**
+     * What writes an hour somewhere else, on the globe and in the list to
+     * choose from: out of twenty-four or of twelve as the clock's own
+     * setting has it, and not the phone's.
+     */
+    fun hours(hour24: Boolean): java.text.SimpleDateFormat =
+        java.text.SimpleDateFormat(if (hour24) "HH:mm" else "h:mm a", java.util.Locale.getDefault())
+
     /** The cities chosen, or nothing if the world clock is switched off. */
     fun chosen(prefs: SharedPreferences): List<City> {
         if (!prefs.getBoolean(Prefs.WORLD_CLOCK, false)) return emptyList()
