@@ -253,7 +253,7 @@ class CenturiesTest {
         for (stage in Future.Stage.entries) {
             sky.tap(sky.arrow(on = true))
             idle(1_600, sky)
-            assertEquals("at ${sky.year()}", context.getString(FutureDial.creditOf(stage)), sky.markBubbleForTest())
+            assertEquals("${3100 + 100 * stage.ordinal} · " + context.getString(FutureDial.creditOf(stage)), sky.markBubbleForTest())
             if (stage.ordinal in listOf(0, 1, 2, 5, 7, 11, 12)) shoot(sky, "centuries-work-${stage.ordinal + 1}")
         }
         assertEquals(4300, sky.year())

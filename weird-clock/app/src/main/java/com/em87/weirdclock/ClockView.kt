@@ -2482,12 +2482,17 @@ class ClockView @JvmOverloads constructor(
     /** The work last told of, so that a sky moved a little is not told of it again. */
     private var toldOf: Future.Stage? = null
 
+    /** And in what words, which are up for as long as the bubble has them. */
+    private var toldIn: String? = null
+
     /**
      * Come to rest among the centuries of [Future], the sky says what it
-     * has got to: the last work up, by its name and who imagined it, in a
-     * bubble where it stands. A work told of has no need to breathe; the
-     * ones gone past do, until a finger asks. Asked when the sky comes to
-     * rest, not on every frame.
+     * has got to: the year, which the date under it is in glyphs nobody
+     * reads for by then — see [OrreryYear.Script.YAUTJA] — and the last
+     * work up, by its name and who imagined it, in a bubble where it
+     * stands. A work told of has no need to breathe; the ones gone past
+     * do, until a finger asks. Asked when the sky comes to rest, not on
+     * every frame.
      */
     private fun tellTheFuture() {
         val at = orreryMs()
@@ -2497,7 +2502,9 @@ class ClockView @JvmOverloads constructor(
         latest ?: return
         val spot = OrreryDial.futureSpots(width / 2f, height / 2f, dialRadius(), at, orreryMoonLongitude(), orreryZoom)
             .firstOrNull { it.stage == latest } ?: return
-        showMarkBubble(context.getString(FutureDial.creditOf(latest)), spot.x, spot.y, ofWorks = true)
+        val words = "${SkyAge.yearOf(at)} · ${context.getString(FutureDial.creditOf(latest))}"
+        toldIn = words
+        showMarkBubble(words, spot.x, spot.y, ofWorks = true)
         FutureLog.see(futurePrefs, listOf(latest))
     }
 
@@ -8015,7 +8022,7 @@ class ClockView @JvmOverloads constructor(
 
     /** The works that breathe, a bit each: those not told of, and the one being told of while its bubble is up. */
     private fun worksBreathing(): Int {
-        val telling = toldOf?.takeIf { bubbleText == context.getString(FutureDial.creditOf(it)) }
+        val telling = toldOf?.takeIf { bubbleText != null && bubbleText == toldIn }
         return FutureLog.unseen(futurePrefs) or (telling?.let { 1 shl it.ordinal } ?: 0)
     }
 

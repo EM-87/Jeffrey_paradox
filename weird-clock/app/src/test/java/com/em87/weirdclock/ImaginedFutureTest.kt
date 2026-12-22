@@ -219,14 +219,18 @@ class ImaginedFutureTest {
             clock.drawn()
         }
         restAt(Future.endOfStretchMs(1))
-        assertEquals(context.getString(R.string.future_orbital_ring) to ClockView.FUTURE_BUBBLE_MS, clock.bubbleForTest())
+        // And in what year, which the date under the sky is no longer in
+        // figures anybody reads for.
+        assertEquals("3100 · " + context.getString(R.string.future_orbital_ring) to ClockView.FUTURE_BUBBLE_MS, clock.bubbleForTest())
         assertEquals("told of, it is still not", 0, FutureLog.unseen(prefs) and 1)
         // And breathes all the same while its words are up: they say what
         // it is, and that says which.
         assertEquals("nothing says which it is", 1, clock.worksBreathingForTest() and 1)
         // Two on at once: the third is told of, the second goes on breathing.
+        // Three hundred years of the mean length are some hours short of
+        // the turn of the century.
         restAt(Future.endOfStretchMs(3))
-        assertEquals(context.getString(R.string.future_venus_clouds), clock.bubbleForTest().first)
+        assertEquals("3299 · " + context.getString(R.string.future_venus_clouds), clock.bubbleForTest().first)
         assertEquals("the one gone past is taken as told of", 0b010, FutureLog.unseen(prefs) and 0b111)
         // A little further, inside the same: nothing more to say.
         clock.nameOnSkyForTest(540f, 1000f - clock.dialRadiusForTest() * Orrery.ringFraction(Orrery.Body.SATURN))
@@ -237,7 +241,7 @@ class ImaginedFutureTest {
         // Home, and there again: told of again.
         restAt(wall)
         restAt(Future.endOfStretchMs(3))
-        assertEquals(context.getString(R.string.future_venus_clouds), clock.bubbleForTest().first)
+        assertEquals("3299 · " + context.getString(R.string.future_venus_clouds), clock.bubbleForTest().first)
     }
 
     /** What the sky says past the year three thousand is in letters that can be read — and in the century's own glyphs with the future off. */
