@@ -1,0 +1,231 @@
+# Weird Clock — Preguntas abiertas (diciembre 2026)
+
+## Cómo se usa este archivo
+
+* Va en el repo como `docs/PREGUNTAS.md`.
+* Parte A: ya la ha respondido Eduardo (21 dic). Donde contestó «no caigo» o «revisa el código», la pregunta pasa a Code (marcado con →).
+* Parte B: la responde Code. Va en dos bloques:
+  * B-Navidad: esta semana. Es lo único urgente.
+  * B-Enero: auditoría para Play. No empieces este bloque hasta cerrar el APK navideño.
+* Aviso para Code: varias preguntas de este documento se redactaron con una idea equivocada de la app (cards, modos, modo exposición). Empieza por B0 y corrige esas suposiciones antes de responder nada más. Si una pregunta no tiene sentido para la app real, dilo y pasa a la siguiente.
+* No implementar nada a partir de este archivo hasta que Eduardo revise las respuestas. No hay funciones nuevas fuera de las que Eduardo pide en A2.1 y A2.7. La lista v41 sigue cerrada.
+* Nunca escribir aquí contraseñas, claves API ni la ruta del keystore.
+
+## PARTE A — Eduardo (respondida el 21 de diciembre)
+
+### A1. APK navideño
+
+A1.1 — Fecha de envío. Respuesta: Hay hasta el día 1. (El APK tiene que estar instalado antes de las campanadas del 31.)
+
+A1.2 — Lo imprescindible. Respuesta: Lo que se ve y el flujo de programa principal.
+
+A1.3 — ¿Se ocultan con un interruptor las funciones que fallan? Respuesta: No. Se arregla todo lo que se sepa que está mal.
+
+A1.4 — Móviles de la familia. Respuesta: Pendiente (en otro momento).
+
+A1.5 — Actualizaciones. Respuesta: Aviso yo. La app no hace nada.
+
+A1.6 — Canal de fallos. Respuesta: La familia no va a reportar nada. (Consecuencia: los bugs que no encontremos antes del día 31 no los va a ver nadie.)
+
+### A2. Bugs que ve Eduardo
+
+A2.1 — Fallos y cambios pedidos. Respuesta:
+
+1. Marks on the dial: añadir 8 como opción.
+2. «Test the bells» no suena.
+3. El analógico en horizontal pierde el glow in the dark.
+4. Hace falta un modo nocturno para las alarmas y el calendario en modo exposición: dan mucha luz por tanto gris, al menos en el analógico. → Code: B-N1.
+
+A2.2 — Reloj mundial del hemisférico. Respuesta: sin detallar. → Code: B-N2.
+
+A2.3 — Otros cruces que fallan. Respuesta: sin detallar. → Code: B-N3.
+
+A2.4 — Ticks durante el gesto de alarma y cian del modo «ambas». Respuesta: No caigo. → Code: B-N4.
+
+A2.5 — La Luna salta unos 7° al soltarla. Respuesta: No caigo. → Code: B-N4.
+
+A2.6 — Exponente del velo lunar. Respuesta: El velo lunar está un poco fuerte. Eduardo enviará capturas cuando se le pidan. → Code: B-N4.
+
+A2.7 — Mapa base estacional. Respuesta: Se ve bien, pero debería predescargar los mapas del año pasado. → Code: B-N4.
+
+### A3. Producto
+
+A3.1 — Cards actuales. Respuesta (Eduardo): calendario, reloj y alarma en 3 facewatch; calendario, reloj de sol y reloj de arena en la que queda; además la tarjeta del clima y los modos horizontales, que según cuál son una card o tres. → Code: B0.
+
+A3.2 — Modo exposición. Respuesta (Eduardo): nace de la necesidad del reloj digital de poner el móvil en horizontal en la mesilla de noche. Se entra girando el móvil a horizontal. Tiene muchas propiedades especiales. → Code: B0.
+
+A3.3 — ¿Tarjeta del clima terminada? Respuesta: Ya lo está. → Code lo confirma en B0.
+
+A3.4 — Planetario al hemisférico. Respuesta: No caigo. (Por defecto: no se mueve. Se aplaza a después de Play.)
+
+A3.5 — Manual o ayuda para quien no conoce los gestos. Respuesta: Sí, es necesario, pero no para la versión navideña. → B-Enero.
+
+A3.6 — Aprendizaje de hábitos de despertar. Respuesta: Creo que todavía no existe. → Code: B0.
+
+A3.7 — Aviso diario de auroras. Respuesta: Ya se puede quitar; las auroras funcionan. (Hecho: tarea borrada el 21 de diciembre.)
+
+A3.8 — Fotos del cuaderno. Respuesta: Más adelante.
+
+### A4. Firma
+
+A4.1 — Keystore. Respuesta: Todavía no existe.
+
+A4.2 — ¿APK antiguos instalados en la familia? Respuesta: No.
+
+A4.3 — Firmar el APK navideño con la clave definitiva. Respuesta: De momento da igual. → Code: B-N5 (solo informar del coste).
+
+A4.4 — applicationId. Respuesta: No caigo. → Code: B-E1.
+
+### A5. Publicación (enero)
+
+A5.1 — Plan para los 12 testers. Respuesta: Promoción publicitaria para conseguir 100 usuarios inerciales. Nota: antes de producción solo existe la prueba cerrada, así que la publicidad tendría que llevar al enlace de opt-in de la prueba. Google rechaza las pruebas en las que los testers no usan la app; a «usuarios inerciales» que instalan y no abren la app podría pasarles eso. A revisar en enero.
+
+A5.2 — Tipo de cuenta. Respuesta: Personal.
+
+A5.3 — Monetización. Respuesta: Sin decidir. (Por defecto: gratis, sin anuncios.)
+
+A5.4 — Nombre en la tienda. Respuesta: Posiblemente «Weird Clock».
+
+A5.5 — Idiomas y países. Respuesta: De momento solo español; añadir más idiomas entorpece el desarrollo.
+
+A5.6 — Política de privacidad y email. Respuesta: De momento, nada.
+
+### A6. Arquitectura
+
+Retirada: las preguntas partían de una idea errónea de la app. Code opina sobre la estructura en B-E6, después de B0.
+
+## PARTE B — Code
+
+### B-NAVIDAD (esta semana)
+
+**B0 — Describe la app tal como es (lo primero).** Pantallas, cards y su posición, modos (vertical, horizontal, exposición) y las propiedades especiales del modo exposición, el estado de la tarjeta del clima y si existe algún aprendizaje de hábitos de despertar. Señala cualquier suposición errónea de este documento.
+
+Respuesta (leída del código el 22 de diciembre, versión 40.27 en curso):
+
+* **Esferas.** Cuatro, una a la vez, elegida en Ajustes: analógica, digital, reloj de sol y hemisférica (el globo). Lo que el documento llama «facewatch» son estas esferas.
+* **Tarjetas.** Una rejilla de siete, las mismas posiciones para todas las esferas:
+  * fila central: **calendario** (izquierda), **reloj** (centro, donde abre la app), **alarmas** (derecha). En el reloj de sol, que no tiene alarmas, la derecha es el **reloj de arena**. En el hemisférico, el sitio del calendario lo ocupa el **planetario**, que es también su calendario;
+  * fila de abajo: **cronómetro** (bajo el reloj) y **cuenta atrás** (a su derecha). Solo en vertical;
+  * **tiempo (clima)**: encima del calendario, pero «tras una puerta». No se llega deslizando: se abre tocando la ficha del cielo de la esfera y se sale con esa misma ficha, el botón del reloj o «atrás».
+* **Vertical.** La rejilla: se desliza a izquierda y derecha entre calendario, reloj y alarmas (o arena), y hacia abajo a los cronógrafos.
+* **Horizontal.** No es un solo «modo exposición», sino un comportamiento distinto por esfera:
+  * analógica: exposición en tres posiciones que se pasan deslizando (calendario|reloj, reloj centrado, reloj|alarmas), con física «pegajosa». Al tumbar desde el reloj va a la última posición usada (la primera vez, reloj centrado); desde el calendario, a calendario|reloj; desde las alarmas, a reloj|alarmas;
+  * digital: el reloj a pantalla completa con zoom por pellizco; deslizando a cualquier lado aparece calendario|alarmas, y deslizando otra vez se vuelve;
+  * hemisférica: «modo escritorio», con el globo y el planetario a media pantalla cada uno y el mismo radio. Las alarmas solo en vertical;
+  * reloj de sol: hoy, el reloj tumbado. La exposición calendario|reloj de pared es X7, en curso;
+  * cronógrafos: solo en vertical.
+* **Propiedades especiales de la exposición** (analógica y digital): un toque no saca barras, engranaje ni cronógrafos; la lista de alarmas solo activa o desactiva (sin cabecera, sin «+», sin editar); el mes va centrado; las burbujas del reloj mundial solo aparecen junto a la esfera sola y suben al deslizar; si se rompen las agujas no aparece el reloj digital; la gravedad sigue la rotación de pantalla; la pintura luminiscente conserva su luz al bajar el brillo, y por debajo de ~10 % se atenúa la esfera; de noche, el mes y las alarmas se oscurecen como la esfera (A2.1.4).
+* **Reloj de mesilla** (aparte de la exposición, con su propio interruptor): de noche, en casa y con el cargador, el reloj se enciende solo sobre la pantalla de bloqueo, en horizontal; termina al desenchufar.
+* **Tarjeta del clima**: existe y funciona; no hay nada pendiente marcado en su código. Confirmo A3.3.
+* **Aprendizaje de hábitos de despertar**: no existe (confirmo A3.6). Lo que sí aprende la app, y solo en el teléfono, es el **lugar de residencia** (por repetición), para el amanecer y el anochecer, el globo y el reloj de mesilla. El «amanecer gradual» de la pantalla al sonar una alarma no aprende nada.
+* **Suposiciones a corregir en este documento:**
+  * no son «3 facewatch + 1»: son 4 esferas sobre la misma rejilla de 7 tarjetas;
+  * el «modo exposición» no es uno: depende de la esfera, y el reloj de mesilla es otra cosa;
+  * A4.1 no es cierto: **sí existe un keystore** (ver B-N5);
+  * A2.1.1 (8 marcas) lo anuló Eduardo el 21 («Aborta… error humano»);
+  * A2.7: el mapa base estacional ya va dentro del APK (ver B-N4).
+
+**B-N1 — Fallos y cambios de A2.1.** Para cada uno de los cuatro: causa, plan de arreglo y riesgo de romper otra cosa. En el 4 (modo nocturno en exposición), propón cómo encaja con los temas y modos que ya existen sin crear un modo nuevo, si es posible.
+
+Respuesta (los tres que quedan ya están hechos en la 40.27, con pruebas y sabotaje):
+
+1. **8 marcas.** Anulado por Eduardo el 21. No se ha tocado nada.
+2. **«Test the bells» no suena.**
+   * Causa: la fila se mudó a la segunda pantalla de Ajustes con el resto de las campanas, pero quien atendía la pulsación se quedó en la primera; pulsada donde está, no la atendía nadie.
+   * Arreglo (a738f1c): la atiende la base común de todas las pantallas. Probado en analógica, solar (cuerno) y digital.
+   * Riesgo: bajo, solo afecta a Ajustes.
+3. **El analógico en horizontal pierde el glow.**
+   * Causas: tres. La pintura solo salía con el modo nocturno automático encendido; fuera de las horas de noche no salía nada (por eso «ambos encendidos y nada»: eran las 20:43); y en exposición se pintaba negra.
+   * Arreglo (eff6a78, 62c9a46): la pintura trae su propia noche, con una vista previa de 8 s al encenderla de día, y se dibuja como luz que se suma. Medido a través de la app, en horizontal.
+   * Riesgo: medio-bajo, toca el dibujo nocturno del analógico; cubierto por pruebas.
+4. **Modo nocturno en exposición.** Hecho (120924e) sin crear ningún modo nuevo:
+   * se activa con lo que ya oscurece la esfera (la noche aplicada: el modo nocturno automático, o la pintura en sus horas), y solo en exposición;
+   * el mes pasa al tema de medianoche ya existente cuando el tema es claro;
+   * las alarmas pasan por un filtro de color que invierte la luminancia conservando el tono (en tema oscuro solo atenúa);
+   * el fondo va a negro.
+   * Medido: luminancia del mes de 0,97 a 0,003, alarmas 0,001.
+   * Riesgo: bajo-medio (la lista de alarmas se dibuja en una capa aparte mientras dura).
+
+**B-N2 — Reloj mundial del hemisférico.** Pruébalo y enumera lo que falla.
+
+Respuesta: pendiente (en la búsqueda de fallos de esta semana).
+
+**B-N3 — Cruces de opciones.** Enumera los ajustes y qué pantallas o cards lee cada uno. Marca qué combinaciones tienen test y cuáles no, y prueba las que no lo tengan, empezando por lo imprescindible de A1.2.
+
+Respuesta: pendiente (en la búsqueda de fallos de esta semana).
+
+**B-N4 — Pendientes de noviembre.**
+
+* **Ticks durante el gesto de alarma y cian del modo «ambas».** No encuentro en la app actual ningún modo «ambas»: los colores de las marcas de alarma son «reloj» o «sol». El cian es la tinta de los dígitos en el tema de medianoche. Los tics al arrastrar (cruzar las marcas de minuto girando agujas, corona o bisel) existen y tienen pruebas. Si Eduardo recuerda dónde lo vio (qué esfera y qué pantalla), lo pruebo. Pregunta abierta.
+* **La Luna salta ~7° al soltarla.** Sigue pasando. Medido con el propio código, sin dispositivo: al arrastrar la Luna un cuarto de órbita, se separa del dedo una mediana de 7,5°, y hasta 11,7° según la fecha (60 fechas desde el 22 de diciembre).
+  * Causa: al convertir el giro del dedo en tiempo, la Luna se trata como si su órbita fuera circular, así que el ángulo del dedo cuenta como longitud media. Pero se dibuja en su longitud verdadera, que se aparta de la media por la ecuación del centro (±6,3°), la evección (±1,3°) y la variación (±0,7°).
+  * Arreglo: invertir la longitud verdadera (unas pocas iteraciones de Newton) en lugar de la media, con una prueba que mida dedo y Luna a menos de 0,1° durante todo el arrastre.
+  * Coste: bajo, unas 20 líneas y su prueba. Riesgo: bajo, solo afecta al arrastre de la Luna.
+* **Velo lunar.** Hoy la opacidad es 0,15 × (fracción iluminada)³ (exponente 3), multiplicada por una rampa según la altura de la Luna (de −0,10 a +0,03 en coseno cenital), con tinte azulado; las nubes la reflejan ×4. Queda así:
+  * luna llena: 38/255;
+  * 75 %: 16/255;
+  * media luna: 5/255;
+  * 25 %: menos de 1/255.
+
+  Capturas necesarias:
+  * una con luna llena: la próxima es el **24 de diciembre a las 02:00 UTC** (madrugada del 24, y también vale la noche del 24 al 25), con el globo de noche y la Luna alta;
+  * otra hacia el cuarto menguante (≈ 31 de diciembre), para ver si se apaga demasiado pronto;
+  * si puede ser, con y sin nubes, anotando la hora exacta y la vista (norte, sur o lateral).
+* **Mapa base estacional.** Ya está: los doce meses de Blue Marble (1024×512) van dentro del APK, unos 0,5 MB con el mapa de noche, y no se descarga nada. Si «los mapas del año pasado» se refiere a las fotos diarias del satélite (VIIRS, 1024×512, se guardan 7 días), un año serían ~365 descargas de 0,15–0,3 MB: entre 55 y 110 MB en la caché. No lo recomiendo para Navidad; a decidir por Eduardo.
+
+**B-N5 — Firma.** No existe keystore de release. Explica qué implica firmar el APK navideño con la clave de debug (en enero, la versión de Play no se instalaría encima de la de WhatsApp) y cuánto cuesta crear ahora una clave de release fuera del repo. Solo informa; no la crees sin el visto bueno de Eduardo.
+
+Respuesta (solo informo; no he creado ni movido nada):
+
+* **Corrección:** sí existe un keystore, y con él se firman tanto las compilaciones de depuración como las de release. Todos los APK entregados hasta ahora llevan esa firma (CN=Weird Clock, O=EM-87).
+* **Riesgo:** está **versionado dentro de este repositorio, que es público en GitHub**, y su contraseña está en claro en el script de compilación. Cualquiera puede descargarlo y firmar un APK que Android aceptaría como actualización de Weird Clock. Hay que darlo por comprometido: borrarlo ahora no lo despublica, porque sigue en el historial.
+* **Si el APK navideño sale con esa clave** y en enero Play usa otra (la clave de subida nueva con la firma de apps de Play), la versión de Play no se instalará encima de la de WhatsApp. Habría que desinstalar, y se pierden los datos salvo que se exporte antes la copia de seguridad que la app ya tiene.
+* **Crear una clave de release fuera del repo** cuesta ~15 minutos: se genera con `keytool`, el archivo y las contraseñas se guardan fuera del repo (por ejemplo en un gestor de contraseñas), y Gradle los lee de variables de entorno o del `gradle.properties` del usuario. Si se crea antes del 31 y el APK navideño ya sale firmado con ella, en enero no habría reinstalación.
+* La clave expuesta no debería usarse para Play.
+
+**B-N6 — Tests.** Tests inestables o con aserciones relajadas (ColonBreathTest, FurnitureFadeTest y la prueba del calendario) y cuántos sitios leen la hora del sistema directamente.
+
+Respuesta:
+
+* **Inestabilidad observada en esta tanda:** `BubblesOnTheStageTest` falló una vez y pasó al repetirla dos veces. ColonBreathTest, FurnitureFadeTest y las pruebas de calendario no llevan comentarios ni márgenes marcados como relajados; para afirmar si son inestables hay que repetirlas en bucle (pendiente, lo haré en el cierre con la suite completa).
+* **Hora del sistema leída directamente en el código de la app:**
+
+  | Lectura | Veces |
+  | --- | --- |
+  | `System.currentTimeMillis()` | 52, en 23 archivos |
+  | `Calendar.getInstance()` sin argumentos | 62 (muchas fijan la hora después; no todas son lecturas de «ahora») |
+  | `Date()` / `now()` | 11 |
+  | Por el reloj propio (`TimeKeeper.nowMs()`) | 78 |
+
+  Las directas son las que una prueba no puede controlar.
+
+**B-N7 — Pendientes de siempre.**
+
+* **Módulo wear muerto.** Tres archivos Kotlin (348 líneas: actividad, vista del reloj y tema), versión 8.2 (código 26), tocado por última vez el 16 de agosto (la app va por la 40.x; el «19.4» del documento está desfasado). Se compila en cada build, pero el APK del teléfono no lo incluye ni depende de él. Usa el mismo applicationId que la app. Borrarlo: quitar la línea que lo incluye en el proyecto y su carpeta; unos minutos, sin riesgo para el teléfono.
+* **`isMinifyEnabled = false`.** No se activa antes de Navidad. Si se activara, lo que podría romperse:
+  * lo que se guarda por nombre de enum (la confianza del tiempo se lee con `valueOf` de un nombre guardado);
+  * cualquier clase que se cree por reflexión (no he encontrado ninguna en la app);
+  * las vistas y preferencias propias declaradas en los XML, que R8 suele conservar solo.
+
+  Habría que probar el APK minificado entero antes de publicarlo.
+* **Keystore fuera del repo:** ver B-N5.
+
+**Resumen B-Navidad:** qué se arregla antes del día 31, qué no y por qué.
+
+Respuesta: pendiente (al cerrar la 40.27).
+
+### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
+
+B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:
+
+B-E2 — Permisos y servicios. Todos los permisos con su motivo. Tipo de alarma exacta, ubicación (precisa o aproximada, ¿en segundo plano?), servicios en primer plano, receivers, WorkManager, notificaciones en Android 13+ y si se pide ignorar la optimización de batería. Respuesta:
+
+B-E3 — Red y terceros. Hosts, datos enviados, proveedor de la API del tiempo con su plan y condiciones, claves dentro del binario, consumo de datos al día, comportamiento sin red y créditos que faltan (NASA y librerías). Respuesta:
+
+B-E4 — Datos en el dispositivo. Qué se guarda, cuánto ocupa, cuándo caduca, y allowBackup y las reglas de extracción. Respuesta:
+
+B-E5 — Requisitos de Play. Cambios de comportamiento al subir a targetSdk 36 (edge-to-edge, back predictivo, orientación en pantallas grandes, alarmas y servicios), pantallas y tamaños de fuente, accesibilidad básica, borrador del formulario de seguridad de datos, y cómo se enterará Eduardo de un fallo en otro móvil. Respuesta:
+
+B-E6 — Estructura. Cuando se añade una card o un modo, ¿qué partes del código hay que tocar? Si cada novedad obliga a reestructurar, explica por qué y dónde. Solo opinión, sin propuesta de código. Respuesta:
+
+B-E7 — Ayuda en la app (A3.5): opciones para enseñar los gestos a quien no los conoce, con su coste. Sin implementar. Respuesta:
