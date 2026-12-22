@@ -1172,71 +1172,124 @@ Lo que queda:
 - **Fijar una hora junto al mes**, de la 40.25: sigue esperando que elijas
   dónde van el letrero y la lectura.
 
-## La 40.27, en pausa (17 de diciembre)
+## La navideña: la 40.27 (22 de diciembre)
 
-Parada a petición del propietario antes del límite de la sesión; sin
-APK nueva todavía (la última entregada es la 40.26, versionCode 207). Lo
-hecho, cada pieza con sus pruebas escritas antes y saboteada en una copia
-gemela, en la rama `claude/analog-clock-android-fhmquw`:
+El plan del propietario para el APK de Navidad, por este orden: "primero
+los fallos (X8 y la búsqueda), luego X7 y X10, que son lo más pesado. Si
+los tokens se acaban, lo que importa ya estará dentro." Cada pieza, con
+sus pruebas escritas antes y saboteada en una copia gemela, en la rama
+`claude/analog-clock-android-fhmquw`.
 
-- Exposición: un toque no saca nada; muelle más suave (rigidez por
-  anchura de la estancia) y cambio de tarjeta del digital sin tirón; a
-  qué posición lleva tumbar cada tarjeta (`OnItsSide`).
-- Reloj mundial: el digital tumbado no se descentra (las ciudades solo
-  al pellizcar); en el analógico, burbujas al lado de la esfera sola, que
-  flotan y vuelven, con un golpe háptico al chocar (`Knock`).
-- Hemisférico: el orrery tumbado lleva al escritorio; las alarmas solo
-  de pie; la opción del reloj mundial recuperada; meses de debajo a la
-  misma distancia del borde que los de encima; fondos del mundo en el
-  negro del globo; entradas al calendario y al globo sin salto
-  (smootherstep sobre el logaritmo del zoom).
-- Luminiscencia nocturna (eff6a78): la pintura trae su propia noche (sin
-  depender del modo noche; los tics y campanadas siguen siendo del modo
-  noche), se muestra 8 s al encenderla de día, se dibuja como luz sumada
-  a lo que tiene debajo, y en horizontal conserva sus candelas al bajar
-  el brillo. Su sabotaje quedó a medias al pararse (16 de 17 casos
-  corridos sin que ninguno escapara no está comprobado: el informe se
-  perdió con la parada); repetirlo antes de cerrar.
+De antes de la pausa del 17 (ver la 40.26 y el resumen de entonces):
+exposición sin nada al tocar, muelle más suave y a qué posición lleva
+tumbar cada tarjeta (`OnItsSide`); reloj mundial del digital tumbado sin
+descentrar y burbujas del analógico con golpe háptico (X4, X9);
+hemisférico: escritorio desde el orrery, alarmas solo de pie, opción del
+reloj mundial recuperada, meses y fondos (X5, X6).
 
-Pendiente, con las palabras del propietario:
+Lo hecho después, con su sabotaje (casos, escapados):
 
-- X7 Solar: «cancela el modo horizontal en la card de alarmas [el reloj
-  de arena en el solar]; aquí el modo exposición será como en el
-  hemisférico: desde esfera o desde calendario genera una card
-  horizontal de calendario|hora sin swipe ni zoom, pero durante este modo
-  cambiará de reloj en el suelo a reloj en pared»; y en la brújula «un
-  punto de referencia o figura geométrica (rectángulo para dar módulo a
-  la flecha, o trapezoide para agrandarla) para dar a intuir al usuario
-  que debe poner ambas en paridad sin uso de lenguaje».
-- X8 Solar: «con movimiento activado me ha arrancado con un eje
-  cambiado»; «las variaciones de lectura del sensor me hacen bailar la
-  sombra… estabilización de la lectura, e independizar el movimiento de
-  la aguja del de la sombra para que la sombra tenga una respuesta más
-  física, como las agujas reposicionándose, mientras que la flecha pueda
-  tener una lectura rápida que indique al usuario el norte».
-- X10 Hemisférico: implementación de FUTURO.md (rama de otra sesión,
-  `origin/claude/zen-planck-yyw477`, commit fe85c27).
-- X12 Digital: «que las Flip cards del mecanismo digital hagan sonido al
-  pasar».
-- X13 Digital: «hay problemas de renderizado en su reloj mundial» (el de
-  las tarjetas).
-- X14 Digital: «en el mecanismo Rome Comet el dígito 6 y el 9 están mal
-  dibujados» — con una foto del tubo real que conviene volver a pedir: en
-  ella el 6 es una diagonal de arriba a la derecha hasta el medio a la
-  izquierda sobre el lazo inferior, y el 9 el lazo superior con una
-  diagonal del medio a la derecha hasta abajo a la izquierda, como el
-  palo del 7.
-- X15 Digital: «igual que hay un slider absurdamente amplio para seconds
-  between beeps, haz otro igual para how long a blink lasts».
-- Plantilla de primera instalación a partir de una copia de seguridad que
-  mandará el propietario (solo claves de ajustes; nada personal).
-- Cierre: versionCode 208 / «40.27», suite completa, lint, APK firmada
-  con tamaño y md5, esta sección completa e informe.
-- Sigue abierto de antes: la neblina (A7/H11, sin reproducir) y, de la
-  40.25, la elección A/B del rótulo de la hora de alarma.
+- **X11 — la luminiscencia nocturna no salía** (eff6a78): la pintura trae
+  su propia noche, sin depender del modo noche. Sabotaje repetido entero:
+  17, 0.
+- **X18 — el analógico tumbado perdía la luminiscencia** (62c9a46).
+- **X19 — mes y alarmas de la exposición, de noche, oscuros** (120924e):
+  dan tanta luz como la esfera de al lado, no más. 8, 0.
+- **X14 — Rome Comet: el 4, el 6 y el 9** según la foto del tubo
+  (815cefd). 5, 0.
+- **X15 — deslizador amplio para lo que dura un parpadeo** (2861281). 5, 0.
+- **X17 — «Test the bells» no sonaba** (a738f1c). 2, 0.
+- **X13 — reloj mundial de las tarjetas**: cada hora centrada en sus
+  tarjetas y cada nombre en su letra (8ff49b0). 5, 0.
+- **X12 — las tarjetas del digital suenan al pasar** (3772045). El sonido
+  sale del modelo de la hoja: una placa de Rayleigh–Ritz con polinomios de
+  Legendre (sus modos libres dan los de Leissa), golpeada con contacto de
+  Hertz; el golpe se oye cuando la hoja llega, medido sobre el dibujo
+  (inicio a 430,6 ms con la hoja dibujada a 429,6). Interruptor y volumen
+  propios en ajustes (solo con tarjetas). 28, 0; tres guardas de signo que
+  ninguna prueba podía ver, quitadas.
+- **X8 — solar en la mano: sombra estable y con peso, flecha rápida**
+  (baebbe4). Filtro One-Euro sobre SO(3) (cuaterniones) y un muelle
+  críticamente amortiguado con la rigidez de las agujas; la flecha lee el
+  rumbo tal cual. Quieto, el temblor de la sombra baja de 1,03° a 0,17°; un
+  cuarto de vuelta llega al 90 % en 1,1 s sin pasarse. 13, 3 (guardas
+  muertas, quitadas). El "eje cambiado al arrancar" se atribuye a la
+  brújula sin calibrar del teléfono: documentado, sin cambio.
+- **X7 — solar tumbado: el mes junto a un reloj de pared** (1de8e6d).
+  Desde la esfera o desde el mes, el mes a la izquierda y el reloj a la
+  derecha, y el reloj el de pared sea cual sea el elegido (de pie vuelve
+  el elegido); sin deslizar ni pellizcar (ni el del mes; sus flechas
+  siguen pasándolo); sin botones ni barras, y de noche a oscuras como la
+  exposición. El reloj de arena, en la tarjeta de las alarmas de las otras
+  esferas, siempre de pie. Y en la brújula, la figura: la flecha es ahora
+  tan larga como ancha (la de antes, casi equilátera, se leía a veces como
+  "▼") y arriba del anillo está su sitio, su misma forma mayor y pálida,
+  quieta; llevada allí se posa encima y las dos se ponen verdes. 24, 0
+  (uno escapó al principio porque el pellizco de la prueba era más corto
+  que el mínimo que Android lee, 27 mm; alargado, cazado).
+- **X16 — ocho marcas en la esfera**: cancelado por el propietario.
+- **Búsqueda de fallos (B-N2, B-N3)**: 11 160 combinaciones de un ajuste
+  cada vez, sin una excepción; 56 pantallas miradas. Lo único visual
+  fuera de sitio era lo del solar tumbado (X7). Tabla de los 169 ajustes en
+  `docs/AJUSTES.md`; respuestas en `docs/PREGUNTAS.md`.
+- **Una prueba con la expectativa vieja**: `WatchesStandUprightTest`
+  esperaba que las alarmas del hemisférico se tumbaran, y desde X5 están
+  de pie. Fallaba desde el 17; corregida.
 
-Lección de la parada: la herramienta de sabotaje escribe en `WC_ROOT`, y
-sin él, en el árbol principal — al pararla a mitad de un caso dejó una
-línea saboteada en `SettingsActivity.kt`, que se restauró y comprobó
-caso por caso antes de guardar. Correrla siempre con `WC_ROOT` apuntando
-a la copia gemela.
+**X10 — el futuro imaginado (FUTURO.md), revisado y sin implementar.** Es
+un documento de diseño completo de otra sesión (`claude/zen-planck-yyw477`,
+fe85c27), sin una línea de código: pasado el año 3000 el orrery se llena
+de lo que se ha propuesto construir, trece fases que se desbloquean de una
+en una por día y se acreditan sin fechas. Revisado: sus anclajes en el
+código siguen valiendo tras la 40.27 y sus números cuadran (Mercurio
+repartido en una esfera de 1 UA, 1,2 kg/m²; la luz que llega con un Sol
+un 10 % más ligero, M⁶ = 53 %; el ápex solar en eclípticas, λ ≈ 280°,
+β ≈ 53°; el anillo de la Tierra a 1,05 UA, 0,4055 del radio). Coste
+estimado: entre 1 600 y 2 300 líneas con sus pruebas, en cinco pasos (el
+esqueleto con las fases 1 y 2; Mercurio y el enjambre; el resto de fases;
+pulso, burbuja y catálogo; capturas): de cuatro a seis bloques del tamaño
+de X7, cada uno con su sabotaje. Y tiene cinco decisiones del propietario
+por tomar (sección 6 del documento: si va activo por defecto, la luz de la
+Tierra con el Sol aligerado, la sombra del espejo de Shkadov, el ritmo y
+el catálogo). No cabía con cuidado antes del APK navideño; propuesto para
+enero, empezando por el paso 1 cuando estén las decisiones.
+
+Suite completa: 2225 pruebas, dos fallos. Uno, real, de X12: el título
+en español «Tarjetas que suenan al pasar» no cabía en su fila (le faltaban
+dos letras); queda «Tarjetas que suenan», y su prueba y las de las tarjetas
+pasan. El otro, `BubblesOnTheStageTest`, la prueba que falla de vez en
+cuando (B-N6); repetida, pasa. Lint sin errores y 114 avisos (113 en la
+40.26): el nuevo es de X12, una lista pequeña creada al final del
+fotograma en que empieza a girar una tarjeta, como mucho una vez por
+segundo; se deja. APK 40.27 (versión 208), 7 318 155 bytes, md5
+`8f22e4976b6c3d609217893274be5c20`, firmado con la misma clave de siempre
+(CN=Weird Clock, O=EM-87), para que se instale encima.
+
+Lo que queda, y lo que conviene saber:
+
+- **La clave de firma está en este repositorio, que es público**, con su
+  contraseña en el script de compilación (B-N5): hay que tratarla como
+  comprometida. Este APK va firmado con ella, como los anteriores, para
+  que se instale encima. Crear una clave nueva fuera del repo lleva un
+  cuarto de hora, pero cambia la firma y obliga a desinstalar: no se ha
+  hecho sin el visto bueno del propietario.
+- **Nada de esto se ha visto en un teléfono.** En especial el sonido de
+  las tarjetas (su volumen frente a los bips) y el reloj de pared tumbado.
+- **El solar tumbado es siempre el reloj de pared**, se haya elegido el
+  que se haya elegido, dibujado como si mirara al ecuador; la brújula no
+  sale en él (un reloj de pared no se orienta girando el teléfono).
+- **La letra N de la flecha se corta en los bordes** de la pantalla cuando
+  el teléfono mira a 90° del meridiano: ya pasaba antes; no se ha tocado.
+- **La Luna salta al soltarla** (B-N4): diagnosticado (el dedo se lee como
+  longitud media y la Luna se dibuja en la verdadera; arreglo de unas
+  veinte líneas invirtiendo la longitud por Newton), sin hacer.
+- **Las cuentas del reloj mundial del globo** siguen el meridiano de la
+  zona y no el de la ciudad (Sídney en verano, 14°): propuesta en B-N2,
+  sin hacer.
+- **El velo lunar "un poco fuerte"** (A2.6) y **la predescarga de los
+  mapas del año pasado** (A2.7, entre 55 y 110 MB al año): respondidos con
+  datos en B-N4, a la espera de decisión.
+- **`BubblesOnTheStageTest` falla de vez en cuando** (B-N6).
+- Siguen abiertos de antes: la neblina (A7/H11, sin reproducir), la
+  elección A/B del rótulo de la hora de alarma (40.25) y la plantilla de
+  primera instalación, que espera la copia de seguridad del propietario.

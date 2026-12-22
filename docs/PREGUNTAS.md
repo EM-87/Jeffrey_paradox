@@ -236,7 +236,22 @@ Respuesta:
 
 **Resumen B-Navidad:** qué se arregla antes del día 31, qué no y por qué.
 
-Respuesta: pendiente (al cerrar la 40.27).
+Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con sus pruebas y su sabotaje, en la sección de la 40.27 de `ROADMAP.md`):
+
+* **Va en el APK navideño (40.27, versión 208):**
+  * De A2.1: «Test the bells» suena (2); el analógico tumbado conserva la luminiscencia (3); de noche, el mes y las alarmas de la exposición dan tanta luz como la esfera, no más (4, B-N1). El 1 (ocho marcas) lo canceló Eduardo.
+  * La luminiscencia nocturna, que no salía.
+  * Digital: las tarjetas suenan al pasar, con su interruptor y su volumen; el reloj mundial de las tarjetas centrado; el 4, el 6 y el 9 del Rome Comet; el deslizador amplio de lo que dura un parpadeo.
+  * Solar: en la mano, la sombra estable y con peso y la flecha rápida (X8); tumbado, el mes junto a un reloj de pared, sin deslizar ni pellizcar, y el reloj de arena siempre de pie; en la brújula, la figura que dice dónde llevar la flecha (X7).
+  * La búsqueda de fallos de lo que se ve y del flujo principal (B-N2, B-N3): ninguna excepción en 11 160 combinaciones; lo visual que estaba mal era el solar tumbado, ya arreglado.
+* **No va, y por qué:**
+  * **La clave de firma (B-N5)**: el APK va firmado con la clave que está en el repositorio, como los anteriores, para que se instale encima. Crear una clave nueva fuera del repo pide el visto bueno de Eduardo y obliga a desinstalar.
+  * **La Luna que salta al soltarla (B-N4)**: diagnosticada, arreglo de unas veinte líneas; no entraba en el plan navideño.
+  * **El velo lunar (A2.6) y la predescarga de los mapas del año pasado (A2.7)**: esperan las capturas y la decisión sobre el tamaño (entre 55 y 110 MB al año).
+  * **Las cuentas del reloj mundial del globo** (B-N2): propuesta escrita, sin hacer.
+  * **El futuro imaginado (X10, FUTURO.md)**: revisado, sin implementar; entre 1 600 y 2 300 líneas en cinco pasos y cinco decisiones de Eduardo pendientes. Propuesto para enero.
+  * **El módulo wear y la minificación (B-N7)**, y la auditoría para Play: enero (B-Enero).
+  * **El arranque con el eje cambiado** en el solar: atribuido a la brújula sin calibrar del teléfono; sin cambio de código.
 
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
