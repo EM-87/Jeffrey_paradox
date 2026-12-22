@@ -205,24 +205,25 @@ class CloudStoreTest {
     /**
      * "Yendo al futuro también saltaban nubes… no hay nubes en el futuro."
      *
-     * Ahead of now it is asked for the present's, and a day ahead for none
-     * — with a whole year on the disc, not one of them jumps in.
+     * Ahead of now it is asked for the present's, and six hours ahead for
+     * none — see [WeatherAhead] — with a whole year on the disc, not one of
+     * them jumps in.
      */
     @Test
-    fun `ahead of now no other day's clouds jump in, and a day ahead there are none`() {
+    fun `ahead of now no other day's clouds jump in, and six hours ahead there are none`() {
         val now = TimeKeeper.nowMs()
         val day = DailyImageStore.DAY_MS
         for (back in 0..90) put(now - back * day)
         val today = CloudStore.cached(context, now)
         assertNotNull(today)
-        for (hours in listOf(1L, 6L, 12L, 23L)) {
+        for (hours in listOf(1L, 3L, 5L)) {
             assertSame("$hours hours ahead it wore another sky", today, CloudStore.cached(context, now + hours * 3_600_000L))
             assertEquals(0, CloudStore.worn(context, now + hours * 3_600_000L)!!.offDays)
         }
-        for (days in listOf(1L, 2L, 5L, 8L, 30L, 400L, 365_000L)) {
+        for (hours in listOf(6L, 12L, 23L) + listOf(1L, 2L, 5L, 8L, 30L, 400L, 365_000L).map { it * 24 }) {
             // And a minute: now has moved on since it was asked.
-            val at = now + days * day + 60_000L
-            assertEquals("$days days ahead there were clouds", null, CloudStore.cached(context, at))
+            val at = now + hours * 3_600_000L + 60_000L
+            assertEquals("$hours hours ahead there were clouds", null, CloudStore.cached(context, at))
             assertEquals(null, CloudStore.worn(context, at)?.day)
         }
     }
