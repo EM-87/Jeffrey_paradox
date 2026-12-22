@@ -92,4 +92,74 @@ class BubblesTurnedTest {
             assertTrue("off the screen upright again: ${off()}", off().isEmpty())
         }
     }
+
+    /**
+     * The ones parked over and under the dial are parked over and under it
+     * on the new table. Kept by their share of it like one left where a
+     * finger put it, a row laid out on its side came back upright with
+     * each half over the next; and one laid out upright came back lower.
+     */
+    @Test
+    fun `turned and turned back, the parked ones are parked where they were`() {
+        PreferenceManager.getDefaultSharedPreferences(context).edit().clear()
+            .putBoolean(Prefs.OVERLAY_ASKED, true)
+            .putBoolean(Prefs.FACE_ASKED, true)
+            .putString(Prefs.FACE, Face.ANALOG.key)
+            .putBoolean(Prefs.WORLD_CLOCK, true)
+            .putStringSet(Prefs.WORLD_TZS, setOf("Europe/Madrid", "Asia/Tokyo", "America/New_York", "Australia/Sydney", "Africa/Cairo"))
+            .commit()
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            val looper = shadowOf(android.os.Looper.getMainLooper())
+            looper.idleFor(Duration.ofMillis(300))
+            val app = c.get()
+            val screen = app.findViewById<View>(android.R.id.content)
+            val w = screen.width
+            val h = screen.height
+            fun lay(width: Int, height: Int) {
+                screen.measure(
+                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+                )
+                screen.layout(0, 0, width, height)
+                looper.idleFor(Duration.ofMillis(100))
+            }
+            fun where() = app.worldClocksForTest().map { it.translationX.toInt() to it.translationY.toInt() }
+            fun over(): List<String> {
+                val all = app.worldClocksForTest()
+                return all.indices.flatMap { i -> (i + 1 until all.size).map { i to it } }.filter { (i, j) ->
+                    Math.abs(all[i].translationX - all[j].translationX) < all[i].width - 1 &&
+                        Math.abs(all[i].translationY - all[j].translationY) < all[i].height - 1
+                }.map { (i, j) -> "$i over $j" }
+            }
+            fun turn(width: Int, height: Int) {
+                lay(width, height)
+                app.applyBedsideForTest()
+                looper.idleFor(Duration.ofSeconds(1))
+                lay(width, height)
+            }
+            val upright = where()
+            assertEquals("$upright", emptyList<String>(), over())
+            // Laid down beside the alarms, off that stage to the stopwatch,
+            // and stood up there.
+            app.goToForTest(Card.ALARM)
+            looper.idleFor(Duration.ofSeconds(2))
+            turn(h, w)
+            app.goToForTest(Card.STOPWATCH)
+            looper.idleFor(Duration.ofSeconds(2))
+            println("MEASURE off the stage and on its side they are at ${where()}, ${over()}")
+            turn(w, h)
+            app.goToForTest(Card.CLOCK)
+            looper.idleFor(Duration.ofSeconds(2))
+            assertEquals("turned and turned back", upright, where())
+            // One left where a finger put it is somebody's: it keeps its share.
+            app.worldBubblesForTest().throwForTest(1, w * 0.5f, h * 0.5f, 0f, 0f)
+            looper.idleFor(Duration.ofMillis(100))
+            val put = where()[1]
+            lay(h, w)
+            lay(w, h)
+            assertEquals("the rest are not where they were", upright.filterIndexed { i, _ -> i != 1 }, where().filterIndexed { i, _ -> i != 1 })
+            assertEquals("the one put there is not", put.first.toDouble(), where()[1].first.toDouble(), 3.0)
+        }
+    }
 }

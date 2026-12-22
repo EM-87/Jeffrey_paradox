@@ -57,13 +57,16 @@ class WorldBubbles(
         }
 
     /**
-     * The table another size — the phone turned, the bars come or gone:
-     * every bubble kept where it was as a share of the table, and on it —
-     * see [refit]. A parked bubble is put where it goes only when the
-     * cities are chosen or the scene is tidied, and never stepped; so the
-     * row under the dial, put there upright, was off the bottom of a
-     * screen turned on its side for good. And a moving one past the new
-     * edge was struck by a cushion it had never touched.
+     * The table another size — the phone turned, the bars come or gone.
+     * A parked bubble is parked on the new one: it is put where it goes
+     * only when the cities are chosen or the scene is tidied, and never
+     * stepped, so the row under the dial, put there upright, was off the
+     * bottom of a screen turned on its side for good. Kept by its share of
+     * the table it was on it, and no longer in a row: tidied on its side
+     * and stood up, each lay half over the next. One that somebody has
+     * moved, or that is on its way, is kept where it was by its share, and
+     * on the table — see [refit]: past the new edge it was struck by a
+     * cushion it had never touched.
      */
     private val resized = View.OnLayoutChangeListener { _, left, top, right, bottom, wasLeft, wasTop, wasRight, wasBottom ->
         val w = (right - left).toFloat()
@@ -76,9 +79,17 @@ class WorldBubbles(
             if (w != wasW || h != wasH) dock()
             return@OnLayoutChangeListener
         }
-        for (b in bubbles) {
-            b.x = refit(b.x, b.sizePx, wasW, w)
-            b.y = refit(b.y, b.sizePx, wasH, h)
+        val were = parked(wasW, wasH)
+        val are = parked(w, h)
+        for ((i, b) in bubbles.withIndex()) {
+            val still = !b.moving && !b.dragged && place == Place.CARD
+            if (still && Math.abs(b.x - were[i][0]) < 1f && Math.abs(b.y - were[i][1]) < 1f) {
+                b.x = are[i][0]
+                b.y = are[i][1]
+            } else {
+                b.x = refit(b.x, b.sizePx, wasW, w)
+                b.y = refit(b.y, b.sizePx, wasH, h)
+            }
             b.place()
         }
     }
@@ -361,10 +372,24 @@ class WorldBubbles(
     }
 
     /**
-     * Parks the bubbles clear of the dial: up to three centered in a row
-     * above the clock, the rest in a second row below it. One bubble sits
-     * dead center of its row, two straddle it symmetrically, and so on.
+     * Where each is parked on a table [w] by [h], clear of the dial: up to
+     * three centered in a row above the clock, the rest in a second row
+     * below it. One bubble sits dead center of its row, two straddle it
+     * symmetrically, and so on.
      */
+    private fun parked(w: Float, h: Float): List<FloatArray> {
+        val density = host.resources.displayMetrics.density
+        val gap = 8 * density
+        val size = bubbles.firstOrNull()?.sizePx ?: 0f
+        fun row(count: Int, y: Float): List<FloatArray> {
+            val startX = ((w - (count * size + (count - 1) * gap)) / 2f).coerceAtLeast(4 * density)
+            return List(count) { floatArrayOf(startX + it * (size + gap), y) }
+        }
+        val above = minOf(bubbles.size, 3)
+        return row(above, 8 * density) + row(bubbles.size - above, h - size - 64 * density)
+    }
+
+    /** Parks the bubbles where they go: see [parked], [beside] and [Place.GONE]. */
     fun dock() {
         val layer = this.layer ?: return
         layer.post {
@@ -403,27 +428,15 @@ class WorldBubbles(
                 }
                 Place.CARD -> Unit
             }
-            val density = host.resources.displayMetrics.density
-            val gap = 8 * density
-            val size = bubbles.firstOrNull()?.sizePx ?: return@post
-            val top = bubbles.take(3)
-            val bottom = bubbles.drop(3)
-
-            fun layoutRow(row: List<Bubble>, y: Float) {
-                if (row.isEmpty()) return
-                val rowW = row.size * size + (row.size - 1) * gap
-                val startX = ((layer.width - rowW) / 2f).coerceAtLeast(4 * density)
-                for ((i, b) in row.withIndex()) {
-                    b.moving = false
-                    b.vx = 0f
-                    b.vy = 0f
-                    b.x = startX + i * (size + gap)
-                    b.y = y
-                    b.place()
-                }
+            val spots = parked(layer.width.toFloat(), layer.height.toFloat())
+            for ((i, b) in bubbles.withIndex()) {
+                b.moving = false
+                b.vx = 0f
+                b.vy = 0f
+                b.x = spots[i][0]
+                b.y = spots[i][1]
+                b.place()
             }
-            layoutRow(top, 8 * density)
-            layoutRow(bottom, layer.height - size - 64 * density)
             wake()
         }
     }
