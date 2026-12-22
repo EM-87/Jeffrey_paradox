@@ -46,10 +46,16 @@ class DailyImageStore(
     private val stillFilling: (day: String, nowMs: Long) -> Boolean = { _, _ -> false },
     /** How long one fetch is good for before the next is allowed. */
     val everyMs: Long = EVERY_MS,
-    /** How many days are worth keeping, which is how far back the globe goes. */
+    /** How many days are kept close: the week a globe is mostly wound through. */
     val keepDays: Int = KEEP_DAYS,
     /** And how many of them one fetch will go and get. */
-    val atATime: Int = AT_A_TIME
+    val atATime: Int = AT_A_TIME,
+    /**
+     * How many days are kept in all, which is how far back the globe goes:
+     * the week, and behind it, filled in [BACKFILL] at a time and only on
+     * a network that does not count what it carries, as far back as this.
+     */
+    val yearDays: Int = keepDays
 ) {
 
     /**
@@ -65,6 +71,13 @@ class DailyImageStore(
     /** The real one, replaced in tests. */
     var fetch: Fetch = Fetch { url -> download(url) }
 
+    /**
+     * Whether the phone is on a network that does not count what it
+     * carries — a wifi, not a data plan — which is the only kind the year
+     * behind the week is fetched on. Replaced in tests.
+     */
+    var unmetered: (Context) -> Boolean = { onUnmeteredNetwork(it) }
+
     fun file(context: Context, day: String): File =
         File(context.cacheDir, "$prefix$day$suffix")
 
@@ -74,6 +87,13 @@ class DailyImageStore(
     /** That day, and the six before it, freshest first. */
     fun daysBack(fromMs: Long): List<String> =
         (0 until keepDays).map { dayOf(fromMs - it * DAY_MS) }
+
+    /** The days behind the week, back to the year, freshest first. */
+    private fun yearBehind(fromMs: Long): List<String> =
+        (keepDays until yearDays).map { dayOf(fromMs - it * DAY_MS) }
+
+    /** Whether there is a year behind the week to fill, and a network it may be filled on. */
+    private fun filling(context: Context): Boolean = yearDays > keepDays && unmetered(context)
 
     /**
      * The one decoded copy of the picture on disk, or nothing.
@@ -195,7 +215,9 @@ class DailyImageStore(
         // the first run and the morning after every night.
         if (!file(context, today).exists()) return true
         if (worthAskingAgain(context, today, nowMs)) return true
-        if (daysBack(nowMs).any { !file(context, it).exists() }) {
+        if (daysBack(nowMs).any { !file(context, it).exists() } ||
+            (filling(context) && yearBehind(nowMs).any { !file(context, it).exists() })
+        ) {
             val at = PreferenceManager.getDefaultSharedPreferences(context).getLong(whenKey, 0L)
             return at <= 0L || nowMs - at >= everyMs || nowMs < at
         }
@@ -231,10 +253,26 @@ class DailyImageStore(
      * keep the week from ever filling in behind it.
      */
     fun refresh(context: Context, nowMs: Long): Boolean {
+        var got = fill(context, daysBack(nowMs), atATime, keepDays, nowMs)
+        // "Debería predescargar los mapas del año pasado": the year behind
+        // the week, a few dozen days a run, and only on a wifi — a year is
+        // tens of megabytes, and a data plan is somebody's money.
+        if (filling(context)) got += fill(context, yearBehind(nowMs), BACKFILL, 2 * BACKFILL, nowMs)
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .edit().putLong(whenKey, nowMs).apply()
+        prune(context, nowMs)
+        return got > 0
+    }
+
+    /**
+     * Fetches the [days] that are missing, freshest first, until [most] are
+     * got or [tries] asked for; how many were got.
+     */
+    private fun fill(context: Context, days: List<String>, most: Int, tries: Int, nowMs: Long): Int {
         var got = 0
         var asked = 0
-        for (day in daysBack(nowMs)) {
-            if (got >= atATime || asked >= keepDays) break
+        for (day in days) {
+            if (got >= most || asked >= tries) break
             if (file(context, day).exists() && !worthAskingAgain(context, day, nowMs)) continue
             asked++
             for (url in sources(day)) {
@@ -252,10 +290,7 @@ class DailyImageStore(
                 }
             }
         }
-        PreferenceManager.getDefaultSharedPreferences(context)
-            .edit().putLong(whenKey, nowMs).apply()
-        prune(context, nowMs)
-        return got > 0
+        return got
     }
 
     /**
@@ -273,9 +308,9 @@ class DailyImageStore(
         false
     }
 
-    /** Anything older than the week goes. */
+    /** Anything older than the week goes — or than the year, for a store that keeps one. */
     private fun prune(context: Context, nowMs: Long) {
-        val keep = daysBack(nowMs).toSet()
+        val keep = (daysBack(nowMs) + yearBehind(nowMs)).toSet()
         for (day in onDisk(context)) {
             if (day !in keep) file(context, day).delete()
         }
@@ -335,6 +370,20 @@ class DailyImageStore(
 
         const val KEEP_DAYS = 7
         const val AT_A_TIME = 3
+
+        /** A year and a day: the same date last year, and every day since. */
+        const val YEAR_DAYS = 366
+
+        /** How many days behind the week one run goes and gets, on a wifi. */
+        const val BACKFILL = 60
+
+        /** Whether the network the phone is using now does not count what it carries. */
+        fun onUnmeteredNetwork(context: Context): Boolean {
+            val manager = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+            val network = manager.activeNetwork ?: return false
+            val can = manager.getNetworkCapabilities(network) ?: return false
+            return can.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        }
         const val DAY_MS = 24L * 60L * 60L * 1000L
 
         /** The day before one named the way the files are, or null for a name that is not one. */

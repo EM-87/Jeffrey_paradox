@@ -18,7 +18,8 @@ object PhotoStore {
         suffix = ".jpg",
         whenKey = "pref_photo_at",
         sources = { day -> SatellitePhoto.urls(day) },
-        dayOf = { atMs -> SatelliteClouds.dayFor(atMs) }
+        dayOf = { atMs -> SatelliteClouds.dayFor(atMs) },
+        yearDays = DailyImageStore.YEAR_DAYS
     )
 
     /** The real one, replaced in tests. */
@@ -26,6 +27,13 @@ object PhotoStore {
         get() = store.fetch
         set(value) {
             store.fetch = value
+        }
+
+    /** Whether the phone is on a wifi, where the year is filled in — see [DailyImageStore.unmetered]. */
+    var unmetered: (Context) -> Boolean
+        get() = store.unmetered
+        set(value) {
+            store.unmetered = value
         }
 
     /** Whether this kind of cloud is the one asked for. */
@@ -60,12 +68,18 @@ object PhotoStore {
         return made(context, day)
     }
 
-    /** Makes every day the phone has, nearest to [nowMs] first — see [CloudLayers.preload]. */
+    /**
+     * Makes the week nearest [nowMs] — see [CloudLayers.preload]. Not every
+     * day the phone has: a year of them is more than the shelf keeps, and
+     * made in order of nearness the last made would be the year-old ones,
+     * pushing the week off it. A day further off is made when the globe is
+     * wound to it, on the thread that looks it up.
+     */
     fun preload(context: Context, nowMs: Long = TimeKeeper.nowMs()) {
         if (!wanted(context)) return
         val days = store.onDisk(context)
             .sortedBy { day -> DailyImageStore.msOf(day)?.let { Math.abs(it - nowMs) } ?: Long.MAX_VALUE }
-        for (day in days) made(context, day)
+        for (day in days.take(DailyImageStore.KEEP_DAYS)) made(context, day)
     }
 
     private fun made(context: Context, day: String): SatellitePhoto.Picture? {

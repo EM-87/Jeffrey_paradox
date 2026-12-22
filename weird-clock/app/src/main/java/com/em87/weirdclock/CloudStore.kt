@@ -38,8 +38,11 @@ object CloudStore {
     /** And the one file the single-file version used, for tidying away. */
     private const val WAS = "clouds.jpg"
 
-    /** How many days are worth keeping, which is how far back the globe goes. */
+    /** The week kept close, fetched on any network — see [DailyImageStore.keepDays]. */
     const val KEEP_DAYS = DailyImageStore.KEEP_DAYS
+
+    /** And the year behind it, on a wifi, which is how far back the globe goes. */
+    const val YEAR_DAYS = DailyImageStore.YEAR_DAYS
 
     /** And how many of them one fetch will go and get. */
     const val AT_A_TIME = DailyImageStore.AT_A_TIME
@@ -59,7 +62,8 @@ object CloudStore {
         suffix = ".jpg",
         whenKey = "pref_clouds_at",
         sources = { day -> listOf(SatelliteClouds.url(day)) },
-        dayOf = { atMs -> SatelliteClouds.dayFor(atMs) }
+        dayOf = { atMs -> SatelliteClouds.dayFor(atMs) },
+        yearDays = DailyImageStore.YEAR_DAYS
     )
 
     /** The real one, replaced in tests. */
@@ -67,6 +71,13 @@ object CloudStore {
         get() = Fetch { url -> store.fetch.get(url) }
         set(value) {
             store.fetch = DailyImageStore.Fetch { url -> value.get(url) }
+        }
+
+    /** Whether the phone is on a wifi, where the year is filled in — see [DailyImageStore.unmetered]. */
+    var unmetered: (Context) -> Boolean
+        get() = store.unmetered
+        set(value) {
+            store.unmetered = value
         }
 
     /**
@@ -133,12 +144,18 @@ object CloudStore {
         return made(context, day)
     }
 
-    /** Makes every day the phone has, nearest to [nowMs] first — see [CloudLayers.preload]. */
+    /**
+     * Makes the week nearest [nowMs] — see [CloudLayers.preload]. Not every
+     * day the phone has: a year of them is more than the shelf keeps, and
+     * made in order of nearness the last made would be the year-old ones,
+     * pushing the week off it. A day further off is made when the globe is
+     * wound to it, on the thread that looks it up.
+     */
     fun preload(context: Context, nowMs: Long = TimeKeeper.nowMs()) {
         if (!wanted(context)) return
         val days = store.onDisk(context)
             .sortedBy { day -> DailyImageStore.msOf(day)?.let { Math.abs(it - nowMs) } ?: Long.MAX_VALUE }
-        for (day in days) made(context, day)
+        for (day in days.take(DailyImageStore.KEEP_DAYS)) made(context, day)
     }
 
     // The field of [day], with the day before's filling its gaps: off the
