@@ -34,6 +34,7 @@ class BubblesTurnedTest {
 
     @After
     fun clean() {
+        TimeKeeper.standingAtForTest = null
         PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
         AlarmStore.forget()
     }
@@ -108,6 +109,12 @@ class BubblesTurnedTest {
             .putBoolean(Prefs.WORLD_CLOCK, true)
             .putStringSet(Prefs.WORLD_TZS, setOf("Europe/Madrid", "Asia/Tokyo", "America/New_York", "Australia/Sydney", "Africa/Cairo"))
             .commit()
+        // With the hands lying level, clear of both rows whichever way up
+        // it is: a hand going by strikes a parked one, which is the golf.
+        TimeKeeper.standingAtForTest = java.util.Calendar.getInstance().apply {
+            set(2026, java.util.Calendar.DECEMBER, 22, 9, 15, 45)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             val looper = shadowOf(android.os.Looper.getMainLooper())
@@ -116,6 +123,25 @@ class BubblesTurnedTest {
             val screen = app.findViewById<View>(android.R.id.content)
             val w = screen.width
             val h = screen.height
+            // A finger on it, and set down gently there.
+            fun carry(b: View, x: Float, y: Float) {
+                val down = android.os.SystemClock.uptimeMillis()
+                fun touch(action: Int, rawX: Float, rawY: Float) {
+                    val e = android.view.MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, rawX, rawY, 0)
+                    e.offsetLocation(-b.translationX, -b.translationY)
+                    b.dispatchTouchEvent(e)
+                    e.recycle()
+                    looper.idleFor(Duration.ofMillis(16))
+                }
+                val fromX = b.translationX + b.width / 2f
+                val fromY = b.translationY + b.height / 2f
+                val toX = x + b.width / 2f
+                val toY = y + b.height / 2f
+                touch(android.view.MotionEvent.ACTION_DOWN, fromX, fromY)
+                for (k in 1..60) touch(android.view.MotionEvent.ACTION_MOVE, fromX + (toX - fromX) * k / 60, fromY + (toY - fromY) * k / 60)
+                repeat(20) { touch(android.view.MotionEvent.ACTION_MOVE, toX, toY) }
+                touch(android.view.MotionEvent.ACTION_UP, toX, toY)
+            }
             fun lay(width: Int, height: Int) {
                 screen.measure(
                     View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
@@ -153,13 +179,16 @@ class BubblesTurnedTest {
             looper.idleFor(Duration.ofSeconds(2))
             assertEquals("turned and turned back", upright, where())
             // One left where a finger put it is somebody's: it keeps its share.
-            app.worldBubblesForTest().throwForTest(1, w * 0.5f, h * 0.5f, 0f, 0f)
-            looper.idleFor(Duration.ofMillis(100))
+            carry(app.worldClocksForTest()[1], w * 0.02f, h * 0.7f)
+            looper.idleFor(Duration.ofSeconds(1))
+            assertTrue("it has not come to rest", !app.worldBubblesForTest().anyMoving())
             val put = where()[1]
+            assertTrue("it was not carried anywhere: $put", put.second - upright[1].second > h / 4)
             lay(h, w)
             lay(w, h)
             assertEquals("the rest are not where they were", upright.filterIndexed { i, _ -> i != 1 }, where().filterIndexed { i, _ -> i != 1 })
             assertEquals("the one put there is not", put.first.toDouble(), where()[1].first.toDouble(), 3.0)
+            assertEquals("the one put there is not", put.second.toDouble(), where()[1].second.toDouble(), 3.0)
         }
     }
 }
