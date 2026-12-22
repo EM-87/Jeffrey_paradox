@@ -267,7 +267,7 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **El reloj mundial del globo** (A2.2, B-N2) dice ahora el nombre de cada ciudad, su hora y el día si es otro. En B-N2 lo dejé escrito como «no se escribe en ninguna parte»; era el fallo, no un detalle.
 * **La pantalla en blanco** se ha reproducido en un Android emulado con un año de fotos del satélite (A2.7): era convertirlas todas en nubes al abrir. Ya no se hace en el hilo que dibuja. Si vuelve a cerrarse, Ajustes → muy avanzados → «Por qué se cerró» dice por qué y se puede enviar.
 * **Animaciones.** El teléfono de Eduardo tiene apagadas las del sistema. Los «teletransportes» eran cinco animaciones hechas con el animador de Android, que en ese caso terminan en su primer fotograma. Las hechas a mano no se ven afectadas, y ahora lo son todas; una prueba impide que vuelva a usarse el del sistema.
-* **B-N6, sobre las pruebas:** todo lo anterior pasó 2253 pruebas sin que ninguna fallara. Las pruebas miraban piezas y ninguna abría la app con el teléfono lleno de fotos. Esta versión se ha abierto, además, en un Android emulado con la caché llena; conviene hacerlo en cada entrega.
+* **B-N6, sobre las pruebas:** todo lo anterior pasó 2253 pruebas sin que ninguna fallara. Las pruebas miraban piezas y ninguna abría la app con el teléfono lleno de fotos. Esta versión se ha abierto, además, en un Android emulado con la caché llena, y ahí se ha medido cuánto se para la app en cada puerta del globo: así salió que tocar el cronómetro la congelaba, desde la 40.22, sin que ninguna prueba lo viera. Conviene hacerlo en cada entrega.
 
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 

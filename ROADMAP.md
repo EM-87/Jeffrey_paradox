@@ -1417,8 +1417,8 @@ lo que sigue se ha visto ahí, además de en las pruebas.
 - **La pantalla en blanco, reproducida** (b09a4a3, 9c9fabd). Con las
   fotografías de casi un año en la caché (274 días) y wifi, la 40.28 tuvo
   el primer fotograma parado 85 segundos en el teléfono emulado (89 s
-  hasta enseñar algo); la 40.29, con los mismos datos, abre en 26, que es
-  lo que tarda allí en abrir de todas formas, y la app no pasa de 100 MB.
+  hasta enseñar algo); la 40.29, con los mismos datos, abre en 14 (media de
+  cuatro veces), y la app no pasa de 100 MB.
   La causa: al abrir, y en el hilo que dibuja, se convertían en cielo
   todas las fotografías del teléfono, dos veces; y con el año entrando a
   foto por segundo, no se acababa nunca. Ahora todo eso va en otro hilo:
@@ -1453,8 +1453,10 @@ lo que sigue se ha visto ahí, además de en las pruebas.
   planetario lleva una flecha a cada lado: tocada, salta al cambio del
   siglo siguiente; mantenida, corre cada vez más, y frena mientras algo se
   está construyendo para que se vea crecer. Desde el año 3000, una obra
-  por siglo, trece. Al parar, el cielo dice qué es y quién la imaginó, en
-  letras legibles. El Sol lleva de vuelta a hoy. "Volver a empezar el
+  por siglo, trece. Al parar, el cielo dice en qué año está (la fecha,
+  pasado el 3000, va en los signos de Yautja), qué es y quién la imaginó:
+  "3112 · Orbital ring, imagined by Tsiolkovsky and Birch". El Sol lleva de
+  vuelta a hoy. "Volver a empezar el
   futuro" hace que vuelva a contarlas todas.
 - **El reloj mundial del globo** (b09a4a3, 23abfb7, 9df0196): cada ciudad
   dice su nombre en el idioma del teléfono, su hora (en 12 o 24 horas, como
@@ -1518,15 +1520,52 @@ Lo que encontraron, arreglado:
 - Y nada retenido en memoria: abierta y cerrada cuarenta veces, no queda
   ninguna de sus pantallas.
 
-221 roturas a propósito en total. A la primera escaparon 41; cada una
+Y lo último, mirando con el perfilador de Android en qué se iba el tiempo
+al abrir, porque en una de las veces Android dio la app por colgada:
+
+- **Al abrir, el globo se pinta primero basto y luego fino, y el fino
+  tardaba más de cinco segundos** en el teléfono emulado, que es lo que
+  Android aguanta (ef7cacf). A cada punto de cada imagen se le preguntaba el
+  ancho del mapa, y la noche, la luna y el aire se calculaban por latitud y
+  longitud. Ahora son un producto; punto por punto, lo mismo que antes.
+  Abrir pasa de 17,4 s a 14,0 de media allí. Desde "Sobre ti", además, esas
+  imágenes se rehacen en cada fotograma mientras se gira. En un teléfono de
+  verdad serán décimas: no explica el cierre de su teléfono.
+- **Tocar el cronómetro o la cuenta atrás desde el globo congelaba la app**
+  (74ade27), desde la 40.22: 22 segundos y 12 en el teléfono emulado; en uno
+  de verdad, calculo que entre medio segundo y dos, cada vez. Sin medir en
+  ninguno. El fundido empieza por una foto de la
+  tarjeta que se va, y esa foto se pintaba con el procesador en el hilo que
+  dibuja; con el globo son una docena de capas a pantalla completa. Ahora se
+  anota lo que hay que dibujar y lo pinta la gráfica: 1,1 s y 0,6 allí, y es
+  la misma tarjeta punto por punto en las esferas de agujas, dígitos y
+  globo. Al volver, el globo se ponía de golpe las nubes, las luces y la
+  noche que le hubieran llegado mientras tanto: ese pintado se reparte ahora
+  entre los núcleos del teléfono, y también cada paso al girar el mundo en
+  la vista lateral.
+- **La cuenta atrás en pausa volvía como 05:00** (c203d82) al salir de los
+  ajustes con otro reloj, o al reabrir la app. Se guarda en cada pulsación,
+  como el cronómetro.
+- **El teléfono apagado con una cuenta atrás en marcha**: al volver, la app,
+  el azulejo y el widget le daban de más todo lo que el teléfono llevara
+  encendido antes, horas o días. Vuelve parada, con su duración. Y el
+  cronómetro se paraba si se cambiaba la hora del teléfono: creía que era un
+  reinicio. Ahora los dos cuentan los encendidos con el contador de Android.
+  Visto reiniciando el teléfono emulado: 25:00 y 00:20, parados los dos.
+- **La copia de seguridad se llevaba el cronómetro** a otro teléfono. Ya no.
+- Y medido el parón de cada puerta del globo en el teléfono emulado
+  (calendario, alarmas, los dos relojes, girar el tiempo, ajustes, tumbar y
+  poner de pie): todas por debajo de un segundo menos abrir, entrar en los
+  ajustes (2,8 s) y tumbar (3 a 5 s, casi todo del sistema recolocándose).
+
+277 roturas a propósito en total. A la primera escaparon 43; cada una
 tiene ya su prueba, o se quitó el código que no servía para nada.
 
-Suite completa: 2360 pruebas. Falló una, que era de cuando las nubes
-tardaban un día en irse del futuro y no seis horas; puesta al día, ninguna.
-Lint sin errores y 113 avisos (uno menos que en la 40.28). APK 40.29
-(versión 210), 7 376 127 bytes, md5 `d5a19c6166ddd25b782ba48da9680333`,
-firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87), para que
-se instale encima.
+Suite completa sobre el código final: 2378 pruebas, ninguna falla. Lint sin
+errores y 113 avisos (uno menos que en la 40.28). APK 40.29 (versión 210),
+7 378 807 bytes, md5 `f9445b7a26814af0b97c8282a0f819b2`, firmado con la
+misma clave de siempre (CN=Weird Clock, O=EM-87), para que se instale
+encima.
 
 Lo que queda, y lo que conviene saber:
 
@@ -1546,8 +1585,11 @@ Lo que queda, y lo que conviene saber:
   dibuja sin parar. Y los cometas, justo en el perihelio, quedan detrás
   del disco del Sol: se ve la cola y no la cabeza (la órbita está a otra
   escala, a propósito).
-- **Una cuenta atrás en pausa no se guarda** si la app se cierra; el
-  cronómetro sí. Visto en los paseos, sin hacer.
+- **Abrir se puede acortar más.** De lo que queda, cerca de la mitad es
+  crear las tarjetas del calendario y de las alarmas, que al abrir no se
+  ven, y arrancar la tarjeta gráfica, que es de Android. Lo primero se
+  podría dejar para después del primer fotograma; toca el esqueleto de la
+  app y no se ha tocado en una versión de arreglos.
 - **En el globo, los temas claros** (Daylight, Classic ivory) no cambian
   nada: es siempre de noche, como se pidió.
 - `BubblesOnTheStageTest` falla de vez en cuando con la máquina cargada, y
