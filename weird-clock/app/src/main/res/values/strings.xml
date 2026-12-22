@@ -930,6 +930,9 @@
     <string name="pref_beep_twice_title">Two beeps</string>
     <string name="pref_beep_twice_summary">A second, softer note just after the first, as a monitor\'s beat</string>
     <string name="pref_tick_volume_title">Loudness of the tick</string>
+    <string name="pref_flip_sound_title">Cards heard as they turn</string>
+    <string name="pref_flip_sound_summary">Each flip card heard as it is let go and lands, while the clock is on screen. For the flip card mechanism. Quieter at night</string>
+    <string name="pref_flip_volume_title">Loudness of the cards</string>
     <string name="pref_sound_volume_summary">Heard as you move it. Quieter at night, wherever it is set</string>
     <string name="compass_north">N</string>
     <string name="compass_south">S</string>

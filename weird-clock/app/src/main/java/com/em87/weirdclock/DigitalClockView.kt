@@ -338,6 +338,19 @@ class DigitalClockView @JvmOverloads constructor(
     var onBedsideZoomed: ((Float) -> Unit)? = null
 
     /**
+     * Told when flip cards begin to turn, so they can be heard — see
+     * [FlipSound]: every card that began on one frame, after that frame,
+     * on the main thread. Nobody is told anything on a face nobody listens
+     * to, which is every face drawn for a home screen.
+     */
+    var onCardsTurned: ((List<FlipSound.Turn>) -> Unit)? = null
+
+    /** The cards that have begun to turn on the frame being drawn: where, to what, and how tall. */
+    private val turning = ArrayList<Triple<String, String, Float>>()
+
+    private val mainThread by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    /**
      * How far the clock was last drawn from the size it lays itself out
      * at, and the furthest the glass would have let it be. What a pinch
      * measures itself against: asked to be larger than the glass allows,
@@ -1065,6 +1078,13 @@ class DigitalClockView @JvmOverloads constructor(
                 flagged = !panel
             )
         }
+        // The cards that began to turn, each as tall as it is beside the
+        // time's, said once the frame is done.
+        if (turning.isNotEmpty()) {
+            val turns = turning.map { (place, text, tall) -> FlipSound.Turn(tall / digitH, text, place) }
+            turning.clear()
+            onCardsTurned?.let { told -> mainThread.post { told(turns) } }
+        }
     }
 
     /**
@@ -1628,7 +1648,10 @@ class DigitalClockView @JvmOverloads constructor(
         val before = drawn[key]?.text
         drawingKey = key
         val progress = progressOf(key, cell.text)
-        if (progress == 0f && before != null && before != cell.text) leaving[key] = before
+        if (progress == 0f && before != null && before != cell.text) {
+            leaving[key] = before
+            if (style == DigitStyle.CARD) turning += Triple(key, cell.text, h)
+        }
         val from = if (progress < 1f) leaving[key] else null
         var foot = top + h
         when (style) {
@@ -2954,7 +2977,7 @@ class DigitalClockView @JvmOverloads constructor(
          * rail is never printed — so the number went with the case that
          * used it.
          */
-        private const val DIGIT_RATIO = 0.55f
+        internal const val DIGIT_RATIO = 0.55f
 
         /** The space between two digits, and the tighter one by the dots. */
         private const val GAP = 0.28f
@@ -3176,7 +3199,7 @@ class DigitalClockView @JvmOverloads constructor(
         private const val LEAF_DAMP = 2.5
 
         /** The little the mechanism gives a leaf to tip it over the top, as a share of its fall. */
-        private const val LEAF_NUDGE = 0.03
+        internal const val LEAF_NUDGE = 0.03
 
         /** How far the eye is, in card heights. */
         private const val LEAF_EYE = 3.2f
@@ -3320,7 +3343,7 @@ class DigitalClockView @JvmOverloads constructor(
          * it can spend half as much of the battery on the ornament.
          */
         private const val BREATH_MS = 33L
-        private const val FLIP_MS = 640L
+        internal const val FLIP_MS = 640L
         private const val ROLL_MS = 520L
 
 

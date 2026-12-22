@@ -737,6 +737,9 @@
     <string name="pref_beep_twice_title">Doble bip</string>
     <string name="pref_beep_twice_summary">Una segunda nota, más suave, justo después de la primera, como el latido de un monitor</string>
     <string name="pref_tick_volume_title">Volumen del tictac</string>
+    <string name="pref_flip_sound_title">Tarjetas que suenan al pasar</string>
+    <string name="pref_flip_sound_summary">Se oye cada tarjeta al soltarse y al caer, mientras el reloj está en pantalla. Para el mecanismo de tarjetas. Más bajo de noche</string>
+    <string name="pref_flip_volume_title">Volumen de las tarjetas</string>
     <string name="pref_sound_volume_summary">Se oye mientras lo mueves. Más bajo de noche, esté donde esté</string>
     <string name="compass_north">N</string>
     <string name="compass_south">S</string>

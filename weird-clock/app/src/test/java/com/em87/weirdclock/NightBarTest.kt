@@ -287,6 +287,7 @@ class NightBarTest {
                 // The digits' own settings, on the page only when the
                 // face is digital.
                 "pref_hour_24", "pref_digital_beep", "pref_beep_volume", "pref_beep_every", "pref_beep_twice",
+                "pref_flip_sound", "pref_flip_volume",
                 "pref_leading_zero", "pref_blink_colon", "pref_colon_breathes", "pref_colon_tenths",
                 "pref_hemisphere_sun_at",
                 "pref_hemisphere_compass",

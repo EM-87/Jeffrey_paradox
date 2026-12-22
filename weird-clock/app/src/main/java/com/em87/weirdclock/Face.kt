@@ -370,6 +370,9 @@ object FaceOptions {
         Prefs.BEEP_VOLUME,
         Prefs.BEEP_EVERY,
         Prefs.BEEP_TWICE,
+        // And its cards', when it is made of cards.
+        Prefs.FLIP_SOUND,
+        Prefs.FLIP_VOLUME,
         Prefs.COLON_BREATHES,
         Prefs.COLON_TENTHS,
         Prefs.LEADING_ZERO,

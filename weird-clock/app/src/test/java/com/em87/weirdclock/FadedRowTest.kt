@@ -52,14 +52,13 @@ class FadedRowTest {
      * The alpha the row with this title is drawn at, off the laid-out list.
      *
      * A preference list is a RecyclerView, so nothing is bound until it has
-     * been measured — and the fading happens as a row is bound. Measured
-     * tall enough for every row, so the one being asked about is really on
-     * screen and really painted.
+     * been measured — and the fading happens as a row is bound. The list is
+     * the window's, though, and laid out as tall as the screen whatever it
+     * is measured at: a row further down the page than that is brought into
+     * view first, as a finger would — the night's hours went out of it when
+     * the digits gained two rows above them.
      */
-    private fun alphaOf(title: String): Float? {
-        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
-        val fragment = controller.get().supportFragmentManager.fragments.first()
-            as PreferenceFragmentCompat
+    private fun alphaOn(fragment: PreferenceFragmentCompat, title: String): Float? {
         val list = fragment.listView
         val tall = 300 * fragment.preferenceScreen.preferenceCount + 600
         list.measure(
@@ -67,6 +66,16 @@ class FadedRowTest {
             View.MeasureSpec.makeMeasureSpec(tall, View.MeasureSpec.EXACTLY)
         )
         list.layout(0, 0, 1080, tall)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        fun find(group: androidx.preference.PreferenceGroup): androidx.preference.Preference? {
+            for (i in 0 until group.preferenceCount) {
+                val row = group.getPreference(i)
+                if (row.title?.toString() == title) return row
+                if (row is androidx.preference.PreferenceGroup) find(row)?.let { return it }
+            }
+            return null
+        }
+        find(fragment.preferenceScreen)?.let { fragment.scrollToPreference(it) }
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         fun walk(view: View): Float? {
             if (view is android.view.ViewGroup) {
@@ -77,6 +86,14 @@ class FadedRowTest {
             return null
         }
         return walk(list)
+    }
+
+    /** The reading on the first screen. */
+    private fun alphaOf(title: String): Float? {
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val fragment = controller.get().supportFragmentManager.fragments.first()
+            as PreferenceFragmentCompat
+        return alphaOn(fragment, title)
     }
 
     /**
@@ -176,22 +193,6 @@ class FadedRowTest {
         val fragment = SettingsActivity.AdvancedSettingsFragment()
         controller.get().supportFragmentManager.beginTransaction()
             .replace(R.id.settings_container, fragment).commitNow()
-        val list = fragment.listView
-        val tall = 300 * fragment.preferenceScreen.preferenceCount + 600
-        list.measure(
-            View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(tall, View.MeasureSpec.EXACTLY)
-        )
-        list.layout(0, 0, 1080, tall)
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
-        fun walk(view: View): Float? {
-            if (view is android.view.ViewGroup) {
-                val label = view.findViewById<android.widget.TextView>(android.R.id.title)
-                if (label?.text?.toString() == title) return view.alpha
-                for (i in 0 until view.childCount) walk(view.getChildAt(i))?.let { return it }
-            }
-            return null
-        }
-        return walk(list)
+        return alphaOn(fragment, title)
     }
 }

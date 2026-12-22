@@ -64,6 +64,12 @@ class ChimePlayer {
         /** And the tick's. */
         private const val TICK_FILE = "tick3.wav"
 
+        /**
+         * And the flip cards', one file each — see [FlipSound] — named with
+         * a number as these are.
+         */
+        internal fun flipFile(sound: Int) = "flip1-$sound.wav"
+
         /** The files before these, which are no longer wanted on the phone. */
         private val FILES_BEFORE = listOf("beep1.wav", "beep2.wav", "tick.wav", "tick2.wav")
 
@@ -176,6 +182,25 @@ class ChimePlayer {
     @Volatile
     private var beepSoundId = 0
 
+    /** The flip cards' sounds in the pool, and which of them have loaded — see [FlipSound]. */
+    @Volatile
+    private var flipSoundIds = IntArray(0)
+
+    @Volatile
+    private var flipsReady = BooleanArray(0)
+
+    /** For the tests: the pool the short sounds are played from. */
+    internal fun poolForTest(): SoundPool? = soundPool
+
+    /** For the tests: how many times the cards have been asked for, and at what level last. */
+    @Volatile
+    internal var flipsAsked = 0
+        private set
+
+    @Volatile
+    internal var flipLevelAsked = -1f
+        private set
+
     /**
      * Whether the clock's own voices are to keep quiet just now: while
      * somebody is on the phone — see [OnTheLine]. Told by whoever plays
@@ -206,8 +231,10 @@ class ChimePlayer {
     fun prepareTick(context: Context) {
         synchronized(lock) {
             if (soundPool != null) return
+            // Room for the cards of an hour turning together — four of the
+            // time's and the small rows' — beside the tick and the beep.
             val pool = SoundPool.Builder()
-                .setMaxStreams(6)
+                .setMaxStreams(16)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -219,6 +246,8 @@ class ChimePlayer {
                 synchronized(lock) {
                     if (status == 0 && sampleId == tickSoundId) tickReady = true
                     if (status == 0 && sampleId == beepSoundId) beepReady = true
+                    val flip = flipSoundIds.indexOf(sampleId)
+                    if (status == 0 && flip >= 0) flipsReady[flip] = true
                 }
             }
             soundPool = pool
@@ -231,6 +260,18 @@ class ChimePlayer {
                 if (!beep.exists()) writeWav(beep, toPcm(beepSamples()))
                 for (old in FILES_BEFORE) File(context.cacheDir, old).delete()
                 synchronized(lock) { beepSoundId = pool.load(beep.path, 1) }
+                // And the cards, last: the tick and the beep are wanted from
+                // the first second, the cards not before the first minute.
+                val ids = IntArray(FlipSound.COUNT)
+                synchronized(lock) {
+                    flipsReady = BooleanArray(FlipSound.COUNT)
+                    flipSoundIds = ids
+                }
+                for (sound in 0 until FlipSound.COUNT) {
+                    val file = File(context.cacheDir, flipFile(sound))
+                    if (!file.exists()) writeWav(file, toPcm(FlipSound.samples(sound)))
+                    synchronized(lock) { ids[sound] = pool.load(file.path, 1) }
+                }
             }
         }
     }
@@ -312,6 +353,28 @@ class ChimePlayer {
         if (!beepReady) return false
         val level = volume.coerceIn(0f, 1f)
         return pool.play(beepSoundId, level, level, 1, 0, 1f) != 0
+    }
+
+    /**
+     * The flip cards that began to turn together, at [volume]: each as its
+     * own size and cut, at its own loudness — see [FlipSound.plays]. Played
+     * as the tick is, without the lock and not on the track the bells ring
+     * on, so that the hour's cards turning do not cut short the hour being
+     * struck. Gives how many sounds started.
+     */
+    fun playFlips(turns: List<FlipSound.Turn>, volume: Float): Int {
+        flipsAsked++
+        flipLevelAsked = volume
+        if (hush()) return 0
+        val pool = soundPool ?: return 0
+        var started = 0
+        for (play in FlipSound.plays(turns)) {
+            val id = flipSoundIds.getOrNull(play.sound) ?: continue
+            if (id == 0 || flipsReady.getOrNull(play.sound) != true) continue
+            val level = (volume * play.gain).coerceIn(0f, 1f)
+            if (pool.play(id, level, level, 1, 0, 1f) != 0) started++
+        }
+        return started
     }
 
     /**
@@ -1045,6 +1108,7 @@ class ChimePlayer {
             soundPool?.release()
             soundPool = null
             tickReady = false
+            flipsReady = BooleanArray(0)
         }
     }
 

@@ -162,6 +162,12 @@ object Ticker {
     const val BEEP_DEFAULT = 51
 
     /**
+     * And the flip cards': four decibels under the tick, its landing being
+     * as high a sample and a broader, harder sound — see [FlipSound].
+     */
+    const val FLIP_DEFAULT = 61
+
+    /**
      * What the beat has been doing, kept so somebody can be told.
      *
      * A tick that is heard to skip and cannot be measured is an argument,

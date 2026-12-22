@@ -97,6 +97,25 @@
             android:summary="@string/pref_beep_twice_summary"
             android:title="@string/pref_beep_twice_title" />
 
+        <!-- The cards' own sound, which is the mechanism's and not one
+             added to it, so on by itself. Faded unless the mechanism is
+             cards; its loudness under it and heard as it is moved. -->
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pref_flip_sound"
+            android:summary="@string/pref_flip_sound_summary"
+            android:title="@string/pref_flip_sound_title" />
+
+        <SeekBarPreference
+            android:defaultValue="61"
+            android:key="pref_flip_volume"
+            android:max="100"
+            android:summary="@string/pref_sound_volume_summary"
+            android:title="@string/pref_flip_volume_title"
+            app:min="0"
+            app:seekBarIncrement="1"
+            app:showSeekBarValue="false" />
+
         <!-- The pen the display is stamped with, and whether the bars it
              is not using are drawn. Both are about the instrument rather
              than about the time, which is why they are here and not on the

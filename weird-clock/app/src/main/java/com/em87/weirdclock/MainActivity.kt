@@ -235,6 +235,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /** Whether the digits beep on the second — see [Prefs.DIGITAL_BEEP]. */
     private var beepEnabled = false
+
+    /** Whether the flip cards are heard as they turn, and how loud — see [Prefs.FLIP_SOUND]. */
+    private var flipEnabled = true
+    private var flipPosition = Ticker.FLIP_DEFAULT
     private var countdownPersistent = true
 
     private var lastHandledMinute = -1L
@@ -761,6 +765,23 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         tickThread?.quitSafely()
         tickThread = null
     }
+
+    /**
+     * The flip cards that have begun to turn, heard: on the face made of
+     * digits while it is the card on the glass, as the beep is — the cards
+     * of an alarm being set turning under the alarms' list are not the
+     * clock's — and as much quieter at night as everything else the clock
+     * makes by itself.
+     */
+    private fun cardsTurned(turns: List<FlipSound.Turn>) {
+        if (!flipEnabled || face != Face.DIGITAL || current() != Card.CLOCK) return
+        chimePlayer.playFlips(turns, Ticker.volume(flipPosition, appliedNightDim))
+    }
+
+    /** For the tests: how many times the cards have been played, and how loud the last time. */
+    internal fun flipsAskedForTest(): Int = chimePlayer.flipsAsked
+
+    internal fun flipLevelAskedForTest(): Float = chimePlayer.flipLevelAsked
 
     /** For the tests: whether the tick would sound on this second. */
     internal fun ticksWantedForTest(): Boolean = ticksWanted
@@ -5270,6 +5291,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             chimePlayer.playTick()
             showReassembleIfNeeded()
         }
+        face.onCardsTurned = { cardsTurned(it) }
         // Its own switch, on its own page — see [Prefs.DIGITAL_SECONDS].
         face.showSeconds = prefs.getBoolean(Prefs.DIGITAL_SECONDS, false)
         face.smallSeconds = prefs.getBoolean(Prefs.SECONDS_SMALL, true)
@@ -5581,6 +5603,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // And how often the beep is, and whether it is two notes.
         beepEvery = prefs.getInt(Prefs.BEEP_EVERY, 1)
         beepTwice = prefs.getBoolean(Prefs.BEEP_TWICE, false)
+        // The cards' sound, which is theirs and on until it is switched off.
+        flipEnabled = prefs.getBoolean(Prefs.FLIP_SOUND, true)
+        flipPosition = prefs.getInt(Prefs.FLIP_VOLUME, Ticker.FLIP_DEFAULT)
         countdownPersistent = prefs.getBoolean(Prefs.COUNTDOWN_PERSISTENT, true)
     }
 

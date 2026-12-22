@@ -486,18 +486,21 @@ class SettingsActivity : AppCompatActivity() {
         internal var heardAtForTest: Float = -1f
             private set
 
+        /** For the tests: the player the screen's sounds are made on, once there is one. */
+        internal fun sounderForTest(): ChimePlayer? = sounder
+
         /**
-         * Lets the loudness slider at [key] be heard as it is moved: the
-         * tick or the beep, at the level that position is — see
+         * Lets the loudness slider at [key] be heard as it is moved: its own
+         * sound, played by [sound] at the level that position is — see
          * [Ticker.volume].
          */
-        protected fun heardWhenMoved(key: String, beep: Boolean) {
+        protected fun heardWhenMoved(key: String, sound: (ChimePlayer, Float) -> Unit) {
             findPreference<androidx.preference.SeekBarPreference>(key)?.let { row ->
                 row.updatesContinuously = false
                 row.setOnPreferenceChangeListener { _, value ->
                     val level = Ticker.volume((value as? Int) ?: return@setOnPreferenceChangeListener true, night = false)
                     heardAtForTest = level
-                    if (beep) sounder().playBeep(level) else sounder().playTick(level)
+                    sound(sounder(), level)
                     true
                 }
             }
@@ -1003,7 +1006,19 @@ class SettingsActivity : AppCompatActivity() {
             // The beep's own rows, under it and only while it is on; its
             // loudness heard as the slider is moved.
             follows(Prefs.DIGITAL_BEEP, Prefs.BEEP_VOLUME, Prefs.BEEP_EVERY, Prefs.BEEP_TWICE)
-            heardWhenMoved(Prefs.BEEP_VOLUME, beep = true)
+            heardWhenMoved(Prefs.BEEP_VOLUME) { player, level -> player.playBeep(level) }
+            // And the cards', the same: its loudness under it, heard as the
+            // slider is moved — one of the time's cards turning. Both faded
+            // while the mechanism is not cards, which is two screens away.
+            follows(Prefs.FLIP_SOUND, Prefs.FLIP_VOLUME)
+            heardWhenMoved(Prefs.FLIP_VOLUME) { player, level ->
+                player.playFlips(listOf(FlipSound.Turn(1f, "0", "t0")), level)
+            }
+            for (row in listOf(Prefs.FLIP_SOUND, Prefs.FLIP_VOLUME)) {
+                dimmedUnless(row) {
+                    preferenceManager.sharedPreferences?.let { DigitStyle.of(it) == DigitStyle.CARD } ?: true
+                }
+            }
             // The dial in your hand is the flat one. A wall dial is set on
             // a wall and an equatorial plate is tilted to the equator, and
             // neither is in the plane a phone held level is in, so turning
@@ -1230,7 +1245,7 @@ class SettingsActivity : AppCompatActivity() {
             )
             // And how loud the tick is, heard as it is moved: waiting,
             // faded, while there is no tick to be loud.
-            heardWhenMoved(Prefs.TICK_VOLUME, beep = false)
+            heardWhenMoved(Prefs.TICK_VOLUME) { player, level -> player.playTick(level) }
             dimmedUnless(Prefs.TICK_VOLUME) {
                 preferenceManager.sharedPreferences?.let {
                     it.getBoolean(Prefs.TICKING, false) && it.getBoolean(Prefs.SECOND_HAND, true)

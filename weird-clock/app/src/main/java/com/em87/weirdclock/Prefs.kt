@@ -238,6 +238,16 @@ object Prefs {
     const val BEEP_TWICE = "pref_beep_twice"
 
     /**
+     * Whether the flip cards are heard as they turn, and how loud — see
+     * [FlipSound]. On by itself, unlike the beep and the tick: it is not a
+     * sound added to the clock but the sound its mechanism makes, once a
+     * minute, and only on the mechanism that is cards. Its own slider, as
+     * the other two have theirs.
+     */
+    const val FLIP_SOUND = "pref_flip_sound"
+    const val FLIP_VOLUME = "pref_flip_volume"
+
+    /**
      * Whether the blinking colon breathes instead of blinking.
      *
      * The same second, spent differently: a blink is a square wave and
