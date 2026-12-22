@@ -209,11 +209,14 @@ object Hemisphere {
      * twentieth. It was the sun that twentieth was kept for; the sun's
      * mark goes as the world opens now — see [sunFade] — so with no moon
      * on the rim there is nothing left out there to keep it for.
+     *
+     * With no ring it starts at [bare], which is as large as it stands by
+     * itself; beside the solar system it starts smaller — see [Desk].
      */
-    fun worldRadius(zoom: Float, ringed: Boolean, moonOutside: Boolean = true): Float {
+    fun worldRadius(zoom: Float, ringed: Boolean, moonOutside: Boolean = true, bare: Float = WORLD_BARE): Float {
         val t = into(zoom)
         val top = if (moonOutside) WORLD_FULL else WORLD_EDGE
-        if (!ringed) return WORLD_BARE + (top - WORLD_BARE) * t
+        if (!ringed) return bare + (top - bare) * t
         // With a ring there, the world opens in two goes: it creeps while
         // the ring is still fading, stopping short of the ticks, and then
         // takes the whole of the rest of the room once the ring has gone.

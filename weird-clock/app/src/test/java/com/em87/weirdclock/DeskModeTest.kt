@@ -495,6 +495,49 @@ class DeskModeTest {
     }
 
     /**
+     * The sky's date stands under its rim and never on it, whichever way
+     * the world beside it is looked at. The two views with no ring of
+     * hours did not come in as small as the two that have one, and the
+     * date came all the same, across the foot of the solar system: on the
+     * ball and from over you, at the least there was.
+     */
+    @Test
+    fun `the date under the sky never stands on its rim, whichever way the world is seen`() {
+        for (view in Hemisphere.View.entries) for (ring in listOf(true, false)) {
+            prefs.edit()
+                .putString(Prefs.HEMISPHERE_VIEW, view.key)
+                .putBoolean(Prefs.HEMISPHERE_RING, ring)
+                .putFloat(Prefs.LAST_LATITUDE, 40.4f)
+                .putFloat(Prefs.LAST_LONGITUDE, -3.7f)
+                .commit()
+            app { app ->
+                relaid(app)
+                val world = app.hemisphereForTest()!!
+                val sky = app.deskSkyForTest()!!
+                assertEquals(view, world.view)
+                var dated = 0
+                val map = Bitmap.createBitmap(sky.width, sky.height, Bitmap.Config.ARGB_8888)
+                for (step in 0..20) {
+                    app.sizeTheDeskForTest(0.34f + step * 0.005f)
+                    sky.draw(Canvas(map))
+                    val r = sky.dialRadiusForTest()
+                    if (sky.dateShare <= 0.01f) {
+                        assertTrue("no date, and one to be touched", sky.dateRowForTest().isEmpty)
+                        continue
+                    }
+                    dated++
+                    // The figures begin 0.45 of their own height, which is 0.13 of the dial's, under the top of what is touched.
+                    val figures = sky.dateRowForTest().top + 0.45f * 0.13f * r
+                    val rim = sky.height / 2f + r
+                    assertTrue("$view, ring $ring: the date at $figures on a rim at $rim, the world ${world.worldShare()}", figures > rim + 2f)
+                }
+                println("MEASURE the desk, ${view.key}, ring $ring: a date at $dated of 21 sizes")
+                assertTrue("$view, ring $ring: never a date", dated > 4)
+            }
+        }
+    }
+
+    /**
      * "Permite también hacer zoom dentro del Orrery para dejarlo como
      * calendario": at their most, opening the sky further pushes its
      * orbits out towards the year's calendar, as on its own card, and the

@@ -1226,6 +1226,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             sky.visibility = View.VISIBLE
             // Its size is the desk's: it does not come in by itself.
             world.entersOpened = false
+            // As small as the sky beside it has to be for its date, ring of
+            // hours or none — see [Desk.WORLD_LEAST].
+            world.bareShare = Desk.WORLD_LEAST
             // Its ring of hours goes as the two are made large and comes
             // back as they are made small — see [Desk.dated] — and the
             // sky's date with it.
@@ -1258,6 +1261,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             world.onZoomed = null
             world.onMarginTapped = null
             sky.onPinched = null
+            world.bareShare = Hemisphere.WORLD_BARE
             world.zoomMost = Hemisphere.ZOOM_MAX
             world.zoom = zoomBeforeDesk
             settingsButton?.visibility = View.VISIBLE

@@ -56,6 +56,16 @@ object Desk {
     fun dated(worldZoom: Float): Float = Hemisphere.ringFade(worldZoom)
 
     /**
+     * The smallest the two are made, whichever way the world is seen: what
+     * a world is inside its ring of hours, ring or no ring. On the ball and
+     * from over you there is none, and with it switched off there is none
+     * from anywhere; and such a world stopped at [Hemisphere.WORLD_BARE],
+     * where the solar system beside it leaves no room for its date, which
+     * came and stood on its rim.
+     */
+    const val WORLD_LEAST = Hemisphere.WORLD_RINGED
+
+    /**
      * The size the two were left at, as a share of the shorter side of a
      * half: written down as that, or, from before it was, the zoom of the
      * world without its ring read as the size it gave; and the bare

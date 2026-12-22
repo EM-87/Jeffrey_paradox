@@ -446,8 +446,11 @@ class HemisphereView @JvmOverloads constructor(
      * gets there.
      */
     private fun worldShareAt(zoom: Float): Float = Hemisphere.worldRadius(
-        zoom, ringed(), moonOutside = moonOnRim()
+        zoom, ringed(), moonOutside = moonOnRim(), bare = bareShare
     )
+
+    /** How large a world with no ring of hours is before it is opened out: less on the desk — see [Desk]. */
+    var bareShare = Hemisphere.WORLD_BARE
 
     /** For the tests: that. */
     internal fun worldShareAtForTest(zoom: Float): Float = worldShareAt(zoom)
