@@ -9,26 +9,24 @@ import java.util.TimeZone
  * The globe on this clock has worn the same two maps since it arrived: the
  * Blue Marble by day and the city lights by night, both taken years ago
  * and both perfectly fixed. This puts weather on it — and not a drawing of
- * weather. NASA's Global Imagery Browse Services publish MODIS's
+ * weather. NASA's Global Imagery Browse Services publish a
  * corrected-reflectance mosaic of the whole earth, free, keyless and
- * public domain, one complete picture per day. It is the same imagery
- * Worldview shows.
+ * public domain, one complete picture per day and satellite. It is the
+ * same imagery Worldview shows.
  *
- * **It is a day old, and every part of it was taken in the morning.**
- * Terra is in a polar orbit and crosses each place at about half past ten
- * local time, so a global mosaic is not an instant — it is a hundred and
- * some strips, each photographed as the satellite came over, sewn
- * together. The clouds on this globe are where they were yesterday
- * morning, over you and over everywhere else. That is what a daily
+ * **It is a day old, and every part of it was taken at the same hour.**
+ * The satellite is in a polar orbit and crosses each place at about half
+ * past one, local time, so a global mosaic is not an instant — it is a
+ * dozen and some strips, each photographed as the satellite came over,
+ * sewn together. The clouds on this globe are where they were yesterday
+ * after lunch, over you and over everywhere else. That is what a daily
  * satellite mosaic *is*, and this app would rather say so than pretend to
  * a live picture nobody publishes for nothing.
  *
- * The seams show, and they are meant to. Near the equator the orbits do
- * not quite overlap and the mosaic has thin black wedges between them —
- * places nobody flew over that day. They come through as no cloud at all,
- * which is honest: the answer there is not "clear", it is "unphotographed",
- * and the map underneath showing through is the closest a clock can get to
- * saying that.
+ * Which satellite is [LAYERS]. It was one, Terra, and on the 2nd of
+ * December 2026 Terra had nothing more to show: every day since is a
+ * black picture, and the globe went without a cloud for three weeks and
+ * said nothing about it.
  *
  * The fetching and the keeping are [CloudStore]. What is here is the URL
  * and the one rule that turns a photograph into a veil.
@@ -39,14 +37,28 @@ object SatelliteClouds {
     const val HOST = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
 
     /**
-     * Which product.
+     * Which product, off which satellite, in the order they are asked.
      *
      * Corrected reflectance rather than one of the cloud-fraction science
      * layers, which are rendered as a false-colour ramp and look like a
      * chart of the weather rather than a photograph of it. This is what
      * the earth looked like.
+     *
+     * Measured on 22 December 2026, on twelve days since 20 November, by
+     * the rule below: NOAA-20 and NOAA-21 photograph all but three or four
+     * parts in a thousand of the belt within fifteen degrees of the
+     * equator, where MODIS — Terra's and Aqua's — leaves twelve in a
+     * hundred to be filled from the day before; and on the days Terra
+     * still saw, their cloud agrees with Terra's better than Aqua's does
+     * (0.50 against 0.40). So those two first, and the two older ones for
+     * a day neither has.
      */
-    const val LAYER = "MODIS_Terra_CorrectedReflectance_TrueColor"
+    val LAYERS = listOf(
+        SatellitePhoto.LAYER,
+        SatellitePhoto.SECOND,
+        "MODIS_Aqua_CorrectedReflectance_TrueColor",
+        "MODIS_Terra_CorrectedReflectance_TrueColor"
+    )
 
     /**
      * How big a picture to ask for.
@@ -84,7 +96,8 @@ object SatelliteClouds {
     }
 
     /**
-     * The whole request: one equirectangular picture of the world.
+     * Where to ask for a day by name, in order — which is how a year of
+     * them is fetched: one equirectangular picture of the world.
      *
      * No location in it, and that is worth saying out loud. Every other
      * thing this app fetches carries a latitude and a longitude, rounded
@@ -92,21 +105,12 @@ object SatelliteClouds {
      * where you are afterwards, on the phone. There is nothing in this
      * request that says who is asking.
      */
-    fun url(nowMs: Long): String = url(dayFor(nowMs))
-
-    /**
-     * And for a day by name, which is how a week of them is fetched.
-     *
-     * The store keeps one picture per day so the globe can be wound
-     * backwards through the week — see [CloudStore] — and asks for them
-     * by the day rather than by an instant, because "thirty hours before
-     * some time on that day" is a sum that has already been done by then.
-     */
-    fun url(day: String): String =
+    fun urls(day: String): List<String> = LAYERS.map { layer ->
         "$HOST?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0" +
-            "&LAYERS=$LAYER&CRS=EPSG:4326&BBOX=-90,-180,90,180" +
+            "&LAYERS=$layer&CRS=EPSG:4326&BBOX=-90,-180,90,180" +
             "&WIDTH=$WIDTH&HEIGHT=$HEIGHT&FORMAT=image/jpeg" +
             "&TIME=$day"
+    }
 
     /**
      * Which clouds the globe wears.

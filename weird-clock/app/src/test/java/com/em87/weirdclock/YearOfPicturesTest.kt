@@ -103,21 +103,67 @@ class YearOfPicturesTest {
     }
 
     /**
-     * A service with nothing to give is asked a bounded number of times a
-     * run: the week's seven, and twice the sixty behind them — not every
-     * day of the year, each time the clock asks.
+     * A service that does not answer is given up on after a few requests —
+     * not asked for every day of the year from every satellite, twenty
+     * seconds at a time, each time the clock asks.
      */
     @Test
-    fun `a service with nothing to give is asked a bounded number of times`() {
+    fun `a service that does not answer is given up on`() {
         wifi = true
         CloudStore.fetch = CloudStore.Fetch { url ->
             asked += url
             null
         }
-        val now = TimeKeeper.nowMs()
-        CloudStore.refresh(context, now)
-        println("MEASURE one run against a service with nothing: ${asked.size} requests")
-        assertEquals(CloudStore.KEEP_DAYS + 2 * DailyImageStore.BACKFILL, asked.size)
+        CloudStore.refresh(context, TimeKeeper.nowMs())
+        println("MEASURE one run against a service that does not answer: ${asked.size} requests")
+        // Once for the week, and once more for the year behind it.
+        assertEquals(2 * DailyImageStore.GIVE_UP, asked.size)
+    }
+
+    /** And one with nothing but black pictures is asked for a bounded number of days: the week's, and twice the sixty behind them. */
+    @Test
+    fun `a service with nothing to show is asked for a bounded number of days`() {
+        wifi = true
+        val black = java.io.ByteArrayOutputStream().also { out ->
+            android.graphics.Bitmap.createBitmap(72, 36, android.graphics.Bitmap.Config.ARGB_8888)
+                .apply { eraseColor(android.graphics.Color.BLACK) }
+                .compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
+        }.toByteArray()
+        CloudStore.fetch = CloudStore.Fetch { url ->
+            asked += url
+            black
+        }
+        CloudStore.refresh(context, TimeKeeper.nowMs())
+        assertEquals(CloudStore.KEEP_DAYS + 2 * DailyImageStore.BACKFILL, days().size)
+    }
+
+    /** Carried off the wifi in the middle of the year, it stops there. */
+    @Test
+    fun `off the wifi the year stops where it is`() {
+        wifi = true
+        CloudStore.fetch = CloudStore.Fetch { url ->
+            asked += url
+            if (asked.size == 20) wifi = false
+            sample()
+        }
+        CloudStore.refresh(context, TimeKeeper.nowMs())
+        assertEquals("it went on over a data plan", 20, asked.size)
+    }
+
+    /** Thrown away while it is coming down, none of it goes on being written. */
+    @Test
+    fun `the pictures thrown away while they come down stay away`() {
+        wifi = true
+        CloudStore.fetch = CloudStore.Fetch { url ->
+            asked += url
+            if (asked.size == 12) CloudStore.forget(context)
+            sample()
+        }
+        CloudStore.refresh(context, TimeKeeper.nowMs())
+        val left = context.cacheDir.list()!!.count { it.startsWith("clouds-") }
+        println("MEASURE thrown away at the twelfth picture: ${asked.size} asked for, $left left on the disc")
+        assertEquals(12, asked.size)
+        assertTrue("$left pictures nobody will tidy", left <= 1)
     }
 
     @Test

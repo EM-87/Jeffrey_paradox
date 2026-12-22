@@ -322,7 +322,7 @@ class NightBarTest {
                 // What the app can see of itself, below a rule of its own.
                 // The one category here that reaches outside the phone.
                 "pref_ifttt", "pref_ifttt_key", "pref_ifttt_lead",
-                "pref_armed", "pref_tick_precision", "pref_residence_seen"
+                "pref_armed", "pref_tick_precision", "pref_residence_seen", "pref_last_fall"
             )
         )
         for ((xml, expected) in screens) {

@@ -17,10 +17,58 @@ object WorldClocks {
     /** One city: what it is called, and what time it is there. */
     class City(val tzId: String) {
 
-        /** The last part of the zone's name, which is the city in it. */
-        val name: String = tzId.substringAfterLast('/').replace('_', ' ')
+        /** What it is called in the phone's own language — see [nameOf]. */
+        val name: String by lazy { nameOf(tzId) }
 
         val zone: TimeZone by lazy { TimeZone.getTimeZone(tzId) }
+    }
+
+    /**
+     * What a zone's city is called where the phone is from: Tokio, Londres
+     * and Nueva York to somebody who reads Spanish.
+     *
+     * The zone's own name has the city in it, in English, and that is what
+     * was shown and what had to be typed: a Spaniard looking for Tokio was
+     * told there was no such city. The phone has the names in every
+     * language it speaks — the CLDR's exemplar cities, which Android has
+     * handed out since the oldest one this runs on.
+     */
+    fun nameOf(tzId: String, locale: java.util.Locale = java.util.Locale.getDefault()): String =
+        named.getOrPut(locale.toLanguageTag() + " " + tzId) {
+            try {
+                // By the one name the CLDR keeps for the zone, which for
+                // some is not this one: Calcutta's is Calcuta, and
+                // Kolkata's nothing at all.
+                android.icu.text.TimeZoneNames.getInstance(android.icu.util.ULocale.forLocale(locale))
+                    .getExemplarLocationName(android.icu.util.TimeZone.getCanonicalID(tzId) ?: tzId)
+            } catch (e: RuntimeException) {
+                null
+            }?.takeIf { it.isNotBlank() } ?: tzId.substringAfterLast('/').replace('_', ' ')
+        }
+
+    /** The names already looked up. */
+    private val named = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * What a world clock is of until somebody says: these, less any that
+     * keeps the phone's own hour, and no more than three.
+     *
+     * It was UTC, which is not a place. On the dial that was a little clock
+     * called UTC; on the globe it was nothing at all — the switch went on,
+     * and there was no dot anywhere, and no way to tell that from a world
+     * clock that does not work.
+     */
+    private val STARTERS = listOf("America/New_York", "Asia/Tokyo", "Europe/London", "Australia/Sydney")
+
+    private const val STARTING = 3
+
+    /** The zones chosen, in order; the ones it starts with if none ever have been. */
+    fun ids(prefs: SharedPreferences, nowMs: Long = TimeKeeper.nowMs()): List<String> {
+        prefs.getStringSet(Prefs.WORLD_TZS, null)?.let { return it.sorted() }
+        // From before there could be more than one.
+        prefs.getString(Prefs.WORLD_TZ, null)?.let { return listOf(it) }
+        val here = TimeZone.getDefault().getOffset(nowMs)
+        return STARTERS.filter { TimeZone.getTimeZone(it).getOffset(nowMs) != here }.take(STARTING).sorted()
     }
 
     /**
@@ -35,11 +83,6 @@ object WorldClocks {
     /** The cities chosen, or nothing if the world clock is switched off. */
     fun chosen(prefs: SharedPreferences): List<City> {
         if (!prefs.getBoolean(Prefs.WORLD_CLOCK, false)) return emptyList()
-        val set = prefs.getStringSet(Prefs.WORLD_TZS, null)
-        val ids =
-            if (set != null) set.toList().sorted()
-            // Migration from the old single-city preference.
-            else listOf(prefs.getString(Prefs.WORLD_TZ, "UTC") ?: "UTC")
-        return ids.take(MOST).map { City(it) }
+        return ids(prefs).take(MOST).map { City(it) }
     }
 }

@@ -61,7 +61,7 @@ object CloudStore {
         prefix = "clouds-",
         suffix = ".jpg",
         whenKey = "pref_clouds_at",
-        sources = { day -> listOf(SatelliteClouds.url(day)) },
+        sources = { day -> SatelliteClouds.urls(day) },
         dayOf = { atMs -> SatelliteClouds.dayFor(atMs) },
         yearDays = DailyImageStore.YEAR_DAYS
     )
@@ -110,7 +110,7 @@ object CloudStore {
      */
     fun worn(context: Context, atMs: Long = TimeKeeper.nowMs()): DailyImageStore.Worn? {
         if (!wanted(context)) return null
-        return store.worn(context, atMs)
+        return store.worn(context, WeatherAhead.whose(atMs, TimeKeeper.nowMs()) ?: return null)
     }
 
     /**
@@ -127,11 +127,12 @@ object CloudStore {
     /**
      * The clouds for a globe showing [atMs], which is not always now.
      *
-     * The nearest day at or before the one asked for, because that is what
-     * the sky over a place actually was — see
+     * The nearest day at or before the one asked for, within the week,
+     * because that is what the sky over a place actually was — see
      * [DailyImageStore.dayCached] — with the gaps between the
      * satellite's passes filled from the day before it, when the phone
-     * has that day too: see [SatelliteClouds.fill].
+     * has that day too: see [SatelliteClouds.fill]. And ahead of now, the
+     * present's — see [WeatherAhead].
      *
      * Every day the phone has is kept made, and the same field handed
      * back for as long as it is made of the same two files: the globe
@@ -140,7 +141,7 @@ object CloudStore {
      */
     fun cached(context: Context, atMs: Long = TimeKeeper.nowMs()): SatelliteClouds.Field? {
         if (!wanted(context)) return null
-        val day = store.dayCached(context, atMs) ?: return null
+        val day = store.dayCached(context, WeatherAhead.whose(atMs, TimeKeeper.nowMs()) ?: return null) ?: return null
         return made(context, day)
     }
 

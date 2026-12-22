@@ -756,13 +756,13 @@ class ChimePlayer {
      *
      * They are synthesised and not recorded, and that is a real limitation
      * rather than a preference: a convincing cockerel is a recording of a
-     * cockerel, and the app has exactly one recording in it (a newborn,
-     * CC0) because a recording has a licence attached and arithmetic does
-     * not. So these are impressions. The rattle is the closest to the real
-     * thing — a rattlesnake is literally noise switched on and off sixty
-     * times a second, which is a thing arithmetic is good at — and the dog
-     * is the furthest, because a bark is a vocal tract and this is four
-     * harmonics and a formant.
+     * cockerel, and the app has four recordings in it (a newborn, wolves,
+     * coyotes and a fox — see [Recordings]) because a recording has a
+     * licence attached and arithmetic does not. So these are impressions.
+     * The rattle is the closest to the real thing — a rattlesnake is
+     * literally noise switched on and off sixty times a second, which is
+     * a thing arithmetic is good at — and the dog is the furthest, because
+     * a bark is a vocal tract and this is four harmonics and a formant.
      *
      * What they are all good at is the job: being unignorable at six in the
      * morning and not being a bell. Each is measured against the bells for

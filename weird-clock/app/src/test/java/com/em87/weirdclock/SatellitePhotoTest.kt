@@ -55,10 +55,10 @@ class SatellitePhotoTest {
             assertTrue(url, "WIDTH=1024&HEIGHT=512" in url)
             assertTrue(url, url.endsWith("&TIME=2026-11-22"))
         }
-        // The same request the veil's photograph is, but for the layer and the size.
+        // The same requests the veil's photograph is, but for the size.
         assertEquals(
-            SatelliteClouds.url("2026-11-22"),
-            urls[0].replace(SatellitePhoto.LAYER, SatelliteClouds.LAYER).replace("WIDTH=1024&HEIGHT=512", "WIDTH=720&HEIGHT=360")
+            SatelliteClouds.urls("2026-11-22").take(2),
+            urls.map { it.replace("WIDTH=1024&HEIGHT=512", "WIDTH=720&HEIGHT=360") }
         )
     }
 

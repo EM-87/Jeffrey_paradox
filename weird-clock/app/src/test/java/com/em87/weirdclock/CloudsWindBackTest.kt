@@ -29,9 +29,9 @@ import java.io.File
  * here against a week of pictures that differ in nothing but their grey,
  * which makes a day's clouds tell on the glass as a shade.
  *
- * And what happens past the week: a globe wound to a day the phone has no
- * picture of should say so and wear the nearest day it has, not quietly
- * wear the newest.
+ * And what happens where there is no picture: past the week the globe
+ * wears no clouds, and a day missing from it wears the one before it and
+ * says so.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -156,34 +156,41 @@ class CloudsWindBackTest {
     }
 
     /**
-     * Past the week there is no picture, and the globe says so.
+     * Past the week there is no picture, and the globe wears none.
      *
-     * It wears the nearest day it has, which is the oldest, with a word
-     * on the face naming that day — not the newest in silence, which was
-     * a globe wound back ten days wearing this morning's weather.
+     * It wore the oldest the phone had, with a word on the face naming the
+     * day. With a year of days on the phone the oldest is another season's.
      */
     @Test
-    fun `wound back past the week the globe wears the oldest day and says so`() {
+    fun `wound back past the week the globe wears no clouds and says nothing`() {
         val globe = globe()
-        globe.atMs = noon() - 6 * day
-        val oldest = shot(globe, null)
-        globe.atMs = noon()
-        val newest = shot(globe, null)
-        globe.atMs = noon() - 9 * day
-        val beyond = shot(globe, "clouds-wound-back-9")
-        println(
-            "WINDBACK beyond the week: wears ${beyond.joinToString("/")}; oldest is ${oldest.joinToString("/")}, newest ${newest.joinToString("/")}; worn day ${globe.cloudsWornForTest()}"
-        )
-        assertEquals(
-            "past the week it should wear the oldest day it has",
-            CloudStore.dayOf(noon() - 6 * day), globe.cloudsWornForTest()
-        )
-        assertTrue("it wore the newest, not the oldest", apart(beyond, oldest) < 3 && apart(beyond, newest) > 30)
-        // And it says so: a word on the face naming the day worn — the
-        // 14th of June, which is what the oldest picture is of — where
-        // a globe on a day it has says nothing.
+        val newest = shot(globe.apply { atMs = noon() }, null)
+        globe.atMs = noon() - 14 * day
+        val beyond = shot(globe, "clouds-wound-back-14")
+        globe.cloudsOn = null
+        globe.cloudsDayOn = null
+        globe.clouds = null
+        val bare = shot(globe, null)
+        println("WINDBACK beyond the week: ${beyond.joinToString("/")}; the map alone ${bare.joinToString("/")}; today ${newest.joinToString("/")}")
+        assertTrue("a day the phone has no picture of wore clouds", apart(beyond, bare) == 0)
+        assertTrue("and today it wore none", apart(newest, bare) > 30)
+        assertEquals(null, globe.legendForTest())
+    }
+
+    /**
+     * And a hole in the week is filled with the day before it, and said:
+     * a word on the face naming the day worn.
+     */
+    @Test
+    fun `a day missing from the week wears the one before it and says which`() {
+        val globe = globe()
+        for (back in 2..3) File(context.cacheDir, "clouds-${CloudStore.dayOf(noon() - back * day)}.jpg").delete()
+        globe.atMs = noon() - 2 * day
+        shot(globe, "clouds-a-day-missing")
+        assertEquals(CloudStore.dayOf(noon() - 4 * day), globe.cloudsWornForTest())
+        // The 16th of June, which is what the picture is of.
         val said = globe.legendForTest()
-        assertTrue("no word on the face for a day the phone has no picture of: $said", said != null && said.contains("14"))
+        assertTrue("no word on the face for a day the phone has no picture of: $said", said != null && said.contains("16"))
         // Drawn, not only said: the pill sits low on the face, and the
         // same patch of ocean on the globe wound to a day it has is bare.
         fun patch(v: HemisphereView): IntArray {
@@ -197,7 +204,7 @@ class CloudsWindBackTest {
             return intArrayOf((r / n).toInt(), (g / n).toInt(), (b / n).toInt())
         }
         val pill = patch(globe)
-        globe.atMs = noon() - 6 * day
+        globe.atMs = noon() - 4 * day
         // Drawn first: the globe asks which day it is wearing as it draws.
         val bare = patch(globe)
         assertEquals("a word on the face on a day it has: ${globe.legendForTest()}", null, globe.legendForTest())

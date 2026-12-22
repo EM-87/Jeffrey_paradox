@@ -6975,25 +6975,19 @@ class ClockView @JvmOverloads constructor(
             calendarEntrance?.cancel()
             calendarEntrance = null
             if (value) {
-                calendarEntrance = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                    startDelay = CALENDAR_HOLD_MS
-                    duration = CALENDAR_ZOOM_MS
-                    // Evenly as a ratio, and without a jerk at either end —
-                    // see [Entrance]; the globe's entrance comes in the same.
-                    interpolator = android.view.animation.LinearInterpolator()
-                    addUpdateListener {
-                        orreryZoom = Entrance.scale(1f, Orrery.MAX_ZOOM, it.animatedFraction)
-                        invalidate()
-                    }
-                    start()
-                }
+                // Evenly as a ratio, and without a jerk at either end — see
+                // [Entrance]; the globe's entrance comes in the same.
+                calendarEntrance = HandClocked(CALENDAR_ZOOM_MS, afterMs = CALENDAR_HOLD_MS) {
+                    orreryZoom = Entrance.scale(1f, Orrery.MAX_ZOOM, it)
+                    invalidate()
+                }.also { it.start() }
             }
             orreryZoom = 1f
             invalidate()
         }
 
     /** The sky on its way in to the year, while it is. */
-    private var calendarEntrance: android.animation.ValueAnimator? = null
+    private var calendarEntrance: HandClocked? = null
 
     /**
      * The planets that have been knocked off their orbits.
@@ -7047,11 +7041,6 @@ class ClockView @JvmOverloads constructor(
     /** The instant the solar system is showing. */
     internal fun orreryMs(): Long =
         displayNowMs() + (visualOffsetSeconds * 1000.0).toLong() + winding.windBack()
-
-    /**
-     * How far the sky is wound at this instant — the whole offset, or what
-     * is left of it while it runs home.
-     */
 
     /**
      * Carries the sky to a wound offset, travelling rather than cutting.

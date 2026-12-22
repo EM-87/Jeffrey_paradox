@@ -151,7 +151,7 @@ class LiveCloudsOnTheGlobeTest {
             val world = c.get().hemisphereForTest()!!
             val screen = c.get().findViewById<View>(android.R.id.content)
             world.atMs = now
-            draw(screen)
+            world.wornOn(screen)
             // Now: five o'clock's frame, the newest there is, with the
             // day's photograph past where its satellites see — see
             // [CloudsOverThePolesTest].
@@ -173,7 +173,9 @@ class LiveCloudsOnTheGlobeTest {
             assertTrue("not the frame of the hour the world was turned to", theHours(world.clouds!!, 3))
 
             // Turned back two days, which the hours do not reach: the
-            // day's photograph, and a word on the face for which day.
+            // day's photograph — the day before's, for one the phone has
+            // not got — and a word on the face for which day.
+            File(context.cacheDir, "clouds-2026-11-20.jpg").writeBytes(bytes("gibs-clouds-2026-11-21.jpg"))
             world.windForTest(-48 * hour)
             aSecond()
             draw(screen)
@@ -185,7 +187,7 @@ class LiveCloudsOnTheGlobeTest {
             val said = world.legendForTest()
             // The day's clouds named as that, and not only the day the
             // world is wound to, which the face says for its own reasons.
-            val wanted = context.getString(R.string.hemisphere_clouds_legend, "22 Nov")
+            val wanted = context.getString(R.string.hemisphere_clouds_legend, "20 Nov")
             assertTrue("no word for which day's clouds: $said", said != null && wanted in said)
 
             // And back to now: five o'clock's again, and the very same
@@ -193,7 +195,7 @@ class LiveCloudsOnTheGlobeTest {
             // kept made: see [Shelf].
             world.windForTest(0L)
             aSecond()
-            draw(screen)
+            world.wornOn(screen)
             assertSame("five o'clock's was made again", newest, world.clouds)
             assertEquals(null, world.legendForTest())
         }
@@ -265,7 +267,7 @@ class LiveCloudsOnTheGlobeTest {
             c.setup()
             val world = c.get().hemisphereForTest()!!
             world.atMs = now
-            draw(c.get().findViewById<View>(android.R.id.content))
+            world.wornOn(c.get().findViewById(android.R.id.content))
             assertSame(CloudStore.cached(context, now), world.clouds)
             assertNotNull(world.clouds)
         }
@@ -281,7 +283,7 @@ class LiveCloudsOnTheGlobeTest {
             c.setup()
             val world = c.get().hemisphereForTest()!!
             world.atMs = now
-            draw(c.get().findViewById<View>(android.R.id.content))
+            world.wornOn(c.get().findViewById(android.R.id.content))
             assertSame(CloudStore.cached(context, now), world.clouds)
             val deadline = System.currentTimeMillis() + 10_000L
             while (asked.isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(20)

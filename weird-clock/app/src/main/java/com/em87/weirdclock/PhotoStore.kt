@@ -45,7 +45,7 @@ object PhotoStore {
      */
     fun worn(context: Context, atMs: Long = TimeKeeper.nowMs()): DailyImageStore.Worn? {
         if (!wanted(context)) return null
-        return store.worn(context, atMs)
+        return store.worn(context, WeatherAhead.whose(atMs, TimeKeeper.nowMs()) ?: return null)
     }
 
     /** Which days the phone has, for the settings row. */
@@ -64,7 +64,7 @@ object PhotoStore {
      */
     fun cached(context: Context, atMs: Long = TimeKeeper.nowMs()): SatellitePhoto.Picture? {
         if (!wanted(context)) return null
-        val day = store.dayCached(context, atMs) ?: return null
+        val day = store.dayCached(context, WeatherAhead.whose(atMs, TimeKeeper.nowMs()) ?: return null) ?: return null
         return made(context, day)
     }
 
@@ -94,8 +94,10 @@ object PhotoStore {
         return shelf.keep(key, SatellitePhoto.picture(pixels, w, h))
     }
 
-    // The week, made: a megabyte a day.
-    private val shelf = Shelf<SatellitePhoto.Picture>(8L shl 20) { 4L * it.pixels.size }
+    // The week, made: two megabytes a day. There was room for four days,
+    // and the week is made nearest first — so what the last three pushed
+    // off the shelf was today.
+    private val shelf = Shelf<SatellitePhoto.Picture>(16L shl 20) { 4L * it.pixels.size }
 
     /** For the tests: how many days are kept made. */
     internal fun shelvedForTest(): Int = shelf.size

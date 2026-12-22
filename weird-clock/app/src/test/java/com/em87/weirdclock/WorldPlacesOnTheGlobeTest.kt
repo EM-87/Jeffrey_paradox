@@ -354,6 +354,151 @@ class WorldPlacesOnTheGlobeTest {
             // the second and has nowhere to put it.
             assertEquals(HemisphereView.PLACE_COLOURS[2], places[1].colour)
             assertEquals(35.6544, places[1].lat, 1e-4)
+            assertEquals("New York", places[0].name)
         }
+    }
+
+    // ------------------------------------------------ "ni el reloj mundial"
+
+    private fun named(tz: String, i: Int): HemisphereView.Place {
+        val p = ZonePlaces.of(context, tz)!!
+        return HemisphereView.Place(p.lat, p.lon, TimeZone.getTimeZone(tz), HemisphereView.PLACE_COLOURS[i], WorldClocks.nameOf(tz, java.util.Locale("es")))
+    }
+
+    private val six = listOf("Asia/Tokyo", "America/New_York", "Europe/London", "Australia/Sydney", "America/Mexico_City", "Asia/Kolkata")
+
+    /** Tokio and not Tokyo, to somebody whose phone is in Spanish: by what it is called there, and by what it is spelled like here. */
+    @Test
+    fun `cities go by their names in the phone's language, and are found by either`() {
+        val es = java.util.Locale("es")
+        assertEquals(listOf("Tokio", "Nueva York", "Londres"), listOf("Asia/Tokyo", "America/New_York", "Europe/London").map { WorldClocks.nameOf(it, es) })
+        assertEquals("Tokyo", WorldClocks.nameOf("Asia/Tokyo", java.util.Locale.ENGLISH))
+        assertEquals("the zone's new name has no name of its own", "Calcuta", WorldClocks.nameOf("Asia/Kolkata", es))
+        assertEquals("a zone nobody has heard of has its own", "Atlantis", WorldClocks.nameOf("Nowhere/Atlantis", es))
+        val was = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(es)
+        try {
+            val finder = CityFinder(context)
+            fun first(typed: String) = finder.find(typed).firstOrNull()?.tzId
+            assertEquals("Asia/Tokyo", first("tokio"))
+            assertEquals("Asia/Tokyo", first("TOKYO"))
+            assertEquals("America/New_York", first("nueva york"))
+            assertEquals("America/New_York", first("new york"))
+            assertEquals("Europe/London", first("londr"))
+            assertEquals("accents are minded", "America/Mexico_City", first("mexico"))
+            assertEquals(0, finder.find("atlantis").size)
+            assertEquals("nothing typed is not every city", finder.all.size, finder.find("  ").size)
+            println("MEASURE ${finder.all.size} cities to find; the first by name: ${finder.all.take(4).map { it.name }}")
+        } finally {
+            java.util.Locale.setDefault(was)
+        }
+    }
+
+    /** What each says: its name, its own hour, and the day where it is another day. */
+    @Test
+    fun `a city says its name and its hour, and the day when it is another`() {
+        android.provider.Settings.System.putString(context.contentResolver, android.provider.Settings.System.TIME_12_24, "24")
+        PhoneZone.move("Europe/Madrid")
+        try {
+            day = "2026-12-22"
+            val world = globe(Hemisphere.View.NORTH, 12, emptyList())
+            assertEquals("Tokio 21:00", world.placeSays(named("Asia/Tokyo", 0), at(12)))
+            assertEquals("Tokio 03:00 +1", world.placeSays(named("Asia/Tokyo", 0), at(18)))
+            assertEquals("Honolul\u00fa 22:00 \u22121", world.placeSays(named("Pacific/Honolulu", 0), at(8)))
+            assertEquals("Londres 12:00", world.placeSays(named("Europe/London", 0), at(12)))
+        } finally {
+            PhoneZone.goHome()
+        }
+    }
+
+    /** Switched on with nothing chosen, there is something on the globe. It was UTC, which is nowhere. */
+    @Test
+    fun `switched on for the first time the world clock has cities, and all of them a place`() {
+        prefs.edit().clear().putBoolean(Prefs.WORLD_CLOCK, true).commit()
+        try {
+            for (home in listOf("Europe/Madrid", "Europe/London", "Asia/Tokyo", "America/New_York", "America/Lima", "Pacific/Auckland")) {
+                PhoneZone.move(home)
+                val cities = WorldClocks.chosen(prefs)
+                assertEquals("from $home: ${cities.map { it.tzId }}", 3, cities.size)
+                for (city in cities) {
+                    assertNotNull("$city has nowhere to put its dot", ZonePlaces.of(context, city.tzId))
+                    assertTrue("${city.tzId} keeps the hour of $home", city.zone.getOffset(TimeKeeper.nowMs()) != TimeZone.getDefault().getOffset(TimeKeeper.nowMs()))
+                }
+            }
+        } finally {
+            PhoneZone.goHome()
+        }
+        // And what somebody has chosen is left as it is, one or none.
+        prefs.edit().putStringSet(Prefs.WORLD_TZS, emptySet()).commit()
+        assertEquals(0, WorldClocks.chosen(prefs).size)
+        prefs.edit().remove(Prefs.WORLD_TZS).putString(Prefs.WORLD_TZ, "UTC").commit()
+        assertEquals(listOf("UTC"), WorldClocks.chosen(prefs).map { it.tzId })
+        assertEquals("universal time is kept nowhere", 51.4769, ZonePlaces.of(context, "UTC")!!.lat, 1e-4)
+    }
+
+    /**
+     * Six cities, from every side of the world and at every hour of a day,
+     * at both ends of the pinch: every word on the glass, and none over
+     * another or over a dot by more than a corner of it.
+     */
+    @Test
+    fun `the cities' words keep off each other and stay on the glass`() {
+        day = "2026-12-22"
+        val places = six.mapIndexed { i, tz -> named(tz, i) }
+        var worst = 0.0
+        var drawnWords = 0
+        for (which in Hemisphere.View.entries) for (zoom in listOf(Hemisphere.ZOOM_MIN, Hemisphere.ZOOM_MAX)) for (hour in 0..23) {
+            val world = globe(which, hour, places)
+            world.measure(
+                View.MeasureSpec.makeMeasureSpec(side, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(2 * side, View.MeasureSpec.EXACTLY)
+            )
+            world.layout(0, 0, side, 2 * side)
+            world.zoom = zoom
+            world.located = true
+            world.draw(Canvas(Bitmap.createBitmap(side, 2 * side, Bitmap.Config.ARGB_8888)))
+            val words = world.placeWordsForTest()
+            assertEquals(6, words.size)
+            for ((i, a) in words.withIndex()) {
+                drawnWords++
+                assertTrue("$which at $hour: ${six[i]} is off the glass at $a", a.left >= 0f && a.right <= side && a.top >= 0f && a.bottom <= 2 * side)
+                for (b in words.drop(i + 1)) {
+                    val w = minOf(a.right, b.right) - maxOf(a.left, b.left)
+                    val h = minOf(a.bottom, b.bottom) - maxOf(a.top, b.top)
+                    if (w > 0 && h > 0) worst = maxOf(worst, (w * h / minOf(a.width() * a.height(), b.width() * b.height())).toDouble())
+                }
+            }
+        }
+        println("MEASURE $drawnWords words of six cities round a day: the most of one under another %.3f".format(worst))
+        assertTrue("one city's word is written over another's: $worst", worst < 0.05)
+    }
+
+    /** Drawn, in the city's colour, and there with no ring of hours to point at. */
+    @Test
+    fun `the world opened out says which city is which and what time it is there`() {
+        day = "2026-12-22"
+        val places = six.mapIndexed { i, tz -> named(tz, i) }
+        for (which in Hemisphere.View.entries) {
+            val world = globe(which, 10, places)
+            world.zoom = Hemisphere.ZOOM_MAX
+            val drawn = glass(world, "world-names-${which.key}")
+            val bare = glass(globe(which, 10, emptyList()).apply { zoom = Hemisphere.ZOOM_MAX })
+            for ((i, at) in world.placeWordsForTest().withIndex()) {
+                var inked = 0
+                for (y in at.top.toInt() until at.bottom.toInt()) for (x in at.left.toInt() until at.right.toInt()) {
+                    val p = y * side + x
+                    if (p in drawn.indices && drawn[p] != bare[p] && near(drawn[p], places[i].colour)) inked++
+                }
+                assertTrue("$which: nothing is written beside ${six[i]}: $inked", inked > 60)
+            }
+        }
+    }
+
+    /** Within a few shades of [colour], or of it as faint as a place behind the world is written. */
+    private fun near(argb: Int, colour: Int): Boolean {
+        val most = maxOf((colour shr 16) and 0xFF, (colour shr 8) and 0xFF, colour and 0xFF)
+        val now = maxOf((argb shr 16) and 0xFF, (argb shr 8) and 0xFF, argb and 0xFF)
+        if (now < most * 0.5) return false
+        return listOf(16, 8, 0).all { Math.abs(((argb shr it) and 0xFF).toDouble() / now - ((colour shr it) and 0xFF).toDouble() / most) < 0.15 }
     }
 }

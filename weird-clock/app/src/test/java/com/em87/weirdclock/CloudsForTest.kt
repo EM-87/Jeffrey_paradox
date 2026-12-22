@@ -30,3 +30,15 @@ internal fun HemisphereView.handedWhatItAskedFor() {
     } while (System.currentTimeMillis() < deadline)
     throw AssertionError("what the world asked for somewhere else never came back")
 }
+
+/**
+ * Draws a screen with a world on it that asks for its weather somewhere
+ * else, and again once it has been handed it: the first drawing never
+ * waits — see [HemisphereView.lookUp] — so it is the second that wears it.
+ */
+internal fun HemisphereView.wornOn(screen: android.view.View) {
+    fun draw() = screen.draw(android.graphics.Canvas(Bitmap.createBitmap(screen.width, screen.height, Bitmap.Config.ARGB_8888)))
+    draw()
+    handedWhatItAskedFor()
+    draw()
+}

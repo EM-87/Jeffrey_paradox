@@ -62,6 +62,17 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private val chimePlayer = ChimePlayer()
     private val handler = Handler(Looper.getMainLooper())
 
+    /** The app is up: it has been on the screen, and answering, for [UP_MS]. See [LastFall.opening]. */
+    private val up = Runnable { LastFall.opened(this) }
+
+    /** Throws away every picture of the world the phone has kept: they are fetched again. */
+    private fun forgetThePictures() {
+        CloudStore.forget(this)
+        PhotoStore.forget(this)
+        LiveCloudStore.forget(this)
+        NightLightStore.forget(this)
+    }
+
     // Center page (C0 clock / S0 hourglass).
     private var clockView: ClockView? = null
     private var clockContainer: View? = null
@@ -1361,7 +1372,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private var stage = 0f
     private var stageFrom = 0
     private var stageStart = 0f
-    private var stageSettling: android.animation.ValueAnimator? = null
+    private var stageSettling: HandClocked? = null
     private val stageOffsets = FloatArray(3)
 
     /** Where the dial was last put across the stage, so the bubbles floating off it are carried as far. */
@@ -1702,28 +1713,17 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * stand [to] on its spring — see [Stage.Spring] — from where it was and
      * as fast as it was going, to rest there without passing it; and
      * writes the dial's stand down, to be the one it stands at next time.
-     * Run as an animator through the spring's own time, so that the
-     * system's animation speed, and turning animations off, still hold.
+     * By the phone's clock, like everything else that moves here: as an
+     * animator it was over on its first frame wherever the system's
+     * animations are off — see [HandClocked] — and the card let go of was
+     * at its stand at once, which is what "violenta" was.
      */
     private fun settleStage(at: Float, to: Int, going: Float = 0f) {
         stageSettling?.cancel()
         val spring = Stage.Spring((at - to).toDouble(), going.toDouble(), Stage.stiffness(standWidth() / resources.displayMetrics.density))
-        val settling = android.animation.ValueAnimator.ofFloat(0f, 1f)
-        settling.duration = Math.round(spring.seconds * 1000).coerceAtLeast(1L)
-        settling.interpolator = android.view.animation.LinearInterpolator()
-        settling.addUpdateListener {
-            stage = (to + spring.offset(it.animatedFraction * spring.seconds)).toFloat()
-            placeStage()
-        }
-        settling.addListener(object : android.animation.AnimatorListenerAdapter() {
-            private var stopped = false
-
-            override fun onAnimationCancel(animation: android.animation.Animator) {
-                stopped = true
-            }
-
-            override fun onAnimationEnd(animation: android.animation.Animator) {
-                if (stopped) return
+        val settling = HandClocked(
+            Math.round(spring.seconds * 1000).coerceAtLeast(1L),
+            ended = {
                 stageSettling = null
                 val rest = Stage.rest(face, to)
                 stage = rest.toFloat()
@@ -1734,7 +1734,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 }
                 if (face == Face.ANALOG) prefs.edit().putInt(Prefs.EXHIBIT_STAND, rest).apply()
             }
-        })
+        ) {
+            stage = (to + spring.offset(it * spring.seconds)).toFloat()
+            placeStage()
+        }
         stageSettling = settling
         settling.start()
     }
@@ -1743,7 +1746,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     internal fun stageForTest(): Float = stage
 
     /** For the tests: the stage settling, to be run through by hand. */
-    internal fun settlingForTest(): android.animation.ValueAnimator? = stageSettling
+    internal fun settlingForTest(): HandClocked? = stageSettling
 
     /**
      * Stands the month beside the alarms on a phone on its side, or puts
@@ -1915,6 +1918,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // An opening that never got as far as being open: whatever it was,
+        // it is not going to be the pictures twice. They are all that is
+        // read off the phone and made into something here that can be had
+        // again, and a clock that does not open is no clock — "ya no
+        // abre", until the cache was cleared by hand. See [LastFall].
+        if (LastFall.opening(this)) forgetThePictures()
+        handler.postDelayed(up, UP_MS)
         // Asked for by the bedside clock's watch, or built again while it
         // was one: before anything is shown, so that what is shown first
         // is over the lock and on its side. A screen built again goes by
@@ -2631,6 +2641,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     override fun onStop() {
         started = false
+        // Left, and so it was open.
+        up.run()
         // Stopped by anything but our own settings is the app being left.
         if (borrowedFace != null && !inOwnSettings) leftWhileBorrowed = true
         // The bedside clock put to sleep with the power button is still
@@ -3006,6 +3018,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         handler.removeCallbacks(rebuildBehindSoon)
         handler.removeCallbacks(rebuildBehindNow)
         handler.removeCallbacks(endVisitIfLeft)
+        handler.removeCallbacks(up)
         chimePlayer.release()
         unplugged?.let {
             try {
@@ -6555,22 +6568,19 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         val pointing = prefs.getBoolean(Prefs.HEMISPHERE_COMPASS, false) && DayNight.hasFix()
         if (!pointing) world.sunAt = prefs.getInt(Prefs.HEMISPHERE_SUN_AT, 0).toDouble()
         listenForBearing(pointing || (sundialView?.compass ?: false))
+        // All of the weather looked up somewhere else, now as much as when
+        // the world is turned: see [HemisphereView.lookUp]. It was asked
+        // for here as well, on the thread that draws and for each page the
+        // app was built of, and nothing was on the screen until it had
+        // been made.
+        world.lookUp = HemisphereView.ELSEWHERE
         // The clouds, if they have been asked for and have arrived: the
         // hour's off the weather satellites where that kind is chosen
         // and a frame is near, and yesterday's photograph's otherwise.
         // Read off the disc and never fetched here — see [CloudStore]
         // and [LiveCloudStore], which fetch on threads of their own.
-        world.clouds = cloudsAt(TimeKeeper.nowMs())
-        // And which hour's or day's, once the world starts being turned
-        // — see [HemisphereView.cloudsOn].
         world.cloudsOn = { at -> cloudsAt(at) }
-        // The day is only worth naming when it is the day's photograph
-        // that is worn: an hourly frame is within hours of the instant
-        // shown or it is not worn at all.
-        world.cloudsDayOn = { at ->
-            if (LiveCloudStore.cached(this, at) != null) null
-            else CloudStore.worn(this, at) ?: PhotoStore.worn(this, at)
-        }
+        world.cloudsDayOn = { at -> CloudLayers.dayWorn(this, at) }
         // Or no veil at all and the day's photograph for the ground —
         // see [SatellitePhoto]. One kind of cloud is chosen, so of these
         // stores only the ones that kind uses have anything to hand over.
@@ -6582,13 +6592,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // And everything the phone already has, made ready before a finger
         // turns the world through it.
         CloudLayers.preload(this)
-        // And last night's lights, the same way: read off the disc here,
+        // And last night's lights, the same way: read off the disc,
         // fetched on threads of their own that touch nothing but files.
-        world.lights = NightLightStore.skyFor(this)
         world.lightsOn = { at -> NightLightStore.skyFor(this, at) }
-        // And all of it asked for somewhere else while the world is
-        // being turned — see [HemisphereView.lookUp].
-        world.lookUp = HemisphereView.ELSEWHERE
         if (NightLightStore.wanted(this)) NightLightStore.refreshInBackground(this)
         world.hourRing = prefs.getBoolean(Prefs.HEMISPHERE_RING, true)
         world.hourNumbers = prefs.getBoolean(Prefs.HEMISPHERE_NUMBERS, true)
@@ -6604,12 +6610,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             else alarms.filter { it.enabled }.map {
                 it.hour * 3_600_000L + it.minute * 60_000L
             }
-        // And the world clock's cities, a dot of its own colour on each.
+        // And the world clock's cities, a dot of its own colour on each,
+        // with what it is called and what its clocks say.
         world.places = WorldClocks.chosen(prefs).mapIndexedNotNull { i, city ->
             ZonePlaces.of(this, city.tzId)?.let {
                 HemisphereView.Place(
                     it.lat, it.lon, city.zone,
-                    HemisphereView.PLACE_COLOURS[i % HemisphereView.PLACE_COLOURS.size]
+                    HemisphereView.PLACE_COLOURS[i % HemisphereView.PLACE_COLOURS.size], city.name
                 )
             }
         }
@@ -6924,6 +6931,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     }
 
     companion object {
+        /** How long the app has to have been on the screen to count as open — see [LastFall.opening]. */
+        private const val UP_MS = 10_000L
+
         /**
          * How long the "just tomorrow" offer stays on screen.
          *

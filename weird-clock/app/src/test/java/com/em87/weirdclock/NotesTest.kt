@@ -101,12 +101,19 @@ class NotesTest {
         val adrift = mutableListOf<String>()
         for (file in sources()) {
             val lines = file.readLines()
+            // A plain block of words about a whole section is not a note on
+            // what is under it, and may stand over one that is.
+            var note = false
             for (i in 0 until lines.size - 1) {
                 val here = lines[i].trim()
+                if (here.startsWith("/*")) note = here.startsWith("/**")
                 val closes = here == "*/" ||
                     (here.startsWith("/**") && here.endsWith("*/") && here.length > 4)
-                if (closes && lines[i + 1].trim().startsWith("/**")) {
-                    adrift += "${file.name}:${i + 2}"
+                // The line under it, blank ones or not: two notes with a
+                // gap between them walked past this for longer still.
+                val next = (i + 1 until lines.size).firstOrNull { lines[it].isNotBlank() } ?: continue
+                if (note && closes && lines[next].trim().startsWith("/**")) {
+                    adrift += "${file.name}:${next + 1}"
                 }
             }
         }

@@ -20,11 +20,12 @@ object CloudLayers {
      *
      * The same field for the same two, as long as both are kept: the globe
      * projects a field once and keeps the projection against which field
-     * it was.
+     * it was. Ahead of now it is the present's: see [WeatherAhead].
      */
     fun at(context: Context, atMs: Long): SatelliteClouds.Field? {
-        val live = LiveCloudStore.cached(context, atMs)
-        val daily = CloudStore.cached(context, atMs)
+        val of = WeatherAhead.whose(atMs, TimeKeeper.nowMs()) ?: return null
+        val live = LiveCloudStore.cached(context, of)
+        val daily = CloudStore.cached(context, of)
         if (live == null) return daily
         if (daily == null || live.kept == null) return live
         synchronized(this) {
@@ -37,6 +38,18 @@ object CloudLayers {
             while (made.size > KEEP) made.removeAt(made.size - 1)
         }
         return both
+    }
+
+    /**
+     * Which day's picture a globe showing [atMs] wears, for the word on its
+     * face. Only when it is a day's photograph that is worn, as a veil or
+     * as the ground: an hour's frame is within hours of the instant or it
+     * is not worn at all.
+     */
+    fun dayWorn(context: Context, atMs: Long): DailyImageStore.Worn? {
+        val of = WeatherAhead.whose(atMs, TimeKeeper.nowMs()) ?: return null
+        if (LiveCloudStore.cached(context, of) != null) return null
+        return CloudStore.worn(context, of) ?: PhotoStore.worn(context, of)
     }
 
     private class Made(val live: SatelliteClouds.Field, val daily: SatelliteClouds.Field, val both: SatelliteClouds.Field)
@@ -66,7 +79,7 @@ object CloudLayers {
                 for (of in LiveCloudStore.onDisk(app).sortedBy { Math.abs(it - nowMs) }) at(app, of)
                 CloudStore.preload(app, nowMs)
                 PhotoStore.preload(app, nowMs)
-            } catch (e: RuntimeException) {
+            } catch (e: Throwable) {
                 android.util.Log.w("CloudLayers", "the pictures could not all be made ready", e)
             } finally {
                 loading.set(false)

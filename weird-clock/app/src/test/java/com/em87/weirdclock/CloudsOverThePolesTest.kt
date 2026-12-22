@@ -111,7 +111,7 @@ class CloudsOverThePolesTest {
             val world = c.get().hemisphereForTest()!!
             world.atMs = now
             val screen = c.get().findViewById<View>(android.R.id.content)
-            screen.draw(Canvas(Bitmap.createBitmap(screen.width, screen.height, Bitmap.Config.ARGB_8888)))
+            world.wornOn(screen)
             val worn = world.clouds
             assertNotNull("the globe wears no clouds", worn)
             val live = LiveCloudStore.cached(context, now)!!

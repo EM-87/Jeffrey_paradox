@@ -38,6 +38,7 @@
          both sets of rules leave out: fullBackupContent is read up to
          Android 11, dataExtractionRules from 12. -->
     <application
+        android:name=".WeirdClockApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"

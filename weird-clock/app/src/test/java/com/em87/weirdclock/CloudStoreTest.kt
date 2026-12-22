@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -14,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 
 /**
  * The largest thing this app ever downloads, and every reason not to.
@@ -143,44 +145,108 @@ class CloudStoreTest {
      * A day it has not got falls back to the nearest one it has.
      *
      * Which is what a photograph of the sky means: the nearest earlier day
-     * is what the weather actually was, and a globe wound back to before
-     * the first picture we ever fetched is better served by the oldest
-     * weather we have than by none.
+     * is what the weather actually was, as long as it is this week's.
      */
     @Test
-    fun `a day with no picture wears the nearest one there is`() {
+    fun `a day with no picture wears the nearest before it, and says how far off`() {
         val now = TimeKeeper.nowMs()
-        assertTrue(CloudStore.refresh(context, now))
-        val day = 24L * 60L * 60L * 1000L
-        assertNotNull("nothing for today", CloudStore.cached(context, now))
-        assertNotNull(
-            "nothing for a day nobody has fetched",
-            CloudStore.cached(context, now - 30L * day)
-        )
+        val day = DailyImageStore.DAY_MS
+        put(now)
+        put(now - 5 * day)
+        assertEquals(0, CloudStore.worn(context, now)!!.offDays)
+        val worn = CloudStore.worn(context, now - 2 * day)!!
+        assertEquals("not the nearest day before", CloudStore.dayOf(now - 5 * day), worn.day)
+        assertEquals(3, worn.offDays)
+        assertNotNull(CloudStore.cached(context, now - 2 * day))
+    }
+
+    /** One day's picture, put on the disc as a fetch would have left it. */
+    private fun put(atMs: Long) =
+        File(context.cacheDir, "clouds-${CloudStore.dayOf(atMs)}.jpg").writeBytes(sample())
+
+    /**
+     * And past the week, none.
+     *
+     * It was the newest, which is how a globe wound back ten days came to
+     * wear this morning's weather without a word; then it was the oldest,
+     * and then a year was kept, and the oldest could be of last winter.
+     */
+    @Test
+    fun `wound back past everything it has it wears nothing`() {
+        val now = TimeKeeper.nowMs()
+        val day = DailyImageStore.DAY_MS
+        for (back in 0..6) put(now - back * day)
+        assertNotNull("nothing at the end of the week", CloudStore.cached(context, now - 6 * day))
+        assertEquals("a month back it wore some other day", null, CloudStore.worn(context, now - 30 * day)?.day)
+        assertEquals(null, CloudStore.cached(context, now - 30 * day))
     }
 
     /**
-     * And the nearest, wound back past everything it has, is the oldest.
+     * "Las nubes del círculo polar iban cercando un círculo hasta completar
+     * el polo norte, casi a velocidad de vídeo."
      *
-     * It used to be the newest, which is how a globe wound back ten days
-     * came to wear this morning's weather without a word. Now it wears the
-     * oldest it has and says how many days off that is, so the globe can
-     * say so on its face.
+     * The satellite silent for three weeks, a year coming down behind them,
+     * and the globe standing at now: what it wears does not change with
+     * each picture that lands, and is not one of them.
      */
     @Test
-    fun `wound back past everything it has it wears the oldest and says how far`() {
+    fun `a year coming down does not go over the world as it lands`() {
         val now = TimeKeeper.nowMs()
-        assertTrue(CloudStore.refresh(context, now))
-        val day = 24L * 60L * 60L * 1000L
-        val fetched = asked.map { it.substringAfter("&TIME=") }.distinct().sorted()
-        assertTrue("one run should fetch a few days: $fetched", fetched.size >= 2)
-        val worn = CloudStore.worn(context, now - 30L * day)!!
-        assertEquals("not the oldest day it has", fetched.first(), worn.day)
-        // Thirty days back, less the days the oldest picture is itself
-        // behind now, give or take the day the clouds run late by design.
-        assertTrue("off by ${worn.offDays} days", worn.offDays in 25..30)
-        // And on a day it has, nothing is off.
-        assertEquals(0, CloudStore.worn(context, now)!!.offDays)
+        val day = DailyImageStore.DAY_MS
+        val worn = LinkedHashSet<String?>()
+        for (back in 20..80) {
+            put(now - back * day)
+            worn += CloudStore.worn(context, now)?.day
+        }
+        println("MEASURE sixty days landing behind a week of nothing: the globe at now wore $worn")
+        assertEquals(setOf<String?>(null), worn)
+    }
+
+    /**
+     * "Yendo al futuro también saltaban nubes… no hay nubes en el futuro."
+     *
+     * Ahead of now it is asked for the present's, and a day ahead for none
+     * — with a whole year on the disc, not one of them jumps in.
+     */
+    @Test
+    fun `ahead of now no other day's clouds jump in, and a day ahead there are none`() {
+        val now = TimeKeeper.nowMs()
+        val day = DailyImageStore.DAY_MS
+        for (back in 0..90) put(now - back * day)
+        val today = CloudStore.cached(context, now)
+        assertNotNull(today)
+        for (hours in listOf(1L, 6L, 12L, 23L)) {
+            assertSame("$hours hours ahead it wore another sky", today, CloudStore.cached(context, now + hours * 3_600_000L))
+            assertEquals(0, CloudStore.worn(context, now + hours * 3_600_000L)!!.offDays)
+        }
+        for (days in listOf(1L, 2L, 5L, 8L, 30L, 400L, 365_000L)) {
+            // And a minute: now has moved on since it was asked.
+            val at = now + days * day + 60_000L
+            assertEquals("$days days ahead there were clouds", null, CloudStore.cached(context, at))
+            assertEquals(null, CloudStore.worn(context, at)?.day)
+        }
+    }
+
+    /**
+     * Clouds from whichever satellite has the day: the first black, the
+     * second is asked, and nothing black is kept.
+     */
+    @Test
+    fun `a satellite gone dark is passed over for the next`() {
+        val black = java.io.ByteArrayOutputStream().also { out ->
+            android.graphics.Bitmap.createBitmap(72, 36, android.graphics.Bitmap.Config.ARGB_8888)
+                .apply { eraseColor(android.graphics.Color.BLACK) }
+                .compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
+        }.toByteArray()
+        CloudStore.fetch = CloudStore.Fetch { url ->
+            asked += url
+            if ("VIIRS" in url) black else sample()
+        }
+        assertTrue(CloudStore.refresh(context, TimeKeeper.nowMs()))
+        val first = asked.take(3).map { it.substringAfter("LAYERS=").substringBefore("_Corrected") }
+        assertEquals(listOf("VIIRS_NOAA20", "VIIRS_NOAA21", "MODIS_Aqua"), first)
+        assertEquals("a day served was asked of another satellite too", 3 * CloudStore.AT_A_TIME, asked.size)
+        assertNotNull(CloudStore.cached(context))
     }
 
     /**

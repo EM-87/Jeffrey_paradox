@@ -213,8 +213,9 @@ class PhotoOnTheGlobeTest {
         assertTrue(today.pixels.contentEquals(SatellitePhoto.picture(pixels, sent.width, sent.height).pixels))
         // A day back, the day before's — told from today's by its day,
         // whatever dates are on the files: three days fetched in one go
-        // can land in one tick of the clock. Past what the phone has,
-        // the oldest, and how far off it is.
+        // can land in one tick of the clock. A day the phone has not got,
+        // the one before it, and how far off that is. Past what the phone
+        // has, none: a photograph of a later day is not that day's.
         val tick = File(context.cacheDir, "photo-2026-11-22.jpg").lastModified()
         for (name in context.cacheDir.list()!!.filter { it.startsWith("photo-") }) {
             File(context.cacheDir, name).setLastModified(tick)
@@ -224,8 +225,14 @@ class PhotoOnTheGlobeTest {
         assertNotSame(today, before)
         assertFalse(before.pixels.contentEquals(today.pixels))
         assertEquals("2026-11-21", PhotoStore.worn(context, now - day)!!.day)
-        assertEquals("2026-11-20", PhotoStore.worn(context, now - 5 * day)!!.day)
-        assertEquals(3, PhotoStore.worn(context, now - 5 * day)!!.offDays)
+        assertEquals(null, PhotoStore.worn(context, now - 5 * day))
+        assertEquals(null, PhotoStore.cached(context, now - 5 * day))
+        val yesterday = File(context.cacheDir, "photo-2026-11-21.jpg")
+        val away = File(context.cacheDir, "away.jpg")
+        assertTrue(yesterday.renameTo(away))
+        assertEquals("2026-11-20", PhotoStore.worn(context, now - day)!!.day)
+        assertEquals(1, PhotoStore.worn(context, now - day)!!.offDays)
+        assertTrue(away.renameTo(yesterday))
         // A file fetched again is a new photograph.
         val file = File(context.cacheDir, "photo-2026-11-22.jpg")
         val was = PhotoStore.cached(context, now)!!
@@ -254,7 +261,7 @@ class PhotoOnTheGlobeTest {
             val world = c.get().hemisphereForTest()!!
             val screen = c.get().findViewById<View>(android.R.id.content)
             world.atMs = now
-            draw(screen)
+            world.wornOn(screen)
             assertSame("the globe is not wearing the photograph", PhotoStore.cached(context, now), world.photo)
             assertNotNull(world.photo)
             assertEquals("a veil over a photograph that has its cloud in it", null, world.clouds)
@@ -268,16 +275,27 @@ class PhotoOnTheGlobeTest {
             world.handedWhatItAskedFor()
             draw(screen)
             assertSame(PhotoStore.cached(context, now - day), world.photo)
-            // Wound back past what the phone has: the oldest, and the face says which day it is of.
+            // To a day the phone has not got: the one before it, and the face says which day it is of.
+            assertTrue(File(context.cacheDir, "photo-2026-11-21.jpg").delete())
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(1_100))
+            draw(screen)
+            world.handedWhatItAskedFor()
+            draw(screen)
+            assertSame(PhotoStore.cached(context, now - day), world.photo)
+            assertNotNull(world.photo)
+            val said = world.legendForTest()
+            val wanted = context.getString(R.string.hemisphere_photo_legend, "20 Nov")
+            assertTrue("the face does not say which day's photograph it wears: $said", said != null && wanted in said)
+            // Wound back past what the phone has: the month's map, and
+            // nothing said of a photograph there is not.
             world.windForTest(-6 * day)
             org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(1_100))
             draw(screen)
             world.handedWhatItAskedFor()
             draw(screen)
-            assertSame(PhotoStore.cached(context, now - 6 * day), world.photo)
-            val said = world.legendForTest()
-            val wanted = context.getString(R.string.hemisphere_photo_legend, "20 Nov")
-            assertTrue("the face does not say which day's photograph it wears: $said", said != null && wanted in said)
+            assertEquals(null, world.photo)
+            val bare = world.legendForTest()
+            assertFalse("a word on a photograph the world does not wear: $bare", bare != null && "20 Nov" in bare)
         }
     }
 
@@ -290,7 +308,7 @@ class PhotoOnTheGlobeTest {
             c.setup()
             val world = c.get().hemisphereForTest()!!
             world.atMs = now
-            draw(c.get().findViewById<View>(android.R.id.content))
+            world.wornOn(c.get().findViewById(android.R.id.content))
             assertEquals(null, world.photo)
             assertNotNull(world.clouds)
         }

@@ -25,8 +25,13 @@ object ZonePlaces {
     /** Where the city of [tzId] is, or null for a zone with no city in the database. */
     fun of(context: Context, tzId: String): Place? {
         val all = table ?: read(context).also { table = it }
-        return all[tzId]
+        return all[tzId] ?: GREENWICH.takeIf { tzId in UNIVERSAL }
     }
+
+    /** Where universal time is kept, for a world clock with it on: the zone has no city and the database no place for it. */
+    private val GREENWICH = Place(51.4769, 0.0)
+
+    private val UNIVERSAL = setOf("UTC", "GMT", "UCT", "Zulu", "Universal", "Greenwich", "Etc/UTC", "Etc/GMT", "Etc/UCT", "Etc/Universal", "Etc/Greenwich")
 
     private fun read(context: Context): Map<String, Place> {
         val map = HashMap<String, Place>(1024)

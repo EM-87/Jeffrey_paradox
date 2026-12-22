@@ -1115,7 +1115,7 @@ class DigitalClockView @JvmOverloads constructor(
     }
 
     /** The size settling after a pinch let go part way through the cities' fade. */
-    private var zoomSettling: android.animation.ValueAnimator? = null
+    private var zoomSettling: HandClocked? = null
 
     /**
      * The pinch over: the size written down where it is — unless it was
@@ -1140,23 +1140,22 @@ class DigitalClockView @JvmOverloads constructor(
             else -> all.coerceIn(BEDSIDE_ZOOM_LEAST, zoomRoom)
         }
         zoomSettling?.cancel()
-        zoomSettling = android.animation.ValueAnimator.ofFloat(zoomDrawn, to).apply {
-            duration = ZOOM_SETTLE_MS
-            interpolator = android.view.animation.DecelerateInterpolator()
-            addUpdateListener { bedsideZoom = it.animatedValue as Float }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    zoomSettling = null
-                    onBedsideZoomed?.invoke(bedsideZoom)
-                }
-            })
-            start()
-        }
+        val from = zoomDrawn
+        zoomSettling = HandClocked(
+            ZOOM_SETTLE_MS,
+            ended = {
+                zoomSettling = null
+                onBedsideZoomed?.invoke(bedsideZoom)
+            }
+        ) { bedsideZoom = from + (to - from) * slowing(it, 1f) }.also { it.start() }
     }
 
     internal fun pinchEndedForTest() = pinchEnded()
 
-    internal fun zoomSettlingForTest(): android.animation.ValueAnimator? = zoomSettling
+    internal fun zoomSettlingForTest(): HandClocked? = zoomSettling
+
+    /** Away at its fastest and slowing to a stop, the more so the greater [by]: 1 − (1 − t)^(2·by). */
+    private fun slowing(t: Float, by: Float): Float = 1f - Math.pow((1f - t).toDouble(), 2.0 * by).toFloat()
 
     /**
      * The date, with the day of the week beside it.
@@ -1910,8 +1909,13 @@ class DigitalClockView @JvmOverloads constructor(
     private fun pinchTouch(event: android.view.MotionEvent): Boolean {
         if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
             pinched = false
-            // Taken hold of again while it settles: the fingers have it.
-            zoomSettling?.cancel()
+            // Taken hold of again while it settles: the fingers have it,
+            // and what they have is the size it is.
+            zoomSettling?.let {
+                it.cancel()
+                zoomSettling = null
+                onBedsideZoomed?.invoke(bedsideZoom)
+            }
         }
         pincher.onTouchEvent(event)
         if (event.pointerCount > 1 && !pinched) {
@@ -1934,7 +1938,7 @@ class DigitalClockView @JvmOverloads constructor(
     private var rolling: Rolling? = null
     private var lastMoveY = 0f
     private var lastMoveAt = 0L
-    private var glide: android.animation.ValueAnimator? = null
+    private var glide: HandClocked? = null
 
     /**
      * Rolling a drum to set a time.
@@ -2037,16 +2041,11 @@ class DigitalClockView @JvmOverloads constructor(
             .coerceIn(-MAX_FLING, MAX_FLING)
         if (steps == 0) return
         var paid = 0
-        glide = android.animation.ValueAnimator.ofInt(0, steps).apply {
-            duration = (kotlin.math.abs(steps) * FLING_MS_PER_STEP).coerceAtMost(900L)
-            interpolator = android.view.animation.DecelerateInterpolator(1.8f)
-            addUpdateListener {
-                val wanted = it.animatedValue as Int
-                step(weight, wanted - paid)
-                paid = wanted
-            }
-            start()
-        }
+        glide = HandClocked((kotlin.math.abs(steps) * FLING_MS_PER_STEP).coerceAtMost(900L)) {
+            val wanted = (steps * slowing(it, 1.8f)).toInt()
+            step(weight, wanted - paid)
+            paid = wanted
+        }.also { it.start() }
     }
 
     /** For the tests: turn the drum worth [weight] minutes by [steps]. */

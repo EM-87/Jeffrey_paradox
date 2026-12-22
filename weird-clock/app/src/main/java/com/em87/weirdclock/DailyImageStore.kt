@@ -55,7 +55,13 @@ class DailyImageStore(
      * the week, and behind it, filled in [BACKFILL] at a time and only on
      * a network that does not count what it carries, as far back as this.
      */
-    val yearDays: Int = keepDays
+    val yearDays: Int = keepDays,
+    /**
+     * Whether what the pictures show stays where it is — cities, against
+     * weather — so that an instant with no picture in the week before it
+     * wears the nearest there is, however far off, rather than none.
+     */
+    private val stands: Boolean = false
 ) {
 
     /**
@@ -117,19 +123,29 @@ class DailyImageStore(
 
     /**
      * Which day's picture a globe showing [atMs] would wear: the nearest
-     * day at or before the one asked for, because that is what the sky
-     * over a place actually was — or, when there is nothing earlier at
-     * all, the oldest there is, which is the nearest.
+     * day at or before the one asked for, within the week, because that is
+     * what the sky over a place actually was. And with none in that week,
+     * none — or the nearest there is, for pictures of what [stands].
      *
-     * The oldest, not the newest. It used to be the newest, so a globe
-     * wound back past the week — or past however much of it the phone had
-     * — quietly wore this morning's weather, and the clouds were seen not
-     * to change while the night went on moving. See [worn], which says
-     * how far off the day worn is, so the globe can say so too.
+     * It was the oldest on the disc, for a world wound back past the week
+     * the phone kept. Then the phone kept a year, filled in backwards a
+     * day a second, and the satellite the clouds came from fell silent for
+     * three weeks: with nothing in the week, the oldest was the one that
+     * had just arrived, and the clouds of December, November and October
+     * went over the pole one after another, at the speed of the download —
+     * "me ha dado la sensación de que estaba descargando historial de
+     * nubes". A picture of another month is not this day's weather,
+     * whichever end of the disc it comes from.
      */
     fun dayCached(context: Context, atMs: Long): String? =
         daysBack(atMs).firstOrNull { file(context, it).exists() }
-            ?: onDisk(context).firstOrNull()
+            ?: if (stands) nearest(context, atMs) else null
+
+    /** The day on the disc nearest the one [atMs] asks for, either way. */
+    private fun nearest(context: Context, atMs: Long): String? {
+        val asked = msOf(dayOf(atMs)) ?: return null
+        return onDisk(context).minByOrNull { day -> msOf(day)?.let { kotlin.math.abs(it - asked) } ?: Long.MAX_VALUE }
+    }
 
     /** A day worn in place of the one asked for, and how far off it is. */
     class Worn(val day: String, val offDays: Int)
@@ -137,9 +153,8 @@ class DailyImageStore(
     /**
      * The day a globe showing [atMs] would wear and how many days off the
      * day asked for it is, either way — nought when it is the day itself,
-     * more when the phone has nothing nearer: an earlier day for a gap in
-     * the week, a later one for a world wound back past it. Null with
-     * nothing on disk.
+     * more for a gap in the week. Null with nothing to wear — see
+     * [dayCached].
      */
     fun worn(context: Context, atMs: Long): Worn? {
         val day = dayCached(context, atMs) ?: return null
@@ -253,11 +268,17 @@ class DailyImageStore(
      * keep the week from ever filling in behind it.
      */
     fun refresh(context: Context, nowMs: Long): Boolean {
-        var got = fill(context, daysBack(nowMs), atATime, keepDays, nowMs)
+        val mine = era
+        var got = fill(context, daysBack(nowMs), atATime, keepDays, nowMs) { era == mine }
         // "Debería predescargar los mapas del año pasado": the year behind
         // the week, a few dozen days a run, and only on a wifi — a year is
         // tens of megabytes, and a data plan is somebody's money.
-        if (filling(context)) got += fill(context, yearBehind(nowMs), BACKFILL, 2 * BACKFILL, nowMs)
+        // Asked again before each: a phone carried out of the house in the
+        // middle of it is on that data plan from then on.
+        if (filling(context)) {
+            got += fill(context, yearBehind(nowMs), BACKFILL, 2 * BACKFILL, nowMs) { era == mine && unmetered(context) }
+        }
+        if (era != mine) return got > 0
         PreferenceManager.getDefaultSharedPreferences(context)
             .edit().putLong(whenKey, nowMs).apply()
         prune(context, nowMs)
@@ -265,18 +286,35 @@ class DailyImageStore(
     }
 
     /**
-     * Fetches the [days] that are missing, freshest first, until [most] are
-     * got or [tries] asked for; how many were got.
+     * How many times the pictures have been thrown away. A fetch that was
+     * on its way when they were stops at the next day: it went on writing
+     * them for a minute, for a store nobody would ask or tidy again.
      */
-    private fun fill(context: Context, days: List<String>, most: Int, tries: Int, nowMs: Long): Int {
+    @Volatile
+    private var era = 0
+
+    /**
+     * Fetches the [days] that are missing, freshest first, until [most] are
+     * got or [tries] asked for, or it is not to [goOn]; how many were got.
+     */
+    private fun fill(context: Context, days: List<String>, most: Int, tries: Int, nowMs: Long, goOn: () -> Boolean): Int {
         var got = 0
         var asked = 0
+        var silent = 0
         for (day in days) {
-            if (got >= most || asked >= tries) break
+            if (got >= most || asked >= tries || !goOn()) break
             if (file(context, day).exists() && !worthAskingAgain(context, day, nowMs)) continue
             asked++
             for (url in sources(day)) {
-                val bytes = fetch.get(url) ?: continue
+                val bytes = fetch.get(url)
+                if (bytes == null) {
+                    // No answer at all, from a service with several
+                    // satellites and a year of days to be asked for: it is
+                    // not that day, it is the service, or the network.
+                    if (++silent >= GIVE_UP) return got
+                    continue
+                }
+                silent = 0
                 // Decoded before it is kept. A file that turns out not to
                 // be a picture is a globe that draws nothing every frame
                 // for six hours, and finding that out now costs one
@@ -316,6 +354,10 @@ class DailyImageStore(
         }
     }
 
+    /** Whether a fetch is running, of which there is only ever one. */
+    @Volatile
+    private var fetching = false
+
     /**
      * And the same on a thread nothing is waiting for.
      *
@@ -329,9 +371,6 @@ class DailyImageStore(
      * [patient] is for the clock that asks by itself, once a minute,
      * while it stands — see [due].
      */
-    @Volatile
-    private var fetching = false
-
     fun refreshInBackground(context: Context, nowMs: Long, patient: Boolean = false) {
         if (!(if (patient) due(context, nowMs) else stale(context, nowMs))) return
         synchronized(this) {
@@ -341,7 +380,15 @@ class DailyImageStore(
         val app = context.applicationContext
         Thread {
             try {
+                // Behind everything else the phone has to do: a year of
+                // pictures is a minute's work, and the clock is on the
+                // screen meanwhile.
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
                 refresh(app, nowMs)
+            } catch (e: Throwable) {
+                // Whatever it is, memory too: a picture the globe goes
+                // without, and never the clock.
+                android.util.Log.w("DailyImageStore", "the pictures could not be fetched", e)
             } finally {
                 fetching = false
             }
@@ -353,6 +400,7 @@ class DailyImageStore(
 
     /** Throws the pictures away, for the switch being turned off. */
     fun forget(context: Context) {
+        era++
         held = null
         heldDay = null
         heldAt = 0L
@@ -377,13 +425,19 @@ class DailyImageStore(
         /** How many days behind the week one run goes and gets, on a wifi. */
         const val BACKFILL = 60
 
+        /** How many requests in a row may go unanswered before a run is given up. */
+        const val GIVE_UP = 8
+
         /** Whether the network the phone is using now does not count what it carries. */
-        fun onUnmeteredNetwork(context: Context): Boolean {
-            val manager = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
-            val network = manager.activeNetwork ?: return false
-            val can = manager.getNetworkCapabilities(network) ?: return false
-            return can.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        fun onUnmeteredNetwork(context: Context): Boolean = try {
+            val manager = context.getSystemService(android.net.ConnectivityManager::class.java)
+            val can = manager?.activeNetwork?.let { manager.getNetworkCapabilities(it) }
+            can?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+        } catch (e: SecurityException) {
+            // Android 11 has thrown this at apps that are allowed to ask.
+            false
         }
+
         const val DAY_MS = 24L * 60L * 60L * 1000L
 
         /** The day before one named the way the files are, or null for a name that is not one. */

@@ -22,7 +22,10 @@ object NightLightStore {
         suffix = ".png",
         whenKey = "pref_lights_clean_at",
         sources = { day -> NightLights.cleanUrls(day) },
-        dayOf = { atMs -> NightLights.dayFor(atMs) }
+        dayOf = { atMs -> NightLights.dayFor(atMs) },
+        // Cities, which are where they were: a night the phone has no
+        // picture of wears the nearest it has.
+        stands = true
     )
 
     private val raw = DailyImageStore(
@@ -31,7 +34,8 @@ object NightLightStore {
         whenKey = "pref_lights_raw_at",
         sources = { day -> NightLights.rawUrls(day) },
         dayOf = { atMs -> NightLights.dayFor(atMs) },
-        stillFilling = { day, nowMs -> NightLights.stillFilling(day, nowMs) }
+        stillFilling = { day, nowMs -> NightLights.stillFilling(day, nowMs) },
+        stands = true
     )
 
     /** The real one, replaced in tests, for both layers at once. */

@@ -355,9 +355,12 @@ class HemisphereView @JvmOverloads constructor(
 
     /**
      * Another city of the world clock: where it is, the zone its clocks
-     * keep, and its colour — see [drawPlaces].
+     * keep, its colour, and what it is called — see [drawPlaces].
      */
-    class Place(val lat: Double, val lon: Double, val zone: java.util.TimeZone, val colour: Int)
+    class Place(val lat: Double, val lon: Double, val zone: java.util.TimeZone, val colour: Int, val name: String = "") {
+        /** Which side of its dot its word was last put, so that it stays there while it can. */
+        internal var side = 0
+    }
 
     /** The world clock's cities, each a dot of its own colour on the world. */
     var places: List<Place> = emptyList()
@@ -379,7 +382,7 @@ class HemisphereView @JvmOverloads constructor(
         }
 
     /** The world on its way in, while it is. */
-    private var entrance: android.animation.ValueAnimator? = null
+    private var entrance: HandClocked? = null
 
     /**
      * Shows the dial and the sun for a moment and then opens the world out
@@ -403,13 +406,9 @@ class HemisphereView @JvmOverloads constructor(
         entrances++
         zoom = Hemisphere.ZOOM_MIN
         val most = zoomMost
-        entrance = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = ENTRANCE_HOLD_MS
-            duration = ENTRANCE_MS
-            interpolator = android.view.animation.LinearInterpolator()
-            addUpdateListener { zoom = Entrance.scale(Hemisphere.ZOOM_MIN, most, it.animatedFraction) }
-            start()
-        }
+        entrance = HandClocked(ENTRANCE_MS, afterMs = ENTRANCE_HOLD_MS) {
+            zoom = Entrance.scale(Hemisphere.ZOOM_MIN, most, it)
+        }.also { it.start() }
     }
 
     private var entrances = 0
@@ -477,7 +476,6 @@ class HemisphereView @JvmOverloads constructor(
      * is the planet.
      */
     private var wound = 0L
-    private var springBack: android.animation.ValueAnimator? = null
 
     /** For the tests and the widget: pretend it is this instant. */
     internal var atMs: Long? = null
@@ -1147,6 +1145,9 @@ class HemisphereView @JvmOverloads constructor(
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val blit = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+
+    /** The same for the day's weather, as much of it as is on the world — see [weatherShown]. */
+    private val partly = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val rim = RectF()
     private val src = Rect()
@@ -1224,11 +1225,16 @@ class HemisphereView @JvmOverloads constructor(
     private var cloudDisc: Bitmap? = null
     private var bakedFor: String? = null
 
+    /** The month's map by itself, for a photograph that is not all there — see [weatherShown]. */
+    private var bareDisc: Bitmap? = null
+
     private fun discard() {
         dayDisc?.recycle()
         nightDisc?.recycle()
         nightLampDisc?.recycle()
         nightLampDisc = null
+        bareDisc?.recycle()
+        bareDisc = null
         cloudDisc?.recycle()
         lightDisc?.recycle()
         shadow?.recycle()
@@ -1306,7 +1312,10 @@ class HemisphereView @JvmOverloads constructor(
         val groundDue = whole || paintedPhoto !== picture
         val skyDue = whole || paintedSky !== sky
         val lampsDue = whole || !sameLights(paintedLamps, lamps)
-        if (!groundDue && !skyDue && !lampsDue) return
+        // The map under a photograph that is going, or coming: see
+        // [weatherShown]. Its own disc, and only while there is one.
+        val bareDue = picture != null && weatherShown() < 1f && (whole || bareDisc == null)
+        if (!groundDue && !skyDue && !lampsDue && !bareDue) return
         val disc = projection(size)
         val count = size * size
         // The discs' pixels, written over each bake rather than
@@ -1315,14 +1324,17 @@ class HemisphereView @JvmOverloads constructor(
         // world are never written and so stay the nothing they started
         // as.
         val lit = if (groundDue) scratch(0, count) else null
+        val plain = if (bareDue) scratch(5, count) else null
+        val plainPixels = if (bareDue) mapPixels(day, 0) else null
         val dark = if (whole) scratch(1, count) else null
         val dayPixels = if (groundDue) ground(mapPixels(day, 0), day) else null
         // The night map as its ground and its lights apart — see
-        // [NightGround] — each a disc of its own.
+        // [NightGround] — each a disc of its own. Until they have been
+        // taken apart, somewhere else, the map as it is.
         val parts = if (whole) nightParts(night) else null
         val nightPixels = parts?.first
         val lampPixels = parts?.second
-        val mapLamps = if (whole) scratch(4, count) else null
+        val mapLamps = if (lampPixels != null) scratch(4, count) else null
         // And the satellite's picture, if there is one, through the same
         // inverse projection — a third disc rather than a second pass,
         // because working out which place a point of the disc is takes
@@ -1341,7 +1353,7 @@ class HemisphereView @JvmOverloads constructor(
         val rawLights = lamps?.raw
         val smooth = Hemisphere.smoothMaps(view)
         // Nothing to project when the one disc due was handed in painted.
-        val projecting = lit != null || dark != null || veil != null || glow != null
+        val projecting = lit != null || plain != null || dark != null || veil != null || glow != null
         for (at in 0 until if (projecting) count else 0) {
             if (!disc.onWorld(at)) continue
             val u = disc.u(at, turn)
@@ -1351,6 +1363,13 @@ class HemisphereView @JvmOverloads constructor(
                     Hemisphere.between(dayPixels, day.width, day.height, u, v)
                 } else {
                     sample(dayPixels, day.width, day.height, u, v)
+                }
+            }
+            if (plain != null && plainPixels != null) {
+                plain[at] = if (smooth) {
+                    Hemisphere.between(plainPixels, day.width, day.height, u, v)
+                } else {
+                    sample(plainPixels, day.width, day.height, u, v)
                 }
             }
             if (dark != null && nightPixels != null) {
@@ -1385,11 +1404,17 @@ class HemisphereView @JvmOverloads constructor(
             dayDisc = into(dayDisc, lit, size)
             painted[0]++
         }
+        if (plain != null) bareDisc = into(bareDisc, plain, size)
         if (dark != null) {
             nightDisc = into(nightDisc, dark, size)
             painted[1]++
         }
-        if (mapLamps != null) nightLampDisc = into(nightLampDisc, mapLamps, size)
+        if (mapLamps != null) {
+            nightLampDisc = into(nightLampDisc, mapLamps, size)
+        } else if (whole) {
+            nightLampDisc?.recycle()
+            nightLampDisc = null
+        }
         if (skyDue) {
             cloudDisc = when {
                 handed != null -> {
@@ -1470,7 +1495,7 @@ class HemisphereView @JvmOverloads constructor(
     }
 
     /** The scratch pixels for one disc, kept between bakes. */
-    private val scratch = arrayOfNulls<IntArray>(5)
+    private val scratch = arrayOfNulls<IntArray>(6)
 
     private fun scratch(slot: Int, count: Int): IntArray {
         scratch[slot]?.let { if (it.size == count) return it }
@@ -1518,16 +1543,50 @@ class HemisphereView @JvmOverloads constructor(
      * The night map's ground and lights — see [NightGround] — worked out
      * once for every view there is: it is the same map, and taking it
      * apart is a blur of half a million pixels.
+     *
+     * Which a world on a screen does not wait for: it is done where the
+     * weather is looked up — see [lookUp] — and until it has been, the
+     * lights are left on the ground they came with, and there are none
+     * apart. The discs are painted again when it is ready.
      */
-    private fun nightParts(night: Bitmap): Pair<IntArray, IntArray> = synchronized(NightGround) {
-        nightPartsHeld?.takeIf { nightPartsWidth == night.width && nightPartsHeight == night.height }
-            ?: run {
-                val pixels = IntArray(night.width * night.height)
-                night.getPixels(pixels, 0, night.width, 0, 0, night.width, night.height)
-                NightGround.split(pixels, night.width, night.height).also {
+    private fun nightParts(night: Bitmap): Pair<IntArray, IntArray?> {
+        synchronized(nightPartsLock) {
+            nightPartsHeld?.takeIf { nightPartsWidth == night.width && nightPartsHeight == night.height }?.let { return it }
+        }
+        val pixels = IntArray(night.width * night.height)
+        night.getPixels(pixels, 0, night.width, 0, 0, night.width, night.height)
+        val elsewhere = lookUp ?: return splitNight(pixels, night.width, night.height)
+        if (!splitting) {
+            splitting = true
+            val width = night.width
+            val height = night.height
+            elsewhere.execute {
+                try {
+                    splitNight(pixels, width, height)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        splitting = false
+                        bakedFor = null
+                        invalidate()
+                    }
+                } catch (e: Throwable) {
+                    // And is not tried again: it would be at every frame.
+                    android.util.Log.w("HemisphereView", "the night map could not be taken apart", e)
+                }
+            }
+        }
+        return pixels to null
+    }
+
+    /** Whether the night map is being taken apart somewhere else. */
+    private var splitting = false
+
+    private fun splitNight(pixels: IntArray, width: Int, height: Int): Pair<IntArray, IntArray> = synchronized(NightGround) {
+        nightPartsHeld?.takeIf { nightPartsWidth == width && nightPartsHeight == height }
+            ?: NightGround.split(pixels, width, height).also {
+                synchronized(nightPartsLock) {
                     nightPartsHeld = it
-                    nightPartsWidth = night.width
-                    nightPartsHeight = night.height
+                    nightPartsWidth = width
+                    nightPartsHeight = height
                     nightSplits++
                 }
             }
@@ -1665,13 +1724,14 @@ class HemisphereView @JvmOverloads constructor(
             if ((another && !hurried) || at - cloudsAskedAt >= CLOUDS_ASK_MS) {
                 cloudsAskedHour = hour
                 cloudsAskedAt = at
-                // Looked up here, on the thread that draws, for a world
-                // standing at now: once, and then once a second for an
-                // answer that is nearly always the one already held. A
-                // world being turned asks again at every hour it is
-                // carried past, somewhere else — see [wearLater].
+                // Somewhere else, for a world on a screen — see
+                // [wearLater]. For one standing at now it was looked up
+                // here, on the thread that draws, since the answer is
+                // nearly always the one already held; the first time it
+                // is not, and nothing was drawn until every picture on
+                // the phone had been made into a sky.
                 val elsewhere = lookUp
-                if (elsewhere != null && wound != 0L) wearLater(elsewhere, ms) else asking()(ms)()
+                if (elsewhere != null) wearLater(elsewhere, ms) else asking()(ms)()
             }
         }
         bake(-subLon + pin)
@@ -1702,6 +1762,26 @@ class HemisphereView @JvmOverloads constructor(
      * app hands over [ELSEWHERE].
      */
     internal var lookUp: java.util.concurrent.Executor? = null
+
+    /**
+     * How much of the cloud and of the day's photograph is on the world
+     * this frame: less and less of it ahead of now — see [WeatherAhead] —
+     * and the first of it, looked up somewhere else, coming on over
+     * [WEATHER_IN_MS].
+     */
+    private fun weatherShown(): Float {
+        val left = WeatherAhead.left(wound)
+        if (weatherSince == 0L) return left
+        val t = ((android.os.SystemClock.uptimeMillis() - weatherSince) / WEATHER_IN_MS).coerceIn(0f, 1f)
+        if (t >= 1f) weatherSince = 0L else postInvalidateOnAnimation()
+        return left * t * t * (3f - 2f * t)
+    }
+
+    /** When the first of the weather began to come on, or nought. */
+    private var weatherSince = 0L
+
+    /** For the tests: that share. */
+    internal fun weatherShownForTest(): Float = weatherShown()
 
     /** The instant last asked about, and whether an answer is still on its way. */
     private var wantedMs = 0L
@@ -1738,6 +1818,10 @@ class HemisphereView @JvmOverloads constructor(
             val day = named?.invoke(ms)
             val lit = lamps?.invoke(ms)
             val wear: () -> Unit = {
+                // The first of it comes on over a moment and not all at once.
+                if (lookUp != null && clouds == null && photo == null && (veil != null || picture != null)) {
+                    weatherSince = android.os.SystemClock.uptimeMillis().coerceAtLeast(1L)
+                }
                 if (sky != null) {
                     if (ready != null) handedSky = ready
                     clouds = veil
@@ -1763,6 +1847,14 @@ class HemisphereView @JvmOverloads constructor(
      * a few frames, and a question put for every one of them is a queue
      * of days nobody is looking at any more: the one asked last is the
      * one that is asked next.
+     *
+     * And the first of all, as the app opens. The hour's two pictures, the
+     * day's two and the night's four are a second or more of work on a
+     * phone, and it was done before the first frame, twice over: a white
+     * window for as long as it took — and with a new picture landing every
+     * second while a year of them came down, one that did not end. The
+     * world is drawn at once in its map, and the weather comes on when it
+     * is ready.
      */
     private fun wearLater(elsewhere: java.util.concurrent.Executor, ms: Long) {
         wantedMs = ms
@@ -1773,9 +1865,10 @@ class HemisphereView @JvmOverloads constructor(
             // A store that cannot answer leaves the world as it is, and
             // leaves it able to ask again: the same store asked on the
             // thread that draws would have taken the app down with it.
+            // Whatever it is, running out of memory too.
             val wear = try {
                 ask(ms)
-            } catch (e: RuntimeException) {
+            } catch (e: Throwable) {
                 android.util.Log.w("HemisphereView", "the weather of another day could not be looked up", e)
                 null
             }
@@ -1783,15 +1876,17 @@ class HemisphereView @JvmOverloads constructor(
             // screen keeps what it is posted until it is on one.
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 lookingUp = false
-                // Not if the world has been let go and is back at now:
-                // it has asked for today's as it drew, and an answer
-                // about the day it was turned to would be laid over it.
-                if (wound != 0L) {
+                // Not if the world has been let go and is back at now: an
+                // answer about the day it was turned to would be laid over
+                // it, until the next.
+                if (wound != 0L || abs(ms - nowMs()) < LiveClouds.HOUR_MS) {
                     wear?.invoke()
                     invalidate()
-                    val now = wantedMs
-                    if (now != ms) lookUp?.let { wearLater(it, now) }
                 }
+                // And then whatever was asked while this was on its way,
+                // if it is about another hour.
+                val now = wantedMs
+                if (abs(now - ms) >= LiveClouds.HOUR_MS) lookUp?.let { wearLater(it, now) }
             }
         }
     }
@@ -1947,14 +2042,24 @@ class HemisphereView @JvmOverloads constructor(
         path.addCircle(cx, cy, r, Path.Direction.CW)
         canvas.clipPath(path)
 
+        // How much of the day's weather is on the world: all of it, but
+        // ahead of now, and as the first of it comes on.
+        val shown = weatherShown()
+        partly.alpha = (255f * shown).toInt()
+        val bare = bareDisc?.takeIf { shown < 1f && photo != null }
         canvas.save()
         canvas.rotate(-spin, cx, cy)
-        canvas.drawBitmap(day, src, dst, blit)
+        bare?.let { canvas.drawBitmap(it, src, dst, blit) }
+        canvas.drawBitmap(day, src, dst, if (bare != null) partly else blit)
         canvas.restore()
         // The clouds go on the daylit map, white, as the sun lights them;
         // the night layer goes over them, where by night they are seen
         // only by the cities they put out and the moon on their tops —
         // see below.
+        val cloudDisc = cloudDisc?.takeIf { shown > 0f }
+        shade.alpha = Math.round(GlobeLight.SHADOW_DEPTH * 255.0 * shown).toInt()
+        putOut.alpha = Math.round(Moonlight.CLOUD_HIDES * 255.0 * shown).toInt()
+        onlyCloud.alpha = (255f * shown).toInt()
         cloudDisc?.let { clouds ->
             // Its shadow first, under it: the same cloud in black, thrown
             // a little way from the sun — see [GlobeLight.shadowOffset].
@@ -1972,7 +2077,7 @@ class HemisphereView @JvmOverloads constructor(
             }
             canvas.save()
             canvas.rotate(-spin, cx, cy)
-            canvas.drawBitmap(clouds, src, dst, blit)
+            canvas.drawBitmap(clouds, src, dst, partly)
             canvas.restore()
         }
         // And the sun's light over the ground and the cloud alike: all of
@@ -2546,8 +2651,10 @@ class HemisphereView @JvmOverloads constructor(
      * A city round the back of the world is faint, as you are.
      */
     private fun drawPlaces(canvas: Canvas, cx: Float, cy: Float, r: Float, subLon: Double) {
+        if (places.isEmpty()) return
         val now = nowMs()
-        for (place in places) {
+        val dots = FloatArray(places.size * 3)
+        for ((i, place) in places.withIndex()) {
             val on = Hemisphere.project(view, place.lat, place.lon, subLon, pin, hereLat())
             val seen = if (on[2] < 0.0) BEHIND else 1f
             val x = cx + (on[0] * r).toFloat()
@@ -2573,7 +2680,132 @@ class HemisphereView @JvmOverloads constructor(
             line.alpha = (255 * seen).toInt()
             canvas.drawCircle(x, y, r * PLACE_RING, line)
             line.alpha = 255
+            dots[i * 3] = x
+            dots[i * 3 + 1] = y
+            dots[i * 3 + 2] = seen
         }
+        drawPlaceNames(canvas, cx, cy, r, subLon, dots, now)
+    }
+
+    /**
+     * What each city is and what its clocks say, beside its dot.
+     *
+     * The dots had their colour and their beads, and the beads run to an
+     * hour of the ring: with the world opened out over its ring, which is
+     * how it stands once it has come in, they ran to nothing, on the ball
+     * there never were any, and nowhere did it say which dot was which
+     * city. "Ni el reloj mundial funciona": there was no telling that it
+     * did.
+     *
+     * Each on whichever side of its dot there is room — see [sideFor] —
+     * and on the side it was, while there still is.
+     */
+    private fun drawPlaceNames(canvas: Canvas, cx: Float, cy: Float, r: Float, subLon: Double, dots: FloatArray, now: Long) {
+        if (places.none { it.name.isNotEmpty() }) return
+        ink.typeface = PRINT
+        ink.textAlign = Paint.Align.LEFT
+        ink.textSize = min(width, height) * PLACE_TEXT
+        val pad = ink.textSize * 0.35f
+        val high = ink.textSize * 1.35f
+        // What the words are to keep off: every dot, and you; and one
+        // another.
+        val taken = ArrayList<RectF>()
+        val ring = r * PLACE_RING
+        for (i in places.indices) taken += RectF(dots[i * 3] - ring, dots[i * 3 + 1] - ring, dots[i * 3] + ring, dots[i * 3 + 1] + ring)
+        if (located) {
+            val on = Hemisphere.project(view, latitude, longitude, subLon, pin, hereLat())
+            val x = cx + (on[0] * r).toFloat()
+            val y = cy + (on[1] * r).toFloat()
+            taken += RectF(x - ring, y - ring, x + ring, y + ring)
+        }
+        val said = places.map { placeSays(it, now) }
+        val words = arrayOfNulls<RectF>(places.size)
+        // Twice round: the first put down did not know where the last
+        // would have to go.
+        repeat(2) {
+            for ((i, place) in places.withIndex()) {
+                val wide = ink.measureText(said[i]) + 2 * pad
+                val others = taken + words.filterIndexed { j, _ -> j != i }.filterNotNull()
+                place.side = sideFor(dots[i * 3], dots[i * 3 + 1], wide, high, ring + pad, place.side, others)
+                words[i] = wordAt(place.side, dots[i * 3], dots[i * 3 + 1], wide, high, ring + pad)
+            }
+        }
+        for ((i, place) in places.withIndex()) {
+            val at = words[i] ?: continue
+            // A place round the back of the world is as faint as its dot,
+            // but its hour is to be read.
+            val seen = if (dots[i * 3 + 2] < 1f) PLACE_BEHIND else 1f
+            fill.color = 0xFF000000.toInt()
+            fill.alpha = (150 * seen).toInt()
+            canvas.drawRoundRect(at, high * 0.4f, high * 0.4f, fill)
+            fill.alpha = 255
+            ink.color = place.colour
+            ink.alpha = (255 * seen).toInt()
+            canvas.drawText(said[i], at.left + pad, at.centerY() + ink.textSize * 0.36f, ink)
+            ink.alpha = 255
+        }
+        ink.textAlign = Paint.Align.CENTER
+        placeWords = words.filterNotNull()
+    }
+
+    /** For the tests: where each city's word was last put. */
+    private var placeWords: List<RectF> = emptyList()
+
+    internal fun placeWordsForTest(): List<RectF> = placeWords
+
+    /** A city and its hour at [now], with the day after or before said as one: Tokio 02:45 +1. */
+    internal fun placeSays(place: Place, now: Long): String {
+        val there = android.text.format.DateFormat.getTimeFormat(context)
+        there.timeZone = place.zone
+        val here = java.util.TimeZone.getDefault().getOffset(now)
+        val days = Math.floorDiv(now + place.zone.getOffset(now), Hemisphere.DAY_MS) - Math.floorDiv(now + here, Hemisphere.DAY_MS)
+        val other = when {
+            days > 0 -> " +$days"
+            days < 0 -> " \u2212${-days}"
+            else -> ""
+        }
+        return place.name + " " + there.format(java.util.Date(now)) + other
+    }
+
+    /** Where a word [wide] by [high] is, on [side] of a dot, [clear] of its middle: right, left, under, over, and the four corners between. */
+    private fun wordAt(side: Int, x: Float, y: Float, wide: Float, high: Float, clear: Float): RectF {
+        val across = when (side) { 0, 4, 6 -> 1; 1, 5, 7 -> -1; else -> 0 }
+        val down = when (side) { 2, 4, 5 -> 1; 3, 6, 7 -> -1; else -> 0 }
+        // Off a corner it is as far as off a side, along the slant.
+        val reach = if (across != 0 && down != 0) clear * 0.7f else clear
+        val left = when (across) { 1 -> x + reach; -1 -> x - reach - wide; else -> x - wide / 2f }
+        val top = when (down) { 1 -> y + reach; -1 -> y - reach - high; else -> y - high / 2f }
+        // Never off the glass: slid along until all of it is on.
+        val onLeft = left.coerceIn(0f, maxOf(0f, width - wide))
+        val onTop = top.coerceIn(0f, maxOf(0f, height - high))
+        return RectF(onLeft, onTop, onLeft + wide, onTop + high)
+    }
+
+    /**
+     * The side of a dot where a word covers least of what is [taken]; the
+     * one it was on, [was], unless another is better by more than a
+     * sliver.
+     */
+    private fun sideFor(x: Float, y: Float, wide: Float, high: Float, clear: Float, was: Int, taken: List<RectF>): Int {
+        var best = was
+        var least = Float.MAX_VALUE
+        for (side in 0 until PLACE_SIDES) {
+            val at = wordAt(side, x, y, wide, high, clear)
+            var cost = 0f
+            for (other in taken) {
+                val w = min(at.right, other.right) - maxOf(at.left, other.left)
+                val h = min(at.bottom, other.bottom) - maxOf(at.top, other.top)
+                if (w > 0f && h > 0f) cost += w * h
+            }
+            if (side == was) cost -= high * high * 0.2f
+            // Beside a dot before over or under it, all else being equal.
+            cost += side * 0.01f
+            if (cost < least) {
+                least = cost
+                best = side
+            }
+        }
+        return best
     }
 
     /**
@@ -2794,6 +3026,13 @@ class HemisphereView @JvmOverloads constructor(
         const val PLACE_DOT = 0.018f
         const val PLACE_RING = 0.040f
 
+        /** How large a city's word is, as a share of the view's shorter side, and how much of it is left for one behind the world. */
+        const val PLACE_TEXT = 0.034f
+        const val PLACE_BEHIND = 0.65f
+
+        /** The sides of a dot a word can be on. */
+        private const val PLACE_SIDES = 8
+
 
         /**
          * And the meridian your clock keeps, which is a different colour
@@ -2850,6 +3089,9 @@ class HemisphereView @JvmOverloads constructor(
          * second, each for a frame.
          */
         const val CLOUDS_DAY_MS = 250L
+
+        /** How long the first of the weather takes to come on, in milliseconds. */
+        const val WEATHER_IN_MS = 700f
 
         /** How often the weather is looked up again while the view is drawn. */
         const val CLOUDS_ASK_MS = 1000L
@@ -2908,6 +3150,7 @@ class HemisphereView @JvmOverloads constructor(
         )
 
         /** The night map taken apart, for every view — see [nightParts] — and how many times it has been. */
+        private val nightPartsLock = Any()
         private var nightPartsHeld: Pair<IntArray, IntArray>? = null
         private var nightPartsWidth = 0
         private var nightPartsHeight = 0

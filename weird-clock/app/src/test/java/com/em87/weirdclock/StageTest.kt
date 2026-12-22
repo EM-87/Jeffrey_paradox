@@ -487,16 +487,16 @@ class StageTest {
             e.recycle()
             val finger = (from - to) * w / (ms / 1000f) / stand
             val settling = app.settlingForTest()!!
-            settling.currentPlayTime = 0L
+            settling.standAtForTest(0L)
             val s0 = app.stageForTest()
-            settling.currentPlayTime = 2L
+            settling.standAtForTest(2L)
             val s2 = app.stageForTest()
             val going = (s2 - s0) / 0.002f
             val stand1 = begun + 1f
             var past = 0f
             var t = 0L
-            while (t <= settling.duration) {
-                settling.currentPlayTime = t
+            while (t <= settling.lastsMs) {
+                settling.standAtForTest(t)
                 past = maxOf(past, app.stageForTest() - stand1)
                 t += 4L
             }
@@ -534,8 +534,8 @@ class StageTest {
                 var out = 0f
                 app.settlingForTest()?.let { settling ->
                     var t = 0L
-                    while (t <= settling.duration) {
-                        settling.currentPlayTime = t
+                    while (t <= settling.lastsMs) {
+                        settling.standAtForTest(t)
                         out = maxOf(out, (app.stageForTest() - stand) * way)
                         t += 4L
                     }
@@ -566,15 +566,15 @@ class StageTest {
             stage.dispatchTouchEvent(e)
             e.recycle()
             val settling = app.settlingForTest()!!
-            settling.currentPlayTime = 0L
+            settling.standAtForTest(0L)
             val s0 = app.stageForTest()
-            settling.currentPlayTime = 1L
+            settling.standAtForTest(1L)
             val going = (app.stageForTest() - s0) / 0.001f
             var fastest = 0f
             var last = s0
             var t = 1L
-            while (t <= settling.duration) {
-                settling.currentPlayTime = t
+            while (t <= settling.lastsMs) {
+                settling.standAtForTest(t)
                 fastest = maxOf(fastest, (app.stageForTest() - last) / 0.001f)
                 last = app.stageForTest()
                 t += 1L
@@ -621,13 +621,13 @@ class StageTest {
                 val to = begun + 1f
                 assertEquals("not past half way: $at", to, Math.round(at).toFloat(), 0f)
                 val settling = app.settlingForTest()!!
-                settling.currentPlayTime = 1L
+                settling.standAtForTest(1L)
                 assertEquals("$face: not let go still", at, app.stageForTest(), 1e-4f)
                 val short = to - at
                 var half = -1L
                 var t = 0L
-                while (t <= settling.duration && half < 0) {
-                    settling.currentPlayTime = t
+                while (t <= settling.lastsMs && half < 0) {
+                    settling.standAtForTest(t)
                     if (to - app.stageForTest() <= short / 2f) half = t
                     t += 1L
                 }

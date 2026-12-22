@@ -625,7 +625,7 @@
     <string name="pref_show_date_summary_digital">A small date under the time</string>
     <string name="pref_advanced_summary_digital">How the digits are made, the bells, and how alarms behave. Set once and forgotten.</string>
     <string name="pref_world_clock_summary_digital">The time in other cities, listed under this one</string>
-    <string name="pref_world_clock_summary_world">Other cities as coloured dots on the globe, each with a line to its hour</string>
+    <string name="pref_world_clock_summary_world">Other cities as coloured dots on the globe, each with its name and its time</string>
     <string name="pref_hour_24_title">Twenty-four hour</string>
     <string name="pref_hour_24_summary">Off: twelve hours, with the sun or the moon beside them instead of AM and PM</string>
     <string name="pref_leading_zero_title">Nought in front</string>
@@ -1002,4 +1002,13 @@
     <string name="pref_future_restart_summary">Takes down everything built past the year 3000</string>
     <string name="future_restart_ask">Take down everything built in the imagined future?</string>
     <string name="future_restart_yes">Start again</string>
+    <!-- Why the app last went down: see LastFall. -->
+    <string name="pref_last_fall_title">Why it last closed</string>
+    <string name="pref_last_fall_none">It has never closed by itself</string>
+    <string name="pref_last_fall_at">%1$s: %2$s. Tap to read it and send it</string>
+    <string name="fall_error">an error</string>
+    <string name="fall_frozen">it stopped answering</string>
+    <string name="fall_memory">the phone ran out of memory</string>
+    <string name="fall_closed">Android closed it for doing too much</string>
+    <string name="fall_share">Share</string>
 </resources>

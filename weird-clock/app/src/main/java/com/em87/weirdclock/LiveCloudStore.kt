@@ -228,7 +228,10 @@ object LiveCloudStore {
         val app = context.applicationContext
         Thread {
             try {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
                 refresh(app, now)
+            } catch (e: Throwable) {
+                android.util.Log.w("LiveCloudStore", "the hour's clouds could not be fetched", e)
             } finally {
                 fetching = false
             }

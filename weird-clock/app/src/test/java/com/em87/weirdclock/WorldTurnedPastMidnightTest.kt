@@ -98,10 +98,44 @@ class WorldTurnedPastMidnightTest {
 
     private fun dayOf(ms: Long): Long = ms / 86_400_000L
 
+    /** The world drawn, and what it asked for looked up and worn. */
+    private fun dressed(world: HemisphereView, elsewhere: Elsewhere) {
+        draw(world)
+        elsewhere.doOne()
+        idle()
+    }
+
     /**
-     * The day is asked for as the frame is drawn only while the world
-     * stands at now. Turned to another day, the frame is drawn in what
-     * the world already wears and the question goes somewhere else.
+     * Nothing is looked up on the thread that draws, the first of it
+     * least of all. "El whitescreen me ha saltado": the hour's clouds, the
+     * day's and the night's lights were all made before the first frame
+     * was drawn, twice over, and the window was white until they were.
+     */
+    @Test
+    fun `the first frame does not wait for the weather, which is worn when it comes`() {
+        val store = Store()
+        val elsewhere = Elsewhere()
+        val world = globe(store, elsewhere)
+        draw(world)
+        assertTrue("the weather was looked up inside the first frame", store.asked.isEmpty())
+        assertEquals(1, elsewhere.waiting.size)
+        assertEquals("the world was not drawn without it", 1, world.bakesForTest())
+        elsewhere.doOne()
+        assertTrue("it was looked up on the thread that draws", store.asked.single().second !== Thread.currentThread())
+        idle()
+        assertSame(store.sky(dayOf(noon)), world.clouds)
+        assertFalse(world.lookingUpForTest())
+        // And not all at once: it comes on over a moment, and is all there after.
+        assertTrue("the clouds jumped on: ${world.weatherShownForTest()}", world.weatherShownForTest() < 0.05f)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(350))
+        assertEquals(0.5f, world.weatherShownForTest(), 0.05f)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(400))
+        assertEquals(1f, world.weatherShownForTest(), 0f)
+    }
+
+    /**
+     * Turned to another day, the frame is drawn in what the world already
+     * wears and the question goes somewhere else.
      */
     @Test
     fun `turned past midnight, the next day is looked up somewhere else and worn when it comes`() {
@@ -110,11 +144,9 @@ class WorldTurnedPastMidnightTest {
         val world = globe(store, elsewhere)
         val here = Thread.currentThread()
 
-        draw(world)
-        assertEquals("a world standing at now did not look its day up as it drew", 1, store.asked.size)
-        assertSame(here, store.asked[0].second)
+        dressed(world, elsewhere)
+        assertEquals(1, store.asked.size)
         assertSame(store.sky(dayOf(noon)), world.clouds)
-        assertTrue("something was put off for a world standing still", elsewhere.waiting.isEmpty())
 
         // Thirteen hours on: tomorrow.
         world.windForTest(13 * hour)
@@ -144,7 +176,7 @@ class WorldTurnedPastMidnightTest {
         val store = Store()
         val elsewhere = Elsewhere()
         val world = globe(store, elsewhere)
-        draw(world)
+        dressed(world, elsewhere)
         world.windForTest(1 * day)
         draw(world)
         for (days in 2..6) {
@@ -165,26 +197,30 @@ class WorldTurnedPastMidnightTest {
     }
 
     /**
-     * Let go, the world springs back to now and asks for today's weather
-     * as it draws. An answer still on its way about the day it had been
-     * turned to is not laid over that when it lands.
+     * Let go, the world springs back to now. An answer still on its way
+     * about the day it had been turned to is not worn when it lands, and
+     * today's is asked for after it.
      */
     @Test
     fun `an answer that comes back to a world let go is not worn`() {
         val store = Store()
         val elsewhere = Elsewhere()
         val world = globe(store, elsewhere)
-        draw(world)
+        dressed(world, elsewhere)
         world.windForTest(3 * day)
         draw(world)
         assertEquals(1, elsewhere.waiting.size)
         // Let go before the answer is back.
         world.windForTest(0L)
         draw(world)
-        assertSame("back at now the world did not ask for today's as it drew", store.sky(dayOf(noon)), world.clouds)
         elsewhere.doOne()
         idle()
         assertSame("the day the world had been turned to was laid over today", store.sky(dayOf(noon)), world.clouds)
+        assertEquals("today's was not asked for after it", 1, elsewhere.waiting.size)
+        elsewhere.doOne()
+        idle()
+        assertEquals(dayOf(noon), dayOf(store.asked.last().first))
+        assertSame(store.sky(dayOf(noon)), world.clouds)
         assertFalse(world.lookingUpForTest())
         assertTrue("and it went on asking about a day it had left", elsewhere.waiting.isEmpty())
     }
@@ -208,12 +244,13 @@ class WorldTurnedPastMidnightTest {
         val store = Store()
         val elsewhere = Elsewhere()
         val world = globe(store, elsewhere)
-        draw(world)
+        dressed(world, elsewhere)
         var broken = false
         // Whatever a store might throw, and not one kind of it: this
-        // threw the one kind the world happened to be catching by name.
-        world.cloudsOn = { ms -> if (broken) throw java.io.UncheckedIOException(java.io.IOException("no such day")) else store.hook(ms) }
-        draw(world)
+        // threw the one kind the world happened to be catching by name,
+        // and then every exception and not the memory running out.
+        world.cloudsOn = { ms -> if (broken) throw OutOfMemoryError("no room for a sky") else store.hook(ms) }
+        dressed(world, elsewhere)
         val worn = world.clouds
         assertSame(store.sky(dayOf(noon)), worn)
         broken = true
@@ -254,7 +291,12 @@ class WorldTurnedPastMidnightTest {
             val here = Thread.currentThread()
             world.windForTest(3 * day)
             draw(world)
-            assertTrue("the next day was never looked up", asked.await(5, TimeUnit.SECONDS))
+            val until = System.currentTimeMillis() + 5_000
+            while (asked.count > 0 && System.currentTimeMillis() < until) {
+                idle()
+                Thread.sleep(5)
+            }
+            assertTrue("the next day was never looked up", asked.await(0, TimeUnit.SECONDS))
             val elsewhere = store.asked.last().second
             assertTrue("it was looked up on the thread that draws", elsewhere !== here)
             assertEquals("world-weather", elsewhere.name)

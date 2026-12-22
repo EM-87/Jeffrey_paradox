@@ -67,16 +67,27 @@ class SatelliteCloudsTest {
      */
     @Test
     fun `the request asks for the whole world and says nothing about where you are`() {
-        val url = SatelliteClouds.url(utc(2026, 6, 21, 12))
-        assertTrue(url.startsWith(SatelliteClouds.HOST))
-        assertTrue("the wrong product", url.contains("LAYERS=${SatelliteClouds.LAYER}"))
-        assertTrue("not the whole earth", url.contains("BBOX=-90,-180,90,180"))
-        assertTrue(url.contains("WIDTH=${SatelliteClouds.WIDTH}"))
-        assertTrue(url.contains("HEIGHT=${SatelliteClouds.HEIGHT}"))
-        assertTrue("no day was asked for", url.contains("TIME=2026-06-20"))
-        for (word in listOf("lat", "lon", "LAT", "LON")) {
-            assertFalse("the request mentions $word", url.contains(word))
+        for (url in SatelliteClouds.urls(SatelliteClouds.dayFor(utc(2026, 6, 21, 12)))) {
+            assertTrue(url.startsWith(SatelliteClouds.HOST))
+            assertTrue("not the whole earth", url.contains("BBOX=-90,-180,90,180"))
+            assertTrue(url.contains("WIDTH=${SatelliteClouds.WIDTH}"))
+            assertTrue(url.contains("HEIGHT=${SatelliteClouds.HEIGHT}"))
+            assertTrue("no day was asked for", url.contains("TIME=2026-06-20"))
+            for (word in listOf("lat", "lon", "LAT", "LON")) {
+                assertFalse("the request mentions $word", url.contains(word))
+            }
         }
+    }
+
+    /**
+     * Four satellites, the two that see nearly the whole of the tropics
+     * first. There was one, and on the 2nd of December 2026 it went dark:
+     * three weeks of black pictures, and a globe without a cloud on it.
+     */
+    @Test
+    fun `the clouds are asked of four satellites in turn`() {
+        val asked = SatelliteClouds.urls("2026-12-20").map { it.substringAfter("LAYERS=").substringBefore("_Corrected") }
+        assertEquals(listOf("VIIRS_NOAA20", "VIIRS_NOAA21", "MODIS_Aqua", "MODIS_Terra"), asked)
     }
 
     /**

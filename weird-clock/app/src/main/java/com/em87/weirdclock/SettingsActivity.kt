@@ -889,15 +889,10 @@ class SettingsActivity : AppCompatActivity() {
 
         // -------------------------------------------------- world cities
 
-        private fun cityName(tzId: String): String =
-            tzId.substringAfterLast('/').replace('_', ' ')
+        private fun cityName(tzId: String): String = WorldClocks.nameOf(tzId)
 
-        private fun currentCities(): MutableList<String> {
-            val prefs = preferenceManager.sharedPreferences ?: return mutableListOf()
-            val set = prefs.getStringSet(Prefs.WORLD_TZS, null)
-                ?: setOfNotNull(prefs.getString(Prefs.WORLD_TZ, "UTC"))
-            return set.toMutableList().apply { sort() }
-        }
+        private fun currentCities(): MutableList<String> =
+            preferenceManager.sharedPreferences?.let { WorldClocks.ids(it) }.orEmpty().toMutableList()
 
         private fun saveCities(cities: Collection<String>) {
             preferenceManager.sharedPreferences?.edit()
@@ -933,50 +928,78 @@ class SettingsActivity : AppCompatActivity() {
                 .show()
         }
 
-        /** Type-ahead over every city the timezone database knows. */
+        /**
+         * Every city there is, with the hour it is there, and a line to
+         * type into that leaves the ones it is looking for: see
+         * [CityFinder]. One touch adds it.
+         */
         private fun showAddCityDialog() {
-            val ids = java.util.TimeZone.getAvailableIDs().filter {
-                it.contains('/') && !it.startsWith("Etc/") && !it.startsWith("SystemV/")
+            val context = requireContext()
+            if (currentCities().size >= WorldClocks.MOST) {
+                Toast.makeText(context, R.string.world_bubble_limit, Toast.LENGTH_SHORT).show()
+                return
             }
-            val names = ids.map { cityName(it) }
-            val input = android.widget.AutoCompleteTextView(requireContext()).apply {
-                hint = getString(R.string.world_city_hint)
-                threshold = 1
-                setAdapter(
-                    android.widget.ArrayAdapter(
-                        requireContext(),
-                        android.R.layout.simple_dropdown_item_1line,
-                        names.distinct().sorted()
-                    )
-                )
+            val chosen = currentCities().toSet()
+            // By name: a zone chosen by another of its names is the same city.
+            val names = chosen.map { cityName(it) }.toSet()
+            val finder = CityFinder(context)
+            val clock = android.text.format.DateFormat.getTimeFormat(context)
+            val found = ArrayList(finder.all.filter { it.name !in names })
+            val rows = object : android.widget.BaseAdapter() {
+                override fun getCount() = found.size
+                override fun getItem(at: Int) = found[at]
+                override fun getItemId(at: Int) = at.toLong()
+                override fun getView(at: Int, old: android.view.View?, parent: android.view.ViewGroup): android.view.View {
+                    val row = old ?: layoutInflater.inflate(android.R.layout.simple_list_item_2, parent, false)
+                    val city = found[at]
+                    clock.timeZone = java.util.TimeZone.getTimeZone(city.tzId)
+                    row.findViewById<android.widget.TextView>(android.R.id.text1).text = city.name
+                    row.findViewById<android.widget.TextView>(android.R.id.text2).text = clock.format(java.util.Date(TimeKeeper.nowMs()))
+                    return row
+                }
             }
             val pad = (20 * resources.displayMetrics.density).toInt()
-            val wrapper = android.widget.FrameLayout(requireContext()).apply {
-                setPadding(pad, pad / 2, pad, 0)
-                addView(input)
+            val line = android.widget.EditText(context).apply {
+                hint = getString(R.string.world_city_hint)
+                maxLines = 1
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             }
-            AlertDialog.Builder(requireContext())
+            val list = android.widget.ListView(context).apply { adapter = rows }
+            // What there is to see when no city is called that.
+            val none = android.widget.TextView(context).apply {
+                setText(R.string.world_city_not_found)
+                setPadding(0, pad, 0, pad)
+            }
+            list.emptyView = none
+            val body = android.widget.LinearLayout(context).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(pad, pad / 2, pad, 0)
+                addView(line)
+                addView(none)
+                // Tall enough to choose from and short enough to leave the
+                // keyboard its room.
+                addView(list, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, (280 * resources.displayMetrics.density).toInt()))
+            }
+            val dialog = AlertDialog.Builder(context)
                 .setTitle(R.string.world_add_city)
-                .setView(wrapper)
-                .setPositiveButton(android.R.string.ok) { _, _ ->
-                    val typed = input.text.toString().trim()
-                    val idx = names.indexOfFirst { it.equals(typed, ignoreCase = true) }
-                    val cities = currentCities()
-                    when {
-                        idx < 0 -> Toast.makeText(
-                            requireContext(), R.string.world_city_not_found, Toast.LENGTH_SHORT
-                        ).show()
-                        cities.size >= 6 -> Toast.makeText(
-                            requireContext(), R.string.world_bubble_limit, Toast.LENGTH_SHORT
-                        ).show()
-                        else -> {
-                            cities.add(ids[idx])
-                            saveCities(cities)
-                        }
-                    }
-                }
+                .setView(body)
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
+            line.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    found.clear()
+                    found += finder.find(s?.toString().orEmpty()).filter { it.name !in names }
+                    rows.notifyDataSetChanged()
+                    list.setSelection(0)
+                }
+            })
+            list.setOnItemClickListener { _, _, at, _ ->
+                saveCities(chosen + found[at].tzId)
+                dialog.dismiss()
+                showCitiesDialog()
+            }
         }
     }
 
@@ -1334,6 +1357,12 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
             updateBackupFolderSummary()
+            // And why it last went down — see [LastFall].
+            findPreference<Preference>("pref_last_fall")?.let { row ->
+                val last = LastFall.summary(requireContext())
+                row.summary = last ?: getString(R.string.pref_last_fall_none)
+                row.isSelectable = last != null
+            }
 
             findPreference<SeekBarPreference>(Prefs.TIME_SPEED)
                 ?.setOnPreferenceChangeListener { _, newValue ->
@@ -1400,8 +1429,29 @@ class SettingsActivity : AppCompatActivity() {
                     folderLauncher.launch(null)
                     return true
                 }
+                "pref_last_fall" -> {
+                    tellTheFall()
+                    return true
+                }
             }
             return super.onPreferenceTreeClick(preference)
+        }
+
+        /** The whole of [LastFall.report], to be read here and sent from here. */
+        private fun tellTheFall() {
+            val told = LastFall.report(requireContext())
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.pref_last_fall_title)
+                .setMessage(told)
+                .setPositiveButton(R.string.fall_share) { _, _ ->
+                    startActivity(
+                        Intent.createChooser(
+                            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, told), null
+                        )
+                    )
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
         }
 
         /**
