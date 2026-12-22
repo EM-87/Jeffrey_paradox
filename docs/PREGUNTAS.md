@@ -148,11 +148,35 @@ Respuesta (los tres que quedan ya están hechos en la 40.27, con pruebas y sabot
 
 **B-N2 — Reloj mundial del hemisférico.** Pruébalo y enumera lo que falla.
 
-Respuesta: pendiente (en la búsqueda de fallos de esta semana).
+Respuesta (globo con Tokio, Lima y Sídney, en vertical y en el escritorio horizontal, con todas las opciones cambiadas de una en una):
+
+* **No se rompe nada:** cero excepciones.
+* **Lo que se ve raro, aunque funciona como se diseñó:**
+  * cada ciudad lleva su punto de color y una ristra de cuentas que sale del centro hacia el anillo de horas. La ristra va por el meridiano que guarda el **huso horario** de la ciudad (su desfase × 15°), no por el de la ciudad, para señalar la hora de sus relojes. Por eso puede **no pasar por su punto**: Sídney en verano (UTC+11, meridiano 165° E) queda a 14° de su ciudad (151° E). A la vista parece que la raya es de otra ciudad. Es lo que más probablemente vio Eduardo;
+  * en la vista lateral (la bola) no hay anillo de horas: solo los puntos, sin hora;
+  * no se escribe en ninguna parte el nombre ni la hora de cada ciudad;
+  * una ciudad que queda detrás del globo se dibuja tenue.
+* **Propuesta barata** (a decidir por Eduardo, no hecha): que la ristra salga del punto de la ciudad y vaya en línea recta hasta su hora en el anillo. Así queda pegada a su ciudad y señala la misma hora. Unas pocas líneas y su prueba.
 
 **B-N3 — Cruces de opciones.** Enumera los ajustes y qué pantallas o cards lee cada uno. Marca qué combinaciones tienen test y cuáles no, y prueba las que no lo tengan, empezando por lo imprescindible de A1.2.
 
-Respuesta: pendiente (en la búsqueda de fallos de esta semana).
+Respuesta:
+
+* **Inventario:** `docs/AJUSTES.md`, generado del código. Recoge las 169 claves, si salen en Ajustes, qué archivos de la app las leen y en cuántos archivos de prueba aparecen.
+  * Ajustes tiene 63 interruptores, 31 listas y 10 deslizadores.
+  * Solo 14 claves no las nombra ninguna prueba, y casi todas son estado interno (posición de la burbuja, estado de la cuenta atrás, claves antiguas de alarma) o avisos que se muestran una vez.
+* **Barrido de cruces** (22 de diciembre, en Robolectric, pantalla de teléfono): cada interruptor y cada valor de lista cambiado de uno en uno, sobre las 4 esferas, aplicado como al volver de Ajustes, con el reloj en marcha y la pantalla dibujada entera.
+  * Tarjeta del reloj, con dos bases (la de serie, y una «rica» con reloj mundial de 3 ciudades, fecha y segundos), en vertical y en horizontal: 2 × 1240 combinaciones.
+  * Las siete tarjetas de cada esfera con la base rica, en vertical y en horizontal: 2 × 4340.
+  * Resultado: **11 160 combinaciones, cero excepciones.**
+  * Revisé a ojo las 56 pantallas (4 esferas × 7 tarjetas × 2 orientaciones). No vi nada roto, salvo lo del reloj de sol en horizontal que corrige X7.
+* **Lo que este barrido no cubre:**
+  * pares de opciones cambiadas a la vez;
+  * gestos (arrastres, pellizcos, giros del teléfono a mitad de animación);
+  * sonidos y alarmas sonando;
+  * móviles reales, con otro tamaño de pantalla u otra versión de Android.
+
+  Si los «mil cruces» de Eduardo son visuales o de comportamiento y no cierres de la app, hacen falta sus capturas o la secuencia exacta.
 
 **B-N4 — Pendientes de noviembre.**
 
