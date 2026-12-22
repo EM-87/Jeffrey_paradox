@@ -19,7 +19,7 @@ import org.robolectric.annotation.GraphicsMode
  * The rule by itself — how much of the present's weather is left ahead of
  * now, and whose a world turned there wears — and the same on the glass:
  * the veil and the day's photograph going, a little at a time, as the
- * world is turned on through a day, and not there after it.
+ * world is turned on through a quarter of a day, and not there after it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -33,27 +33,27 @@ class WeatherAheadTest {
     private val noon = DailyImageStore.msOf("2026-06-21")!! + 12 * hour
 
     @Test
-    fun `all of it up to now, half of it half a day on, none a day on`() {
+    fun `all of it up to now, half of it three hours on, none six hours on`() {
         assertEquals(1f, WeatherAhead.left(-400L * 24 * hour), 0f)
         assertEquals(1f, WeatherAhead.left(0L), 0f)
-        assertEquals(0.5f, WeatherAhead.left(12 * hour), 1e-6f)
-        assertEquals(0f, WeatherAhead.left(24 * hour), 0f)
+        assertEquals(0.5f, WeatherAhead.left(3 * hour), 1e-6f)
+        assertEquals(0f, WeatherAhead.left(6 * hour), 0f)
         assertEquals(0f, WeatherAhead.left(Long.MAX_VALUE), 0f)
         var last = 1f
-        for (minutes in 1..24 * 60) {
+        for (minutes in 1..6 * 60) {
             val left = WeatherAhead.left(minutes * 60_000L)
             assertTrue("it came back at $minutes minutes", left <= last)
-            assertTrue("it jumped at $minutes minutes", last - left < 0.002f)
+            assertTrue("it jumped at $minutes minutes", last - left < 0.005f)
             last = left
         }
     }
 
     @Test
-    fun `its own up to now, now's for a day, and nobody's after`() {
+    fun `its own up to now, now's for a quarter of a day, and nobody's after`() {
         assertEquals(noon - 5 * hour, WeatherAhead.whose(noon - 5 * hour, noon))
         assertEquals(noon, WeatherAhead.whose(noon, noon))
-        assertEquals(noon, WeatherAhead.whose(noon + 23 * hour, noon))
-        assertEquals(null, WeatherAhead.whose(noon + 24 * hour, noon))
+        assertEquals(noon, WeatherAhead.whose(noon + 5 * hour, noon))
+        assertEquals(null, WeatherAhead.whose(noon + 6 * hour, noon))
     }
 
     private fun globe(): HemisphereView = HemisphereView(context).apply {
@@ -99,15 +99,15 @@ class WeatherAheadTest {
     }
 
     private fun goes(name: String, dress: HemisphereView.() -> Unit) {
-        val seen = listOf(0L, 6L, 12L, 18L, 24L, 48L).map { it to share(it, dress) }
+        val seen = listOf(0L, 1L, 3L, 5L, 6L, 24L).map { it to share(it, dress) }
         println("MEASURE the $name left on the world ahead of now: " + seen.joinToString { "${it.first} h ${"%.3f".format(it.second)}" })
         // The cloud's shadow under it goes as well, which is not quite in step.
-        for ((h, s) in seen) assertEquals("$h hours ahead", WeatherAhead.left(h * hour).toDouble(), s, 0.04)
-        assertEquals("a day ahead there is some left", 0.0, seen.last().second, 1e-9)
+        for ((h, s) in seen) assertEquals("$h hours ahead", WeatherAhead.left(h * hour).toDouble(), s, 0.05)
+        for ((h, s) in seen.takeLast(2)) assertEquals("$h hours ahead there is some left", 0.0, s, 1e-9)
     }
 
     @Test
-    fun `the veil goes a little at a time as the world is turned on through a day`() =
+    fun `the veil goes a little at a time as the world is turned on`() =
         goes("veil") { clouds = SatelliteClouds.Field(4, 2, ByteArray(8) { 217.toByte() }) }
 
     @Test

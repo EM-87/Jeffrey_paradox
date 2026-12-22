@@ -552,7 +552,7 @@
     </string-array>
     <string name="category_house">La casa</string>
     <string name="pref_ifttt_title">Contárselo a la casa (IFTTT)</string>
-    <string name="pref_ifttt_summary">Apagado. Encendido, una alarma avisa a tu casa: weird_clock_soon antes de sonar, y luego alarm, snooze, dismiss y timer. Cinco eventos fijos, y no se puede poner otra dirección</string>
+    <string name="pref_ifttt_summary">Una alarma avisa a tu casa: weird_clock_soon antes de sonar, y luego alarm, snooze, dismiss y timer. Cinco eventos fijos, y no se puede poner otra dirección</string>
     <string name="pref_ifttt_key_title">Clave del webhook</string>
     <string name="pref_ifttt_key_summary">De ifttt.com, Webhooks, Documentation. Se queda solo en este teléfono, a propósito fuera de las copias de la app y de las de Android — una clave en una copia es una clave con la que cualquiera puede disparar tu casa — así que hay que volver a escribirla en un teléfono nuevo</string>
     <string name="pref_ifttt_key_set">Hay una clave puesta. %1$s</string>
@@ -560,7 +560,7 @@
     <string name="pref_ifttt_lead_title">Minutos de aviso</string>
     <string name="pref_ifttt_lead_summary">Cuánto antes de una alarma se envía weird_clock_soon. Una lámpara que empieza su amanecer cuando suena la campana no ha simulado nada. Cero no envía nada por adelantado</string>
     <string name="pref_weather_title">Clima</string>
-    <string name="pref_weather_summary">Apagado. Al encenderlo el reloj pregunta a tres servicios públicos — Open-Meteo, MET Norway y wttr.in — por tu ubicación redondeada a un kilómetro, cada media hora. Sin esto ni Contárselo a la casa (IFTTT), en las opciones demasiado avanzadas, nada aquí usa la red</string>
+    <string name="pref_weather_summary">El reloj pregunta a tres servicios públicos — Open-Meteo, MET Norway y wttr.in — por tu ubicación redondeada a un kilómetro, cada media hora. Con esto apagado, y también Contárselo a la casa (IFTTT) en las opciones demasiado avanzadas, nada aquí usa la red</string>
     <string name="pref_show_weekday_title">Día de la semana</string>
     <string name="pref_show_weekday_summary">Lun, Mar… junto a la fecha. En latín en la cara romana</string>
     <string name="pref_next_alarm_title">Próxima alarma en el reloj</string>
@@ -678,7 +678,7 @@
 
     <!-- La capa de nubes por sat\u00e9lite. -->
     <string name="pref_hemisphere_clouds_title">Nubes de sat\u00e9lite</string>
-    <string name="pref_hemisphere_clouds_summary">Las nubes que vieron los sat\u00e9lites, en el lado de d\u00eda del globo. Cu\u00e1les, y lo que cuestan, en la fila siguiente. Necesita el clima activado</string>
+    <string name="pref_hemisphere_clouds_summary">Las nubes que vieron los sat\u00e9lites, al sol de d\u00eda y a la luz de la luna de noche. Cu\u00e1les, y lo que cuestan, en la fila siguiente. Necesita el clima activado</string>
     <string name="pref_hemisphere_lights_title">Luces nocturnas</string>
     <string name="pref_hemisphere_lights_summary">Las luces de anoche en el lado oscuro, de la banda d\u00eda/noche de VIIRS de la NASA. Limpias es el Black Marble, sin luna ni nubes, con dos o tres d\u00edas de retraso; crudas es lo que vio el sensor esa noche, con auroras, nubes a la luz de la luna, nieve e incendios. Cada sitio se tom\u00f3 al pasar el sat\u00e9lite por encima, sobre la una y media de la madrugada all\u00ed. Hasta 0,8 MB al d\u00eda. Necesita el clima activado</string>
     <string-array name="hemisphere_lights_entries">
@@ -707,7 +707,7 @@
         <item>La propia foto de ayer</item>
     </string-array>
     <string name="clouds_kind_veil_summary">Las nubes de la foto diaria de la NASA desde el sat\u00e9lite NOAA-20, o desde otro de los suyos si ese no tiene nada, en blanco sobre el mapa: cada sitio como estaba sobre la una y media de la tarde all\u00ed, hace uno o dos d\u00edas, con los huecos entre pasadas del sat\u00e9lite rellenados con los del d\u00eda anterior. Unos 80 kB al d\u00eda; con wifi, tambi\u00e9n el a\u00f1o anterior, unos 30 MB</string>
-    <string name="clouds_kind_live_summary">Las nubes tal como estaban hace una o dos horas, del mosaico horario de la NOAA con cinco sat\u00e9lites meteorol\u00f3gicos: lo que vieron a la luz del d\u00eda y, donde el sol a\u00fan estaba bajo, lo que vio su infrarrojo. El infrarrojo lee lo fr\u00edas que est\u00e1n las cimas, as\u00ed que en el borde de la ma\u00f1ana se le escapan las nubes bajas y el suelo helado puede pasar por nube. No hay nada m\u00e1s all\u00e1 de 73\u00b0 norte o sur. Unos 45 kB por hora mientras el globo est\u00e1 en pantalla. La foto diaria sigue cubriendo los d\u00edas de los que no hay fotograma</string>
+    <string name="clouds_kind_live_summary">Las nubes tal como estaban hace una o dos horas, del mosaico horario de la NOAA con cinco sat\u00e9lites meteorol\u00f3gicos: lo que vieron a la luz del d\u00eda y, donde era de noche, lo que vio su infrarrojo. El infrarrojo lee lo fr\u00edas que est\u00e1n las cimas, as\u00ed que de noche se le escapan las nubes bajas y el suelo helado puede pasar por nube. M\u00e1s all\u00e1 de 73\u00b0 norte o sur, y en los d\u00edas de los que no hay fotograma, las nubes son las de la foto diaria. Unos 45 kB por hora mientras el globo est\u00e1 en pantalla</string>
     <string name="live_on_phone">En el tel\u00e9fono: de %2$s a %3$s UTC, fotogramas: %1$d</string>
     <string name="clouds_kind_photo_summary">La foto diaria de la NASA desde el sat\u00e9lite NOAA-20 en lugar del mapa del mes all\u00ed donde llega, con sus nubes, su calima y su humo: cada sitio como estaba sobre la una y media de la tarde all\u00ed, hace uno o dos d\u00edas. Donde la foto se acaba, en la noche alrededor del polo de invierno, sigue el mapa. Unos 150 kB al d\u00eda; con wifi, tambi\u00e9n el a\u00f1o anterior, unos 55 MB</string>
     <string name="hemisphere_photo_legend">foto del %s</string>
@@ -716,7 +716,7 @@
 
     <!-- El calendario del tel\u00e9fono, solo lectura. -->
     <string name="pref_agenda_title">Tu calendario</string>
-    <string name="pref_agenda_summary">Apagado. Encendido, lo que hay en el calendario del tel\u00e9fono se dibuja en el reloj y en la p\u00e1gina del mes junto a tus recordatorios. Solo lectura: este reloj no puede a\u00f1adir, mover ni borrar nada, y nada de lo que lee se guarda ni se env\u00eda a ning\u00fan sitio</string>
+    <string name="pref_agenda_summary">Lo que hay en el calendario del tel\u00e9fono, dibujado en el reloj y en la p\u00e1gina del mes junto a tus recordatorios. Solo lectura: este reloj no puede a\u00f1adir, mover ni borrar nada, y nada de lo que lee se guarda ni se env\u00eda a ning\u00fan sitio</string>
     <string name="pref_agenda_denied">Encendido, pero no se le ha dado permiso para leer el calendario, as\u00ed que no hay nada que dibujar.</string>
     <string name="agenda_untitled">Cita</string>
 

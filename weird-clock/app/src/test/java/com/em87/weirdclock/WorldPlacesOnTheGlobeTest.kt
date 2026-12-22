@@ -355,6 +355,13 @@ class WorldPlacesOnTheGlobeTest {
             assertEquals(HemisphereView.PLACE_COLOURS[2], places[1].colour)
             assertEquals(35.6544, places[1].lat, 1e-4)
             assertEquals("New York", places[0].name)
+            assertTrue("not out of twenty-four from the start", world.hour24)
+        }
+        prefs.edit().putBoolean(Prefs.HOUR_24, false).commit()
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+            assertEquals("the clock's own setting", false, c.get().findViewById<HemisphereView>(R.id.hemisphere_view).hour24)
         }
     }
 
@@ -394,10 +401,15 @@ class WorldPlacesOnTheGlobeTest {
         }
     }
 
-    /** What each says: its name, its own hour, and the day where it is another day. */
+    /**
+     * What each says: its name, its own hour, and the day where it is
+     * another day. Out of twenty-four or of twelve as the clock's own
+     * setting has it, whatever the phone's is — which here is the other —
+     * and what is written on the glass is written again when it changes.
+     */
     @Test
     fun `a city says its name and its hour, and the day when it is another`() {
-        android.provider.Settings.System.putString(context.contentResolver, android.provider.Settings.System.TIME_12_24, "24")
+        android.provider.Settings.System.putString(context.contentResolver, android.provider.Settings.System.TIME_12_24, "12")
         PhoneZone.move("Europe/Madrid")
         try {
             day = "2026-12-22"
@@ -406,6 +418,15 @@ class WorldPlacesOnTheGlobeTest {
             assertEquals("Tokio 03:00 +1", world.placeSays(named("Asia/Tokyo", 0), at(18)))
             assertEquals("Honolul\u00fa 22:00 \u22121", world.placeSays(named("Pacific/Honolulu", 0), at(8)))
             assertEquals("Londres 12:00", world.placeSays(named("Europe/London", 0), at(12)))
+            val tokyo = named("Asia/Tokyo", 0)
+            world.places = listOf(tokyo)
+            glass(world, "world-names-24")
+            assertEquals("Tokio 21:00", tokyo.said)
+            android.provider.Settings.System.putString(context.contentResolver, android.provider.Settings.System.TIME_12_24, "24")
+            world.hour24 = false
+            glass(world, "world-names-12")
+            assertEquals("Tokio 9:00", tokyo.said.take(10))
+            assertTrue("morning or afternoon: ${tokyo.said}", tokyo.said.lowercase().filter { it.isLetter() }.endsWith("pm"))
         } finally {
             PhoneZone.goHome()
         }

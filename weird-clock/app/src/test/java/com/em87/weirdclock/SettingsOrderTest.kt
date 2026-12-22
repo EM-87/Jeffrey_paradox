@@ -79,4 +79,28 @@ class SettingsOrderTest {
             }
         }
     }
+
+    /**
+     * A row's text stands under its switch whichever way the switch is, so
+     * it cannot begin by saying which: the weather's said "Off. Turning it
+     * on…" under a switch that was visibly on, and so did the calendar's
+     * and the house's, in both languages.
+     */
+    @Test
+    fun `no row says it is off under a switch that is on`() {
+        val state = Regex("^(Off|On|Apagad[oa]|Encendid[oa]|Desactivad[oa]|Activad[oa])\\.")
+        var read = 0
+        for (language in listOf("en", "es")) {
+            val said = context.createConfigurationContext(
+                android.content.res.Configuration(context.resources.configuration).apply { setLocale(java.util.Locale(language)) }
+            )
+            for (field in R.string::class.java.fields.filter { it.name.startsWith("pref_") && it.name.endsWith("_summary") }) {
+                val text = said.getString(field.getInt(null))
+                read++
+                assertFalse("${field.name} in $language: $text", state.containsMatchIn(text))
+            }
+        }
+        println("MEASURE $read summaries read, in two languages: none says which way its switch is")
+        assertTrue("only $read summaries", read > 150)
+    }
 }

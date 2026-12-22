@@ -2827,9 +2827,22 @@ class HemisphereView @JvmOverloads constructor(
 
     internal fun placeWordsForTest(): List<RectF> = placeWords
 
+    /**
+     * Whether the cities' hours are told out of twenty-four: the clock's
+     * own setting, the first row of the world's advanced options, and not
+     * the phone's, which said 8:41 PM under a row that said twenty-four.
+     */
+    var hour24 = true
+        set(value) {
+            if (field == value) return
+            field = value
+            for (place in places) place.saidFor = Long.MIN_VALUE
+            invalidate()
+        }
+
     /** A city and its hour at [now], with the day after or before said as one: Tokio 02:45 +1. */
     internal fun placeSays(place: Place, now: Long): String {
-        val there = android.text.format.DateFormat.getTimeFormat(context)
+        val there = java.text.SimpleDateFormat(if (hour24) "HH:mm" else "h:mm a", java.util.Locale.getDefault())
         there.timeZone = place.zone
         val here = java.util.TimeZone.getDefault().getOffset(now)
         val days = Math.floorDiv(now + place.zone.getOffset(now), Hemisphere.DAY_MS) - Math.floorDiv(now + here, Hemisphere.DAY_MS)

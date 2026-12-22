@@ -679,7 +679,7 @@
     </string-array>
     <string name="category_house">The house</string>
     <string name="pref_ifttt_title">Tell the house (IFTTT)</string>
-    <string name="pref_ifttt_summary">Off. On, an alarm tells your house: weird_clock_soon before it rings, then alarm, snooze, dismiss and timer. Five fixed events, and no other address can be set</string>
+    <string name="pref_ifttt_summary">An alarm tells your house: weird_clock_soon before it rings, then alarm, snooze, dismiss and timer. Five fixed events, and no other address can be set</string>
     <string name="pref_ifttt_key_title">Webhook key</string>
     <string name="pref_ifttt_key_summary">From ifttt.com, Webhooks, Documentation. Kept on this phone alone, out of the app\'s backups and Android\'s on purpose — a key in a backup is a key anyone reading it can fire your house with — so it needs typing again on a new phone</string>
     <string name="pref_ifttt_key_set">A key is set. %1$s</string>
@@ -687,7 +687,7 @@
     <string name="pref_ifttt_lead_title">Minutes of warning</string>
     <string name="pref_ifttt_lead_summary">How long before an alarm weird_clock_soon is sent. A lamp that starts its sunrise as the bell rings has simulated nothing. Nought sends nothing early</string>
     <string name="pref_weather_title">Weather</string>
-    <string name="pref_weather_summary">Off. Turning it on lets the clock ask three public forecast services — Open-Meteo, MET Norway and wttr.in — about your location rounded to a kilometre, every half hour. Without this or Tell the house (IFTTT), in the too-advanced options, nothing here uses the network</string>
+    <string name="pref_weather_summary">The clock asks three public forecast services — Open-Meteo, MET Norway and wttr.in — about your location rounded to a kilometre, every half hour. With this off, and Tell the house (IFTTT) in the too-advanced options, nothing here uses the network</string>
     <string name="pref_show_weekday_title">Day of the week</string>
     <string name="pref_show_weekday_summary">Mon, Tue… beside the date. In Latin on a Roman face</string>
     <string name="pref_next_alarm_title">Next alarm on the clock</string>
@@ -847,7 +847,7 @@
     <!-- The satellite cloud layer: the switch. What the clouds are —
          there are three kinds — is said under the row after it. -->
     <string name="pref_hemisphere_clouds_title">Satellite clouds</string>
-    <string name="pref_hemisphere_clouds_summary">The clouds the satellites saw, on the daylit side of the globe. Which ones, and what they cost, is the next row. Needs the weather switched on</string>
+    <string name="pref_hemisphere_clouds_summary">The clouds the satellites saw, in the sun by day and by the light of the moon at night. Which ones, and what they cost, is the next row. Needs the weather switched on</string>
 
     <!-- Last night's lights on the dark side, from the VIIRS Day/Night
          Band: the clean Black Marble, two or three days behind, and the
@@ -893,7 +893,7 @@
         <item>photo</item>
     </string-array>
     <string name="clouds_kind_veil_summary">The cloud of NASA\'s daily photograph from the NOAA-20 satellite, or from another of NASA\'s when that one has nothing, white over the map: each place as it was at about half past one in the afternoon there, a day or two ago, with the gaps between the satellite\'s passes filled from the day before. About 80 kB a day; on a wifi, the year behind it too, about 30 MB</string>
-    <string name="clouds_kind_live_summary">Cloud as it stood an hour or two ago, off NOAA\'s hourly mosaic of five weather satellites: what they saw by daylight and, where the sun was still low, what their infrared saw. The infrared reads how cold the cloud tops are, so along the morning edge low cloud is missed and frozen ground can pass for cloud. Nothing beyond 73\u00b0 north or south. About 45 kB an hour while the globe is on screen. The daily photograph still covers any day it has no frame of</string>
+    <string name="clouds_kind_live_summary">Cloud as it stood an hour or two ago, off NOAA\'s hourly mosaic of five weather satellites: what they saw by daylight and, where it was night, what their infrared saw. The infrared reads how cold the cloud tops are, so by night low cloud is missed and frozen ground can pass for cloud. Beyond 73\u00b0 north or south, and on any day it has no frame of, the cloud is the daily photograph\'s. About 45 kB an hour while the globe is on screen</string>
     <string name="live_on_phone">On the phone: %2$s to %3$s UTC, frames: %1$d</string>
     <string name="clouds_kind_photo_summary">NASA\'s daily photograph from the NOAA-20 satellite in place of the month\'s map wherever it reaches, with its cloud, haze and smoke: each place as it was at about half past one in the afternoon there, a day or two ago. Where the photograph stops, in the night round the winter pole, the map carries on. About 150 kB a day; on a wifi, the year behind it too, about 55 MB</string>
     <string name="hemisphere_photo_legend">photograph of %s</string>
@@ -905,7 +905,7 @@
 
     <!-- The phone's own calendar, read only. -->
     <string name="pref_agenda_title">Your calendar</string>
-    <string name="pref_agenda_summary">Off. On, what is in the phone\'s calendar is drawn on the clock and on the month page beside your own reminders. Read only — this clock cannot add, move or delete anything, and nothing it reads is written down or sent anywhere</string>
+    <string name="pref_agenda_summary">What is in the phone\'s calendar, drawn on the clock and on the month page beside your own reminders. Read only — this clock cannot add, move or delete anything, and nothing it reads is written down or sent anywhere</string>
     <string name="pref_agenda_denied">Switched on, but this app has not been allowed to read the calendar, so there is nothing to draw.</string>
     <string name="agenda_untitled">Appointment</string>
 

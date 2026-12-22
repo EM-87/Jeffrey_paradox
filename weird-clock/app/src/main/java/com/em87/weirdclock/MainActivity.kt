@@ -6613,6 +6613,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             }
         // And the world clock's cities, a dot of its own colour on each,
         // with what it is called and what its clocks say.
+        world.hour24 = prefs.getBoolean(Prefs.HOUR_24, true)
         world.places = WorldClocks.chosen(prefs).mapIndexedNotNull { i, city ->
             ZonePlaces.of(this, city.tzId)?.let {
                 HemisphereView.Place(
