@@ -1293,3 +1293,108 @@ Lo que queda, y lo que conviene saber:
 - Siguen abiertos de antes: la neblina (A7/H11, sin reproducir), la
   elección A/B del rótulo de la hora de alarma (40.25) y la plantilla de
   primera instalación, que espera la copia de seguridad del propietario.
+
+## Lo pedido el 22 de diciembre: la 40.28
+
+Después del APK navideño, el propietario: "Continua: el salto de la Luna
+al soltarla (son unas 20 líneas); las cuentas del reloj mundial del
+globo; el velo lunar, que ves algo fuerte; descargar por adelantado los
+mapas del año pasado (entre 55 y 110 MB al año). Futuro.md". Cada pieza,
+con sus pruebas escritas antes y saboteada en la copia gemela (casos,
+escapados):
+
+- **Y1 — la Luna ya no salta al soltarla** (7d8c49f). El giro del dedo se
+  pasaba a tiempo como si la órbita fuera circular (longitud media),
+  pero la Luna se dibuja en su longitud verdadera. Ahora se invierte la
+  verdadera de las efemérides por Newton: el primer paso, con el
+  movimiento medio; luego tres iteraciones con la pendiente medida a una
+  hora a cada lado. En 60 fechas, cuartos de vuelta a pasos de 2° en los
+  dos sentidos: antes, hasta 11,95° entre el dedo y la Luna; ahora, como
+  mucho 0,0000016°. Medido por iteración: una deja 0,30°, dos 0,00011°,
+  tres 0,0000015°. 6, 1: escapó "la pendiente medida a un día en vez de
+  a una hora", que también converge en tres pasos; es un parámetro libre,
+  no un error.
+- **Y2 — las cuentas del reloj mundial del globo salen de cada ciudad**
+  (97f3f26). Antes iban del centro al borde por el meridiano de la zona y
+  se separaban de su punto (Sídney en verano, 14°). Ahora cada ciudad
+  tiende sus cuentas desde su punto hasta su hora en el borde. Medido en
+  Madrid, en invierno y en verano, y en Sídney desde el sur: las cuentas
+  van por la recta del punto a su hora y por el camino viejo no queda
+  ninguna; detrás del mundo, a menos de un tercio de su fuerza. 5, 0.
+- **Y3 — el velo lunar, un tercio más suave** (2e09dca). La opacidad con
+  luna llena baja de 38/255 a 26/255 (y las nubes siguen cuatro veces
+  más claras que el suelo bajo ellas); el exponente 3 se queda, y con
+  media luna ya casi no se ve. Elegido comparando las imágenes de la prueba, sin las capturas
+  que se pidieron: si sigue fuerte, es un número (`Moonlight.MAX_ALPHA`).
+- **Y4 — el año anterior de fotos del satélite, por adelantado y con
+  wifi** (c8395b2). La semana se sigue bajando como siempre; con una red
+  sin medir (wifi), además, el año anterior, 60 días en cada
+  actualización, del más cercano al más lejano: el año entero (366 días)
+  en seis vueltas. Con datos móviles, solo la semana. Lo que pasa del año
+  se borra. Por día, el velo (MODIS) pesa unos 80 kB y la foto (NOAA-20)
+  unos 150 kB: el año, unos 30 MB con el velo o las nubes en directo, o
+  unos 55 MB con la foto; se baja solo el de la que esté elegida. (La
+  cifra de 55 a 110 MB era una estimación con 0,15–0,3 MB por foto.) Los
+  textos de ajustes lo dicen. 10, 0.
+- **Y5 — el futuro imaginado (FUTURO.md)** (d8285d4). Pasado el año 3000,
+  en el planetario, cada doscientos años es un tramo de una construcción
+  imaginada del sistema solar, trece en total (hasta el 5600): el anillo
+  orbital de la Tierra, cilindros de O'Neill en los puntos de Lagrange de
+  la Luna, ciudades en las nubes de Venus, Marte templado, minas de
+  helio-3 en los planetas exteriores, hábitats del cinturón, el parasol
+  de Venus, Mercurio deshecho en un enjambre de Dyson, la Tierra
+  alejada (su órbita a 0,4055 del radio), el Sol aligerado (un 8 % más
+  pequeño y más naranja), el espejo de Shkadov, el motor de Caplan y las
+  conchas del cerebro Matrioshka. Solo se construye lo que se alcanza: al
+  dejar quieto el dial en el futuro, al final de lo construido o más
+  allá, se construye la fase siguiente (la primera en el acto; entre una
+  y la siguiente, veinte horas por lo menos) y el dial la lleva al final
+  de su tramo, para verla acabada. Cada pieza nueva late hasta que se pregunta por ella; al
+  tocarla, una burbuja de cuatro segundos dice qué es y quién la imaginó.
+  Tocar la fecha en el futuro lleva al final del siguiente tramo ya
+  construido, o construye uno, o dice "El futuro se construye de día en
+  día". Ajustes avanzados: "Futuro imaginado" (activo) y "Volver a empezar
+  el futuro" (pide confirmación). Medido: cada fase cambia de 86 a 19 076
+  píxeles del dibujo; con el enjambre y las conchas, el Sol se separa del
+  cielo de alrededor 108 y 107 en vez de 274. 20, 0 (al principio escapó
+  el latido, que ninguna prueba miraba; con su prueba, cazado). Unas
+  1 250 líneas con sus pruebas, por debajo de las 1 600–2 300 estimadas.
+  Las cinco decisiones del documento se tomaron como él recomendaba:
+  activo por defecto; el Sol aligerado se dibuja menor y más naranja,
+  pero la Tierra no se oscurece (la opción a); sin sombra del espejo;
+  una fase cada veinte horas, sin arranque rápido; y sin catálogo, solo
+  la burbuja. Todas se pueden cambiar.
+
+Suite completa: 2253 pruebas, ninguna falla (también pasó
+`BubblesOnTheStageTest`, la que falla de vez en cuando). Lint sin
+errores y 114 avisos, los mismos que en la 40.27. APK 40.28 (versión
+209), 7 344 643 bytes, md5 `3e95fdb0b04f79e2b1d19b711a32b36c`, firmado
+con la misma clave de siempre (CN=Weird Clock, O=EM-87), para que se
+instale encima.
+
+Lo que queda, y lo que conviene saber:
+
+- **La clave de firma sigue en este repositorio, que es público** (B-N5):
+  este APK va firmado con ella, como los anteriores. Crear otra fuera del
+  repo espera el visto bueno del propietario.
+- **Nada de esto se ha visto en un teléfono.** El futuro, solo en las
+  imágenes de las pruebas; la descarga del año, sin red de verdad (las
+  pruebas cuentan las peticiones y los días guardados).
+- **La primera vez con wifi y el globo en pantalla** se bajan los 60 días
+  más cercanos del año anterior: unos 5 MB con el velo, unos 9 MB con la
+  foto. El año entero llega en seis actualizaciones.
+- **Las cinco decisiones del futuro** se tomaron como recomendaba el
+  documento, sin que el propietario las viera; cualquiera se cambia.
+  Como no hay catálogo, lo que el documento quería contar en él (que con
+  el Sol aligerado a la Tierra le llega la mitad de la luz) no se cuenta
+  en ninguna parte: la burbuja solo dice qué es y quién lo imaginó.
+- **El velo lunar se eligió sin capturas.**
+- **En la Luna, un sabotaje escapó**: la anchura con que se mide la
+  pendiente es libre (de una hora a un día da lo mismo en tres pasos).
+- Siguen abiertos de antes: la neblina (A7/H11, sin reproducir), la
+  elección A/B del rótulo de la hora de alarma (40.25), la plantilla de
+  primera instalación (espera la copia de seguridad del propietario), la
+  letra N de la flecha del solar cortada en los bordes y el arranque con
+  el eje cambiado (atribuido a la brújula del teléfono). Y el bloque de
+  enero: la auditoría para Play (B-Enero), el módulo wear y la
+  minificación.

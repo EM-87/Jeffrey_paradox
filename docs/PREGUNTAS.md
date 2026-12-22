@@ -253,6 +253,14 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
   * **El módulo wear y la minificación (B-N7)**, y la auditoría para Play: enero (B-Enero).
   * **El arranque con el eje cambiado** en el solar: atribuido a la brújula sin calibrar del teléfono; sin cambio de código.
 
+**Después del APK navideño (40.28, 22 de diciembre).** A petición de Eduardo, hecho lo que el resumen dejaba fuera salvo la clave, el módulo wear, la minificación y la auditoría (el detalle, con sus pruebas y su sabotaje, en la sección de la 40.28 de `ROADMAP.md`):
+
+* **La Luna ya no salta al soltarla** (A2.5, B-N4): se queda bajo el dedo a menos de dos millonésimas de grado; antes, hasta 11,95°.
+* **Las cuentas del reloj mundial del globo** (B-N2) salen del punto de cada ciudad y llegan a su hora en el borde.
+* **El velo lunar, un tercio más suave** (A2.6): con luna llena, 26/255 en vez de 38/255. Sin las capturas; si sigue fuerte, se baja más.
+* **Los mapas del año pasado** (A2.7): con wifi, el año anterior de fotos del satélite se baja por adelantado, 60 días en cada actualización; unos 30 MB al año con el velo o las nubes en directo, unos 55 MB con la foto. Con datos móviles, solo la semana, como antes.
+* **El futuro imaginado** (X10, FUTURO.md): hecho entero salvo el catálogo, con las cinco decisiones tomadas como recomendaba el documento (activo por defecto; la Tierra no se oscurece con el Sol aligerado; sin sombra del espejo; una fase cada veinte horas; sin catálogo, solo la burbuja). Cualquiera se cambia si Eduardo decide otra cosa.
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:
