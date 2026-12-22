@@ -1,7 +1,8 @@
 package com.em87.weirdclock
 
-import android.content.SharedPreferences
+import android.content.Context
 import android.os.SystemClock
+import androidx.preference.PreferenceManager
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -18,8 +19,11 @@ object StopwatchStore {
     private const val KEY_ACCUM = "stopwatch_accum_ms"
     private const val KEY_STARTED = "stopwatch_started_at"
     private const val KEY_RUNNING = "stopwatch_running"
-    private const val KEY_BOOT = "stopwatch_boot_at"
+    private const val KEY_BOOTS = "stopwatch_boots"
     private const val KEY_LAPS = "stopwatch_laps"
+
+    /** About this phone on this afternoon, and not for a backup — see [Backup]. */
+    internal val KEPT = setOf(KEY_ACCUM, KEY_STARTED, KEY_RUNNING, KEY_BOOTS, KEY_LAPS)
 
     class Run(
         val accumMs: Long,
@@ -28,19 +32,8 @@ object StopwatchStore {
         val laps: List<ClockView.LapRecord>
     )
 
-    /**
-     * Roughly when the device last started, on the wall clock.
-     *
-     * The stopwatch runs on [SystemClock.elapsedRealtime], which counts
-     * from boot and so begins again at zero after one — a stored start time
-     * from before a reboot would read as an enormous elapsed time. Storing
-     * when that clock started lets a reboot be recognised rather than
-     * measured.
-     */
-    private fun bootAt(): Long = System.currentTimeMillis() - SystemClock.elapsedRealtime()
-
     fun save(
-        prefs: SharedPreferences,
+        context: Context,
         accumMs: Long,
         startedAt: Long,
         running: Boolean,
@@ -57,11 +50,11 @@ object StopwatchStore {
                     .put("s", lap.second.toDouble())
             )
         }
-        prefs.edit()
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
             .putLong(KEY_ACCUM, accumMs)
             .putLong(KEY_STARTED, startedAt)
             .putBoolean(KEY_RUNNING, running)
-            .putLong(KEY_BOOT, bootAt())
+            .putInt(KEY_BOOTS, Boots.count(context))
             .putString(KEY_LAPS, array.toString())
             .apply()
     }
@@ -75,21 +68,17 @@ object StopwatchStore {
      * wall clock would be worse than admitting to it — the wall clock is
      * the one thing on the device a user can change by hand.
      */
-    fun load(prefs: SharedPreferences): Run? {
+    fun load(context: Context): Run? {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         if (!prefs.contains(KEY_ACCUM)) return null
         val accum = prefs.getLong(KEY_ACCUM, 0L)
         val startedAt = prefs.getLong(KEY_STARTED, 0L)
-        var running = prefs.getBoolean(KEY_RUNNING, false)
-        // A couple of seconds of slack: the boot instant is computed from
-        // two clocks that tick independently, so it drifts a little even
-        // when the device has not been near a reboot.
-        val rebooted = kotlin.math.abs(prefs.getLong(KEY_BOOT, 0L) - bootAt()) > 5_000L
-        var banked = accum
-        if (running && rebooted) {
-            running = false
-        } else if (running) {
-            banked = accum
-        }
+        // By the phone's own count of its starts; and by the start of the
+        // run being still to come, for one written down before they were
+        // counted here.
+        val boots = Boots.count(context)
+        val rebooted = prefs.getInt(KEY_BOOTS, boots) != boots || startedAt > SystemClock.elapsedRealtime()
+        val running = prefs.getBoolean(KEY_RUNNING, false) && !rebooted
 
         val laps = mutableListOf<ClockView.LapRecord>()
         val raw = prefs.getString(KEY_LAPS, null)
@@ -113,7 +102,7 @@ object StopwatchStore {
                 // not also be an app that will not open.
             }
         }
-        if (banked == 0L && !running && laps.isEmpty()) return null
-        return Run(banked, startedAt, running, laps)
+        if (accum == 0L && !running && laps.isEmpty()) return null
+        return Run(accum, startedAt, running, laps)
     }
 }

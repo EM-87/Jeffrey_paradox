@@ -151,6 +151,7 @@ object Backup {
     private val SKIP = setOf(
         Prefs.COUNTDOWN_ENDS_AT,
         Prefs.COUNTDOWN_TOTAL,
+        Prefs.COUNTDOWN_BOOTS,
         Prefs.COUNTDOWN_RESULT,
         Prefs.COUNTDOWN_PERSISTENT,
         Prefs.COUNTDOWN_BUBBLE,
@@ -179,7 +180,9 @@ object Backup {
         // this is for the moment between a key arriving in the shared file
         // and being moved out of it.
         Prefs.IFTTT_KEY
-    ) + WeatherStore.KEPT
+        // And what is on the two chronographs this minute, on a clock that
+        // counts from when this phone was started.
+    ) + WeatherStore.KEPT + StopwatchStore.KEPT + CountdownStore.KEPT
 
     fun export(context: Context): String {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
@@ -290,6 +293,9 @@ object Backup {
         val keys = entries.keys()
         while (keys.hasNext()) {
             val key = keys.next()
+            // Nor taken from a file that has it: one written before it was
+            // known not to belong in there.
+            if (key in SKIP) continue
             val e = entries.optJSONObject(key) ?: continue
             when (e.optString("t")) {
                 "b" -> editor.putBoolean(key, e.optBoolean("v"))

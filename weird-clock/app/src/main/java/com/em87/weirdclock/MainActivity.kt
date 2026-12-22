@@ -1975,6 +1975,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // takes whole. The first opening takes it out — see
         // [IftttStore.moveKeyOut].
         IftttStore.moveKeyOut(this)
+        restoreCountdown()
         // Somebody who has been using this app for weeks is not asked
         // which clock they want. They did not choose the dial — it was the
         // only one there was — but they have been living with it, and a
@@ -2746,8 +2747,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 // A countdown the app never started — the assistant asked for
                 // one while it was closed, or a shortcut did — is adopted
                 // rather than ignored, so opening the app shows the real one.
-                val endsAt = prefs.getLong(Prefs.COUNTDOWN_ENDS_AT, 0L)
-                if (!countdownRunning && endsAt > SystemClock.elapsedRealtime()) {
+                val endsAt = CountdownService.endsAt(this)
+                if (!countdownRunning && endsAt > 0L) {
                     countdown.adopt(endsAt, prefs.getLong(Prefs.COUNTDOWN_TOTAL, 60_000L))
                     // The reset pusher goes back to the length it can see,
                     // which now is this one and not whatever was on the dial
@@ -2758,11 +2759,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             }
             CountdownService.RESULT_EXTENDED -> {
                 // A minute was bought from the shade while we were away.
-                countdown.adopt(
-                    prefs.getLong(Prefs.COUNTDOWN_ENDS_AT, countdownEndsAt),
-                    prefs.getLong(Prefs.COUNTDOWN_TOTAL, countdownTotalMs)
-                )
-                lastCountdownMs = countdownTotalMs
+                val endsAt = CountdownService.endsAt(this)
+                if (endsAt > 0L) {
+                    countdown.adopt(endsAt, prefs.getLong(Prefs.COUNTDOWN_TOTAL, countdownTotalMs))
+                    lastCountdownMs = countdownTotalMs
+                }
                 prefs.edit().remove(Prefs.COUNTDOWN_RESULT).apply()
                 updateCountdownUi()
             }
@@ -2827,7 +2828,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * hands the laps to does not exist until then.
      */
     private fun restoreStopwatch() {
-        val run = StopwatchStore.load(prefs) ?: return
+        val run = StopwatchStore.load(this) ?: return
         stopwatch.restore(run.accumMs, run.startedAt, run.running)
         stopwatchClockView?.importLaps(run.laps)
         stopwatchClockView?.chronoRunning = run.running
@@ -2836,12 +2837,25 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     /** At every push, and on the way out: an app that falls over is not asked first. */
     private fun saveStopwatch() {
         StopwatchStore.save(
-            prefs,
+            this,
             stopwatchAccumMs,
             stopwatchStartedAt,
             stopwatchRunning,
             stopwatchClockView?.exportLaps().orEmpty()
         )
+    }
+
+    /** And the countdown, stopped as it was: see [CountdownStore]. */
+    private fun restoreCountdown() {
+        val kept = CountdownStore.load(prefs) ?: return
+        countdownRemainingMs = kept.leftMs
+        countdownTotalMs = kept.totalMs
+        lastCountdownMs = kept.chosenMs
+    }
+
+    /** At the same moments as [saveStopwatch], and for the same reason. */
+    private fun saveCountdown() {
+        CountdownStore.save(prefs, countdown, lastCountdownMs)
     }
 
     /**
@@ -2981,6 +2995,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // that is the last moment it is certain to be alive: the system may
         // reclaim it at any point afterwards without another word.
         saveStopwatch()
+        saveCountdown()
         handler.removeCallbacks(soundLoop)
         bubblesAllowed = false
         bubblesRunning = false
@@ -6758,6 +6773,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // A countdown that has just been started, or stopped, changes
         // whether this card has any claim on the screen staying lit.
         keepScreenAwake()
+        saveCountdown()
     }
 
     private fun resetCountdown() {
@@ -6790,6 +6806,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         CountdownService.clearPublished(this)
         updateCountdownUi()
         HourglassWidgetProvider.pushIdle(this)
+        saveCountdown()
     }
 
     /**

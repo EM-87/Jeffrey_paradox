@@ -1092,6 +1092,9 @@ object Prefs {
     /** Where a countdown extended from the shade left off. */
     const val COUNTDOWN_ENDS_AT = "pref_countdown_ends_at"
     const val COUNTDOWN_TOTAL = "pref_countdown_total"
+
+    /** Which start of the phone that was, since it is the clock that counts from there — see [Boots]. */
+    const val COUNTDOWN_BOOTS = "pref_countdown_boots"
     const val COUNTDOWN_PERSISTENT = "pref_countdown_persistent"
     const val COUNTDOWN_BUBBLE = "pref_countdown_bubble"
 

@@ -25,12 +25,11 @@ class TimerTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         val tile = qsTile ?: return
-        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
         // The running countdown's end is written down where the app and the
         // service both read it, so the tile can answer without either.
-        val endsAt = prefs.getLong(Prefs.COUNTDOWN_ENDS_AT, 0L)
+        val endsAt = CountdownService.endsAt(this)
         val remaining = endsAt - android.os.SystemClock.elapsedRealtime()
-        val running = endsAt > 0L && remaining > 0L
+        val running = endsAt > 0L
         tile.label = getString(R.string.tile_timer_label)
         tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= 29) {

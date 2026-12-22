@@ -3,6 +3,7 @@ package com.em87.weirdclock
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -120,6 +121,45 @@ class BackupTest {
     }
 
     /** Anything that is not ours is refused rather than half-applied. */
+    /**
+     * What is on the stopwatch and the countdown this minute is counted
+     * on a clock that starts with the phone, and stays on it: neither put
+     * in a file nor taken out of one written while it still was, which on
+     * another phone is a stopwatch running since some other afternoon.
+     */
+    @Test
+    fun `what is on the chronographs stays on the phone it is running on`() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val now = android.os.SystemClock.elapsedRealtime()
+        prefs.edit().clear().putBoolean(Prefs.ALARM_MARKERS, false).commit()
+        StopwatchStore.save(context, 90_000L, now, running = true, laps = listOf(ClockView.LapRecord(1_000L, false, 1f, 2f, 3f)))
+        CountdownStore.save(prefs, Countdown({ now }, 120_000L), 180_000L)
+        CountdownService.publish(context, now + 60_000L, 60_000L)
+        val here = prefs.all.keys.filter { it != Prefs.ALARM_MARKERS }
+        assertTrue("nothing was running: $here", here.size >= 11)
+
+        val written = org.json.JSONObject(Backup.export(context)).getJSONObject("entries")
+        assertEquals(listOf(Prefs.ALARM_MARKERS), written.keys().asSequence().toList())
+
+        // One from before, with all of it in there.
+        val file = org.json.JSONObject(Backup.export(context))
+        for (key in here) {
+            val typed = org.json.JSONObject()
+            when (val value = prefs.all[key]) {
+                is Boolean -> typed.put("t", "b").put("v", value)
+                is Int -> typed.put("t", "i").put("v", value)
+                is Long -> typed.put("t", "l").put("v", value)
+                else -> typed.put("t", "s").put("v", value.toString())
+            }
+            file.getJSONObject("entries").put(key, typed)
+        }
+        Backup.import(context, file.toString())
+        assertFalse(prefs.getBoolean(Prefs.ALARM_MARKERS, true))
+        assertNull("a stopwatch brought from another phone", StopwatchStore.load(context))
+        assertNull("a countdown brought from another phone", CountdownStore.load(prefs))
+        assertEquals("a countdown running from another phone", 0L, CountdownService.endsAt(context))
+    }
+
     @Test
     fun `a foreign file is refused`() {
         populate()

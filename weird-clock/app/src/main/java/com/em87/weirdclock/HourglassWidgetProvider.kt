@@ -107,7 +107,7 @@ class HourglassWidgetProvider : AppWidgetProvider() {
          */
         fun refreshAll(context: Context) {
             val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-            val endsAt = prefs.getLong(Prefs.COUNTDOWN_ENDS_AT, 0L)
+            val endsAt = CountdownService.endsAt(context)
             val total = prefs.getLong(Prefs.COUNTDOWN_TOTAL, 1L)
             val left = (endsAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
             push(context, left, total.coerceAtLeast(1L))

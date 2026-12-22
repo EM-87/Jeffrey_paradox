@@ -4,12 +4,12 @@ Generado del código el 22 de diciembre de 2026 (versión 40.29). Una fila por c
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
-Claves: 171. Sin ninguna prueba que las nombre: 14.
+Claves: 172. Sin ninguna prueba que las nombre: 14.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
 | `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 94 |
-| `pref_face_asked` | no | MainActivity | 105 |
+| `pref_face_asked` | no | MainActivity | 106 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |
 | `pref_volume_keys_known` | no | MainActivity | 1 |
@@ -97,7 +97,7 @@ Claves: 171. Sin ninguna prueba que las nombre: 14.
 | `pref_light_seen_at` | no | LightSensor | 1 |
 | `pref_exact_denied` | no | AlarmScheduler, MainActivity | 1 |
 | `pref_exact_warned` | no | MainActivity | 0 |
-| `pref_alarm_markers` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 9 |
+| `pref_alarm_markers` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 10 |
 | `pref_minute_hand` | sí | Face, MainActivity | 2 |
 | `pref_second_hand` | sí | ClockWidgetProvider, Face, MainActivity, SettingsActivity, WidgetSettingsActivity | 6 |
 | `pref_smooth_seconds` | no | DialSettings | 1 |
@@ -162,9 +162,10 @@ Claves: 171. Sin ninguna prueba que las nombre: 14.
 | `pref_dial_shape` | sí | DialSettings, Face, WidgetRenderer | 3 |
 | `pref_alarm_style` | sí | AlarmCards, Face | 3 |
 | `pref_bell_style_sundial` | sí | Face, SettingsActivity | 2 |
-| `pref_countdown_result` | no | Backup, CountdownService, MainActivity | 0 |
-| `pref_countdown_ends_at` | no | Backup, ClockTiles, CountdownService, HourglassWidgetProvider, MainActivity | 0 |
+| `pref_countdown_result` | no | Backup, CountdownService, MainActivity | 1 |
+| `pref_countdown_ends_at` | no | Backup, CountdownService | 0 |
 | `pref_countdown_total` | no | Backup, CountdownService, HourglassWidgetProvider, MainActivity | 0 |
+| `pref_countdown_boots` | no | Backup, CountdownService | 0 |
 | `pref_countdown_persistent` | sí | Backup, CountdownService, Face, MainActivity | 4 |
 | `pref_countdown_bubble` | no | Backup, MainActivity | 0 |
 | `pref_countdown_float` | sí | CountdownService, MainActivity, SettingsActivity | 1 |
@@ -178,7 +179,7 @@ Claves: 171. Sin ninguna prueba que las nombre: 14.
 | `pref_past_days` | sí | Face, MainActivity | 3 |
 | `pref_timer_on_dial` | no | MainActivity | 1 |
 | `pref_selected_hours` | no | MainActivity, WidgetRenderer | 1 |
-| `pref_overlay_asked` | no | Backup, MainActivity | 105 |
+| `pref_overlay_asked` | no | Backup, MainActivity | 106 |
 
 ## Sin ninguna prueba que las nombre
 
@@ -190,9 +191,9 @@ Claves: 171. Sin ninguna prueba que las nombre: 14.
 - `pref_alarm_enabled`
 - `pref_alarm_time`
 - `pref_nag_rounds`
-- `pref_countdown_result`
 - `pref_countdown_ends_at`
 - `pref_countdown_total`
+- `pref_countdown_boots`
 - `pref_countdown_bubble`
 - `pref_bubble_x`
 - `pref_bubble_y`

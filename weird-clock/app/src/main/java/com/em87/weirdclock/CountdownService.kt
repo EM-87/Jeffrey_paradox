@@ -79,7 +79,26 @@ class CountdownService : Service() {
             PreferenceManager.getDefaultSharedPreferences(context).edit()
                 .putLong(Prefs.COUNTDOWN_ENDS_AT, endsAtElapsed)
                 .putLong(Prefs.COUNTDOWN_TOTAL, totalMs)
+                .putInt(Prefs.COUNTDOWN_BOOTS, Boots.count(context))
                 .apply()
+        }
+
+        /**
+         * When the countdown that is running runs out, on the clock that
+         * counts from when the phone was started, or nought for none:
+         * nothing started, one that has run out, or one the phone was
+         * switched off in the middle of — see [Boots].
+         *
+         * For everything outside the app that says how long is left, and
+         * the app coming back. They each read the instant by itself, and
+         * after the phone had been started again it was days away.
+         */
+        fun endsAt(context: Context): Long {
+            val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+            val end = prefs.getLong(Prefs.COUNTDOWN_ENDS_AT, 0L)
+            val boots = Boots.count(context)
+            val ours = prefs.getInt(Prefs.COUNTDOWN_BOOTS, boots) == boots
+            return if (ours && end > SystemClock.elapsedRealtime()) end else 0L
         }
 
         fun clearPublished(context: Context) {
