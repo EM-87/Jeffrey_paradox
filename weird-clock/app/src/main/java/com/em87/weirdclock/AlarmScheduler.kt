@@ -105,6 +105,7 @@ object AlarmScheduler {
             cancel(context)
             return
         }
+        sinceWhen(context)
         val enabled = AlarmStore.all(context).filter { it.enabled }
         // Calendar reminders compete for the same single armed slot.
         val reminders = ReminderStore.all(context)
@@ -252,6 +253,97 @@ object AlarmScheduler {
      */
     fun isSkippingNext(alarm: Alarm, now: Long = System.currentTimeMillis()): Boolean =
         alarm.skippedOccurrence > now
+
+    /**
+     * Writes down since when each one-off has been armed.
+     *
+     * Here rather than where an alarm is switched on, because there are
+     * three of those — the switch on its card, the sheet it is made in and
+     * the assistant's door — and all three end by coming here.
+     */
+    private fun sinceWhen(context: Context) {
+        val now = System.currentTimeMillis()
+        var changed = false
+        for (alarm in AlarmStore.all(context)) {
+            val since = when {
+                !alarm.once || !alarm.enabled -> 0L
+                // Armed later than now is a phone whose clock has been put
+                // back since, and its hours are ahead of it again.
+                alarm.armedAt == 0L || alarm.armedAt > now -> now
+                else -> alarm.armedAt
+            }
+            if (since != alarm.armedAt) {
+                alarm.armedAt = since
+                changed = true
+            }
+        }
+        if (changed) AlarmStore.save(context)
+    }
+
+    /**
+     * What a one-off still has to ring: each of its hours once, the first
+     * time it comes round after it was armed, without those that have had
+     * their turn.
+     */
+    fun leftOf(alarm: Alarm, now: Long = System.currentTimeMillis()): List<Long> =
+        alarm.allTimes()
+            .map { (h, m) -> nextOccurrenceOf(alarm, h, m, alarm.armedAt) }
+            // A second's grace, the same one [nextOccurrenceOf] has: an
+            // hour it would no longer arm is not one that is left.
+            .filter { it > now + 1000 }
+
+    /**
+     * The hours [alarm] rings at on the day [dayMs] falls in, which is
+     * what a dial is marked with: none if it is off or that is not a day
+     * it is for, and without the one it has been let off.
+     *
+     * In one place because there are two dials, the app's and the one on
+     * the home screen, and each of them marks an alarm in two ways, by a
+     * dot and by a wedge. Three of those four looked at which day it was.
+     * The widget's dots did not, so an alarm for weekdays was on it on a
+     * Sunday; and none of the four knew of a morning off.
+     */
+    fun hoursOn(alarm: Alarm, dayMs: Long): List<Pair<Int, Int>> {
+        val day = Calendar.getInstance().apply {
+            timeInMillis = dayMs
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        if (!alarm.enabled || !alarm.ringsOn(day.get(Calendar.DAY_OF_WEEK))) return emptyList()
+        return alarm.allTimes().filter { (h, m) ->
+            day.set(Calendar.HOUR_OF_DAY, h)
+            day.set(Calendar.MINUTE, m)
+            day.timeInMillis != alarm.skippedOccurrence
+        }
+    }
+
+    /**
+     * Every instant at which something rings in the day that starts at
+     * [from], which is what the ring of hours round the world is marked
+     * with.
+     *
+     * From an instant and not from a midnight, because that ring is the
+     * day ahead: at ten at night its seven o'clock is tomorrow's, and on
+     * a Friday an alarm for weekdays is not on it.
+     *
+     * The alarms, and the calendar's reminders that ring — the same two
+     * that compete for the one armed slot in [update].
+     */
+    fun ringsInTheDayFrom(
+        from: Long,
+        alarms: List<Alarm>,
+        reminders: List<Reminder>,
+        now: Long = System.currentTimeMillis()
+    ): List<Long> {
+        val rings = alarms.filter { it.enabled }.flatMap { alarm ->
+            // A one-off's hours are instants already, whichever day is
+            // asked about; the others come round on every day they are for.
+            if (alarm.once) leftOf(alarm, now).ifEmpty { listOf(nextOccurrence(alarm, now)) }
+            else alarm.allTimes().map { (h, m) -> nextOccurrenceOf(alarm, h, m, from) }
+                .filter { it != alarm.skippedOccurrence }
+        } + reminders.filter { it.rings }.map { it.ringAtMillis(from) }
+        return rings.filter { it > from && it <= from + CivilDays.DAY_MS }
+    }
 
     private fun nextOccurrenceOf(alarm: Alarm, hour: Int, minute: Int, now: Long): Long {
         val cal = Calendar.getInstance().apply {

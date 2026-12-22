@@ -313,14 +313,34 @@ class HemisphereView @JvmOverloads constructor(
         set(value) { field = value; invalidate() }
 
     /**
-     * The alarms that are armed, as milliseconds into the day.
+     * What rings in the day that starts at an instant, as instants, or
+     * null for nobody to ask.
      *
      * Marked on the ring of hours, where the hour they will ring at
      * falls. The dial has had them on its rim for a long time; this face
      * has a rim of its own and the same claim to make on it.
+     *
+     * A question and not a list, because the day is whichever the world
+     * has been turned to, and the day ahead is not the same one for long.
+     * The list was of times of day, one for each alarm and the same every
+     * day: an alarm with two hours had one mark, and one for weekdays was
+     * marked on a Saturday.
      */
-    var alarmsAt: List<Long> = emptyList()
-        set(value) { field = value; invalidate() }
+    var alarmsOn: ((Long) -> List<Long>)? = null
+        set(value) { field = value; alarmsChanged() }
+
+    /** What was answered, and the minute of the shown day it was asked about. */
+    private var rings: List<Long> = emptyList()
+    private var ringsAsked = Long.MIN_VALUE
+
+    /** An alarm has been set, changed or switched: ask again. */
+    fun alarmsChanged() {
+        ringsAsked = Long.MIN_VALUE
+        invalidate()
+    }
+
+    /** For the tests: what the ring is marked with. */
+    internal fun ringsForTest(): List<Long> = rings
 
     /**
      * How far the world has been opened out, from one to
@@ -2615,21 +2635,23 @@ class HemisphereView @JvmOverloads constructor(
      * here, which on a twelve-hour dial they are not.
      */
     private fun drawAlarms(canvas: Canvas, cx: Float, cy: Float, r: Float, fade: Float) {
-        if (alarmsAt.isEmpty()) return
+        val now = nowMs()
+        val minute = Math.floorDiv(now, 60_000L)
+        if (minute != ringsAsked) {
+            ringsAsked = minute
+            rings = alarmsOn?.invoke(now).orEmpty()
+        }
         line.color = ALARM
         line.strokeWidth = r * 0.014f
         line.alpha = (230 * fade).toInt().coerceIn(0, 255)
         val ringAt = r * 1.06f
-        // Civil times on a solar ring, so they have to be converted: the
-        // numbers round this rim are what the sun says over your own head,
-        // and seven o'clock on a phone is not seven o'clock by the sun
-        // anywhere except on your zone's own meridian at two moments in
-        // the year. Half an hour of Spain is most of a numeral.
-        val toSolar = SolarTime.offsetMs(longitude, nowMs())
-        for (ms in alarmsAt) {
-            val solar = ms + toSolar
-            val hours = ((solar % CivilDays.DAY_MS + CivilDays.DAY_MS) % CivilDays.DAY_MS) /
-                3_600_000.0
+        // Each where the sun will be over your own head as it rings, which
+        // is what the numbers round this rim count: seven o'clock on a
+        // phone is not seven o'clock by the sun anywhere except on your
+        // zone's own meridian at two moments in the year. Half an hour of
+        // Spain is most of a numeral.
+        for (ring in rings) {
+            val hours = 12.0 + SolarTime.hourAngleDeg(longitude, ring) / 15.0
             val a = Math.toRadians(Hemisphere.bearingOfTime(view, hours) + sunAt)
             val dx = cos(a).toFloat()
             val dy = -sin(a).toFloat()

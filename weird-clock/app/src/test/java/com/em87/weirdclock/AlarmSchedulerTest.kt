@@ -99,6 +99,31 @@ class AlarmSchedulerTest {
         assertEquals(8, next.get(Calendar.HOUR_OF_DAY))
     }
 
+    /** What a dial is marked with on a day: the day's own, and all of its hours. */
+    @Test
+    fun `a day has the hours of the alarms that ring on it`() {
+        val pills = alarm(8, 0, Alarm.WEEKDAYS).apply { extraTimes = mutableListOf(14 * 60, 22 * 60) }
+        // Asked at any hour of the day, it is the same day.
+        for (hour in listOf(0, 10, 23)) {
+            assertEquals(
+                "at $hour on a Wednesday", listOf(8 to 0, 14 to 0, 22 to 0),
+                AlarmScheduler.hoursOn(pills, at(2026, 7, 15, hour, 15) + 30_123L)
+            )
+            assertEquals(
+                "at $hour on a Saturday", emptyList<Pair<Int, Int>>(),
+                AlarmScheduler.hoursOn(pills, at(2026, 7, 18, hour, 15))
+            )
+        }
+        assertEquals(
+            "switched off", emptyList<Pair<Int, Int>>(),
+            AlarmScheduler.hoursOn(pills.copy(enabled = false), wednesdayMorning)
+        )
+        // Let off one of the three, it has the other two, and that day only.
+        val off = pills.copy(skippedOccurrence = at(2026, 7, 15, 14, 0))
+        assertEquals(listOf(8 to 0, 22 to 0), AlarmScheduler.hoursOn(off, wednesdayMorning))
+        assertEquals(3, AlarmScheduler.hoursOn(off, at(2026, 7, 16, 10, 15)).size)
+    }
+
     @Test
     fun `the answer is always in the future, whatever the hour`() {
         // The property that matters most: an alarm armed in the past never

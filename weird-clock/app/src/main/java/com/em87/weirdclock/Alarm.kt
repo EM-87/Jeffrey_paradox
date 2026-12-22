@@ -41,6 +41,16 @@ data class Alarm(
      */
     var skippedOccurrence: Long = 0L,
     /**
+     * Since when a one-off has been armed, or 0 for one that is not.
+     *
+     * An alarm that rings once and has several hours rings at each of
+     * them once, and this is what says which of them have had their turn:
+     * each hour's is the first time it comes round after this. It is
+     * written down by [AlarmScheduler.update], where everything that arms
+     * an alarm ends up, and read by [AlarmScheduler.leftOf].
+     */
+    var armedAt: Long = 0L,
+    /**
      * Where this alarm sits in a list somebody has arranged by hand, or -1
      * if nobody has.
      *
@@ -114,8 +124,8 @@ data class Alarm(
     var extraTimes: MutableList<Int> = mutableListOf()
 ) {
     /**
-     * A one-shot: rings the next time its hour comes round and then switches
-     * itself off. This is what an alarm with no days set has always claimed
+     * A one-shot: rings the next time its hour comes round — each of its
+     * hours, if it has several — and then switches itself off. This is what an alarm with no days set has always claimed
      * to be, and for a long time was not — [ringsOn] answered yes to every
      * day and nothing ever retired it, so "set an alarm for seven", which
      * the assistant sends with no days at all, quietly became a daily alarm.
@@ -228,6 +238,7 @@ object AlarmStore {
                     .put("label", a.label)
                     .put("soundUri", a.soundUri)
                     .put("skipped", a.skippedOccurrence)
+                    .put("armed", a.armedAt)
                     .put("order", a.order)
                     .put("vibrate", a.vibrate)
                     .put("flash", a.flash)
@@ -291,6 +302,7 @@ object AlarmStore {
                                 ?.toIntOrNull()?.coerceIn(0, 20) ?: 0
                         ),
                         skippedOccurrence = o.optLong("skipped", 0L),
+                        armedAt = o.optLong("armed", 0L),
                         order = o.optInt("order", -1),
                         durationMinutes = o.optInt("duration", 0),
                         mission = Mission.required(o.optString("mission", Mission.NONE)),

@@ -54,7 +54,7 @@ class HemisphereRimTest {
         located = true
         showSun = sun
         showMoon = moon
-        alarmsAt = alarms
+        alarmsOn = { alarms }
         this.zoom = zoom
         atMs = at
         measure(
@@ -188,7 +188,7 @@ class HemisphereRimTest {
     fun `armed alarms are marked on the ring`() {
         val bare = count(shoot(globe()), 0x7CE08A, slack = 24)
         val armed = count(
-            shoot(globe(alarms = listOf(7 * 3_600_000L + 20 * 60_000L, 19 * 3_600_000L))),
+            shoot(globe(alarms = listOf(noon() + 7 * 3_600_000L, noon() + 19 * 3_600_000L))),
             0x7CE08A, slack = 24
         )
         assertTrue("something green was already there: $bare", bare < 10)

@@ -133,6 +133,43 @@ class NotesAndWidgetTest {
     }
 
     /** And the ring stays the calendar's own mark, not every wedge's. */
+    /**
+     * And an alarm is on the widget on the days it rings, whichever way
+     * it is marked. Its dots took no notice of the day: one for weekdays
+     * was on the home screen on a Sunday and not on the app's own dial.
+     */
+    @Test
+    fun `an alarm is on the widget on the days it rings and on no others`() {
+        val alarms = AlarmStore.all(context)
+        // The dial without it and with it, inside one minute: its hands
+        // move from one to the next, and that is a difference too.
+        fun marked(lasts: Int, days: (Int) -> Int): Boolean {
+            while (true) {
+                val minute = System.currentTimeMillis() / 60_000L
+                val today = 1 shl
+                    (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) - 1)
+                alarms.clear()
+                val bare = WidgetRenderer.dialBitmap(context, 400)
+                alarms.add(
+                    Alarm(
+                        1, 8, 20, true, Prefs.ALARM_SOUND_BELLS,
+                        daysMask = days(today), durationMinutes = lasts
+                    )
+                )
+                val with = WidgetRenderer.dialBitmap(context, 400)
+                if (System.currentTimeMillis() / 60_000L == minute) return !with.sameAs(bare)
+            }
+        }
+        for (lasts in listOf(0, 120)) {
+            assertTrue("lasting $lasts, and not there on its day", marked(lasts) { it })
+            assertTrue(
+                "lasting $lasts, and there on a day it does not ring",
+                !marked(lasts) { Alarm.ALL_DAYS and it.inv() }
+            )
+        }
+        alarms.clear()
+    }
+
     @Test
     fun `only the calendar's wedges are ringed on the widget`() {
         val theme = ClockThemes.resolve(context, null)

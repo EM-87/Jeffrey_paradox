@@ -47,12 +47,17 @@ class AlarmReceiver : BroadcastReceiver() {
      * before the scheduler re-arms, so the next thing it arms is something
      * else. Left enabled it would come back tomorrow, and the day after —
      * which is what "set an alarm for seven o'clock" used to do, for ever.
+     *
+     * Done once every hour it has has rung. It was done at the first of
+     * them: an alarm for seven, ten past and twenty past, with no days
+     * set, rang at seven and left the other two on its card and off.
      */
     private fun retireIfOnce(context: Context, alarmId: Int) {
         if (alarmId <= 0) return
         val alarms = AlarmStore.all(context)
         val alarm = alarms.firstOrNull { it.id == alarmId } ?: return
         if (!alarm.once || !alarm.enabled) return
+        if (AlarmScheduler.leftOf(alarm).isNotEmpty()) return
         alarm.enabled = false
         AlarmStore.save(context)
     }

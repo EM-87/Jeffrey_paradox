@@ -119,9 +119,20 @@ data class Reminder(
         return first
     }
 
-    /** When it actually rings: early by [leadMinutes], if asked. */
-    fun ringAtMillis(now: Long = System.currentTimeMillis()): Long =
-        nextTimeInMillis(now) - leadMinutes * 60_000L
+    /**
+     * When it next rings, counting from now: early by [leadMinutes], if
+     * asked.
+     *
+     * The next *ring* and not the ring of the next time: between the
+     * warning and the thing it warns of, the next time is still this
+     * week's and its ring has been. Asked for that one, a reminder for
+     * every Monday that warns a day ahead had nothing to arm on a Sunday,
+     * and nothing armed it again until the app was opened.
+     */
+    fun ringAtMillis(now: Long = System.currentTimeMillis()): Long {
+        val lead = leadMinutes * 60_000L
+        return nextTimeInMillis(now + lead) - lead
+    }
 
     companion object {
         const val REPEAT_NEVER = "never"

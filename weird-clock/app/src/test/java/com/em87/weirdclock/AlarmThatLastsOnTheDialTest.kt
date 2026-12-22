@@ -118,6 +118,37 @@ class AlarmThatLastsOnTheDialTest {
     }
 
     /**
+     * The one morning it has been let off is a morning without it, as a
+     * wedge and as a dot; and the hand carried round to the next day
+     * brings it back.
+     */
+    @Test
+    fun `the day it has been let off is a day without it`() {
+        TimeKeeper.standingAtForTest = at(Calendar.WEDNESDAY, 9)
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            idle()
+            val app = c.get()
+            switchedOn(app)
+            val it = app.alarmsForTest().first { it.label == gym }
+            for (lasts in listOf(it.durationMinutes, 0)) {
+                it.durationMinutes = lasts
+                fun marks(): Int {
+                    app.refreshAlarmsForTest()
+                    return gymArcs(app).size +
+                        app.clockForTest().alarmMarkers.count { mark -> mark.label == gym }
+                }
+                it.skippedOccurrence = 0L
+                assertEquals("lasting $lasts, before", 1, marks())
+                it.skippedOccurrence = at(Calendar.WEDNESDAY, 17)
+                assertEquals("lasting $lasts, let off today", 0, marks())
+                it.skippedOccurrence = at(Calendar.THURSDAY, 17)
+                assertEquals("lasting $lasts, let off tomorrow", 1, marks())
+            }
+        }
+    }
+
+    /**
      * And where the dial has nothing to show for it, which is what it
      * shows: the gym is Monday to Friday, so a Saturday has no gym on
      * it; and a wedge is consumed as the hand crosses it, so at seven in

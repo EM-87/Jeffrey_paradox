@@ -4316,6 +4316,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         val merged = draft.copy(
             id = target.id,
             enabled = if (isNew) true else target.enabled,
+            // A one-off whose hours have been changed starts again, each of
+            // them still to ring, which is what the sheet was saying when
+            // it was closed. One that was only given another name goes on
+            // from where it had got to — see [Alarm.armedAt].
+            armedAt = if (draft.allTimes() == target.allTimes()) target.armedAt else 0L,
             // copy() is shallow, and this one is a list the draft still holds.
             extraTimes = draft.extraTimes.toMutableList()
         )
@@ -4835,6 +4840,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * it says what it is.
      */
     private fun updateAlarmMarkers() {
+        // The world marks them too, on a ring of its own, and asks for
+        // them itself: all it needs to be told is that they have changed.
+        hemisphereView?.alarmsChanged()
         val show = prefs.getBoolean(Prefs.ALARM_MARKERS, true)
         markedDayMs = clockView?.shownWallMs() ?: TimeKeeper.nowMs()
         clockView?.alarmMarkers = if (!show) {
@@ -4843,13 +4851,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             val n = readHoursOnDial()
             // Each dot carries the half of the day it belongs to, which is
             // the one thing its position on a twelve-hour face cannot say.
-            val shownDow = Calendar.getInstance().apply { timeInMillis = markedDayMs }
-                .get(Calendar.DAY_OF_WEEK)
             val alarmDots = alarms
-                .filter {
-                    it.enabled && it.durationMinutes <= 0 && it.ringsOn(shownDow)
-                }
-                .flatMap { alarm -> alarm.allTimes().map { alarm to it } }
+                .filter { it.durationMinutes <= 0 }
+                .flatMap { alarm -> AlarmScheduler.hoursOn(alarm, markedDayMs).map { alarm to it } }
                 .map { (alarm, time) ->
                     val (h, m) = time
                     DialMark(
@@ -4881,12 +4885,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         } else {
             val n = readHoursOnDial()
             // An alarm with a duration is an event too, and reads as a wedge.
-            val shownDow = Calendar.getInstance().apply { timeInMillis = markedDayMs }
-                .get(Calendar.DAY_OF_WEEK)
             val alarmArcs = alarms
-                .filter { it.enabled && it.durationMinutes > 0 && it.ringsOn(shownDow) }
+                .filter { it.durationMinutes > 0 }
                 .flatMap { alarm ->
-                    alarm.allTimes().map { (h, m) ->
+                    AlarmScheduler.hoursOn(alarm, markedDayMs).map { (h, m) ->
                         DialArc(
                             (h + m / 60f) % n / n * 360f,
                             alarm.durationMinutes / 60f / n * 360f,
@@ -6606,15 +6608,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         world.showSun = prefs.getBoolean(Prefs.HEMISPHERE_SUN, true)
         world.showMoon = prefs.getBoolean(Prefs.HEMISPHERE_MOON, true)
         world.moonlight = prefs.getBoolean(Prefs.HEMISPHERE_MOONLIGHT, true)
-        // What is armed, as times of day, so the rim of hours can carry
-        // them. Asked of the scheduler rather than of the alarm list, for
-        // the same reason the digital face's next-alarm line is — see
-        // [nextRingMs].
-        world.alarmsAt =
-            if (!prefs.getBoolean(Prefs.HEMISPHERE_ALARMS, true)) emptyList()
-            else alarms.filter { it.enabled }.map {
-                it.hour * 3_600_000L + it.minute * 60_000L
-            }
+        // What is armed, so the rim of hours can carry it: everything that
+        // rings in the day the world is showing, asked of the scheduler,
+        // which is who rings it — see [AlarmScheduler.ringsInTheDayFrom].
+        world.alarmsOn =
+            if (!prefs.getBoolean(Prefs.HEMISPHERE_ALARMS, true)) null
+            else { from -> AlarmScheduler.ringsInTheDayFrom(from, alarms, reminders) }
         // And the world clock's cities, a dot of its own colour on each,
         // with what it is called and what its clocks say.
         world.hour24 = prefs.getBoolean(Prefs.HOUR_24, true)

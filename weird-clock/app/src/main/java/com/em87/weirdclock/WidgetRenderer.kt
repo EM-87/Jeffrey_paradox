@@ -782,16 +782,15 @@ object WidgetRenderer {
             val tm = today.get(Calendar.MONTH) + 1
             val td = today.get(Calendar.DAY_OF_MONTH)
             val reminders = ReminderStore.all(context).filter { it.occursOn(ty, tm, td) }
-            val dow = today.get(Calendar.DAY_OF_WEEK)
             // An alarm with a duration is an event too, and reads as a
             // wedge — on this dial as on the app's. The widget was drawing
             // the calendar's wedges and silently dropping the alarms', so a
             // three-hour block set as an alarm was on one face and not the
             // other.
             val alarmWedges = AlarmStore.all(context)
-                .filter { it.enabled && it.durationMinutes > 0 && it.ringsOn(dow) }
+                .filter { it.durationMinutes > 0 }
                 .flatMap { alarm ->
-                    alarm.allTimes().map { (h, m) ->
+                    AlarmScheduler.hoursOn(alarm, today.timeInMillis).map { (h, m) ->
                         DialArc(
                             (h + m / 60f) % hoursOnDial / hoursOnDial * 360f,
                             alarm.durationMinutes / 60f / hoursOnDial * 360f,
@@ -842,8 +841,8 @@ object WidgetRenderer {
             // does. The widget was showing one dot for a concept that happens
             // four times a day, and a dot as well as a wedge for the rest.
             val dots = AlarmStore.all(context)
-                .filter { it.enabled && it.durationMinutes <= 0 }
-                .flatMap { alarm -> alarm.allTimes() }
+                .filter { it.durationMinutes <= 0 }
+                .flatMap { alarm -> AlarmScheduler.hoursOn(alarm, today.timeInMillis) }
                 .map { (h, m) ->
                     DialMark(
                         (h + m / 60f) % hoursOnDial / hoursOnDial * 360f,

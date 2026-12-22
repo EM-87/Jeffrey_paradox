@@ -216,6 +216,24 @@ class ReminderTest {
         assertEquals(Calendar.MARCH, ring.get(Calendar.MONTH))
     }
 
+    /**
+     * Between the warning and what it warns of, the next ring is the next
+     * one's. This week's has been.
+     */
+    @Test
+    fun `once it has warned, what comes next is the next warning`() {
+        // Every Monday at nine, from the 5th of January, a day ahead.
+        val r = reminder(
+            month = 1, day = 5, hour = 9, repeat = Reminder.REPEAT_WEEKLY, lead = 24 * 60
+        )
+        assertEquals("on the Saturday", at(2026, 1, 11, 9, 0), r.ringAtMillis(at(2026, 1, 10, 12, 0)))
+        assertEquals("on the Sunday, warned", at(2026, 1, 18, 9, 0), r.ringAtMillis(at(2026, 1, 11, 9, 1)))
+        assertEquals("on the Monday, before it", at(2026, 1, 18, 9, 0), r.ringAtMillis(at(2026, 1, 12, 8, 0)))
+        // And one that does not come round again has had its only one.
+        val once = reminder(month = 1, day = 5, hour = 9, lead = 24 * 60)
+        assertEquals(at(2026, 1, 4, 9, 0), once.ringAtMillis(at(2026, 1, 4, 12, 0)))
+    }
+
     @Test
     fun `no lead time rings on the dot`() {
         val r = reminder()
