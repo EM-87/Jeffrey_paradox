@@ -1202,7 +1202,7 @@ class ClockView @JvmOverloads constructor(
 
     /** What the writing needs to know about the frame it is being drawn on. */
     private fun scriptFrame(): DateScripts.Frame = DateScripts.Frame(
-        digitalPaint, orreryMs(), dateDayFirst, width, Yautja.face(context)
+        digitalPaint, orreryMs(), dateDayFirst, (rowWidth(dialRadius()) * DATE_ROOM).toInt(), Yautja.face(context)
     )
 
     // The tests ask the dial which display wrote the row, because the dial
@@ -1960,6 +1960,11 @@ class ClockView @JvmOverloads constructor(
              * alignment. On a clock it does nothing, as before.
              */
             override fun onLongPress(e: MotionEvent) {
+                // An arrow held is running the centuries by now.
+                if (arrowPressed != 0) return
+                // And a finger resting on the date has asked for this, so
+                // that lifting it is not a press of the date as well.
+                datePressed = false
                 pressAndHoldOnSky(e.x, e.y)
             }
 
@@ -2001,15 +2006,11 @@ class ClockView @JvmOverloads constructor(
                         }
                     }
                 }
+                // The date and its arrows have had their answer already, as
+                // the finger was lifted — see [skyRowTouch].
+                if (dateRowAt(e.x, e.y) || arrowAt(e.x, e.y) != 0) return true
                 // A day of the year, out past the rim, with something on
                 // it. Says what.
-                // The wound date is the thing on this screen that says
-                // where in time you are, so pressing it goes somewhere
-                // else in time: the next day the sky does something.
-                if (orreryUp && dateRowAt(e.x, e.y)) {
-                    if (futureLeap(e.x, e.y)) return true
-                    if (leapToNextSkyEvent()) return true
-                }
                 if (orreryUp && tapCandidate) {
                     val day = OrreryDial.dayAt(
                         e.x, e.y, width / 2f, height / 2f, dialRadius(),
@@ -2151,6 +2152,7 @@ class ClockView @JvmOverloads constructor(
             }
             return true
         }
+        skyRowTouch(event)
         gestureDetector.onTouchEvent(event)
         if (pinchZoomEnabled || orreryShowing()) {
             scaleDetector.onTouchEvent(event)
@@ -2378,6 +2380,7 @@ class ClockView @JvmOverloads constructor(
         bubbleText = label
         bubbleX = at.x
         bubbleY = at.y
+        bubbleOfWorks = false
         bubbleSince = android.os.SystemClock.uptimeMillis()
         invalidate()
     }
@@ -2448,91 +2451,169 @@ class ClockView @JvmOverloads constructor(
     private var bubbleX = 0f
     private var bubbleY = 0f
     private var bubbleSince = 0L
-    private var bubbleLife = BUBBLE_MS
+
+    /** Whether it is of the future's works, which are more to read than a mark's name: longer up, wider, and as many lines as it takes. */
+    private var bubbleOfWorks = false
+    private val bubbleLife: Long get() = if (bubbleOfWorks) FUTURE_BUBBLE_MS else BUBBLE_MS
 
     /** For the tests: what the bubble says now, and for how long. */
     internal fun bubbleForTest(): Pair<String?, Long> = bubbleText to bubbleLife
 
+    /** For the tests: the hand it is written in, null for the phone's own. */
+    internal fun bubbleFaceForTest(): android.graphics.Typeface? = bubbleTextPaint.typeface
+
+    /** For the tests: its lines, as last drawn. */
+    internal fun bubbleLinesForTest(): List<String> = bubbleLines
+    private var bubbleLines: List<String> = emptyList()
+
     // ------------------------------------------------- the imagined future
 
-    /** Where the future is kept: how much of it is built, and what has been asked about — see [FutureLog]. */
+    /** Where it is written whether the future is shown, and what of it has been told of — see [FutureLog]. */
     private val futurePrefs: android.content.SharedPreferences by lazy {
         androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
     }
 
-    /** How many of the future's stages to draw: those built, or none with it turned off. */
-    private fun futureBuilt(): Int = if (FutureLog.enabled(futurePrefs)) FutureLog.built(futurePrefs) else 0
-
-    /** And which of them breathe, built and not yet asked about. */
-    private fun futureUnseen(): Int = if (FutureLog.enabled(futurePrefs)) FutureLog.unseen(futurePrefs) else 0
+    /** Whether the sky fills past the year three thousand with what has been imagined — see [Future]. */
+    private fun futureShown(): Boolean = FutureLog.enabled(futurePrefs)
 
     /** Whether the sky was travelling or being carried, the last frame. */
     private var wasMoving = false
 
-    /**
-     * Builds the next stage of the future if the sky has come to rest at
-     * the front of what is built, with a day gone since the last — see
-     * [Future.canBuild] — and travels on to the end of its stretch, so
-     * that it is seen being built while the planets turn. Asked when the
-     * sky comes to rest, not on every frame.
-     */
-    private fun maybeBuildTheFuture() {
-        if (!FutureLog.enabled(futurePrefs) || !orreryShowing()) return
-        if (winding.travelling() || grabbedBody != null) return
-        if (!Future.canBuild(orreryMs(), FutureLog.built(futurePrefs), FutureLog.builtAt(futurePrefs), TimeKeeper.nowMs())) return
-        buildTheFuture()
-    }
-
-    private fun buildTheFuture() {
-        val built = FutureLog.build(futurePrefs, TimeKeeper.nowMs())
-        glideOrreryTo(orreryTargetOffsetMs() + (Future.endOfStretchMs(built) - orreryTargetMs()))
-        invalidate()
-    }
+    /** The work last told of, so that a sky moved a little is not told of it again. */
+    private var toldOf: Future.Stage? = null
 
     /**
-     * The date pressed with the sky past the year three thousand: on to the
-     * end of the next stretch built, if there is one ahead; the next stage,
-     * at the front, if a day has gone since the last; and at the front
-     * otherwise, a word that it is built a day at a time. Below the year
-     * three thousand, or with the future turned off, nothing: the next day
-     * the sky does something, as ever.
+     * Come to rest among the centuries of [Future], the sky says what it
+     * has got to: the last work up, by its name and who imagined it, in a
+     * bubble where it stands. A work told of has no need to breathe; the
+     * ones gone past do, until a finger asks. Asked when the sky comes to
+     * rest, not on every frame.
      */
-    private fun futureLeap(x: Float, y: Float): Boolean {
-        if (!FutureLog.enabled(futurePrefs)) return false
-        val at = orreryTargetMs()
-        val stretches = Future.stretchesAt(at)
-        if (stretches <= 0.0) return false
-        val built = FutureLog.built(futurePrefs)
-        when {
-            stretches < built -> {
-                val next = (kotlin.math.floor(stretches).toInt() + 1).coerceAtMost(built)
-                glideOrreryTo(orreryTargetOffsetMs() + (Future.endOfStretchMs(next) - at))
+    private fun tellTheFuture() {
+        val at = orreryMs()
+        val latest = if (futureShown()) Future.latestAt(at) else null
+        if (latest == toldOf) return
+        toldOf = latest
+        latest ?: return
+        val spot = OrreryDial.futureSpots(width / 2f, height / 2f, dialRadius(), at, orreryMoonLongitude(), orreryZoom)
+            .firstOrNull { it.stage == latest } ?: return
+        showMarkBubble(context.getString(FutureDial.creditOf(latest)), spot.x, spot.y, ofWorks = true)
+        FutureLog.see(futurePrefs, listOf(latest))
+    }
+
+    // ----------------------------------------- the date's arrows, by centuries
+
+    /** Which arrow a finger is on, −1 for back and 1 for on, or nought; and whether one is on the date. */
+    private var arrowPressed = 0
+    private var datePressed = false
+
+    /** Where the arrows are to be found, either side of the date: empty while there is no sky with a date under it. */
+    private val arrowBack = RectF()
+    private val arrowOn = RectF()
+
+    private fun arrowAt(x: Float, y: Float): Int = when {
+        !orreryShowing() -> 0
+        arrowBack.contains(x, y) -> -1
+        arrowOn.contains(x, y) -> 1
+        else -> 0
+    }
+
+    /**
+     * A finger on the row under the sky: an arrow or the date — see
+     * [Centuries].
+     *
+     * Answered as it is lifted and not when it is sure to have been one
+     * tap and not two, which was a third of a second later, and never for
+     * the second of two quick ones: an arrow tapped five times is five
+     * centuries. A finger that goes off somewhere else is a swipe, and the
+     * pager's; one that has rested [Centuries.HOLD_MS] on an arrow has the
+     * centuries running, and keeps them until it is lifted.
+     */
+    private fun skyRowTouch(event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                arrowPressed = arrowAt(event.x, event.y)
+                datePressed = arrowPressed == 0 && dateRowAt(event.x, event.y)
+                if (arrowPressed != 0) {
+                    postDelayed(runTheCenturies, Centuries.HOLD_MS)
+                    invalidate()
+                }
             }
-            Future.canBuild(at, built, FutureLog.builtAt(futurePrefs), TimeKeeper.nowMs()) -> buildTheFuture()
-            else -> showMarkBubble(context.getString(R.string.future_tomorrow), x, y, FUTURE_BUBBLE_MS)
+            MotionEvent.ACTION_MOVE ->
+                if (!winding.running() && hypot(event.x - tapDownX, event.y - tapDownY) >= pageSlop()) letTheRowGo()
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> letTheRowGo()
+            MotionEvent.ACTION_UP -> {
+                val arrow = if (winding.running()) 0 else arrowPressed
+                val date = datePressed
+                letTheRowGo()
+                if (arrow != 0) stepACentury(back = arrow < 0) else if (date) pressTheDate()
+            }
         }
-        return true
+    }
+
+    private fun letTheRowGo() {
+        removeCallbacks(runTheCenturies)
+        if (winding.running()) winding.stopHere()
+        if (arrowPressed != 0) invalidate()
+        arrowPressed = 0
+        datePressed = false
+    }
+
+    /** An arrow held long enough: the centuries run its way, as fast as [Centuries.pace] says, until it is let go. */
+    private val runTheCenturies = Runnable {
+        val way = arrowPressed
+        if (way == 0) return@Runnable
+        // Its own now: a finger that wanders is still holding it.
+        parent?.requestDisallowInterceptTouchEvent(true)
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        seeItWhole()
+        val future = futureShown()
+        val unwound = orreryMs() - winding.windBack()
+        val end = Centuries.turnMs(if (way < 0) Centuries.FIRST_YEAR else Centuries.LAST_YEAR, TimeZone.getDefault().getOffset(orreryMs()))
+        winding.run(end - unwound) { ranMs, offsetMs ->
+            way * Centuries.pace(ranMs, unwound + offsetMs, future) * Centuries.YEAR_MS / 1000.0
+        }
+        kickTicker()
+    }
+
+    /** To the turn of the next century, or [back] to the last: from where the sky is going, so that taps add up. */
+    private fun stepACentury(back: Boolean): Boolean {
+        val from = orreryTargetMs()
+        val to = Centuries.from(from, back, TimeZone.getDefault().getOffset(from)) ?: return false
+        seeItWhole()
+        return glideOrreryTo(orreryTargetOffsetMs() + (to - from))
     }
 
     /**
-     * Names what a finger has landed on in the sky: the future's pieces
+     * The date pressed: on to the next day the sky does something; and past
+     * the year three thousand, where it is filling with what has been
+     * imagined, to the next work.
+     */
+    private fun pressTheDate(): Boolean =
+        if (futureShown() && orreryTargetMs() >= Future.STARTS_MS) stepACentury(back = false) else leapToNextSkyEvent()
+
+    /** Which way the centuries are running, nought for not. */
+    private fun runningWay(): Int = if (winding.running()) arrowPressed else 0
+
+    /**
+     * Names what a finger has landed on in the sky: the future's works
      * there and the body they stand on — what each is and who imagined it,
-     * under the body's name — marking them asked about, so they stop
+     * under the body's name — marking them told of, so they stop
      * breathing; or the body alone. Whether there was anything.
      */
     private fun nameOnSky(x: Float, y: Float): Boolean {
-        val built = futureBuilt()
+        val future = futureShown()
         val pieces = OrreryDial.futureAt(
             x, y, width / 2f, height / 2f, dialRadius(),
-            orreryMs(), orreryMoonLongitude(), orreryZoom, built
+            orreryMs(), orreryMoonLongitude(), orreryZoom, future
         )
         val body = OrreryDial.bodyAt(
             x, y, width / 2f, height / 2f, dialRadius(),
-            orreryMs(), orreryMoonLongitude(), orreryZoom, fallenPlanets, built
+            orreryMs(), orreryMoonLongitude(), orreryZoom, fallenPlanets, future
         )
         if (pieces.isNotEmpty()) {
             val words = pieces.map { context.getString(FutureDial.creditOf(it)) }
-            showMarkBubble((listOfNotNull(body?.let { bodyName(it) }) + words).joinToString("\n"), x, y, FUTURE_BUBBLE_MS)
+            showMarkBubble((listOfNotNull(body?.let { bodyName(it) }) + words).joinToString("\n"), x, y, ofWorks = true)
             FutureLog.see(futurePrefs, pieces)
             return true
         }
@@ -2544,14 +2625,11 @@ class ClockView @JvmOverloads constructor(
     /** For the tests: a finger on the sky at ([x], [y]). */
     internal fun nameOnSkyForTest(x: Float, y: Float): Boolean = nameOnSky(x, y)
 
-    /** For the tests: the sky come to rest, as a frame would find it. */
-    internal fun restForTest() {
-        wasMoving = false
-        maybeBuildTheFuture()
-    }
+    /** For the tests: where the arrows either side of the date are to be found, back and on. */
+    internal fun arrowsForTest(): Pair<RectF, RectF> = RectF(arrowBack) to RectF(arrowOn)
 
-    /** For the tests: the date pressed. */
-    internal fun pressDateForTest(): Boolean = futureLeap(0f, 0f) || leapToNextSkyEvent()
+    /** For the tests: which way the centuries are running, nought for not. */
+    internal fun runningWayForTest(): Int = runningWay()
 
     /**
      * Which mark is under (x, y), by name.
@@ -2594,11 +2672,11 @@ class ClockView @JvmOverloads constructor(
         return null
     }
 
-    private fun showMarkBubble(label: String, x: Float, y: Float, lifeMs: Long = BUBBLE_MS) {
+    private fun showMarkBubble(label: String, x: Float, y: Float, ofWorks: Boolean = false) {
         bubbleText = label
         bubbleX = x
         bubbleY = y
-        bubbleLife = lifeMs
+        bubbleOfWorks = ofWorks
         bubbleSince = android.os.SystemClock.uptimeMillis()
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         invalidate()
@@ -2614,8 +2692,6 @@ class ClockView @JvmOverloads constructor(
     private fun drawMarkBubble(canvas: Canvas, r: Float) {
         val text = bubbleText ?: return
         val age = android.os.SystemClock.uptimeMillis() - bubbleSince
-        // Longer for what the future's pieces are and who imagined them,
-        // which is a line or two to read and not a name.
         val life = bubbleLife
         val fade = 400L
         if (age > life) {
@@ -2628,12 +2704,16 @@ class ClockView @JvmOverloads constructor(
             1f
         }
         bubbleTextPaint.textSize = r * 0.085f
-        // A name spoken in the voice of the century it is asked in.
-        bubbleTextPaint.typeface = if (orreryShowing()) eraFace() else null
+        // A name spoken in the voice of the century it is asked in — but
+        // for the imagined future, which is told of in our letters: what a
+        // work is and who imagined it is the whole of what it is for, and
+        // in the glyphs of the far future nobody could read a word of it.
+        bubbleTextPaint.typeface = if (orreryShowing() && !futureShown()) eraFace() else null
         // The name on the first line and the note wrapped under it, because
         // a note is where the address and the room number go and neither
         // fits on one line beside a name.
-        val lines = wrapBubble(text, r * 0.62f)
+        val lines = if (bubbleOfWorks) wrapBubble(text, r * 1.05f, Int.MAX_VALUE) else wrapBubble(text, r * 0.62f)
+        bubbleLines = lines
         val lineH = bubbleTextPaint.descent() - bubbleTextPaint.ascent()
         val padX = r * 0.05f
         val padY = r * 0.035f
@@ -2674,7 +2754,7 @@ class ClockView @JvmOverloads constructor(
      * cut off, because a bubble that grows to cover the dial is no longer a
      * bubble.
      */
-    private fun wrapBubble(text: String, maxWidth: Float): List<String> {
+    private fun wrapBubble(text: String, maxWidth: Float, most: Int = MAX_BUBBLE_LINES): List<String> {
         val out = mutableListOf<String>()
         for (paragraph in text.split('\n')) {
             var line = ""
@@ -2686,13 +2766,13 @@ class ClockView @JvmOverloads constructor(
                     out.add(line)
                     line = word
                 }
-                if (out.size >= MAX_BUBBLE_LINES) break
+                if (out.size >= most) break
             }
-            if (out.size >= MAX_BUBBLE_LINES) break
+            if (out.size >= most) break
             out.add(line)
         }
         if (out.isEmpty()) out.add(text)
-        return out.take(MAX_BUBBLE_LINES)
+        return out.take(most)
     }
 
     /**
@@ -3549,12 +3629,12 @@ class ClockView @JvmOverloads constructor(
                     )
                 )
             }
-            val gone = Future.goneAt(orreryMs(), futureBuilt())
+            val gone = OrreryDial.goneAt(orreryMs(), futureShown())
             for (body in Orrery.planets + Orrery.Body.MOON) {
                 // Nor one that is not there: taken apart past the year three thousand.
                 if (body in fallenPlanets || body in gone) continue
                 val p = OrreryDial.positionOf(
-                    body, cx, cy, r, orreryMs(), orreryMoonLongitude(), orreryZoom, futureBuilt()
+                    body, cx, cy, r, orreryMs(), orreryMoonLongitude(), orreryZoom, futureShown()
                 )
                 if (hypot(p.x - cx, p.y - cy) > r) continue
                 fallenPlanets.add(body)
@@ -5713,6 +5793,12 @@ class ClockView @JvmOverloads constructor(
     /** Whether the hands have been swapped for something else on this face. */
     private fun lcd(): Boolean = skyOnly || (lcdChrono && chronoProvider != null)
 
+    override fun draw(canvas: Canvas) {
+        frameAt = SystemClock.uptimeMillis()
+        super.draw(canvas)
+        frameAt = NEVER
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         lcdGlassShown = false
@@ -6934,7 +7020,12 @@ class ClockView @JvmOverloads constructor(
      * between the clock and the chronograph, so that it reads as the same
      * mechanism rather than as a second idea about motion.
      */
-    private val winding = SkyWinding(transitionInterpolator, GLIDE_HOME_MS)
+    private val winding = SkyWinding(transitionInterpolator, GLIDE_HOME_MS) {
+        if (frameAt == NEVER) SystemClock.uptimeMillis() else frameAt
+    }
+
+    /** When the frame being drawn began, for everything in it to be of the one instant; [NEVER] between frames. */
+    private var frameAt = NEVER
 
     /**
      * Told whenever the sky fades in or out, so the host can take its own
@@ -6974,6 +7065,7 @@ class ClockView @JvmOverloads constructor(
             field = value
             calendarEntrance?.cancel()
             calendarEntrance = null
+            forgetTheZoom()
             if (value) {
                 // Evenly as a ratio, and without a jerk at either end — see
                 // [Entrance]; the globe's entrance comes in the same.
@@ -6988,6 +7080,41 @@ class ClockView @JvmOverloads constructor(
 
     /** The sky on its way in to the year, while it is. */
     private var calendarEntrance: HandClocked? = null
+
+    /** The sky on its way out to the whole system or back in, while it is, and what it is to come home to — see [seeItWhole]. */
+    private var zooming: HandClocked? = null
+    private var zoomAtHome: Float? = null
+
+    /**
+     * Draws the sky back to the whole system, for the centuries to go by.
+     *
+     * Pushed out to the year's calendar it has nothing on it that a
+     * century is a readable part of: the Earth goes round a hundred times
+     * and Saturn, Uranus and Neptune are off the edge — with most of what
+     * is built past the year three thousand. So the further off in time it
+     * goes the more of it is seen, and brought home to today it comes in
+     * again to what it was: the calendar's card to its calendar.
+     */
+    private fun seeItWhole() {
+        if (zoomAtHome != null) return
+        zoomAtHome = if (calendarWatched) Orrery.MAX_ZOOM else orreryZoom
+        zoomOver(1f, SEE_WHOLE_MS)
+    }
+
+    private fun zoomOver(to: Float, ms: Long) {
+        zooming?.cancel()
+        val from = orreryZoom
+        zooming = HandClocked(ms) {
+            orreryZoom = Entrance.scale(from, to, it)
+            invalidate()
+        }.also { it.start() }
+    }
+
+    /** The zoom is somebody else's now: what it was on its way to and what it was to come home to are off. */
+    private fun forgetTheZoom() {
+        zooming?.cancel()
+        zoomAtHome = null
+    }
 
     /**
      * The planets that have been knocked off their orbits.
@@ -7059,8 +7186,13 @@ class ClockView @JvmOverloads constructor(
         return true
     }
 
-    /** Sends the sky back to today, travelling rather than cutting. */
-    internal fun glideOrreryHome(): Boolean = glideOrreryTo(0L)
+    /** Sends the sky back to today, travelling rather than cutting, and to the zoom it stands at there. */
+    internal fun glideOrreryHome(): Boolean {
+        if (!glideOrreryTo(0L)) return false
+        zoomAtHome?.let { zoomOver(it, GLIDE_HOME_MS.toLong()) }
+        zoomAtHome = null
+        return true
+    }
 
     /** Whether the sky is on its way back to today. */
     internal fun orreryGlidingHome(): Boolean = winding.travelling()
@@ -7142,6 +7274,9 @@ class ClockView @JvmOverloads constructor(
         orreryChangedAt = SystemClock.uptimeMillis()
         grabbedBody = null
         winding.reset()
+        letTheRowGo()
+        toldOf = null
+        forgetTheZoom()
         orreryZoom = 1f
         // The planets go back in their orbits with the sky. They are only
         // on the floor of a case that is showing a solar system.
@@ -7222,7 +7357,7 @@ class ClockView @JvmOverloads constructor(
         val at = orreryMs()
         val unknown = SkyAge.unknownAt(at)
         // Nor one taken apart, past the year three thousand — see [Future.goneAt].
-        val gone = Future.goneAt(at, futureBuilt())
+        val gone = OrreryDial.goneAt(at, futureShown())
         val up = Orrery.aligned(at, ALIGNMENT_ARC).filterNot { it in unknown || it in gone }
         // Three is what makes a line. Two planets are always in a line with
         // the sun and it means nothing.
@@ -7346,6 +7481,7 @@ class ClockView @JvmOverloads constructor(
 
     /** Pinches the sky, the way two fingers would. */
     internal fun zoomOrrery(by: Float) {
+        forgetTheZoom()
         orreryZoom = (orreryZoom * by).coerceIn(1f, Orrery.MAX_ZOOM)
         invalidate()
     }
@@ -7435,7 +7571,7 @@ class ClockView @JvmOverloads constructor(
         if (!orreryShowing()) return false
         val body = OrreryDial.bodyAt(
             x, y, width / 2f, height / 2f, dialRadius(), orreryMs(),
-            orreryMoonLongitude(), orreryZoom, fallenPlanets, futureBuilt()
+            orreryMoonLongitude(), orreryZoom, fallenPlanets, futureShown()
         ) ?: return false
         grabbedBody = body
         // A hand on a planet ends the journey home wherever it has got to.
@@ -7471,7 +7607,7 @@ class ClockView @JvmOverloads constructor(
         if (body != Orrery.Body.MOON) return OrreryDial.longitudeOf(cx, cy, x, y)
         val earth = OrreryDial.positionOf(
             Orrery.Body.EARTH, cx, cy, dialRadius(), orreryMs(),
-            orreryMoonLongitude(), orreryZoom, futureBuilt()
+            orreryMoonLongitude(), orreryZoom, futureShown()
         )
         return OrreryDial.longitudeOf(earth.x, earth.y, x, y)
     }
@@ -7803,10 +7939,15 @@ class ClockView @JvmOverloads constructor(
     /** For the tests: the instant the sky is on its way to. */
     internal fun orreryTargetForTest(): Long = orreryTargetMs()
 
+    /** For the tests: and how far from now that is wound. */
+    internal fun orreryTargetOffsetForTest(): Long = orreryTargetOffsetMs()
+
     private fun drawOrrery(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         val fade = orreryFade()
         if (fade <= 0.01f) {
             dateRow.setEmpty()
+            arrowBack.setEmpty()
+            arrowOn.setEmpty()
             return
         }
         // The face's own outline, handed over so the sky is cut off at the
@@ -7818,19 +7959,30 @@ class ClockView @JvmOverloads constructor(
         } else {
             buildFacePath(cx, cy)
         }
+        val at = orreryMs()
+        val moving = winding.travelling() || grabbedBody != null
+        // What went by since the frame before, of a sky on the move.
+        sweptMs = if (moving && wasMoving) at - skyDrawnMs else 0L
+        skyDrawnMs = at
+        val future = futureShown()
+        val breathing = if (future) worksBreathing() else 0
         OrreryDial.draw(
-            canvas, cx, cy, r, skyTheme(), orreryMs(), fade,
-            orreryMoonLongitude(), orreryAligned(), orreryMoonDetached(), grabbedBody,
+            canvas, cx, cy, r, skyTheme(), at, fade,
+            orreryMoonLongitude(), if (rushing(10L)) emptyList() else orreryAligned(), orreryMoonDetached(), grabbedBody,
             orreryZoom, orreryBusyDays.keys, fallenPlanets, sunFallen, cometsEnabled,
             facePath, zodiacShown, resources,
-            futureBuilt(), futureUnseen(), SystemClock.uptimeMillis()
+            future, breathing, SystemClock.uptimeMillis(), sweptMs
         )
-        // A piece built and not asked about breathes, which takes frames.
-        if (futureUnseen() != 0 && Future.stretchesAt(orreryMs()) > 0.0) postInvalidateOnAnimation()
-        // And standing still at the front of what is built, the next piece
-        // is built — see [maybeBuildTheFuture].
-        val moving = winding.travelling() || grabbedBody != null
-        if (wasMoving && !moving) maybeBuildTheFuture()
+        // A work not told of breathes, which takes frames.
+        if (breathing != 0 && at > Future.STARTS_MS) postInvalidateOnAnimation()
+        // A century gone by under a finger is felt, as an hour is on a dial.
+        if (winding.running()) {
+            val century = Math.floorDiv(orreryDate().year, 100)
+            if (century != centuryFelt) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            centuryFelt = century
+        }
+        // And come to rest it says what it has got to — see [tellTheFuture].
+        if (wasMoving && !moving) tellTheFuture()
         wasMoving = moving
         // The row under it, as much of it as is asked for — see
         // [dateShare] — faded as one, whatever script it is written in.
@@ -7841,10 +7993,33 @@ class ClockView @JvmOverloads constructor(
             drawOrreryDate(canvas, cx, cy, r, fade)
             canvas.restoreToCount(layer)
         } else {
-            scripts.nothingWritten()
-            sevenBarChars = 0
-            dateRow.setEmpty()
+            noRow()
         }
+    }
+
+    /** How much of the sky's time went by between the last two frames, while it moves, and what the last was of. */
+    private var sweptMs = 0L
+    private var skyDrawnMs = 0L
+
+    /** The century last felt go by under a finger on an arrow. */
+    private var centuryFelt = 0
+
+    /** Whether the sky goes by at more than [days] a frame, too fast for anything about a day to be read. */
+    private fun rushing(days: Long): Boolean = kotlin.math.abs(sweptMs) > days * CivilDays.DAY_MS
+
+    /** The works that breathe, a bit each: those not told of, and the one being told of while its bubble is up. */
+    private fun worksBreathing(): Int {
+        val telling = toldOf?.takeIf { bubbleText == context.getString(FutureDial.creditOf(it)) }
+        return FutureLog.unseen(futurePrefs) or (telling?.let { 1 shl it.ordinal } ?: 0)
+    }
+
+    /** No row under the sky: nothing written, nothing to press. */
+    private fun noRow() {
+        scripts.nothingWritten()
+        sevenBarChars = 0
+        dateRow.setEmpty()
+        arrowBack.setEmpty()
+        arrowOn.setEmpty()
     }
 
     /** The sky's date, and what is said under it, below the dial. */
@@ -7859,11 +8034,10 @@ class ClockView @JvmOverloads constructor(
         val yTop = min(under, height - digitH * 1.6f)
         // A sky that writes no date has no row — see [writesDate].
         if (!writesDate) {
-            scripts.nothingWritten()
-            sevenBarChars = 0
-            dateRow.setEmpty()
+            noRow()
             return
         }
+        drawArrows(canvas, cx, yTop, r, digitH, fade)
         // Where the row ended up, so a finger can find it. Recorded rather
         // than worked out twice: the row is placed against the bottom of
         // the face and against the bottom of the screen, whichever comes
@@ -7920,6 +8094,44 @@ class ClockView @JvmOverloads constructor(
     }
 
     /**
+     * The arrows at either end of the date — see [Centuries] — and where a
+     * finger finds them.
+     *
+     * At the ends of the row and not at the ends of what is written in it,
+     * which is as wide as its century's figures are: an arrow that moved
+     * between two taps would be a date pressed by the second. Doubled
+     * while the centuries run its way, and there before there was any
+     * writing, since it is the way back to when there was.
+     */
+    private fun drawArrows(canvas: Canvas, cx: Float, yTop: Float, r: Float, digitH: Float, fade: Float) {
+        val out = rowWidth(r) * ARROW_OUT
+        val y = yTop + digitH * 0.62f
+        val room = rowWidth(r) * (0.5f - ARROW_OUT)
+        arrowBack.set(cx - out - room, yTop - digitH * 0.6f, cx - out + room, yTop + digitH * 1.9f)
+        arrowOn.set(cx + out - room, arrowBack.top, cx + out + room, arrowBack.bottom)
+        val tall = digitH * 0.34f
+        val wide = digitH * 0.24f
+        arrowPaint.color = digitalPaint.color
+        arrowPaint.strokeWidth = digitH * 0.09f
+        for (way in intArrayOf(-1, 1)) {
+            arrowPaint.alpha = ((if (arrowPressed == way) 255 else 150) * fade).toInt()
+            for (n in 0..(if (runningWay() == way) 1 else 0)) {
+                val x = cx + way * (out - n * digitH * 0.32f)
+                canvas.drawLine(x - way * wide / 2f, y - tall, x + way * wide / 2f, y, arrowPaint)
+                canvas.drawLine(x + way * wide / 2f, y, x - way * wide / 2f, y + tall, arrowPaint)
+            }
+        }
+    }
+
+    private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    /** How wide the row under the sky is, its arrows included: the view's, or on a wide one the dial's and a little. */
+    private fun rowWidth(r: Float): Float = min(width.toFloat(), r * 2.16f)
+
+    /**
      * What is said under the date: the day's event, if there is one, and
      * under that the calendar it is written in, if that is not the one on
      * the wall — see [orreryCalendarNote]. The note is in the phone's own
@@ -7927,6 +8139,8 @@ class ClockView @JvmOverloads constructor(
      * calendar and not the sky's.
      */
     private fun drawOrreryCaptions(canvas: Canvas, cx: Float, baselineY: Float, r: Float, fade: Float) {
+        // Nothing of the day, while days go by too fast to be one.
+        if (rushing(1L)) return
         var y = baselineY
         orreryCaption()?.let {
             OrreryDial.drawCaption(canvas, cx, y, r, theme, it, fade, eraFace())
@@ -8780,6 +8994,13 @@ class ClockView @JvmOverloads constructor(
          * how far you had gone.
          */
         private const val GLIDE_HOME_MS = 1400f
+
+        /** How long the sky takes to be drawn back to the whole system. */
+        private const val SEE_WHOLE_MS = 700L
+
+        /** How far out of the middle the date's arrows are, as a share of its row, and how much of the row is the date's. */
+        private const val ARROW_OUT = 0.44f
+        private const val DATE_ROOM = 0.88f
 
         /** And how long the chronograph hands take to run back to zero. */
         private const val CHRONO_GLIDE_MS = 700f

@@ -6,7 +6,7 @@ import android.view.animation.Interpolator
 /**
  * How far the sky has been wound from now, and how it travels there.
  *
- * Six numbers and one rule, which lived in [ClockView] among six thousand
+ * A few numbers and one rule, which lived in [ClockView] among six thousand
  * lines about drawing a clock. They are not about drawing anything: they
  * are a position, a journey, and the easing between them, and the only
  * reason they were in the view is that the view is where the finger lands.
@@ -19,7 +19,17 @@ import android.view.animation.Interpolator
  * the answer to the other question, and everything that decides where to
  * go next asks that one.
  */
-class SkyWinding(private val easing: Interpolator, private val travelMs: Float) {
+class SkyWinding(
+    private val easing: Interpolator,
+    private val travelMs: Float,
+    /**
+     * The time it goes by: the phone's, or a frame's. A sky crossing nine
+     * hundred years in a second is a year further on by the time a frame
+     * has asked it twice, and the Moon was drawn where it stood in another
+     * season from the Earth it goes round.
+     */
+    private val clock: () -> Long = SystemClock::uptimeMillis
+) {
 
     /** The sentinel for "not travelling", which is not zero — see [ClockView]. */
     private val never = Long.MIN_VALUE
@@ -28,6 +38,12 @@ class SkyWinding(private val easing: Interpolator, private val travelMs: Float) 
     private var fromMs = 0L
     private var toMs = 0L
     private var startedAt = never
+
+    /** How fast it runs, while it runs — see [run] — how far at the most, and when that began and was last looked at. */
+    private var pace: ((ranMs: Long, offsetMs: Long) -> Double)? = null
+    private var ranTo = 0L
+    private var ranFrom = 0L
+    private var lookedAt = 0L
 
     /**
      * How far the sky is wound at this instant — the whole offset, or what
@@ -39,8 +55,19 @@ class SkyWinding(private val easing: Interpolator, private val travelMs: Float) 
      * ends the first time anybody looks after it should have.
      */
     fun windBack(): Long {
+        pace?.let {
+            val now = clock()
+            // A frame that comes late is a short step and not a leap of
+            // centuries: what the hand is on is what it sees go by.
+            val since = (now - lookedAt).coerceAtMost(LATE_MS)
+            val by = (it(now - ranFrom, offsetMs) * since).toLong()
+            // Up to the end and no further; from past it, not at all.
+            offsetMs = if (by >= 0) maxOf(offsetMs, minOf(offsetMs + by, ranTo)) else minOf(offsetMs, maxOf(offsetMs + by, ranTo))
+            lookedAt = now
+            return offsetMs
+        }
         if (startedAt == never) return offsetMs
-        val t = ((SystemClock.uptimeMillis() - startedAt) / travelMs).coerceIn(0f, 1f)
+        val t = ((clock() - startedAt) / travelMs).coerceIn(0f, 1f)
         if (t >= 1f) {
             offsetMs = toMs
             startedAt = never
@@ -61,16 +88,35 @@ class SkyWinding(private val easing: Interpolator, private val travelMs: Float) 
      */
     fun glideTo(offset: Long): Boolean {
         val from = windBack()
+        pace = null
         if (from == offset) return false
         fromMs = from
         toMs = offset
         offsetMs = from
-        startedAt = SystemClock.uptimeMillis()
+        startedAt = clock()
         return true
     }
 
-    /** Whether the sky is on its way somewhere. */
-    fun travelling(): Boolean = startedAt != never
+    /**
+     * Sets off with nowhere to be: on and on, as fast as [pace] says — in
+     * milliseconds of sky to one of the wall's, told how long it has run
+     * and how far the sky is wound — until it is stopped, or as far as
+     * [end], where it stands.
+     */
+    fun run(end: Long, pace: (ranMs: Long, offsetMs: Long) -> Double) {
+        offsetMs = windBack()
+        startedAt = never
+        this.pace = pace
+        ranTo = end
+        ranFrom = clock()
+        lookedAt = ranFrom
+    }
+
+    /** Whether the sky is on its way: somewhere, or only on. */
+    fun travelling(): Boolean = startedAt != never || pace != null
+
+    /** Whether it is running, with nowhere to go. */
+    fun running(): Boolean = pace != null
 
     /**
      * Where the sky is heading, which is where it is when it is standing
@@ -84,15 +130,16 @@ class SkyWinding(private val easing: Interpolator, private val travelMs: Float) 
 
     /** Stops wherever it has got to, and stays there. */
     fun stopHere() {
-        if (startedAt == never) return
         offsetMs = windBack()
         startedAt = never
+        pace = null
     }
 
     /** Back to now, at once: closing the sky is not a journey. */
     fun reset() {
         offsetMs = 0L
         startedAt = never
+        pace = null
     }
 
     /** Winds by [ms] without travelling — a finger on a planet moves it directly. */
@@ -113,5 +160,11 @@ class SkyWinding(private val easing: Interpolator, private val travelMs: Float) 
         if (startedAt == never) return
         startedAt -= (travelMs.toLong() + 1L)
         windBack()
+    }
+
+    private companion object {
+
+        /** The most of the wall's time one look at a running sky is worth: a quarter of a second. */
+        const val LATE_MS = 250L
     }
 }

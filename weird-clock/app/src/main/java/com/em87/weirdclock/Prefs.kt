@@ -571,17 +571,8 @@ object Prefs {
      */
     const val ORRERY_FUTURE = "pref_orrery_future"
 
-    /**
-     * How many of its stages are built, when the last one was, and which
-     * have been asked about, as bits — see [FutureLog]. Not settings, and
-     * not sensitive: a phone changed should not lose a fortnight's visits.
-     */
-    const val FUTURE_BUILT = "pref_future_built"
-    const val FUTURE_BUILT_AT = "pref_future_built_at"
+    /** Which of its works have been told of, a bit each — see [FutureLog]. Not a setting. */
     const val FUTURE_SEEN = "pref_future_seen"
-
-    /** The row that starts the future again; it keeps nothing of its own. */
-    const val FUTURE_RESTART = "pref_future_restart"
 
     /**
      * How the month page writes its days.

@@ -12,14 +12,14 @@ import kotlin.math.sin
  * The imagined future drawn on the orrery — see [Future] — and where a
  * finger finds it.
  *
- * Every piece is worked out from the instant and how many stages are
- * built, the way [OrreryDial] works out what is unknown, so what is drawn
- * and what can be touched never disagree. Each is drawn as it is built
- * across its stretch: an arc closing round the Earth, motes gathering
- * round the ice giants, a belt of scattered motes settling into beads,
- * Mercury shrinking as a volume does while the swarm grows ring by ring
- * inside where it was. Symbols, at the dial's scale, which is not the
- * sky's: a ring a few hundred kilometres up is a ring round a dot.
+ * Every piece is worked out from the instant alone, the way [OrreryDial]
+ * works out what is unknown, so what is drawn and what can be touched
+ * never disagree. Each is drawn as it is built across its stretch: an
+ * arc closing round the Earth, motes gathering round the ice giants, a
+ * belt of scattered motes settling into beads, Mercury shrinking as a
+ * volume does while the swarm grows ring by ring inside where it was.
+ * Symbols, at the dial's scale, which is not the sky's: a ring a few
+ * hundred kilometres up is a ring round a dot.
  */
 object FutureDial {
 
@@ -44,15 +44,34 @@ object FutureDial {
     /** Which shell each of the swarm's rings goes to. */
     private val SHELL_OF = intArrayOf(0, 0, 1, 1, 1, 2, 2)
 
+    /** What is made of light and what gathers it, on a black sky and on the blue one of a pale clock. */
     private const val SWARM_GOLD = 0xFFE8C36A.toInt()
+    private const val SWARM_GOLD_BY_DAY = 0xFF7A4E08.toInt()
     private const val COLLECTOR = 0xFFB8C4D6.toInt()
+    private const val COLLECTOR_BY_DAY = 0xFF33435F.toInt()
     private const val ORANGE_5400K = 0xFFFFB46B.toInt()
     private const val SUN_RED = 0xFFE0603A.toInt()
     private const val COOL_VENUS = 0xFF8C9BAD.toInt()
     private const val CAP_BLUE = 0xFFB8D4F0.toInt()
     private const val WARM_MARS = 0xFFD8925A.toInt()
 
-    private fun p(stage: Future.Stage, atMs: Long, built: Int): Float = Future.progress(stage, atMs, built)
+    private fun p(stage: Future.Stage, atMs: Long): Float = Future.progress(stage, atMs)
+
+    /**
+     * A colour of the future's on this sky: dark on the blue one, where
+     * the light ones were light on light and a finished swarm could not be
+     * seen, and turned down at night as the planets are. Not so far down:
+     * these are lines and motes, and the planets are discs.
+     */
+    private fun inked(theme: ClockTheme, byNight: Int, byDay: Int): Int = when {
+        theme.dimmed -> OrreryDial.darkened(byNight, 0.45f)
+        OrreryDial.isPale(theme.face) -> byDay
+        else -> byNight
+    }
+
+    private fun gold(theme: ClockTheme): Int = inked(theme, SWARM_GOLD, SWARM_GOLD_BY_DAY)
+
+    private fun collector(theme: ClockTheme): Int = inked(theme, COLLECTOR, COLLECTOR_BY_DAY)
 
     private fun mix(from: Int, to: Int, t: Float): Int {
         val u = t.coerceIn(0f, 1f)
@@ -86,32 +105,32 @@ object FutureDial {
      * never more than 85 % of it — the Sun is the way out of the sky and
      * has to be seen — and the shells take it to that least.
      */
-    fun sunShows(atMs: Long, built: Int): Float {
-        val cover = maxOf(p(Future.Stage.MERCURY_TO_SWARM, atMs, built), p(Future.Stage.MATRIOSHKA, atMs, built))
+    fun sunShows(atMs: Long): Float {
+        val cover = maxOf(p(Future.Stage.MERCURY_TO_SWARM, atMs), p(Future.Stage.MATRIOSHKA, atMs))
         return 1f - 0.85f * cover
     }
 
     /** How big the Sun is drawn: lightened by a tenth of its mass, its disc 8 % smaller (R ∝ M^0.8). */
-    fun sunSize(atMs: Long, built: Int): Float = 1f - 0.08f * p(Future.Stage.STAR_LIFTING, atMs, built)
+    fun sunSize(atMs: Long): Float = 1f - 0.08f * p(Future.Stage.STAR_LIFTING, atMs)
 
     /** The Sun's colour: 30 % of the way to a 5400 K orange, lightened. */
-    fun sunColour(base: Int, atMs: Long, built: Int): Int =
-        mix(base, ORANGE_5400K, 0.3f * p(Future.Stage.STAR_LIFTING, atMs, built))
+    fun sunColour(base: Int, atMs: Long): Int =
+        mix(base, ORANGE_5400K, 0.3f * p(Future.Stage.STAR_LIFTING, atMs))
 
     /** And its glow, reddening as the swarm takes the visible light: Dyson's infrared, in the only colours a screen has. */
-    fun haloColour(base: Int, atMs: Long, built: Int): Int =
-        mix(base, SUN_RED, (1f - sunShows(atMs, built)) / 0.85f)
+    fun haloColour(base: Int, atMs: Long): Int =
+        mix(base, SUN_RED, (1f - sunShows(atMs)) / 0.85f)
 
     // ------------------------------------------------------ under the Sun
 
     /** The belt, the swarm or its shells, and the mirror or the engine: drawn before the Sun and the planets. */
-    fun drawUnder(canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, atMs: Long, a: Float, zoom: Float, built: Int) {
-        val belt = p(Future.Stage.BELT_HABITATS, atMs, built)
+    fun drawUnder(canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, atMs: Long, a: Float, zoom: Float) {
+        val belt = p(Future.Stage.BELT_HABITATS, atMs)
         if (belt > 0f) drawBelt(canvas, cx, cy, r * zoom, theme, a, belt)
-        val swarm = p(Future.Stage.MERCURY_TO_SWARM, atMs, built)
-        if (swarm > 0f) drawSwarm(canvas, cx, cy, r * zoom, atMs, a, swarm, p(Future.Stage.MATRIOSHKA, atMs, built))
-        val mirror = p(Future.Stage.SHKADOV_MIRROR, atMs, built)
-        val engine = p(Future.Stage.CAPLAN_ENGINE, atMs, built)
+        val swarm = p(Future.Stage.MERCURY_TO_SWARM, atMs)
+        if (swarm > 0f) drawSwarm(canvas, cx, cy, r * zoom, theme, atMs, a, swarm, p(Future.Stage.MATRIOSHKA, atMs))
+        val mirror = p(Future.Stage.SHKADOV_MIRROR, atMs)
+        val engine = p(Future.Stage.CAPLAN_ENGINE, atMs)
         if (mirror > 0f) drawMirror(canvas, cx, cy, r * zoom, theme, a * (1f - engine), mirror * (1f - engine))
         if (engine > 0f) drawEngine(canvas, cx, cy, r * zoom, theme, a, engine)
     }
@@ -121,7 +140,7 @@ object FutureDial {
      * first, settling into evenly spaced beads as it is built.
      */
     private fun drawBelt(canvas: Canvas, cx: Float, cy: Float, rz: Float, theme: ClockTheme, a: Float, p: Float) {
-        fill.color = COLLECTOR
+        fill.color = collector(theme)
         fill.alpha = (200 * a * minOf(1f, p * 2f)).toInt()
         val n = 48
         for (i in 0 until n) {
@@ -142,8 +161,8 @@ object FutureDial {
      * it reads as a swarm and not a target. Gathered into three shells by
      * the last stage.
      */
-    private fun drawSwarm(canvas: Canvas, cx: Float, cy: Float, rz: Float, atMs: Long, a: Float, p: Float, matrioshka: Float) {
-        stroke.color = SWARM_GOLD
+    private fun drawSwarm(canvas: Canvas, cx: Float, cy: Float, rz: Float, theme: ClockTheme, atMs: Long, a: Float, p: Float, matrioshka: Float) {
+        stroke.color = gold(theme)
         stroke.strokeWidth = rz * 0.004f
         for (k in 0 until SWARM_RINGS) {
             val shown = ((p - k.toFloat() / SWARM_RINGS) * SWARM_RINGS).coerceIn(0f, 1f)
@@ -169,7 +188,7 @@ object FutureDial {
      */
     private fun drawMirror(canvas: Canvas, cx: Float, cy: Float, rz: Float, theme: ClockTheme, a: Float, p: Float) {
         if (a <= 0f || p <= 0f) return
-        stroke.color = COLLECTOR
+        stroke.color = collector(theme)
         stroke.alpha = (230 * a).toInt()
         stroke.strokeWidth = rz * 0.008f
         val radius = rz * APEX_RADIUS
@@ -189,12 +208,12 @@ object FutureDial {
         val (x, y) = at(cx, cy, rz * APEX_RADIUS, Future.APEX_LONGITUDE)
         val (ox, oy) = at(cx, cy, rz * (APEX_RADIUS + 0.30f * p), Future.APEX_LONGITUDE)
         val (ix, iy) = at(cx, cy, rz * (APEX_RADIUS - 0.04f * p), Future.APEX_LONGITUDE)
-        stroke.color = SWARM_GOLD
+        stroke.color = gold(theme)
         stroke.strokeWidth = rz * 0.006f
         stroke.alpha = (200 * a * p).toInt()
         canvas.drawLine(x, y, ox, oy, stroke)
         canvas.drawLine(x, y, ix, iy, stroke)
-        fill.color = COLLECTOR
+        fill.color = collector(theme)
         fill.alpha = (255 * a).toInt()
         canvas.drawCircle(x, y, rz * 0.012f, fill)
     }
@@ -202,28 +221,28 @@ object FutureDial {
     // ------------------------------------------------------- on the planets
 
     /** Mercury's size, as it is taken apart: shrinking as a volume does. */
-    fun mercuryShare(atMs: Long, built: Int): Float = Future.mercuryLeft(atMs, built)
+    fun mercuryShare(atMs: Long): Float = Future.mercuryLeft(atMs)
 
     /** Mercury's ring fades as Mercury goes. */
-    fun mercuryRing(atMs: Long, built: Int): Float = 1f - p(Future.Stage.MERCURY_TO_SWARM, atMs, built)
+    fun mercuryRing(atMs: Long): Float = 1f - p(Future.Stage.MERCURY_TO_SWARM, atMs)
 
     /** Mars warmed: a little warmer in colour, and never green — see [Future]. */
-    fun marsColour(base: Int, atMs: Long, built: Int): Int =
-        mix(base, WARM_MARS, 0.35f * p(Future.Stage.MARS_WARMING, atMs, built))
+    fun marsColour(base: Int, atMs: Long): Int =
+        mix(base, WARM_MARS, 0.35f * p(Future.Stage.MARS_WARMING, atMs))
 
     /** Venus cools from yellow to a blue-grey under its sunshade. */
-    fun venusColour(base: Int, atMs: Long, built: Int): Int =
-        mix(base, COOL_VENUS, p(Future.Stage.VENUS_SUNSHADE, atMs, built))
+    fun venusColour(base: Int, atMs: Long): Int =
+        mix(base, COOL_VENUS, p(Future.Stage.VENUS_SUNSHADE, atMs))
 
     /** Whatever stands on [body], drawn over it at ([x], [y]), [dot] across. */
     fun drawOn(
         canvas: Canvas, body: Orrery.Body, x: Float, y: Float, dot: Float,
-        cx: Float, cy: Float, r: Float, theme: ClockTheme, atMs: Long, a: Float, built: Int
+        cx: Float, cy: Float, r: Float, theme: ClockTheme, atMs: Long, a: Float
     ) {
         when (body) {
             Orrery.Body.EARTH -> {
                 // A ring round the Earth, closing as it is built.
-                val ring = p(Future.Stage.ORBITAL_RING, atMs, built)
+                val ring = p(Future.Stage.ORBITAL_RING, atMs)
                 if (ring > 0f) {
                     stroke.color = theme.numeral
                     stroke.alpha = (200 * a).toInt()
@@ -234,7 +253,7 @@ object FutureDial {
             }
             Orrery.Body.VENUS -> {
                 // A pale band of cloud cities across it.
-                val clouds = p(Future.Stage.VENUS_CLOUDS, atMs, built)
+                val clouds = p(Future.Stage.VENUS_CLOUDS, atMs)
                 if (clouds > 0f) {
                     stroke.color = Color.WHITE
                     stroke.alpha = (190 * a * clouds).toInt()
@@ -242,10 +261,10 @@ object FutureDial {
                     canvas.drawLine(x - dot * 0.8f, y, x + dot * 0.8f, y, stroke)
                 }
                 // And its sunshade: a short arc between it and the Sun, turning with it.
-                val shade = p(Future.Stage.VENUS_SUNSHADE, atMs, built)
+                val shade = p(Future.Stage.VENUS_SUNSHADE, atMs)
                 if (shade > 0f) {
                     val toSun = Math.toDegrees(kotlin.math.atan2((y - cy).toDouble(), (cx - x).toDouble()))
-                    stroke.color = COLLECTOR
+                    stroke.color = collector(theme)
                     stroke.alpha = (220 * a * shade).toInt()
                     stroke.strokeWidth = dot * 0.25f
                     val reach = dot * 2.5f
@@ -255,7 +274,7 @@ object FutureDial {
             }
             Orrery.Body.MARS -> {
                 // Its caps, turning blue and shrinking as it is warmed; and never green.
-                val warm = p(Future.Stage.MARS_WARMING, atMs, built)
+                val warm = p(Future.Stage.MARS_WARMING, atMs)
                 if (warm > 0f) {
                     fill.color = mix(Color.WHITE, CAP_BLUE, warm)
                     fill.alpha = (230 * a).toInt()
@@ -266,12 +285,12 @@ object FutureDial {
             }
             Orrery.Body.URANUS, Orrery.Body.NEPTUNE -> {
                 // A halo of mines round each, gathering as it is built.
-                val mines = p(Future.Stage.OUTER_MINING, atMs, built)
+                val mines = p(Future.Stage.OUTER_MINING, atMs)
                 if (mines > 0f) {
                     val n = if (body == Orrery.Body.URANUS) 5 else 7
                     val shown = kotlin.math.ceil(n * mines).toInt()
                     val turn = (atMs % 864_000_000L) / 864_000_000.0 * 360.0
-                    fill.color = COLLECTOR
+                    fill.color = collector(theme)
                     fill.alpha = (220 * a).toInt()
                     for (i in 0 until shown) {
                         val (mx, my) = at(x, y, dot * 2.3f, turn + i * 360.0 / n)
@@ -286,11 +305,11 @@ object FutureDial {
     /** O'Neill's habitats at the Earth–Moon L4 and L5: sixty degrees either side of the Moon on its ring. */
     fun drawLagrange(
         canvas: Canvas, earthX: Float, earthY: Float, moonRing: Float, moonDot: Float,
-        moonLongitude: Double, atMs: Long, a: Float, built: Int
+        theme: ClockTheme, moonLongitude: Double, atMs: Long, a: Float
     ) {
-        val habitats = p(Future.Stage.LAGRANGE_HABITATS, atMs, built)
+        val habitats = p(Future.Stage.LAGRANGE_HABITATS, atMs)
         if (habitats <= 0f) return
-        fill.color = COLLECTOR
+        fill.color = collector(theme)
         fill.alpha = (240 * a).toInt()
         for (side in intArrayOf(1, -1)) {
             val (x, y) = at(earthX, earthY, moonRing, moonLongitude + 60.0 * side)
@@ -304,27 +323,24 @@ object FutureDial {
 
     // -------------------------------------------------- where a finger finds it
 
-    /**
-     * Where each built stage is to be found on the glass: a point and how
-     * far a finger may be from it, or for a ring round the middle, a band.
-     * [place] says where the bodies are drawn, and the Moon's ring.
-     */
+    /** Where a work is to be found on the glass: a point and how far a finger may be from it, or for a ring round the middle, a band. */
     class Spot(val stage: Future.Stage, val x: Float, val y: Float, val reach: Float, val band: ClosedFloatingPointRange<Float>? = null)
 
+    /** Where each work begun is to be found. [place] says where the bodies are drawn, and [reachOf] how far round one a finger may be. */
     fun spots(
-        cx: Float, cy: Float, r: Float, atMs: Long, built: Int, zoom: Float,
+        cx: Float, cy: Float, r: Float, atMs: Long, zoom: Float,
         place: (Orrery.Body) -> Pair<Float, Float>, reachOf: (Orrery.Body) -> Float,
         earth: Pair<Float, Float>, moonRing: Float, moonLongitude: Double
     ): List<Spot> {
         val out = ArrayList<Spot>()
         val rz = r * zoom
         fun on(stage: Future.Stage, body: Orrery.Body) {
-            if (p(stage, atMs, built) <= 0f) return
+            if (p(stage, atMs) <= 0f) return
             val (x, y) = place(body)
             out += Spot(stage, x, y, reachOf(body))
         }
         on(Future.Stage.ORBITAL_RING, Orrery.Body.EARTH)
-        if (p(Future.Stage.LAGRANGE_HABITATS, atMs, built) > 0f) {
+        if (p(Future.Stage.LAGRANGE_HABITATS, atMs) > 0f) {
             for ((x, y) in lagrangePoints(earth.first, earth.second, moonRing, moonLongitude)) {
                 out += Spot(Future.Stage.LAGRANGE_HABITATS, x, y, r * 0.05f)
             }
@@ -333,7 +349,7 @@ object FutureDial {
         on(Future.Stage.MARS_WARMING, Orrery.Body.MARS)
         on(Future.Stage.OUTER_MINING, Orrery.Body.URANUS)
         on(Future.Stage.OUTER_MINING, Orrery.Body.NEPTUNE)
-        if (p(Future.Stage.BELT_HABITATS, atMs, built) > 0f) {
+        if (p(Future.Stage.BELT_HABITATS, atMs) > 0f) {
             val (x, y) = at(cx, cy, rz * BELT, 90.0)
             out += Spot(Future.Stage.BELT_HABITATS, x, y, 0f, rz * (BELT - 0.03f)..rz * (BELT + 0.03f))
         }
@@ -341,14 +357,14 @@ object FutureDial {
         // The swarm and what the Sun becomes under it: outside the Sun's
         // own reach, which is the way out of the sky and stays it.
         for (stage in listOf(Future.Stage.MERCURY_TO_SWARM, Future.Stage.STAR_LIFTING, Future.Stage.MATRIOSHKA)) {
-            if (p(stage, atMs, built) <= 0f) continue
+            if (p(stage, atMs) <= 0f) continue
             val outer = if (stage == Future.Stage.MATRIOSHKA) SHELLS[2][1] + 0.02f else SWARM_OUT + 0.02f
-            val (x, y) = at(cx, cy, rz * swarmRing(SWARM_RINGS - 1, p(Future.Stage.MATRIOSHKA, atMs, built)), 90.0)
+            val (x, y) = at(cx, cy, rz * swarmRing(SWARM_RINGS - 1, p(Future.Stage.MATRIOSHKA, atMs)), 90.0)
             out += Spot(stage, x, y, 0f, maxOf(r * SUN_REACH, rz * SWARM_IN)..rz * outer)
         }
         on(Future.Stage.EARTH_MOVED, Orrery.Body.EARTH)
         for (stage in listOf(Future.Stage.SHKADOV_MIRROR, Future.Stage.CAPLAN_ENGINE)) {
-            if (p(stage, atMs, built) <= 0f) continue
+            if (p(stage, atMs) <= 0f) continue
             val (x, y) = at(cx, cy, rz * APEX_RADIUS, Future.APEX_LONGITUDE)
             out += Spot(stage, x, y, r * 0.06f)
         }
@@ -358,14 +374,14 @@ object FutureDial {
     /** The Sun's own reach, as a share of the dial — see [ClockView.sunAt]. */
     const val SUN_REACH = 0.12f
 
-    /** Which built stages a finger at ([x], [y]) is on, in the order they were built. */
+    /** Which works a finger at ([x], [y]) is on, in the order they are built. */
     fun stagesAt(x: Float, y: Float, cx: Float, cy: Float, spots: List<Spot>): List<Future.Stage> =
         spots.filter { spot ->
             val band = spot.band
             if (band != null) hypot(x - cx, y - cy) in band else hypot(x - spot.x, y - spot.y) <= spot.reach
         }.map { it.stage }.distinct().sortedBy { it.ordinal }
 
-    /** A ring that breathes round each piece built and not yet asked about, once every 1.6 s. */
+    /** A ring that breathes round each work begun and not yet told of, once every 1.6 s. */
     fun drawPulses(canvas: Canvas, r: Float, theme: ClockTheme, a: Float, spots: List<Spot>, unseen: Int, uptimeMs: Long) {
         val phase = (uptimeMs % PULSE_MS) / PULSE_MS.toFloat()
         stroke.color = theme.numeral
