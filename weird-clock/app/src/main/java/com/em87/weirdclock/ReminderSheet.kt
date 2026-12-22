@@ -124,7 +124,7 @@ class ReminderSheet(
 
         fun refresh() {
             nameValue.text = label.ifBlank { host.getString(R.string.reminder_hint) }
-            timeValue.text = String.format(Locale.US, "%02d:%02d", hour, minute)
+            timeValue.text = cards.written(hour, minute)
             durationValue.text = if (duration <= 0) {
                 host.getString(R.string.reminder_duration_none)
             } else {

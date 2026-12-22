@@ -305,12 +305,11 @@ class AlarmCards(
                 if (analog) fillDials(holder.dials, times)
             }
 
-            holder.time.text =
-                String.format(Locale.US, "%02d:%02d", times[0].first, times[0].second)
+            holder.time.text = HourText.large(prefs, times[0].first, times[0].second)
             // A concept that happens four times a day says so under its
             // first time, rather than pretending to be four alarms.
             holder.extraTimes.text = times.drop(1).joinToString("  ") {
-                String.format(Locale.US, "%02d:%02d", it.first, it.second)
+                written(it.first, it.second)
             }
             holder.extraTimes.visibility =
                 if (times.size > 1) View.VISIBLE else View.GONE
@@ -566,6 +565,9 @@ class AlarmCards(
             else -> host.getString(R.string.duration_m, minutes)
         }
     }
+
+    /** An hour in type, as this clock writes them — see [HourText]. */
+    fun written(hour: Int, minute: Int): String = HourText.of(prefs, hour, minute)
 
     /**
      * Whether alarms show their times on little faces rather than in digits.

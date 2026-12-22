@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.AlarmClock
 import android.widget.Toast
+import androidx.preference.PreferenceManager
 
 /**
  * The door the rest of Android knocks on.
@@ -69,7 +70,7 @@ class ClockIntentActivity : Activity() {
         if (intent.getBooleanExtra(AlarmClock.EXTRA_SKIP_UI, false)) {
             Toast.makeText(
                 this,
-                getString(R.string.alarm_set_toast, String.format("%02d:%02d", hour, minute)),
+                getString(R.string.alarm_set_toast, HourText.of(PreferenceManager.getDefaultSharedPreferences(this), hour, minute)),
                 Toast.LENGTH_SHORT
             ).show()
             return true

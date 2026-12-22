@@ -2833,6 +2833,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         stopwatchClockView?.chronoRunning = run.running
     }
 
+    /** At every push, and on the way out: an app that falls over is not asked first. */
     private fun saveStopwatch() {
         StopwatchStore.save(
             prefs,
@@ -2875,13 +2876,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                         toggleStartPause(); return true
                     }
                     android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                        if (stopwatchRunning) {
-                            lapChrono()
-                        } else {
-                            resetChrono()
-                            stopwatchClockView?.clearLaps()
-                        }
-                        return true
+                        lapOrReset(); return true
                     }
                 }
             } else if (card == Card.REVERSE) {
@@ -3360,16 +3355,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             it.chronoLaps = true
             it.secondThoughts = { lastRunMs > 0L }
             it.onChronoStartStop = { toggleStartPause() }
-            it.onChronoReset = {
-                // Real-chronograph convention: running, the lower pusher
-                // records a lap; stopped, it resets and clears them.
-                if (stopwatchRunning) {
-                    lapChrono()
-                } else {
-                    resetChrono()
-                    stopwatchClockView?.clearLaps()
-                }
-            }
+            it.onChronoReset = { lapOrReset() }
             it.onDialScaleChanged = { scale -> shareDialScale(scale, it) }
             it.onHorizontalSwipe = { fingerRight -> swipeSideways(Card.STOPWATCH, fingerRight) }
             it.onCrownTap = { tidied ->
@@ -5220,11 +5206,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         val marking = if (cycleOn) cycleMarkLabel(year, month, day) else null
         val items = (
             dayReminders.map {
-                String.format(
-                    Locale.US, "%02d:%02d  %s",
-                    it.hour, it.minute,
-                    it.label.ifBlank { getString(R.string.reminder_untitled) }
-                )
+                "${HourText.of(prefs, it.hour, it.minute)}  ${it.label.ifBlank { getString(R.string.reminder_untitled) }}"
             } + getString(R.string.reminder_add) + listOfNotNull(marking)
             ).toTypedArray()
         // Owned by the calendar, so a swipe away from the calendar takes it
@@ -6724,6 +6706,21 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // the screen; a stopped one has no such claim.
         keepScreenAwake()
         pushed(if (nowRunning) Pusher.Feel.START else Pusher.Feel.STOP)
+        saveStopwatch()
+    }
+
+    /**
+     * The lower pusher, by the convention real chronographs have: running,
+     * it records a lap; stopped, it resets, and clears them.
+     */
+    private fun lapOrReset() {
+        if (stopwatchRunning) {
+            lapChrono()
+        } else {
+            resetChrono()
+            stopwatchClockView?.clearLaps()
+        }
+        saveStopwatch()
     }
 
     private fun resetChrono() {
@@ -6844,6 +6841,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         val back = lastRunMs
         if (back <= 0L || stopwatchRunning || stopwatch.elapsed() != 0L) return
         stopwatch.restore(back, 0L, false)
+        saveStopwatch()
         stopwatchClockView?.glideChronoTo(0L, back)
         stopwatchClockView?.invalidate()
     }

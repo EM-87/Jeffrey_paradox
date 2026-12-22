@@ -724,7 +724,6 @@
     <string name="category_reading">La lectura</string>
     <string name="pref_agenda_promise">Solo lectura: este reloj no puede a\u00f1adir, mover ni borrar nada, y nada de lo que lee se guarda ni se env\u00eda a ning\u00fan sitio</string>
     <string name="pref_mechanism_title">Mecanismo</string>
-    <string name="pref_readout_style_title">Cómo se hacen las lecturas</string>
     <string name="pref_digital_seconds_title">Segundos</string>
     <string name="pref_digital_seconds_summary">Los segundos en la cara, junto a los minutos</string>
     <string name="pref_seconds_small_title">Segundos pequeños</string>

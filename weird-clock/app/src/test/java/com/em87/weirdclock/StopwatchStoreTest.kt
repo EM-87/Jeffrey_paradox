@@ -126,6 +126,35 @@ class StopwatchStoreTest {
     }
 
     /**
+     * And at every push, with the app in front all along: one that falls
+     * over there never gets to say goodbye, and the run it was timing went
+     * with it.
+     */
+    @Test
+    fun `every push is written down as it is made`() {
+        Robolectric.buildActivity(MainActivity::class.java).use { controller ->
+            controller.setup()
+            val app = controller.get()
+            app.goToForTest(Card.STOPWATCH)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+            fun push(key: Int) {
+                app.onKeyDown(key, null)
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+            }
+            fun kept() = StopwatchStore.load(prefs)
+            push(android.view.KeyEvent.KEYCODE_VOLUME_UP)
+            assertTrue("started, and not written down", kept()?.running == true)
+            push(android.view.KeyEvent.KEYCODE_VOLUME_DOWN)
+            assertEquals("a lap, and not written down", 1, kept()!!.laps.size)
+            push(android.view.KeyEvent.KEYCODE_VOLUME_UP)
+            assertFalse("stopped, and not written down", kept()!!.running)
+            assertEquals(6_000L, kept()!!.accumMs)
+            push(android.view.KeyEvent.KEYCODE_VOLUME_DOWN)
+            assertNull("back to nought, and what it was reset of still written down", kept())
+        }
+    }
+
+    /**
      * And the app actually asks. The store working says nothing about
      * anything calling it — which is how the last three regressions got
      * out.

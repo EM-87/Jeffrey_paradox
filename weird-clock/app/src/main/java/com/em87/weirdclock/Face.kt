@@ -232,15 +232,13 @@ enum class Face(val key: String) {
         get() = this != HEMISPHERE && this != SUNDIAL
 
     /**
-     * Whether any part of this face is a time written in bars.
+     * Whether any part of this face is a time written in figures.
      *
      * True of the digits, obviously. It is also true of the turning
      * world, and that is the point of asking it this way: a face with no
-     * hands cannot put a dial on an alarm card or a movement inside a
-     * chronograph, so both of those become readouts — which makes "which
-     * numerals" and "how are they made" real questions on a face that is
-     * not itself made of digits. They were hidden there, and the answers
-     * went on being used.
+     * hands cannot put a dial on an alarm card, so the hour is written on
+     * it — which makes "out of twelve or of twenty-four" a real question
+     * on a face that is not itself made of digits.
      */
     val readsOutInDigits: Boolean
         get() = !hands && cards.any {
@@ -379,7 +377,13 @@ object FaceOptions {
         Prefs.BLINK_COLON,
         Prefs.SEGMENT_WEIGHT,
         Prefs.POKE_SEGMENTS,
-        // What the digits are lit in, and printed in.
+        // How the digits are made, what they are lit in and printed in,
+        // and whether their unlit bars show. The first and the last were
+        // on the turning world's menu too, whose alarms and chronographs
+        // were little displays once: type and charts now, on which the
+        // two changed nothing.
+        Prefs.DIGIT_STYLE,
+        Prefs.SEGMENT_GHOSTS,
         Prefs.DIGIT_COLOUR,
         Prefs.DIGIT_FONT,
         // Both of these are rows about a face made of digits. The dial
@@ -394,27 +398,6 @@ object FaceOptions {
         Prefs.BEDSIDE_DATE,
         // And how the month page behind the digits writes its days.
         Prefs.CALENDAR_NUMERALS_DIGITAL
-    )
-
-    /**
-     * The rows about how a number is written, wherever one is written.
-     *
-     * These four were on the digits' own list, which was right when the
-     * digits were the only face that drew one. They are not: the world's
-     * alarm list is a column of little segment displays and its
-     * chronographs have screens where the movement would be, all of them
-     * drawn from exactly these settings — which were unreachable on that
-     * face while being obeyed on it.
-     *
-     * The four that stayed behind are the ones only the big readout has:
-     * a leading nought, a blinking colon, how thick the bars are, and
-     * whether a finger can poke one out. Nothing on an alarm card reads
-     * any of them.
-     */
-    private val readouts = setOf(
-        Prefs.DIGIT_STYLE,
-        Prefs.HOUR_24,
-        Prefs.SEGMENT_GHOSTS
     )
 
     /**
@@ -532,10 +515,12 @@ object FaceOptions {
         // left a glass that rang until it was stopped and nothing
         // anywhere to say that it should not.
         key == Prefs.COUNTDOWN_PERSISTENT -> face.hasCountdown
-        key in readouts -> face.readsOutInDigits
+        // How an hour is written, wherever one is: the digits, and the
+        // turning world's alarms and its cities.
+        key == Prefs.HOUR_24 -> face.readsOutInDigits
         key in needsACalendar -> face.hasCalendar
         key in needsOtherCities -> face.showsOtherCities
-        key == Prefs.SHOW_DATE -> face.showsDate
+        key == Prefs.SHOW_DATE || key == Prefs.DATE_ORDER -> face.showsDate
         // A second hand and a tick are two facts about a *mechanism*, and
         // three of the four faces have not got one. They were shown
         // wherever anything counted seconds, which put a row called
@@ -557,13 +542,6 @@ object FaceOptions {
      * about whether this clock counts that far.
      */
     fun titleFor(face: Face, key: String): Int? = when {
-        // The two rows about the *readouts* on a face that is not made of
-        // them. On the turning world these say how the little screens on
-        // its alarm cards and its chronographs are drawn, which is a true
-        // thing about that face and reads, under the digits' own names,
-        // like the digital clock's menu turned up on the wrong page.
-        key == Prefs.DIGIT_STYLE && face == Face.HEMISPHERE ->
-            R.string.pref_readout_style_title
         // Headings too. "Dial" over three rows that still apply is the app
         // not having noticed which clock it is.
         (key == CAT_DIAL || key == CAT_DIAL_DEEP) && face == Face.DIGITAL ->
@@ -578,10 +556,9 @@ object FaceOptions {
             R.string.category_reading
         (key == CAT_DIAL || key == CAT_DIAL_DEEP) && face == Face.HEMISPHERE ->
             R.string.category_world
-        // These four rows survive onto the world's page because they are
-        // obeyed there, but not as the face: they are the alarm list and
-        // the two chronographs, which have screens where their movements
-        // would be. "Digits" over them on a face made of planet reads as
+        // How an hour is written survives onto the world's page because it
+        // is obeyed there, but not as the face: on its alarms and beside
+        // its cities. "Digits" over it on a face made of planet reads as
         // a heading about the planet.
         key == CAT_DIGITS && face == Face.HEMISPHERE -> R.string.category_readouts
         key == CAT_DIGITS && face == Face.SUNDIAL -> R.string.category_plate

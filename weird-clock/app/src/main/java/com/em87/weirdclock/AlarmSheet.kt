@@ -13,7 +13,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
-import java.util.Locale
 
 /** An alarm sheet parked while its duration is wound on the dial. */
 data class AlarmDurationDraft(
@@ -158,7 +157,7 @@ class AlarmSheet(
                             .setMessage(
                                 host.getString(
                                     R.string.alarm_remove_time_message,
-                                    String.format(Locale.US, "%02d:%02d", h, m)
+                                    cards.written(h, m)
                                 )
                             )
                             .setPositiveButton(R.string.alarm_delete) { _, _ ->

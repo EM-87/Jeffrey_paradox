@@ -917,7 +917,6 @@
     <string name="category_reading">The reading</string>
     <string name="pref_agenda_promise">Read only — this clock cannot add, move or delete anything, and nothing it reads is written down or sent anywhere</string>
     <string name="pref_mechanism_title">Mechanism</string>
-    <string name="pref_readout_style_title">How the readouts are made</string>
     <string name="pref_digital_seconds_title">Seconds</string>
     <string name="pref_digital_seconds_summary">The seconds on the face, beside the minutes</string>
     <string name="pref_seconds_small_title">Small seconds</string>

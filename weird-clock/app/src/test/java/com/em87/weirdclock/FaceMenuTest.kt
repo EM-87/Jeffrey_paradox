@@ -458,24 +458,37 @@ class FaceMenuTest {
     }
 
     /**
+     * Which way round a date is written is asked where there is a date.
+     * Switched on for the dial, it stood on the menus of the two clocks
+     * that have none as well.
+     */
+    @Test
+    fun `day or month first is asked of the clocks with a date`() {
+        for (face in Face.entries) {
+            assertEquals("$face", face == Face.ANALOG || face == Face.DIGITAL, Prefs.DATE_ORDER in everyKeyFor(face))
+        }
+    }
+
+    /**
      * And the reverse: a row that *is* obeyed on this face is on its menu.
      *
-     * The turning world has no hands, so it cannot put a dial on an alarm
-     * card or a movement inside a chronograph — both become readouts, and
-     * both are drawn from these four settings. They were being obeyed
-     * there and were reachable only by switching to the digital face,
-     * changing them, and switching back.
+     * The turning world writes the hour somewhere else beside each city,
+     * and its alarms' hours in type, and both ask how many hours a day has.
+     *
+     * And no more than those. How the digits are made and their unlit bars
+     * were on its menu too, from when its alarms and its chronographs were
+     * little displays: they are type and charts now, and either of the two
+     * changed nothing on any of its cards.
      */
     @Test
     fun `the rows a face obeys are on its menu`() {
         val world = everyKeyFor(Face.HEMISPHERE)
-        for (key in listOf(
-            Prefs.DIGIT_STYLE, Prefs.HOUR_24, Prefs.SEGMENT_GHOSTS
-        )) {
-            assertTrue("$key is obeyed on the world and hidden there", key in world)
+        assertTrue("how an hour is written is obeyed on the world and hidden there", Prefs.HOUR_24 in world)
+        for (key in listOf(Prefs.DIGIT_STYLE, Prefs.SEGMENT_GHOSTS)) {
+            assertFalse("$key changes nothing on the world and is on its menu", key in world)
         }
         // The dial draws its alarm cards as little dials, so none of the
-        // four means anything on it.
+        // three means anything on it.
         val analog = everyKeyFor(Face.ANALOG)
         for (key in listOf(Prefs.DIGIT_STYLE, Prefs.SEGMENT_GHOSTS)) {
             assertFalse("$key came back to the dial", key in analog)
