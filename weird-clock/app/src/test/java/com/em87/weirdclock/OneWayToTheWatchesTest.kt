@@ -1,7 +1,10 @@
 package com.em87.weirdclock
 
-import android.graphics.drawable.BitmapDrawable
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
@@ -79,10 +82,29 @@ class OneWayToTheWatchesTest {
 
     private fun named(app: MainActivity, name: String) = app.picturesForTest().firstOrNull { it.tag == name }
 
+    /** What a picture shows, painted. */
+    private fun shown(image: ImageView): Bitmap =
+        Bitmap.createBitmap(image.drawable.intrinsicWidth, image.drawable.intrinsicHeight, Bitmap.Config.ARGB_8888).also {
+            image.drawable.setBounds(0, 0, it.width, it.height)
+            image.drawable.draw(Canvas(it))
+        }
+
+    private fun pixels(map: Bitmap): IntArray =
+        IntArray(map.width * map.height).also { map.getPixels(it, 0, map.width, 0, 0, map.width, map.height) }
+
+    /** How many points of two paintings are more than a level or two apart. */
+    private fun apart(a: Bitmap, b: Bitmap): Int {
+        assertEquals(a.width to a.height, b.width to b.height)
+        val one = pixels(a)
+        val other = pixels(b)
+        return one.indices.count { i ->
+            listOf(0, 8, 16, 24).any { Math.abs((one[i] ushr it and 0xFF) - (other[i] ushr it and 0xFF)) > 2 }
+        }
+    }
+
     /** How much of the middle of the picture of the card, a disc a third of its width across, has anything in it. */
     private fun inkInTheMiddle(app: MainActivity): Double {
-        val card = named(app, "card")!!
-        val map = (card.drawable as BitmapDrawable).bitmap
+        val map = shown(named(app, "card")!!)
         val cx = map.width / 2
         val cy = map.height / 2
         val r = map.width / 6
@@ -98,10 +120,23 @@ class OneWayToTheWatchesTest {
 
     private fun move(app: MainActivity, face: Face, from: Card, to: Card) {
         val what = "${face.key}, ${from.name.lowercase()} to ${to.name.lowercase()}"
+        val root = app.findViewById<ViewGroup>(android.R.id.content)
+        val buttons = app.findViewById<View>(
+            when (from) {
+                Card.STOPWATCH -> R.id.stopwatch_back_button
+                Card.REVERSE -> R.id.countdown_back_button
+                else -> R.id.home_button_row
+            }
+        )
+        val stood = IntArray(2).also { buttons.getLocationInWindow(it) }
+        val ground = IntArray(2).also { root.getLocationInWindow(it) }
         app.goToForTest(to)
         val card = named(app, "card")
         val foot = named(app, "foot")
         assertTrue("$what: nothing fading over the screen", card != null && foot != null)
+        assertEquals("$what: how far across the foot's picture is", (stood[0] - ground[0]).toFloat(), foot!!.translationX, 0.5f)
+        assertEquals("$what: how far down the foot's picture is", (stood[1] - ground[1]).toFloat(), foot.translationY, 0.5f)
+        assertTrue("$what: the foot is at the top of the screen, and tells nothing of where it is", stood[1] - ground[1] > root.height / 2)
         assertEquals("$what: the picture at first", 1f, card!!.alpha, 0.05f)
         val arriving = containerOf(app, to)
         assertEquals("$what: the card arriving is shown", View.VISIBLE, arriving.visibility)
@@ -132,6 +167,83 @@ class OneWayToTheWatchesTest {
         assertTrue("$what: the foot's picture three tenths in at $footHalf", footHalf < 0.05f)
         idle(500)
         assertTrue("$what: pictures left over ${app.picturesForTest().size}", app.picturesForTest().isEmpty())
+        val left = (0 until root.childCount).map { root.getChildAt(it) }.filter { it === card || it === foot }
+        assertTrue("$what: faded away and still laid over the screen", left.isEmpty())
+    }
+
+    /** A thing on the card that remembers what it was drawn on, and paints one corner of itself. */
+    private class Witness(context: android.content.Context) : View(context) {
+        val drawnOn = ArrayList<Class<*>>()
+        override fun onDraw(canvas: Canvas) {
+            drawnOn += canvas.javaClass
+            canvas.drawColor(0x40FF0000)
+        }
+    }
+
+    /**
+     * The card being left is written down, for the phone's graphics to
+     * go through with everything else, and is not painted again by the
+     * processor on the thread that draws. It was: a world with its cloud
+     * and its night is a dozen pictures one over another the size of the
+     * screen, and on a slow enough phone a tap on the stopwatch was
+     * answered twenty-two seconds later.
+     *
+     * And what is written down is the card: painted, the same card, on
+     * every face, whatever becomes of the views it was taken from.
+     */
+    @Test
+    fun `the card being left is written down and not painted again`() {
+        for (face in listOf(Face.HEMISPHERE, Face.DIGITAL, Face.ANALOG)) for (watch in listOf(Card.STOPWATCH, Card.REVERSE)) {
+            settled(face)
+            Robolectric.buildActivity(MainActivity::class.java).use { c ->
+                c.setup()
+                val app = c.get()
+                idle(2_000)
+                TimeKeeper.standingAtForTest = TimeKeeper.nowMs()
+                val clock = containerOf(app, Card.CLOCK) as ViewGroup
+                val witness = Witness(app)
+                clock.addView(witness, ViewGroup.LayoutParams(40, 40))
+                idle(200)
+                // The card as it stands, without what is not in its picture.
+                val foot = app.findViewById<View>(R.id.home_button_row)
+                val dial = if (face.hands) app.findViewById<View>(R.id.clock_view) else null
+                foot.visibility = View.INVISIBLE
+                dial?.visibility = View.INVISIBLE
+                fun painted() = Bitmap.createBitmap(clock.width, clock.height, Bitmap.Config.ARGB_8888).also { clock.draw(Canvas(it)) }
+                // Once it stands still: the world comes sharp, and its night
+                // apart from its lights, from threads of their own.
+                var wanted = painted()
+                var still = 0
+                for (look in 1..200) {
+                    Thread.sleep(25)
+                    idle(25)
+                    val next = painted()
+                    still = if (apart(wanted, next) == 0) still + 1 else 0
+                    wanted = next
+                    if (still == 8) break
+                }
+                assertEquals("${face.key}: the card never stood still", 8, still)
+                foot.visibility = View.VISIBLE
+                dial?.visibility = View.VISIBLE
+                witness.drawnOn.clear()
+
+                app.goToForTest(watch)
+                val what = "${face.key} to ${watch.name.lowercase()}"
+                assertTrue("$what: the card was not drawn at all", witness.drawnOn.isNotEmpty())
+                assertTrue("$what: painted by the processor, on ${witness.drawnOn}", witness.drawnOn.none { it == Canvas::class.java })
+                val card = named(app, "card")!!
+                val taken = shown(card)
+                val off = apart(wanted, taken)
+                println("MEASURE $what: $off of ${taken.width * taken.height} points of the picture are not the card's")
+                assertTrue("$what: $off points of the picture are not the card's", off <= taken.width * taken.height / 10_000)
+                // Gone through once and faded as it came out, and not at every frame.
+                assertEquals("$what: drawn again at every frame of the fade", View.LAYER_TYPE_HARDWARE, card.layerType)
+                // The pager takes the page away, and the world its discs with it.
+                idle(48)
+                assertEquals("$what: the picture went with the page", 0, apart(taken, shown(card)))
+                TimeKeeper.standingAtForTest = null
+            }
+        }
     }
 
     @Test

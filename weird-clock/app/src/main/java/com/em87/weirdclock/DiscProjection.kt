@@ -46,19 +46,21 @@ class DiscProjection(val view: Hemisphere.View, val size: Int, val hereLat: Doub
 
     init {
         val half = size / 2.0
-        for (py in 0 until size) {
-            val y = (py + 0.5 - half) / half
-            for (px in 0 until size) {
-                val x = (px + 0.5 - half) / half
-                val at = py * size + px
-                rho[at] = kotlin.math.hypot(x, y).toFloat()
-                val place = Hemisphere.unproject(view, x, y, 0.0, hereLat)
-                if (place == null) {
-                    v[at] = OFF
-                    u0[at] = 0f
-                } else {
-                    v[at] = ((90.0 - place[0]) / 180.0).coerceIn(0.0, 0.9999).toFloat()
-                    u0[at] = ((place[1] + 180.0) / 360.0).toFloat()
+        Strips.over(size) { from, until ->
+            for (py in from until until) {
+                val y = (py + 0.5 - half) / half
+                for (px in 0 until size) {
+                    val x = (px + 0.5 - half) / half
+                    val at = py * size + px
+                    rho[at] = kotlin.math.hypot(x, y).toFloat()
+                    val place = Hemisphere.unproject(view, x, y, 0.0, hereLat)
+                    if (place == null) {
+                        v[at] = OFF
+                        u0[at] = 0f
+                    } else {
+                        v[at] = ((90.0 - place[0]) / 180.0).coerceIn(0.0, 0.9999).toFloat()
+                        u0[at] = ((place[1] + 180.0) / 360.0).toFloat()
+                    }
                 }
             }
         }

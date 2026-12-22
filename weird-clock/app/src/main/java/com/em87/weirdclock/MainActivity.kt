@@ -6118,16 +6118,32 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         else -> null
     }
 
-    /** [view] as it is drawn now, in a picture laid where it is on the screen, as faint as it is. */
+    /**
+     * [view] as it is drawn now, in a picture laid where it is on the
+     * screen, as faint as it is.
+     *
+     * Written down, and not painted: a list of what the view draws, which
+     * the phone's graphics go through when the screen is next put up, as
+     * they do the view's own. It was painted into a bitmap here, by the
+     * processor and on the thread that draws, with the finger already off
+     * the button. A world with its cloud and its night is a dozen
+     * pictures one over another the size of the screen, and they were all
+     * painted before a tap on the stopwatch was answered: twenty-two
+     * seconds of it on the emulated phone.
+     */
     private fun picture(view: View, root: ViewGroup, name: String): android.widget.ImageView? {
         if (view.width <= 0 || view.height <= 0) return null
-        val map = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
-        view.draw(android.graphics.Canvas(map))
+        val drawn = android.graphics.Picture()
+        view.draw(drawn.beginRecording(view.width, view.height))
+        drawn.endRecording()
         val at = IntArray(2).also { view.getLocationInWindow(it) }
         val base = IntArray(2).also { root.getLocationInWindow(it) }
         return android.widget.ImageView(this).apply {
             tag = name
-            setImageBitmap(map)
+            setImageDrawable(android.graphics.drawable.PictureDrawable(drawn))
+            // Gone through once, and it is what came of it that fades, and
+            // not all of it over again at every frame of the fade.
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             layoutParams = android.widget.FrameLayout.LayoutParams(view.width, view.height)
             translationX = (at[0] - base[0]).toFloat()
             translationY = (at[1] - base[1]).toFloat()
@@ -6161,9 +6177,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun dropPicture(image: android.widget.ImageView) {
         pictures.remove(image)
         (image.parent as? ViewGroup)?.removeView(image)
-        val map = (image.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
-        image.setImageDrawable(null)
-        map?.recycle()
     }
 
     /** Every dial shares one pinch scale; [source] is the one being pinched. */

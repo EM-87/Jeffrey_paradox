@@ -91,7 +91,12 @@ class NavigationTest {
             // the story on the card that replaced it.
             val picture = (app as MainActivity).picturesForTest().firstOrNull { it.tag == "card" }
             assertTrue("the card must still be on screen, fading", picture != null && picture.alpha > 0.9f)
-            val map = (picture!!.drawable as android.graphics.drawable.BitmapDrawable).bitmap
+            val drawn = picture!!.drawable
+            val map = android.graphics.Bitmap.createBitmap(
+                drawn.intrinsicWidth, drawn.intrinsicHeight, android.graphics.Bitmap.Config.ARGB_8888
+            )
+            drawn.setBounds(0, 0, map.width, map.height)
+            drawn.draw(android.graphics.Canvas(map))
             assertEquals(
                 "but not its dial, or the hands appear twice",
                 0, map.getPixel(map.width / 2, map.height / 2) ushr 24

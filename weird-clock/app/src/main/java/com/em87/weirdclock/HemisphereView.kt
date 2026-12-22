@@ -1434,50 +1434,52 @@ class HemisphereView @JvmOverloads constructor(
         val nightH = night.height
         // Nothing to project when the one disc due was handed in painted.
         val projecting = lit != null || plain != null || dark != null || veil != null || glow != null
-        for (at in 0 until if (projecting) count else 0) {
-            if (!disc.onWorld(at)) continue
-            val u = disc.u(at, turn)
-            val v = disc.v[at].toDouble()
-            if (lit != null && dayPixels != null) {
-                lit[at] = if (smooth) {
-                    Hemisphere.between(dayPixels, dayW, dayH, u, v)
-                } else {
-                    sample(dayPixels, dayW, dayH, u, v)
+        if (projecting) Strips.over(count) { from, until ->
+            for (at in from until until) {
+                if (!disc.onWorld(at)) continue
+                val u = disc.u(at, turn)
+                val v = disc.v[at].toDouble()
+                if (lit != null && dayPixels != null) {
+                    lit[at] = if (smooth) {
+                        Hemisphere.between(dayPixels, dayW, dayH, u, v)
+                    } else {
+                        sample(dayPixels, dayW, dayH, u, v)
+                    }
                 }
-            }
-            if (plain != null && plainPixels != null) {
-                plain[at] = if (smooth) {
-                    Hemisphere.between(plainPixels, dayW, dayH, u, v)
-                } else {
-                    sample(plainPixels, dayW, dayH, u, v)
+                if (plain != null && plainPixels != null) {
+                    plain[at] = if (smooth) {
+                        Hemisphere.between(plainPixels, dayW, dayH, u, v)
+                    } else {
+                        sample(plainPixels, dayW, dayH, u, v)
+                    }
                 }
-            }
-            if (dark != null && nightPixels != null) {
-                dark[at] = if (smooth) {
-                    Hemisphere.between(nightPixels, nightW, nightH, u, v)
-                } else {
-                    sample(nightPixels, nightW, nightH, u, v)
+                if (dark != null && nightPixels != null) {
+                    dark[at] = if (smooth) {
+                        Hemisphere.between(nightPixels, nightW, nightH, u, v)
+                    } else {
+                        sample(nightPixels, nightW, nightH, u, v)
+                    }
                 }
-            }
-            if (mapLamps != null && lampPixels != null) {
-                mapLamps[at] = if (smooth) {
-                    Hemisphere.between(lampPixels, nightW, nightH, u, v)
-                } else {
-                    sample(lampPixels, nightW, nightH, u, v)
+                if (mapLamps != null && lampPixels != null) {
+                    mapLamps[at] = if (smooth) {
+                        Hemisphere.between(lampPixels, nightW, nightH, u, v)
+                    } else {
+                        sample(lampPixels, nightW, nightH, u, v)
+                    }
                 }
-            }
-            if (veil != null && sky != null) veil[at] = skyPixel(disc, sky, at, u)
-            if (glow != null && lamps != null) {
-                glow[at] = NightLights.pixel(
-                    lamps.mode,
-                    cleanLights?.at(u, v) ?: 0,
-                    rawLights?.at(u, v) ?: 0,
-                    disc.rho[at].toDouble(),
-                    lamps.residueFloor,
-                    rawFloor = lamps.rawFloor,
-                    haze = lamps.hazeAt(u, v),
-                    hazeFloor = lamps.hazeFloor
-                )
+                if (veil != null && sky != null) veil[at] = skyPixel(disc, sky, at, u)
+                if (glow != null && lamps != null) {
+                    glow[at] = NightLights.pixel(
+                        lamps.mode,
+                        cleanLights?.at(u, v) ?: 0,
+                        rawLights?.at(u, v) ?: 0,
+                        disc.rho[at].toDouble(),
+                        lamps.residueFloor,
+                        rawFloor = lamps.rawFloor,
+                        haze = lamps.hazeAt(u, v),
+                        hazeFloor = lamps.hazeFloor
+                    )
+                }
             }
         }
         if (lit != null) {
