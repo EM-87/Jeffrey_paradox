@@ -1232,7 +1232,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // Its ring of hours goes as the two are made large and comes
             // back as they are made small — see [Desk.dated] — and the
             // sky's date with it.
-            world.zoomMost = world.zoomFor(Desk.WORLD_MOST)
             world.onZoomed = { sizeTheDesk(world.worldShare()) }
             // A pinch on the sky is the same pinch: so much larger, of
             // the size the two of them are — until they are as large as
@@ -1250,7 +1249,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             }
             world.onMarginTapped = { revealChrome() }
             desk = true
-            sizeTheDesk(Desk.keptShare(prefs), keep = false)
+            fitTheDesk()
         } else if (!standing && desk) {
             desk = false
             world.layoutParams = android.widget.FrameLayout.LayoutParams(
@@ -1301,6 +1300,17 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         sky.dialScale = Desk.skyScale(world.worldShare())
         sky.dateShare = Desk.dated(world.zoom)
         if (keep) prefs.edit().putFloat(Prefs.DESK_SHARE, world.worldShare()).apply()
+    }
+
+    /**
+     * The two as large as they were left: when they come, and when what
+     * stands round the world is changed — its ring, the moon, the side it
+     * is looked at from — since how large it is drawn hangs on that, and
+     * the sky beside it does not know.
+     */
+    private fun fitTheDesk() {
+        hemisphereView?.let { it.zoomMost = it.zoomFor(Desk.WORLD_MOST) }
+        sizeTheDesk(Desk.keptShare(prefs), keep = false)
     }
 
     /** For the tests: the desk made [share] of its half, as a pinch would. */
@@ -6632,6 +6642,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             world.latitude = DayNight.latitudeNow()
             world.longitude = DayNight.longitudeNow()
         }
+        if (desk) fitTheDesk()
     }
 
     /**

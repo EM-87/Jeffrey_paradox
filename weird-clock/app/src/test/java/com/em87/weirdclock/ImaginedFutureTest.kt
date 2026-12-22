@@ -343,7 +343,7 @@ class ImaginedFutureTest {
             for ((name, of) in tinted) {
                 val black = light(of(ClockThemes.SKY, at))
                 val dark = light(of(night, at))
-                assertTrue("after $k works $name is as bright by night: $dark against $black", dark < 0.6 * black)
+                assertEquals("after $k works $name is not turned down as the planets are", 0.3, dark / black, 0.02)
             }
             for ((name, of) in tinted.take(2)) {
                 val gap = Math.abs(light(of(blue, at)) - light(blue.face))

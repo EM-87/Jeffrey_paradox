@@ -11,8 +11,8 @@ android {
         applicationId = "com.em87.weirdclock"
         minSdk = 24
         targetSdk = 35
-        versionCode = 209
-        versionName = "40.28"
+        versionCode = 210
+        versionName = "40.29"
     }
 
     // Shared signing key committed to the repo, so every APK — built on any

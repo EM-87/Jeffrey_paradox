@@ -590,6 +590,48 @@ class DeskModeTest {
     }
 
     /**
+     * What stands round the world is what its size hangs on — the ring of
+     * hours, the moon, the side it is looked at from — and a setting of
+     * those changed over the desk made it one size and left the solar
+     * system another, until the phone was stood up or the app opened
+     * again: they are what they are from a fresh start.
+     */
+    @Test
+    fun `the two are one size after what stands round the world is changed`() {
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            idle()
+            c.get().applyBedsideForTest()
+            idle()
+            relaid(c.get())
+            val came = worldRadius(c.get().hemisphereForTest()!!)
+            for (kept in listOf(null, 0.39f)) {
+                prefs.edit().also { if (kept == null) it.remove(Prefs.DESK_SHARE) else it.putFloat(Prefs.DESK_SHARE, kept) }.commit()
+                for (change in listOf<Pair<String, Any?>>(
+                    Prefs.HEMISPHERE_VIEW to "globe", Prefs.HEMISPHERE_VIEW to "south",
+                    Prefs.HEMISPHERE_RING to false, Prefs.HEMISPHERE_MOON to false, Prefs.HEMISPHERE_MOON to null
+                )) {
+                    // As it is done: the settings opened over the clock, and closed.
+                    c.pause().stop()
+                    prefs.edit().remove(Prefs.HEMISPHERE_VIEW).remove(Prefs.HEMISPHERE_RING).remove(Prefs.HEMISPHERE_MOON).also {
+                        when (val v = change.second) { is Boolean -> it.putBoolean(change.first, v); is String -> it.putString(change.first, v) }
+                    }.commit()
+                    c.restart().resume()
+                    idle()
+                    relaid(c.get())
+                    val world = c.get().hemisphereForTest()!!
+                    val r = worldRadius(world)
+                    val sky = c.get().deskSkyForTest()!!.dialRadiusForTest()
+                    println("MEASURE kept at $kept, ${change.first} to ${change.second}: the world %.1f px and the sky %.1f".format(r, sky))
+                    assertEquals("${change.first} to ${change.second}: the sky beside a world of $r", r, sky, 1f)
+                    assertEquals("${change.first} to ${change.second}: not the size it was left", if (kept == null) came else kept * world.height, r, 1f)
+                    assertTrue("it can be opened past where the sky stops", world.worldShareAtForTest(world.zoomMost) <= Desk.WORLD_MOST + 0.002f)
+                }
+            }
+        }
+    }
+
+    /**
      * A size written down before it was kept as a share was the zoom of
      * the world without its ring: read as the size it gave, once.
      */
