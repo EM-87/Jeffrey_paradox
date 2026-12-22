@@ -1158,6 +1158,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         turnTo()
         applyDesk()
         applyExhibit()
+        applyWall()
         applyAlarmSplit()
         if (!face.bedside) return
         // On its side it is put up to be looked at, and nothing on it
@@ -1264,7 +1265,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 }
             }
         }
-        pager.isUserInputEnabled = row == Row.MIDDLE && !standing && !exhibit
+        pager.isUserInputEnabled = swipes()
         if (!standing) return
         val bare = !chromeIsBeingShown()
         settingsButton?.visibility = if (bare) View.GONE else View.VISIBLE
@@ -1289,6 +1290,65 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /** For the tests: the desk made [share] of its half, as a pinch would. */
     internal fun sizeTheDeskForTest(share: Float) = sizeTheDesk(share)
+
+    /** Whether the month and the sundial on its wall stand side by side — see [Wall]. */
+    private var wall = false
+
+    /**
+     * Hangs the sundial on the wall with the month beside it, or takes the
+     * two down again.
+     *
+     * The month on the left half of the screen and the dial on the right,
+     * as the cards lie, and the dial the one cut for a wall. Nothing to
+     * swipe and nothing to pinch: the pager's swipe goes, and the month's
+     * own — see [CalendarPageView.still]. The card's buttons and the
+     * system's bars go as they do from the dial's stage, and as there, a
+     * tap brings nothing back: the way back to them is to stand the phone
+     * up. At night it is dressed for the dark, as the stage is.
+     */
+    private fun applyWall() {
+        val dial = sundialView ?: return
+        val month = exhibitCalendarView ?: return
+        val standing = Wall.wanted(face, showingCard(), Bedside.landscape(pager.width, pager.height))
+        if (standing != wall) {
+            wall = standing
+            if (standing) {
+                // Halves of the screen as wide as it is — see [HalvesLayout].
+                dial.layoutParams = HalvesLayout.Half(android.view.Gravity.END)
+                month.layoutParams = HalvesLayout.Half(android.view.Gravity.START)
+                month.visibility = View.VISIBLE
+                // This month, whatever was left on it last time.
+                month.showThisMonth()
+            } else {
+                dial.layoutParams = android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                month.visibility = View.GONE
+            }
+            dial.kind = Wall.kind(chosenSundialKind(), standing)
+            if (appliedNightLook) applyPreferences()
+            val furniture = if (standing) View.GONE else View.VISIBLE
+            settingsButton?.visibility = furniture
+            homeButtonRow?.visibility = furniture
+            SystemChrome.bars(this, hidden = standing)
+        }
+        pager.isUserInputEnabled = swipes()
+    }
+
+    /** The sundial the owner chose: the one on the floor, unless another is. */
+    private fun chosenSundialKind(): Sundial.Kind =
+        Sundial.Kind.entries.firstOrNull { it.key == prefs.getString(Prefs.SUNDIAL_KIND, null) } ?: Sundial.Kind.HORIZONTAL
+
+    /** For the tests: whether the sundial is on its wall. */
+    internal fun wallForTest(): Boolean = wall
+
+    /**
+     * Whether the pager's swipe moves between the cards: on the middle row
+     * only — the bottom row has a page under it with nothing on it — and
+     * not while the world's desk, the dial's stage or the sundial's wall
+     * stands, which are the screen and not a card in a row.
+     */
+    private fun swipes(): Boolean = row == Row.MIDDLE && !desk && !exhibit && !wall
 
     /** Whether the clock's card is a stage — see [Exhibit] and [Stage]. */
     private var exhibit = false
@@ -1370,7 +1430,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 }
             }
         }
-        pager.isUserInputEnabled = row == Row.MIDDLE && !desk && !exhibit
+        pager.isUserInputEnabled = swipes()
     }
 
     /**
@@ -1538,8 +1598,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         inkTheStage()
     }
 
-    /** Whether the stage stands at night: on its side, in the night's look — see [appliedNightLook]. */
-    private fun stageAtNight(): Boolean = exhibit && appliedNightLook
+    /**
+     * Whether the stage stands at night — or the sundial's wall, which is
+     * put up the same way, see [Wall]: on its side, in the night's look —
+     * see [appliedNightLook].
+     */
+    private fun stageAtNight(): Boolean = (exhibit || wall) && appliedNightLook
 
     /**
      * The alarms lent to the stage, in the night's ink while it stands at
@@ -3338,13 +3402,16 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 null
             }
         }
-        // And the month beside the dial, only on the face it stands
-        // beside, taken out on the others for the same reason: a month
-        // nobody looks at still asks for its marks.
+        // And the month beside the dial, only on the faces it stands
+        // beside — the dial's, and the sundial's on its wall, see [Wall] —
+        // taken out on the others for the same reason: a month nobody
+        // looks at still asks for its marks.
         exhibitCalendarView = root.findViewById<CalendarPageView>(R.id.exhibit_calendar_view).let { month ->
-            if (face == Face.ANALOG) {
+            if (face == Face.ANALOG || face == Face.SUNDIAL) {
                 // Only ever on a phone on its side: in the middle of its card.
                 month.centred = true
+                // Beside the wall, nothing to swipe and nothing to pinch.
+                month.still = face == Face.SUNDIAL
                 // Put up to be looked at: a day touched opens nothing —
                 // see [Exhibit]. Its arrows still turn it.
                 month.onMonthChanged = { refreshCalendarMarks() }
@@ -6396,7 +6463,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // swallowing the gesture in the dial does not stop it, because by
         // the time a swipe has been recognised the pager has been scrolling
         // for a while already. Only the middle row is safe to drag through.
-        pager.isUserInputEnabled = row == Row.MIDDLE && !desk && !exhibit
+        pager.isUserInputEnabled = swipes()
         watchTheSand()
         // The watches stand upright. Asked for from a phone: on its side
         // the stopwatch laid its screen of digits over its dial, and a
@@ -6431,9 +6498,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun applySundialPreferences(theme: ClockTheme) {
         val dial = sundialView ?: return
         dial.theme = theme
-        dial.kind = Sundial.Kind.entries
-            .firstOrNull { it.key == prefs.getString(Prefs.SUNDIAL_KIND, null) }
-            ?: Sundial.Kind.HORIZONTAL
+        // On its wall, the wall's — see [Wall].
+        dial.kind = Wall.kind(chosenSundialKind(), wall)
         dial.plate = Sundial.Plate.entries
             .firstOrNull { it.key == prefs.getString(Prefs.SUNDIAL_PLATE, null) }
             ?: Sundial.Plate.ROUND

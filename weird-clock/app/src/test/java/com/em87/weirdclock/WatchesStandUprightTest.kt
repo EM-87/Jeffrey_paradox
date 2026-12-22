@@ -51,9 +51,11 @@ class WatchesStandUprightTest {
                 val free = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 val upright = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 assertEquals("${face.key}: the clock", free, app.requestedOrientation)
+                // The world's alarms stand upright too — see [OnItsSide.upright].
+                val alarms = if (face == Face.HEMISPHERE) upright else free
                 for ((card, wanted) in listOf(
                     Card.STOPWATCH to upright, Card.REVERSE to upright, Card.CLOCK to free,
-                    Card.REVERSE to upright, Card.CLOCK to free, Card.ALARM to free
+                    Card.REVERSE to upright, Card.CLOCK to free, Card.ALARM to alarms
                 )) {
                     app.goToForTest(card)
                     shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))

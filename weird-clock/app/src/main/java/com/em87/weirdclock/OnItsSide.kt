@@ -22,16 +22,18 @@ package com.em87.weirdclock
  * stretched across a screen. So turned over, either of them is the clock's
  * card at the stand that has it on: the month beside the dial, the dial
  * beside the alarms, the month beside the digits' alarms, the sky beside
- * the world. Stood up again, the card it was turned from.
+ * the world, the month beside the sundial on its wall — see [Wall]. Stood
+ * up again, the card it was turned from.
  */
 object OnItsSide {
 
     /**
      * The card [card] is on [face] on its side: the clock's, from the month
-     * or the alarms where the clock's card has them on it; itself otherwise.
+     * — which every clock's card has beside it on its side — or from the
+     * alarms where the clock's card has them on it; itself otherwise.
      */
     fun card(face: Face, card: Card?): Card? = when {
-        card == Card.CALENDAR && (face == Face.ANALOG || face == Face.DIGITAL || face == Face.HEMISPHERE) -> Card.CLOCK
+        card == Card.CALENDAR -> Card.CLOCK
         card == Card.ALARM && (face == Face.ANALOG || face == Face.DIGITAL) -> Card.CLOCK
         else -> card
     }
@@ -40,9 +42,13 @@ object OnItsSide {
      * Whether [card] on [face] stands upright whichever way the phone is
      * held, as the watches do: the world's alarms — "las alarmas no
      * deberían ponerse en horizontal" — which have no stage to turn into,
-     * the world's clock putting the sky beside it rather than its alarms.
+     * the world's clock putting the sky beside it rather than its alarms;
+     * and the sundial's hourglass, on the card the alarms have on the
+     * others — "cancela el modo horizontal en la card de alarmas" — the
+     * sundial's clock putting the month beside it.
      */
-    fun upright(face: Face, card: Card?): Boolean = face == Face.HEMISPHERE && card == Card.ALARM
+    fun upright(face: Face, card: Card?): Boolean =
+        (face == Face.HEMISPHERE && card == Card.ALARM) || (face == Face.SUNDIAL && card == Card.HOURGLASS)
 
     /**
      * Where the stage on [face] stands turned from [from] — null for the

@@ -127,6 +127,15 @@ class CalendarPageView @JvmOverloads constructor(
             invalidate()
         }
 
+    /**
+     * Whether the month is only to be looked at: no pinch out to the year
+     * and no swipe across its name or its days of the week, so that it
+     * stays this month, and its week as it was — "sin swipe ni zoom", of
+     * the month beside the sundial on its wall, see [Wall]. A tap on its
+     * arrows still turns it, as on the dial's stage.
+     */
+    var still = false
+
     /** The month's way down to the middle of its card: from, to, and since when — see [drop]. */
     private var dropFrom = 0f
     private var dropTo = Float.NaN
@@ -276,6 +285,10 @@ class CalendarPageView @JvmOverloads constructor(
     /** For the tests: the names over the columns as last drawn. */
     internal fun headerForTest(): List<String> = header.toList()
 
+    /** For the tests: the month shown, counted in months from the year nought, and whether it is the year instead. */
+    internal fun shownMonthForTest(): Int = shown.get(Calendar.YEAR) * 12 + shown.get(Calendar.MONTH)
+    internal fun yearViewForTest(): Boolean = yearView
+
     private fun dayLabel(day: Int): String =
         if (numeralStyle == ClockView.NumeralStyle.ROMAN) Roman.of(day) else day.toString()
 
@@ -352,7 +365,7 @@ class CalendarPageView @JvmOverloads constructor(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        scaleDetector.onTouchEvent(event)
+        if (!still) scaleDetector.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> gestureWasPinch = false
             MotionEvent.ACTION_POINTER_DOWN -> gestureWasPinch = true
@@ -432,6 +445,7 @@ class CalendarPageView @JvmOverloads constructor(
             MotionEvent.ACTION_UP -> {
                 val dx = event.x - downX
                 val swipe = kotlin.math.abs(dx) > width * 0.12f
+                if (swipe && still) return true
                 if (downY < height * 0.10f && swipe) {
                     // Swiping the month name pages months, card-style.
                     pageMonth(if (dx < 0) 1 else -1)

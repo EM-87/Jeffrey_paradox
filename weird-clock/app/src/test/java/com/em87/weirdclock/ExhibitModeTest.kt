@@ -287,9 +287,10 @@ class ExhibitModeTest {
     }
 
     /**
-     * Only the dial has the month beside it; the digits are a stage too —
-     * see [StageTest] — but the month there is beside the alarms; the
-     * sundial and the world are not one.
+     * Only the dial has the month beside it on a stage; the digits are a
+     * stage too — see [StageTest] — but the month there is beside the
+     * alarms; the world is not one. The sundial has it beside its wall,
+     * which is not a stage either — see [SundialOnTheWallTest].
      */
     @Test
     fun `no other face has a month beside it`() {
@@ -297,8 +298,13 @@ class ExhibitModeTest {
             settle(face)
             app { app ->
                 assertEquals("$face is a stage", face == Face.DIGITAL, app.exhibitForTest())
-                assertNull("$face has the month in its layout", app.exhibitCalendarForTest())
-                assertNull(app.findViewById<View>(R.id.exhibit_calendar_view))
+                if (face == Face.SUNDIAL) {
+                    assertTrue("the month is not beside the wall", app.wallForTest())
+                    assertEquals(View.VISIBLE, app.exhibitCalendarForTest()?.visibility)
+                } else {
+                    assertNull("$face has the month in its layout", app.exhibitCalendarForTest())
+                    assertNull(app.findViewById<View>(R.id.exhibit_calendar_view))
+                }
             }
         }
     }

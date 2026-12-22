@@ -1076,6 +1076,18 @@ class SundialView @JvmOverloads constructor(
      * [Sundial.alignBearing]. Pointing at the sun told you where the sun
      * was, which you can see; this tells you how to hold the plate so the
      * shadow lands on the hour it is.
+     *
+     * And it has somewhere to go. "Un punto de referencia o figura
+     * geométrica (rectángulo para dar módulo a la flecha, o trapezoide para
+     * agrandarla) para dar a intuir al usuario que debe poner ambas en
+     * paridad sin uso de lenguaje." The arrow ran round its ring with
+     * nothing on the ring to bring it to, and was a triangle nearly as wide
+     * as it was long, which at some turns read as one pointing down. Now
+     * it is an arrow as long as it is wide, and at the top of the ring its
+     * own shape stands larger and pale and never moves — the place it is
+     * to be brought to, which is where it is with the top of the phone
+     * turned along the meridian. Brought there it lies on it, an arrow made
+     * larger, and both go green.
      */
     private fun drawCompass(canvas: Canvas, cx: Float, cy: Float, r: Float, sky: Sky) {
         if (sky.altitude <= 0.0) return
@@ -1095,19 +1107,18 @@ class SundialView @JvmOverloads constructor(
         line.strokeWidth = r * 0.02f
         rim.set(cx - ring, cy - ring, cx + ring, cy + ring)
         canvas.drawArc(rim, 0f, 360f, false, line)
-        // The head, sitting on the ring where the sun is.
+        // Its place, at the top of the ring, which the phone does not move.
+        fill.color = if (good) GREEN else theme.minorTick
+        fill.alpha = PLACE_ALPHA
+        arrowhead(cx, cy, r, -Math.PI / 2.0, PLACE_BASE, PLACE_TIP)
+        canvas.drawPath(path, fill)
+        // The head, standing on the ring where the meridian is.
         val hx = cx + (cos(at) * ring).toFloat()
         val hy = cy + (sin(at) * ring).toFloat()
         fill.color = if (good) GREEN else theme.secondHand
         fill.alpha = if (bearing == null) 110 else 255
         val nose = r * 0.09f
-        path.reset()
-        path.moveTo(hx + (cos(at) * nose).toFloat(), hy + (sin(at) * nose).toFloat())
-        val left = at + Math.PI * 0.62
-        val right = at - Math.PI * 0.62
-        path.lineTo(hx + (cos(left) * nose).toFloat(), hy + (sin(left) * nose).toFloat())
-        path.lineTo(hx + (cos(right) * nose).toFloat(), hy + (sin(right) * nose).toFloat())
-        path.close()
+        arrowhead(cx, cy, r, at, ARROW_BASE, ARROW_TIP)
         canvas.drawPath(path, fill)
         // And which way it is pointing, in one letter, because an arrow
         // on a rim with no letter beside it is an arrow that could be
@@ -1130,7 +1141,39 @@ class SundialView @JvmOverloads constructor(
         line.alpha = 255
     }
 
-    private companion object {
+    /**
+     * An arrowhead pointing out from the middle along [angle], from [base]
+     * to [tip] of the plate's radius [r] out, as wide across its base as it
+     * is long, into [path].
+     */
+    private fun arrowhead(cx: Float, cy: Float, r: Float, angle: Double, base: Float, tip: Float) {
+        val ux = cos(angle).toFloat()
+        val uy = sin(angle).toFloat()
+        val half = (tip - base) * r / 2f
+        path.reset()
+        path.moveTo(cx + ux * tip * r, cy + uy * tip * r)
+        path.lineTo(cx + ux * base * r - uy * half, cy + uy * base * r + ux * half)
+        path.lineTo(cx + ux * base * r + uy * half, cy + uy * base * r - ux * half)
+        path.close()
+    }
+
+    internal companion object {
+        /**
+         * The arrow's base and tip, as shares of the plate's radius: across
+         * its ring, which is at 1.20, and clear of the motto, which stands
+         * to about 1.12 — and inside a screen 2.7 plates wide with the
+         * arrow at either side of it.
+         */
+        const val ARROW_BASE = 1.17f
+        const val ARROW_TIP = 1.30f
+
+        /** Its place's, larger by a third and more round the same point of the ring. */
+        const val PLACE_BASE = 1.15f
+        const val PLACE_TIP = 1.33f
+
+        /** How much of its colour the place is drawn with: enough to be seen, not enough to be taken for the arrow. */
+        const val PLACE_ALPHA = 110
+
         /** The one colour on this face that is not the theme's: "yes". */
         const val GREEN = 0xFF43C463.toInt()
 
