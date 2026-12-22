@@ -639,8 +639,15 @@ object Prefs {
      * for the page behind the digits still has them. Not the sundial's,
      * which starts Roman whatever was chosen for the other two — that it
      * should is what the split was asked for.
+     *
+     * And a page left with no numerals, which was on its list as it is on
+     * the dial's and was drawn in ordinary ones, is given those: with
+     * nothing on the list to match it, its row would say nothing.
      */
     fun calendarNumeralsCarriedOver(prefs: android.content.SharedPreferences) {
+        for (key in listOf(CALENDAR_NUMERALS, CALENDAR_NUMERALS_DIGITAL, CALENDAR_NUMERALS_SUNDIAL)) {
+            if (prefs.getString(key, null) == NUMERALS_NONE) prefs.edit().putString(key, NUMERALS_ARABIC).apply()
+        }
         if (prefs.contains(CALENDAR_NUMERALS_DIGITAL)) return
         val shared = prefs.getString(CALENDAR_NUMERALS, null) ?: return
         prefs.edit().putString(CALENDAR_NUMERALS_DIGITAL, shared).apply()

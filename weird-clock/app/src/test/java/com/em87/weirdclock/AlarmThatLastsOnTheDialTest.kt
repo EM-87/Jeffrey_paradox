@@ -100,6 +100,32 @@ class AlarmThatLastsOnTheDialTest {
     private fun gymArcs(app: MainActivity): List<DialArc> =
         app.clockForTest().eventArcs.filter { it.label == gym }
 
+    /**
+     * "Show alarms on the dial" is in the settings and on the alarms' own
+     * card, and is one thing: switched in the settings, the card's said
+     * the opposite until the app was opened again.
+     */
+    @Test
+    fun `the switch on the card says what the settings say`() {
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            idle()
+            val app = c.get()
+            app.goToForTest(Card.ALARM)
+            idle(2)
+            val switch = app.findViewById<SwitchCompat>(R.id.alarm_markers_switch)
+            assertTrue(switch.isChecked)
+            for (shown in listOf(false, true)) {
+                c.pause().stop()
+                prefs.edit().putBoolean(Prefs.ALARM_MARKERS, shown).commit()
+                c.restart().resume()
+                idle()
+                assertEquals("the card's switch", shown, switch.isChecked)
+                assertEquals("the setting was turned back", shown, prefs.getBoolean(Prefs.ALARM_MARKERS, true))
+            }
+        }
+    }
+
     @Test
     fun `the gym switched on on a weekday morning is a wedge from five to six`() {
         TimeKeeper.standingAtForTest = at(Calendar.WEDNESDAY, 9)

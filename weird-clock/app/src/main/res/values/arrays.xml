@@ -89,6 +89,17 @@
         <item>roman</item>
     </string-array>
 
+    <!-- The days of a month: one or the other. A dial can do without its
+         numerals, a page of days is nothing but. -->
+    <string-array name="day_numeral_entries">
+        <item>Arabic (1, 2, 3…)</item>
+        <item>Roman (I, II, III…)</item>
+    </string-array>
+    <string-array name="day_numeral_values" translatable="false">
+        <item>arabic</item>
+        <item>roman</item>
+    </string-array>
+
     <string-array name="date_format_entries">
         <item>Numbers (06/07/2026)</item>
         <item>Text (Mon 6 Jul)</item>

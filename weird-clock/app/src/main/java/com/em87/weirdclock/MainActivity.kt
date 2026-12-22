@@ -122,6 +122,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /** The "by time" button, shown only on a list arranged by hand. */
     private var alarmsByTime: View? = null
+    private var alarmMarkersSwitch: SwitchCompat? = null
     private var alarmsEmpty: TextView? = null
     private var countdownClockView: ClockView? = null
 
@@ -3254,7 +3255,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         }
         // The dial markers toggle belongs with the alarms, not buried in
         // settings three layers down.
-        root.findViewById<SwitchCompat>(R.id.alarm_markers_switch).also { markers ->
+        alarmMarkersSwitch = root.findViewById<SwitchCompat>(R.id.alarm_markers_switch).also { markers ->
             // "Show alarms on the dial", on a clock with no dial. The row
             // it mirrors is already off this face's settings — see
             // [FaceOptions] — and this is the copy of it that lives on the
@@ -4835,6 +4836,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // one to get out of.
         alarmsByTime?.visibility =
             if (AlarmOrder.isManual(alarms)) View.VISIBLE else View.GONE
+        // The same switch is in the settings: this one says what that says.
+        alarmMarkersSwitch?.isChecked = prefs.getBoolean(Prefs.ALARM_MARKERS, true)
         updateAlarmMarkers()
     }
 

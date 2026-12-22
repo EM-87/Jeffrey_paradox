@@ -592,8 +592,8 @@
              clock face and a grid of thirty-one of them is a puzzle. -->
         <ListPreference
             android:defaultValue="arabic"
-            android:entries="@array/numeral_entries"
-            android:entryValues="@array/numeral_values"
+            android:entries="@array/day_numeral_entries"
+            android:entryValues="@array/day_numeral_values"
             android:key="pref_calendar_numerals"
             android:summary="@string/pref_calendar_numerals_summary"
             android:title="@string/pref_calendar_numerals_title"
@@ -605,8 +605,8 @@
              sundial's starts Roman. -->
         <ListPreference
             android:defaultValue="arabic"
-            android:entries="@array/numeral_entries"
-            android:entryValues="@array/numeral_values"
+            android:entries="@array/day_numeral_entries"
+            android:entryValues="@array/day_numeral_values"
             android:key="pref_calendar_numerals_digital"
             android:summary="@string/pref_calendar_numerals_summary"
             android:title="@string/pref_calendar_numerals_title"
@@ -614,8 +614,8 @@
 
         <ListPreference
             android:defaultValue="roman"
-            android:entries="@array/numeral_entries"
-            android:entryValues="@array/numeral_values"
+            android:entries="@array/day_numeral_entries"
+            android:entryValues="@array/day_numeral_values"
             android:key="pref_calendar_numerals_sundial"
             android:summary="@string/pref_calendar_numerals_summary"
             android:title="@string/pref_calendar_numerals_title"

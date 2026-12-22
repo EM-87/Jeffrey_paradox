@@ -38,6 +38,11 @@
         <item>Romana (I, II, III…)</item>
     </string-array>
 
+    <string-array name="day_numeral_entries">
+        <item>Arábiga (1, 2, 3…)</item>
+        <item>Romana (I, II, III…)</item>
+    </string-array>
+
     <string-array name="date_format_entries">
         <item>Números (06/07/2026)</item>
         <item>Texto (lun 6 jul)</item>
