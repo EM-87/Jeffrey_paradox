@@ -22,13 +22,15 @@ object Moonlight {
     /**
      * The veil's colour and how far it goes at the full.
      *
-     * Fifteen hundredths at most: moonlight is bright enough to read by
-     * and dim enough that the city lights still stand out on top of it,
-     * which is the order they are drawn in. It was a fifth, and on the
-     * phone a fifth read as haze rather than as light.
+     * A tenth at most: moonlight is bright enough to read by and dim
+     * enough that the city lights still stand out on top of it, which is
+     * the order they are drawn in. It was a fifth, and on the phone a
+     * fifth read as haze rather than as light; then fifteen hundredths,
+     * and "el velo lunar está un poco fuerte". The cube below is the
+     * moon's and is kept: only how far the full moon goes comes down.
      */
     const val TINT = 0xFF9FB4D8.toInt()
-    const val MAX_ALPHA = 0.15
+    const val MAX_ALPHA = 0.10
 
     /**
      * How the veil grows with the moon: the lit fraction cubed.

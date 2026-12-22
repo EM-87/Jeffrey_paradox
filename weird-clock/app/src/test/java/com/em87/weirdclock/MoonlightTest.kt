@@ -58,9 +58,11 @@ class MoonlightTest {
     }
 
     /**
-     * Nothing at the new moon, a fifth at the full, and an eighth of that
+     * Nothing at the new moon, a tenth at the full, and an eighth of that
      * at the half: the cube of the lit fraction, which is what the
-     * photometry says and what the pictures below say.
+     * photometry says and what the pictures below say. A tenth since "el
+     * velo lunar está un poco fuerte" — it was fifteen hundredths, and a
+     * fifth before that.
      */
     @Test
     fun `the veil is as strong as the moon is full, cubed`() {
@@ -68,8 +70,11 @@ class MoonlightTest {
         assertEquals(Moonlight.MAX_ALPHA, Moonlight.alpha(1.0), 1e-9)
         assertEquals(Moonlight.MAX_ALPHA / 8, Moonlight.alpha(0.5), 1e-9)
         assertEquals(0, Moonlight.pixel(0.0, 1.0) ushr 24)
-        // Fifteen hundredths of 255, rounded: the full moon's veil.
-        assertEquals(38, Moonlight.pixel(1.0, 1.0) ushr 24)
+        // A tenth of 255, rounded: the full moon's veil.
+        assertEquals(26, Moonlight.pixel(1.0, 1.0) ushr 24)
+        // And a full moon's cloud tops four times as bright as the ground
+        // under them: over the veil of a tenth, a layer of a third more.
+        assertEquals(85, Moonlight.topPixel(1.0, 1.0) ushr 24)
         // Soft at the moon's horizon, like the sun's.
         assertEquals(0.0, Moonlight.up(-0.2), 1e-9)
         assertEquals(1.0, Moonlight.up(0.2), 1e-9)
