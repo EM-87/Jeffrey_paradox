@@ -1600,3 +1600,34 @@ Lo que queda, y lo que conviene saber:
   letra N de la flecha del solar cortada en los bordes y el arranque con
   el eje cambiado. Y el bloque de enero: la auditoría para Play (B-Enero),
   el módulo wear y la minificación.
+
+## Probada en su teléfono: la 40.29 es la navideña (22 de diciembre)
+
+El propietario se queda con ella para Navidad. Vio cuatro cosas pequeñas,
+para después; miradas sin tocar el código de la versión:
+
+- **Digital en exposición: el reloj ya no se agranda con dos dedos.** Desde
+  la 40.27 (5710749): al quitar el toque que sacaba los botones, nadie se
+  queda con el primer dedo y el segundo no llega nunca. Comprobado con dos
+  dedos sobre la pantalla entera: de 1,0 a 1,0. La prueba que había
+  (`BedsidePinchTest`) le daba los dedos al reloj en la mano, no a la
+  pantalla, y por eso pasaba. Es una línea en
+  `DigitalClockView.onTouchEvent`, quedarse el dedo cuando está a pantalla
+  completa: probada en una copia, de 1,0 a 0,6 y vuelta, con las pruebas del
+  escenario pasando.
+- **Digital en exposición: la tarjeta calendario|alarmas se apaga más que el
+  reloj.** De noche y con el teléfono en modo claro, el mes se queda en una
+  hoja gris (76 sobre 255) con la tinta oscura encima, mientras los dígitos
+  son tinta de 54 sobre negro y las alarmas de al lado sí se vuelven del
+  revés. Es lo que X19 arregló en el analógico. En modo oscuro, sin medir.
+- **Analógico en exposición: las burbujas del reloj mundial aparecen para
+  irse** al pasar de reloj|alarmas a calendario|reloj. Leído, sin medir:
+  suben en cuanto el escenario se para en el centro, y el centro está de
+  camino entre los dos lados. Que esperen a que lleve un rato quieto.
+- **El planetario se ve muy oscuro.** De día sus órbitas ya van a entre 21 y
+  38 sobre 255, con el fondo a 7 (medido en el teléfono emulado). De 22 a 7
+  todo baja al 30 % menos el mapa del mundo, que no baja: al lado, las
+  órbitas quedan casi en nada.
+
+Tres de las cuatro son del modo exposición, que hoy es un caso aparte en cada
+esfera. Convendría que fuera una sola cosa antes de añadirle nada.
