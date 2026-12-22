@@ -9,7 +9,7 @@ import java.util.TimeZone
  *
  * The daily photograph — see [SatelliteClouds] — is a day and a half old
  * by the time the globe wears it, and every place in it was taken at half
- * past ten of its own morning. The weather satellites that sit over the
+ * past one of its own afternoon. The weather satellites that sit over the
  * equator look at the same side of the world all day and all night, and
  * NOAA lay five of them side by side every hour into one picture of the
  * earth: the GMGSI mosaic, served without a key by nowCOAST.
@@ -17,8 +17,8 @@ import java.util.TimeZone
  * Two pictures of it are used, because neither will do alone.
  *
  * The visible one is a photograph: cloud is bright in it, whatever
- * height it is at, and it is black wherever the sun was down — half the
- * world at any hour, and unsure of itself for some way short of that.
+ * height it is at, by as much as the sun was up — see [overhead] — and it
+ * is black wherever the sun was down, half the world at any hour.
  *
  * The infrared one sees by the cloud's own cold, the same by night as by
  * day. What it shows is temperature, the colder the whiter: the top of a
@@ -445,47 +445,160 @@ object LiveClouds {
     // ------------------------------------------------------ the visible one
 
     /**
-     * The grey of the visible picture at which a place starts to be
-     * cloud, and at which it is the thickest there is.
+     * The grey a place would have in the visible picture that threw back
+     * every bit of the light the sun put on it, with the sun overhead.
      *
-     * Set the way [LOW] and [HIGH] were, on the same morning in the
-     * same five strips: at these two the visible picture finds as much
-     * cloud as the photograph does — a mean of 30 out of 255 against
-     * its 31 — and agrees with it place by place at 0.64, where the
-     * infrared agreed at 0.53. Further south, in the storm track
-     * between forty-five and fifty-five, it agrees at 0.67 where the
-     * infrared managed 0.43, and between fifty-five and sixty-five at
-     * 0.50 against 0.10: that is the low cloud.
-     *
-     * A grey by itself this time, with nothing taken off for the row.
-     * The service has already evened the picture out for the height of
-     * the sun — measured: the same greys from a sun twenty degrees up
-     * to one overhead — and the clear sea is 55 to 65 in it at every
-     * latitude. Tried with the brightness of the map underneath taken
-     * off, so that a desert would not pass for thin cloud: it agreed no
-     * better, 0.65, and is not done.
+     * The picture is not evened out for the height of the sun. It was
+     * taken to be, for as long as there has been live cloud, off the
+     * clear sea, whose grey hardly changes with it; and in December that
+     * was no cloud at all over Europe in the middle of the day. Over
+     * cloud the infrared is sure of — eighty greys colder than its row's
+     * clear sky — in the seven hours of 22 December 2026 the picture's
+     * grey is, at the middle, 199 with the sun nearly overhead and then
+     * 173, 151, 136, 125, 116, 107, 96 and 82 with the cosine of how far
+     * it is from overhead at 0.7, 0.55, 0.45, 0.375, 0.325, 0.275, 0.225
+     * and 0.175: 204 times the root of that cosine to within three, all
+     * the way down. The grey is the root of the light that came back.
      */
-    const val SEEN_LOW = 113
-    const val SEEN_HIGH = 193
+    const val WHITE = 230
+
+    /**
+     * The grey at which a place starts to be cloud, with the sun
+     * overhead: the thickest there is is [WHITE].
+     *
+     * These two are the pair that finds as much cloud as the photograph
+     * does with the sun at any height. Held against it wherever the
+     * satellite that takes it passed within half an hour of a frame, by
+     * its orbit's own hour at each latitude — 106 thousand pixels of nine
+     * hours of 24 November and 22 December 2026, NOAA-20's and Terra's —
+     * a mean of 48 out of 255 against its 45, within six of it by root
+     * mean square over nine bands of the sun's height from nine degrees
+     * up, and in agreement with it at 0.79. As it was, one pair of greys
+     * whatever the sun: 0.69, thirty out by band, and with the sun between
+     * twelve and twenty-four degrees up three tenths of the photograph's
+     * cloud. The Europe of 13 December at 11:00, which was not used to set
+     * them, forty to sixty-two north: it found 11 where the photograph's
+     * rule finds 62, and finds 121, with the agreement up from 0.55 to
+     * 0.73. More than the photograph there,
+     * which is a hard judge of white; and what is on both is a bank of
+     * cloud from France to the Urals.
+     *
+     * Tried with the brightness of the map underneath taken off, so that
+     * a desert would not pass for thin cloud: it agreed no better, and is
+     * not done.
+     */
+    const val SEEN_LOW = 120
 
     /**
      * How high the sun has to have been for the visible picture to be
-     * believed at all, and to be believed outright, as the cosine of
-     * how far it stood from overhead: nine degrees up, and twenty.
+     * believed at all, and to be believed outright, as the cosine of how
+     * far it stood from overhead: six degrees up, and fourteen and a half.
      *
-     * Measured on three frames: above twenty degrees the picture's
-     * greys do not change with the sun's height, and below it they
-     * sink — to four fifths at fifteen degrees, two thirds at nine,
-     * and two fifths with the sun on the horizon.
+     * Against the photograph the visible picture agrees better than the
+     * infrared does as far down as there is a photograph: at 0.53 against
+     * 0.16 with the sun nine to twelve degrees up. Lower than that the
+     * light runs along the ground and there is nothing to hold it against.
      */
-    const val SUN_LEAST = 0.15
-    const val SUN_ENOUGH = 0.35
+    const val SUN_LEAST = 0.10
+    const val SUN_ENOUGH = 0.25
 
-    /** How much cloud the visible picture shows at a pixel of this [grey], out of 255. */
-    fun seen(grey: Int): Int {
+    /**
+     * The grey a place of the visible picture would have with the sun
+     * overhead, from its [grey] with the sun as far from overhead as this
+     * [cosine] says, and seen from where a cloud throws this much of its
+     * light — see [thrown].
+     *
+     * Not the light divided by the cosine, which is right for a wall and
+     * wrong for a veil. A thick cloud throws back a share of what falls on
+     * it, and less falls on it the lower the sun; a thin one throws back
+     * by how much of it there is along the light's way, and the lower the
+     * sun the longer the way — the two cancel, and thin cloud is as bright
+     * in the picture whatever the sun's height. In between, the two-stream
+     * answer for cloud that swallows none of the light: one of thickness x
+     * throws back R = x/(μ + x) of it, μ being the cosine. Turned round,
+     * x = μR/(1 − R); with the sun overhead the same cloud throws back
+     * x/(1 + x) = μR/(1 − R(1 − μ)); and since the picture's grey is
+     * [WHITE] times the root of μR, that is the grey over the root of
+     * 1 − R(1 − μ).
+     *
+     * And it is what the photograph says: asked, for each height of the
+     * sun, which two greys find its cloud best, the one where cloud begins
+     * hardly moves and the one where it is thickest goes with the root of
+     * the cosine.
+     */
+    fun overhead(grey: Int, cosine: Double, thrown: Double = 1.0): Double {
+        val light = grey.toDouble() * grey / thrown
+        val back = light / (WHITE.toDouble() * WHITE * cosine)
+        // More light than fell there, which a cloud's lit side can send, is all of it.
+        return if (back >= 1.0) WHITE.toDouble() else Math.sqrt(light / (1.0 - back * (1.0 - cosine)))
+    }
+
+    /** And the other way about: the grey in the picture, with the sun there and seen from there, of a place that would be [SEEN_LOW] with it overhead. */
+    fun least(cosine: Double, thrown: Double = 1.0): Double {
+        val low = SEEN_LOW.toDouble() / WHITE
+        return SEEN_LOW * Math.sqrt(thrown / (1.0 + low * low * (1.0 - cosine) / cosine))
+    }
+
+    /** How much cloud the visible picture shows at a pixel of this [grey], out of 255, with the sun and the satellite there — see [overhead]. */
+    fun seen(grey: Int, cosine: Double, thrown: Double = 1.0): Int {
         if (grey >= NO_DATA) return 0
-        val t = ((grey - SEEN_LOW).toFloat() / (SEEN_HIGH - SEEN_LOW)).coerceIn(0f, 1f)
-        return (t * t * (3f - 2f * t) * SatelliteClouds.THICKEST).toInt()
+        val t = ((overhead(grey, cosine, thrown) - SEEN_LOW) / (WHITE - SEEN_LOW)).coerceIn(0.0, 1.0)
+        return (t * t * (3.0 - 2.0 * t) * SatelliteClouds.THICKEST).toInt()
+    }
+
+    /**
+     * How far round a cloud's light comes out from the way it went in, in
+     * degrees — nought is straight on, 180 straight back at the sun — for
+     * [thrown] to be all of what it says, and from where on it is nothing.
+     */
+    const val AHEAD = 55.0
+    const val BACK = 85.0
+
+    /** The lowest the sun and the satellite are let be for it, as the cosine of how far they are from overhead: the lowest its errors are given for. */
+    const val LEVEL = 0.2
+
+    /**
+     * How much of its light a thick cloud throws towards a satellite whose
+     * way from overhead has this [view] for a cosine, with the sun's
+     * having this [cosine], out of what it would if it threw it the same
+     * every way, when the light is [turned] this many degrees between the
+     * one and the other.
+     *
+     * More than half as much again with the sun low in front of a satellite
+     * that looks low along the sea: at 55 to 62 south and 98 to 110 east at
+     * 11:00 on 13 December, 1.6 to 1.9. Not allowed for, everything there
+     * was as thick as cloud can be — one white sheet from the seam at 93
+     * east, where the picture has the front and the clear water behind it
+     * that the photograph of the day has too.
+     *
+     * The form is Kokhanovsky's for a cloud with no bottom that swallows
+     * nothing — J. Quant. Spectrosc. Radiat. Transfer 96 (2005) 1–10:
+     * (A + B(μ + μ₀) + Cμμ₀ + p(θ))/4(μ + μ₀), and p(θ) = 11.1e^(−0.087θ) +
+     * 1.1e^(−0.014θ), which is his. His A, B and C there are snow's, 1.247,
+     * 1.186 and 5.157. These are for cloud of drops, and are here because
+     * they are what these pictures do and not on anybody's word.
+     *
+     * Asked of the same cloud seen by two satellites at once, which is what
+     * a seam is: thirteen hours of three days, the five seams, 2193 rows
+     * with cloud on both sides. The light one of the two has of it, over
+     * the light of the other from the side or from behind, is 2.47 times
+     * where it comes to the first thirty to forty-five degrees round, 1.63
+     * from there to sixty and 1.15 to seventy-five; by this it is 2.15,
+     * 1.59 and 1.13. What is left between the two is half of what it was:
+     * 0.22 by root mean square of its logarithm, from 0.45. Past
+     * eighty-five degrees it is left out, because there it says what is
+     * not so: seen from the side, and with the sun behind it, a cloud is
+     * hills and not a level sheet, as bright one way as another to a tenth.
+     */
+    fun thrown(cosine: Double, view: Double, turned: Double): Double {
+        if (turned >= BACK) return 1.0
+        val sun = cosine.coerceAtLeast(LEVEL)
+        val eye = view.coerceAtLeast(LEVEL)
+        val once = 11.1 * Math.exp(-0.087 * turned) + 1.1 * Math.exp(-0.014 * turned)
+        val sheet = (3.944 - 2.5 * (sun + eye) + 10.664 * sun * eye + once) / (4.0 * (sun + eye))
+        if (turned <= AHEAD) return sheet
+        val t = (turned - AHEAD) / (BACK - AHEAD)
+        return Math.pow(sheet, 1.0 - t * t * (3.0 - 2.0 * t))
     }
 
     /**
@@ -584,44 +697,72 @@ object LiveClouds {
      * with the sun low and the satellite far over, a mirror image 26
      * degrees off wants a facet tilted 32.
      */
-    fun glint(latitude: Double, longitude: Double, sunLatitude: Double, sunLongitude: Double): Double {
-        val la = Math.toRadians(latitude)
-        val lo = Math.toRadians(longitude)
-        val px = Math.cos(la) * Math.cos(lo)
-        val py = Math.cos(la) * Math.sin(lo)
-        val pz = Math.sin(la)
-        val at = Math.toRadians(satelliteOver(longitude))
-        var vx = ORBIT * Math.cos(at) - px
-        var vy = ORBIT * Math.sin(at) - py
-        var vz = -pz
-        val vl = Math.sqrt(vx * vx + vy * vy + vz * vz)
-        vx /= vl
-        vy /= vl
-        vz /= vl
-        val sla = Math.toRadians(sunLatitude)
-        val slo = Math.toRadians(sunLongitude)
-        val hx = Math.cos(sla) * Math.cos(slo) + vx
-        val hy = Math.cos(sla) * Math.sin(slo) + vy
-        val hz = Math.sin(sla) + vz
-        val hl = Math.sqrt(hx * hx + hy * hy + hz * hz)
-        if (hl < 1e-9) return 0.0
-        val cos = (hx * px + hy * py + hz * pz) / hl
-        if (cos <= 0.0) return 0.0
-        val tan2 = (1.0 - cos * cos) / (cos * cos)
-        return Math.exp(-tan2 / GLINT_SLOPES)
+    fun glint(latitude: Double, longitude: Double, sunLatitude: Double, sunLongitude: Double): Double =
+        Sight(sunLatitude, sunLongitude).look(latitude, longitude).glint
+
+    /**
+     * A place as the satellite over it sees it with the sun over
+     * [sunLatitude] and [sunLongitude]: how much of the sun's glitter —
+     * see the function of that name — and what [thrown] asks for. One for
+     * a whole picture, looked at place by place.
+     */
+    internal class Sight(sunLatitude: Double, sunLongitude: Double) {
+        /** The cosine of how far the satellite is from overhead. */
+        var view = 0.0
+            private set
+
+        /** How far round the light comes, from the sun by the place to the satellite, in degrees: 180 is straight back. */
+        var turned = 0.0
+            private set
+        var glint = 0.0
+            private set
+
+        private val sunX = Math.cos(Math.toRadians(sunLatitude)) * Math.cos(Math.toRadians(sunLongitude))
+        private val sunY = Math.cos(Math.toRadians(sunLatitude)) * Math.sin(Math.toRadians(sunLongitude))
+        private val sunZ = Math.sin(Math.toRadians(sunLatitude))
+
+        fun look(latitude: Double, longitude: Double): Sight {
+            val la = Math.toRadians(latitude)
+            val lo = Math.toRadians(longitude)
+            val px = Math.cos(la) * Math.cos(lo)
+            val py = Math.cos(la) * Math.sin(lo)
+            val pz = Math.sin(la)
+            val at = Math.toRadians(satelliteOver(longitude))
+            var vx = ORBIT * Math.cos(at) - px
+            var vy = ORBIT * Math.sin(at) - py
+            var vz = -pz
+            val vl = Math.sqrt(vx * vx + vy * vy + vz * vz)
+            vx /= vl
+            vy /= vl
+            vz /= vl
+            view = vx * px + vy * py + vz * pz
+            val towards = (vx * sunX + vy * sunY + vz * sunZ).coerceIn(-1.0, 1.0)
+            turned = 180.0 - Math.toDegrees(Math.acos(towards))
+            // The facet half way between the two.
+            val hx = sunX + vx
+            val hy = sunY + vy
+            val hz = sunZ + vz
+            val hl = Math.sqrt(hx * hx + hy * hy + hz * hz)
+            val cos = if (hl < 1e-9) 0.0 else (hx * px + hy * py + hz * pz) / hl
+            glint = if (cos <= 0.0) 0.0 else Math.exp(-(1.0 - cos * cos) / (cos * cos) / GLINT_SLOPES)
+            return this
+        }
     }
 
     /**
      * How far the visible picture is believed where the glitter is
      * [glint] of the most there is: wholly with none, and not at all once
      * the glitter alone would lift the clear sea to the grey at which the
-     * picture starts to read cloud — [SEEN_LOW], from the sea's
-     * [CLEAR_SEA], a [GLINT_PEAK] for all of it — with Hermite's curve
-     * between. The infrared, which sees by cold and not by light, has no
-     * glitter in it, and says the rest.
+     * picture starts to read cloud with the sun and the satellite there —
+     * [least], from the sea's [CLEAR_SEA], a [GLINT_PEAK] for all of it —
+     * with Hermite's curve between. The infrared, which sees by cold and
+     * not by light, has no glitter in it, and says the rest.
      */
-    fun unglinted(glint: Double): Double {
-        val t = (GLINT_PEAK * glint / (SEEN_LOW - CLEAR_SEA)).coerceIn(0.0, 1.0)
+    fun unglinted(glint: Double, cosine: Double, thrown: Double = 1.0): Double {
+        // With the sun on the horizon and the satellite overhead cloud is no
+        // brighter than the sea, and any glitter at all is too much.
+        val room = (least(cosine, thrown) - CLEAR_SEA).coerceAtLeast(1.0)
+        val t = (GLINT_PEAK * glint / room).coerceIn(0.0, 1.0)
         return 1.0 - t * t * (3.0 - 2.0 * t)
     }
 
@@ -675,8 +816,8 @@ object LiveClouds {
      * one. Measured on the six frames at ten places with no seam, where
      * whatever it does is wrong: the cuts it made were 10.4 out of 255
      * by root mean square and 82 at worst taking every row's middle as
-     * it came, and are now 0.46 and 10; and at 93 east the cloud steps
-     * no more than it did.
+     * it came, and are now 0.53 and 15; and at 93 east the cloud steps
+     * by a quarter of what it did.
      */
     internal fun believeTheLesser(raw: FloatArray, width: Int, height: Int, seam: Double, believed: FloatArray) {
         val boundary = Math.round((seam + 180.0) * width / 360.0).toInt()
@@ -773,6 +914,7 @@ object LiveClouds {
         }
         val sunSin = Math.sin(Math.toRadians(sunLatitude))
         val sunCos = Math.cos(Math.toRadians(sunLatitude))
+        val sight = Sight(sunLatitude, sunLongitude)
         for (y in 0 until height) {
             val latitude = 90.0 - (y + 0.5) * 180.0 / height
             val up = Math.sin(Math.toRadians(latitude)) * sunSin
@@ -782,12 +924,14 @@ object LiveClouds {
                 if (raw[i] < 0f) continue
                 val g = grey(visible[i])
                 if (g >= NO_DATA) continue
-                val sun = daylight(up + round * across[x])
+                val cosine = up + round * across[x]
+                val sun = daylight(cosine)
                 if (sun <= 0f) continue
-                val longitude = -180.0 + (x + 0.5) * 360.0 / width
-                val share = sun * unglinted(glint(latitude, longitude, sunLatitude, sunLongitude)).toFloat()
+                sight.look(latitude, -180.0 + (x + 0.5) * 360.0 / width)
+                val thrown = thrown(cosine, sight.view, sight.turned)
+                val share = sun * unglinted(sight.glint, cosine, thrown).toFloat()
                 believed[i] = share
-                raw[i] += (seen(g) - raw[i]) * share
+                raw[i] += (seen(g, cosine, thrown) - raw[i]) * share
             }
         }
         return believed
