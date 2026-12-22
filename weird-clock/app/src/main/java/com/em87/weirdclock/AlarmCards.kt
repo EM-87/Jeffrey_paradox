@@ -357,7 +357,15 @@ class AlarmCards(
             // holds its sixteen density-independent pixels open and the
             // row begins with a hole. The rest of the marks move up and
             // the line starts where a line should start.
-            val split = times.map { (h, m) -> DayNight.isDarkAt(h, m) }.distinct()
+            //
+            // Beside a little dial it is which of the dial's two turns
+            // this is, the same as the colour of its dot on the big one.
+            // Digits have no turns to tell apart, and what is left to say
+            // beside them is what a sun says anywhere: that it is light.
+            val split = times.map { (h, m) ->
+                val up = if (analog) null else DayNight.sunIsUp(h * 60 + m)
+                up?.not() ?: DayNight.isDarkAt(h, m)
+            }.distinct()
             if (split.size > 1) {
                 holder.iconDayNight.visibility = View.GONE
                 holder.iconDayNight.contentDescription = null

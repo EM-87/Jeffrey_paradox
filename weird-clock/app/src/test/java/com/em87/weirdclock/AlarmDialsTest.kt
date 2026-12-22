@@ -277,6 +277,50 @@ class AlarmDialsTest {
         return holder
     }
 
+    /**
+     * Beside digits, the sun and the moon are the sky's.
+     *
+     * Beside a little dial they are which of its two turns this is, and
+     * a quarter to one is the second: a moon, on a card that is otherwise
+     * two hands saying the same thing at noon and at midnight. A card of
+     * digits has nothing to tell apart, and said that a quarter to one in
+     * the afternoon was the night.
+     */
+    @Test
+    fun `beside digits a sun is daylight and a moon is dark`() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        fun glyph(hour: Int, face: Face, somewhere: Boolean): String {
+            prefs.edit().clear().putString(Prefs.FACE, face.key).apply {
+                if (somewhere) putFloat(Prefs.LAST_LATITUDE, 0f).putFloat(Prefs.LAST_LONGITUDE, 0f)
+            }.commit()
+            DayNight.configure(context)
+            val holder = bind(plain().apply { this.hour = hour; minute = 47 })
+            return holder.iconDayNight.contentDescription.toString()
+        }
+        PhoneZone.move("UTC")
+        try {
+            // On the equator under Greenwich it is light from about six to
+            // about six whatever day this is run on.
+            val day = context.getString(R.string.a11y_day)
+            val night = context.getString(R.string.a11y_night)
+            for (face in listOf(Face.HEMISPHERE, Face.DIGITAL)) {
+                assertEquals("$face at 12:47", day, glyph(12, face, true))
+                assertEquals("$face at 16:47", day, glyph(16, face, true))
+                assertEquals("$face at 3:47", night, glyph(3, face, true))
+                assertEquals("$face at 21:47", night, glyph(21, face, true))
+                // Not knowing where it is, it says which half of the day.
+                assertEquals("$face at 12:47, nowhere", night, glyph(12, face, false))
+                assertEquals("$face at 3:47, nowhere", day, glyph(3, face, false))
+            }
+            assertEquals("beside a dial, 12:47", night, glyph(12, Face.ANALOG, true))
+            assertEquals("beside a dial, 3:47", day, glyph(3, Face.ANALOG, true))
+        } finally {
+            prefs.edit().clear().commit()
+            DayNight.configure(context)
+            PhoneZone.goHome()
+        }
+    }
+
     private fun plain() = Alarm(1, 7, 0, true, Prefs.ALARM_SOUND_BELLS).apply {
         vibrate = false
         snoozeMinutes = 0
