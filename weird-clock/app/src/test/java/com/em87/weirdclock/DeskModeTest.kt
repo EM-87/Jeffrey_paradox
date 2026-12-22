@@ -762,6 +762,15 @@ class DeskModeTest {
             assertFalse(app.deskForTest())
             println("MEASURE the world opened to %.2f standing up, the two to %.2f lying down, and stood up again the world at %.2f".format(standing, lying, world.zoom))
             assertEquals("how far out the world is, stood up again", standing, world.zoom, 0f)
+            // And at its least, with no ring round it, as large as a bare
+            // world by itself: only beside the sky does it come in to
+            // where the ring would leave it.
+            val opened = world.zoom
+            world.hourRing = false
+            world.zoom = Hemisphere.ZOOM_MIN
+            assertEquals("a bare world, stood up again", Hemisphere.WORLD_BARE, world.worldShare(), 1e-4f)
+            world.hourRing = true
+            world.zoom = opened
             assertEquals("the size of the two, after standing up", world.worldShareAtForTest(lying), prefs.getFloat(Prefs.DESK_SHARE, 0f), 1e-6f)
             turned(app, wide, tall)
             assertEquals("the size of the two, laid down again", lying, world.zoom, 0f)

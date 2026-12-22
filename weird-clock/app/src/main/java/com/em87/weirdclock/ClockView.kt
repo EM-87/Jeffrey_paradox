@@ -7968,7 +7968,7 @@ class ClockView @JvmOverloads constructor(
         val breathing = if (future) worksBreathing() else 0
         OrreryDial.draw(
             canvas, cx, cy, r, skyTheme(), at, fade,
-            orreryMoonLongitude(), if (rushing(10L)) emptyList() else orreryAligned(), orreryMoonDetached(), grabbedBody,
+            orreryMoonLongitude(), inLine(), orreryMoonDetached(), grabbedBody,
             orreryZoom, orreryBusyDays.keys, fallenPlanets, sunFallen, cometsEnabled,
             facePath, zodiacShown, resources,
             future, breathing, SystemClock.uptimeMillis(), sweptMs
@@ -8007,11 +8007,20 @@ class ClockView @JvmOverloads constructor(
     /** Whether the sky goes by at more than [days] a frame, too fast for anything about a day to be read. */
     private fun rushing(days: Long): Boolean = kotlin.math.abs(sweptMs) > days * CivilDays.DAY_MS
 
+    /** The planets a line is drawn through: none, while they stand in one for a frame. */
+    private fun inLine(): List<Orrery.Body> = if (rushing(10L)) emptyList() else orreryAligned()
+
+    /** For the tests: those. */
+    internal fun inLineForTest(): List<Orrery.Body> = inLine()
+
     /** The works that breathe, a bit each: those not told of, and the one being told of while its bubble is up. */
     private fun worksBreathing(): Int {
         val telling = toldOf?.takeIf { bubbleText == context.getString(FutureDial.creditOf(it)) }
         return FutureLog.unseen(futurePrefs) or (telling?.let { 1 shl it.ordinal } ?: 0)
     }
+
+    /** For the tests: those. */
+    internal fun worksBreathingForTest(): Int = worksBreathing()
 
     /** No row under the sky: nothing written, nothing to press. */
     private fun noRow() {
@@ -8139,17 +8148,21 @@ class ClockView @JvmOverloads constructor(
      * calendar and not the sky's.
      */
     private fun drawOrreryCaptions(canvas: Canvas, cx: Float, baselineY: Float, r: Float, fade: Float) {
-        // Nothing of the day, while days go by too fast to be one.
-        if (rushing(1L)) return
         var y = baselineY
-        orreryCaption()?.let {
+        val (event, note) = captions()
+        event?.let {
             OrreryDial.drawCaption(canvas, cx, y, r, theme, it, fade, eraFace())
             y += r * 0.062f * 1.25f
         }
-        orreryCalendarNote()?.let {
-            OrreryDial.drawCaption(canvas, cx, y, r, theme, it, fade * 0.8f)
-        }
+        note?.let { OrreryDial.drawCaption(canvas, cx, y, r, theme, it, fade * 0.8f) }
     }
+
+    /** The two of them, and nothing of the day while days go by too fast to be one. */
+    private fun captions(): Pair<String?, String?> =
+        if (rushing(1L)) null to null else orreryCaption() to orreryCalendarNote()
+
+    /** For the tests: those. */
+    internal fun captionsForTest(): Pair<String?, String?> = captions()
 
     /**
      * The time of day the dial is showing, wound offset and all: a fixed

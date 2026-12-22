@@ -759,9 +759,10 @@ object LiveClouds {
      * not by light, has no glitter in it, and says the rest.
      */
     fun unglinted(glint: Double, cosine: Double, thrown: Double = 1.0): Double {
-        // With the sun on the horizon and the satellite overhead cloud is no
-        // brighter than the sea, and any glitter at all is too much.
-        val room = (least(cosine, thrown) - CLEAR_SEA).coerceAtLeast(1.0)
+        // There is some, wherever the sun is high enough for the picture to
+        // be believed at all: one grey at the least, over every place of the
+        // sun and of the satellite, and it is with the sun at [SUN_LEAST].
+        val room = least(cosine, thrown) - CLEAR_SEA
         val t = (GLINT_PEAK * glint / room).coerceIn(0.0, 1.0)
         return 1.0 - t * t * (3.0 - 2.0 * t)
     }

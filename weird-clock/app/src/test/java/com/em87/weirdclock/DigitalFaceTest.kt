@@ -232,6 +232,7 @@ class DigitalFaceTest {
      * comes back next time.
      */
     @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun `the first run asks which clock this is`() {
         // Nothing at all, which is what a phone that has never run this
         // app looks like — and the only state in which the question is
@@ -241,25 +242,25 @@ class DigitalFaceTest {
             c.setup()
             assertNotNull("nobody was asked anything", c.get().faceDialog)
             // Four answers, and to look at them four: the words of one
-            // stand well clear of the words of the next.
+            // stand well clear of the words of the next, those that run
+            // to a second line too — which is where they touched.
             val list = c.get().faceDialog!!.listView
             assertEquals(Face.entries.size, list.count)
             val dp = context.resources.displayMetrics.density
+            val lines = ArrayList<Int>()
             for (i in 0 until list.count) {
                 val row = list.adapter.getView(i, null, list) as android.widget.TextView
-                // Broken where a phone breaks it, which this one's letters
-                // are too thin for.
-                row.text = row.text.toString().replace(" — ", "\n")
                 row.measure(
                     android.view.View.MeasureSpec.makeMeasureSpec((330 * dp).toInt(), android.view.View.MeasureSpec.EXACTLY),
                     android.view.View.MeasureSpec.UNSPECIFIED
                 )
-                assertEquals(2, row.lineCount)
+                lines += row.lineCount
                 assertTrue(
                     "answer $i touches the next: ${row.measuredHeight} px for ${row.layout.height} of words",
                     row.measuredHeight - row.layout.height >= 16 * dp
                 )
             }
+            assertTrue("none of them runs to a second line: $lines", lines.any { it > 1 })
             assertFalse(
                 "the app answered for them",
                 prefs.getBoolean(Prefs.FACE_ASKED, false)

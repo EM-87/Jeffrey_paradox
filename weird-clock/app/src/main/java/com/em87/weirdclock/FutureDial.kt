@@ -114,12 +114,12 @@ object FutureDial {
     fun sunSize(atMs: Long): Float = 1f - 0.08f * p(Future.Stage.STAR_LIFTING, atMs)
 
     /** The Sun's colour: 30 % of the way to a 5400 K orange, lightened. */
-    fun sunColour(base: Int, atMs: Long): Int =
-        mix(base, ORANGE_5400K, 0.3f * p(Future.Stage.STAR_LIFTING, atMs))
+    fun sunColour(theme: ClockTheme, atMs: Long): Int =
+        mix(OrreryDial.sunColour(theme), OrreryDial.byNight(ORANGE_5400K, theme), 0.3f * p(Future.Stage.STAR_LIFTING, atMs))
 
     /** And its glow, reddening as the swarm takes the visible light: Dyson's infrared, in the only colours a screen has. */
-    fun haloColour(base: Int, atMs: Long): Int =
-        mix(base, SUN_RED, (1f - sunShows(atMs)) / 0.85f)
+    fun haloColour(theme: ClockTheme, atMs: Long): Int =
+        mix(sunColour(theme, atMs), OrreryDial.byNight(SUN_RED, theme), (1f - sunShows(atMs)) / 0.85f)
 
     // ------------------------------------------------------ under the Sun
 
@@ -227,12 +227,12 @@ object FutureDial {
     fun mercuryRing(atMs: Long): Float = 1f - p(Future.Stage.MERCURY_TO_SWARM, atMs)
 
     /** Mars warmed: a little warmer in colour, and never green — see [Future]. */
-    fun marsColour(base: Int, atMs: Long): Int =
-        mix(base, WARM_MARS, 0.35f * p(Future.Stage.MARS_WARMING, atMs))
+    fun marsColour(theme: ClockTheme, atMs: Long): Int =
+        mix(OrreryDial.colourOf(Orrery.Body.MARS, theme), OrreryDial.onSky(WARM_MARS, theme), 0.35f * p(Future.Stage.MARS_WARMING, atMs))
 
     /** Venus cools from yellow to a blue-grey under its sunshade. */
-    fun venusColour(base: Int, atMs: Long): Int =
-        mix(base, COOL_VENUS, p(Future.Stage.VENUS_SUNSHADE, atMs))
+    fun venusColour(theme: ClockTheme, atMs: Long): Int =
+        mix(OrreryDial.colourOf(Orrery.Body.VENUS, theme), OrreryDial.onSky(COOL_VENUS, theme), p(Future.Stage.VENUS_SUNSHADE, atMs))
 
     /** Whatever stands on [body], drawn over it at ([x], [y]), [dot] across. */
     fun drawOn(
@@ -255,7 +255,7 @@ object FutureDial {
                 // A pale band of cloud cities across it.
                 val clouds = p(Future.Stage.VENUS_CLOUDS, atMs)
                 if (clouds > 0f) {
-                    stroke.color = Color.WHITE
+                    stroke.color = OrreryDial.byNight(Color.WHITE, theme)
                     stroke.alpha = (190 * a * clouds).toInt()
                     stroke.strokeWidth = dot * 0.3f
                     canvas.drawLine(x - dot * 0.8f, y, x + dot * 0.8f, y, stroke)
@@ -276,7 +276,7 @@ object FutureDial {
                 // Its caps, turning blue and shrinking as it is warmed; and never green.
                 val warm = p(Future.Stage.MARS_WARMING, atMs)
                 if (warm > 0f) {
-                    fill.color = mix(Color.WHITE, CAP_BLUE, warm)
+                    fill.color = OrreryDial.byNight(mix(Color.WHITE, CAP_BLUE, warm), theme)
                     fill.alpha = (230 * a).toInt()
                     val cap = dot * (0.55f - 0.25f * warm)
                     canvas.drawCircle(x, y - dot * 0.75f, cap, fill)

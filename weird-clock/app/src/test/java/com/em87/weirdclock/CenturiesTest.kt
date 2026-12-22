@@ -148,6 +148,12 @@ class CenturiesTest {
         for (k in 1..Future.COUNT) {
             val (work, _) = heldTo(Future.endOfStretchMs(k - 1), Future.endOfStretchMs(k))
             assertTrue("work $k went up in $work s", work in 2.0..4.0)
+            // Set off from its beginning, that is; and gone past at the
+            // most a finger has got it to, it is slowed for as well.
+            assertEquals(
+                "work $k, held a long while", Centuries.BUILDING,
+                Centuries.pace(20_000L, Future.endOfStretchMs(k) - 50 * year, future = true), 0.0
+            )
         }
         // With the future off there is nothing to slow for.
         assertEquals(Centuries.MOST, Centuries.pace(20_000L, Future.endOfStretchMs(3), future = false), 0.0)
@@ -359,6 +365,57 @@ class CenturiesTest {
     }
 
     /**
+     * While the centuries go by nothing is said of a day, and no line is
+     * drawn through planets that stand in one for a sixtieth of a second:
+     * those are of a day, and a frame is weeks and then years.
+     */
+    @Test
+    fun `on the run nothing is said of a day`() = onTheSky { sky ->
+        sky.nudgeOrreryForTest(AstroCalendar.msOf(1400, 3, 1) - sky.orreryMsForTest())
+        sky.drawn()
+        assertTrue("there is nothing to say at rest", sky.captionsForTest().second != null)
+        val (x, y) = sky.arrow(on = false)
+        sky.touch(MotionEvent.ACTION_DOWN, x, y)
+        idle(Centuries.HOLD_MS + 100, sky)
+        var lines = 0
+        repeat(120) {
+            idle(16, sky)
+            assertEquals("not on the run", -1, sky.runningWayForTest())
+            if (sky.orreryAligned().isNotEmpty()) lines++
+            assertEquals("a line through planets in passing", emptyList<Orrery.Body>(), sky.inLineForTest())
+            assertEquals("said of a day in passing", null to null, sky.captionsForTest())
+        }
+        sky.touch(MotionEvent.ACTION_UP, x, y)
+        assertTrue("there was never a line to leave out", lines > 0)
+    }
+
+    /**
+     * A frame is of one instant however long it takes to draw: at years to
+     * a frame a millisecond is a month, and the Moon stood round an Earth
+     * that had gone on.
+     */
+    @Test
+    fun `a frame that takes long to draw is of one instant`() = onTheSky { sky ->
+        val (x, y) = sky.arrow(on = true)
+        sky.touch(MotionEvent.ACTION_DOWN, x, y)
+        idle(Centuries.HOLD_MS + 2000, sky)
+        val asked = ArrayList<Long>()
+        val slow = object : Canvas(Bitmap.createBitmap(sky.width, sky.height, Bitmap.Config.ARGB_8888)) {
+            override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: android.graphics.Paint) {
+                super.drawCircle(cx, cy, radius, paint)
+                android.os.SystemClock.sleep(3)
+                asked += sky.orreryMsForTest()
+            }
+        }
+        val before = sky.orreryMsForTest()
+        sky.draw(slow)
+        sky.touch(MotionEvent.ACTION_UP, x, y)
+        assertTrue("nothing round was drawn", asked.size > 8)
+        assertEquals("one frame was of ${asked.distinct().size} instants", listOf(before), asked.distinct())
+        assertTrue("it had stopped", sky.orreryMsForTest() > before)
+    }
+
+    /**
      * The arrows stand where they are whatever the date is written in, the
      * width of a fingertip and more, on the glass and clear of what is
      * written: a century's figures are as wide as they are.
@@ -380,14 +437,18 @@ class CenturiesTest {
             sky.nudgeOrreryForTest(AstroCalendar.msOf(y, m, d) + day / 2 - sky.orreryMsForTest())
             val map = sky.drawn()
             assertEquals("the arrows moved in $y", first, sky.arrowsForTest())
-            // Whatever is drawn by an arrow is the arrow: a column of
-            // nothing between it and what is written.
+            // Whatever is drawn by an arrow is the arrow: past the mark
+            // itself there is nothing in all of its room.
             val back = first.first
             val on = first.second
             val ground = map.getPixel(2, back.centerY().toInt())
             fun bare(x: Int) = (back.top.toInt() + 1 until back.bottom.toInt() - 1).all { map.getPixel(x, it) == ground }
-            assertTrue("in $y something is written up to the arrow back", (back.centerX().toInt()..back.right.toInt()).any { bare(it) })
-            assertTrue("in $y something is written up to the arrow on", (on.left.toInt()..on.centerX().toInt()).any { bare(it) })
+            var x = back.centerX().toInt()
+            while (!bare(x)) x++
+            assertTrue("in $y something is written in the arrow back's room", (x..back.right.toInt()).all { bare(it) })
+            x = on.centerX().toInt()
+            while (!bare(x)) x--
+            assertTrue("in $y something is written in the arrow on's room", (on.left.toInt() + 1..x).all { bare(it) })
             assertFalse("no arrow back in $y", (back.left.toInt()..back.right.toInt()).all { bare(it) })
             assertFalse("no arrow on in $y", (on.left.toInt()..on.right.toInt() - 1).all { bare(it) })
         }

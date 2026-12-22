@@ -261,6 +261,14 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **Los mapas del año pasado** (A2.7): con wifi, el año anterior de fotos del satélite se baja por adelantado, 60 días en cada actualización; unos 30 MB al año con el velo o las nubes en directo, unos 55 MB con la foto. Con datos móviles, solo la semana, como antes.
 * **El futuro imaginado** (X10, FUTURO.md): hecho entero salvo el catálogo, con las cinco decisiones tomadas como recomendaba el documento (activo por defecto; la Tierra no se oscurece con el Sol aligerado; sin sombra del espejo; una fase cada veinte horas; sin catálogo, solo la burbuja). Cualquiera se cambia si Eduardo decide otra cosa.
 
+**Después de probarla en el teléfono (40.29, 22 de diciembre).** Lo que Eduardo vio fallar en la 40.28 y lo que cambia respecto a lo escrito arriba (el detalle, en la sección de la 40.29 de `ROADMAP.md`):
+
+* **El futuro imaginado ya no va «una fase cada veinte horas».** Va por los siglos que se giran: una obra por siglo desde el año 3000, con una flecha a cada lado de la fecha (tocar, un siglo; mantener, siglos seguidos). De las cinco decisiones, esa es la que cambia; las otras cuatro siguen como estaban.
+* **El reloj mundial del globo** (A2.2, B-N2) dice ahora el nombre de cada ciudad, su hora y el día si es otro. En B-N2 lo dejé escrito como «no se escribe en ninguna parte»; era el fallo, no un detalle.
+* **La pantalla en blanco** se ha reproducido en un Android emulado con un año de fotos del satélite (A2.7): era convertirlas todas en nubes al abrir. Ya no se hace en el hilo que dibuja. Si vuelve a cerrarse, Ajustes → muy avanzados → «Por qué se cerró» dice por qué y se puede enviar.
+* **Animaciones.** El teléfono de Eduardo tiene apagadas las del sistema. Los «teletransportes» eran cinco animaciones hechas con el animador de Android, que en ese caso terminan en su primer fotograma. Las hechas a mano no se ven afectadas, y ahora lo son todas; una prueba impide que vuelva a usarse el del sistema.
+* **B-N6, sobre las pruebas:** todo lo anterior pasó 2253 pruebas sin que ninguna fallara. Las pruebas miraban piezas y ninguna abría la app con el teléfono lleno de fotos. Esta versión se ha abierto, además, en un Android emulado con la caché llena; conviene hacerlo en cada entrega.
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:

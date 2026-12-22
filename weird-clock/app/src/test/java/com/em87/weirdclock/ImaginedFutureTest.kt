@@ -221,12 +221,16 @@ class ImaginedFutureTest {
         restAt(Future.endOfStretchMs(1))
         assertEquals(context.getString(R.string.future_orbital_ring) to ClockView.FUTURE_BUBBLE_MS, clock.bubbleForTest())
         assertEquals("told of, it is still not", 0, FutureLog.unseen(prefs) and 1)
+        // And breathes all the same while its words are up: they say what
+        // it is, and that says which.
+        assertEquals("nothing says which it is", 1, clock.worksBreathingForTest() and 1)
         // Two on at once: the third is told of, the second goes on breathing.
         restAt(Future.endOfStretchMs(3))
         assertEquals(context.getString(R.string.future_venus_clouds), clock.bubbleForTest().first)
         assertEquals("the one gone past is taken as told of", 0b010, FutureLog.unseen(prefs) and 0b111)
         // A little further, inside the same: nothing more to say.
         clock.nameOnSkyForTest(540f, 1000f - clock.dialRadiusForTest() * Orrery.ringFraction(Orrery.Body.SATURN))
+        assertEquals("told of, its words gone, it breathes on", 0, clock.worksBreathingForTest() and 0b101)
         val said = clock.bubbleForTest().first
         restAt(Future.endOfStretchMs(3) + Future.STRETCH_MS / 10)
         assertEquals("told of again for a little more of the same", said, clock.bubbleForTest().first)
@@ -267,6 +271,9 @@ class ImaginedFutureTest {
      * with it only to the beginning — it changes more than fifty pixels,
      * and stands out from what was there by a twentieth of white or more.
      * Mostly light grey and gold, on the blue sky they were light on light.
+     *
+     * And at night each is turned down as the planets are, white with them:
+     * the clouds of Venus and the caps of Mars were as white as by day.
      */
     @Test
     fun `every work draws something of its own that can be seen, on every sky`() {
@@ -290,6 +297,7 @@ class ImaginedFutureTest {
         // The ones that are not a thing drawn but a change to the Sun or to
         // a ring are held to that by their own tests.
         val drawn = Future.Stage.entries - setOf(Future.Stage.EARTH_MOVED, Future.Stage.STAR_LIFTING)
+        val lit = HashMap<Future.Stage, Double>()
         for ((sky, theme) in listOf("black" to ClockThemes.SKY, "blue" to ClockThemes.DAY_SKY, "night" to ClockThemes.dim(ClockThemes.SKY))) {
             val said = StringBuilder()
             for (stage in drawn) {
@@ -300,13 +308,52 @@ class ImaginedFutureTest {
                 // it began had nothing.
                 val a = shot(theme, from, from)
                 val b = shot(theme, from, to)
-                val apart = a.indices.filter { a[it] != b[it] }.map { Math.abs(light(a[it]) - light(b[it])) }.sortedDescending()
-                val most = apart.take(50).average()
-                said.append(" $stage ${apart.size} px, $most".replace(Regex("(\\.\\d)\\d+"), "$1"))
+                val apart = a.indices.filter { a[it] != b[it] }.sortedByDescending { Math.abs(light(a[it]) - light(b[it])) }
+                val boldest = apart.take(50)
+                val most = boldest.map { Math.abs(light(a[it]) - light(b[it])) }.average()
+                val bright = boldest.map { light(b[it]) }.average()
+                said.append(" $stage ${apart.size} px, $most, $bright bright;".replace(Regex("(\\.\\d)\\d+"), "$1"))
                 assertTrue("$stage on the $sky sky draws nothing: ${apart.size} pixels", apart.size > 50)
-                assertTrue("$stage on the $sky sky cannot be seen: $most apart", most > 255 / 20.0)
+                val white = if (sky == "night") 255 * 0.3 else 255.0
+                assertTrue("$stage on the $sky sky cannot be seen: $most apart", most > white / 20)
+                if (sky == "black") lit[stage] = bright
+                if (sky == "night") assertTrue("$stage is as bright by night: $bright against ${lit[stage]}", bright < 0.6 * lit[stage]!!)
             }
             println("MEASURE each work on the $sky sky, pixels and how far its boldest fifty stand out:$said")
+        }
+    }
+
+    /**
+     * What the works turn Venus, Mars and the Sun into is held to what the
+     * planets are: at every end of a century a dot by day against the blue
+     * sky, and turned down at night. They were mixed with the colours of
+     * the black sky whatever the sky was.
+     */
+    @Test
+    fun `what the works tint is of the sky it is on`() {
+        fun light(c: Int) = 0.299 * (c shr 16 and 0xFF) + 0.587 * (c shr 8 and 0xFF) + 0.114 * (c and 0xFF)
+        val tinted = listOf<Pair<String, (ClockTheme, Long) -> Int>>(
+            "Venus" to { t, at -> FutureDial.venusColour(t, at) }, "Mars" to { t, at -> FutureDial.marsColour(t, at) },
+            "the Sun" to { t, at -> FutureDial.sunColour(t, at) }, "its glow" to { t, at -> FutureDial.haloColour(t, at) }
+        )
+        val night = ClockThemes.dim(ClockThemes.SKY)
+        val blue = ClockThemes.DAY_SKY
+        for (k in 0..Future.Stage.entries.size) {
+            val at = Future.endOfStretchMs(k)
+            for ((name, of) in tinted) {
+                val black = light(of(ClockThemes.SKY, at))
+                val dark = light(of(night, at))
+                assertTrue("after $k works $name is as bright by night: $dark against $black", dark < 0.6 * black)
+            }
+            for ((name, of) in tinted.take(2)) {
+                val gap = Math.abs(light(of(blue, at)) - light(blue.face))
+                assertTrue("after $k works $name is lost on the blue sky: $gap", gap > 45)
+            }
+        }
+        val end = Future.endOfStretchMs(Future.Stage.entries.size)
+        val start = Future.endOfStretchMs(0)
+        for ((name, of) in tinted) for (theme in listOf(ClockThemes.SKY, blue, night)) {
+            assertTrue("nothing was made of $name", of(theme, start) != of(theme, end))
         }
     }
 
@@ -332,6 +379,7 @@ class ImaginedFutureTest {
         val clock = sky()
         clock.windTo(Future.endOfStretchMs(1))
         assertEquals("the ring is taken as told of", 1, FutureLog.unseen(prefs) and 1)
+        assertEquals("not told of, it does not breathe", 1, clock.worksBreathingForTest() and 1)
         val earth = clock.earth(true)
         assertTrue(clock.nameOnSkyForTest(earth.x, earth.y))
         val (words, life) = clock.bubbleForTest()
@@ -339,6 +387,7 @@ class ImaginedFutureTest {
         assertEquals(context.getString(R.string.body_earth) + "\n" + context.getString(R.string.future_orbital_ring), words)
         assertEquals(ClockView.FUTURE_BUBBLE_MS, life)
         assertEquals("it still breathes", 0, FutureLog.unseen(prefs) and 1)
+        assertEquals("it still breathes", 0, clock.worksBreathingForTest() and 1)
     }
 
     /** All that stands on the Earth, on Venus and round the Sun by the end is said, each name and each of who imagined it, and none cut off. */

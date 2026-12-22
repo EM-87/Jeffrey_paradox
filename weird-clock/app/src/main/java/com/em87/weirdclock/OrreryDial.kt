@@ -85,17 +85,23 @@ object OrreryDial {
      * alphabet (straw is still straw next to Mars's rust) while giving each
      * one an edge against the face it sits on.
      */
-    internal fun colourOf(body: Orrery.Body, theme: ClockTheme): Int {
-        val raw = colours.getValue(body)
+    internal fun colourOf(body: Orrery.Body, theme: ClockTheme): Int = onSky(colours.getValue(body), theme)
+
+    /** A colour of a planet's, as this sky has it. */
+    internal fun onSky(raw: Int, theme: ClockTheme): Int {
         // Night first, and by the same thirty per cent the whole dial drops
         // to. These colours do not follow the theme — that is the point of
         // them — but "not themed" was being read as "not dimmed", and eight
         // bright planets over a dial turned down for the bedroom is worse
         // than no dial at all.
-        if (theme.dimmed) return darkened(raw, 0.70f)
+        if (theme.dimmed) return byNight(raw, theme)
         if (!isPale(theme.face)) return raw
         return darkened(raw, 0.42f)
     }
+
+    /** A colour that is the same by day on any sky, and goes down with the dial at night. */
+    internal fun byNight(colour: Int, theme: ClockTheme): Int =
+        if (theme.dimmed) darkened(colour, 0.70f) else colour
 
     /** Whether a ground is a light one, for what is drawn on it to be dark. */
     internal fun isPale(colour: Int): Boolean {
@@ -471,8 +477,8 @@ object OrreryDial {
             if (body == Orrery.Body.SATURN) drawSaturnsRing(canvas, p.x, p.y, r, theme, on, zoom)
             val colour = when {
                 !future -> colourOf(body, theme)
-                body == Orrery.Body.VENUS -> FutureDial.venusColour(colourOf(body, theme), atMs)
-                body == Orrery.Body.MARS -> FutureDial.marsColour(colourOf(body, theme), atMs)
+                body == Orrery.Body.VENUS -> FutureDial.venusColour(theme, atMs)
+                body == Orrery.Body.MARS -> FutureDial.marsColour(theme, atMs)
                 else -> colourOf(body, theme)
             }
             if (pace.past == 0.0) {
@@ -1076,16 +1082,15 @@ object OrreryDial {
     }
 
     /** The Sun's colour, night included — the case needs it when it falls. */
-    internal fun sunColour(theme: ClockTheme): Int =
-        if (theme.dimmed) darkened(SUN, 0.70f) else SUN
+    internal fun sunColour(theme: ClockTheme): Int = byNight(SUN, theme)
 
     private fun drawSun(canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, a: Float, atMs: Long = 0L, future: Boolean = false) {
         // Past the year three thousand it is lightened, and covered by the
         // swarm as far as the swarm is built — see [FutureDial.sunShows].
         val shows = if (future) FutureDial.sunShows(atMs) else 1f
         val sr = r * 0.055f * (if (future) FutureDial.sunSize(atMs) else 1f)
-        val colour = if (future) FutureDial.sunColour(sunColour(theme), atMs) else sunColour(theme)
-        fill.color = if (future) FutureDial.haloColour(colour, atMs) else colour
+        val colour = if (future) FutureDial.sunColour(theme, atMs) else sunColour(theme)
+        fill.color = if (future) FutureDial.haloColour(theme, atMs) else colour
         fill.alpha = (60 * a).toInt()
         canvas.drawCircle(cx, cy, sr * 1.75f, fill)
         fill.color = colour

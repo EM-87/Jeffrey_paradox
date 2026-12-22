@@ -153,6 +153,43 @@ class SkyOnTheMoveTest {
         }
     }
 
+    /**
+     * And what is there to be looked at is left out while nothing can be:
+     * the ring that breathes round a work not told of, which asks for a
+     * finger; and a visitor, which goes round in less than a second and is
+     * nowhere, only its way.
+     */
+    @Test
+    fun `on the run nothing breathes, and a visitor is nowhere`() {
+        fun shot(sweptMs: Long, atMs: Long, unseen: Int = 0, comets: Boolean = false): Bitmap {
+            val map = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(map)
+            canvas.drawColor(ClockThemes.SKY.face)
+            OrreryDial.draw(
+                canvas, 500f, 500f, r, ClockThemes.SKY, atMs, 1f, 30.0, comets = comets, future = true,
+                unseen = unseen, uptimeMs = 400L, sweptMs = sweptMs
+            )
+            return map
+        }
+        val built = Future.endOfStretchMs(3)
+        assertTrue("standing, nothing breathes", !shot(0L, built, unseen = 0b111).sameAs(shot(0L, built)))
+        assertTrue("on the run something breathes", shot(20 * day, built, unseen = 0b111).sameAs(shot(20 * day, built)))
+        // Halley's, the winter after it comes round and out from behind the
+        // Sun: how much lighter the sky is where it stands than with no
+        // visitors at all.
+        val winter = AstroCalendar.msOf(2062, 1, 15)
+        val at = Comets.positionAt(Comets.Comet.HALLEY, winter)
+        val a = Math.toRadians(at.longitude)
+        val x = (500 + at.radius * r * Math.cos(a)).toInt()
+        val y = (500 - at.radius * r * Math.sin(a)).toInt()
+        fun there(sweptMs: Long) = light(shot(sweptMs, winter, comets = true).getPixel(x, y)) - light(shot(sweptMs, winter).getPixel(x, y))
+        val standing = there(0L)
+        val running = there(3 * 365 * day)
+        println("MEASURE Halley's in the winter of 2062: %.0f levels over the sky standing, %.0f at three years a frame".format(standing, running))
+        assertTrue("it is not there when the sky stands: $standing", standing > 60)
+        assertTrue("it is somewhere at three years a frame: $running", running < standing / 2)
+    }
+
     /** Going back, the streak is ahead of it, which is where it came from. */
     @Test
     fun `back through the years the streak is the other way`() {
