@@ -124,8 +124,16 @@ class SundialView @JvmOverloads constructor(
     var phoneOrientation: FloatArray? = null
         set(value) {
             field = value
+            if (value == null) steady.forget() else steady.hear(value, android.os.SystemClock.elapsedRealtimeNanos())
             invalidate()
         }
+
+    /**
+     * That, as the shadow takes it: steadied, and with the dial's weight —
+     * see [Steady]. The arrow keeps the bearing as it comes: it is the
+     * thing that tells you where north is, and is wanted quick.
+     */
+    private val steady = Steady()
 
     /**
      * Whether the glass and the thermometer stand beside the dial.
@@ -502,7 +510,7 @@ class SundialView @JvmOverloads constructor(
      * until the tilt was asked for.
      */
     private fun plateAxes(): Array<DoubleArray>? {
-        val m = phoneOrientation
+        val m = if (phoneOrientation == null) null else steady.at(android.os.SystemClock.elapsedRealtimeNanos())
         if (m != null && m.size >= 9) {
             return arrayOf(
                 doubleArrayOf(m[0].toDouble(), m[3].toDouble(), m[6].toDouble()),
@@ -515,6 +523,10 @@ class SundialView @JvmOverloads constructor(
 
     /** For the tests: the plate's axes as the phone is holding it. */
     internal fun plateAxesForTest(): Array<DoubleArray>? = plateAxes()
+
+    /** For the tests: how far off the meridian the arrow was last drawn, in degrees. */
+    internal var arrowOffForTest: Double? = null
+        private set
 
     /**
      * The shadow of the style, which is the only moving part.
@@ -551,6 +563,8 @@ class SundialView @JvmOverloads constructor(
         // only leaned. Without that the mode was a picture being spun.
         val pointing = compass && Sundial.pointable(kind) && phoneBearing != null
         val held = if (!pointing) null else plateAxes()
+        // Still on its way to where the phone is held: the next frame too.
+        if (held != null && !steady.settled()) postInvalidateOnAnimation()
 
         // The clock's shadow first, so the sun's lies over it where they
         // cross: the sun's is the one that is really there.
@@ -1071,6 +1085,7 @@ class SundialView @JvmOverloads constructor(
             if (bearing == null) null
             else Sundial.offBy(bearing, Sundial.alignBearing(latitude))
         val good = off != null && abs(off) <= Sundial.ALIGNED_DEGREES
+        arrowOffForTest = off
         val at = Math.toRadians((off ?: 0.0) - 90.0)
         // Outside the motto, which reaches about 1.15 — see the plate's
         // own radius in onDraw, which shrinks to leave room for this.
