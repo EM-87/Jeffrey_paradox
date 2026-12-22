@@ -7,6 +7,7 @@ import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -167,40 +168,85 @@ class WorldPlacesOnTheGlobeTest {
         val (x, y, behind) = onGlass(Hemisphere.View.NORTH, 12, sydney.lat, sydney.lon)
         assertTrue("Sydney is not behind the north pole's world", behind)
         val dot = share(bare.at(x, y), drawn.at(x, y), sydney.colour)
-        println("MEASURE Sydney behind the world: %.2f of its colour".format(dot))
+        // And its beads as faint: the most of its colour anywhere on the way
+        // to its hour, as much as a bead is given, by as much.
+        val r = radius(Hemisphere.View.NORTH)
+        val hourOnRim = rim(Hemisphere.View.NORTH, 12, Hemisphere.zoneMeridian(sydney.zone.getOffset(at(12))))
+        val length = Math.hypot(hourOnRim.first - x, hourOnRim.second - y)
+        var beads = 0.0
+        // Past the ring round the dot, which is as bright as the dot.
+        var s = (HemisphereView.PLACE_RING + 0.008) * r
+        while (s <= length) {
+            val px = x + (hourOnRim.first - x) * s / length
+            val py = y + (hourOnRim.second - y) * s / length
+            beads = maxOf(beads, share(bare.at(px, py), drawn.at(px, py), sydney.colour))
+            s += 1.0
+        }
+        println("MEASURE Sydney behind the world: %.2f of its colour, its beads at most %.2f".format(dot, beads))
         assertEquals("not as faint as a place behind the world is", HemisphereView.BEHIND.toDouble(), dot, 0.08)
+        assertEquals("its beads not as faint", HemisphereView.BEHIND * 210.0 / 255.0, beads, 0.08)
+    }
+
+    /** Where on the rim the meridian at [lon] meets it. */
+    private fun rim(which: Hemisphere.View, hour: Int, lon: Double): Pair<Double, Double> {
+        val (ux, uy) = meridian(which, hour, lon)
+        val r = radius(which)
+        return side / 2.0 + ux * r to side / 2.0 + uy * r
+    }
+
+    /**
+     * How much of [colour] is laid along the line from [a] to [b], from
+     * [from] to [until] of the way: in each stretch a bead's step long, the
+     * most of it on any pixel of the line; and the average of those.
+     */
+    private fun along(
+        bare: IntArray, drawn: IntArray, a: Pair<Double, Double>, b: Pair<Double, Double>,
+        from: Double, until: Double, colour: Int, r: Double
+    ): Double {
+        val length = Math.hypot(b.first - a.first, b.second - a.second)
+        val step = r * HemisphereView.BEAD_STEP
+        var at = from * length
+        var sum = 0.0
+        var stretches = 0
+        while (at + step <= until * length) {
+            var most = 0.0
+            var s = at
+            while (s < at + step) {
+                val x = a.first + (b.first - a.first) * s / length
+                val y = a.second + (b.second - a.second) * s / length
+                most = maxOf(most, share(bare.at(x, y), drawn.at(x, y), colour))
+                s += 1.0
+            }
+            sum += most
+            stretches++
+            at += step
+        }
+        return sum / stretches
     }
 
     /**
      * Madrid keeps the hour of fifteen degrees east, an hour from
      * Greenwich, and is itself nearly four degrees west of it: its beads
-     * are on the meridian its clocks keep, nineteen degrees from its own.
+     * run from its dot to the hour its clocks keep on the rim, nineteen
+     * degrees round from its own.
      */
     @Test
-    fun `a city's beads point at the hour its clocks keep, not at its own sun's`() {
+    fun `a city's beads run from it to the hour its clocks keep, not its own sun's`() {
         val madrid = place("Europe/Madrid", HemisphereView.PLACE_COLOURS[0])
         val hour = 12
         val bare = glass(globe(Hemisphere.View.NORTH, hour, emptyList()))
         val drawn = glass(globe(Hemisphere.View.NORTH, hour, listOf(madrid)), "world-places-madrid")
         val r = radius(Hemisphere.View.NORTH)
-        val keeps = meridian(Hemisphere.View.NORTH, hour, 15.0)
-        val own = meridian(Hemisphere.View.NORTH, hour, madrid.lon)
-        var onKeeps = 0.0
-        var onOwn = 0.0
-        val beads = 6
-        for (k in 1..beads) {
-            val t = HemisphereView.PLACE_FROM + k * HemisphereView.BEAD_STEP
-            onKeeps += share(bare.at(side / 2.0 + keeps.first * r * t, side / 2.0 + keeps.second * r * t),
-                drawn.at(side / 2.0 + keeps.first * r * t, side / 2.0 + keeps.second * r * t), madrid.colour)
-            onOwn += share(bare.at(side / 2.0 + own.first * r * t, side / 2.0 + own.second * r * t),
-                drawn.at(side / 2.0 + own.first * r * t, side / 2.0 + own.second * r * t), madrid.colour)
-        }
-        println("MEASURE Madrid's beads: %.2f of its colour on the meridian its clocks keep, %.2f on its own".format(onKeeps / beads, onOwn / beads))
-        assertTrue("the beads are not on the meridian Madrid's clocks keep", onKeeps / beads > 0.6)
-        assertTrue("the beads are on Madrid's own meridian", onOwn / beads < 0.1)
+        val (x, y, _) = onGlass(Hemisphere.View.NORTH, hour, madrid.lat, madrid.lon)
+        val dot = x to y
+        val keeps = along(bare, drawn, dot, rim(Hemisphere.View.NORTH, hour, 15.0), 0.3, 1.0, madrid.colour, r)
+        val own = along(bare, drawn, dot, rim(Hemisphere.View.NORTH, hour, madrid.lon), 0.5, 1.0, madrid.colour, r)
+        println("MEASURE Madrid's beads: %.2f of its colour on the way to the hour its clocks keep, %.2f to its own".format(keeps, own))
+        assertTrue("the beads do not run to the hour Madrid's clocks keep", keeps > 0.6)
+        assertTrue("the beads run to Madrid's own hour", own < 0.1)
     }
 
-    /** And in summer, when Madrid's clocks keep thirty degrees east, the beads are there. */
+    /** And in summer, when Madrid's clocks keep thirty degrees east, the beads go there. */
     @Test
     fun `in summer a city's beads keep its summer hour`() {
         day = "2026-07-15"
@@ -209,22 +255,59 @@ class WorldPlacesOnTheGlobeTest {
         val bare = glass(globe(Hemisphere.View.NORTH, hour, emptyList()))
         val drawn = glass(globe(Hemisphere.View.NORTH, hour, listOf(madrid)), "world-places-madrid-summer")
         val r = radius(Hemisphere.View.NORTH)
-        fun along(lon: Double): Double {
-            val (ux, uy) = meridian(Hemisphere.View.NORTH, hour, lon)
-            var sum = 0.0
-            for (k in 1..6) {
-                val t = HemisphereView.PLACE_FROM + k * HemisphereView.BEAD_STEP
-                val x = side / 2.0 + ux * r * t
-                val y = side / 2.0 + uy * r * t
-                sum += share(bare.at(x, y), drawn.at(x, y), madrid.colour)
-            }
-            return sum / 6
+        val (x, y, _) = onGlass(Hemisphere.View.NORTH, hour, madrid.lat, madrid.lon)
+        val summer = along(bare, drawn, x to y, rim(Hemisphere.View.NORTH, hour, 30.0), 0.3, 1.0, madrid.colour, r)
+        val winter = along(bare, drawn, x to y, rim(Hemisphere.View.NORTH, hour, 15.0), 0.5, 1.0, madrid.colour, r)
+        println("MEASURE Madrid in July: %.2f of its colour on the way to thirty degrees east, %.2f to fifteen".format(summer, winter))
+        assertTrue("not on the way to Madrid's summer hour", summer > 0.6)
+        assertTrue("on the way to its winter hour in July", winter < 0.1)
+    }
+
+    /**
+     * "La ristra sale del punto de la ciudad y va en línea recta hasta su
+     * hora en el anillo." Sydney in its summer keeps the hour of 165° east
+     * and stands at 151°: its beads ran out from the middle along 165°,
+     * fourteen degrees from its own dot, and read as another city's. Now
+     * they start at its dot, just outside the ring round it, and go
+     * straight to its hour — and there are none between the middle and
+     * the dot where they used to be.
+     */
+    @Test
+    fun `a city's beads start at its own dot, even where its zone keeps another meridian`() {
+        day = "2026-12-21"
+        val sydney = place("Australia/Sydney", HemisphereView.PLACE_COLOURS[2])
+        val hour = 3
+        val which = Hemisphere.View.SOUTH
+        val bare = glass(globe(which, hour, emptyList()))
+        val drawn = glass(globe(which, hour, listOf(sydney)), "world-places-sydney")
+        val r = radius(which)
+        val (x, y, behind) = onGlass(which, hour, sydney.lat, sydney.lon)
+        assertFalse("Sydney is behind the south pole's world", behind)
+        val dot = x to y
+        val hourOnRim = rim(which, hour, 165.0)
+        val length = Math.hypot(hourOnRim.first - x, hourOnRim.second - y)
+        val first = (r * HemisphereView.PLACE_RING) / length
+        val near = along(bare, drawn, dot, hourOnRim, first, first + 2 * HemisphereView.BEAD_STEP * r / length, sydney.colour, r)
+        val way = along(bare, drawn, dot, hourOnRim, 0.3, 1.0, sydney.colour, r)
+        // The old string: out from the middle along 165°, short of the dot.
+        val (ux, uy) = meridian(which, hour, 165.0)
+        val middle = side / 2.0 to side / 2.0
+        val dotOut = Math.hypot(x - side / 2.0, y - side / 2.0) / r
+        val old = along(bare, drawn, middle, side / 2.0 + ux * r to side / 2.0 + uy * r, 0.25, dotOut * 0.8, sydney.colour, r)
+        // And the last bead within a step of the rim, where the hour is.
+        var last = 0.0
+        var s = length - HemisphereView.BEAD_STEP * r
+        while (s <= length) {
+            val px = x + (hourOnRim.first - x) * s / length
+            val py = y + (hourOnRim.second - y) * s / length
+            last = maxOf(last, share(bare.at(px, py), drawn.at(px, py), sydney.colour))
+            s += 1.0
         }
-        val summer = along(30.0)
-        val winter = along(15.0)
-        println("MEASURE Madrid in July: %.2f of its colour on thirty degrees east, %.2f on fifteen".format(summer, winter))
-        assertTrue("not on the meridian of Madrid's summer hour", summer > 0.6)
-        assertTrue("on the meridian of its winter hour in July", winter < 0.1)
+        println("MEASURE Sydney's beads in December: %.2f of its colour just outside its dot, %.2f on the way to 165° east, %.2f in the last step before the rim, %.2f where they used to run from the middle".format(near, way, last, old))
+        assertTrue("the beads do not start at Sydney's dot", near > 0.6)
+        assertTrue("the beads stop short of Sydney's hour", last > 0.6)
+        assertTrue("the beads do not run to Sydney's hour", way > 0.6)
+        assertTrue("the beads still run from the middle", old < 0.1)
     }
 
     /** The ball has no ring of hours to point at: the dots, and no beads. */

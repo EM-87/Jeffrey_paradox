@@ -2526,14 +2526,15 @@ class HemisphereView @JvmOverloads constructor(
 
     /**
      * The world clock's cities: a dot of its own colour on each, and a
-     * string of beads in that colour pointing at the hour its clocks say.
+     * string of beads in that colour from it to the hour its clocks say.
      *
      * "Varios puntos como el de la coordenada GPS, de distintos colores…
      * sobre la ciudad a la que se le quiere ver la hora, de modo que
      * podamos tener varios puntos con varias líneas discontinuas indicando
-     * la hora de varias ciudades simultáneamente." The beads are the
+     * la hora de varias ciudades simultáneamente." The beads end on the
      * meridian the city's zone keeps — its offset from Greenwich, summer
-     * time included, at fifteen degrees an hour — and not the city's own:
+     * time included, at fifteen degrees an hour — and not the city's own,
+     * and start at the city — see [beadsFrom]:
      * the hour on a clock in Madrid is the sun's hour some way east of
      * Madrid, and it is the clock's hour a world clock is for. Yours has
      * both, the red through your dot and the blue your clock keeps, and
@@ -2549,20 +2550,20 @@ class HemisphereView @JvmOverloads constructor(
         for (place in places) {
             val on = Hemisphere.project(view, place.lat, place.lon, subLon, pin, hereLat())
             val seen = if (on[2] < 0.0) BEHIND else 1f
+            val x = cx + (on[0] * r).toFloat()
+            val y = cy + (on[1] * r).toFloat()
             if (Hemisphere.hasRimScale(view)) {
                 val keeps = Hemisphere.project(
                     view, place.lat, Hemisphere.zoneMeridian(place.zone.getOffset(now)), subLon, pin, hereLat()
                 )
                 val len = kotlin.math.hypot(keeps[0], keeps[1])
                 if (len > 1e-6) {
-                    beads(
-                        canvas, cx, cy, r,
-                        (keeps[0] / len).toFloat(), (keeps[1] / len).toFloat(), place.colour, PLACE_FROM, seen = seen
+                    beadsFrom(
+                        canvas, x, y, cx + (keeps[0] / len * r).toFloat(), cy + (keeps[1] / len * r).toFloat(),
+                        r, place.colour, seen
                     )
                 }
             }
-            val x = cx + (on[0] * r).toFloat()
-            val y = cy + (on[1] * r).toFloat()
             fill.color = place.colour
             fill.alpha = (255 * seen).toInt()
             canvas.drawCircle(x, y, r * PLACE_DOT, fill)
@@ -2600,6 +2601,34 @@ class HemisphereView @JvmOverloads constructor(
                 canvas.drawCircle(cx + ux * r * t, cy + uy * r * t, r * BEAD, fill)
             }
             t += BEAD_STEP
+        }
+        fill.alpha = 255
+    }
+
+    /**
+     * A city's string of beads: from its dot, clear of the ring round it,
+     * straight to ([x1], [y1]) — the hour its clocks keep, on the rim.
+     *
+     * They ran from the middle out along the meridian of the city's zone,
+     * and that meridian is not the city's: Sydney in summer keeps the hour
+     * of 165° east and stands at 151°, so its string passed fourteen
+     * degrees from its own dot and read as somebody else's. "La ristra
+     * sale del punto de la ciudad y va en línea recta hasta su hora en el
+     * anillo": tied to its city, and pointing at the same hour.
+     */
+    private fun beadsFrom(
+        canvas: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, r: Float, colour: Int, seen: Float
+    ) {
+        val length = kotlin.math.hypot(x1 - x0, y1 - y0)
+        val step = r * BEAD_STEP
+        fill.color = colour
+        fill.alpha = (210 * seen).toInt()
+        // A step out: clear of the ring round the dot, which is a little
+        // over half a step across.
+        var along = step
+        while (along <= length) {
+            canvas.drawCircle(x0 + (x1 - x0) * along / length, y0 + (y1 - y0) * along / length, r * BEAD, fill)
+            along += step
         }
         fill.alpha = 255
     }
@@ -2765,8 +2794,6 @@ class HemisphereView @JvmOverloads constructor(
         const val PLACE_DOT = 0.018f
         const val PLACE_RING = 0.040f
 
-        /** Where a city's beads start, as a share of the radius: clear of yours. */
-        const val PLACE_FROM = 0.22f
 
         /**
          * And the meridian your clock keeps, which is a different colour
