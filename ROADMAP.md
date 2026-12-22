@@ -1398,3 +1398,163 @@ Lo que queda, y lo que conviene saber:
   el eje cambiado (atribuido a la brújula del teléfono). Y el bloque de
   enero: la auditoría para Play (B-Enero), el módulo wear y la
   minificación.
+
+## Lo que falló en el teléfono: la 40.29 (22 de diciembre)
+
+Probada la 40.28 en su teléfono, el propietario: que se revise a fondo el
+modo hemisférico; que no funcionan ni el reloj mundial ni FUTURO.md, que
+debería ir "avanzando miles o cientos de años" y no con el reloj de
+pared; que la app se cerró por primera vez y luego no abría (pantalla en
+blanco) hasta bloquear el wifi y borrar la caché; que las nubes iban
+cerrando un círculo alrededor del polo "a velocidad de vídeo", como si
+descargara el historial; que con el wifi de vuelta no cargan; y que al ir
+al futuro saltan nubes.
+
+Lo primero fue un teléfono: un Android 11 emulado en esta máquina, sin
+aceleración, entre diez y veinte veces más lento que uno de verdad. Todo
+lo que sigue se ha visto ahí, además de en las pruebas.
+
+- **La pantalla en blanco, reproducida** (b09a4a3, 9c9fabd). Con las
+  fotografías de casi un año en la caché (274 días) y wifi, la 40.28 tuvo
+  el primer fotograma parado 85 segundos en el teléfono emulado (89 s
+  hasta enseñar algo); la 40.29, con los mismos datos, abre en 26, que es
+  lo que tarda allí en abrir de todas formas, y la app no pasa de 100 MB.
+  La causa: al abrir, y en el hilo que dibuja, se convertían en cielo
+  todas las fotografías del teléfono, dos veces; y con el año entrando a
+  foto por segundo, no se acababa nunca. Ahora todo eso va en otro hilo:
+  el mundo sale al momento con su mapa (basto hasta que su proyección está
+  lista) y el tiempo se pone encima cuando llega. Lo que se hace de cada
+  hora se guarda en el disco: releerlo cuesta 4 ms donde hacerlo costaba
+  51. No se puede asegurar que el cierre del teléfono fuera exactamente
+  esto: por eso la app **apunta por qué se cierra** (`LastFall`; Ajustes →
+  muy avanzados → "Por qué se cerró"), y si una vez no llega a abrir, la
+  siguiente tira las fotografías ella sola.
+- **El widget del globo, igual** (8d8ab7a): se pintaba en ese mismo hilo
+  cada cinco minutos y al coger el teléfono. En el emulado, Android dio
+  la app por muerta antes de que el widget tuviera nada. Ahora tiene su
+  propio hilo.
+- **Las nubes.** El satélite Terra, del que salía el velo, solo manda
+  negro desde el 2 de diciembre; el velo sale ahora de NOAA-20, NOAA-21,
+  Aqua y Terra, en ese orden. Un día sin foto en su semana no lleva
+  ninguna: antes llevaba la más antigua del disco, que con el año
+  bajando hacia atrás era una película del otoño cerrándose sobre el
+  polo. Por delante de ahora las nubes se deshacen en seis horas: en el
+  futuro no hay. Y las nubes en directo de Europa en diciembre a las once
+  de la mañana eran una sexta parte de las que tiene la foto (11 de media
+  sobre 255, contra 62): se
+  daba por hecho que el satélite ya corregía la altura del sol y no lo
+  hace (1c156cd). Ahora cada gris se lleva a lo que sería con el sol en lo
+  alto (solución de dos corrientes) y se descuenta hacia dónde tira la luz
+  una nube (Kokhanovsky). Contra la fotografía, en 106 000 sitios:
+  concordancia de 0,69 a 0,79, y el error según la altura del sol, de 30 a
+  6 (sobre 255). En Europa, de 0,55 a 0,73, y ahora se pasa un poco: 121
+  de media donde la foto tiene 62.
+- **El futuro va por siglos, no por días** (3c002cd). La fecha del
+  planetario lleva una flecha a cada lado: tocada, salta al cambio del
+  siglo siguiente; mantenida, corre cada vez más, y frena mientras algo se
+  está construyendo para que se vea crecer. Desde el año 3000, una obra
+  por siglo, trece. Al parar, el cielo dice qué es y quién la imaginó, en
+  letras legibles. El Sol lleva de vuelta a hoy. "Volver a empezar el
+  futuro" hace que vuelva a contarlas todas.
+- **El reloj mundial del globo** (b09a4a3, 23abfb7, 9df0196): cada ciudad
+  dice su nombre en el idioma del teléfono, su hora (en 12 o 24 horas, como
+  el resto de la app) y el día si es otro; tres ciudades para empezar en
+  vez de UTC, y un buscador para elegir otra.
+- **Las animaciones hechas a mano** (`HandClocked`). En el teléfono del
+  propietario están apagadas las animaciones del sistema, y las cinco
+  entradas hechas con el animador de Android se acababan en su primer
+  fotograma: eso eran los "teletransportes". Van con el reloj del teléfono.
+- **Las alarmas en el aro del globo** (4e2499c): una marca por cada hora
+  que va a sonar en las veinticuatro siguientes al instante que enseña el
+  mundo, y al momento de encenderla. Había una por alarma, la primera de
+  sus horas, todos los días de la semana, y solo al volver a abrir la app.
+- **Tres fallos de las propias alarmas**, encontrados al hacerlo: una alarma
+  "Una vez" con varias horas se apagaba al sonar la primera; un
+  recordatorio repetido que avisa con antelación, una vez que avisaba, no
+  volvía a armarse hasta que se abría la app; y una alarma "Una vez" cuya
+  hora pasó con el teléfono apagado se quedaba encendida sin que fuera a
+  sonar nunca: vuelve a armarse para la próxima (a28355f).
+- **Y lo menor**: el escritorio, con la fecha del cielo siempre fuera de su
+  borde (230cac3); los puntos del widget de agujas, que no miraban el día de
+  la semana, y la mañana libre, que seguía marcada (4e2499c); el sol y la
+  luna de una tarjeta de alarma en dígitos, que son los del cielo
+  (8ec0433); las filas que empezaban por "Apagado." estando encendidas
+  (23abfb7); la primera pregunta, con sus respuestas separadas (8d8ab7a).
+
+Y luego, una revisión que no depende de lo que a uno se le ocurra mirar.
+Dos pruebas de usar y tirar (no van en la suite):
+
+- **La app abierta contra la app recién abierta.** Se cambia un puñado de
+  ajustes con la app abierta, como se hace (abrir Ajustes, volver), y se
+  compara píxel a píxel con la app abierta de cero con esos mismos
+  ajustes. En el globo, 195 estados que cubren todas las ternas de sus 31
+  opciones (62 582), de pie y tumbado: 1 167 pantallazos. En los otros
+  tres relojes, todas las parejas: 2 140.
+- **Paseos al azar**: dieciséis gestos seguidos (tarjetas, giros del
+  mundo, flechas, pellizcos, tumbar, dejarlo un rato, salir y volver) y la
+  misma comparación al final. 342 paseos, 1 695 pantallazos.
+- Y cada opción del menú de cada reloj, cambiada sola, a ver qué mueve.
+
+Lo que encontraron, arreglado:
+
+- **Tumbado, el mundo y el planetario dejaban de ser del mismo tamaño** al
+  cambiar en los ajustes la vista, el aro o la luna, hasta reabrir la app
+  (b69329b): 220 de 585 pantallazos distintos; ahora ninguno.
+- **"Mostrar alarmas en la esfera"** está en los ajustes y en la tarjeta de
+  las alarmas, y cambiado en un sitio el otro decía lo contrario
+  (655e01c).
+- **Opciones que no hacían nada donde salían**: los numerales "Ninguna" del
+  calendario (se veía igual que "Arábiga"); en el globo, "Cómo se hacen
+  las lecturas" y "Mostrar las barras apagadas"; en el globo y en el
+  solar, "Día o mes primero". Fuera (655e01c, 0d53937).
+- **Doce horas**: el reloj puesto a doce horas seguía escribiendo las
+  alarmas y los recordatorios en veinticuatro (0d53937).
+- **Las burbujas del reloj mundial del analógico**, amontonadas al poner el
+  teléfono de pie viniendo de otra tarjeta (ff594ec).
+- **El cronómetro se apunta en cada pulsación** y no solo al salir: si la
+  app se cae, la carrera no se pierde (0d53937).
+- **De noche, las obras del futuro** en Venus y en Marte y sus tintes se
+  pintaban con el brillo del día (176fc1a). Esto lo encontró el sabotaje.
+- Y nada retenido en memoria: abierta y cerrada cuarenta veces, no queda
+  ninguna de sus pantallas.
+
+221 roturas a propósito en total. A la primera escaparon 41; cada una
+tiene ya su prueba, o se quitó el código que no servía para nada.
+
+Suite completa: 2360 pruebas. Falló una, que era de cuando las nubes
+tardaban un día en irse del futuro y no seis horas; puesta al día, ninguna.
+Lint sin errores y 113 avisos (uno menos que en la 40.28). APK 40.29
+(versión 210), 7 376 127 bytes, md5 `d5a19c6166ddd25b782ba48da9680333`,
+firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87), para que
+se instale encima.
+
+Lo que queda, y lo que conviene saber:
+
+- **No se sabe qué cerró la app en el teléfono del propietario.** Lo
+  reproducido (el primer fotograma parado minuto y medio) da una pantalla
+  en blanco y un cierre de Android, y encaja con lo que contó, pero no se
+  ha visto su error. Si vuelve a pasar, está escrito en Ajustes → muy
+  avanzados → "Por qué se cerró", y se puede compartir.
+- **Nada de esto se ha visto en su teléfono.** En el emulado, casi todo;
+  los arreglos de la revisión de arriba, solo en las pruebas.
+- **La clave de firma sigue en este repositorio, que es público** (B-N5).
+- **Las nubes en directo, de noche, no ven las bajas**, y un suelo helado
+  puede pasar por nube: es lo que da el infrarrojo a 11 micras. Con el
+  canal de 3,9 se podría; idea sin hacer. Y el widget del globo no lleva
+  nubes, aunque ahora que tiene su hilo sería barato.
+- **En el planetario**, una obra sin contar late, y mientras late se
+  dibuja sin parar. Y los cometas, justo en el perihelio, quedan detrás
+  del disco del Sol: se ve la cola y no la cabeza (la órbita está a otra
+  escala, a propósito).
+- **Una cuenta atrás en pausa no se guarda** si la app se cierra; el
+  cronómetro sí. Visto en los paseos, sin hacer.
+- **En el globo, los temas claros** (Daylight, Classic ivory) no cambian
+  nada: es siempre de noche, como se pidió.
+- `BubblesOnTheStageTest` falla de vez en cuando con la máquina cargada, y
+  repetida pasa.
+- Siguen abiertos de antes: la neblina (A7/H11, sin reproducir), la
+  elección A/B del rótulo de la hora de alarma (40.25), la plantilla de
+  primera instalación (espera la copia de seguridad del propietario), la
+  letra N de la flecha del solar cortada en los bordes y el arranque con
+  el eje cambiado. Y el bloque de enero: la auditoría para Play (B-Enero),
+  el módulo wear y la minificación.
