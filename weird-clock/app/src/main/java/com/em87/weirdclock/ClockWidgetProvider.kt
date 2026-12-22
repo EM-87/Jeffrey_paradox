@@ -51,11 +51,7 @@ open class ClockWidgetProvider : AppWidgetProvider() {
     protected open val pinned: Face? get() = null
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (widgetId in appWidgetIds) {
-            appWidgetManager.updateAppWidget(
-                widgetId, buildViews(context, appWidgetManager, widgetId, pinned)
-            )
-        }
+        for (widgetId in appWidgetIds) show(context, appWidgetManager, widgetId, pinned)
         scheduleSkyTick(context, javaClass, pinned)
     }
 
@@ -75,9 +71,7 @@ open class ClockWidgetProvider : AppWidgetProvider() {
         newOptions: android.os.Bundle
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        appWidgetManager.updateAppWidget(
-            appWidgetId, buildViews(context, appWidgetManager, appWidgetId, pinned)
-        )
+        show(context, appWidgetManager, appWidgetId, pinned)
     }
 
     override fun onEnabled(context: Context) {
@@ -118,6 +112,11 @@ open class ClockWidgetProvider : AppWidgetProvider() {
                 scheduleSkyTick(context, javaClass, pinned)
             }
         }
+        // Not over until the worlds just handed to their painter are
+        // painted: an app with nothing on the screen and nobody waiting for
+        // it is one the phone may stop where it stands. It takes them in
+        // the order they came, so this is done after them.
+        goAsync()?.let { waited -> WORLD.post { waited.finish() } }
     }
 
     companion object {
@@ -358,12 +357,61 @@ open class ClockWidgetProvider : AppWidgetProvider() {
         ) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, cls))
-            for (id in ids) {
-                manager.updateAppWidget(id, buildViews(context, manager, id, pinned))
-            }
+            for (id in ids) show(context, manager, id, pinned)
             if (ids.isNotEmpty()) scheduleSkyTick(context, cls, pinned)
         }
 
+
+        /**
+         * Hands a widget what it is to show: there and then, or for a world
+         * when it has been painted — see [WORLD].
+         */
+        private fun show(context: Context, manager: AppWidgetManager, id: Int, pinned: Face?) {
+            val app = context.applicationContext ?: context
+            val face = pinned ?: Face.of(PreferenceManager.getDefaultSharedPreferences(app))
+            if (face != Face.HEMISPHERE) {
+                manager.updateAppWidget(id, buildViews(app, manager, id, pinned))
+                return
+            }
+            WORLD.post {
+                try {
+                    manager.updateAppWidget(id, buildViews(app, manager, id, pinned))
+                } catch (e: Throwable) {
+                    // Whatever it is, memory too: the widget goes on showing
+                    // the world of five minutes ago, and the app goes on.
+                    android.util.Log.w("ClockWidgetProvider", "the world could not be painted", e)
+                }
+            }
+        }
+
+        /**
+         * Who paints the world for the home screen.
+         *
+         * A world is seven trigonometric functions for a quarter of a
+         * million points and four pictures of it: a second or two on a
+         * phone whose code is cold, which it is whenever the app was not
+         * running already. It was done on the thread that opens the app,
+         * every five minutes, and first thing when the phone was picked up
+         * after longer than that — so somebody who took the phone out to
+         * look at the clock waited for the widget first, in front of a
+         * white screen. On a slow enough phone the app was given up for
+         * dead before the widget had anything on it.
+         *
+         * Only the world. The rest are quick, and are drawn with pens and
+         * tables the clocks on the app's own screen are being drawn with:
+         * two threads with one pen. What a world shares with the one in
+         * the app is shared with a lock already, since the app's looks
+         * things up on a thread of its own too — see
+         * [HemisphereView.lookUp].
+         */
+        private val WORLD: android.os.Handler by lazy {
+            val thread = android.os.HandlerThread("widget-world", android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            thread.start()
+            android.os.Handler(thread.looper)
+        }
+
+        /** For the tests: that painter, to be kept waiting and waited for. */
+        internal fun worldPainterForTest(): android.os.Handler = WORLD
 
         /** For the tests: the widget as it would be handed to a launcher. */
         internal fun viewsForTest(context: Context, id: Int, pinned: Face? = null): RemoteViews =

@@ -240,6 +240,22 @@ class DigitalFaceTest {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             assertNotNull("nobody was asked anything", c.get().faceDialog)
+            // Four answers, and to look at them four: the words of one
+            // stand well clear of the words of the next.
+            val list = c.get().faceDialog!!.listView
+            assertEquals(Face.entries.size, list.count)
+            val clear = 16 * context.resources.displayMetrics.density
+            for (i in 0 until list.count) {
+                val row = list.adapter.getView(i, null, list) as android.widget.TextView
+                row.measure(
+                    android.view.View.MeasureSpec.makeMeasureSpec(900, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.UNSPECIFIED
+                )
+                assertTrue(
+                    "answer $i touches the next: ${row.measuredHeight} px for ${row.layout.height} of words",
+                    row.measuredHeight - row.layout.height >= clear
+                )
+            }
             assertFalse(
                 "the app answered for them",
                 prefs.getBoolean(Prefs.FACE_ASKED, false)

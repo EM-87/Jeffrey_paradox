@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    One answer in a list of them, with room round it.
+
+    The platform's own row is as tall as a finger or as tall as its words,
+    whichever is more, and words that take two lines are more: two such
+    rows one under the other touch, and read as one answer of four lines.
+    It is the first question the app asks anybody.
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/text1"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="48dp"
+    android:paddingStart="?attr/dialogPreferredPadding"
+    android:paddingTop="10dp"
+    android:paddingEnd="?attr/dialogPreferredPadding"
+    android:paddingBottom="10dp"
+    android:textAppearance="?android:attr/textAppearanceMedium"
+    android:textColor="?attr/textColorAlertDialogListItem" />

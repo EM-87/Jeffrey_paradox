@@ -2312,11 +2312,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // paragraph about all of them: the choice decides what the app
         // *is*, and "you can change it later" underneath three bare nouns
         // is a paragraph about the dialog rather than about the clocks.
-        val names = Face.entries.map { getString(describeOf(it)) }.toTypedArray()
+        val names = Face.entries.map { getString(describeOf(it)) }
+        val rows = android.widget.ArrayAdapter(this, R.layout.row_question, names)
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.face_ask_title)
             .setCancelable(false)
-            .setItems(names) { _, which -> chooseFace(Face.entries[which]) }
+            .setAdapter(rows) { _, which -> chooseFace(Face.entries[which]) }
             .show()
             .also { faceDialog = it }
         return true
