@@ -36,6 +36,7 @@ object Orrery {
     const val J2000_MS = 946_728_000_000L
 
     private const val DAY_MS = 86_400_000.0
+    private const val HOUR_MS = 3_600_000L
 
     /**
      * The bodies, innermost first. The Moon is last because it is not a
@@ -352,6 +353,7 @@ object Orrery {
      * perihelion.
      */
     fun stepMs(body: Body, fromLongitude: Double, toLongitude: Double, atMs: Long = TimeKeeper.nowMs()): Long {
+        if (body == Body.MOON) return moonStepMs(shortWay(fromLongitude, toLongitude), atMs)
         val from = meanFromTrue(body, fromLongitude, atMs)
         var step = 0L
         // Twice round: the ellipse the body lands on is the ellipse of
@@ -364,6 +366,41 @@ object Orrery {
             step = (moved / 360.0 * periodDays(body) * DAY_MS).roundToLong()
         }
         return step
+    }
+
+    /**
+     * How long the Moon takes to go [byDeg] round from where it is at
+     * [atMs]: the time at which its true longitude — the one it is drawn
+     * at — has moved by exactly that.
+     *
+     * "La Luna salta unos 7° al soltarla." It has no ellipse of its own on
+     * this dial to run Kepler's equation backwards on — its unevenness is
+     * the sum of a dozen terms of [Ephemeris], the equation of the centre
+     * the largest at ±6.3° — so the finger's angle was taken as its mean
+     * longitude, and the Moon, drawn at its true one, slid off the finger
+     * by the difference: 7.5° on a quarter turn, as a median.
+     *
+     * Newton's method on the longitude itself instead: L(t) − L₀ − Δ is
+     * the error at the instant t, the slope dL/dt is read off the
+     * ephemeris an hour either side, and the step is corrected by the
+     * error over the slope. The first guess is the mean motion's, never
+     * more than sixteen degrees out, and three rounds from there leave the
+     * Moon within a two-hundredth of a second of arc of the finger: two
+     * leave a third of a second, and three from a standing start four
+     * seconds.
+     */
+    private fun moonStepMs(byDeg: Double, atMs: Long): Long {
+        val target = wrap(Ephemeris.moonLongitudeJ2000(atMs) + byDeg)
+        var step = byDeg / 360.0 * periodDays(Body.MOON) * DAY_MS
+        repeat(3) {
+            val at = atMs + step.roundToLong()
+            val off = shortWay(target, Ephemeris.moonLongitudeJ2000(at))
+            val slope = shortWay(
+                Ephemeris.moonLongitudeJ2000(at - HOUR_MS), Ephemeris.moonLongitudeJ2000(at + HOUR_MS)
+            ) / (2.0 * HOUR_MS)
+            step -= off / slope
+        }
+        return step.roundToLong()
     }
 
     /**
