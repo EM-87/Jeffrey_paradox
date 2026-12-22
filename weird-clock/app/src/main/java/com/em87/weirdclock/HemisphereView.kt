@@ -360,6 +360,10 @@ class HemisphereView @JvmOverloads constructor(
     class Place(val lat: Double, val lon: Double, val zone: java.util.TimeZone, val colour: Int, val name: String = "") {
         /** Which side of its dot its word was last put, so that it stays there while it can. */
         internal var side = 0
+
+        /** Its word, and the minute it was made for: the world is drawn twenty times a second and its cities' hours turn over once a minute. */
+        internal var said = ""
+        internal var saidFor = Long.MIN_VALUE
     }
 
     /** The world clock's cities, each a dot of its own colour on the world. */
@@ -562,10 +566,9 @@ class HemisphereView @JvmOverloads constructor(
     private fun bearingAt(x: Float, y: Float): Double =
         Math.toDegrees(kotlin.math.atan2((y - height / 2f).toDouble(), (x - width / 2f).toDouble()))
 
-    /** How far from the middle, as a share of the world's own radius. */
+    /** How far from the middle, as a share of the world's own radius, as it is drawn: opened out with no moon beside it, that is to the edge. */
     private fun intoWorld(x: Float, y: Float): Float {
-        val r = min(width, height) *
-            Hemisphere.worldRadius(zoom, ringed())
+        val r = worldR()
         if (r <= 0f) return Float.MAX_VALUE
         return kotlin.math.hypot(x - width / 2f, y - height / 2f) / r
     }
@@ -1274,8 +1277,47 @@ class HemisphereView @JvmOverloads constructor(
         groundPhoto = null
     }
 
-    /** How big the projected discs are drawn, whatever size the view is. */
-    private fun bakeSize(): Int = 512
+    /**
+     * Has the projection for the world as it is looked at worked out
+     * somewhere else, unless it is there or on its way. Whether it is there.
+     *
+     * It is seven trigonometric functions for each of a quarter of a
+     * million points, and was the most of what the app did before its
+     * first frame: a window with nothing on it for as long as that takes
+     * on a phone that has just been given a new version of the app, whose
+     * code it has not got ready yet. Until it comes the world is painted
+     * a quarter as fine each way, which is a sixteenth of the work — see
+     * [bake] — and then comes sharp.
+     */
+    private fun projected(): Boolean {
+        val elsewhere = lookUp ?: return true
+        val way = view
+        val over = hereLat()
+        // This view's own, or the one kept for all of them, which a widget
+        // looking another way has the use of too.
+        if (disc?.takeIf { it.view == way && it.size == BAKE && it.hereLat == over } != null) return true
+        if (DiscProjection.ready(way, BAKE, over) != null) return true
+        val wanted = "$way/$over"
+        if (projecting == wanted) return false
+        projecting = wanted
+        elsewhere.execute {
+            val made = try {
+                DiscProjection.of(way, BAKE, over)
+            } catch (e: Throwable) {
+                // With no room for it the world stays as coarse as it is.
+                android.util.Log.w("HemisphereView", "the world could not be projected", e)
+                null
+            }
+            if (made != null) android.os.Handler(android.os.Looper.getMainLooper()).post {
+                projecting = null
+                invalidate()
+            }
+        }
+        return false
+    }
+
+    /** The view and the place under it whose projection is on its way. */
+    private var projecting: String? = null
 
     /**
      * Projects the two maps into two discs.
@@ -1291,7 +1333,13 @@ class HemisphereView @JvmOverloads constructor(
         // turned swaps the day map and empties the discs, and the key
         // knows nothing about months.
         if (!maps()) return
-        val size = bakeSize()
+        // Waiting for its projection a world already painted stays as it
+        // is, since a place that has moved down the road is no reason for
+        // the earth to go out of focus; and one that is not is painted
+        // coarse meanwhile — see [projected].
+        val sharp = projected()
+        if (!sharp && dayDisc?.width == BAKE) return
+        val size = if (sharp) BAKE else FIRST_BAKE
         // On the ball the turn is baked in, a step at a time; from over
         // you it is too, and it is your own longitude, which does not
         // move; on the two views down a pole it is not, and the disc is
@@ -1477,6 +1525,9 @@ class HemisphereView @JvmOverloads constructor(
     internal fun projectedHereForTest(): Int = projectedHere
 
     internal fun paintedForTest(): List<Int> = painted.toList()
+
+    /** For the tests: how many points across the world is painted, nought before it is. */
+    internal fun grainForTest(): Int = dayDisc?.width ?: 0
 
     /** The lights of last night, projected, for the dark side. */
     private var lightDisc: Bitmap? = null
@@ -1707,6 +1758,9 @@ class HemisphereView @JvmOverloads constructor(
         // by: asked only for another day, a world turned through the
         // hours wore one of them for a second and then jumped to wherever
         // the finger had got to.
+        // The world itself is asked for first: what is looked up somewhere
+        // else is looked up in the order it is asked.
+        projected()
         if (cloudsOn != null || lightsOn != null || photoOn != null) {
             val hour = ms / LiveClouds.HOUR_MS
             val at = android.os.SystemClock.uptimeMillis()
@@ -1731,7 +1785,7 @@ class HemisphereView @JvmOverloads constructor(
                 // is not, and nothing was drawn until every picture on
                 // the phone had been made into a sky.
                 val elsewhere = lookUp
-                if (elsewhere != null) wearLater(elsewhere, ms) else asking()(ms)()
+                if (elsewhere != null) wearLater(elsewhere, ms) else for (ask in asking()) ask(ms)()
             }
         }
         bake(-subLon + pin)
@@ -1788,7 +1842,7 @@ class HemisphereView @JvmOverloads constructor(
     private var lookingUp = false
 
     /** For the tests: whether an answer about another day is on its way. */
-    internal fun lookingUpForTest(): Boolean = lookingUp
+    internal fun lookingUpForTest(): Boolean = lookingUp || projecting != null
 
     /**
      * Everything this globe asks the stores, as one question that can be
@@ -1797,8 +1851,12 @@ class HemisphereView @JvmOverloads constructor(
      *
      * Taken hold of here, where the globe's own fields can be read, and
      * not where the question is put.
+     *
+     * The day's weather, and then the night's lights: two questions, so
+     * that the clouds are on as soon as there are clouds, and do not wait
+     * for the lights to be worked out as well.
      */
-    private fun asking(): (Long) -> (() -> Unit) {
+    private fun asking(): List<(Long) -> (() -> Unit)> {
         val sky = cloudsOn
         val ground = photoOn
         val named = cloudsDayOn
@@ -1809,15 +1867,17 @@ class HemisphereView @JvmOverloads constructor(
         // copies it in and does not project it. The ball's is painted at
         // each step of its turn, with the rest of the world.
         val steady = steadyTurn()
-        val flat = disc?.takeIf { steady != null && it.view == view && it.size == bakeSize() && it.hereLat == hereLat() }
+        val way = view
+        val over = hereLat()
         val wearing = clouds
-        return { ms ->
+        val weather = { ms: Long ->
             val veil = sky?.invoke(ms)
+            val flat = if (steady != null) DiscProjection.ready(way, BAKE, over) else null
             val ready = if (flat != null && steady != null && veil != null && veil !== wearing) paintSky(flat, veil, steady) else null
             val picture = ground?.invoke(ms)
             val day = named?.invoke(ms)
-            val lit = lamps?.invoke(ms)
             val wear: () -> Unit = {
+                val another = (sky != null && veil !== clouds) || (ground != null && picture !== photo)
                 // The first of it comes on over a moment and not all at once.
                 if (lookUp != null && clouds == null && photo == null && (veil != null || picture != null)) {
                     weatherSince = android.os.SystemClock.uptimeMillis().coerceAtLeast(1L)
@@ -1831,11 +1891,20 @@ class HemisphereView @JvmOverloads constructor(
                     cloudsWorn = day?.day
                     cloudsOff = day?.offDays ?: 0
                 }
-                if (lamps != null) lights = lit
+                if (another) onDressed?.invoke()
             }
             wear
         }
+        if (lamps == null) return listOf(weather)
+        return listOf(weather, { ms: Long ->
+            val lit = lamps(ms)
+            val wear: () -> Unit = { lights = lit }
+            wear
+        })
     }
+
+    /** Told each time the world has put on another day's weather, or another hour's. */
+    var onDressed: (() -> Unit)? = null
 
     /**
      * The weather of [ms], looked up somewhere else and worn when it
@@ -1860,8 +1929,8 @@ class HemisphereView @JvmOverloads constructor(
         wantedMs = ms
         if (lookingUp) return
         lookingUp = true
-        val ask = asking()
-        elsewhere.execute {
+        val asks = asking()
+        for ((n, ask) in asks.withIndex()) elsewhere.execute {
             // A store that cannot answer leaves the world as it is, and
             // leaves it able to ask again: the same store asked on the
             // thread that draws would have taken the app down with it.
@@ -1875,7 +1944,6 @@ class HemisphereView @JvmOverloads constructor(
             // By the looper and not by the view: a view that is not on a
             // screen keeps what it is posted until it is on one.
             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                lookingUp = false
                 // Not if the world has been let go and is back at now: an
                 // answer about the day it was turned to would be laid over
                 // it, until the next.
@@ -1883,6 +1951,8 @@ class HemisphereView @JvmOverloads constructor(
                     wear?.invoke()
                     invalidate()
                 }
+                if (n < asks.size - 1) return@post
+                lookingUp = false
                 // And then whatever was asked while this was on its way,
                 // if it is about another hour.
                 val now = wantedMs
@@ -2718,13 +2788,17 @@ class HemisphereView @JvmOverloads constructor(
             val y = cy + (on[1] * r).toFloat()
             taken += RectF(x - ring, y - ring, x + ring, y + ring)
         }
-        val said = places.map { placeSays(it, now) }
+        val minute = Math.floorDiv(now, 60_000L)
+        for (place in places) if (place.saidFor != minute) {
+            place.said = placeSays(place, now)
+            place.saidFor = minute
+        }
         val words = arrayOfNulls<RectF>(places.size)
         // Twice round: the first put down did not know where the last
         // would have to go.
         repeat(2) {
             for ((i, place) in places.withIndex()) {
-                val wide = ink.measureText(said[i]) + 2 * pad
+                val wide = ink.measureText(place.said) + 2 * pad
                 val others = taken + words.filterIndexed { j, _ -> j != i }.filterNotNull()
                 place.side = sideFor(dots[i * 3], dots[i * 3 + 1], wide, high, ring + pad, place.side, others)
                 words[i] = wordAt(place.side, dots[i * 3], dots[i * 3 + 1], wide, high, ring + pad)
@@ -2741,7 +2815,7 @@ class HemisphereView @JvmOverloads constructor(
             fill.alpha = 255
             ink.color = place.colour
             ink.alpha = (255 * seen).toInt()
-            canvas.drawText(said[i], at.left + pad, at.centerY() + ink.textSize * 0.36f, ink)
+            canvas.drawText(place.said, at.left + pad, at.centerY() + ink.textSize * 0.36f, ink)
             ink.alpha = 255
         }
         ink.textAlign = Paint.Align.CENTER
@@ -3122,6 +3196,10 @@ class HemisphereView @JvmOverloads constructor(
             }
             return SkyPainted(sky, disc.view, disc.size, turn, pixels)
         }
+
+        /** How many points across the projected discs are, whatever size the view is, and until the projection for that is there. */
+        const val BAKE = 512
+        const val FIRST_BAKE = 128
 
         /**
          * A thread for looking things up for a world that is being

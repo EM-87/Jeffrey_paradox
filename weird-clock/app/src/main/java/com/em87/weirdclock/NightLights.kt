@@ -1,8 +1,5 @@
 package com.em87.weirdclock
 
-import java.util.Locale
-import java.util.TimeZone
-
 /**
  * The lights of the earth at night, photographed from orbit, as a
  * request and a set of rules.
@@ -100,16 +97,7 @@ object NightLights {
      * business — it shows the day before — so this does not ask thirty
      * hours back the way the clouds do.
      */
-    fun dayFor(atMs: Long): String {
-        val utc = java.util.Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-        utc.timeInMillis = atMs
-        return String.format(
-            Locale.US, "%04d-%02d-%02d",
-            utc.get(java.util.Calendar.YEAR),
-            utc.get(java.util.Calendar.MONTH) + 1,
-            utc.get(java.util.Calendar.DAY_OF_MONTH)
-        )
-    }
+    fun dayFor(atMs: Long): String = CivilDays.nameOf(CivilDays.dayOf(atMs, 0))
 
     /** Whether a day is the one the satellite is still flying over. */
     fun stillFilling(day: String, nowMs: Long): Boolean = day == dayFor(nowMs)

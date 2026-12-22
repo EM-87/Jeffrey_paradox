@@ -45,6 +45,22 @@ object CivilDays {
         return Triple(if (m <= 2) y + 1 else y, m, d)
     }
 
+    /**
+     * A day the way files and services write it: 2026-12-22. By hand, a
+     * Calendar and a Formatter being a hundred times the work, and a year
+     * of these is asked for every time the globe looks for its pictures.
+     */
+    fun nameOf(epochDay: Int): String {
+        val (year, month, day) = dateOf(epochDay)
+        return buildString(10) {
+            append(year.toString().padStart(4, '0')).append('-')
+            if (month < 10) append('0')
+            append(month).append('-')
+            if (day < 10) append('0')
+            append(day)
+        }
+    }
+
     /** Which day a wall-clock instant falls on, in the zone it is read in. */
     fun dayOf(nowMs: Long, zoneOffsetMs: Int): Int =
         Math.floorDiv(nowMs + zoneOffsetMs, DAY_MS).toInt()

@@ -51,6 +51,35 @@ class DigitalBeepTest {
 
     // ---------------------------------------------------------- the sound
 
+    /**
+     * Half a sound on the disc is written again and not played for ever as
+     * the nothing it is: the tick and the beep are written the first time
+     * the app is opened, and it may be closed in the middle of it. And
+     * written so that there is never half of one.
+     */
+    @Test
+    fun `a sound cut short is written again`() {
+        val player = ChimePlayer()
+        val dir = File(context.cacheDir, "sounds").apply { mkdirs() }
+        val file = File(dir, "tick.wav")
+        assertFalse("one that is not there is whole", player.whole(file))
+        player.writeWav(file, player.toPcm(player.tickSamples()))
+        assertTrue(player.whole(file))
+        assertEquals("left something beside it", listOf("tick.wav"), dir.list()!!.toList())
+        val all = file.readBytes()
+        for (left in listOf(0, 20, 44, 1_000, all.size - 2)) {
+            file.writeBytes(all.copyOf(left))
+            assertFalse("$left bytes of ${all.size} are taken for all of it", player.whole(file))
+        }
+        // And the app's own, found cut short as it opens.
+        val tick = File(context.cacheDir, "tick3.wav")
+        tick.writeBytes(all.copyOf(1_000))
+        player.prepareTick(context)
+        val deadline = System.currentTimeMillis() + 10_000L
+        while (!player.whole(tick) && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        assertTrue("the tick is half a tick still", player.whole(tick))
+    }
+
     /** How much of [samples] is at [hz], as the height of a sine of that pitch. */
     private fun heightAt(samples: FloatArray, hz: Double, rate: Double): Double {
         var re = 0.0

@@ -75,7 +75,11 @@ class WorldTurnedPastMidnightTest {
         }
     }
 
+    // With the world's projection there already, which would be asked for
+    // somewhere else too — see [WorldFramesTest] — and is not what is
+    // counted here.
     private fun globe(store: Store, elsewhere: Executor?): HemisphereView = HemisphereView(context).apply {
+        DiscProjection.of(Hemisphere.View.NORTH, HemisphereView.BAKE)
         theme = ClockThemes.MIDNIGHT
         view = Hemisphere.View.NORTH
         atMs = noon

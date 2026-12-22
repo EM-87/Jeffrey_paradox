@@ -6590,8 +6590,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         if (LiveCloudStore.wanted(this)) LiveCloudStore.refreshInBackground(this)
         if (PhotoStore.wanted(this)) PhotoStore.refreshInBackground(this)
         // And everything the phone already has, made ready before a finger
-        // turns the world through it.
-        CloudLayers.preload(this)
+        // turns the world through it — once the world has on what it is to
+        // wear now, which is not to wait for the hours it may be turned to.
+        world.onDressed = { CloudLayers.preload(this) }
         // And last night's lights, the same way: read off the disc,
         // fetched on threads of their own that touch nothing but files.
         world.lightsOn = { at -> NightLightStore.skyFor(this, at) }

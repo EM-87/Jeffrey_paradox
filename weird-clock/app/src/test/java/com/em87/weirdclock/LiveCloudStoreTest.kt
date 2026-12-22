@@ -519,6 +519,52 @@ class LiveCloudStoreTest {
         assertEquals(listOf("05:00", "04:00", "03:00", "02:00", "01:00", "00:00"), service.frames().drop(before))
     }
 
+    /**
+     * What an hour was made into is kept, so that the next time the app is
+     * opened its clouds are read back and not made again: "no cargan las
+     * nubes". The same to the byte; made again when either of its pictures
+     * is another, when what is kept is cut short, or when there is none.
+     */
+    @Test
+    fun `an hour made is read back the next time the app is opened`() {
+        for (h in 4..5) {
+            File(context.cacheDir, "live-${at(h) / minute}-v.jpg").writeBytes(bytes("nowcoast-vis-2026-11-24T%02d.jpg".format(h)))
+            File(context.cacheDir, "live-${at(h) / minute}.jpg").writeBytes(bytes("nowcoast-ir-2026-11-24T%02d.jpg".format(h)))
+        }
+        val kept = File(context.cacheDir, "live-${at(5) / minute}.made")
+        val built = LiveCloudStore.builtForTest()
+        val began = System.nanoTime()
+        val made = LiveCloudStore.cached(context, now)!!
+        val took = (System.nanoTime() - began) / 1e6
+        assertEquals(1, LiveCloudStore.builtForTest() - built)
+        assertTrue("nothing kept of it", kept.isFile)
+        // Closed, and opened again.
+        LiveCloudStore.closeForTest()
+        val again = System.nanoTime()
+        val read = LiveCloudStore.cached(context, now)!!
+        println("MEASURE an hour's cloud: made in %.0f ms, read back in %.1f, %d kB".format(took, (System.nanoTime() - again) / 1e6, kept.length() / 1000))
+        assertEquals("it was made again", 1, LiveCloudStore.builtForTest() - built)
+        assertEquals(made.width to made.height, read.width to read.height)
+        assertTrue("not the same cloud", read.cover.contentEquals(made.cover) && read.kept!!.contentEquals(made.kept!!))
+        // Another picture of the hour, of either kind.
+        for ((n, name) in listOf("live-${at(5) / minute}.jpg", "live-${at(5) / minute}-v.jpg").withIndex()) {
+            val picture = File(context.cacheDir, name)
+            picture.setLastModified(picture.lastModified() + 5_000L)
+            LiveCloudStore.closeForTest()
+            LiveCloudStore.cached(context, now)!!
+            assertEquals("not made again for another $name", 2 + n, LiveCloudStore.builtForTest() - built)
+        }
+        // Cut short, as a phone that was turned off may leave it.
+        kept.writeBytes(kept.readBytes().let { it.copyOf(it.size / 2) })
+        LiveCloudStore.closeForTest()
+        assertTrue(LiveCloudStore.cached(context, now)!!.cover.contentEquals(made.cover))
+        assertEquals("half of one was taken for all of it", 4, LiveCloudStore.builtForTest() - built)
+        // And it goes with its hour.
+        LiveCloudStore.forget(context)
+        assertEquals("left behind", emptyList<String>(), context.cacheDir.list()!!.filter { it.startsWith("live-") })
+    }
+
+
     /** What the settings row says is on the phone. */
     @Test
     fun `the row says which frames the phone has`() {

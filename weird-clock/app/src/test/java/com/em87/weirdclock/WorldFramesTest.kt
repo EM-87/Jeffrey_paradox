@@ -162,6 +162,7 @@ class WorldFramesTest {
             val next = halfCloud()
             world.cloudsOn = { ms -> if (ms < noon() - 30 * 60_000L) next else first }
             world.lookUp = HemisphereView.ELSEWHERE
+            DiscProjection.of(which, HemisphereView.BAKE)
             frame(world)
             val painted = world.paintedForTest()
             val here = world.projectedHereForTest()
@@ -210,6 +211,7 @@ class WorldFramesTest {
             val next = halfCloud()
             world.cloudsOn = { ms -> if (ms < noon() - 30 * 60_000L) next else first }
             world.lookUp = HemisphereView.ELSEWHERE
+            DiscProjection.of(Hemisphere.View.NORTH, HemisphereView.BAKE)
             frame(world)
             world.windForTest(-2 * 3_600_000L)
             frame(world)
@@ -219,6 +221,10 @@ class WorldFramesTest {
             val third = cloudOf(Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888).also { it.eraseColor(0xFF000000.toInt()) })
             if (meantime == "another cloud") world.clouds = third else world.view = Hemisphere.View.SOUTH
             world.cloudsOn = null
+            // The other pole's projection is worked out elsewhere, and the
+            // world is coarse until it comes.
+            frame(world)
+            world.handedWhatItAskedFor()
             val worn = picture(world)
             // With the same history: the sun's light and the night are
             // kept until the sun has moved, and a new view works them out
@@ -231,6 +237,60 @@ class WorldFramesTest {
             var differ = 0
             for (y in 0 until worn.height) for (x in 0 until worn.width) if (worn.getPixel(x, y) != fresh.getPixel(x, y)) differ++
             assertEquals("with $meantime in the meantime, the disc painted elsewhere was worn", 0, differ)
+        }
+    }
+
+    /**
+     * The first frame does not wait for the world's projection, which is a
+     * quarter of a million points of trigonometry: it is worked out
+     * somewhere else, the world is painted coarse meanwhile, and then it is
+     * the very picture of one that waited. "Withescreen me ha saltado en
+     * modo hemisférico": most of what the app did before its first frame
+     * was this.
+     */
+    @Test
+    fun `the world is there at once, coarse, and sharp when its projection comes`() {
+        for (which in listOf(Hemisphere.View.NORTH, Hemisphere.View.GLOBE, Hemisphere.View.HERE)) {
+            val waited = globe(which).apply { latitude = 40.4; longitude = -3.7 }
+            val fine = picture(waited)
+            // Somebody else's is the one that is kept.
+            DiscProjection.of(Hemisphere.View.SOUTH, HemisphereView.BAKE)
+            val queue = ArrayDeque<Runnable>()
+            val world = globe(which).apply { latitude = 40.4; longitude = -3.7; lookUp = java.util.concurrent.Executor { queue.addLast(it) } }
+            val coarse = picture(world)
+            assertEquals("${which.key}: not painted coarse", HemisphereView.FIRST_BAKE, world.grainForTest())
+            assertEquals(
+                "${which.key}: projected on the thread that draws", null,
+                DiscProjection.ready(which, HemisphereView.BAKE, if (which == Hemisphere.View.HERE) 40.4 else 0.0)
+            )
+            assertEquals("${which.key}: not asked for elsewhere", 1, queue.size)
+            // Coarse, it is still that world: its colours are the fine one's, a few levels out.
+            var apart = 0L
+            for (y in 0 until 1000 step 5) for (x in 0 until 1000 step 5) {
+                val a = coarse.getPixel(x, y)
+                val b = fine.getPixel(x, y)
+                apart += Math.abs((a shr 8 and 0xFF) - (b shr 8 and 0xFF))
+            }
+            println("MEASURE ${which.key}, coarse against fine: %.2f levels apart of green on average".format(apart / 40_000.0))
+            assertTrue("${which.key}: coarse, it is another world: $apart", apart / 40_000.0 < 6.0)
+            // Drawn again before it comes: not asked for twice.
+            frame(world)
+            assertEquals(1, queue.size)
+            Thread(queue.removeFirst()).apply { start(); join() }
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            val sharp = picture(world)
+            assertEquals("${which.key}: still coarse", HemisphereView.BAKE, world.grainForTest())
+            assertTrue("${which.key}: not the picture of a world that waited", sharp.sameAs(fine))
+            if (which != Hemisphere.View.HERE) continue
+            // And a place that has moved down the road is no reason to go
+            // out of focus: as it was until the new one comes.
+            world.latitude = 40.41
+            frame(world)
+            assertEquals("out of focus for a street's worth", HemisphereView.BAKE, world.grainForTest())
+            assertEquals(1, queue.size)
+            Thread(queue.removeFirst()).apply { start(); join() }
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertTrue("the world never moved with the place", picture(world).sameAs(picture(globe(which).apply { latitude = 40.41; longitude = -3.7 })))
         }
     }
 

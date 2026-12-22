@@ -86,7 +86,7 @@ class DiscProjection(val view: Hemisphere.View, val size: Int, val hereLat: Doub
         const val OFF = -1f
 
         /**
-         * The last projection worked out, shared.
+         * The last projection worked out of each size, shared.
          *
          * A widget paints the world through a view of its own, made for
          * the picture and thrown away, and every one of them used to do
@@ -94,20 +94,21 @@ class DiscProjection(val view: Hemisphere.View, val size: Int, val hereLat: Doub
          * nearly always looking the same way, so one kept answer serves
          * them all; a different view simply replaces it.
          */
-        @Volatile
-        private var last: DiscProjection? = null
+        private val kept = HashMap<Int, DiscProjection>()
 
         /** How many have been worked out, for the tests. */
         @Volatile
         var built = 0
             private set
 
-        fun of(view: Hemisphere.View, size: Int, hereLat: Double = 0.0): DiscProjection {
-            last?.let { if (it.view == view && it.size == size && it.hereLat == hereLat) return it }
-            return DiscProjection(view, size, hereLat).also {
-                last = it
+        /** The projection, if it is one of those kept: null and it is still to be worked out. */
+        fun ready(view: Hemisphere.View, size: Int, hereLat: Double = 0.0): DiscProjection? =
+            synchronized(kept) { kept[size]?.takeIf { it.view == view && it.hereLat == hereLat } }
+
+        fun of(view: Hemisphere.View, size: Int, hereLat: Double = 0.0): DiscProjection =
+            ready(view, size, hereLat) ?: DiscProjection(view, size, hereLat).also {
+                synchronized(kept) { kept[size] = it }
                 built++
             }
-        }
     }
 }

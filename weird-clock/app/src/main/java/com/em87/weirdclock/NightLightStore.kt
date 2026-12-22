@@ -254,6 +254,7 @@ object NightLightStore {
             rawFloorFor = rawLayer.lum
         }
         val both = cleanLayer != null && rawLayer != null
+        if (cleanLayer != null && rawLayer != null) measured = Measured(cleanLayer.day, rawLayer.day, floor)
         return Sky(
             mode, cleanLayer, rawLayer, floor,
             rawFloor = if (rawLayer != null) rawFloor else NightLights.RAW_FLOOR,
@@ -303,15 +304,45 @@ object NightLightStore {
 
     /**
      * The residue floor of the night on the phone, if both layers are on
-     * and there: the one already worked out for the globe, or worked out
-     * now for the settings row.
+     * and there and it has been worked out: [skyFor] does, for the globe or
+     * for the settings when they find it has not — see [measure]. Not here:
+     * it is a dozen passes over a megapixel, and the settings open on the
+     * thread that draws.
      */
     fun residueFloorNow(context: Context, nowMs: Long = TimeKeeper.nowMs()): Int? {
         val mode = mode(context)
         if (!mode.clean || !mode.raw) return null
-        val sky = skyFor(context, nowMs) ?: return null
-        if (sky.clean == null || sky.raw == null) return null
-        return sky.residueFloor
+        val (cleanDay, rawDay) = daysNow(context, nowMs)
+        return measured?.takeIf { it.cleanDay == cleanDay && it.rawDay == rawDay }?.floor
+    }
+
+    /** The last floor worked out and the two nights it is of, to be read without waiting for one that is being. */
+    private class Measured(val cleanDay: String, val rawDay: String, val floor: Int)
+
+    @Volatile
+    private var measured: Measured? = null
+
+    /**
+     * Has the floor worked out where nothing is waiting, if both layers are
+     * on and there and it has not been, and then does [then] on the thread
+     * that draws.
+     */
+    fun measure(context: Context, then: () -> Unit) {
+        val now = TimeKeeper.nowMs()
+        val mode = mode(context)
+        if (!mode.clean || !mode.raw || residueFloorNow(context, now) != null) return
+        val (cleanDay, rawDay) = daysNow(context, now)
+        if (cleanDay == null || rawDay == null) return
+        val app = context.applicationContext
+        Thread {
+            try {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                skyFor(app, now)
+                android.os.Handler(android.os.Looper.getMainLooper()).post(then)
+            } catch (e: Throwable) {
+                android.util.Log.w("NightLightStore", "the night's floor could not be measured", e)
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     /** Whether what is on disk is old enough to be worth adding to. */

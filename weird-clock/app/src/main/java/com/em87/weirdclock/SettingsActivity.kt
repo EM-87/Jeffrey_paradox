@@ -1124,6 +1124,9 @@ class SettingsActivity : AppCompatActivity() {
                 // sign in it — "50% lit" — is read as a conversion and
                 // throws. Doubled, it is a per cent sign again.
                 row.summary = NightLightStore.describe(requireContext()).replace("%", "%%")
+                NightLightStore.measure(requireContext()) {
+                    if (isAdded) row.summary = NightLightStore.describe(requireContext()).replace("%", "%%")
+                }
                 row.setOnPreferenceChangeListener { _, value ->
                     // Turned off, the pictures go; turned on, they are
                     // fetched when the globe is next looked at.

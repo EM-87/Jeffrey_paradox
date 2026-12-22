@@ -99,6 +99,9 @@ object LiveCloudStore {
 
     /** What comes after the minute in the name of an hour's visible picture. */
     private const val SEEN = "-v"
+
+    /** And in place of a picture's ending, for what the hour was made into. */
+    private const val MADE = ".made"
     private const val WHEN_KEY = "pref_live_clouds_at"
 
     /**
@@ -197,7 +200,10 @@ object LiveCloudStore {
             hour -= LiveClouds.HOUR_MS
         }
         for ((on, at) in pictures(context)) {
-            if (newest - at >= KEEP_MS) on.delete()
+            if (newest - at >= KEEP_MS) {
+                on.delete()
+                madeFile(context, at).delete()
+            }
         }
         return got > 0
     }
@@ -220,7 +226,6 @@ object LiveCloudStore {
      */
     fun refreshInBackground(context: Context, patient: Boolean = false) {
         val now = TimeKeeper.nowMs()
-        if (!(if (patient) due(context, now) else stale(context, now))) return
         synchronized(this) {
             if (fetching) return
             fetching = true
@@ -229,7 +234,7 @@ object LiveCloudStore {
         Thread {
             try {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                refresh(app, now)
+                if (if (patient) due(app, now) else stale(app, now)) refresh(app, now)
             } catch (e: Throwable) {
                 android.util.Log.w("LiveCloudStore", "the hour's clouds could not be fetched", e)
             } finally {
@@ -266,14 +271,64 @@ object LiveCloudStore {
         val seen = seenFile(context, of)
         val key = "$of@${on.lastModified()}+${seen.lastModified()}"
         shelf[key]?.let { return it }
+        madeBefore(context, of, key)?.let { return shelf.keep(key, it) }
         val (w, h, infrared) = pixelsOf(on) ?: return null
         val visible = pixelsOf(seen)?.third
         val sun = Hemisphere.subsolar(of)
         val kept = LiveClouds.kept(infrared, w, h)
         val field = SatelliteClouds.Field(w, h, LiveClouds.field(infrared, visible, w, h, sun[0], sun[1], kept), kept)
         synchronized(this) { built++ }
+        keepMade(context, of, key, field)
         return shelf.keep(key, field)
     }
+
+    /** What an hour's pictures were made into, beside them on the disc. */
+    private fun madeFile(context: Context, atMs: Long): File =
+        File(context.cacheDir, PREFIX + atMs / 60_000L + MADE)
+
+    /**
+     * What tells one making of an hour from another: its pictures, by when
+     * they were written, and the app that made it, by when it was put on
+     * the phone — a new version may make something else of them.
+     */
+    private fun madeAs(context: Context, key: String): String =
+        "$key/${context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime}"
+
+    /**
+     * An hour as it was made the last time the app was open, or null.
+     *
+     * Making it takes a phone most of a second, for each of a dozen hours,
+     * and every time the app was opened it began again: the globe stood
+     * there bare and the clouds came on when they came — "no cargan las
+     * nubes". Read back it is a few milliseconds.
+     */
+    private fun madeBefore(context: Context, of: Long, key: String): SatelliteClouds.Field? = try {
+        java.io.DataInputStream(java.util.zip.InflaterInputStream(madeFile(context, of).inputStream().buffered(1 shl 16))).use { on ->
+            if (on.readUTF() != madeAs(context, key)) return null
+            val w = on.readInt()
+            val h = on.readInt()
+            SatelliteClouds.Field(w, h, ByteArray(w * h).also { on.readFully(it) }, ByteArray(w * h).also { on.readFully(it) })
+        }
+    } catch (e: Exception) {
+        // Not there, or cut short: made from its pictures.
+        null
+    }
+
+    private fun keepMade(context: Context, of: Long, key: String, field: SatelliteClouds.Field) {
+        val whole = field.kept ?: return
+        val bytes = java.io.ByteArrayOutputStream(1 shl 18)
+        java.io.DataOutputStream(java.util.zip.DeflaterOutputStream(bytes, java.util.zip.Deflater(java.util.zip.Deflater.BEST_SPEED))).use { out ->
+            out.writeUTF(madeAs(context, key))
+            out.writeInt(field.width)
+            out.writeInt(field.height)
+            out.write(field.cover)
+            out.write(whole)
+        }
+        write(madeFile(context, of), bytes.toByteArray())
+    }
+
+    /** For the tests: what is kept in memory let go of, as when the app is closed. */
+    internal fun closeForTest() = shelf.clear()
 
     // Every hour the phone keeps, made: half a megabyte each — its cloud
     // and how much of each pixel is the hour's — and twelve hours of
@@ -317,7 +372,10 @@ object LiveCloudStore {
     fun forget(context: Context) {
         shelf.clear()
         CloudLayers.forget()
-        for ((on, _) in pictures(context)) on.delete()
+        for ((on, at) in pictures(context)) {
+            on.delete()
+            madeFile(context, at).delete()
+        }
         PreferenceManager.getDefaultSharedPreferences(context).edit().remove(WHEN_KEY).remove(FLOOR_KEY).apply()
     }
 

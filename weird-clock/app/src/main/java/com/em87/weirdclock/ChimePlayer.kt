@@ -58,6 +58,9 @@ class ChimePlayer {
         /** And the tick's, for the same reason: it was 0.3. */
         internal const val TICK_HEIGHT = 0.9
 
+        /** What stands before the sound in a .wav file, the last four of it saying how long the sound is. */
+        private const val HEADER_BYTES = 44
+
         /** Named with a number, so a changed beep is not the old file. */
         private const val BEEP_FILE = "beep3.wav"
 
@@ -253,11 +256,11 @@ class ChimePlayer {
             soundPool = pool
             thread(name = "tick-synth") {
                 val file = File(context.cacheDir, TICK_FILE)
-                if (!file.exists()) writeWav(file, toPcm(tickSamples()))
+                if (!whole(file)) writeWav(file, toPcm(tickSamples()))
                 synchronized(lock) { tickSoundId = pool.load(file.path, 1) }
                 // The digits' beep, beside it and by the same road.
                 val beep = File(context.cacheDir, BEEP_FILE)
-                if (!beep.exists()) writeWav(beep, toPcm(beepSamples()))
+                if (!whole(beep)) writeWav(beep, toPcm(beepSamples()))
                 for (old in FILES_BEFORE) File(context.cacheDir, old).delete()
                 synchronized(lock) { beepSoundId = pool.load(beep.path, 1) }
                 // And the cards, last: the tick and the beep are wanted from
@@ -269,7 +272,7 @@ class ChimePlayer {
                 }
                 for (sound in 0 until FlipSound.COUNT) {
                     val file = File(context.cacheDir, flipFile(sound))
-                    if (!file.exists()) writeWav(file, toPcm(FlipSound.samples(sound)))
+                    if (!whole(file)) writeWav(file, toPcm(FlipSound.samples(sound)))
                     synchronized(lock) { ids[sound] = pool.load(file.path, 1) }
                 }
             }
@@ -1152,10 +1155,16 @@ class ChimePlayer {
      * by the tests, which use it to write every voice out so that somebody
      * with ears can listen to them without waiting for an alarm to go off.
      * That is the nearest thing to hearing them this end has.
+     *
+     * Written beside itself and moved into place, as the pictures are — see
+     * [DailyImageStore]. The first thing the app does the first time it is
+     * opened is write these, and one that was closed in the middle of it
+     * left half a tick, which was there from then on, and silent.
      */
     internal fun writeWav(file: File, pcm: ShortArray) {
         val dataSize = pcm.size * 2
-        BufferedOutputStream(FileOutputStream(file)).use { out ->
+        val part = File(file.path + ".part")
+        BufferedOutputStream(FileOutputStream(part)).use { out ->
             fun writeIntLE(v: Int) {
                 out.write(v and 0xFF)
                 out.write(v shr 8 and 0xFF)
@@ -1183,6 +1192,17 @@ class ChimePlayer {
                 writeShortLE(s.toInt())
             }
         }
+        part.renameTo(file)
+    }
+
+    /** Whether [file] is there and as long as it says it is: one from before they were moved into place may not be. */
+    internal fun whole(file: File): Boolean = try {
+        java.io.RandomAccessFile(file, "r").use { on ->
+            on.seek(HEADER_BYTES - 4L)
+            Integer.reverseBytes(on.readInt()).toLong() + HEADER_BYTES == on.length()
+        }
+    } catch (e: java.io.IOException) {
+        false
     }
 
     private fun buildStaticTrack(pcm: ShortArray): AudioTrack {

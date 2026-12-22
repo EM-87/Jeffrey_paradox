@@ -1,8 +1,5 @@
 package com.em87.weirdclock
 
-import java.util.Locale
-import java.util.TimeZone
-
 /**
  * Yesterday's clouds, photographed from orbit, as a request and a rule.
  *
@@ -84,16 +81,7 @@ object SatelliteClouds {
     const val BEHIND_MS = 30L * 60L * 60L * 1000L
 
     /** The UTC day to ask for, given what time it is now. */
-    fun dayFor(nowMs: Long): String {
-        val utc = java.util.Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-        utc.timeInMillis = nowMs - BEHIND_MS
-        return String.format(
-            Locale.US, "%04d-%02d-%02d",
-            utc.get(java.util.Calendar.YEAR),
-            utc.get(java.util.Calendar.MONTH) + 1,
-            utc.get(java.util.Calendar.DAY_OF_MONTH)
-        )
-    }
+    fun dayFor(nowMs: Long): String = CivilDays.nameOf(CivilDays.dayOf(nowMs - BEHIND_MS, 0))
 
     /**
      * Where to ask for a day by name, in order — which is how a year of

@@ -372,7 +372,6 @@ class DailyImageStore(
      * while it stands — see [due].
      */
     fun refreshInBackground(context: Context, nowMs: Long, patient: Boolean = false) {
-        if (!(if (patient) due(context, nowMs) else stale(context, nowMs))) return
         synchronized(this) {
             if (fetching) return
             fetching = true
@@ -384,7 +383,10 @@ class DailyImageStore(
                 // pictures is a minute's work, and the clock is on the
                 // screen meanwhile.
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                refresh(app, nowMs)
+                // Whether there is anything to go for is asked here too: it
+                // is a look at the disc for every day of a year, and was
+                // four of them on the thread that draws as the app opened.
+                if (if (patient) due(app, nowMs) else stale(app, nowMs)) refresh(app, nowMs)
             } catch (e: Throwable) {
                 // Whatever it is, memory too: a picture the globe goes
                 // without, and never the clock.
@@ -443,28 +445,18 @@ class DailyImageStore(
         /** The day before one named the way the files are, or null for a name that is not one. */
         fun before(day: String): String? {
             val start = msOf(day) ?: return null
-            val utc = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
-            utc.timeInMillis = start - DAY_MS
-            return String.format(
-                java.util.Locale.US, "%04d-%02d-%02d",
-                utc.get(java.util.Calendar.YEAR),
-                utc.get(java.util.Calendar.MONTH) + 1,
-                utc.get(java.util.Calendar.DAY_OF_MONTH)
-            )
+            return CivilDays.nameOf(CivilDays.dayOf(start - DAY_MS, 0))
         }
 
         /** Midnight UTC at the start of a day named the way the files are, or null for a name that is not one. */
         fun msOf(day: String): Long? {
             val parts = day.split("-")
             if (parts.size != 3) return null
-            val utc = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
-            utc.clear()
-            utc.set(
+            return CivilDays.epochDay(
                 parts[0].toIntOrNull() ?: return null,
-                (parts[1].toIntOrNull() ?: return null) - 1,
+                parts[1].toIntOrNull() ?: return null,
                 parts[2].toIntOrNull() ?: return null
-            )
-            return utc.timeInMillis
+            ) * DAY_MS
         }
 
         /** How long a fetch gets before it is abandoned. */

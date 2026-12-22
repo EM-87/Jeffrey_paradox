@@ -212,6 +212,11 @@ class LiveCloudsOnTheGlobeTest {
     fun `the hours are made ready before the world is turned through them`() {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
+            // Once it has on the one it is to wear, and not before.
+            val world = c.get().hemisphereForTest()!!
+            world.atMs = now
+            assertEquals("made ready before the world had anything on", 0, LiveCloudStore.shelvedForTest())
+            world.wornOn(c.get().findViewById(android.R.id.content))
             val deadline = System.currentTimeMillis() + 20_000L
             while (CloudLayers.loadingForTest() && System.currentTimeMillis() < deadline) Thread.sleep(20)
             assertTrue("still making them ready", !CloudLayers.loadingForTest())
@@ -250,6 +255,9 @@ class LiveCloudsOnTheGlobeTest {
         try {
             Robolectric.buildActivity(MainActivity::class.java).use { c ->
                 c.setup()
+                val world = c.get().hemisphereForTest()!!
+                world.atMs = now
+                world.wornOn(c.get().findViewById(android.R.id.content))
                 val deadline = System.currentTimeMillis() + 20_000L
                 while (CloudLayers.loadingForTest() && System.currentTimeMillis() < deadline) Thread.sleep(20)
                 assertTrue("still making them ready", !CloudLayers.loadingForTest())
