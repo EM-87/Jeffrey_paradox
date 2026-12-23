@@ -1017,6 +1017,36 @@
     <string name="future_shkadov">Shkadov mirror\nimagined by Shkadov</string>
     <string name="future_caplan">Caplan engine\nimagined by Caplan</string>
     <string name="future_matrioshka">Matrioshka brain\nimagined by Bradbury</string>
+    <string name="future_orbital_ring_about">A cable spun round the Earth a few hundred kilometres up, faster than anything in orbit there: so fast that it can carry stations that stand still over the ground, with lines let down from them to climb. Tsiolkovsky had imagined a tower to space in 1895.</string>
+    <string name="future_orbital_ring_source" translatable="false">P. Birch, “Orbital Ring Systems and Jacob\'s Ladders”, Journal of the British Interplanetary Society 35, 1982</string>
+    <string name="future_lagrange_about">Cylinders thirty kilometres long that turn to give whoever lives inside them their weight, with land, weather and windows to the Sun. They would keep sixty degrees ahead of the Moon and sixty behind it, where whatever is left stays.</string>
+    <string name="future_lagrange_source" translatable="false">G. K. O\'Neill, “The colonization of space”, Physics Today 27 (9), 1974</string>
+    <string name="future_venus_clouds_about">Fifty kilometres above the hottest ground of any planet, the air of Venus has the pressure and the warmth of ours; and what we breathe floats in it, as helium does here. A city would be its own balloon.</string>
+    <string name="future_venus_clouds_source" translatable="false">G. A. Landis, “Colonization of Venus”, AIP Conference Proceedings 654, 2003</string>
+    <string name="future_mars_about">Sagan would have blackened the ice at its poles for the Sun to melt, and let the gas in it keep the warmth. There is too little left, it was worked out in 2018; in 2024 it was a dust made there that would do it, for thirty degrees more. Not green: less cold.</string>
+    <string name="future_mars_source" translatable="false">C. Sagan, “Planetary engineering on Mars”, Icarus 20, 1973\nB. M. Jakosky, C. S. Edwards, Nature Astronomy 2, 2018\nS. Ansari et al., Science Advances 10, 2024</string>
+    <string name="future_outer_mining_about">Helium-3, which there is next to none of on Earth, is in the air of the giants. Uranus and Neptune pull less hard than Jupiter does: a ship could go in, fill up, and get out again.</string>
+    <string name="future_outer_mining_source" translatable="false">B. Palaszewski, “Atmospheric Mining in the Outer Solar System”, NASA, 2014</string>
+    <string name="future_belt_about">All the asteroids together are three hundredths of the Moon. But nobody has to lift them out of a well, and they would do for millions of cylinders. It began with a question O\'Neill set his students: is the surface of a planet the right place for us to grow?</string>
+    <string name="future_belt_source" translatable="false">G. K. O\'Neill, The High Frontier, William Morrow, 1976</string>
+    <string name="future_venus_shade_about">A parasol between Venus and the Sun, and under it a planet that cools until its air falls as rain, and then lies on the ground as ice. After that comes the hard part: what to do with so much ice.</string>
+    <string name="future_venus_shade_source" translatable="false">P. Birch, “Terraforming Venus Quickly”, Journal of the British Interplanetary Society 44, 1991</string>
+    <string name="future_swarm_about">Dyson said what to look for: a star whose light is all at work, and which gives out only warmth. Armstrong and Sandberg said how: begin with a square kilometre of panels on Mercury, dig more with their light, and end with no Mercury. It is not a shell but a swarm.</string>
+    <string name="future_swarm_source" translatable="false">F. J. Dyson, “Search for Artificial Stellar Sources of Infrared Radiation”, Science 131, 1960\nS. Armstrong, A. Sandberg, “Eternity in six hours”, Acta Astronautica 89, 2013</string>
+    <string name="future_earth_moved_about">The Sun gets a tenth brighter every thousand million years, and in one or two of those there will be no seas. An asteroid sent close by every six thousand years, taking a little from Jupiter each time to give to us, would walk the Earth outwards. It must never miss. Nor hit.</string>
+    <string name="future_earth_moved_source" translatable="false">D. G. Korycansky, G. Laughlin, F. C. Adams, “Astronomical Engineering”, Astrophysics and Space Science 275, 2001</string>
+    <string name="future_star_lifting_about">A lighter star burns more slowly. With a tenth of it taken off, which is a hundred Jupiters, the Sun would last a third longer, and half the light would get here: whoever does it has to bring the Earth back in, and has just moved it out.</string>
+    <string name="future_star_lifting_source" translatable="false">D. R. Criswell, “Solar System Industrialization”, Interstellar Migration and the Human Experience, University of California Press, 1985</string>
+    <string name="future_shkadov_about">A mirror as big as an orbit, held up by the light and held down by its weight, sends part of the star\'s light one way, and the star begins to go the other. Not fast: twenty metres a second after a million years. With all its planets.</string>
+    <string name="future_shkadov_source" translatable="false">L. M. Shkadov, “Possibility of controlling solar system motion in the Galaxy”, 38th International Astronautical Congress, Brighton, 1987</string>
+    <string name="future_caplan_about">It pushes not with the light but with the star: matter lifted off it, burnt in an engine, goes out in a jet, and another towards the Sun keeps the engine from falling in. It pulls far harder than the mirror: hard enough to get out of the way of a supernova.</string>
+    <string name="future_caplan_source" translatable="false">M. E. Caplan, “Stellar engines: Design considerations for maximizing acceleration”, Acta Astronautica 165, 2019</string>
+    <string name="future_matrioshka_about">The swarm made into shells, one inside another like the dolls, each living on the heat the one before throws away, and all of them thinking. From outside, all that would be left of the Sun is a little warmth.</string>
+    <string name="future_matrioshka_source" translatable="false">R. J. Bradbury, “Matrioshka Brains”, 1999</string>
+    <string name="future_works_title">Works of the future</string>
+    <string name="future_works_told">%1$d of %2$d seen</string>
+    <string name="future_works_page">What people have worked out that could be built, and have published. Past the year 3000 the sky fills with them, one a century, and each is told here once you have come across it: %1$s.</string>
+    <string name="future_works_unseen" translatable="false">\???</string>
     <string name="pref_orrery_future_title">Imagined future</string>
     <string name="pref_orrery_future_summary">Past the year 3000 the sky fills with what people have imagined building there, a work a century, each with who imagined it. The arrows beside the sky\'s date go by centuries: tap for one, hold to run through them</string>
     <!-- Why the app last went down: see LastFall. -->

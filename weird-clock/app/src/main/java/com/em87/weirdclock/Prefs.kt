@@ -574,6 +574,9 @@ object Prefs {
     /** Which of its works have been told of, a bit each — see [FutureLog]. Not a setting. */
     const val FUTURE_SEEN = "pref_future_seen"
 
+    /** The row that opens the page with all of those together — see [FutureCatalogue]. */
+    const val FUTURE_WORKS = "pref_future_works"
+
     /**
      * How the month page writes its days.
      *

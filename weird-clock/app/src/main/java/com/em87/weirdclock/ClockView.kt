@@ -1095,6 +1095,9 @@ class ClockView @JvmOverloads constructor(
      */
     var onSkyTokenTap: (() -> Unit)? = null
 
+    /** A finger on the bubble that tells of a work of the future: more of it is wanted, and there is a page of that — see [FutureCatalogue]. */
+    var onWorksAsked: (() -> Unit)? = null
+
     /**
      * Whether this dial has a sky to show at all.
      *
@@ -2105,6 +2108,11 @@ class ClockView @JvmOverloads constructor(
             }
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                // What is on top first, which is a bubble while there is one.
+                if (bubbleOfWorks && bubbleText != null && bubbleBox.contains(e.x, e.y)) {
+                    onWorksAsked?.invoke()
+                    return true
+                }
                 // The token first: a tap on the sun or the moon goes to
                 // what is behind it, which is the weather's card.
                 if (skyTokenAt(e.x, e.y)) {
@@ -2579,6 +2587,12 @@ class ClockView @JvmOverloads constructor(
 
     /** Whether it is of the future's works, which are more to read than a mark's name: longer up, wider, and as many lines as it takes. */
     private var bubbleOfWorks = false
+
+    /** Where it was last drawn. */
+    private val bubbleBox = RectF()
+
+    /** For the tests: that. */
+    internal fun bubbleBoxForTest(): RectF = RectF(bubbleBox)
     private val bubbleLife: Long get() = if (bubbleOfWorks) FUTURE_BUBBLE_MS else BUBBLE_MS
 
     /** For the tests: what the bubble says now, and for how long. */
@@ -2851,7 +2865,8 @@ class ClockView @JvmOverloads constructor(
         // The name on the first line and the note wrapped under it, because
         // a note is where the address and the room number go and neither
         // fits on one line beside a name.
-        val lines = if (bubbleOfWorks) wrapBubble(text, r * 1.05f, Int.MAX_VALUE) else wrapBubble(text, r * 0.62f)
+        // One of the works says too that there is more to be read of it.
+        val lines = if (bubbleOfWorks) wrapBubble("$text\u00A0›", r * 1.05f, Int.MAX_VALUE) else wrapBubble(text, r * 0.62f)
         bubbleLines = lines
         val lineH = bubbleTextPaint.descent() - bubbleTextPaint.ascent()
         val padX = r * 0.05f
@@ -2862,7 +2877,7 @@ class ClockView @JvmOverloads constructor(
         // by the hand that asked for it.
         val left = (bubbleX - w / 2).coerceIn(r * 0.04f, width - w - r * 0.04f)
         val top = (bubbleY - h - r * 0.09f).coerceAtLeast(r * 0.04f)
-        val rect = RectF(left, top, left + w, top + h)
+        val rect = bubbleBox.apply { set(left, top, left + w, top + h) }
         bubblePaint.color = theme.face
         bubblePaint.alpha = (238 * alpha).toInt()
         val radius = minOf(h, lineH * 1.6f) * 0.38f

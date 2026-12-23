@@ -29,6 +29,9 @@ class SettingsActivity : AppCompatActivity() {
          */
         const val EXTRA_FACE = "extra_settings_face"
 
+        /** Whether to open on the works of the future, for somebody who has just been told of one — see [FutureCatalogue]. */
+        const val EXTRA_WORKS = "extra_settings_works"
+
         /**
          * How far a row that hangs off another one is drawn in.
          *
@@ -57,7 +60,10 @@ class SettingsActivity : AppCompatActivity() {
 
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
-                .replace(R.id.settings_container, RootSettingsFragment())
+                .replace(
+                    R.id.settings_container,
+                    if (intent.getBooleanExtra(EXTRA_WORKS, false)) FutureCatalogueFragment() else RootSettingsFragment()
+                )
                 .commit()
         }
     }
@@ -1072,6 +1078,17 @@ class SettingsActivity : AppCompatActivity() {
             // standing decides what the sun does to it: across the face,
             // or at it.
             follows(Prefs.HAND_SHADOWS, Prefs.SHADOW_SURFACE)
+
+            // The works of the future, all together, and how many have been
+            // come across: there for as long as there is a future.
+            follows(Prefs.ORRERY_FUTURE, Prefs.FUTURE_WORKS)
+            findPreference<Preference>(Prefs.FUTURE_WORKS)?.let { row ->
+                row.summary = FutureCatalogue.told(requireContext())
+                row.setOnPreferenceClickListener {
+                    go(FutureCatalogueFragment())
+                    true
+                }
+            }
 
             // Breathing is how the blink is done, so it means nothing
             // with the blink off.

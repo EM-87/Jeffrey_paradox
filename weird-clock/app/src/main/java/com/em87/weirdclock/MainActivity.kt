@@ -2791,19 +2791,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             .setOnClickListener { goTo(Card.REVERSE) }
         settingsButton = root.findViewById<ImageButton>(R.id.settings_button).also { button ->
             settingsRest = button.alpha
-            button.setOnClickListener {
-                // Opening our own settings is not "leaving the app": don't
-                // fire up the countdown notification and floating bubble.
-                openingSettings = true
-                inOwnSettings = true
-                // Told which clock is on the screen, which is not the
-                // one stored when a widget has lent its face for a visit:
-                // the settings are about the clock somebody is looking at.
-                startActivity(
-                    Intent(this, SettingsActivity::class.java)
-                        .putExtra(SettingsActivity.EXTRA_FACE, face.key)
-                )
-            }
+            button.setOnClickListener { openSettings() }
         }
         reassembleButton = root.findViewById<ImageButton>(R.id.reassemble_button).also { button ->
             button.setOnClickListener {
@@ -4863,7 +4851,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // The sky on the calendar's card wears whatever the clock does,
         // and is told the same things about the solar system: it is the
         // same object doing the same job on a different page.
+        cv.onWorksAsked = { openSettings(works = true) }
         for (sky in listOfNotNull(orreryCardView, exhibit.sky)) {
+            sky.onWorksAsked = cv.onWorksAsked
             sky.theme = cv.theme
             sky.orreryEnabled = true
             sky.cometsEnabled = cv.cometsEnabled
@@ -5977,6 +5967,22 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      */
     private fun phoneWritesDayFirst(): Boolean =
         android.text.format.DateFormat.getDateFormatOrder(this).firstOrNull() != 'M'
+
+    /** Our own settings, about the clock that is on the screen; or the page in them of the future's works — see [FutureCatalogue]. */
+    private fun openSettings(works: Boolean = false) {
+        // Opening our own settings is not "leaving the app": don't
+        // fire up the countdown notification and floating bubble.
+        openingSettings = true
+        inOwnSettings = true
+        // Told which clock is on the screen, which is not the
+        // one stored when a widget has lent its face for a visit:
+        // the settings are about the clock somebody is looking at.
+        startActivity(
+            Intent(this, SettingsActivity::class.java)
+                .putExtra(SettingsActivity.EXTRA_FACE, face.key)
+                .putExtra(SettingsActivity.EXTRA_WORKS, works)
+        )
+    }
 
     private fun isNightNow(): Boolean {
         val cal = Calendar.getInstance()
