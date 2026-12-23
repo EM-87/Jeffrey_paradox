@@ -381,9 +381,21 @@ object FutureDial {
             if (band != null) hypot(x - cx, y - cy) in band else hypot(x - spot.x, y - spot.y) <= spot.reach
         }.map { it.stage }.distinct().sortedBy { it.ordinal }
 
-    /** A ring that breathes round each work begun and not yet told of, once every 1.6 s. */
-    fun drawPulses(canvas: Canvas, r: Float, theme: ClockTheme, a: Float, spots: List<Spot>, unseen: Int, uptimeMs: Long) {
-        val phase = (uptimeMs % PULSE_MS) / PULSE_MS.toFloat()
+    /**
+     * A ring round each work begun and not yet told of, which breathes, once
+     * every 1.6 s, and [restedMs] after the sky came to rest holds its
+     * breath: three times out, and the fourth it stops a third of the way,
+     * and stays.
+     *
+     * It breathed for as long as there was a work nobody had asked about,
+     * and there may be a dozen of them nobody ever does: the whole sky drawn
+     * again sixty times a second for as long as it was looked at. The
+     * breathing is to be noticed by, on coming to rest; what is left after
+     * says the same to whoever is looking and costs nothing — see
+     * [breathes].
+     */
+    fun drawPulses(canvas: Canvas, r: Float, theme: ClockTheme, a: Float, spots: List<Spot>, unseen: Int, restedMs: Long) {
+        val phase = (restedMs.coerceIn(0L, BREATHS_MS) % PULSE_MS) / PULSE_MS.toFloat()
         stroke.color = theme.numeral
         stroke.strokeWidth = r * 0.004f
         stroke.alpha = (150 * a * (1f - phase)).toInt()
@@ -394,7 +406,11 @@ object FutureDial {
         }
     }
 
-    const val PULSE_MS = 1600L
+    /** Whether the rings are still moving, so long after the sky came to rest. */
+    fun breathes(restedMs: Long): Boolean = restedMs < BREATHS_MS
+
+    private const val PULSE_MS = 1600L
+    private const val BREATHS_MS = 3 * PULSE_MS + PULSE_MS * 3 / 10
 
     /** The words for a stage: what it is, and who imagined it. */
     fun creditOf(stage: Future.Stage): Int = when (stage) {

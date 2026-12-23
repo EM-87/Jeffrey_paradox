@@ -1878,6 +1878,7 @@ class ClockView @JvmOverloads constructor(
      */
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
+        restedAt = 0L
         if (visibility == VISIBLE) {
             listenForShakes()
             listenForLight()
@@ -2478,6 +2479,13 @@ class ClockView @JvmOverloads constructor(
 
     /** Whether the sky was travelling or being carried, the last frame. */
     private var wasMoving = false
+
+    /**
+     * When it came to rest, or came to be looked at, for the works not told
+     * of to breathe from; or nought while there is nothing to breathe — see
+     * [FutureDial.drawPulses].
+     */
+    private var restedAt = 0L
 
     /** The work last told of, so that a sky moved a little is not told of it again. */
     private var toldOf: Future.Stage? = null
@@ -7073,6 +7081,7 @@ class ClockView @JvmOverloads constructor(
             calendarEntrance?.cancel()
             calendarEntrance = null
             forgetTheZoom()
+            restedAt = 0L
             if (value) {
                 // Evenly as a ratio, and without a jerk at either end — see
                 // [Entrance]; the globe's entrance comes in the same.
@@ -7952,6 +7961,7 @@ class ClockView @JvmOverloads constructor(
     private fun drawOrrery(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         val fade = orreryFade()
         if (fade <= 0.01f) {
+            restedAt = 0L
             dateRow.setEmpty()
             arrowBack.setEmpty()
             arrowOn.setEmpty()
@@ -7972,16 +7982,19 @@ class ClockView @JvmOverloads constructor(
         sweptMs = if (moving && wasMoving) at - skyDrawnMs else 0L
         skyDrawnMs = at
         val future = futureShown()
-        val breathing = if (future) worksBreathing() else 0
+        val breathing = if (future && at > Future.STARTS_MS) worksBreathing() else 0
+        val now = SystemClock.uptimeMillis()
+        if (moving || breathing == 0) restedAt = 0L else if (restedAt == 0L) restedAt = now
+        val restedMs = if (restedAt == 0L) 0L else now - restedAt
         OrreryDial.draw(
             canvas, cx, cy, r, skyTheme(), at, fade,
             orreryMoonLongitude(), inLine(), orreryMoonDetached(), grabbedBody,
             orreryZoom, orreryBusyDays.keys, fallenPlanets, sunFallen, cometsEnabled,
             facePath, zodiacShown, resources,
-            future, breathing, SystemClock.uptimeMillis(), sweptMs
+            future, breathing, restedMs, sweptMs
         )
-        // A work not told of breathes, which takes frames.
-        if (breathing != 0 && at > Future.STARTS_MS) postInvalidateOnAnimation()
+        // A work not told of breathes, which takes frames, for a while.
+        if (restedAt != 0L && FutureDial.breathes(restedMs)) postInvalidateOnAnimation()
         // A century gone by under a finger is felt, as an hour is on a dial.
         if (winding.running()) {
             val century = Math.floorDiv(orreryDate().year, 100)

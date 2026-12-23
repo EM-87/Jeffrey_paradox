@@ -407,7 +407,7 @@ object OrreryDial {
         res: android.content.res.Resources? = null,
         future: Boolean = false,
         unseen: Int = 0,
-        uptimeMs: Long = 0L,
+        restedMs: Long = 0L,
         sweptMs: Long = 0L
     ) {
         if (alpha <= 0.01f) return
@@ -495,7 +495,7 @@ object OrreryDial {
         // And a ring breathing round each work begun and not yet told of,
         // in a sky that stands still enough to put a finger on one.
         if (future && unseen != 0 && kotlin.math.abs(sweptMs) < CivilDays.DAY_MS) {
-            FutureDial.drawPulses(canvas, r, theme, a, futureSpots(cx, cy, r, atMs, moonLongitude, zoom), unseen, uptimeMs)
+            FutureDial.drawPulses(canvas, r, theme, a, futureSpots(cx, cy, r, atMs, moonLongitude, zoom), unseen, restedMs)
         }
         canvas.restore()
     }

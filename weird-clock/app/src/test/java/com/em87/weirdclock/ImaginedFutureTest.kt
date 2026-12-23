@@ -450,6 +450,56 @@ class ImaginedFutureTest {
         assertEquals("a work told of still breathes", 0, still)
     }
 
+    /**
+     * It breathes on coming to rest, to be noticed, and then holds its
+     * breath: its ring is there and still, and the sky asks for no more
+     * frames. It asked for sixty a second for as long as a work nobody had
+     * asked about was in it, and there may be a dozen nobody ever does.
+     * Moved on, or come back to, it breathes again.
+     */
+    @Test
+    fun `a work not told of breathes on arrival, and then is a ring that stays`() {
+        val clock = sky()
+        clock.windTo(Future.endOfStretchMs(1))
+        fun picture(): Bitmap = Bitmap.createBitmap(1080, 2000, Bitmap.Config.ARGB_8888).also { clock.draw(Canvas(it)) }
+        fun wait(ms: Long) = org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(ms))
+        /** Whether, drawn, it has asked to be drawn again on the next frame. */
+        fun asksForMore(): Boolean {
+            val shadow = org.robolectric.Shadows.shadowOf(clock)
+            // The second's own tick, which the wait has brought on.
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            picture()
+            shadow.clearWasInvalidated()
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS)
+            return shadow.wasInvalidated()
+        }
+        assertTrue("come to rest, it does not breathe", asksForMore())
+        wait(4_000)
+        assertTrue("four seconds on it has stopped", asksForMore())
+        wait(2_000)
+        assertFalse("six seconds on it is still asking for frames", asksForMore())
+        val held = picture()
+        wait(700)
+        assertTrue("held, it moves", held.sameAs(picture()))
+        toldOf()
+        assertFalse("held, there is no ring round it", held.sameAs(picture()))
+        toldOf(0)
+        // Come back to, with the screen put away meanwhile.
+        picture()
+        wait(6_000)
+        assertFalse(asksForMore())
+        clock.dispatchWindowVisibilityChanged(View.GONE)
+        clock.dispatchWindowVisibilityChanged(View.VISIBLE)
+        assertTrue("come back to, it does not breathe", asksForMore())
+        wait(6_000)
+        assertFalse(asksForMore())
+        // And moved on.
+        clock.glideOrreryTo(clock.orreryTargetOffsetForTest() + Future.STRETCH_MS / 4)
+        picture()
+        clock.settleOrreryForTest()
+        assertTrue("moved on, it does not breathe", asksForMore())
+    }
+
     /** Pictures, at the end of stretches two, eight and thirteen: what has been imagined, on the glass. */
     @Test
     fun `the future on the glass`() {
