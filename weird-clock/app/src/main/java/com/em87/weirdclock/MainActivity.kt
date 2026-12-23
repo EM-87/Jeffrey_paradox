@@ -5883,6 +5883,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // app was built of, and nothing was on the screen until it had
         // been made.
         world.lookUp = HemisphereView.ELSEWHERE
+        // And painted as fine as the glass when it stands still, on a phone
+        // with the room for it — see [FineWorld].
+        val room = getSystemService(android.app.ActivityManager::class.java)
+        world.finer = FineWorld.ELSEWHERE.takeIf { room != null && !room.isLowRamDevice && room.memoryClass >= FineWorld.ROOM_MB }
         // The clouds, if they have been asked for and have arrived: the
         // hour's off the weather satellites where that kind is chosen
         // and a frame is near, and yesterday's photograph's otherwise.

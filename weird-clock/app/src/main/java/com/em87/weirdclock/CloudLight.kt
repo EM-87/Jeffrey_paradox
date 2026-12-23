@@ -50,8 +50,11 @@ object CloudLight {
      * And under it, in black, the shadow of the cloud that stands between
      * the place and the sun — see [GlobeLight.thrown] and
      * [GlobeLight.shadow].
+     *
+     * One point for every [step] each way, for a cloud that is going by too
+     * fast to be looked at.
      */
-    fun paint(disc: DiscProjection, cover: ByteArray, sun: DoubleArray, into: IntArray) {
+    fun paint(disc: DiscProjection, cover: ByteArray, sun: DoubleArray, into: IntArray, step: Int = 1) {
         val size = disc.size
         val half = size / 2f
         val pixel = 1f / half
@@ -60,13 +63,17 @@ object CloudLight {
         val sunX = sun[0].toFloat()
         val sunY = sun[1].toFloat()
         val sunZ = sun[2].toFloat()
-        Strips.over(size) { from, until ->
-            for (py in from until until) {
+        val lines = size / step
+        Strips.over(lines) { from, until ->
+            for (line in from until until) {
+                val py = line * step
                 val y = (py + 0.5f - half) * pixel
                 val row = py * size
-                for (px in 0 until size) {
+                for (n in 0 until lines) {
+                    val px = n * step
                     val at = row + px
-                    into[at] = 0
+                    val to = line * lines + n
+                    into[to] = 0
                     val x = (px + 0.5f - half) * pixel
                     val within = 1f - x * x - y * y
                     if (within <= 0f) continue
@@ -87,7 +94,7 @@ object CloudLight {
                     val between = if (across in 0 until size && down in 0 until size) cover[down * size + across].toInt() and 0xFF else 0
                     val shadow = SHADOW[step] * limb * between
                     if (here == 0) {
-                        into[at] = (shadow + 0.5f).toInt() shl 24
+                        into[to] = (shadow + 0.5f).toInt() shl 24
                         continue
                     }
                     // Up the slope towards the sun. A point off the world is
@@ -104,7 +111,7 @@ object CloudLight {
                     // The shadow gives no light, so there is as much less of the cloud's in what the two of them hide.
                     val given = leaning * cloud / all
                     val lit = GlobeLight.lit(cosZ.toDouble(), tops = true)
-                    into[at] = ((all + 0.5f).toInt() shl 24) or
+                    into[to] = ((all + 0.5f).toInt() shl 24) or
                         ((((lit shr 16) and 0xFF) * given + 0.5f).toInt() shl 16) or
                         ((((lit shr 8) and 0xFF) * given + 0.5f).toInt() shl 8) or
                         ((lit and 0xFF) * given + 0.5f).toInt()

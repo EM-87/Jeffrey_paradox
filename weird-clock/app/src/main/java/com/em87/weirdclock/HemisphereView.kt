@@ -867,6 +867,8 @@ class HemisphereView @JvmOverloads constructor(
             return
         }
         holdStill()
+        letFineGo()
+        fineWorld = null
         pinging = false
         removeCallbacks(pinger)
         spinning = false
@@ -1176,7 +1178,6 @@ class HemisphereView @JvmOverloads constructor(
     private val partly = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val rim = RectF()
-    private val src = Rect()
     private val dst = RectF()
 
     // ------------------------------------------------------- the two maps
@@ -1309,6 +1310,8 @@ class HemisphereView @JvmOverloads constructor(
             mapPixelsFor[i] = null
         }
         for (i in scratch.indices) scratch[i] = null
+        letFineGo()
+        fineWorld = null
         coverHeld = null
         groundHeld = null
         groundMap = null
@@ -1582,15 +1585,30 @@ class HemisphereView @JvmOverloads constructor(
         val cover = coverHeld ?: return
         val disc = projection(Math.round(Math.sqrt(cover.size.toDouble())).toInt())
         val turned = quantise(spinDeg)
-        val key = "$lit/${Math.round(subLat * 4.0)}/$turned/${quantise(pin)}"
+        val way = "$lit/${Math.round(subLat * 4.0)}/$turned/${quantise(pin)}"
+        // Under a sun that goes round as fast as a finger can take it they
+        // are lit again at every frame: half as fine each way, then, and
+        // as fine as they are when it has stopped.
+        // On the ball it is the clouds that go round, and the sun stands.
+        val now = android.os.SystemClock.uptimeMillis()
+        if (way != cloudsWay || cloudsLitFor == null) {
+            cloudsHurried = finer != null && cloudsWay != null && now - cloudsTurnedAt < STILL_MS
+            cloudsWay = way
+            cloudsTurnedAt = now
+        } else if (now - cloudsTurnedAt >= STILL_MS) {
+            cloudsHurried = false
+        }
+        val step = if (cloudsHurried && lit) 2 else 1
+        if (step > 1) postInvalidateDelayed(STILL_MS)
+        val key = "$way/$step"
         if (key == cloudsLitFor && cloudDisc != null) return
-        val pixels = scratch(2, cover.size)
+        val pixels = if (step > 1) scratch(7, cover.size / (step * step)) else scratch(2, cover.size)
         if (lit) {
-            CloudLight.paint(disc, cover, sunOnDisc(subLat, turned), pixels)
+            CloudLight.paint(disc, cover, sunOnDisc(subLat, turned), pixels, step)
         } else {
             for (at in pixels.indices) pixels[at] = SatelliteClouds.shade(cover[at].toInt() and 0xFF, disc.rho[at].toDouble())
         }
-        cloudDisc = into(cloudDisc, pixels, disc.size)
+        cloudDisc = into(cloudDisc, pixels, disc.size / step)
         cloudsLitFor = key
         cloudLightings++
     }
@@ -1601,6 +1619,11 @@ class HemisphereView @JvmOverloads constructor(
         val a = Math.toRadians(turnedDeg)
         return doubleArrayOf(sun[0] * cos(a) - sun[1] * sin(a), sun[0] * sin(a) + sun[1] * cos(a), sun[2])
     }
+
+    /** What the clouds were last lit for, when that changed, and whether it had only just changed before. */
+    private var cloudsWay: String? = null
+    private var cloudsTurnedAt = 0L
+    private var cloudsHurried = false
 
     /** For the tests: how many times the clouds have been lit. */
     private var cloudLightings = 0
@@ -1668,7 +1691,7 @@ class HemisphereView @JvmOverloads constructor(
     }
 
     /** The scratch pixels for one disc, kept between bakes. */
-    private val scratch = arrayOfNulls<IntArray>(7)
+    private val scratch = arrayOfNulls<IntArray>(8)
 
     private fun scratch(slot: Int, count: Int): IntArray {
         scratch[slot]?.let { if (it.size == count) return it }
@@ -1817,10 +1840,7 @@ class HemisphereView @JvmOverloads constructor(
      * per pixel, so the moving world is drawn at the same step as the
      * still one.
      */
-    private fun quantise(spinDeg: Double): Double {
-        val step = 1.5
-        return Math.round(spinDeg / step).toDouble() * step
-    }
+    private fun quantise(spinDeg: Double): Double = Math.round(spinDeg / STEP_DEG).toDouble() * STEP_DEG
 
     private fun sample(pixels: IntArray, w: Int, h: Int, u: Double, v: Double): Int {
         val x = (u * w).toInt().coerceIn(0, w - 1)
@@ -1914,6 +1934,7 @@ class HemisphereView @JvmOverloads constructor(
             }
         }
         bake(-subLon + pin)
+        refine(-subLon + pin)
         drawWorld(canvas, cx, cy, r, subLat, subLon, ms)
         if (showSun && sunLeft > 0.01f) drawSunMark(canvas, cx, cy, r, marksAt, sunLeft)
         if (moonOnRim()) drawMoonMark(canvas, cx, cy, r, marksAt, ms)
@@ -2227,7 +2248,10 @@ class HemisphereView @JvmOverloads constructor(
             canvas.drawCircle(cx, cy, r, fill)
             return
         }
-        src.set(0, 0, day.width, day.height)
+        // As fine as the glass, when it has stood still for long enough to
+        // have been painted so: over the other as it comes into focus.
+        val sharp = fine
+        val focus = focus()
         // The flat views turn; the globe was baked already turned. Each
         // its own way — see [Hemisphere.discTurn], which is where the
         // south view's was the north's for as long as there was one.
@@ -2245,26 +2269,26 @@ class HemisphereView @JvmOverloads constructor(
         val laid = photographed()
         canvas.save()
         canvas.rotate(-spin, cx, cy)
-        canvas.drawBitmap(bare ?: day, src, dst, blit)
+        lay(canvas, bare ?: day, sharp?.day, focus)
         canvas.restore()
         // The sun in the sea lies on the map, and under the photograph
         // where there is one going or coming, which has its own: the
         // patch, which stands still under the sun, less the land there is
         // there now.
-        val land = landDisc
+        val land = landNow(focus)
         if (lit && land != null && (bare != null || !laid)) {
             val patch = sunInSea(subLat)
             val layer = canvas.saveLayer(dst, null)
             maskSrc.set(0, 0, patch.width, patch.height)
             canvas.drawBitmap(patch, maskSrc, dst, blit)
             canvas.rotate(-spin, cx, cy)
-            canvas.drawBitmap(land, src, dst, cutOut)
+            canvas.drawBitmap(land, null, dst, cutOut)
             canvas.restoreToCount(layer)
         }
         if (bare != null) {
             canvas.save()
             canvas.rotate(-spin, cx, cy)
-            canvas.drawBitmap(day, src, dst, partly)
+            canvas.drawBitmap(day, null, dst, partly)
             canvas.restore()
         }
         // The clouds go on the daylit map, white, as the sun lights them;
@@ -2289,7 +2313,7 @@ class HemisphereView @JvmOverloads constructor(
         cloudDisc?.let { clouds ->
             canvas.save()
             canvas.rotate(-spin, cx, cy)
-            canvas.drawBitmap(clouds, src, dst, partly)
+            canvas.drawBitmap(clouds, null, dst, partly)
             canvas.restore()
         }
 
@@ -2308,7 +2332,7 @@ class HemisphereView @JvmOverloads constructor(
         val layer = canvas.saveLayer(dst, null)
         canvas.save()
         canvas.rotate(-spin, cx, cy)
-        canvas.drawBitmap(night, src, dst, blit)
+        canvas.drawBitmap(night, null, dst, blit)
         canvas.restore()
         // And a scrim, so the unlit half reads as unlit rather than as a
         // differently coloured map.
@@ -2326,8 +2350,8 @@ class HemisphereView @JvmOverloads constructor(
             val own = if (clouds != null) canvas.saveLayer(dst, added) else -1
             canvas.save()
             canvas.rotate(-spin, cx, cy)
-            canvas.drawBitmap(lamps, src, dst, if (clouds != null) scrimmedLamps else addedLamps)
-            if (clouds != null) canvas.drawBitmap(clouds, src, dst, putOut)
+            layLight(canvas, lamps, sharp?.lamps, focus, addedLamps, SCRIM_LEAVES)
+            if (clouds != null) canvas.drawBitmap(clouds, null, dst, putOut)
             canvas.restore()
             if (own >= 0) canvas.restoreToCount(own)
         }
@@ -2358,9 +2382,9 @@ class HemisphereView @JvmOverloads constructor(
             val own = if (clouds != null) canvas.saveLayer(dst, null) else -1
             canvas.save()
             canvas.rotate(-spin, cx, cy)
-            lastNights.alpha = if (lights?.mode?.clean == true) 255 else (255f * WeatherAhead.left(wound)).toInt()
-            canvas.drawBitmap(lamps, src, dst, lastNights)
-            if (clouds != null) canvas.drawBitmap(clouds, src, dst, putOut)
+            val left = if (lights?.mode?.clean == true) 255 else (255f * WeatherAhead.left(wound)).toInt()
+            layLight(canvas, lamps, sharp?.lights, focus, lastNights, left)
+            if (clouds != null) canvas.drawBitmap(clouds, null, dst, putOut)
             canvas.restore()
             if (own >= 0) canvas.restoreToCount(own)
         }
@@ -2376,7 +2400,7 @@ class HemisphereView @JvmOverloads constructor(
                 canvas.drawBitmap(tops, maskSrc, dst, blit)
                 canvas.save()
                 canvas.rotate(-spin, cx, cy)
-                canvas.drawBitmap(clouds, src, dst, onlyCloud)
+                canvas.drawBitmap(clouds, null, dst, onlyCloud)
                 canvas.restore()
                 canvas.restoreToCount(layer2)
             }
@@ -2391,7 +2415,7 @@ class HemisphereView @JvmOverloads constructor(
                 asLight.alpha = (255f * worn.photographed).toInt()
                 canvas.save()
                 canvas.rotate(-spin, cx, cy)
-                canvas.drawBitmap(taken, src, dst, asLight)
+                canvas.drawBitmap(taken, null, dst, asLight)
                 canvas.restore()
             }
             oval(sky, worn, subLat, subLon)?.let {
@@ -2424,6 +2448,150 @@ class HemisphereView @JvmOverloads constructor(
             }
         }
     }
+
+    /**
+     * One of the world's pictures that hides what is under it: the [quick]
+     * one, and over it the [sharp] one if there is one, as much of it as
+     * the world is in focus.
+     */
+    private fun lay(canvas: Canvas, quick: Bitmap, sharp: Bitmap?, focus: Float) {
+        if (sharp == null || focus < 1f) canvas.drawBitmap(quick, null, dst, blit)
+        if (sharp == null) return
+        intoFocus.alpha = (255f * focus).toInt()
+        canvas.drawBitmap(sharp, null, dst, intoFocus)
+    }
+
+    /**
+     * And one that is light, [most] of it out of 255. On the way from the
+     * one to the other it is some of each, added up and then laid: the one
+     * over the other would hide a part of it, and the cities dimmed by a
+     * quarter as they came into focus and were bright again once they had.
+     */
+    private fun layLight(canvas: Canvas, quick: Bitmap, sharp: Bitmap?, focus: Float, paint: Paint, most: Int) {
+        paint.alpha = most
+        if (sharp == null || focus >= 1f) {
+            canvas.drawBitmap(sharp ?: quick, null, dst, paint)
+            return
+        }
+        val both = canvas.saveLayer(dst, paint)
+        intoFocus.alpha = 255 - (255f * focus).toInt()
+        canvas.drawBitmap(quick, null, dst, intoFocus)
+        asLight.alpha = (255f * focus).toInt()
+        canvas.drawBitmap(sharp, null, dst, asLight)
+        canvas.restoreToCount(both)
+    }
+
+    /** The land the sun in the sea stops at: that of whichever ground is seen the more of. */
+    private fun landNow(focus: Float): Bitmap? = fine?.land?.takeIf { focus > 0.5f } ?: landDisc
+
+    private val intoFocus = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+
+    // ------------------------------------------------------ as fine as the glass
+
+    /**
+     * Where the world is painted as fine as the glass it is on, once it
+     * stands still — see [FineWorld] — or null for never, as for a widget,
+     * which is a small picture and wants it now.
+     */
+    internal var finer: java.util.concurrent.Executor? = null
+
+    private var fineWorld: FineWorld? = null
+
+    /** The world so painted, while it is still what is looked at; when it came; what is wanted, and since when; and whether one is on its way. */
+    private var fine: FineWorld.Discs? = null
+    private var fineAt = 0L
+
+    /** Asked too by whoever is painting it, whether it is still wanted. */
+    @Volatile
+    private var fineWanted: FineWorld.Of? = null
+
+    private var fineWantedAt = 0L
+    private var refining = false
+
+    /** How far the world was wound when it was wanted: by a finger, and not by the hour. */
+    private var fineWound = 0L
+
+    /**
+     * Lets go of a fine world that is of something else than what is looked
+     * at now, turned [spinDeg], and sends for one of this as soon as it has
+     * been looked at for [STILL_MS] without a change: a ball on the turn is
+     * another one every degree and a half.
+     *
+     * Not while the day's photograph is coming or going, which is over in
+     * a moment and has the map under it.
+     */
+    private fun refine(spinDeg: Double) {
+        val elsewhere = finer ?: return
+        val shown = weatherShown()
+        if (dayDisc?.width != BAKE || (photo != null && shown > 0f && shown < 1f)) {
+            letFineGo()
+            return
+        }
+        val of = FineWorld.Of(view, steadyTurn() ?: quantise(spinDeg), hereLat(), dayMapMonth, photo?.takeIf { shown > 0f && photographed() }, lights)
+        val now = android.os.SystemClock.uptimeMillis()
+        if (!of.same(fineWanted)) {
+            // The ball goes round by itself too, a step in six minutes, and
+            // for that the one there is does until there is the next.
+            if (wound != fineWound || !of.nearly(fineWanted)) letFineGo()
+            fineWanted = of
+            fineWantedAt = now
+            fineWound = wound
+        }
+        if (fine?.of?.same(of) == true || refining) return
+        val wait = fineWantedAt + STILL_MS - now
+        if (wait > 0) {
+            postInvalidateDelayed(wait)
+            return
+        }
+        refining = true
+        val laid = if (of.photo != null) groundHeld else null
+        val world = fineWorld ?: FineWorld(resources).also { fineWorld = it }
+        elsewhere.execute {
+            var made: FineWorld.Discs? = null
+            var failed = false
+            try {
+                made = world.paint(of, laid) { of.same(fineWanted) }
+            } catch (e: Throwable) {
+                // With no room for it, which is how it will be the next time too, the world stays as it is.
+                android.util.Log.w("HemisphereView", "the world could not be painted fine", e)
+                failed = true
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                refining = false
+                if (failed) finer = null
+                if (made != null && fineWanted?.same(made.of) == true) {
+                    fineAt = if (fine != null) 0L else android.os.SystemClock.uptimeMillis()
+                    fine?.recycle()
+                    fine = made
+                } else {
+                    made?.recycle()
+                }
+                invalidate()
+            }
+        }
+    }
+
+    private fun letFineGo() {
+        fine?.recycle()
+        fine = null
+        fineWanted = null
+    }
+
+    /** How far the world has come into focus, from nought to one: over [FOCUS_MS], for a world that jumped into it would have been seen to be out of it. */
+    private fun focus(): Float {
+        if (fine == null) return 0f
+        val done = (android.os.SystemClock.uptimeMillis() - fineAt) / FOCUS_MS.toFloat()
+        if (done >= 1f) return 1f
+        postInvalidateOnAnimation()
+        return done * done * (3f - 2f * done)
+    }
+
+    /** For the tests: how far the world has come into focus, and how many points across are the land in it and the clouds. */
+    internal fun focusForTest(): Float = focus()
+
+    internal fun landWideForTest(): Int = landNow(focus())?.width ?: 0
+
+    internal fun cloudsWideForTest(): Int = cloudDisc?.width ?: 0
 
     /**
      * Whether the world is drawn as a ball the sun lights — shaded by the
@@ -2579,12 +2747,6 @@ class HemisphereView @JvmOverloads constructor(
     /** The night map's lights, added to what is under them as much as the scrim leaves. */
     private val addedLamps = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
         xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
-        alpha = SCRIM_LEAVES
-    }
-
-    /** The same into a layer of their own, which [added] then adds. */
-    private val scrimmedLamps = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
-        alpha = SCRIM_LEAVES
     }
 
     /** A layer added to what is under it. */
@@ -3446,6 +3608,13 @@ class HemisphereView @JvmOverloads constructor(
             return SkyPainted(sky, disc.view, disc.size, turn, cover)
         }
 
+        /** How far apart two of the ball's pictures are, in degrees of its turn. */
+        const val STEP_DEG = 1.5
+
+        /** How long a world is to stand as it is before it is painted as fine as the glass, and how long it takes to come into focus. */
+        const val STILL_MS = 180L
+        const val FOCUS_MS = 260L
+
         /** How many points across the projected discs are, whatever size the view is, and until the projection for that is there. */
         const val BAKE = 512
         const val FIRST_BAKE = 128
@@ -3467,7 +3636,9 @@ class HemisphereView @JvmOverloads constructor(
          * NASA's Blue Marble Next Generation of 2004, each month's
          * composite at 1024 by 512, lifted to the brightness the globe
          * has always worn by one luminance curve that leaves white white,
-         * so the snow is snow and not sand.
+         * so the snow is snow and not sand. The same as [FineWorld]'s,
+         * brought down to half: those take four times as long to read,
+         * which is a frame or two at every month a finger goes by.
          */
         private val DAY_MAPS = intArrayOf(
             R.drawable.earth_day_01, R.drawable.earth_day_02, R.drawable.earth_day_03,
