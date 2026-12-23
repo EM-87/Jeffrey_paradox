@@ -7930,7 +7930,7 @@ class ClockView @JvmOverloads constructor(
             if (EgyptianCalendar.isSothicRising(date, year)) {
                 return context.getString(R.string.egy_sothis)
             }
-            return date.king?.name
+            return date.king?.let { kingName(it) }
         }
         if (script != OrreryYear.Script.ROMAN && script != OrreryYear.Script.PRINTED &&
             script != OrreryYear.Script.DIGITS && script != OrreryYear.Script.SCREEN
@@ -7943,6 +7943,17 @@ class ClockView @JvmOverloads constructor(
             orreryAligned(), cometsEnabled,
             latin = script == OrreryYear.Script.ROMAN
         )
+    }
+
+    /** What a king of Egypt is called in the phone's language, by what the books in English call him, without the number. */
+    private val kingNames: Map<String, String> by lazy {
+        resources.getStringArray(R.array.egypt_names).associate { it.substringBefore('=') to it.substringAfter('=') }
+    }
+
+    /** That, and which of them he was. */
+    private fun kingName(king: EgyptianCalendar.King): String {
+        val name = king.name.substringBefore(' ')
+        return (kingNames[name] ?: name) + king.name.removePrefix(name)
     }
 
     /**
@@ -8214,7 +8225,7 @@ class ClockView @JvmOverloads constructor(
         val script = orreryScript()
         val date = orreryDateDigits()
         // And no further down than there is room for what is said under it.
-        val deeper = DateScripts.deeper(date)
+        val deeper = DateScripts.deeper(script, date)
         val under = cy + boundaryRadius(180f) + digitH * 0.4f
         val yTop = min(under, height - digitH * (1.6f + deeper))
         drawArrows(canvas, cx, yTop, r, digitH, fade)
@@ -8245,7 +8256,7 @@ class ClockView @JvmOverloads constructor(
                 scripts.drawProtoCuneiformDate(canvas, scriptFrame(), cx, yTop, digitH)
             }
             digitalPaint.alpha = keep
-            drawOrreryCaptions(canvas, cx, yTop + digitH * 1.45f, r, fade)
+            drawOrreryCaptions(canvas, cx, yTop + digitH * (1.45f + deeper), r, fade)
             return
         }
         when (script) {
@@ -8315,15 +8326,25 @@ class ClockView @JvmOverloads constructor(
      * the wall — see [orreryCalendarNote]. The note is in the phone's own
      * voice rather than the century's, because it is about the reader's
      * calendar and not the sky's.
+     *
+     * On a screen lying on its side the row stands on the foot of it, with
+     * room under it for one line and beside it for all the rest, so there
+     * the two are one line.
      */
     private fun drawOrreryCaptions(canvas: Canvas, cx: Float, baselineY: Float, r: Float, fade: Float) {
-        var y = baselineY
         val (event, note) = captions()
-        event?.let {
-            OrreryDial.drawCaption(canvas, cx, y, r, theme, it, fade, eraFace())
-            y += r * 0.062f * 1.25f
+        val size = r * OrreryDial.CAPTION_SIZE
+        val next = baselineY + size * 1.25f
+        val beside = event != null && note != null && next + size * 0.25f > height
+        // How far apart the middles of the two are, when they are side by side.
+        val before = if (beside) OrreryDial.captionWidth(event.orEmpty(), r) else 0f
+        val after = if (beside) OrreryDial.captionWidth(note.orEmpty(), r) else 0f
+        val gap = if (beside) size * 1.2f else 0f
+        event?.let { OrreryDial.drawCaption(canvas, cx - (after + gap) / 2f, baselineY, r, theme, it, fade, eraFace()) }
+        note?.let {
+            val y = if (event == null || beside) baselineY else next
+            OrreryDial.drawCaption(canvas, cx + (before + gap) / 2f, y, r, theme, it, fade * 0.8f)
         }
-        note?.let { OrreryDial.drawCaption(canvas, cx, y, r, theme, it, fade * 0.8f) }
     }
 
     /** The two of them, and nothing of the day while days go by too fast to be one. */

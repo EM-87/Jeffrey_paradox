@@ -550,10 +550,7 @@ class DateScripts {
      * long the row is.
      */
     fun drawEgyptianDate(canvas: Canvas, frame: Frame, cx: Float, top: Float, digitH: Float) {
-        val at = frame.atMs
-        val date = EgyptianCalendar.dateOf(
-            at, TimeZone.getDefault().getOffset(at), SkyAge.yearOf(at)
-        )
+        val date = egyptianDate(frame.atMs)
         // Regnal year, then month-of-season with its season, then day —
         // the order a scribe wrote them in, and the order they are read
         // in. Each number is preceded by the word it counts, which is the
@@ -629,12 +626,8 @@ class DateScripts {
      * the tests — which is why it is one function rather than three copies
      * of the same conversion.
      */
-    fun egyptianDate(atMs: Long): EgyptianCalendar.Date {
-        val at = atMs
-        return EgyptianCalendar.dateOf(
-            at, TimeZone.getDefault().getOffset(at), SkyAge.yearOf(at)
-        )
-    }
+    fun egyptianDate(atMs: Long): EgyptianCalendar.Date =
+        EgyptianCalendar.dateOf(atMs, TimeZone.getDefault().getOffset(atMs))
 
     /** For the tests: hieroglyphs in the last row the sky wrote. */
     internal fun egyptiansPaintedForTest(): Int = egyptiansPainted
@@ -991,7 +984,16 @@ class DateScripts {
         /** And how far one mark is from the next: twice as far as the line round it is thick, so that there is as much clay as line. */
         private const val APART = 10f
 
-        /** How much further down than under a date of one line whatever is said under [date] goes, in heights of the row. */
-        fun deeper(date: String): Float = if ('\n' in date) 0.6f else 0f
+        /**
+         * How much further down than under a line of figures whatever is
+         * said under [date] goes, in heights of the row: under signs, which
+         * stand taller than figures do and right down to the foot of the
+         * row, and under a second line.
+         */
+        fun deeper(script: OrreryYear.Script, date: String): Float = when {
+            script == OrreryYear.Script.EGYPTIAN || script == OrreryYear.Script.PROTO_CUNEIFORM -> 0.25f
+            '\n' in date -> 0.6f
+            else -> 0f
+        }
     }
 }

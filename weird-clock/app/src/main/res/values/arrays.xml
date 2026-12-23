@@ -248,4 +248,9 @@
          have been cut under, the Egyptian is the one Ptolemy and
          Copernicus both did their arithmetic in, and the Sun's place among
          the signs is the one date a dial can read off its own shadow. -->
+
+    <!-- What the kings of Egypt are called in a language, where it is not
+         what the books in English call them (see EgyptianCalendar): the
+         name without its number, an equals sign, and the name. -->
+    <string-array name="egypt_names" />
 </resources>

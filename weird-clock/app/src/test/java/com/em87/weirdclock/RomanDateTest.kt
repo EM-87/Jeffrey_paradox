@@ -308,29 +308,77 @@ class RomanDateTest {
         }
     }
 
+    /** Where in a picture of the sky the date is, and what is said under it: runs of rows with ink of each near the middle. */
+    private fun underTheSky(sky: ClockView, picture: Bitmap): Pair<IntRange, List<IntRange>> {
+        val r = sky.dialRadiusForTest()
+        // The date is in the clock's own colour, and what is said in one that is hardly one.
+        fun rows(ink: (Int) -> Boolean): List<IntRange> {
+            val out = ArrayList<IntRange>()
+            for (y in picture.height / 2 + (r * 0.7f).toInt() until picture.height) {
+                if ((picture.width / 2 - (r * 0.3f).toInt()..picture.width / 2 + (r * 0.3f).toInt()).none { x -> ink(picture.getPixel(x, y)) }) continue
+                if (out.lastOrNull()?.last == y - 1) out[out.lastIndex] = out.last().first..y else out.add(y..y)
+            }
+            return out
+        }
+        val date = rows { Color.alpha(it) > 150 && Color.blue(it) - Color.red(it) > 90 }
+        return date.first().first..date.last().last to rows(::isSaid).filter { it.last - it.first > r * 0.03f }
+    }
+
+    private fun isSaid(colour: Int): Boolean =
+        Color.red(colour) * Color.alpha(colour) / 255 > 90 && kotlin.math.abs(Color.blue(colour) - Color.red(colour)) < 25
+
     /**
-     * What is said of the day goes under both lines of it: on a tall screen,
-     * and on one lying on its side, where the row stands on the foot of the
-     * screen and has to stand that much higher.
+     * What is said of the day goes under all of it, whatever it is written
+     * in: signs stand taller than figures, and a Roman date has two lines.
+     * On a tall screen, and on one lying on its side, where the row stands
+     * on the foot of the screen and has to stand that much higher.
      */
     @Test
-    fun `what is said under a Roman date is under all of it and on the glass`() {
-        for ((w, h) in listOf(1080 to 1700, 1900 to 1000)) {
-            val sky = skyOn(79, 8, 24, w, h)
-            assertEquals(null to "24 Aug 79, Julian", sky.captionsForTest())
-            val picture = sky.drawn()
-            val r = sky.dialRadiusForTest()
-            // The date is in the clock's own colour, and what is said in one that is hardly one.
-            fun rows(ink: (Int) -> Boolean) = (h / 2 + (r * 0.7f).toInt() until h).filter { y ->
-                (w / 2 - (r * 0.3f).toInt()..w / 2 + (r * 0.3f).toInt()).any { x -> ink(picture.getPixel(x, y)) }
+    fun `what is said under an old date is clear of it and on the glass`() {
+        for ((name, day) in listOf("Vesuvius" to Triple(79, 8, 24), "Kadesh" to Triple(-1273, 5, 12), "clay" to Triple(-3100, 1, 1))) {
+            for ((w, h) in listOf(1080 to 1700, 1900 to 1000)) {
+                val sky = skyOn(day.first, day.second, day.third, w, h)
+                val r = sky.dialRadiusForTest()
+                val (date, said) = underTheSky(sky, sky.drawn())
+                assertTrue("$name on $w by $h: nothing is said", said.isNotEmpty())
+                assertTrue("$name on $w by $h is said at ${said.first().first}, and the date ends at ${date.last}", said.first().first - date.last > r * 0.015f)
+                assertTrue("$name on $w by $h is said as far down as ${said.last().last} of $h", said.last().last < h - 1)
             }
-            val date = rows { Color.alpha(it) > 150 && Color.blue(it) - Color.red(it) > 90 }
-            val said = rows { Color.red(it) * Color.alpha(it) / 255 > 110 && kotlin.math.abs(Color.blue(it) - Color.red(it)) < 25 }
-            assertTrue("on $w by $h nothing is said: ${said.size} rows", said.size > r * 0.03f)
-            assertTrue("on $w by $h said at ${said.first()}, and the year ends at ${date.last()}", said.first() > date.last() + r * 0.01f)
-            assertTrue("on $w by $h said as far down as ${said.last()} of $h", said.last() < h - 1 && said.last() - said.first() < r * 0.09f)
         }
-        assertEquals("a date of one line pushes it down", 0f, DateScripts.deeper("15/6/1750"), 0f)
+        assertEquals("a line of figures pushes it down", 0f, DateScripts.deeper(OrreryYear.Script.PRINTED, "15/6/1750"), 0f)
+    }
+
+    /**
+     * And when there are two things to say, both can be read: one under
+     * the other where there is room, and side by side where there is only
+     * room for a line. The second was off the foot of a screen on its side
+     * until 40.35, and it is the one that says what day it is.
+     */
+    @Test
+    fun `two things to say are two lines on a tall screen and one on its side`() {
+        for (day in listOf(Triple(200, 3, 15), Triple(-1273, 5, 12))) {
+            val tall = skyOn(day.first, day.second, day.third)
+            assertTrue("one thing to say", tall.captionsForTest().toList().all { it != null })
+            assertEquals("lines on a tall screen", 2, underTheSky(tall, tall.drawn()).second.size)
+
+            val wide = skyOn(day.first, day.second, day.third, 1900, 1000)
+            val picture = wide.drawn()
+            val line = underTheSky(wide, picture).second.single()
+            val r = wide.dialRadiusForTest()
+            val inked = (0 until 1900).filter { x -> line.any { y -> isSaid(picture.getPixel(x, y)) } }
+            val (first, second) = wide.captionsForTest()
+            // As wide as both with a space between, in the middle, and the space is where one ends.
+            val letter = r * OrreryDial.CAPTION_SIZE
+            // In the phone's own hand, the two of them: the only century with another says nothing.
+            assertNull(wide.eraFaceForTest())
+            fun width(said: String) = Paint().apply { textSize = letter }.measureText(said)
+            val widths = width(first!!) to width(second!!)
+            assertEquals("the width of the line", widths.first + widths.second + letter * 1.2f, (inked.last() - inked.first()).toFloat(), letter * 0.4f)
+            assertEquals("the middle of it", 950f, (inked.first() + inked.last()) / 2f, letter * 0.3f)
+            val (from, to) = inked.zipWithNext().maxByOrNull { (a, b) -> b - a }!!
+            assertEquals("the space between the two", letter * 1.2f, (to - from).toFloat(), letter * 0.4f)
+            assertEquals("where the first ends", inked.first() + widths.first, from.toFloat(), letter * 0.3f)
+        }
     }
 
     /**

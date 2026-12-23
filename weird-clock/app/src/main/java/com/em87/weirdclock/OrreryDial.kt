@@ -1525,7 +1525,7 @@ object OrreryDial {
     ) {
         text.color = theme.numeral
         text.alpha = (170 * alpha.coerceIn(0f, 1f)).toInt()
-        text.textSize = r * 0.062f
+        text.textSize = r * CAPTION_SIZE
         // In the voice of the century the sky is wound to. The date under
         // the dial has changed alphabet with the year for a long time and
         // the words beside it did not, which is half a display in one
@@ -1535,4 +1535,13 @@ object OrreryDial {
         canvas.drawText(caption, cx, baselineY, text)
         text.typeface = null
     }
+
+    /** How wide a caption is, set as [drawCaption] sets it when it has no face of its own. */
+    fun captionWidth(caption: String, r: Float): Float {
+        text.textSize = r * CAPTION_SIZE
+        return text.measureText(caption)
+    }
+
+    /** How tall what is said under the date is set, in radii of the dial. */
+    const val CAPTION_SIZE = 0.062f
 }

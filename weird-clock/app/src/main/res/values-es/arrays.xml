@@ -134,4 +134,59 @@
     </string-array>
 
     <!-- En qu\u00e9 calendario se lee la fecha del reloj de sol. -->
+
+    <!-- Cómo se llama en español a los reyes de Egipto, cuando no es como
+         los llaman los libros en inglés: el nombre sin su número, un igual
+         y el nombre. -->
+    <string-array name="egypt_names">
+        <item>Djer=Dyer</item>
+        <item>Djet=Dyet</item>
+        <item>Merneith=Merytneith</item>
+        <item>Anedjib=Anedyib</item>
+        <item>Semerkhet=Semerjet</item>
+        <item>Djoser=Zoser</item>
+        <item>Sekhemkhet=Sejemjet</item>
+        <item>Khaba=Jaba</item>
+        <item>Sneferu=Seneferu</item>
+        <item>Khufu=Keops</item>
+        <item>Djedefre=Dyedefra</item>
+        <item>Khafre=Kefrén</item>
+        <item>Menkaure=Micerino</item>
+        <item>Sahure=Sahura</item>
+        <item>Neferirkare=Neferirkara</item>
+        <item>Shepseskare=Shepseskara</item>
+        <item>Neferefre=Neferefra</item>
+        <item>Nyuserre=Nyuserra</item>
+        <item>Djedkare=Dyedkara</item>
+        <item>Userkare=Userkara</item>
+        <item>Merenre=Merenra</item>
+        <item>Senusret=Sesostris</item>
+        <item>Sobekneferu=Neferusobek</item>
+        <item>Ahmose=Amosis</item>
+        <item>Thutmose=Tutmosis</item>
+        <item>Akhenaten=Akenatón</item>
+        <item>Tutankhamun=Tutankamón</item>
+        <item>Ramesses=Ramsés</item>
+        <item>Amenmesse=Amenmeses</item>
+        <item>Twosret=Tausert</item>
+        <item>Setnakhte=Setnajt</item>
+        <item>Smendes=Esmendes</item>
+        <item>Psusennes=Psusenes</item>
+        <item>Osochor=Osocor</item>
+        <item>Siamun=Siamón</item>
+        <item>Shoshenq=Sheshonq</item>
+        <item>Psamtik=Psamético</item>
+        <item>Necho=Necao</item>
+        <item>Cambyses=Cambises</item>
+        <item>Darius=Darío</item>
+        <item>Xerxes=Jerjes</item>
+        <item>Artaxerxes=Artajerjes</item>
+        <item>Amyrtaeus=Amirteo</item>
+        <item>Nepherites=Neferites</item>
+        <item>Hakor=Acoris</item>
+        <item>Alexander=Alejandro</item>
+        <item>Philip=Filipo</item>
+        <item>Ptolemy=Ptolomeo</item>
+        <item>Augustus=Augusto</item>
+    </string-array>
 </resources>
