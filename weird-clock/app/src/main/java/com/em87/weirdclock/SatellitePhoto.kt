@@ -279,14 +279,14 @@ object SatellitePhoto {
     }
 
     /** Whether a pixel of the map is sea: dark, and bluer than it is red. */
-    private fun sea(argb: Int): Boolean {
+    internal fun sea(argb: Int): Boolean {
         val r = (argb shr 16) and 0xFF
         val b = argb and 0xFF
         return b > r + 8 && maxOf(r, (argb shr 8) and 0xFF, b) < 110
     }
 
     /** [under] with [share] parts in 255 of [over]. */
-    private fun mixed(under: Int, over: Int, share: Int): Int {
+    internal fun mixed(under: Int, over: Int, share: Int): Int {
         fun channel(at: Int) = (((under shr at) and 0xFF) * (255 - share) + ((over shr at) and 0xFF) * share) / 255
         return OPAQUE or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }

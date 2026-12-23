@@ -54,10 +54,121 @@ object GlobeLight {
         return FLOOR + (1.0 - FLOOR) * Math.pow(cosZenith.coerceAtMost(1.0), CURVE)
     }
 
+    // ------------------------------------------------ the colour of a low sun
+
+    /**
+     * What there is between the sea and space takes out of the sun's light
+     * on its way straight down, in red, green and blue: the logarithm of
+     * how much is left. The [CLEAR] air itself, by Rayleigh's law, at 610,
+     * 550 and 465 nm; its ozone, three millimetres of it if it lay on the
+     * ground, which takes the orange (0.037, 0.027, 0.003); and a little
+     * haze (0.087, 0.100, 0.124).
+     */
+    internal val TAKEN = doubleArrayOf(0.188, 0.224, 0.321)
+    private val CLEAR = doubleArrayOf(0.064, 0.097, 0.193)
+
+    /** The light the rest of the sky gives, which is what was taken out of the sun's: bluer than the sun's by as much. */
+    private val SKY = doubleArrayOf(0.85, 1.0, 1.25)
+
+    /**
+     * How much light a white thing sends up from a sun [degrees] up, in red,
+     * green and blue, as shares of what falls on it outside the air: the
+     * sun's own, through as much air as it comes through; the sky's; and
+     * what the air over it sends up without its ever having got down, which
+     * is blue, and is why snow under a sun fifteen degrees high is yellow to
+     * whoever stands on it and white from space.
+     *
+     * On the ground, or on the tops of clouds five miles up — [tops] — which
+     * have a third of the air over them and see the sun for nearly three
+     * degrees after the ground has lost it, through more and more air. And
+     * neither is flat: a cloud has a side to the sun, and so have hills and
+     * woods, though less of one, and it is on those that the last of the
+     * sun falls. That is the whole of why a sunset is in the clouds first,
+     * then in the hills, and not on the sea.
+     *
+     * The air it comes through is Kasten and Young's (1989), and for the
+     * clouds what adding it up along the ray comes to; the sky's light, what
+     * is measured under it from full day to the last of the dusk; and the
+     * air's own, one scattering of it by Rayleigh's law, seen from overhead.
+     */
+    private fun light(degrees: Double, tops: Boolean): DoubleArray {
+        val up = Math.sin(Math.toRadians(degrees))
+        val over = if (tops) 0.355 else 1.0
+        val masses = masses(degrees)
+        val sky = if (degrees < 0.0) 0.0055 * Math.exp(0.95 * degrees) else 0.0055 + 0.2 * up / (1.0 + up)
+        val through = over * masses * Math.exp(0.45 * maxOf(0.0, -degrees))
+        val facing = maxOf(up, if (tops) 0.45 else 0.25)
+        val dusk = Math.exp(0.95 * minOf(0.0, degrees))
+        return DoubleArray(3) {
+            val both = TAKEN[it] * over * (masses + 1.0)
+            val air = CLEAR[it] * over * 0.75 * (1.0 + up * up) / 4.0 * (1.0 - Math.exp(-both)) / both * dusk
+            WHITE * (Math.exp(-TAKEN[it] * through) * facing + (if (tops) 0.6 else 1.0) * sky * SKY[it]) + air
+        }
+    }
+
+    /** [light] on the ground, for what else is seen by it — see [SeaGlint]. */
+    internal fun white(degrees: Double): DoubleArray = light(degrees, tops = false)
+
+    /** How much of the light on it snow sends back, and thick cloud. */
+    private const val WHITE = 0.85
+
+    /** How many times as much air as there is straight up a light [degrees] up comes through; for one that has set, as if it were setting. */
+    internal fun masses(degrees: Double): Double {
+        val risen = maxOf(0.0, degrees)
+        return 1.0 / (Math.sin(Math.toRadians(risen)) + 0.50572 * Math.pow(risen + 6.07995, -1.6364))
+    }
+
+    /**
+     * How much of its red, green and blue a place keeps with the sun this
+     * high: as much of all of them together as [sunlight] gives it, and more
+     * of the red than of the blue where the light comes in low. Against
+     * [NOON], which is about how high it was for the pictures the world is
+     * made of, so that under a high sun every colour is as it was
+     * photographed. In a picture's own numbers and not in light, which go as
+     * its power of 1/2.2.
+     */
+    fun colour(cosZenith: Double, tops: Boolean): DoubleArray {
+        val degrees = Math.toDegrees(Math.asin(cosZenith.coerceIn(-1.0, 1.0)))
+        val now = light(degrees, tops)
+        val noon = light(NOON, tops)
+        val tint = DoubleArray(3) { now[it] / noon[it] }
+        val all = 0.2126 * tint[0] + 0.7152 * tint[1] + 0.0722 * tint[2]
+        val kept = sunlight(cosZenith)
+        return DoubleArray(3) { kept * Math.pow(tint[it] / all, 1.0 / 2.2) }
+    }
+
+    /** How high the sun stood over what was photographed, in degrees: the satellites go over in the early afternoon. */
+    private const val NOON = 50.0
+
+    /**
+     * [colour] as pixels, for every height of the sun there is a use for:
+     * from where the night has all of it — see [HemisphereView.DUSK] — to
+     * straight up. Asked for at a quarter of a million points of a disc.
+     */
+    private val GROUND = IntArray(STEPS) { pixel(it, tops = false) }
+    private val TOPS = IntArray(STEPS) { pixel(it, tops = true) }
+
+    private fun pixel(step: Int, tops: Boolean): Int {
+        val colour = colour(LOWEST + (1.0 - LOWEST) * step / (STEPS - 1), tops)
+        var out = 0xFF
+        for (c in colour) out = (out shl 8) or Math.round(c * 255.0).toInt().coerceIn(0, 255)
+        return out
+    }
+
+    /** What to multiply a point of the ground by with the sun this high over it, or a cloud's top: opaque, white for all of its light. */
+    fun lit(cosZenith: Double, tops: Boolean): Int {
+        val step = ((cosZenith - LOWEST) * ((STEPS - 1) / (1.0 - LOWEST)) + 0.5).toInt().coerceIn(0, STEPS - 1)
+        return if (tops) TOPS[step] else GROUND[step]
+    }
+
+    private const val LOWEST = -0.12
+    private const val STEPS = 1024
+
     // ------------------------------------------------------------- the air
 
-    /** The colour of the air seen edge-on with the sun on it. */
+    /** The colour of the air seen edge-on with the sun on it; and where the sun is setting there, which it shines through more of. */
     const val AIR = 0x78B6FF
+    const val AIR_LOW = 0xFFA066
 
     /** How far outside the edge of the world the air can be seen, in radii of the world. */
     const val AIR_REACH = 0.035
@@ -83,6 +194,9 @@ object GlobeLight {
     const val AIR_DARK = -0.08
     const val AIR_LIT = 0.17
 
+    /** The sun's height by which the air has no more of [AIR_LOW] in it: eight degrees. All of it is, where it begins to be lit. */
+    const val AIR_BLUE = 0.14
+
     /**
      * What to lay over a point of the picture for the air there, as a
      * colour with how much of it: [rho] is how far the point is from the
@@ -107,38 +221,56 @@ object GlobeLight {
             (1.0 - out) * (1.0 - out)
         }
         val share = AIR_THICKEST * depth * lit * lit * (3.0 - 2.0 * lit)
-        return (Math.round(share * 255.0).toInt() shl 24) or AIR
+        val low = ((AIR_BLUE - cosZenith) / (AIR_BLUE - AIR_DARK)).coerceIn(0.0, 1.0)
+        var out = Math.round(share * 255.0).toInt()
+        for (shift in intArrayOf(16, 8, 0)) {
+            val high = (AIR shr shift) and 0xFF
+            out = (out shl 8) or Math.round(high + (((AIR_LOW shr shift) and 0xFF) - high) * low).toInt()
+        }
+        return out
     }
 
     // ---------------------------------------------------------- the shadow
 
     /**
-     * How far from a cloud its shadow is laid, in radii of the world,
-     * and how dark it is.
+     * How high a cloud is taken to stand over its shadow, in radii of the
+     * world; how far the shadow is thrown at the most; and how dark it is
+     * under the sun.
      *
-     * Twelve thousandths of the radius is seventy-six kilometres, and
-     * no cloud stands that far from its shadow while the sun is well up:
-     * ten times life size, as the mountains on a relief globe are. At
-     * life size the shadow is half a pixel from its cloud on a phone,
-     * and the cloud is a veil again.
-     *
-     * Looked at, like the rest: the first try was a hundredth and 0.42,
-     * and these are a little more of both.
+     * Six thousandths of the radius is thirty-eight kilometres, three times
+     * as high as the highest cloud there is, as the mountains on a relief
+     * globe are: at life size the shadow is a fifth of a pixel from its cloud
+     * with the sun half way up, and the cloud is a veil again. And it goes
+     * out as shadows do, by the tangent of how far the sun is from straight
+     * up, so with the sun at noon it is under the cloud and in the last of
+     * the day it is as long as the cloud is wide: up to a twenty-fifth of
+     * the radius, for on the edge of the night it would have no end.
      */
-    const val SHADOW_REACH = 0.012
+    const val SHADOW_HEIGHT = 0.006
+    const val SHADOW_REACH = 0.04
     const val SHADOW_DEPTH = 0.45
 
     /**
-     * Which way a cloud's shadow is thrown on the picture, and how far,
-     * given the way to the sun in the picture's own frame — across,
-     * down, and towards the eye, as [Hemisphere.project] gives it for
-     * the place the sun is overhead.
+     * How far a cloud's shadow is thrown with the sun this high over it, in
+     * radii of the world, for each unit of the way to the sun as it lies
+     * along the ground there — which is the way to the sun less what of it
+     * is straight up, and is as long as the sine of how far the sun is from
+     * that. Nought with no sun to throw it.
      *
-     * Straight away from the sun, as far as [SHADOW_REACH]. Less when
-     * the sun is nearly behind the eye, since a shadow thrown straight
-     * away from the eye is thrown under the cloud: by as much of the
-     * way to the sun as lies across the picture.
+     * [SHADOW_HEIGHT] by the tangent, then, up to [SHADOW_REACH].
      */
-    fun shadowOffset(sunX: Double, sunY: Double): DoubleArray =
-        doubleArrayOf(-sunX * SHADOW_REACH, -sunY * SHADOW_REACH)
+    fun thrown(cosZenith: Double): Double {
+        if (cosZenith <= 0.0) return 0.0
+        val far = SHADOW_REACH / Math.sqrt((1.0 - cosZenith * cosZenith).coerceAtLeast(1e-12))
+        return minOf(far, SHADOW_HEIGHT / cosZenith)
+    }
+
+    /**
+     * How dark a shadow is with the sun this high: [SHADOW_DEPTH] under it,
+     * two thirds as dark with it five degrees up and not at all when it has
+     * set, as the light it keeps off is less and less of the light there is
+     * and the rest, which is the sky's, comes round the cloud.
+     */
+    fun shadow(cosZenith: Double): Double =
+        if (cosZenith <= 0.0) 0.0 else SHADOW_DEPTH * 1.05 * cosZenith / (cosZenith + 0.05)
 }

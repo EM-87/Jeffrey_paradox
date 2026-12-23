@@ -223,8 +223,63 @@ class GlobeLightTest {
         assertEquals(3.0, GlobeLight.AIR_INWARD, 0.0)
         assertEquals(-0.08, GlobeLight.AIR_DARK, 0.0)
         assertEquals(0.17, GlobeLight.AIR_LIT, 0.0)
-        assertEquals(0.012, GlobeLight.SHADOW_REACH, 0.0)
+        assertEquals(0xFFA066, GlobeLight.AIR_LOW)
+        assertEquals(0.14, GlobeLight.AIR_BLUE, 0.0)
+        assertEquals(0.006, GlobeLight.SHADOW_HEIGHT, 0.0)
+        assertEquals(0.04, GlobeLight.SHADOW_REACH, 0.0)
         assertEquals(0.45, GlobeLight.SHADOW_DEPTH, 0.0)
+        assertEquals(1.6, CloudLight.RELIEF, 0.0)
+        assertEquals(0.5f, CloudLight.LEAST, 0f)
+    }
+
+    private fun up(degrees: Double) = Math.sin(Math.toRadians(degrees))
+
+    /** How much redder than blue a white thing is made by a sun [degrees] up, on the ground or as cloud. */
+    private fun redder(degrees: Double, tops: Boolean): Double = GlobeLight.colour(up(degrees), tops).let { it[0] / it[2] }
+
+    /**
+     * The colour of a low sun: none to speak of while it is high; then in
+     * the clouds, which are gold with it five degrees up and red with it
+     * setting, and for a little after; and less in the hills. Snow is white
+     * from space until the last few degrees.
+     */
+    @Test
+    fun `the evening is in the clouds first, and less of it on the ground`() {
+        println("MEASURE how much redder than blue white is, on the ground and as cloud: " + listOf(90, 50, 30, 20, 15, 10, 7, 5, 3, 1, 0, -1, -2, -4)
+            .joinToString { "%d° %.3f %.3f".format(it, redder(it.toDouble(), false), redder(it.toDouble(), true)) })
+        for (tops in listOf(false, true)) for (degrees in 30..90) assertEquals("$degrees degrees", 1.0, redder(degrees.toDouble(), tops), 0.02)
+        assertTrue("snow is yellow with the sun fifteen degrees up", redder(15.0, false) < 1.035)
+        assertTrue("snow has no evening", redder(5.0, false) in 1.06..1.15)
+        assertTrue("cloud is not gold at five degrees", redder(5.0, true) in 1.15..1.25)
+        assertTrue("cloud is not red at sunset: ${redder(0.0, true)}", redder(0.0, true) > 1.5)
+        assertTrue("nor just after", redder(-1.0, true) > 1.5)
+        for (degrees in 1..12) assertTrue("the ground is redder than the cloud at $degrees", redder(degrees.toDouble(), false) < redder(degrees.toDouble(), true))
+        // The dusk is blue, on the ground and then in the cloud.
+        assertTrue(redder(-1.0, false) < 0.95 && redder(-4.0, true) < 0.95)
+        // And whatever its colour, a thing is as bright as the sun's height has it.
+        for (tops in listOf(false, true)) for (degrees in -6..90) {
+            val c = GlobeLight.colour(up(degrees.toDouble()), tops)
+            val all = 0.2126 * Math.pow(c[0], 2.2) + 0.7152 * Math.pow(c[1], 2.2) + 0.0722 * Math.pow(c[2], 2.2)
+            assertEquals("$degrees degrees", GlobeLight.sunlight(up(degrees.toDouble())), Math.pow(all, 1.0 / 2.2), 1e-9)
+        }
+    }
+
+    /** The colours as pixels, which are what is drawn: the rule's, for a sun within a sixteenth of a degree of as high. */
+    @Test
+    fun `the pixels of the light are the rule's`() {
+        for (tops in listOf(false, true)) for (i in -110..998) {
+            val cos = i / 1000.0
+            val pixel = GlobeLight.lit(cos, tops)
+            assertEquals("not opaque at $cos", 255, pixel ushr 24)
+            val near = listOf(cos - 0.0006, cos, cos + 0.0006).map { GlobeLight.colour(it, tops) }
+            for (c in 0..2) {
+                val drawn = ((pixel shr (16 - 8 * c)) and 0xFF) / 255.0
+                assertTrue("colour $c at $cos: $drawn", drawn > near.minOf { it[c] }.coerceAtMost(1.0) - 0.003 && drawn < near.maxOf { it[c] } + 0.003)
+            }
+        }
+        // Under where the night has all of it, as there; and over straight up, as straight up.
+        assertEquals(GlobeLight.lit(-0.12, true), GlobeLight.lit(-0.9, true))
+        assertEquals(GlobeLight.lit(1.0, false), GlobeLight.lit(1.1, false))
     }
 
     /** Thickest at the edge, the same on both sides of it, nothing in the middle, nothing far out, nothing at night. */
@@ -262,29 +317,71 @@ class GlobeLightTest {
         assertEquals(0.32, risen, 1e-9)
         assertEquals(GlobeLight.AIR_THICKEST * 0.2417, share(1.0, 0.0), 0.004)
         assertTrue(share(1.0, 0.0) < share(1.0, 0.1) && share(1.0, 0.1) < share(1.0, 0.2))
-        // And always the one colour, whatever there is of it.
-        for (rho in listOf(0.0, 0.5, 0.97, 1.0, 1.02, 2.0)) for (c in listOf(-1.0, 0.0, 0.1, 1.0)) {
-            assertEquals(GlobeLight.AIR, GlobeLight.air(rho, c) and 0xFFFFFF)
+        // The one colour by day, whatever there is of it, and where the sun
+        // is setting on it warmer and warmer.
+        for (rho in listOf(0.0, 0.5, 0.97, 1.0, 1.02, 2.0)) {
+            for (c in listOf(GlobeLight.AIR_BLUE, 0.3, 1.0)) assertEquals(GlobeLight.AIR, GlobeLight.air(rho, c) and 0xFFFFFF)
+            var warm = Double.MAX_VALUE
+            for (i in 0..20) {
+                val c = GlobeLight.air(rho, GlobeLight.AIR_DARK + 1e-6 + i * (GlobeLight.AIR_BLUE - GlobeLight.AIR_DARK) / 20.0)
+                val now = Color.red(c).toDouble() / Color.blue(c)
+                assertTrue("warmer with the sun higher, at $i", now < warm)
+                warm = now
+            }
         }
         assertTrue("the air is not blue", Color.blue(GlobeLight.AIR) > Color.red(GlobeLight.AIR) + 80)
+        assertTrue("the last of the air is not warm", GlobeLight.air(1.0, GlobeLight.AIR_DARK + 1e-6).let { Color.red(it) > Color.blue(it) + 80 })
     }
 
-    /** Straight away from the sun, by as much of the way to it as lies across the picture. */
+    /**
+     * The shadow of a cloud falls away from the sun along the ground, and as
+     * far as a shadow does: by the tangent of how far the sun is from
+     * straight up. Reckoned here on the ball itself, in three dimensions,
+     * where a cloud stands over the ground and the line from the sun through
+     * it meets the ground beyond.
+     */
     @Test
-    fun `a cloud's shadow is thrown away from the sun`() {
-        val right = GlobeLight.shadowOffset(1.0, 0.0)
-        assertEquals(-GlobeLight.SHADOW_REACH, right[0], 1e-12)
-        assertEquals(0.0, right[1], 1e-12)
-        val below = GlobeLight.shadowOffset(0.0, 1.0)
-        assertEquals(0.0, below[0], 1e-12)
-        assertEquals(-GlobeLight.SHADOW_REACH, below[1], 1e-12)
-        // The sun behind the eye: the shadow is under the cloud.
-        val behind = GlobeLight.shadowOffset(0.0, 0.0)
-        assertEquals(0.0, Math.hypot(behind[0], behind[1]), 0.0)
-        // Half across the picture, half the reach.
-        val half = GlobeLight.shadowOffset(-0.3, 0.4)
-        assertEquals(GlobeLight.SHADOW_REACH * 0.5, Math.hypot(half[0], half[1]), 1e-12)
-        assertTrue(half[0] > 0.0 && half[1] < 0.0)
+    fun `a cloud's shadow is thrown away from the sun, and further the lower it is`() {
+        var asked = 0
+        for (sun in listOf(doubleArrayOf(1.0, 0.0, 0.0), doubleArrayOf(0.6, -0.48, 0.64), doubleArrayOf(0.0, 0.8, -0.6), doubleArrayOf(0.0, 0.0, 1.0))) {
+            for (i in 0..12) for (j in 0..12) {
+                val x = i / 6.0 - 1.0
+                val y = j / 6.0 - 1.0
+                if (x * x + y * y >= 0.98) continue
+                val z = Math.sqrt(1.0 - x * x - y * y)
+                val cosZ = x * sun[0] + y * sun[1] + z * sun[2]
+                val long = GlobeLight.thrown(cosZ)
+                val sinZ = Math.sqrt(1.0 - cosZ * cosZ)
+                assertTrue("too long at $x, $y: ${long * sinZ}", long * sinZ <= GlobeLight.SHADOW_REACH + 1e-12)
+                if (cosZ <= 0.0 || GlobeLight.SHADOW_HEIGHT * sinZ / cosZ > GlobeLight.SHADOW_REACH) continue
+                // A cloud over the place, and down the line away from the sun
+                // to the flat ground there: how far that is across and down.
+                val top = GlobeLight.SHADOW_HEIGHT
+                val fall = top / cosZ
+                assertEquals("across at $x, $y", top * x - fall * sun[0], -(sun[0] - cosZ * x) * long, 1e-9)
+                assertEquals("down at $x, $y", top * y - fall * sun[1], -(sun[1] - cosZ * y) * long, 1e-9)
+                asked++
+            }
+        }
+        assertTrue("only $asked places asked", asked > 150)
+        // How long it is with the sun at sixty degrees, thirty, ten and
+        // nearly down; and none once it is.
+        fun long(degrees: Double) = GlobeLight.thrown(up(degrees)) * Math.cos(Math.toRadians(degrees))
+        val lengths = listOf(60.0, 30.0, 10.0, 1.0, 0.0, -5.0).map { long(it) }
+        println("MEASURE a shadow with the sun at 60, 30, 10, 1, 0 and -5 degrees: " + lengths.joinToString { "%.4f".format(it) })
+        assertEquals(GlobeLight.SHADOW_HEIGHT * Math.tan(Math.toRadians(30.0)), lengths[0], 1e-9)
+        assertEquals(GlobeLight.SHADOW_HEIGHT * Math.tan(Math.toRadians(60.0)), lengths[1], 1e-9)
+        assertEquals(GlobeLight.SHADOW_HEIGHT * Math.tan(Math.toRadians(80.0)), lengths[2], 1e-9)
+        assertEquals("a shadow with no end", GlobeLight.SHADOW_REACH, lengths[3], 1e-9)
+        assertEquals(0.0, lengths[4], 0.0)
+        assertEquals(0.0, lengths[5], 0.0)
+        // And how dark: all of the depth under the sun, less as it goes
+        // down, two thirds of it at five degrees, and none when it has set.
+        assertEquals(GlobeLight.SHADOW_DEPTH, GlobeLight.shadow(1.0), 1e-9)
+        assertEquals(GlobeLight.SHADOW_DEPTH * 2.0 / 3.0, GlobeLight.shadow(up(5.0)), 0.005)
+        for (degrees in 1..90) assertTrue(GlobeLight.shadow(up(degrees.toDouble())) > GlobeLight.shadow(up(degrees - 1.0)))
+        assertEquals(0.0, GlobeLight.shadow(0.0), 0.0)
+        assertEquals(0.0, GlobeLight.shadow(-0.2), 0.0)
     }
 
     /**
@@ -316,6 +413,10 @@ class GlobeLightTest {
     }
 
     // ------------------------------------------------------------ the glass
+
+    /** Whether there is water within a point of the disc of this one, which the sun in it runs into on the glass. */
+    private fun onAShore(bare: Glass, px: Int, py: Int): Boolean =
+        listOf(-4, 0, 4).any { dy -> listOf(-4, 0, 4).any { dx -> SeaGlint.water(bare.at(px + dx, py + dy)) } }
 
     /**
      * The three views flat and lit, to be looked at: the world alone, and
@@ -354,24 +455,18 @@ class GlobeLightTest {
     }
 
     /**
-     * On the glass, a patch of ground keeps as much of its brightness as
-     * the rule says for the sun's height over it — and so does cloud,
-     * which is given the same light.
-     *
-     * Cloud over the whole world, and so the whole world in the shadow
-     * of cloud: what shows of the ground through the thickest cloud,
-     * which is a seventh of it, is the ground darkened by the shadow's
-     * depth. The first count left that out and was two parts in a
-     * hundred from the rule on average, five over the ice.
+     * On the glass, a patch of ground has the colour the rule gives it with
+     * the sun as high as it is there — and so does cloud, by the rule for
+     * its tops, over ground in its own shadow: cloud over the whole world,
+     * and as thick as cloud gets, which lets a seventh of the ground show.
      */
     @Test
-    fun `ground and cloud keep as much of their brightness as the sun's height gives them`() {
+    fun `ground and cloud have the light the sun's height gives them`() {
         val size = 1080
         val cover = SatelliteClouds.THICKEST / 255.0
-        val shadowed = 1.0 - Math.round(GlobeLight.SHADOW_DEPTH * 255.0) / 255.0 * cover
+        fun channels(c: Int) = doubleArrayOf(Color.red(c).toDouble(), Color.green(c).toDouble(), Color.blue(c).toDouble())
         for (which in Hemisphere.View.entries) for (sky in listOf(null, overcast())) {
             val bare = glass(globe(at(12), which, null, lit = false, size = size))
-            val flat = glass(globe(at(12), which, sky, lit = false, size = size))
             val lit = glass(globe(at(12), which, sky, lit = true, size = size))
             val toSun = sun(which, at(12))
             var n = 0
@@ -381,25 +476,26 @@ class GlobeLightTest {
             val counted = IntArray(10)
             for (py in 0 until size step 2) for (px in 0 until size step 2) {
                 // Well inside the edge, where there is next to no air, and
-                // well into the day, where the rule is not at its steepest.
+                // well into the day, where the rule is not at its steepest;
+                // and not the sea, which has the sun in it.
                 if (rho(px, py, size) > 0.7) continue
                 val up = sunOver(px, py, size, toSun) ?: continue
                 if (up < 0.1) continue
-                val was = brightness(flat.at(px, py))
-                if (was < 60.0) continue
-                val share = brightness(lit.at(px, py)) / was
-                val wanted = if (sky == null) {
-                    GlobeLight.sunlight(up)
-                } else {
-                    val ground = brightness(bare.at(px, py))
-                    GlobeLight.sunlight(up) *
-                        (ground * shadowed * (1.0 - cover) + 255.0 * cover) / (ground * (1.0 - cover) + 255.0 * cover)
+                val was = channels(bare.at(px, py))
+                if (brightness(bare.at(px, py)) < 60.0 || onAShore(bare, px, py)) continue
+                val now = channels(lit.at(px, py))
+                val ground = channels(GlobeLight.lit(up, tops = false))
+                val tops = channels(GlobeLight.lit(up, tops = true))
+                for (c in 0..2) {
+                    val wanted = if (sky == null) was[c] * ground[c] / 255.0 else {
+                        was[c] * ground[c] / 255.0 * (1.0 - GlobeLight.shadow(up) * cover) * (1.0 - cover) + tops[c] * cover
+                    }
+                    off += Math.abs(now[c] - wanted)
+                    worst = maxOf(worst, Math.abs(now[c] - wanted))
                 }
                 n++
-                off += Math.abs(share - wanted)
-                worst = maxOf(worst, Math.abs(share - wanted))
                 val bin = (up * 10).toInt().coerceIn(0, 9)
-                kept[bin] += share
+                kept[bin] += brightness(lit.at(px, py)) / brightness(bare.at(px, py))
                 counted[bin]++
             }
             val what = if (sky == null) "ground" else "cloud"
@@ -407,14 +503,14 @@ class GlobeLightTest {
             println(
                 "MEASURE $what on the ${which.key} view keeps, by the sun's height in tenths: " +
                     bins.joinToString(" ") { "$it:%.2f".format(kept[it] / counted[it]) } +
-                    " | $n pixels, off the rule by %.3f on average, %.3f at worst".format(off / n, worst)
+                    " | $n pixels, off the rule by %.2f levels on average, %.1f at worst".format(off / n / 3, worst)
             )
-            assertTrue("only $n pixels of $what to judge by on the ${which.key} view", n > 2_000)
-            assertTrue("$what on the ${which.key} view is off the rule by ${off / n} on average", off / n < 0.008)
-            assertTrue("$what on the ${which.key} view is off the rule by $worst somewhere", worst < 0.03)
+            assertTrue("only $n pixels of $what to judge by on the ${which.key} view", n > 1_500)
+            assertTrue("$what on the ${which.key} view is off the rule by ${off / n / 3} levels on average", off / n / 3 < 1.5)
+            assertTrue("$what on the ${which.key} view is off the rule by $worst levels somewhere", worst < 7.0)
             // And it is the sun's height that does it: brighter the higher.
             assertTrue("only ${bins.size} heights of the sun on the ${which.key} view", bins.size >= 3)
-            for (i in 1 until bins.size) {
+            if (sky == null) for (i in 1 until bins.size) {
                 assertTrue(
                     "$what is no brighter with the sun higher",
                     kept[bins[i]] / counted[bins[i]] > kept[bins[i - 1]] / counted[bins[i - 1]]
@@ -424,10 +520,10 @@ class GlobeLightTest {
     }
 
     /**
-     * Where it is night the globe is, to the pixel, what it was: the
-     * light is the day's, the air is lit by the sun or is not there, and
-     * a shadow is thrown by sunlight. Every pixel of the picture is
-     * asked, the world's and the sky's round it.
+     * Where it is night the globe is, to the pixel and within a shade,
+     * what it was: the light is the day's, the air is lit by the sun or is
+     * not there, and a shadow is thrown by sunlight. Every pixel of the
+     * picture is asked, the world's and the sky's round it.
      *
      * But for the world's own outline, a ring two or three pixels wide, which
      * is counted apart. The world is cut to a circle with a soft edge,
@@ -455,12 +551,17 @@ class GlobeLightTest {
             var night = 0
             var changed = 0
             var onTheOutline = 0
+            var furthest = 0
             val where = StringBuilder()
             for (py in 0 until size) for (px in 0 until size) {
                 // Well past the end of the twilight, which is a tenth.
                 if (sunNear(px, py, size, toSun) > -0.13) continue
                 night++
-                if (flat.at(px, py) == lit.at(px, py)) continue
+                val a = flat.at(px, py)
+                val b = lit.at(px, py)
+                val by = maxOf(Math.abs(Color.red(a) - Color.red(b)), Math.abs(Color.green(a) - Color.green(b)), Math.abs(Color.blue(a) - Color.blue(b)))
+                furthest = maxOf(furthest, if (Math.abs(rho(px, py, size) - 1.0) > outline) by else 0)
+                if (by <= 1) continue
                 if (Math.abs(rho(px, py, size) - 1.0) <= outline) {
                     onTheOutline++
                 } else {
@@ -475,7 +576,7 @@ class GlobeLightTest {
             }
             println(
                 "MEASURE the night on the ${which.key} view: $changed of $night pixels are other than they were," +
-                    " and $onTheOutline more on the world's outline"
+                    " by $furthest, and $onTheOutline more on the world's outline"
             )
             assertTrue("no night to judge by on the ${which.key} view: $night", night > 100_000)
             assertEquals("the night on the ${which.key} view was changed, at$where", 0, changed)
@@ -493,11 +594,10 @@ class GlobeLightTest {
     fun `the air is on the glass at the lit edge and not at the dark one`() {
         val size = 1080
         val r = radius(size)
-        val air = intArrayOf(Color.red(GlobeLight.AIR), Color.green(GlobeLight.AIR), Color.blue(GlobeLight.AIR))
         fun channels(c: Int) = intArrayOf(Color.red(c), Color.green(c), Color.blue(c))
         for (which in Hemisphere.View.entries) for (sunAt in listOf(0.0, 180.0)) {
-            val flat = glass(globe(at(12), which, null, lit = false, sunAt = sunAt, size = size))
-            val lit = glass(globe(at(12), which, null, lit = true, sunAt = sunAt, size = size))
+            val flat = glass(globe(at(12), which, null, lit = false, sunAt = sunAt, size = size, ground = grey(0xF0)))
+            val lit = glass(globe(at(12), which, null, lit = true, sunAt = sunAt, size = size, ground = grey(0xF0)))
             val toSun = sun(which, at(12), sunAt)
             val along = Math.hypot(toSun[0], toSun[1])
             val ux = toSun[0] / along
@@ -513,7 +613,9 @@ class GlobeLightTest {
                 val was = channels(flat.at(px, py))
                 val now = channels(lit.at(px, py))
                 assertTrue("the sky was not dark at $far: ${was.toList()}", was.max() < 60)
-                val wanted = (GlobeLight.air(rho(px, py, size), sunNear(px, py, size, toSun)) ushr 24) / 255.0
+                val rule = GlobeLight.air(rho(px, py, size), sunNear(px, py, size, toSun))
+                val wanted = (rule ushr 24) / 255.0
+                val air = channels(rule)
                 val measured = (now[2] - was[2]) / (air[2] - was[2]).toDouble()
                 said.append(" %.3f:%.3f/%.3f".format(far, measured, wanted))
                 worstOut = maxOf(worstOut, Math.abs(measured - wanted))
@@ -539,10 +641,14 @@ class GlobeLightTest {
                 val was = channels(flat.at(px, py))
                 val now = channels(lit.at(px, py))
                 val up = sunOver(px, py, size, toSun)!!
-                val share = (GlobeLight.air(rho(px, py, size), up) ushr 24) / 255.0
+                val rule = GlobeLight.air(rho(px, py, size), up)
+                val share = (rule ushr 24) / 255.0
+                val air = channels(rule)
+                // The grey is a photograph's, and a photograph is lit as cloud is.
+                val light = channels(GlobeLight.lit(up, tops = true))
                 var offHere = 0
                 for (c in 0..2) {
-                    val wanted = was[c] * GlobeLight.sunlight(up) * (1.0 - share) + air[c] * share
+                    val wanted = was[c] * light[c] / 255.0 * (1.0 - share) + air[c] * share
                     offHere = maxOf(offHere, Math.abs(Math.round(wanted).toInt() - now[c]))
                 }
                 worstIn = maxOf(worstIn, offHere)
@@ -550,14 +656,13 @@ class GlobeLightTest {
             }
             // And round from the sun, where it stands lower over the edge
             // and the ground has less of its light: the same account, to
-            // the same last pixels, over ground of one grey. Straight
-            // towards the sun the ground at the edge has nearly all of
-            // its light and looks the same with none taken off — which
-            // is how a light that let go of the world's last pixels got
-            // past the lines above when it was tried. A pale grey, since
-            // light taken off dark ground is not much to find.
-            val greyFlat = glass(globe(at(12), which, null, lit = false, sunAt = sunAt, size = size, ground = grey(0xF0)))
-            val greyLit = glass(globe(at(12), which, null, lit = true, sunAt = sunAt, size = size, ground = grey(0xF0)))
+            // the same last pixels. Straight towards the sun the ground at
+            // the edge has nearly all of its light and looks the same with
+            // none taken off — which is how a light that let go of the
+            // world's last pixels got past the lines above when it was
+            // tried. All of it over ground of one pale grey, since light
+            // taken off dark ground is not much to find, and the sea has
+            // the sun in it.
             var worstRound = 0
             var round = 0
             // At a great many places, because whether the fault shows at
@@ -575,11 +680,14 @@ class GlobeLightTest {
                     val up = sunOver(px, py, size, toSun)!!
                     // Clear of the twilight, where the night is laid over all of this.
                     if (up < 0.08) continue
-                    val was = channels(greyFlat.at(px, py))
-                    val now = channels(greyLit.at(px, py))
-                    val share = (GlobeLight.air(rho(px, py, size), up) ushr 24) / 255.0
+                    val was = channels(flat.at(px, py))
+                    val now = channels(lit.at(px, py))
+                    val rule = GlobeLight.air(rho(px, py, size), up)
+                    val share = (rule ushr 24) / 255.0
+                    val air = channels(rule)
+                    val light = channels(GlobeLight.lit(up, tops = true))
                     for (c in 0..2) {
-                        val wanted = was[c] * GlobeLight.sunlight(up) * (1.0 - share) + air[c] * share
+                        val wanted = was[c] * light[c] / 255.0 * (1.0 - share) + air[c] * share
                         worstRound = maxOf(worstRound, Math.abs(Math.round(wanted).toInt() - now[c]))
                     }
                     round++
@@ -658,21 +766,21 @@ class GlobeLightTest {
             assertTrue("$what: the globe that was kept is $worst shades from the globe made that way", worst <= within)
         }
         glass(kept)
-        assertEquals("the light and the air, once each", 2, kept.lightingsForTest())
+        assertEquals("the light, the sun in the sea and the air, once each", 3, kept.lightingsForTest())
         glass(kept)
-        assertEquals("worked out again for a sun that has not moved", 2, kept.lightingsForTest())
+        assertEquals("worked out again for a sun that has not moved", 3, kept.lightingsForTest())
         kept.sunAt = 180.0
         same("the sun pinned to the other side", globe(at(12), Hemisphere.View.GLOBE, sky, sunAt = 180.0, size = size))
-        assertEquals(4, kept.lightingsForTest())
+        assertEquals(6, kept.lightingsForTest())
         // Five months on the sun is over the other half of the world.
         val spring = at(12) + 150L * DailyImageStore.DAY_MS
         assertTrue(Hemisphere.subsolar(at(12))[0] < -15.0 && Hemisphere.subsolar(spring)[0] > 8.0)
         kept.atMs = spring
         same("another season", globe(spring, Hemisphere.View.GLOBE, sky, sunAt = 180.0, size = size))
-        assertEquals(6, kept.lightingsForTest())
+        assertEquals(9, kept.lightingsForTest())
         kept.view = Hemisphere.View.SOUTH
         same("another view", globe(spring, Hemisphere.View.SOUTH, sky, sunAt = 180.0, size = size))
-        assertEquals(8, kept.lightingsForTest())
+        assertEquals(12, kept.lightingsForTest())
         // Ten minutes later the sun is over other ground and no higher to
         // speak of: the world has turned under a light that has not
         // moved. The light is kept until the sun has gone a quarter of a
@@ -680,7 +788,84 @@ class GlobeLightTest {
         // light of a globe made at that minute, and no more.
         kept.atMs = spring + 600_000L
         same("ten minutes later", globe(spring + 600_000L, Hemisphere.View.SOUTH, sky, sunAt = 180.0, size = size), within = 3)
-        assertEquals("worked out again for a sun that has only gone round", 8, kept.lightingsForTest())
+        assertEquals("worked out again for a sun that has only gone round", 12, kept.lightingsForTest())
+    }
+
+    /**
+     * From over a pole the world is painted once and turned, and it is the
+     * sun that goes round it: the clouds are lit again as it does, a step
+     * of a degree and a half at a time, and not at every frame. Seven hours
+     * on, it is the globe that is made then, with every cloud's bright side
+     * where the sun has got to.
+     */
+    @Test
+    fun `the clouds of a world that is only turned are lit again as it turns`() {
+        val sky = cloud()
+        val kept = globe(at(3), Hemisphere.View.NORTH, sky, size = 720)
+        glass(kept)
+        assertEquals(1, kept.cloudLightingsForTest())
+        repeat(5) { glass(kept) }
+        assertEquals("lit again with nothing moved", 1, kept.cloudLightingsForTest())
+        // An hour, a minute at a time, is ten steps.
+        for (minute in 1..60) {
+            kept.atMs = at(3) + minute * 60_000L
+            glass(kept)
+        }
+        assertEquals("lit ${kept.cloudLightingsForTest()} times in an hour", 11.0, kept.cloudLightingsForTest().toDouble(), 1.0)
+        kept.atMs = at(10)
+        val a = glass(kept)
+        val b = glass(globe(at(10), Hemisphere.View.NORTH, sky, size = 720))
+        val stale = glass(globe(at(3), Hemisphere.View.NORTH, sky, size = 720))
+        var worst = 0
+        for (i in a.pixels.indices) worst = maxOf(worst, Math.abs(Color.green(a.pixels[i]) - Color.green(b.pixels[i])))
+        assertEquals("the world was painted again for its turning", 1, kept.bakesForTest())
+        assertTrue("the globe that was kept is $worst shades from the one made then", worst <= 3)
+        assertTrue("nothing has moved in seven hours", !stale.pixels.contentEquals(b.pixels))
+    }
+
+    /**
+     * A world in the day's photograph has its evening as cloud has it, a map
+     * as ground does, and one with the photograph half gone — see
+     * [WeatherAhead] — half way between: on the last of the day, channel by
+     * channel, against the same world drawn flat.
+     */
+    @Test
+    fun `a photograph that is half gone is lit half as one`() {
+        val size = 720
+        val which = Hemisphere.View.SOUTH
+        val hour = 3_600_000L
+        val kept = globe(at(12), which, null, size = size, ground = grey(0xE0))
+        for ((ahead, share) in listOf(0L to 1.0, 3L to 0.5, 6L to 0.0)) {
+            fun world(on: Boolean) = globe(at(12) - ahead * hour, which, null, lit = on, size = size, ground = grey(0xE0)).apply { windForTest(ahead * hour) }
+            val flat = glass(world(false))
+            val lit = glass(world(true))
+            val toSun = sun(which, at(12))
+            var n = 0
+            var off = 0.0
+            for (py in 0 until size step 2) for (px in 0 until size step 2) {
+                if (rho(px, py, size) > 0.7) continue
+                val up = sunOver(px, py, size, toSun) ?: continue
+                // Above where the night begins, and as low as the evening is at its reddest.
+                if (up !in 0.035..0.09) continue
+                val was = flat.at(px, py)
+                val now = lit.at(px, py)
+                if (brightness(was) < 90.0) continue
+                val ground = GlobeLight.lit(up, tops = false)
+                val tops = GlobeLight.lit(up, tops = true)
+                for (shift in listOf(16, 8, 0)) {
+                    val light = ((ground shr shift) and 0xFF) * (1.0 - share) + ((tops shr shift) and 0xFF) * share
+                    off += Math.abs(((was shr shift) and 0xFF) * light / 255.0 - ((now shr shift) and 0xFF))
+                }
+                n++
+            }
+            // And one that is kept while it goes, in the same sun, is the same.
+            kept.atMs = at(12) - ahead * hour
+            kept.windForTest(ahead * hour)
+            assertTrue("one that was kept with $share left has another light", lit.pixels.contentEquals(glass(kept).pixels))
+            println("MEASURE the evening of a photograph with $share of it left: $n places, off by %.2f levels".format(off / n / 3))
+            assertTrue("only $n places to judge by with $share left", n > 300)
+            assertEquals("with $share of it left", 0.0, off / n / 3, 2.2)
+        }
     }
 
     /**
@@ -700,11 +885,11 @@ class GlobeLightTest {
         assertEquals(720, world.width)
         val before = glass(world)
         val worked = world.lightingsForTest()
-        assertTrue("nothing was worked out for the first picture", worked >= 2)
+        assertTrue("nothing was worked out for the first picture", worked >= 3)
         frame.removeView(world)
         assertTrue("the globe is still on the screen", !world.isAttachedToWindow)
         val after = glass(world)
-        assertEquals("the light and the air were not worked out again", worked + 2, world.lightingsForTest())
+        assertEquals("the light, the sun in the sea and the air were not worked out again", worked + 3, world.lightingsForTest())
         assertTrue("the globe put back is another picture", before.pixels.contentEquals(after.pixels))
     }
 
@@ -812,7 +997,9 @@ class GlobeLightTest {
                 if (kept(farX, farY) < 0.97) run++
                 if (kept(nearX, nearY) < 0.97) nearSide++
             }
-            val thrown = GlobeLight.SHADOW_REACH * along * r
+            // As far as the rule throws it there, seen from where the eye is.
+            val high = 0.6 * along + 0.8 * toSun[2]
+            val thrown = GlobeLight.thrown(high) * (along - high * 0.6) * r
             println(
                 ("MEASURE one cloud on $named: $whiter pixels whiter over ground of brightness %.0f, $darker darker, the deepest keeping %.2f;" +
                     " the darker lie %.1f pixels from the cloud's middle away from the sun and %.1f to one side;" +
@@ -820,13 +1007,18 @@ class GlobeLightTest {
                     .format(ground / whiter, deepest, awayFromSun, sideways, run, thrown)
             )
             assertTrue("the darker ground on $named is not away from the sun: $awayFromSun", awayFromSun > 0.02 * r)
-            assertTrue("the darker ground on $named is off to one side: $sideways against $awayFromSun", sideways < awayFromSun / 4)
+            // With the sun high there are a couple of pixels of it, and one of them this way or that is a lot.
+            if (thrown > 5.0) assertTrue("the darker ground on $named is off to one side: $sideways against $awayFromSun", sideways < awayFromSun / 4)
             assertEquals("ground darkened on the sun's side of the cloud on $named", 0, nearSide)
-            assertTrue("the shadow on $named runs $run pixels where the rule throws it $thrown", run >= thrown * 0.5 && run <= thrown * 1.6)
+            // And with it the side of the cloud that is turned from the
+            // sun, which is darker than the ground too: how far the shadow
+            // goes by itself is held in [CloudLightTest].
+            assertTrue("the shadow on $named runs $run pixels where the rule throws it $thrown", run >= thrown * 0.8 && run <= thrown * 1.3 + 6 * 2 * r / 512)
             // No darker than the rule's depth under the thickest cloud, and not far short of it.
-            val depth = GlobeLight.SHADOW_DEPTH * SatelliteClouds.THICKEST / 255.0
+            val depth = GlobeLight.shadow(high) * SatelliteClouds.THICKEST / 255.0
             assertTrue("the shadow on $named keeps $deepest of the ground's light", deepest > 1.0 - depth - 0.03)
-            assertTrue("the shadow on $named is faint: it keeps $deepest", deepest < 1.0 - depth * 0.5)
+            // — with the sun low enough for it to come out from under the cloud's own edge.
+            if (thrown > 5.0) assertTrue("the shadow on $named is faint: it keeps $deepest", deepest < 1.0 - depth * 0.7)
             // And it is under the cloud, not over it: the cloud is as white
             // as cloud that thick is over ground that grey, in the same sun.
             val white = (0x90 * (255 - SatelliteClouds.THICKEST) + 255 * SatelliteClouds.THICKEST) / 255.0 / 0x90

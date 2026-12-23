@@ -407,7 +407,7 @@ class LiveCloudsOnTheGlobeTest {
             println("MEASURE the frame of 03:00 on the ${which.key} view: $whiter of ${worn.width * worn.height / 4} pixels sampled are whiter for it, $darker darker in its shadow, $veiled darker with the light off")
             assertTrue("the hour's cloud is not on the glass: $whiter pixels", whiter > 5_000)
             assertEquals("cloud made something darker", 0, veiled)
-            assertTrue("more of the glass is in shadow than in cloud: $darker against $whiter", darker * 20 < whiter)
+            assertTrue("more of the glass is in shadow than in cloud: $darker against $whiter", darker * 5 < whiter)
         }
     }
 

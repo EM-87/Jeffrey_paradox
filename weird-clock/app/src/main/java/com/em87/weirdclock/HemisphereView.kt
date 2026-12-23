@@ -1254,6 +1254,11 @@ class HemisphereView @JvmOverloads constructor(
     /** The month's map by itself, for a photograph that is not all there — see [weatherShown]. */
     private var bareDisc: Bitmap? = null
 
+    /** Where there is no sea on the map as it falls on the disc, to be cut out of the sun in it — see [glint]. */
+    private var landDisc: Bitmap? = null
+    private var glint: Bitmap? = null
+    private var glintFor: String? = null
+
     private fun discard() {
         dayDisc?.recycle()
         nightDisc?.recycle()
@@ -1261,6 +1266,10 @@ class HemisphereView @JvmOverloads constructor(
         nightLampDisc = null
         bareDisc?.recycle()
         bareDisc = null
+        landDisc?.recycle()
+        landDisc = null
+        glint?.recycle()
+        glint = null
         cloudDisc?.recycle()
         lightDisc?.recycle()
         auroraDisc?.recycle()
@@ -1300,6 +1309,7 @@ class HemisphereView @JvmOverloads constructor(
             mapPixelsFor[i] = null
         }
         for (i in scratch.indices) scratch[i] = null
+        coverHeld = null
         groundHeld = null
         groundMap = null
         groundPhoto = null
@@ -1421,7 +1431,12 @@ class HemisphereView @JvmOverloads constructor(
             skyDue && sky != null && it.sky === sky && it.view == view && it.size == size && it.turn == turn
         }
         handedSky = null
-        val veil = if (sky == null || !skyDue || handed != null) null else scratch(2, count)
+        val veil = if (sky == null || !skyDue || handed != null) null else coverHeld?.takeIf { it.size == count } ?: ByteArray(count)
+        // Where there is no sea for the sun to be in, off the map as it
+        // falls on the disc: the photograph has it in its own already —
+        // see [SeaGlint].
+        val mapped = plain ?: lit?.takeIf { !photographed() }
+        val land = if (mapped == null) null else ByteArray(count)
         // And last night's lights, through the same projection again: a
         // fourth disc, drawn on the dark side only — see [drawWorld]. And
         // the glow of its sky in a fifth, which goes over the cloud and
@@ -1460,6 +1475,7 @@ class HemisphereView @JvmOverloads constructor(
                         sample(plainPixels, dayW, dayH, u, v)
                     }
                 }
+                if (land != null && mapped != null && !SeaGlint.water(mapped[at])) land[at] = -1
                 if (dark != null && nightPixels != null) {
                     dark[at] = if (smooth) {
                         Hemisphere.between(nightPixels, nightW, nightH, u, v)
@@ -1474,7 +1490,7 @@ class HemisphereView @JvmOverloads constructor(
                         sample(lampPixels, nightW, nightH, u, v)
                     }
                 }
-                if (veil != null && sky != null) veil[at] = skyPixel(disc, sky, at, u)
+                if (veil != null && sky != null) veil[at] = skyPoint(sky, u, v)
                 if (glow != null && lamps != null) {
                     val steady = cleanLights?.at(u, v) ?: 0
                     glow[at] = NightLights.pixel(
@@ -1491,6 +1507,10 @@ class HemisphereView @JvmOverloads constructor(
             painted[0]++
         }
         if (plain != null) bareDisc = into(bareDisc, plain, size)
+        if (land != null) {
+            landDisc = masked(landDisc, land, size)
+            painted[4]++
+        }
         if (dark != null) {
             nightDisc = into(nightDisc, dark, size)
             painted[1]++
@@ -1502,20 +1522,14 @@ class HemisphereView @JvmOverloads constructor(
             nightLampDisc = null
         }
         if (skyDue) {
-            cloudDisc = when {
-                handed != null -> {
-                    painted[2]++
-                    into(cloudDisc, handed.pixels, size)
-                }
-                veil != null -> {
-                    painted[2]++
-                    projectedHere++
-                    into(cloudDisc, veil, size)
-                }
-                else -> {
-                    cloudDisc?.recycle()
-                    null
-                }
+            if (veil != null) projectedHere++
+            coverHeld = handed?.cover ?: veil
+            cloudsLitFor = null
+            if (coverHeld != null) {
+                painted[2]++
+            } else {
+                cloudDisc?.recycle()
+                cloudDisc = null
             }
         }
         if (lampsDue) {
@@ -1546,22 +1560,71 @@ class HemisphereView @JvmOverloads constructor(
     private var paintedLamps: NightLightStore.Sky? = null
 
     /**
-     * A cloud's disc painted for a flat view somewhere other than the
-     * thread that draws, and what it was painted from — see [asking].
+     * How much cloud there is at each point of the disc as it was last
+     * painted, out of 255, for the sun to be put on — see [lightClouds] —
+     * and which sun was, or nothing with it still to do.
+     */
+    private var coverHeld: ByteArray? = null
+    private var cloudsLitFor: String? = null
+
+    /**
+     * The clouds' disc in the light there is on it — see [CloudLight] — made
+     * again when the sun has gone round it as far as a step of the turning
+     * ball is: [spinDeg] is how far the disc is turned when it is drawn, so
+     * the sun has gone as far the other way round it.
+     *
+     * Apart from [bake], for on the two views down a pole the world is
+     * painted once and turned, and the sun stands still: what changes there
+     * is which side of each cloud it is on. It is a tenth of the work of
+     * finding where each point of the disc is on the earth.
+     */
+    private fun lightClouds(subLat: Double, spinDeg: Double) {
+        val cover = coverHeld ?: return
+        val disc = projection(Math.round(Math.sqrt(cover.size.toDouble())).toInt())
+        val turned = quantise(spinDeg)
+        val key = "$lit/${Math.round(subLat * 4.0)}/$turned/${quantise(pin)}"
+        if (key == cloudsLitFor && cloudDisc != null) return
+        val pixels = scratch(2, cover.size)
+        if (lit) {
+            CloudLight.paint(disc, cover, sunOnDisc(subLat, turned), pixels)
+        } else {
+            for (at in pixels.indices) pixels[at] = SatelliteClouds.shade(cover[at].toInt() and 0xFF, disc.rho[at].toDouble())
+        }
+        cloudDisc = into(cloudDisc, pixels, disc.size)
+        cloudsLitFor = key
+        cloudLightings++
+    }
+
+    /** The way to the sun in the frame of a disc that is drawn turned by [turnedDeg]: across it, down it and towards the eye. */
+    private fun sunOnDisc(subLat: Double, turnedDeg: Double): DoubleArray {
+        val sun = Hemisphere.project(view, subLat, 0.0, 0.0, pin, hereLat())
+        val a = Math.toRadians(turnedDeg)
+        return doubleArrayOf(sun[0] * cos(a) - sun[1] * sin(a), sun[0] * sin(a) + sun[1] * cos(a), sun[2])
+    }
+
+    /** For the tests: how many times the clouds have been lit. */
+    private var cloudLightings = 0
+
+    internal fun cloudLightingsForTest(): Int = cloudLightings
+
+    /**
+     * How much cloud there is over a disc for a flat view, worked out
+     * somewhere other than the thread that draws, and from what — see
+     * [asking].
      */
     private class SkyPainted(
         val sky: SatelliteClouds.Field,
         val view: Hemisphere.View,
         val size: Int,
         val turn: Double,
-        val pixels: IntArray
+        val cover: ByteArray
     )
 
     /** The one handed in and not yet copied into the disc. */
     private var handedSky: SkyPainted? = null
 
-    /** For the tests: how many times each disc has been painted — the ground, the night, the cloud and the lights. */
-    private val painted = IntArray(4)
+    /** For the tests: how many times each disc has been painted — the ground, the night, the cloud, the lights and the land. */
+    private val painted = IntArray(5)
 
     /** For the tests: how many times a cloud has been projected on the thread that draws. */
     private var projectedHere = 0
@@ -1589,6 +1652,18 @@ class HemisphereView @JvmOverloads constructor(
             !it.isRecycled && it.isMutable && it.width == size && it.height == size
         } ?: Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         disc.setPixels(pixels, 0, size, 0, 0, size, size)
+        return disc
+    }
+
+    /**
+     * The same for a disc that is only how much there is of something, a
+     * byte a point. To be cut out of what is under it, and not to be what is
+     * let through: a picture of bytes is drawn as a mask here and as a
+     * picture there, and as a mask what is nought in it is left alone.
+     */
+    private fun masked(existing: Bitmap?, share: ByteArray, size: Int): Bitmap {
+        val disc = existing?.takeIf { !it.isRecycled && it.width == size } ?: Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8)
+        disc.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(share))
         return disc
     }
 
@@ -1711,6 +1786,9 @@ class HemisphereView @JvmOverloads constructor(
         grounds++
         return laid
     }
+
+    /** Whether the ground as it was last painted is the day's photograph: one that is not the map's size is not laid. */
+    private fun photographed(): Boolean = photo != null && groundPhoto === photo
 
     /** For the tests: how many times a photograph has been laid over a map. */
     private var grounds = 0
@@ -2164,48 +2242,55 @@ class HemisphereView @JvmOverloads constructor(
         val shown = weatherShown()
         partly.alpha = (255f * shown).toInt()
         val bare = bareDisc?.takeIf { shown < 1f && photo != null }
+        val laid = photographed()
         canvas.save()
         canvas.rotate(-spin, cx, cy)
-        bare?.let { canvas.drawBitmap(it, src, dst, blit) }
-        canvas.drawBitmap(day, src, dst, if (bare != null) partly else blit)
+        canvas.drawBitmap(bare ?: day, src, dst, blit)
         canvas.restore()
+        // The sun in the sea lies on the map, and under the photograph
+        // where there is one going or coming, which has its own: the
+        // patch, which stands still under the sun, less the land there is
+        // there now.
+        val land = landDisc
+        if (lit && land != null && (bare != null || !laid)) {
+            val patch = sunInSea(subLat)
+            val layer = canvas.saveLayer(dst, null)
+            maskSrc.set(0, 0, patch.width, patch.height)
+            canvas.drawBitmap(patch, maskSrc, dst, blit)
+            canvas.rotate(-spin, cx, cy)
+            canvas.drawBitmap(land, src, dst, cutOut)
+            canvas.restoreToCount(layer)
+        }
+        if (bare != null) {
+            canvas.save()
+            canvas.rotate(-spin, cx, cy)
+            canvas.drawBitmap(day, src, dst, partly)
+            canvas.restore()
+        }
         // The clouds go on the daylit map, white, as the sun lights them;
         // the night layer goes over them, where by night they are seen
         // only by the cities they put out and the moon on their tops —
         // see below.
+        if (shown > 0f) lightClouds(subLat, spin.toDouble())
         val cloudDisc = cloudDisc?.takeIf { shown > 0f }
-        shade.alpha = Math.round(GlobeLight.SHADOW_DEPTH * 255.0 * shown).toInt()
         putOut.alpha = Math.round(Moonlight.CLOUD_HIDES * 255.0 * shown).toInt()
         onlyCloud.alpha = (255f * shown).toInt()
-        cloudDisc?.let { clouds ->
-            // Its shadow first, under it: the same cloud in black, thrown
-            // a little way from the sun — see [GlobeLight.shadowOffset].
-            // Moved in the frame of the glass and not of the world, which
-            // is the frame the sun stands still in; the world is turned
-            // under it afterwards.
-            if (lit) {
-                val sun = Hemisphere.project(view, subLat, 0.0, 0.0, pin, hereLat())
-                val thrown = GlobeLight.shadowOffset(sun[0], sun[1])
-                canvas.save()
-                canvas.translate((thrown[0] * r).toFloat(), (thrown[1] * r).toFloat())
-                canvas.rotate(-spin, cx, cy)
-                canvas.drawBitmap(clouds, src, dst, shade)
-                canvas.restore()
+        // The sun's light over the ground: all of it under the sun, and
+        // less and warmer towards the edge of the night — see
+        // [GlobeLight.colour]. In the frame of the glass, like the night's
+        // mask, so it needs no turning. The clouds have had theirs, and
+        // have their shadows with them — see [CloudLight].
+        if (lit) {
+            sunShade(subLat, if (laid) shown else 0f)?.let {
+                maskSrc.set(0, 0, it.width, it.height)
+                canvas.drawBitmap(it, maskSrc, dst, sunOn)
             }
+        }
+        cloudDisc?.let { clouds ->
             canvas.save()
             canvas.rotate(-spin, cx, cy)
             canvas.drawBitmap(clouds, src, dst, partly)
             canvas.restore()
-        }
-        // And the sun's light over the ground and the cloud alike: all of
-        // it under the sun and less towards the edge of the night — see
-        // [GlobeLight.sunlight]. In the frame of the glass, like the
-        // night's mask, so it needs no turning.
-        if (lit) {
-            sunShade(subLat)?.let {
-                maskSrc.set(0, 0, it.width, it.height)
-                canvas.drawBitmap(it, maskSrc, dst, blit)
-            }
         }
 
         // The night side, over the day one, through a mask of where the
@@ -2366,19 +2451,24 @@ class HemisphereView @JvmOverloads constructor(
         }
 
     /**
-     * The sun's light on the daylit side, as black laid over it: none
-     * under the sun, more towards the terminator, by
-     * [GlobeLight.sunlight]. Kept until the sun has moved, like
-     * [nightMask], and in the same frame.
+     * The sun's light on the daylit side, as what to multiply the ground by:
+     * all of it under the sun, less towards the terminator, by
+     * [GlobeLight.lit]. Kept until the sun has moved, like [nightMask], and
+     * in the same frame.
      *
      * How high the sun stands over a point of the disc is asked of the
      * picture and not of the map: the point's own direction on the ball
      * against the sun's, which [Hemisphere.project] gives for the place
      * it is overhead. That is one multiplication a pixel where going by
      * way of latitude and longitude is five trigonometric functions.
+     *
+     * The day's photograph is lit as cloud is: cloud is most of what there
+     * is to see in it, and it is one picture with the ground. With only
+     * [clouded] of it on the world the light is between the two.
      */
-    private fun sunShade(subLat: Double): Bitmap? {
-        val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(pin * 2.0)}/${hereLat()}"
+    private fun sunShade(subLat: Double, clouded: Float): Bitmap? {
+        val tops = Math.round(clouded * 32f)
+        val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(pin * 2.0)}/${hereLat()}/$tops"
         if (key == shadedFor && shading != null) return shading
         val sun = Hemisphere.project(view, subLat, 0.0, 0.0, pin, hereLat())
         val size = MASK
@@ -2393,8 +2483,11 @@ class HemisphereView @JvmOverloads constructor(
                 // picture stretched over the disc has no bright fringe.
                 val z = Math.sqrt(within.coerceAtLeast(0.0))
                 val cosZ = x * sun[0] + y * sun[1] + z * sun[2]
-                val dark = 1.0 - GlobeLight.sunlight(cosZ)
-                pixels[py * size + px] = Math.round(dark * 255.0).toInt() shl 24
+                pixels[py * size + px] = when (tops) {
+                    0 -> GlobeLight.lit(cosZ, tops = false)
+                    32 -> GlobeLight.lit(cosZ, tops = true)
+                    else -> SatellitePhoto.mixed(GlobeLight.lit(cosZ, tops = false), GlobeLight.lit(cosZ, tops = true), tops * 255 / 32)
+                }
             }
         }
         shading?.recycle()
@@ -2404,7 +2497,26 @@ class HemisphereView @JvmOverloads constructor(
         return shading
     }
 
-    /** For the tests: how many times the sun's light or the air has been worked out. */
+    /** The sun in the sea, if it were all sea — see [SeaGlint] — kept until the sun has moved, like [nightMask] and in the same frame. */
+    private fun sunInSea(subLat: Double): Bitmap {
+        val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(pin * 2.0)}/${hereLat()}"
+        glint?.let { if (key == glintFor) return it }
+        glintFor = key
+        lightings++
+        return into(glint, SeaGlint.paint(GLINT, Hemisphere.project(view, subLat, 0.0, 0.0, pin, hereLat())), GLINT).also { glint = it }
+    }
+
+    /** What is drawn taken out of what is under it. */
+    private val cutOut = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+    }
+
+    /** What is under it multiplied by what is drawn: the sun's light on the ground. */
+    private val sunOn = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY)
+    }
+
+    /** For the tests: how many times the sun's light, the sun in the sea or the air has been worked out. */
     private var lightings = 0
 
     internal fun lightingsForTest(): Int = lightings
@@ -2497,14 +2609,6 @@ class HemisphereView @JvmOverloads constructor(
     /** What has been drawn, kept only where there is cloud, and as much as there is. */
     private val onlyCloud = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
         xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
-    }
-
-    /** A cloud drawn as its own shadow: black, by how much cloud there is, and no darker than [GlobeLight.SHADOW_DEPTH]. */
-    private val shade = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
-        colorFilter = android.graphics.PorterDuffColorFilter(
-            android.graphics.Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN
-        )
-        alpha = Math.round(GlobeLight.SHADOW_DEPTH * 255.0).toInt()
     }
 
     /**
@@ -3222,6 +3326,9 @@ class HemisphereView @JvmOverloads constructor(
          * of a million. */
         const val MASK = 128
 
+        /** And the sun in the sea, which is a thin bright line where it sets. */
+        const val GLINT = 256
+
         /**
          * How fine the picture of the air is. Finer than the mask: the air
          * outside the world is a ring a thirtieth of the radius wide, and
@@ -3326,25 +3433,17 @@ class HemisphereView @JvmOverloads constructor(
         /** And how long it takes to come in. */
         const val ENTRANCE_MS = 1300L
 
-        /**
-         * A pixel of the cloud's disc: how much cloud the field has at the
-         * place drawn there, as it is drawn that far from the middle — see
-         * [SatelliteClouds.shade]. Touches nothing but what it is handed,
-         * so it can be worked out on any thread.
-         */
-        private fun skyPixel(disc: DiscProjection, sky: SatelliteClouds.Field, at: Int, u: Double): Int =
-            SatelliteClouds.shade(
-                SatelliteClouds.cloudAt(sky.cover, sky.width, sky.height, u, disc.v[at].toDouble()),
-                disc.rho[at].toDouble()
-            )
+        /** How much cloud the field has over a point of the map, out of 255. Touches nothing but what it is handed, so it can be worked out on any thread. */
+        private fun skyPoint(sky: SatelliteClouds.Field, u: Double, v: Double): Byte =
+            SatelliteClouds.cloudAt(sky.cover, sky.width, sky.height, u, v).toByte()
 
-        /** A cloud disc painted at a turn that does not change with the time — see [asking]. */
+        /** The cloud of a disc at a turn that does not change with the time — see [asking]. */
         private fun paintSky(disc: DiscProjection, sky: SatelliteClouds.Field, turn: Double): SkyPainted {
-            val pixels = IntArray(disc.size * disc.size)
-            for (at in pixels.indices) {
-                if (disc.onWorld(at)) pixels[at] = skyPixel(disc, sky, at, disc.u(at, turn))
+            val cover = ByteArray(disc.size * disc.size)
+            for (at in cover.indices) {
+                if (disc.onWorld(at)) cover[at] = skyPoint(sky, disc.u(at, turn), disc.v[at].toDouble())
             }
-            return SkyPainted(sky, disc.view, disc.size, turn, pixels)
+            return SkyPainted(sky, disc.view, disc.size, turn, cover)
         }
 
         /** How many points across the projected discs are, whatever size the view is, and until the projection for that is there. */
