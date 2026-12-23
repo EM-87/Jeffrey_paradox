@@ -61,16 +61,16 @@ Encargo de Eduardo del 23 de diciembre de 2026, sin empezar. Con sus palabras:
 - **Solo el reloj analógico**, y nunca a costa de la hora: la esfera, los
   números y las agujas se deforman juntos, de modo que cada aguja siga
   señalando su número.
-- **Dos motivos, y basta uno**: el aniversario, las veinticuatro horas del día;
-  y el calor, desde 30 °C y a más con cada grado.
+- **El aniversario es el de su muerte**, el 23 de enero (Dalí murió ese día de
+  1989): lo decidió Eduardo el mismo día del encargo. Las veinticuatro horas,
+  haga frío o calor. Cuánto se derrite ese día, sin calor que lo mida, se
+  decide al hacerlo.
+- **El resto del año manda la temperatura de la calle**, la misma que enseña la
+  tarjeta de clima (`Weather.kt`, `temperatureC`): desde 30 °C, y más derretido
+  con cada grado. No la del teléfono ni la de casa.
+- **Esa temperatura solo existe con «Clima» encendido y un sitio puesto.** Sin
+  eso queda solo el 23 de enero, y los ajustes tienen que decirlo.
 - **Un interruptor** en los ajustes del reloj analógico.
-- **De dónde sale la temperatura**: del tiempo que la app ya consulta
-  (`Weather.kt`, `temperatureC`), que solo existe con «Clima» encendido y un
-  sitio puesto. Sin eso queda solo el aniversario, y los ajustes tienen que
-  decirlo.
-- **Por decidir: qué aniversario.** Mientras no se diga otra cosa, el del
-  nacimiento de Dalí, el 11 de mayo (Figueras, 1904). El otro sería el de su
-  muerte, el 23 de enero (1989).
 
 ## v41 (congelado hasta enero)
 
