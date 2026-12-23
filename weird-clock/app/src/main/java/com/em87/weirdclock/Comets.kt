@@ -135,10 +135,12 @@ object Comets {
      */
     data class Where(val radius: Float, val longitude: Double)
 
-    fun positionAt(comet: Comet, atMs: Long): Where {
+    fun positionAt(comet: Comet, atMs: Long): Where = onTheWay(comet, eccentricAnomaly(comet, atMs))
+
+    /** The place on its ellipse at the angle [ecc] round it, in radians from the near end — see [eccentricAnomaly]. */
+    fun onTheWay(comet: Comet, ecc: Double): Where {
         val o = orbitOf(comet)
         val a = o.aphelionRing / (1.0 + o.eccentricity)
-        val ecc = eccentricAnomaly(comet, atMs)
         // The distance from the focus, which is where the Sun is — not
         // from the middle of the ellipse. Drawing it from the middle puts
         // the Sun nowhere and the comet through the wrong end.

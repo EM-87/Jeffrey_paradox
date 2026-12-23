@@ -167,21 +167,19 @@ class SkyOnTheMoveTest {
             canvas.drawColor(ClockThemes.SKY.face)
             OrreryDial.draw(
                 canvas, 500f, 500f, r, ClockThemes.SKY, atMs, 1f, 30.0, comets = comets, future = true,
-                unseen = unseen, uptimeMs = 400L, sweptMs = sweptMs
+                unseen = unseen, restedMs = 400L, sweptMs = sweptMs
             )
             return map
         }
         val built = Future.endOfStretchMs(3)
         assertTrue("standing, nothing breathes", !shot(0L, built, unseen = 0b111).sameAs(shot(0L, built)))
         assertTrue("on the run something breathes", shot(20 * day, built, unseen = 0b111).sameAs(shot(20 * day, built)))
-        // Halley's, the winter after it comes round and out from behind the
-        // Sun: how much lighter the sky is where it stands than with no
-        // visitors at all.
+        // Halley's, the winter after it comes round: how much lighter the
+        // sky is where it stands than with no visitors at all.
         val winter = AstroCalendar.msOf(2062, 1, 15)
-        val at = Comets.positionAt(Comets.Comet.HALLEY, winter)
-        val a = Math.toRadians(at.longitude)
-        val x = (500 + at.radius * r * Math.cos(a)).toInt()
-        val y = (500 - at.radius * r * Math.sin(a)).toInt()
+        val at = OrreryDial.placeOf(Comets.Comet.HALLEY, 500f, 500f, r, winter)!!
+        val x = at.x.toInt()
+        val y = at.y.toInt()
         fun there(sweptMs: Long) = light(shot(sweptMs, winter, comets = true).getPixel(x, y)) - light(shot(sweptMs, winter).getPixel(x, y))
         val standing = there(0L)
         val running = there(3 * 365 * day)

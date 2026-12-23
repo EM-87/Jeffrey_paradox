@@ -7,7 +7,6 @@ import android.graphics.RectF
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * The solar system, drawn on the dial.
@@ -1011,10 +1010,10 @@ object OrreryDial {
      * orbit crosses every ring on the dial and a wire laid over Jupiter
      * would read as a thing attached to Jupiter.
      *
-     * The ellipse is drawn about its own centre, which is not the Sun.
-     * That offset is the whole picture: the Sun sits at one focus, well
-     * off to one side, and it is why the comet spends a moment at the near
-     * end and a lifetime at the far one.
+     * The Sun is not at the middle of the ellipse. That offset is the whole
+     * picture: it sits at one focus, well off to one side, and it is why the
+     * comet spends a moment at the near end and a lifetime at the far one.
+     * And the near end goes round it — see [roundTheSun].
      */
     private fun drawComets(
         canvas: Canvas, cx: Float, cy: Float, r: Float,
@@ -1031,42 +1030,29 @@ object OrreryDial {
             if (sure <= 0.02f) continue
             val fade = a * sure
             val o = Comets.orbitOf(comet)
-            val semiMajor = o.aphelionRing / (1f + o.eccentricity.toFloat()) * r * zoom
-            val semiMinor = semiMajor * sqrt(1.0 - o.eccentricity * o.eccentricity).toFloat()
-            // The middle of the ellipse, away from the Sun along the axis
-            // the near end points down.
-            val offset = semiMajor * o.eccentricity.toFloat()
-            val axis = Math.toRadians(o.perihelionLongitude)
-            val mx = cx - (offset * cos(axis)).toFloat()
-            val my = cy + (offset * sin(axis)).toFloat()
-            if (semiMajor + offset > r * 1.35f) continue
+            if (!fits(comet, zoom)) continue
 
             val near = Comets.nearness(comet, atMs)
             stroke.color = theme.minorTick
             stroke.strokeWidth = r * 0.003f
             stroke.alpha = ((34 + 46 * near) * fade).toInt()
             canvas.save()
-            canvas.rotate(-o.perihelionLongitude.toFloat(), mx, my)
-            oval.set(mx - semiMajor, my - semiMinor, mx + semiMajor, my + semiMinor)
-            canvas.drawOval(oval, stroke)
+            canvas.translate(cx, cy)
+            canvas.drawPath(wayOf(comet, r, zoom), stroke)
             canvas.restore()
 
             // Going round in less than a second it is nowhere to be seen,
             // only its way: a visitor is not a streak, it is at the far end
             // of its orbit nearly all the time.
             if (kotlin.math.abs(sweptMs) * 60.0 > o.periodYears * Centuries.YEAR_MS) continue
-            val at = Comets.positionAt(comet, atMs)
-            val d = at.radius * r * zoom
-            if (d > r) continue
-            val p = pointOn(cx, cy, d, at.longitude)
+            val p = placeOf(comet, cx, cy, r, atMs, zoom) ?: continue
 
             // The tail points away from the Sun, never along the orbit —
             // it is the Sun blowing the thing apart, not a wake. It grows
             // as the visit comes on and is not there at all the rest of
             // the time, which is also true.
             if (near > 0f) {
-                val tail = r * 0.11f * near
-                val out = pointOn(cx, cy, d + tail, at.longitude)
+                val out = pointOn(p.x, p.y, r * 0.11f * near, longitudeOf(cx, cy, p.x, p.y))
                 stroke.color = theme.minorTick
                 stroke.strokeWidth = r * 0.008f
                 stroke.alpha = (150 * near * fade).toInt()
@@ -1083,6 +1069,64 @@ object OrreryDial {
         }
     }
 
+    /** Where a comet is drawn, or null where it is not: off the edge of the dial, or on a way that leaves it — see [fits]. */
+    fun placeOf(comet: Comets.Comet, cx: Float, cy: Float, r: Float, atMs: Long, zoom: Float = 1f): PointF? {
+        if (!fits(comet, zoom)) return null
+        val at = Comets.positionAt(comet, atMs)
+        val d = roundTheSun(at.radius * r * zoom, r)
+        return if (d > r) null else pointOn(cx, cy, d, at.longitude)
+    }
+
+    /** Whether enough of a comet's way is on the dial, with the sky opened out so far, for it to be told for one. */
+    private fun fits(comet: Comets.Comet, zoom: Float): Boolean = Comets.orbitOf(comet).aphelionRing * zoom <= 1.35f
+
+    /**
+     * How far from the middle a comet is drawn that its orbit has at [d].
+     *
+     * All four go closer to the Sun than the Sun is large here: the orbits
+     * are drawn to where their far ends come, and the Sun to be seen. At
+     * the near end, on the one day a comet is for, it was behind the Sun
+     * with its tail sticking out. So the way in is bent out to go round:
+     * past the edge by a head, at the closest, and no further out than it
+     * was where it is well clear — five parts in a hundred at Mercury's
+     * ring, and none that can be seen past the Earth's.
+     */
+    private fun roundTheSun(d: Float, r: Float): Float = hypot(d, r * CLEAR_OF_THE_SUN)
+
+    /** The Sun's edge, the widest a head is, and a sliver of dark between them, as shares of the dial. */
+    private const val SUN_SIZE = 0.055f
+    private const val CLEAR_OF_THE_SUN = SUN_SIZE + 0.022f + 0.008f
+
+    /**
+     * The way a comet goes, about the Sun. Kept, for it is the same from one
+     * frame to the next but while the sky is being opened out.
+     */
+    private fun wayOf(comet: Comets.Comet, r: Float, zoom: Float): android.graphics.Path {
+        val way = ways.getOrPut(comet) { Way() }
+        if (way.r == r && way.zoom == zoom) return way.path
+        way.r = r
+        way.zoom = zoom
+        way.path.reset()
+        for (i in 0 until WAY_POINTS) {
+            // Even steps round the ellipse and not round the Sun, which
+            // would be a hundred of them at the near end and three at the far.
+            val at = Comets.onTheWay(comet, 2.0 * Math.PI * i / WAY_POINTS)
+            val p = pointOn(0f, 0f, roundTheSun(at.radius * r * zoom, r), at.longitude)
+            if (i == 0) way.path.moveTo(p.x, p.y) else way.path.lineTo(p.x, p.y)
+        }
+        way.path.close()
+        return way.path
+    }
+
+    private class Way {
+        var r = 0f
+        var zoom = 0f
+        val path = android.graphics.Path()
+    }
+
+    private val ways = HashMap<Comets.Comet, Way>()
+    private const val WAY_POINTS = 240
+
     /** The Sun's colour, night included — the case needs it when it falls. */
     internal fun sunColour(theme: ClockTheme): Int = byNight(SUN, theme)
 
@@ -1090,7 +1134,7 @@ object OrreryDial {
         // Past the year three thousand it is lightened, and covered by the
         // swarm as far as the swarm is built — see [FutureDial.sunShows].
         val shows = if (future) FutureDial.sunShows(atMs) else 1f
-        val sr = r * 0.055f * (if (future) FutureDial.sunSize(atMs) else 1f)
+        val sr = r * SUN_SIZE * (if (future) FutureDial.sunSize(atMs) else 1f)
         val colour = if (future) FutureDial.sunColour(theme, atMs) else sunColour(theme)
         fill.color = if (future) FutureDial.haloColour(theme, atMs) else colour
         fill.alpha = (60 * a).toInt()
@@ -1446,10 +1490,7 @@ object OrreryDial {
         val reach = r * REACH_FLOOR
         for (comet in Comets.all) {
             if (Comets.trust(comet, atMs) <= 0.02f) continue
-            val at = Comets.positionAt(comet, atMs)
-            val d = at.radius * r * zoom
-            if (d > r) continue
-            val p = pointOn(cx, cy, d, at.longitude)
+            val p = placeOf(comet, cx, cy, r, atMs, zoom) ?: continue
             val gap = hypot(x - p.x, y - p.y)
             if (gap >= reach || gap >= bestGap) continue
             best = comet
