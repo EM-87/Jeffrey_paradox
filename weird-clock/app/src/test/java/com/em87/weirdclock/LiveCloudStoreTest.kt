@@ -583,6 +583,23 @@ class LiveCloudStoreTest {
         assertEquals("left behind", emptyList<String>(), context.cacheDir.list()!!.filter { it.startsWith("live-") })
     }
 
+    /**
+     * What packs it is let go of when it has: a quarter of a megabyte
+     * outside the heap for every hour of cloud, which nobody was giving
+     * back — "A resource failed to call end", said the emulated phone, once
+     * for each.
+     */
+    @Test
+    fun `what packs an hour is given back`() {
+        val packer = java.util.zip.Deflater(java.util.zip.Deflater.BEST_SPEED)
+        val packed = LiveCloudStore.packed(packer) { it.writeUTF("an hour") }
+        assertEquals("an hour", java.io.DataInputStream(java.util.zip.InflaterInputStream(packed.inputStream())).use { it.readUTF() })
+        assertTrue("still held", runCatching { packer.totalOut }.isFailure)
+        // Nor is it kept by an hour that could not be written.
+        val another = java.util.zip.Deflater()
+        assertTrue(runCatching { LiveCloudStore.packed(another) { error("no") } }.isFailure)
+        assertTrue("still held", runCatching { another.totalOut }.isFailure)
+    }
 
     /** What the settings row says is on the phone. */
     @Test

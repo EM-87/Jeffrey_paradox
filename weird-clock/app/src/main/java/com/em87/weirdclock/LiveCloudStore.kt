@@ -317,15 +317,22 @@ object LiveCloudStore {
 
     private fun keepMade(context: Context, of: Long, key: String, field: SatelliteClouds.Field) {
         val whole = field.kept ?: return
-        val bytes = java.io.ByteArrayOutputStream(1 shl 18)
-        java.io.DataOutputStream(java.util.zip.DeflaterOutputStream(bytes, java.util.zip.Deflater(java.util.zip.Deflater.BEST_SPEED))).use { out ->
+        write(madeFile(context, of), packed(java.util.zip.Deflater(java.util.zip.Deflater.BEST_SPEED)) { out ->
             out.writeUTF(madeAs(context, key))
             out.writeInt(field.width)
             out.writeInt(field.height)
             out.write(field.cover)
             out.write(whole)
-        }
-        write(madeFile(context, of), bytes.toByteArray())
+        })
+    }
+
+    /** What [writing] writes, by a [packer] that is let go of here: a stream gives back only one of its own. */
+    internal fun packed(packer: java.util.zip.Deflater, writing: (java.io.DataOutputStream) -> Unit): ByteArray = try {
+        val bytes = java.io.ByteArrayOutputStream(1 shl 18)
+        java.io.DataOutputStream(java.util.zip.DeflaterOutputStream(bytes, packer)).use(writing)
+        bytes.toByteArray()
+    } finally {
+        packer.end()
     }
 
     /** For the tests: what is kept in memory let go of, as when the app is closed. */
