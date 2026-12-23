@@ -137,6 +137,10 @@ object SatelliteClouds {
      * against a real day's mosaic laid over the real Blue Marble and looked
      * at side by side; this is the set where the cyclones read and the
      * continents still do.
+     *
+     * The mosaic was Terra's, and the numbers are for a picture as bright
+     * as Terra's are: the satellites that have come after it take a darker
+     * one, which is brought to the same light first — see [even].
      */
     const val DIM = 0.68f
     const val BRIGHT = 0.95f
@@ -176,6 +180,79 @@ object SatelliteClouds {
         val plain = ((COLOURED - saturation) / (COLOURED - PURE)).coerceIn(0f, 1f)
         val cover = Math.pow((bright * plain).toDouble(), CURVE)
         return (cover * THICKEST).toInt().coerceIn(0, 255)
+    }
+
+    // --------------------------------------------- one light for them all
+
+    /**
+     * A day's picture as bright as Terra's would have been, in place, for
+     * [veil] to be read on: the pictures NOAA-20 and NOAA-21 take are not.
+     *
+     * The same cloud is darker in them, the middle greys most of all: half
+     * of what both of them saw between sixty north and sixty south, over
+     * nine days of November 2026, is over 0.53 in NOAA-20's and over 0.62
+     * in Terra's, while the brightest tenth differs by two hundredths. It is
+     * the instrument and how its picture is made, and not the hour of the
+     * day: Aqua, which crosses at half past one as they do, is brighter than
+     * Terra. So by the same rule there was a quarter less cloud than there
+     * had been the day before they were turned to.
+     *
+     * The greys between [DARKER_DIM] and [DARKER_BRIGHT] are drawn out to
+     * lie between [DIM] and [BRIGHT], and those under them as much; the
+     * colour is as it was. Fitted on those nine days to give Terra's cloud,
+     * as much of it thin and as much of it thick: it is 101 parts in a
+     * hundred of it by NOAA-20, from 97 to 105 a day, and 98 by NOAA-21; and
+     * place by place the two agree better than they did.
+     */
+    fun even(pixels: IntArray, width: Int, height: Int) {
+        if (pixels.size != width * height || width <= 0 || !passesMeet(pixels, width, height)) return
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (p shr 16) and 0xFF
+            val g = (p shr 8) and 0xFF
+            val b = p and 0xFF
+            val by = LIFTED[maxOf(r, g, b)]
+            pixels[i] = (0xFF shl 24) or (Math.round(r * by) shl 16) or (Math.round(g * by) shl 8) or Math.round(b * by)
+        }
+    }
+
+    /** Where cloud begins and where it is as thick as it gets in a picture of NOAA-20's or NOAA-21's — see [even]. */
+    const val DARKER_DIM = 0.57f
+    const val DARKER_BRIGHT = 0.94f
+
+    /** How many times brighter a pixel is made, by its brightest colour: not at all where nobody photographed. */
+    private val LIFTED = FloatArray(256) { top ->
+        val value = top / 255f
+        val drawnOut =
+            if (value < DARKER_DIM) value * DIM / DARKER_DIM
+            else BRIGHT - (DARKER_BRIGHT - value) * (BRIGHT - DIM) / (DARKER_BRIGHT - DARKER_DIM)
+        if (top <= NO_DATA) 1f else drawnOut.coerceIn(value, 1f) / value
+    }
+
+    /**
+     * Whether each pass of the satellite meets the next at the equator:
+     * whose picture it is, read off the picture, for there may be a year of
+     * them on the phone and nothing is written on any.
+     *
+     * NOAA-20 and NOAA-21 see a strip wide enough to overlap there, and
+     * Terra and Aqua do not: their pictures have a wedge of nothing between
+     * one pass and the next all the way round. Counted on nine days of each
+     * of the four, in every row within five degrees of the equator: fourteen
+     * wedges at the least in Terra's and Aqua's and nineteen as a rule, and
+     * in the other two's, two — where a pass was lost — and never over
+     * seven. The row in the middle of them all, against ten.
+     */
+    fun passesMeet(pixels: IntArray, width: Int, height: Int): Boolean {
+        val wedges = ArrayList<Int>()
+        for (y in 0 until height) {
+            if (Math.abs(90.0 - (y + 0.5) * 180.0 / height) > 5.0) continue
+            val base = y * width
+            wedges += (0 until width).count { x ->
+                !photographed(pixels[base + x]) && photographed(pixels[base + (x + width - 1) % width])
+            }
+        }
+        wedges.sort()
+        return wedges.isEmpty() || wedges[wedges.size / 2] < 10
     }
 
     // -------------------------------------------------------- the edges

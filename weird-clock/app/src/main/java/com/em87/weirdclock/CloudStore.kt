@@ -190,8 +190,8 @@ object CloudStore {
         val key = day + "@" + store.stamp(context, day) + "+" + (before?.let { store.stamp(context, it) } ?: 0L) +
             over.entries.joinToString("") { (pole, of) -> "+" + (of?.let { nights.getValue(pole).stamp(context, it) } ?: 0L) }
         shelf[key]?.let { return it }
-        val (w, h, pixels) = pixelsOf(store.decode(context, day)) ?: return null
-        before?.let { pixelsOf(store.decode(context, it)) }?.let { SatelliteClouds.fill(pixels, it.third) }
+        val (w, h, pixels) = daily(context, day) ?: return null
+        before?.let { daily(context, it) }?.let { SatelliteClouds.fill(pixels, it.third) }
         val kept = SatelliteClouds.rowsKept(pixels, w, h)
         val cover = SatelliteClouds.field(pixels, w, h, kept)
         for ((pole, of) in over) {
@@ -200,6 +200,10 @@ object CloudStore {
         }
         return shelf.keep(key, SatelliteClouds.Field(w, h, cover))
     }
+
+    /** The photograph of [day], as bright as any other day's whichever satellite took it — see [SatelliteClouds.even]. */
+    private fun daily(context: Context, day: String): Triple<Int, Int, IntArray>? =
+        pixelsOf(store.decode(context, day))?.also { (w, h, pixels) -> SatelliteClouds.even(pixels, w, h) }
 
     // The week the phone keeps, made: a quarter of a megabyte a day.
     private val shelf = Shelf<SatelliteClouds.Field>(4L shl 20) { it.cover.size.toLong() }

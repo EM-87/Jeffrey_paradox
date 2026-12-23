@@ -57,11 +57,12 @@ class CloudsWindBackTest {
      * The greys the week's pictures are painted in, newest first.
      *
      * Spread through the veil's working range — see [SatelliteClouds.DIM]
-     * and [SatelliteClouds.BRIGHT], 173 to 242 — because above it every
+     * and [SatelliteClouds.BRIGHT], 173 to 242, and what they are in a
+     * picture with no wedges in it, 145 to 240 — because above it every
      * grey is the same full veil, and the first run of this test took two
      * such greys for two days of clouds that had not changed.
      */
-    private val greys = intArrayOf(240, 230, 220, 210, 200, 190, 180)
+    private val greys = intArrayOf(238, 227, 216, 205, 194, 183, 172)
 
     @Before
     fun aWeekOfGreyClouds() {
@@ -136,7 +137,8 @@ class CloudsWindBackTest {
             // Step one and two: the right file, made into cloud afresh.
             val picture = CloudStore.cached(context, at)!!
             val cover = picture.cover[10 * picture.width + 10].toInt() and 0xFF
-            val wanted = SatelliteClouds.veil(Color.rgb(greys[back], greys[back], greys[back]))
+            val wanted = intArrayOf(Color.rgb(greys[back], greys[back], greys[back]))
+                .also { SatelliteClouds.even(it, 1, 1) }.let { SatelliteClouds.veil(it[0]) }
             assertTrue("the wrong day's picture: cloud $cover for day -$back, which is $wanted", kotlin.math.abs(cover - wanted) <= 6)
             previous?.let { assertNotSame("the same bitmap handed back for a new day", it, picture) }
             previous = picture

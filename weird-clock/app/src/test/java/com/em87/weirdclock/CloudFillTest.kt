@@ -8,6 +8,7 @@ import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -159,6 +160,61 @@ class CloudFillTest {
         assertEquals("pixels where the store's field is not the two pictures'", 0, differ)
         assertTrue("only $gained pixels of cloud came out of the gaps", gained > 500)
         assertEquals("2026-11-22", CloudStore.worn(context, now)!!.day)
+    }
+
+    /**
+     * One day, and two satellites that saw it: Terra, by whose pictures the
+     * rule was found, and NOAA-20, which is asked first now. As sent, the
+     * second's has a quarter less cloud in it; the globe is handed as much,
+     * whichever it was — see [SatelliteClouds.even].
+     *
+     * Between sixty north and sixty south, where they both photographed, and
+     * row by row as the world is wide there: further towards the poles is
+     * ice, which is as white in either.
+     */
+    @Test
+    fun `whichever satellite saw it, a day has as much cloud`() {
+        val (w, h, terra) = today
+        val noaa = pixels("gibs-clouds-noaa20-2026-11-22.jpg").third
+        assertFalse("Terra's passes meet", SatelliteClouds.passesMeet(terra, w, h))
+        assertTrue("NOAA-20's do not", SatelliteClouds.passesMeet(noaa, w, h))
+        fun cloud(field: ByteArray): Double {
+            var sum = 0.0
+            var area = 0.0
+            for (y in h / 6 until 5 * h / 6) {
+                val wide = Math.cos(Math.toRadians(90.0 - (y + 0.5) * 180.0 / h))
+                for (x in 0 until w) {
+                    if (!there(terra[y * w + x]) || !there(noaa[y * w + x])) continue
+                    sum += wide * (field[y * w + x].toInt() and 0xFF)
+                    area += wide
+                }
+            }
+            return sum / area
+        }
+        /** The cloud the store makes of a picture, the only one it has. */
+        fun made(name: String): ByteArray {
+            CloudStore.forget(context)
+            put("2026-11-22", bytes(name))
+            return CloudStore.cached(context, now)!!.cover
+        }
+        val byTerra = cloud(made("gibs-clouds-2026-11-22.jpg"))
+        val byNoaa = cloud(made("gibs-clouds-noaa20-2026-11-22.jpg"))
+        val asSent = cloud(SatelliteClouds.field(noaa, w, h))
+        println("MEASURE cloud of 22 Nov 2026, 60 N to 60 S, of 255: %.1f by Terra, %.1f by NOAA-20, %.1f by NOAA-20 as sent".format(byTerra, byNoaa, asSent))
+        assertEquals("Terra's is what it always was", cloud(SatelliteClouds.field(terra, w, h)), byTerra, 0.0)
+        assertEquals("NOAA-20's cloud against Terra's", 1.0, byNoaa / byTerra, 0.06)
+        assertTrue("the picture as sent has as much already", asSent < byTerra * 0.85)
+        // Lifted and nothing else: what was black is, and the colours are what they were.
+        val lifted = noaa.copyOf().also { SatelliteClouds.even(it, w, h) }
+        for (i in noaa.indices step 7) {
+            assertEquals("pixel $i, photographed or not", there(noaa[i]), there(lifted[i]))
+            fun colours(p: Int) = listOf((p shr 16) and 0xFF, (p shr 8) and 0xFF, p and 0xFF)
+            val was = colours(noaa[i])
+            val now = colours(lifted[i])
+            if (was.max() < 40) continue
+            assertTrue("pixel $i is darker: $was, $now", now.max() >= was.max())
+            assertEquals("pixel $i: $was, $now", (was.max() - was.min()) / was.max().toDouble(), (now.max() - now.min()) / now.max().toDouble(), 0.02)
+        }
     }
 
     /** A day's picture put on the phone by hand, the socket left out of it. */
