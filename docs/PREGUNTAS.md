@@ -276,6 +276,14 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **El año por wifi** (A2.7) sube de unos 30 a unos 60 MB con el velo o las nubes en directo: los otros 30 son las nubes de cada polo en sus meses sin sol. Con la foto, 55 como antes.
 * **Queda una decisión de Eduardo: nubes en el widget del globo.** Dibujarlas es barato; el widget tendría que descargarlas aunque la app no se abra: 1 MB al día en directo, o de 80 a 200 kB con la foto diaria. Respuesta:
 
+**Después de la navideña (40.31, 23 de diciembre).** Primera de cinco entregas con la lista de Eduardo (el detalle, en `ROADMAP.md`). Lo que cambia respecto a lo escrito arriba:
+
+* **B0, «el modo exposición no es uno»**: ya lo es. Una sola regla para los cuatro relojes, y cada uno pone en ella lo suyo.
+* **A2.5 y B-N4, la Luna**: además de no saltar al soltarla, el punto de la Tierra que la tiene encima está donde debe (0,02° de media; antes, 3,3°).
+* **A2.7, el año por wifi**: con la foto diaria, de unos 55 a unos 85 MB, por las nubes de cada polo en sus meses sin sol.
+* **Las nubes en el widget**: decidido por Eduardo que sí, con la foto diaria y un interruptor. Van en la 40.33.
+* **Pendiente de Eduardo, para afinar la luminiscencia (40.32)**: cuatro lecturas de Ajustes → Opciones avanzadas → «Sensor de luz», con el reloj analógico: a oscuras con la pantalla al máximo, el salón de noche, junto a la ventana de día y con la linterna de otro móvil encima.
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:

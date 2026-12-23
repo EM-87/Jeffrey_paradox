@@ -4,7 +4,8 @@
 
 Lo que quedó medido y no hecho al unificar el Sol y la Luna:
 
-- **La Luna tiene seis términos** (los seis primeros de la tabla 47.A de
+- ~~**La Luna tiene seis términos**~~: trece, y ocho de latitud, desde la 40.31.
+  Lo que decía: (los seis primeros de la tabla 47.A de
   Meeus). Contra Horizons, día a día durante tres años enteros (−584, 1000
   y 2026): 0,09° de error cuadrático medio (0,12° en −584) y 0,36° el peor
   día; las fases de 2026 caen a 17 minutos como mucho. Los siguientes
@@ -65,10 +66,8 @@ Ideas apuntadas durante el pulido de la 40.6. No se tocan hasta enero.
   hay foto. No sustituye a los doce Blue Marble, como se apuntó aquí: donde
   la foto se acaba (la noche del polo de invierno) y en todo el lado de
   noche sigue estando el mapa.
-- **Inclinación de 5° de la órbita lunar**: el punto sublunar se calcula hoy
-  sobre la eclíptica (declinación de la Luna = la de la eclíptica en su
-  longitud); la órbita real está inclinada 5,1° y la latitud eclíptica de la
-  Luna mueve el punto sublunar hasta cinco grados.
+- ~~**Inclinación de 5° de la órbita lunar**~~: hecho en la 40.31. El punto
+  que tiene la Luna justo encima se movía hasta cinco grados de su sitio.
 
 ## Gráficos del globo: lo hecho en la 40.19 y lo que queda
 
@@ -111,12 +110,12 @@ Lo que queda:
   nube de la noche anterior, que ve el Aqua de la NASA. No es de la hora.
 - **El velo salía de MODIS Terra**, con el relleno. Desde la 40.29 sale
   primero de NOAA-20, que no deja cuñas, porque Terra solo manda negro
-  desde el 2 de diciembre de 2026. La regla del velo estaba ajustada a ojo
+  desde el 2 de diciembre de 2026. ~~La regla del velo estaba ajustada a ojo
   sobre MODIS y no se ha vuelto a ajustar: con ella, VIIRS da un 20 %
-  menos de nube (24 % del globo frente a 30 %).
-- **Costura de la foto del día**. Donde la foto se acaba se funde con el
+  menos de nube (24 % del globo frente a 30 %)~~: igualada en la 40.31.
+- ~~**Costura de la foto del día**. Donde la foto se acaba se funde con el
   mapa a lo largo de 4°; el mar de la foto y el del mapa no son del mismo
-  azul y el cambio se ve como una banda.
+  azul y el cambio se ve como una banda~~: hecho en la 40.31.
 - ~~**La descarga no tiene prueba**~~: la tiene desde la 40.30, contra un
   servidor de verdad montado dentro de la prueba (`DownloadTest`).
 - **Resolución**. Los mapas son de 1024×512 y el disco se proyecta a 512
@@ -1568,15 +1567,15 @@ Lo que queda, y lo que conviene saber:
 - ~~**Las nubes en directo, de noche**, no ven las bajas, y un suelo helado
   puede pasar por nube~~: el suelo, hecho en la 40.30; las bajas, medidas
   allí, y no era para tanto. El widget del globo no lleva nubes.
-- **En el planetario**, una obra sin contar late, y mientras late se
+- ~~**En el planetario**, una obra sin contar late, y mientras late se
   dibuja sin parar. Y los cometas, justo en el perihelio, quedan detrás
-  del disco del Sol: se ve la cola y no la cabeza (la órbita está a otra
-  escala, a propósito).
-- **Abrir se puede acortar más.** De lo que queda, cerca de la mitad es
+  del disco del Sol: se ve la cola y no la cabeza~~: las dos cosas, hechas en
+  la 40.31.
+- ~~**Abrir se puede acortar más.** De lo que queda, cerca de la mitad es
   crear las tarjetas del calendario y de las alarmas, que al abrir no se
   ven, y arrancar la tarjeta gráfica, que es de Android. Lo primero se
-  podría dejar para después del primer fotograma; toca el esqueleto de la
-  app y no se ha tocado en una versión de arreglos.
+  podría dejar para después del primer fotograma~~: hecho en la 40.31. Lo
+  segundo sigue siendo de Android.
 - **En el globo, los temas claros** (Daylight, Classic ivory) no cambian
   nada: es siempre de noche, como se pidió.
 - `BubblesOnTheStageTest` falla de vez en cuando con la máquina cargada, y
@@ -1617,7 +1616,8 @@ para después; miradas sin tocar el código de la versión:
   órbitas quedan casi en nada.
 
 Tres de las cuatro son del modo exposición, que hoy es un caso aparte en cada
-esfera. Convendría que fuera una sola cosa antes de añadirle nada.
+esfera. Convendría que fuera una sola cosa antes de añadirle nada (lo es desde
+la 40.31).
 
 ## Las cuatro tonterías, las nubes y las auroras: la 40.30 (23 de diciembre)
 
@@ -1732,8 +1732,8 @@ Lo que queda, y lo que conviene saber:
   del hielo.
 - **Las nubes de la noche polar son de anoche**, no de la hora, aunque se elija
   el directo.
-- **Con la clase «La propia foto de ayer»** el cielo del polo sigue vacío en
-  invierno: allí la foto se acaba y sigue el mapa.
+- ~~**Con la clase «La propia foto de ayer»** el cielo del polo sigue vacío en
+  invierno: allí la foto se acaba y sigue el mapa~~: hecho en la 40.31.
 - **En una ola de frío** el suelo desnudo puede pasar por nube fina: se compara
   con lo normal del mes, no con el día.
 - **El widget del globo sigue sin nubes, y es una decisión del propietario.**
@@ -1745,3 +1745,91 @@ Lo que queda, y lo que conviene saber:
   este repositorio, que es público; la neblina (A7/H11, sin reproducir), la
   elección A/B del rótulo de la hora de alarma, la plantilla de primera
   instalación, la letra N de la flecha del solar, y el bloque de enero.
+
+## Un solo modo exposición, y lo que quedaba a medias: la 40.31 (23 de diciembre)
+
+La primera de cinco entregas. El propietario dio por buena la navideña (la
+40.29) y pasó una lista; el plan, aprobado con luz verde: esta, la
+luminiscencia (40.32), la luz del globo (40.33), el planetario (40.34) y la
+nitidez de los mapas (40.35).
+
+**Por dentro:**
+
+- **Un modo exposición para todos los relojes** (1b82c12). Eran cuatro: el del
+  analógico, el del digital, el del globo y el de pared del solar, cada uno
+  con su manera de entrar, de salir y de oscurecerse, repartidos por la
+  pantalla principal. Ahora hay una regla (`Exhibit.wanted`) y una habitación
+  (`ExhibitRoom`) que cuelga en ella lo que lleve cada reloj: la pantalla
+  principal pierde 860 líneas. 760 fotografías de los cuatro, de día, de noche,
+  en claro, en oscuro y abiertos ya tumbados, son las de antes. Lo que salió al
+  hacerlo:
+  - poniendo una hora con el teléfono tumbado, el engranaje y los dos botones
+    se quedaban encima del reloj al terminar, y volvían solos al ponerlo de pie;
+  - mientras se ponía, deslizar el dedo se llevaba la esfera a otra tarjeta;
+  - de noche, al levantar el teléfono, la tarjeta de las alarmas volvía un
+    momento casi apagada.
+- **El reloj se ve antes** (7888e93). Las tres tarjetas se hacían antes de
+  enseñar nada, y el calendario y las alarmas son nueve décimas partes de ese
+  trabajo. Ahora se hace y se dibuja el reloj, y después las otras dos, de una en
+  una, dejando sitio para un fotograma entre medias. Antes si hacen falta antes:
+  un dedo en el cristal, un widget que pide otra tarjeta, o el teléfono tumbado.
+  En el Android emulado, por turnos con la 40.30: el analógico enseña su primer
+  fotograma en 7,0 s de media donde tardaba 9,6 (seis aperturas de cada una) y
+  el globo en 8,2 donde tardaba 9,7 (seis y dos). Un teléfono de verdad es entre
+  diez y veinte veces más rápido que ese.
+
+**El globo:**
+
+- **La Luna está donde está** (17fd1d2). El punto de la Tierra que la tiene
+  justo encima salía de la eclíptica, y la órbita está inclinada cinco grados.
+  Contra Horizons, día a día: de 3,3° de media y 5,3° el peor a 0,02° y 0,06°.
+  Y con más términos, las lunas nuevas y llenas de 2026 caen a menos de 5
+  minutos (eran hasta 17).
+- **El velo, con la nube de siempre** (ef85842). El NOAA-20 y el NOAA-21 sacan
+  la misma nube más oscura que el Terra, sobre todo la fina. Se mide sobre nueve
+  días de noviembre en que volaban los tres: con la regla de siempre, el 77 y el
+  74 % de la nube del Terra; ahora, el 101 y el 98 %. La foto se reconoce por sus
+  pasadas, que en estos satélites se tocan en el ecuador, así que sirve también
+  para el año que ya esté en el teléfono.
+- **La propia foto de ayer ya no acaba en una banda** (d843004). Donde la foto
+  se acaba porque allí es de noche todo el día, el mar del mapa toma el tono que
+  tiene el de la foto en el borde y lo va soltando camino del polo, y encima va la
+  nube que ve el Aqua en infrarrojo, en el blanco de la propia foto. El 21 de
+  diciembre, el mar mide 169/167/175 antes del borde y 159/159/165 después (era
+  9/18/44), y de una fila a la siguiente no hay más de 8 sobre 255. Una pasada
+  perdida del Aqua se rellena con sus vecinas, y el pico que la foto deja en el
+  polo de verano queda cerrado.
+
+**El planetario:**
+
+- **Los cometas rodean el Sol** (2a79e82). Los cuatro pasan más cerca de él de
+  lo que el Sol mide en la esfera, y el día del perihelio la cabeza quedaba
+  detrás. El camino se abre lo justo para pasar por fuera: una cabeza más allá
+  del borde en el punto más cercano, y un 5 % en la órbita de Mercurio.
+- **Las obras sin contar respiran tres veces y se quedan quietas** (d166682), con
+  el anillo a la vista. Antes se redibujaba el cielo entero 60 veces por segundo
+  mientras se mirara.
+
+95 roturas a propósito en total. A la primera escaparon 10; cada una tiene ya
+su prueba, o se quitó el código que no servía para nada.
+
+Suite completa sobre el código final: 2475 pruebas, ninguna falla. Lint sin
+errores y con los mismos 113 avisos. APK 40.31 (versión 212), 7 459 196 bytes,
+md5 `c19c365b966b866f6d9de311b70a9ccc`, firmado con la misma clave de siempre
+(CN=Weird Clock, O=EM-87), para que se instale encima. Instalado encima de la
+40.30 en el Android emulado: abre en los cuatro relojes, se desliza a las
+alarmas y al calendario en cuanto se ve el reloj, se tumba y se levanta, y baja
+la foto de ayer con su noche polar. Ni un cierre.
+
+Lo que queda, y lo que conviene saber:
+
+- **Nada de esto se ha visto en su teléfono.** En el emulado y en las pruebas.
+- **La foto diaria descarga más**: 60 kB al día por cada polo a oscuras (el
+  norte, de septiembre a mediados de abril), y el año por wifi sube de unos 55
+  a unos 85 MB.
+- **En el globo tumbado**, tocar al lado del mundo sigue enseñando los botones
+  cuatro segundos; en los otros relojes, no. Igualarlo es una línea, si se
+  quiere.
+- **Los cometas no están a escala junto al Sol**, y ahora menos: el camino se
+  aparta para que se vea la cabeza. Las fechas y las longitudes son las mismas.
+- Siguen abiertos de antes los de la lista de la 40.30.
