@@ -2446,15 +2446,15 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /** All that is left of it at once. */
     private fun buildEveryPage() {
-        if (pager.offscreenPageLimit == EVERY_PAGE) return
+        if (pager.offscreenPageLimit != ViewPager2.OFFSCREEN_PAGE_LIMIT_DEFAULT) return
         handler.removeCallbacks(buildTheRest)
         while (pageMaker.oneThingAhead()) Unit
         keepEveryPage()
     }
 
-    /** The pages made, the pager keeps them: a swipe finds what it is going to where it is. */
+    /** The pages made, the pager keeps all three: a swipe finds what it is going to where it is. */
     private fun keepEveryPage() {
-        pager.offscreenPageLimit = EVERY_PAGE
+        pager.offscreenPageLimit = 2
     }
 
     /** The pages, as they are made, so their ground can follow the face's — see [paintPages]. */
@@ -6389,9 +6389,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         const val PAGE_LEFT = Cards.PAGE_LEFT
         const val PAGE_HOME = Cards.PAGE_HOME
         const val PAGE_RIGHT = Cards.PAGE_RIGHT
-
-        /** How far off the page showing the others are kept: all of them, there being three. */
-        private const val EVERY_PAGE = 2
 
         private const val DEFAULT_COUNTDOWN_MS = 5 * 60_000L
 
