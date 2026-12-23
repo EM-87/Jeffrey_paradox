@@ -219,12 +219,11 @@ object SolarTime {
      * with the Sun and cannot be seen at all.
      *
      * So the Moon is put where the Sun is, turned through a whole circle
-     * over a lunar month, and its declination read off the ecliptic at the
-     * point it has reached. What that leaves out is the five degrees the
-     * Moon's orbit is tilted by, which moves it up or down by rather less
-     * than the width of a hand at arm's length — invisible in a shadow
-     * that is a few pixels long, and cheap at the price of not carrying a
-     * lunar theory around.
+     * over a lunar month — and north or south as it stands in the sky of
+     * the one Moon the globe and the orrery have, see [Ephemeris], which
+     * does carry the first rows of that theory: as high as it is, to a
+     * tenth of a degree, but for being seen from the ground and not from
+     * the middle of the Earth, which lowers it by up to one.
      */
     fun moonPosition(latitudeDeg: Double, longitudeDeg: Double, atMs: Long): Position {
         val (sunHourAngle, _) = sunAngles(longitudeDeg, atMs)
@@ -237,12 +236,7 @@ object SolarTime {
         return placeIn(latitudeDeg, hourAngle, Math.toRadians(moonDeclinationDeg(atMs)))
     }
 
-    /**
-     * The Moon's declination, in degrees: the ecliptic's at the longitude
-     * the Moon has reached, which is the Sun's plus however far round the
-     * month has got — see [moonPosition], which this was part of. The
-     * globe asks for it on its own, as the latitude under the Moon.
-     */
+    /** The Moon's declination, in degrees, which the globe asks for on its own, as the latitude under the Moon. */
     fun moonDeclinationDeg(atMs: Long): Double = Ephemeris.moonDeclinationDeg(atMs)
 
     /**

@@ -108,12 +108,9 @@ class EphemerisTest {
     // ------------------------------------------------------------ the Moon
 
     /**
-     * Horizons' Moon, at the eclipses and the phases of 2026. Six terms
-     * of the Moon's motion leave a tenth of a degree of its wanderings
-     * unmodelled — measured, the worst of these anchors is 0.14°, the
-     * eclipse of 1715; with three terms it was 0.51°. One of the three
-     * large terms missing is a degree or more; the three small ones are
-     * told apart in the year of days below.
+     * Horizons' Moon, at the eclipses and the phases of 2026. One of the
+     * three large terms of its motion missing is a degree or more; the
+     * small ones are told apart in the year of days below.
      */
     @Test
     fun `the Moon stands where Horizons has it at the anchors`() {
@@ -139,82 +136,122 @@ class EphemerisTest {
             val off = apart(lon, horizons)
             println("EPHEMERIS moon $name: reads %.4f°, Horizons %.4f°, off %.3f°".format(lon, horizons, off))
             if (off > worst) worst = off
-            assertTrue("$name: the Moon reads $lon°, Horizons $horizons°", off < 0.2)
+            // A twentieth for the terms left out, and at the eclipse of
+            // Thales a tenth more for the ΔT of the two of them, which
+            // differ by three minutes there.
+            assertTrue("$name: the Moon reads $lon°, Horizons $horizons°", off < if (name.startsWith("-584")) 0.15 else 0.06)
         }
         println("EPHEMERIS moon worst %.3f°".format(worst))
     }
 
-    /** Horizons' Moon at nought hours UT, every day of three years: JD and degrees. */
-    private fun dailyMoon(): List<Pair<Double, Double>> =
-        javaClass.classLoader!!.getResourceAsStream("horizons/moon-daily.txt")!!
+    /** A sheet of Horizons' readings, a row of numbers a line. */
+    private fun sheet(name: String): List<List<Double>> =
+        javaClass.classLoader!!.getResourceAsStream("horizons/$name")!!
             .bufferedReader().readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }
-            .map { line -> line.trim().split(Regex("\\s+")).let { it[0].toDouble() to it[1].toDouble() } }
+            .map { line -> line.trim().split(Regex("\\s+")).map { it.toDouble() } }
 
-    /** How far the one Moon is from Horizons' over a run of days: the worst, the root mean square, the mean. */
-    private fun spread(days: List<Pair<Double, Double>>): Triple<Double, Double, Double> {
-        var worst = 0.0
-        var squares = 0.0
-        var sum = 0.0
-        for ((jd, horizons) in days) {
-            val ms = Math.round((jd - 2_440_587.5) * 86_400_000.0)
-            val off = Orrery.wrapSigned(Ephemeris.moonLongitudeOfDate(ms) - horizons)
-            if (abs(off) > worst) worst = abs(off)
-            squares += off * off
-            sum += off
-        }
-        return Triple(worst, Math.sqrt(squares / days.size), sum / days.size)
-    }
+    private fun msOfJulian(jd: Double): Long = Math.round((jd - 2_440_587.5) * 86_400_000.0)
+
+    /** How far off over a run of days: the worst, the root mean square, the mean. */
+    private fun spread(offs: List<Double>): Triple<Double, Double, Double> =
+        Triple(offs.maxOf { abs(it) }, Math.sqrt(offs.sumOf { it * it } / offs.size), offs.average())
 
     /**
      * The Moon day by day through three whole years — the year of
      * Thales's eclipse, the year 1000 and 2026 — against Horizons at
-     * nought hours each day, eleven hundred readings.
+     * nought hours each day, eleven hundred readings: its longitude, and how
+     * far north or south of the ecliptic it stands.
      *
-     * A handful of anchors cannot tell a term of a tenth of a degree from
-     * the sum of the ones left out, which is as large; a year of days can,
-     * because over a year every term goes through all its phases and what
-     * is left is the root mean square of the ones not modelled. Measured,
-     * with six terms: 0.092° in 2026 and in the year 1000, 0.117° in −584
-     * (where the Moon also runs 0.06° ahead on average), the worst single
-     * day 0.36°. With the reduction to the ecliptic left out, the
-     * smallest of the six, the three read 0.123°, 0.122° and 0.141°; with
-     * the annual equation out, 0.158°; with the second term of the ellipse
-     * out, 0.176°. The allowance sits between.
+     * A handful of anchors cannot tell a term of a thirtieth of a degree
+     * from the sum of the ones left out, which is as large; a year of days
+     * can, because over a year every term goes through all its phases and
+     * what is left is the root mean square of the ones not modelled. The
+     * allowances sit between what is measured and what is measured with the
+     * smallest term of either taken out. −584 is allowed more: the ΔT there
+     * is a guess, and the one here and Horizons' differ by three minutes,
+     * in which the Moon goes a fortieth of a degree.
      */
     @Test
     fun `the Moon keeps to Horizons day by day through three years`() {
-        val days = dailyMoon()
+        val days = sheet("moon-daily.txt")
         assertEquals("eleven hundred readings", 1100, days.size)
         val years = listOf(
-            Triple("-584", days.filter { it.first < 1_600_000.0 }, 0.129),
-            Triple("1000", days.filter { it.first in 2_000_000.0..2_100_000.0 }, 0.107),
-            Triple("2026", days.filter { it.first > 2_400_000.0 }, 0.107)
+            Triple("-584", days.filter { it[0] < 1_600_000.0 }, 0.075),
+            Triple("1000", days.filter { it[0] in 2_000_000.0..2_100_000.0 }, 0.030),
+            Triple("2026", days.filter { it[0] > 2_400_000.0 }, 0.030)
         )
         val wrong = ArrayList<String>()
         for ((name, run, within) in years) {
             assertTrue("a whole year of $name", run.size >= 366)
-            val (worst, rms, mean) = spread(run)
-            println(
-                "EPHEMERIS moon daily $name: rms %.4f°, worst %.4f°, mean %+.4f° over %d days"
-                    .format(rms, worst, mean, run.size)
-            )
-            if (rms >= within) wrong += "$name: ${"%.4f".format(rms)}° rms from Horizons, allowed $within"
-            if (worst >= 0.4) wrong += "$name: the worst day is ${"%.4f".format(worst)}° from Horizons"
+            for ((what, column, allowed) in listOf(Triple("longitude", 1, within), Triple("latitude", 2, 0.0165))) {
+                val (worst, rms, mean) = spread(
+                    run.map {
+                        val ms = msOfJulian(it[0])
+                        if (column == 1) Orrery.wrapSigned(Ephemeris.moonLongitudeOfDate(ms) - it[1])
+                        else Ephemeris.moonLatitudeOfDate(ms) - it[2]
+                    }
+                )
+                println("EPHEMERIS moon daily $name, $what: rms %.4f°, worst %.4f°, mean %+.4f° over %d days".format(rms, worst, mean, run.size))
+                if (rms >= allowed) wrong += "$name: ${"%.4f".format(rms)}° rms of $what from Horizons, allowed $allowed"
+                if (worst >= 4 * allowed) wrong += "$name: the worst day is ${"%.4f".format(worst)}° of $what from Horizons"
+            }
         }
         assertTrue(wrong.joinToString("; "), wrong.isEmpty())
     }
 
     /**
-     * The new moons and full moons of 2026, as NASA's phase table prints
-     * them in UT: the one Moon is new within half an hour at each.
-     * Measured: with three terms it was up to an hour and a quarter out
-     * (April); with six, seventeen minutes at the worst of 2026 and
-     * twenty-five at the eclipse of 1715 — whose printed instant is the
-     * middle of the eclipse, not the conjunction.
+     * Where the Moon is overhead, sixty times over nineteen years — the time
+     * the node of its orbit takes to go once round, so that its tilt is
+     * added to the Earth's in some of them and taken off it in others.
+     *
+     * Horizons was asked it of the Earth as seen from the Moon: the point
+     * the line between their middles goes through. Its latitude is written
+     * as maps write it, by the way the ground lies there, and the ground
+     * does not lie square to that line: the Earth is flattened. Where it
+     * does, and the Moon stands over somebody's head, is as far north as the
+     * Moon is in the sky; so theirs is turned into that first, a fifth of a
+     * degree at the most.
+     *
+     * It was taken to lie on the ecliptic, and the place under it was 5.2°
+     * out at the worst of these sixty and 3.3° on the whole.
      */
     @Test
-    fun `the new and full moons of 2026 fall within the half hour`() {
+    fun `the Moon is overhead where Horizons has it, through nineteen years`() {
+        val rows = sheet("moon-overhead.txt")
+        assertEquals("sixty readings", 60, rows.size)
+        val flat = (1 - 1 / 298.257223563).let { it * it }
+        var worst = 0.0
+        var sum = 0.0
+        for ((jd, lon, geodetic) in rows) {
+            val lat = Math.toDegrees(Math.atan(flat * Math.tan(Math.toRadians(geodetic))))
+            val (ourLat, ourLon) = Hemisphere.sublunarPoint(msOfJulian(jd)).let { it[0] to it[1] }
+            val off = degreesBetween(lat, lon, ourLat, ourLon)
+            worst = maxOf(worst, off)
+            sum += off
+            assertTrue("JD $jd: overhead at %.2f, %.2f and Horizons has it at %.2f, %.2f".format(ourLat, ourLon, lat, lon), off < 0.12)
+        }
+        println("EPHEMERIS moon overhead: %.3f° out on the whole and %.3f° at the worst".format(sum / rows.size, worst))
+    }
+
+    /** How far apart two places on a ball are, seen from its middle. */
+    private fun degreesBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val a = Math.toRadians(lat1)
+        val b = Math.toRadians(lat2)
+        val across = Math.sin((b - a) / 2)
+        val along = Math.sin(Math.toRadians(lon2 - lon1) / 2)
+        return Math.toDegrees(2 * Math.asin(Math.sqrt(across * across + Math.cos(a) * Math.cos(b) * along * along)))
+    }
+
+    /**
+     * The new moons and full moons of 2026, as NASA's phase table prints
+     * them in UT: the one Moon is new within ten minutes at each. With
+     * six terms it was seventeen at the worst of 2026. At the three
+     * eclipses, a quarter of an hour: the instant printed is the middle of
+     * the eclipse, not the conjunction, and at Thales's there is ΔT.
+     */
+    @Test
+    fun `the new and full moons of 2026 fall within ten minutes`() {
         val phases = listOf(
             // And the three eclipses, which are new moons by definition.
             Triple("-584 May 28 eclipse", at(-584, 5, 28, 14, 22, 26), 0.0),
@@ -243,7 +280,7 @@ class EphemerisTest {
             val hours = off / hour
             println("EPHEMERIS phase $name: off %.2f h".format(hours))
             if (hours > worstHours) worstHours = hours
-            assertTrue("$name: the phase reads $phase, ${"%.2f".format(hours)} h off", hours < 0.5)
+            assertTrue("$name: the phase reads $phase, ${"%.2f".format(hours)} h off", hours < if ("eclipse" in name) 0.25 else 1.0 / 6)
         }
         println("EPHEMERIS phase worst %.2f h".format(worstHours))
     }

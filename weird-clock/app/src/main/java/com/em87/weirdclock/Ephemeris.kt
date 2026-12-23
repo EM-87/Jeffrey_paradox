@@ -21,10 +21,12 @@ import kotlin.math.sin
  * The Sun is the Earth's orbit from [Orrery], turned from the frame of
  * J2000 into the equinox of the date by the precession, so that nought
  * degrees is the equinox of that year and not of ours. The Moon is its
- * mean longitude with the six largest of its wanderings. Held against
- * JPL Horizons at the eclipses of −584, 1715 and 1999, at the new moons
- * of 2026, and day by day through three whole years twenty-six centuries
- * apart, in [EphemerisTest].
+ * mean longitude with the thirteen largest of its wanderings, and the
+ * eight largest of those that take it north and south of the Sun's road.
+ * Held against JPL Horizons at the eclipses of −584, 1715 and 1999, at
+ * the new moons of 2026, day by day through three whole years twenty-six
+ * centuries apart, and where on the Earth it is overhead through nineteen
+ * years, in [EphemerisTest].
  *
  * Longitudes "of date" are measured from the equinox of that date, the
  * way a season is; longitudes "J2000" are what the orrery draws, with
@@ -94,25 +96,69 @@ object Ephemeris {
     // ------------------------------------------------------------- the Moon
 
     /**
-     * The Moon's longitude from the equinox of the date: the mean
-     * longitude and the six largest terms of its motion.
-     *
-     * The first three are the ones with names as old as the telescope —
-     * the equation of the centre, which is the ellipse; the evection,
-     * which is the Sun stretching that ellipse; the variation, which is
-     * the Sun speeding the Moon up at new and full. The next three are a
-     * fifth of a degree each and less: the second term of the ellipse,
-     * the annual equation — the Moon runs slow while the Earth is near
-     * the Sun — and the reduction to the ecliptic, which is the orbit's
-     * five degrees of tilt seen flat. The coefficients are the first six
-     * rows of Meeus's table 47.A.
+     * One of the Moon's wanderings: the sine of so many times the Moon's
+     * mean elongation from the Sun, the Sun's mean anomaly, the Moon's, and
+     * the Moon's distance from its node, and what it is worth in degrees.
      */
-    fun moonLongitudeOfDate(atMs: Long): Double {
-        val t = centuries(atMs)
-        val meanLongitude = 218.3164477 + 481267.88123421 * t - 0.0015786 * t * t +
-            t * t * t / 538841.0 - t * t * t * t / 65194000.0
-        // Mean elongation from the Sun, the Sun's mean anomaly, the
-        // Moon's, and the Moon's distance from its node.
+    private class Wandering(val d: Int, val m: Int, val mPrime: Int, val f: Int, val degrees: Double)
+
+    /**
+     * Along the ecliptic: every one of more than a fiftieth of a degree,
+     * which is the first thirteen rows of Meeus's table 47.A.
+     *
+     * The first three have names as old as the telescope — the equation of
+     * the centre, which is the ellipse; the evection, which is the Sun
+     * stretching that ellipse; the variation, which is the Sun speeding the
+     * Moon up at new and full. Then the ellipse's second term; the annual
+     * equation, for the Moon runs slow while the Earth is near the Sun; and
+     * the reduction to the ecliptic, which is the orbit's five degrees of
+     * tilt seen flat. With those six the Moon was a third of a degree out
+     * on its worst days, and new a quarter of an hour early or late; the
+     * seven after them are a seventeenth of a degree each and less, and with
+     * them it is a tenth out at the worst, over nineteen years from 2026,
+     * from 1800 and from 1000, and a seventh in the years of Thales.
+     *
+     * Meeus scales the ones with the Sun's anomaly in them by the Earth's
+     * eccentricity, which is shrinking. Left out: nineteen years against
+     * Horizons read the same to a thousandth of a degree with it and
+     * without.
+     */
+    private val ALONG = arrayOf(
+        Wandering(0, 0, 1, 0, 6.288774),
+        Wandering(2, 0, -1, 0, 1.274027),
+        Wandering(2, 0, 0, 0, 0.658314),
+        Wandering(0, 0, 2, 0, 0.213618),
+        Wandering(0, 1, 0, 0, -0.185116),
+        Wandering(0, 0, 0, 2, -0.114332),
+        Wandering(2, 0, -2, 0, 0.058793),
+        Wandering(2, -1, -1, 0, 0.057066),
+        Wandering(2, 0, 1, 0, 0.053322),
+        Wandering(2, -1, 0, 0, 0.045758),
+        Wandering(0, 1, -1, 0, -0.040923),
+        Wandering(1, 0, 0, 0, -0.034720),
+        Wandering(0, 1, 1, 0, -0.030383)
+    )
+
+    /**
+     * And across it, north of the ecliptic or south: the first eight rows of
+     * table 47.B. The first is the tilt of the orbit, five degrees, and the
+     * rest are that tilt pulled about by the Sun and seen from an ellipse.
+     * With the tilt alone the latitude is eight tenths of a degree out on
+     * its worst days; with the eight, a twentieth.
+     */
+    private val ACROSS = arrayOf(
+        Wandering(0, 0, 0, 1, 5.128122),
+        Wandering(0, 0, 1, 1, 0.280602),
+        Wandering(0, 0, 1, -1, 0.277693),
+        Wandering(2, 0, 0, -1, 0.173237),
+        Wandering(2, 0, -1, 1, 0.055413),
+        Wandering(2, 0, -1, -1, 0.046271),
+        Wandering(2, 0, 0, 1, 0.032573),
+        Wandering(0, 0, 2, 1, 0.017198)
+    )
+
+    /** What [wanderings] come to, in degrees, at [t] centuries from J2000. */
+    private fun sumOf(wanderings: Array<Wandering>, t: Double): Double {
         val d = Math.toRadians(
             297.8501921 + 445267.1114034 * t - 0.0018819 * t * t +
                 t * t * t / 545868.0 - t * t * t * t / 113065000.0
@@ -128,20 +174,17 @@ object Ephemeris {
             93.2720950 + 483202.0175233 * t - 0.0036539 * t * t -
                 t * t * t / 3526000.0 + t * t * t * t / 863310000.0
         )
-        val equationOfCentre = 6.288774 * sin(mPrime) + 0.213618 * sin(2 * mPrime)
-        val evection = 1.274027 * sin(2 * d - mPrime)
-        val variation = 0.658314 * sin(2 * d)
-        // Meeus scales this one by the Earth's eccentricity, which is
-        // shrinking: six per cent larger at the eclipse of Thales, a
-        // hundredth of a degree. Left out, because nothing here can see a
-        // hundredth — a year of days against Horizons reads the same to
-        // four places with it and without.
-        val annualEquation = -0.185116 * sin(m)
-        val reduction = -0.114332 * sin(2 * f)
-        return Orrery.wrap(
-            meanLongitude + equationOfCentre + evection + variation + annualEquation + reduction
-        )
+        var sum = 0.0
+        for (w in wanderings) sum += w.degrees * sin(w.d * d + w.m * m + w.mPrime * mPrime + w.f * f)
+        return sum
     }
+
+    /** The Moon's longitude from the equinox of the date: its mean longitude and its wanderings along the ecliptic. */
+    fun moonLongitudeOfDate(atMs: Long): Double =
+        Orrery.wrap(moonMeanLongitudeOfDate(atMs) + sumOf(ALONG, centuries(atMs)))
+
+    /** How far north of the ecliptic it stands, in degrees, or south where that is less than nought: five and a third at the most. */
+    fun moonLatitudeOfDate(atMs: Long): Double = sumOf(ACROSS, centuries(atMs))
 
     /** The Moon's mean longitude from the equinox of the date, with none of its wanderings. */
     fun moonMeanLongitudeOfDate(atMs: Long): Double {
@@ -169,27 +212,35 @@ object Ephemeris {
         Orrery.wrap(moonLongitudeOfDate(atMs) - sunLongitudeOfDate(atMs)) / 360.0
 
     /**
-     * The Moon's declination, in degrees, taking it to lie on the
-     * ecliptic. Its orbit is tilted five degrees to that, which moves the
-     * place under it by as much; the tilt waits for a later version.
+     * The Moon's declination, in degrees: how far north it stands, or the
+     * latitude of the places it passes over. From twenty-eight degrees and
+     * a half one way to as much the other in the years its tilt adds to the
+     * Earth's, as in 2025, and from eighteen to eighteen nine years on. It
+     * was taken to lie on the ecliptic, and the place under it was up to
+     * five degrees out.
      */
     fun moonDeclinationDeg(atMs: Long): Double =
-        declinationOf(moonLongitudeOfDate(atMs), obliquityDeg(centuries(atMs)))
+        declinationOf(moonLongitudeOfDate(atMs), obliquityDeg(centuries(atMs)), moonLatitudeOfDate(atMs))
 
-    /** The Moon's right ascension, in degrees, on the same footing. */
+    /** The Moon's right ascension, in degrees. */
     fun moonRightAscensionDeg(atMs: Long): Double =
-        rightAscensionOf(moonLongitudeOfDate(atMs), obliquityDeg(centuries(atMs)))
+        rightAscensionOf(moonLongitudeOfDate(atMs), obliquityDeg(centuries(atMs)), moonLatitudeOfDate(atMs))
 
     // ------------------------------------------------------------- helpers
 
-    private fun declinationOf(longitudeDeg: Double, obliquityDeg: Double): Double =
-        Math.toDegrees(
-            asin((sin(Math.toRadians(obliquityDeg)) * sin(Math.toRadians(longitudeDeg))).coerceIn(-1.0, 1.0))
-        )
-
-    private fun rightAscensionOf(longitudeDeg: Double, obliquityDeg: Double): Double {
+    /** From the ecliptic to the equator: how far north a body is at this longitude, and at this latitude off the ecliptic if it is not on it. */
+    private fun declinationOf(longitudeDeg: Double, obliquityDeg: Double, latitudeDeg: Double = 0.0): Double {
         val lambda = Math.toRadians(longitudeDeg)
+        val beta = Math.toRadians(latitudeDeg)
         val eps = Math.toRadians(obliquityDeg)
-        return Orrery.wrap(Math.toDegrees(atan2(cos(eps) * sin(lambda), cos(lambda))))
+        return Math.toDegrees(asin((sin(eps) * cos(beta) * sin(lambda) + cos(eps) * sin(beta)).coerceIn(-1.0, 1.0)))
+    }
+
+    /** And how far east. */
+    private fun rightAscensionOf(longitudeDeg: Double, obliquityDeg: Double, latitudeDeg: Double = 0.0): Double {
+        val lambda = Math.toRadians(longitudeDeg)
+        val beta = Math.toRadians(latitudeDeg)
+        val eps = Math.toRadians(obliquityDeg)
+        return Orrery.wrap(Math.toDegrees(atan2(cos(eps) * cos(beta) * sin(lambda) - sin(eps) * sin(beta), cos(beta) * cos(lambda))))
     }
 }
