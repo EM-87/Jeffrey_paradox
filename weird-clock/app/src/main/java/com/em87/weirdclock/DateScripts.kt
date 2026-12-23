@@ -34,7 +34,7 @@ class DateScripts {
     /**
      * What a row of writing needs to know about the frame it is on.
      *
-     * The four things this thousand lines actually borrows from a clock,
+     * The few things this thousand lines actually borrows from a clock,
      * gathered into one parameter rather than reached for through a view.
      * [ink] is read for its colour and its alpha and never kept — every
      * display here mixes its own paint and takes those two from the dial,
@@ -44,7 +44,6 @@ class DateScripts {
     class Frame(
         val ink: Paint,
         val atMs: Long,
-        val dayFirst: Boolean,
         val boxWidth: Int,
         val yautja: android.graphics.Typeface? = null
     )
@@ -749,50 +748,103 @@ class DateScripts {
     }
 
     /**
-     * The date in clay: three counts, each in a case of its own, by the
-     * calendar the rest of the row goes by and in the order this phone puts
-     * a day and a month. Before there were signs — see
-     * [ProtoCuneiform.SIGNS_FROM] — the numbers and nothing else.
+     * The date in clay: the month, with its number inside the sun, and the
+     * day, with its number after one — by the Moon, as they would have had
+     * it, see [UrukCalendar]. The most first, as every number on a tablet
+     * goes, and as the one that has a year and a month together does; no
+     * year, for none of theirs had a number; and nothing between the two,
+     * which are one count of time in one case. Before there were signs —
+     * see [ProtoCuneiform.SIGNS_FROM] — the numbers and nothing else, and
+     * then a line between them, or they would be one number.
      *
      * Laid out in a row a hundred high, however long that comes to, and
      * then as big as there is room for.
      */
     fun drawProtoCuneiformDate(canvas: Canvas, frame: Frame, cx: Float, top: Float, digitH: Float) {
         nothingWritten()
-        val shown = AstroCalendar.dateAt(frame.atMs, TimeZone.getDefault().getOffset(frame.atMs))
-        val signs = shown.year >= ProtoCuneiform.SIGNS_FROM
+        val day = CivilDays.dayOf(frame.atMs, TimeZone.getDefault().getOffset(frame.atMs))
+        val date = UrukCalendar.dateOf(day)
+        val signs = AstroCalendar.dateOfEpochDay(day).first >= ProtoCuneiform.SIGNS_FROM
+        freshClay()
+        var x = pressMonth(date.month, 0f, signs)
+        if (!signs) {
+            ruled.moveTo(x + CASE, 0f)
+            ruled.lineTo(x + CASE, 100f)
+        }
+        x = pressDay(date.day, x + 2f * CASE, signs)
+        val high = digitH * 1.15f
+        val k = min(high / 100f, frame.boxWidth * 0.94f / x)
+        bake(canvas, cx - x * k / 2f, top + (digitH - 100f * k) / 2f, k, frame.ink.color, frame.ink.alpha)
+    }
+
+    /** What has been pressed and drawn is wiped off, and there is clay to write on. */
+    private fun freshClay() {
         pressed.reset()
         drawn.reset()
         ruled.reset()
-        var x = 0f
-        for (case in 0 until 3) {
-            if (case > 0) {
-                ruled.moveTo(x + CASE, 0f)
-                ruled.lineTo(x + CASE, 100f)
-                x += 2f * CASE
-            }
-            x = when {
-                case == 2 -> pressYear(1 - shown.year, x, signs)
-                (case == 0) == frame.dayFirst -> pressDay(shown.day, x, signs)
-                else -> pressMonth(shown.month, x, signs)
-            }
-        }
-        val high = digitH * 1.15f
-        val k = min(high / 100f, frame.boxWidth * 0.94f / x)
+    }
+
+    /** What has been pressed and drawn, put on the canvas with its corner at ([left], [top]) and [k] times as big as in a row a hundred high. */
+    private fun bake(canvas: Canvas, left: Float, top: Float, k: Float, colour: Int, alpha: Int) {
         canvas.save()
-        canvas.translate(cx - x * k / 2f, top + (digitH - 100f * k) / 2f)
+        canvas.translate(left, top)
         canvas.scale(k, k)
-        glyphPaint.color = frame.ink.color
-        glyphPaint.alpha = frame.ink.alpha
+        glyphPaint.color = colour
+        glyphPaint.alpha = alpha
         canvas.drawPath(pressed, glyphPaint)
-        carvedPaint.color = frame.ink.color
-        carvedPaint.alpha = frame.ink.alpha
+        carvedPaint.color = colour
+        carvedPaint.alpha = alpha
         carvedPaint.strokeWidth = 4.4f
         canvas.drawPath(drawn, carvedPaint)
-        carvedPaint.alpha = frame.ink.alpha / 2
+        carvedPaint.alpha = alpha / 2
         carvedPaint.strokeWidth = 2.5f
         canvas.drawPath(ruled, carvedPaint)
         canvas.restore()
+    }
+
+    // ------------------------------------------------ the months by themselves
+
+    /**
+     * One month as it stands in a date in clay, for the ring round the
+     * planetarium's year: with its middle at ([cx], [cy]) and [tall] from
+     * the top of the sun to the foot of it. Before there were signs it is
+     * its number and nothing round it, and so a little bigger. Not at all
+     * if it is wider than there is [room] for: of a month the ring is cut in
+     * there may be a week.
+     */
+    fun drawClayMonth(
+        canvas: Canvas, month: Int, signs: Boolean, cx: Float, cy: Float, tall: Float, colour: Int, alpha: Int, room: Float = Float.MAX_VALUE
+    ) {
+        freshClay()
+        val wide = pressMonth(month, 0f, signs)
+        val k = tall / (if (signs) 100f else 80f)
+        if (wide * k <= room) bake(canvas, cx - wide * k / 2f, cy - 50f * k, k, colour, alpha)
+    }
+
+    /**
+     * And one of Egypt's, as it stands in a date there: the moon, which of
+     * the four of its season it is, and the season. Or for [month] nought
+     * the star of the five days that are in none.
+     */
+    fun drawEgyptianMonth(canvas: Canvas, month: Int, cx: Float, cy: Float, tall: Float, colour: Int, alpha: Int) {
+        val unit = tall * 0.34f
+        val sign = unit * 1.05f
+        carvedPaint.color = colour
+        carvedPaint.alpha = alpha
+        carvedPaint.strokeWidth = (unit * 0.13f).coerceAtLeast(1.2f)
+        val top = cy - tall / 2f
+        if (month == 0) {
+            drawEgyptianWord(canvas, Egyptian.Word.UPON_THE_YEAR, cx - sign / 2f, top, sign, tall)
+            return
+        }
+        val of = (month - 1) % 4 + 1
+        val season = listOf(Egyptian.Word.AKHET, Egyptian.Word.PERET, Egyptian.Word.SHEMU)[(month - 1) / 4]
+        val before = sign + unit * 0.25f
+        val wide = before + Egyptian.perRow(of) * unit + unit * 0.7f + sign
+        val left = cx - wide / 2f
+        drawEgyptianWord(canvas, Egyptian.Word.MONTH, left, top, sign, tall)
+        drawEgyptianNumber(canvas, of, left + before, top, tall, unit)
+        drawEgyptianWord(canvas, season, left + wide - sign, top, sign, tall)
     }
 
     /** So many days: the number after the sun, its ones hanging. */
@@ -808,17 +860,6 @@ class DateScripts {
         val rows = month in 7..9
         val inside = pressNumber(month, x + (if (rows) 19f else 12f), 50f, k = 0.52f, rows = 3)
         return drawSun(x, inside - x + (if (rows) 35f else 15f), 86f)
-    }
-
-    /** So many years: the number, and after it the sun with a stroke before it. */
-    private fun pressYear(years: Int, x: Float, signs: Boolean): Float {
-        val after = pressNumber(years, x, 50f)
-        if (!signs) return after
-        val from = after + 12f
-        drawn.moveTo(from + 4f, 50f)
-        drawn.lineTo(from + 26f, 50f)
-        pressed.addCircle(from + 4f, 50f, 5.5f, Path.Direction.CW)
-        return drawSun(from + 26f, 42f, 52f)
     }
 
     /** For the tests: marks of a reed in the last row the sky wrote, and signs. */
@@ -954,7 +995,6 @@ class DateScripts {
     private fun whiteFrame(boxWidth: Int): Frame = Frame(
         Paint().apply { color = android.graphics.Color.WHITE; alpha = 255 },
         TimeKeeper.nowMs(),
-        dayFirst = true,
         boxWidth = boxWidth
     )
 

@@ -357,6 +357,9 @@ object EgyptianCalendar {
     /** Whose a day is, or null if nobody can say. */
     private fun kingOn(jdn: Int): King? = turns.lastOrNull { it.from <= jdn }?.takeIf { it.name.isNotEmpty() }
 
+    /** Which day of the civil year a day since 1970 is, 0 being 1 Thoth. */
+    fun dayOfYearOn(day: Int): Int = Math.floorMod(day + UNIX_EPOCH_JDN - NABONASSAR_JDN, YEAR_DAYS)
+
     /**
      * The date, from an instant and the zone it is being read in.
      *
@@ -368,8 +371,9 @@ object EgyptianCalendar {
      * [Math.floorMod] rather than `/` and `%`.
      */
     fun dateOf(atMs: Long, zoneOffsetMs: Int): Date {
-        val jdn = CivilDays.dayOf(atMs, zoneOffsetMs) + UNIX_EPOCH_JDN
-        val dayOfYear = Math.floorMod(jdn - NABONASSAR_JDN, YEAR_DAYS)
+        val day = CivilDays.dayOf(atMs, zoneOffsetMs)
+        val jdn = day + UNIX_EPOCH_JDN
+        val dayOfYear = dayOfYearOn(day)
         val king = kingOn(jdn)
         // The day he is king is in his year one, and every 365 days it is
         // another: from a first of Thoth that is New Year's day, and from

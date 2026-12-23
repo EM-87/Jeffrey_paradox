@@ -107,4 +107,31 @@ class JulianCalendarTest {
             JulianCalendar.jdnOfGregorian(2024, 2, 29)
         )
     }
+
+    /**
+     * As far back as a sky can be wound, one day after another: the first of
+     * a month after the last of the one before, and a leap day every fourth
+     * year. Before the 1st of March of 4801 BC there came out months that
+     * there are not, and what is said under the sky of those years took the
+     * app down with it.
+     */
+    @Test
+    fun `there is a date for every day there has been`() {
+        val lengths = intArrayOf(31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+        for (from in listOf(AstroCalendar.jdnOfJulian(-4801, 11, 1), AstroCalendar.jdnOfJulian(-9000, 1, 1), AstroCalendar.jdnOfJulian(-40_000, 1, 1))) {
+            var last = JulianCalendar.julianOf(from)
+            for (jdn in from + 1..from + 1600) {
+                val now = JulianCalendar.julianOf(jdn)
+                val long = lengths[last.month - 1] + if (last.month == 2 && Math.floorMod(last.year, 4) == 0) 1 else 0
+                val wanted = when {
+                    last.day < long -> Triple(last.year, last.month, last.day + 1)
+                    last.month < 12 -> Triple(last.year, last.month + 1, 1)
+                    else -> Triple(last.year + 1, 1, 1)
+                }
+                assertEquals("the day after ${last.day}/${last.month}/${last.year}", wanted, Triple(now.year, now.month, now.day))
+                assertEquals("and back", jdn, AstroCalendar.jdnOfJulian(now.year, now.month, now.day))
+                last = now
+            }
+        }
+    }
 }

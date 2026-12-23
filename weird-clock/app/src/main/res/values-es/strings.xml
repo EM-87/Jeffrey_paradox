@@ -437,6 +437,17 @@
     <string name="orrery_julian_date">%1$d %2$s %3$s, juliano</string>
     <string name="orrery_gregorian_date">%1$d %2$s %3$s, gregoriano</string>
     <string name="year_before_christ">%1$d a. C.</string>
+    <string name="year_after_christ">%1$d d. C.</string>
+    <!-- Lo que dice una fecha escrita en signos, con nuestras palabras. -->
+    <string name="egy_year_of">Año %1$d de %2$s</string>
+    <string name="egy_time_of">En tiempos de %1$s</string>
+    <string name="egy_day_in_words">mes %1$d de la %2$s, día %3$d</string>
+    <string name="egy_upon_in_words">día %1$d de los cinco de más</string>
+    <string name="egy_akhet">inundación</string>
+    <string name="egy_peret">siembra</string>
+    <string name="egy_shemu">cosecha</string>
+    <string name="egy_sothis">%1$s: vuelve Sirio</string>
+    <string name="clay_in_words">Mes %1$d, día %2$d de la Luna</string>
 
     <string name="exact_alarms_title">Las alarmas no son exactas en este móvil</string>
     <string name="exact_alarms_message">Este móvil no deja que la app ponga alarmas exactas. Siguen sonando, pero hasta un minuto tarde, el ahorro de batería puede moverlas, y el icono del despertador no aparece en la barra de estado.</string>

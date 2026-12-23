@@ -456,6 +456,8 @@
     <string name="orrery_julian_date">%1$d %2$s %3$s, Julian</string>
     <string name="orrery_gregorian_date">%1$d %2$s %3$s, Gregorian</string>
     <string name="year_before_christ">%1$d BC</string>
+    <!-- A year by itself, while the centuries go by. -->
+    <string name="year_after_christ">AD %1$d</string>
 
     <string name="exact_alarms_title">Alarms are not exact on this phone</string>
     <string name="exact_alarms_message">This phone is not letting the app set exact alarms. They still ring, but up to a minute late, they can be pushed about by battery saving, and the alarm clock icon does not appear in the status bar.</string>
@@ -512,11 +514,27 @@
     <string name="pref_hand_shadows_title">Hand shadows</string>
     <string name="pref_hand_shadows_summary">The clock lies flat with 12 pointing north and the real sun crosses over it. The three hands sit at three heights, so they throw three shadows — none at all when the sun is overhead, long and slanted near the poles.</string>
     <string name="pref_hand_shadows_nofix">No location yet, so the sun is crossing a middle latitude. It will use yours once the dial has a fix.</string>
-    <!-- Sopdet, the star we call Sirius, coming back at dawn after
-         seventy days away: the Egyptian new year, and the one
-         astronomical event they wrote down again and again. Not
-         translated: it is the star's name. -->
-    <string name="egy_sothis" translatable="false">Sopdet</string>
+    <!-- What a date written in signs says, in the reader's own words, under
+         the signs and over our own date. A year of a king: "Year 5 of
+         Ramesses II"; a king whose years had no number: "In the days of
+         Den"; and after either, or by themselves with a capital, the day
+         ("month 3 of the harvest, day 9") or one of the five that are in no
+         month. -->
+    <string name="egy_year_of">Year %1$d of %2$s</string>
+    <string name="egy_time_of">In the days of %1$s</string>
+    <string name="egy_day_in_words">month %1$d of the %2$s, day %3$d</string>
+    <string name="egy_upon_in_words">day %1$d of the five over the year</string>
+    <!-- The three seasons of the Nile, after "month 3 of the". -->
+    <string name="egy_akhet">flood</string>
+    <string name="egy_peret">sowing</string>
+    <string name="egy_shemu">harvest</string>
+    <!-- After the date in words, on the morning Sirius is seen again at
+         dawn after seventy days away: the Egyptian new year, and the one
+         astronomical event they wrote down again and again. -->
+    <string name="egy_sothis">%1$s: Sirius is back</string>
+    <!-- And what a date in clay says: the month of the year, and the day
+         counted from the first crescent of the Moon. -->
+    <string name="clay_in_words">Month %1$d, day %2$d of the Moon</string>
 
     <!-- What the wandering stars were called before the Greeks, from the
          Mesopotamian star lists. The planet name and, where they are not

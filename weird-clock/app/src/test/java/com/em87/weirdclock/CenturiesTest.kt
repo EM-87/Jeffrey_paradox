@@ -368,25 +368,57 @@ class CenturiesTest {
      * While the centuries go by nothing is said of a day, and no line is
      * drawn through planets that stand in one for a sixtieth of a second:
      * those are of a day, and a frame is weeks and then years.
+     *
+     * But which year it is is said, where the date does not say it in our
+     * figures: "que entiendan la fecha". Here that is before 1600.
      */
     @Test
     fun `on the run nothing is said of a day`() = onTheSky { sky ->
         sky.nudgeOrreryForTest(AstroCalendar.msOf(1400, 3, 1) - sky.orreryMsForTest())
         sky.drawn()
         assertTrue("there is nothing to say at rest", sky.captionsForTest().second != null)
+        sky.nudgeOrreryForTest(AstroCalendar.msOf(1640, 3, 1) - sky.orreryMsForTest())
+        sky.drawn()
         val (x, y) = sky.arrow(on = false)
         sky.touch(MotionEvent.ACTION_DOWN, x, y)
         idle(Centuries.HOLD_MS + 100, sky)
         var lines = 0
+        var figures = 0
+        var said = 0
         repeat(120) {
             idle(16, sky)
             assertEquals("not on the run", -1, sky.runningWayForTest())
             if (sky.orreryAligned().isNotEmpty()) lines++
             assertEquals("a line through planets in passing", emptyList<Orrery.Body>(), sky.inLineForTest())
-            assertEquals("said of a day in passing", null to null, sky.captionsForTest())
+            val year = AstroCalendar.dateAt(sky.orreryMsForTest(), java.util.TimeZone.getDefault().getOffset(sky.orreryMsForTest())).year
+            assertEquals("said in passing in $year", null to (if (year >= 1600) null else "AD $year"), sky.captionsForTest())
+            if (year >= 1600) figures++ else said++
         }
         sky.touch(MotionEvent.ACTION_UP, x, y)
         assertTrue("there was never a line to leave out", lines > 0)
+        assertTrue("it went by $figures frames of one and $said of the other", figures > 10 && said > 10)
+    }
+
+    /** And so it is in every century before that: the year alone while it goes by, and the day of it again when it is let go. */
+    @Test
+    fun `the year is said while the centuries go by`() = onTheSky { sky ->
+        for ((year, said) in listOf(200 to "AD ", -1249 to " BC", -3100 to " BC", -3700 to " BC")) {
+            sky.nudgeOrreryForTest(AstroCalendar.msOf(year, 3, 1) - sky.orreryMsForTest())
+            sky.drawn()
+            assertTrue("at rest in $year it says ${sky.captionsForTest()}", "Mar" in sky.captionsForTest().second!!)
+            val (x, y) = sky.arrow(on = false)
+            sky.touch(MotionEvent.ACTION_DOWN, x, y)
+            idle(Centuries.HOLD_MS + 1200, sky)
+            repeat(3) {
+                idle(16, sky)
+                val now = AstroCalendar.dateAt(sky.orreryMsForTest(), java.util.TimeZone.getDefault().getOffset(sky.orreryMsForTest())).year
+                assertEquals(null to (if (now > 0) "AD $now" else "${1 - now} BC"), sky.captionsForTest())
+                assertTrue("from $year it is in $now", said in sky.captionsForTest().second!!)
+            }
+            sky.touch(MotionEvent.ACTION_UP, x, y)
+            idle(400, sky)
+            assertTrue("let go it says ${sky.captionsForTest()}", sky.captionsForTest().second!!.endsWith(", Julian"))
+        }
     }
 
     /**

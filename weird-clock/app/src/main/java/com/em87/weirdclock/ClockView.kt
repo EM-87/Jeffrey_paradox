@@ -1327,7 +1327,7 @@ class ClockView @JvmOverloads constructor(
 
     /** What the writing needs to know about the frame it is being drawn on. */
     private fun scriptFrame(): DateScripts.Frame = DateScripts.Frame(
-        digitalPaint, orreryMs(), dateDayFirst, (rowWidth(dialRadius()) * DATE_ROOM).toInt(), Yautja.face(context)
+        digitalPaint, orreryMs(), (rowWidth(dialRadius()) * DATE_ROOM).toInt(), Yautja.face(context)
     )
 
     // The tests ask the dial which display wrote the row, because the dial
@@ -7899,38 +7899,23 @@ class ClockView @JvmOverloads constructor(
      * of Roman numerals is the same fault the date itself had: half of it
      * in one voice and half in another.
      *
-     * Nothing at all past three thousand, or before the year one. The
-     * honest reason is that I have no alphabet for either — a Yautja
-     * script and a hieroglyphic one are both things I would be inventing,
-     * and inventing an alphabet is exactly what put noise on this screen
-     * before. A sky that far out saying nothing is better than a sky that
-     * far out saying it in English.
+     * Before the year one, what the signs say, in the reader's own words.
+     * It was a name and nothing else, and under the clay nothing at all,
+     * because a caption in our language under a row of theirs is half a
+     * display in one voice and half in another. But that is the row's
+     * rule. This is under it, with our own date, and is for whoever has
+     * been wound back here and wants to know where he is: "que entiendan
+     * la fecha".
+     *
+     * Nothing at all past three thousand: I have no words for that.
      */
     internal fun orreryCaption(): String? {
         val script = orreryScript()
-        // An Egyptian date is a regnal year, and a regnal year without the
-        // king whose year it is is not a date at all — "year fifteen" of
-        // whom? So the one thing said under a hieroglyphic date is the
-        // name, and it is said in our letters because there is no other
-        // way to say it: writing Ramesses in hieroglyphs means drawing his
-        // cartouche, which is a different sign for every king in the list
-        // and is a book rather than a caption.
-        if (script == OrreryYear.Script.EGYPTIAN) {
+        if (script == OrreryYear.Script.EGYPTIAN) return egyptianInWords()
+        if (script == OrreryYear.Script.PROTO_CUNEIFORM) {
             val at = orreryMs()
-            val year = SkyAge.yearOf(at)
-            val date = scripts.egyptianDate(orreryMs())
-            // The one thing Egypt did write down, over and over, for three
-            // thousand years: the morning Sothis comes back. It is the
-            // opening of the year and it arrives with the flood, and it
-            // beats the king's name on the day it happens. There is no
-            // certain Egyptian record of an eclipse at all — see
-            // [EgyptianCalendar.sothicDayOfYear] — so this is the whole of
-            // the Egyptian sky calendar, and it is a great deal more than
-            // nothing.
-            if (EgyptianCalendar.isSothicRising(date, year)) {
-                return context.getString(R.string.egy_sothis)
-            }
-            return date.king?.let { kingName(it) }
+            val date = UrukCalendar.dateOf(CivilDays.dayOf(at, TimeZone.getDefault().getOffset(at)))
+            return context.getString(R.string.clay_in_words, date.month, date.day)
         }
         if (script != OrreryYear.Script.ROMAN && script != OrreryYear.Script.PRINTED &&
             script != OrreryYear.Script.DIGITS && script != OrreryYear.Script.SCREEN
@@ -7943,6 +7928,39 @@ class ClockView @JvmOverloads constructor(
             orreryAligned(), cometsEnabled,
             latin = script == OrreryYear.Script.ROMAN
         )
+    }
+
+    /**
+     * What a date in hieroglyphs says: which year of whom, which month of
+     * which season, and which day.
+     *
+     * A year without the king whose it is is not a year at all — "year
+     * fifteen" of whom? — and he is not in the row, because writing
+     * Ramesses in hieroglyphs means drawing his cartouche, which is a
+     * different sign for every king in the list and is a book rather than
+     * a caption. So he is here. Where his years had no number he is by
+     * himself, and where nobody knows whose they were there is nobody.
+     *
+     * And on one morning of the year, the one thing Egypt did write down,
+     * over and over, for three thousand years: that Sothis has come back.
+     * It is the opening of the year and it arrives with the flood. There
+     * is no certain Egyptian record of an eclipse at all — see
+     * [EgyptianCalendar.sothicDayOfYear] — so this is the whole of the
+     * Egyptian sky calendar, and it is a great deal more than nothing.
+     */
+    private fun egyptianInWords(): String {
+        val at = orreryMs()
+        val date = scripts.egyptianDate(at)
+        val king = date.king?.let { kingName(it) }
+        val day = date.season?.let {
+            context.getString(R.string.egy_day_in_words, date.monthOfSeason, context.getString(SEASONS[it.ordinal]), date.day)
+        } ?: context.getString(R.string.egy_upon_in_words, date.day)
+        val said = when {
+            king == null -> day.replaceFirstChar { it.uppercase() }
+            date.regnalYear == 0 -> context.getString(R.string.egy_time_of, king) + ", " + day
+            else -> context.getString(R.string.egy_year_of, date.regnalYear, king) + ", " + day
+        }
+        return if (EgyptianCalendar.isSothicRising(date, SkyAge.yearOf(at))) context.getString(R.string.egy_sothis, said) else said
     }
 
     /** What a king of Egypt is called in the phone's language, by what the books in English call him, without the number. */
@@ -7978,6 +7996,9 @@ class ClockView @JvmOverloads constructor(
      */
     private fun cometName(comet: Comets.Comet): String =
         context.getString(OrreryDial.cometNameKeyOf(comet, SkyAge.yearOf(orreryMs())))
+
+    /** What Egypt's three seasons are called, in their order. */
+    private val SEASONS = intArrayOf(R.string.egy_akhet, R.string.egy_peret, R.string.egy_shemu)
 
     /** The planets lying in the case, each in the colour it brought down. */
     private fun drawFallenPlanets(canvas: Canvas) {
@@ -8245,8 +8266,11 @@ class ClockView @JvmOverloads constructor(
         if (script == OrreryYear.Script.NONE) {
             scripts.nothingWritten()
             digitalPaint.alpha = keep
-            // Nothing drawn, nothing to press.
+            // Nothing drawn, nothing to press. But where in time this is
+            // can still be said, in our own words, which are not the
+            // sky's: between the arrows, where the date would be.
             dateRow.setEmpty()
+            drawOrreryCaptions(canvas, cx, yTop + digitH * 0.78f, r, fade)
             return
         }
         if (script == OrreryYear.Script.EGYPTIAN || script == OrreryYear.Script.PROTO_CUNEIFORM) {
@@ -8336,20 +8360,40 @@ class ClockView @JvmOverloads constructor(
         val size = r * OrreryDial.CAPTION_SIZE
         val next = baselineY + size * 1.25f
         val beside = event != null && note != null && next + size * 0.25f > height
-        // How far apart the middles of the two are, when they are side by side.
-        val before = if (beside) OrreryDial.captionWidth(event.orEmpty(), r) else 0f
-        val after = if (beside) OrreryDial.captionWidth(note.orEmpty(), r) else 0f
+        val first = event?.let { OrreryDial.captionWidth(it, r) } ?: 0f
+        val second = note?.let { OrreryDial.captionWidth(it, r) } ?: 0f
         val gap = if (beside) size * 1.2f else 0f
-        event?.let { OrreryDial.drawCaption(canvas, cx - (after + gap) / 2f, baselineY, r, theme, it, fade, eraFace()) }
+        // As big as there is room for, which is as big as it is but for the
+        // longest king there is on a phone no wider than its dial.
+        val wide = if (beside) first + gap + second else maxOf(first, second)
+        val k = min(1f, width * 0.96f / wide.coerceAtLeast(1f))
+        event?.let {
+            val x = if (beside) cx - (second + gap) * k / 2f else cx
+            OrreryDial.drawCaption(canvas, x, baselineY, r * k, theme, it, fade, eraFace())
+        }
         note?.let {
-            val y = if (event == null || beside) baselineY else next
-            OrreryDial.drawCaption(canvas, cx + (before + gap) / 2f, y, r, theme, it, fade * 0.8f)
+            val x = if (beside) cx + (first + gap) * k / 2f else cx
+            OrreryDial.drawCaption(canvas, x, if (event == null || beside) baselineY else next, r * k, theme, it, fade)
         }
     }
 
-    /** The two of them, and nothing of the day while days go by too fast to be one. */
+    /** The two of them, and nothing of the day while days go by too fast to be one: the year, then. */
     private fun captions(): Pair<String?, String?> =
-        if (rushing(1L)) null to null else orreryCaption() to orreryCalendarNote()
+        if (rushing(1L)) null to yearInPassing() else orreryCaption() to orreryCalendarNote()
+
+    /**
+     * The year the sky is going through, in our own figures, in the
+     * centuries that do not write it in them: an arrow held goes by three
+     * hundred of them a second, through consuls and kings and moons, and
+     * whoever is holding it wants to know when to let go.
+     */
+    private fun yearInPassing(): String? = when (orreryScript()) {
+        OrreryYear.Script.NONE, OrreryYear.Script.PROTO_CUNEIFORM, OrreryYear.Script.EGYPTIAN, OrreryYear.Script.ROMAN -> {
+            val year = orreryDate().year
+            if (year <= 0) context.getString(R.string.year_before_christ, 1 - year) else context.getString(R.string.year_after_christ, year)
+        }
+        else -> null
+    }
 
     /** For the tests: those. */
     internal fun captionsForTest(): Pair<String?, String?> = captions()

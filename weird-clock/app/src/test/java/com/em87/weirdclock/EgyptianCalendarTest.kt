@@ -505,15 +505,31 @@ class EgyptianCalendarTest {
         )
     }
 
-    /** And it says whose year it is, because a regnal year needs a king. */
+    /**
+     * And under it is what it says, in the reader's words, and whose year it
+     * is, because a regnal year needs a king.
+     *
+     * It was the king's name and nothing else, by the rule that a row in one
+     * language is not explained in another. The rule is the row's. This is
+     * for whoever has been wound back there: "que entiendan la fecha".
+     */
     @Test
-    fun `the caption under a carved date names the king`() {
+    fun `what a carved date says is said under it`() {
         val clock = sky()
-        clock.windOrreryToYearForTest(-1249)
-        assertEquals(
-            "a regnal year with nobody's name on it is not a date",
-            "Ramesses II", clock.orreryCaption()
-        )
+        for ((year, said) in listOf(
+            -1249 to "Year 30 of Ramesses II, month 4 of the harvest, day 19",
+            -194 to "Year 10 of Ptolemy V, month 1 of the harvest, day 8",
+            // One whose years had names and not numbers, and nobody at all.
+            -2914 to "In the days of Den, month 2 of the harvest, day 28",
+            -1699 to "Month 4 of the sowing, day 27",
+            -2579 to "Year 10 of Khufu, month 1 of the flood, day 17"
+        )) {
+            clock.windOrreryToYearForTest(year)
+            assertEquals(said, clock.orreryCaption())
+        }
+        // And one of the five days that are in no month: Cleopatra's last.
+        clock.nudgeOrreryForTest(at(-29, 8, 30) - clock.orreryMsForTest())
+        assertEquals("Year 22 of Cleopatra VII, day 5 of the five over the year", clock.orreryCaption())
     }
 
     /** By the name he has in the language of the phone, which for Khufu is another one altogether. */
@@ -521,9 +537,13 @@ class EgyptianCalendarTest {
     @Config(sdk = [33], qualifiers = "es-w411dp-h891dp-xxhdpi")
     fun `the king has the name he has in Spanish`() {
         val clock = sky()
-        for ((year, king) in listOf(-2579 to "Keops", -1249 to "Ramsés II", -1334 to "Tutankamón", -2299 to "Pepi I", -194 to "Ptolomeo V")) {
+        for ((year, said) in listOf(
+            -2579 to "Año 10 de Keops, mes 1 de la inundación, día 17", -1249 to "Año 30 de Ramsés II, mes 4 de la cosecha, día 19",
+            -1334 to "Año 2 de Tutankamón, mes 3 de la cosecha, día 28", -2914 to "En tiempos de Den, mes 2 de la cosecha, día 28",
+            -1699 to "Mes 4 de la siembra, día 27", -194 to "Año 10 de Ptolomeo V, mes 1 de la cosecha, día 8"
+        )) {
             clock.windOrreryToYearForTest(year)
-            assertEquals(king, clock.orreryCaption())
+            assertEquals(said, clock.orreryCaption())
         }
         // And there is nothing in the list that is nobody's name, which
         // would be a king left with his English one.
@@ -537,34 +557,36 @@ class EgyptianCalendarTest {
         }
     }
 
-    /** And where there is nobody, nothing is said, and the day is carved all the same. */
+    /** And where there is nobody, the day is carved all the same. */
     @Test
-    fun `under a day with no king nothing is said`() {
+    fun `a day with no king is carved without a year`() {
         val clock = sky()
-        clock.windOrreryToYearForTest(-1699)
-        assertNull("1700 BC is somebody's", clock.orreryCaption())
-        val picture = android.graphics.Bitmap.createBitmap(1080, 2000, android.graphics.Bitmap.Config.ARGB_8888)
-        clock.draw(android.graphics.Canvas(picture))
-        assertTrue("nothing is carved", clock.egyptiansPaintedForTest() > 0)
+        fun signs(year: Int): Int {
+            clock.windOrreryToYearForTest(year)
+            val picture = android.graphics.Bitmap.createBitmap(1080, 2000, android.graphics.Bitmap.Config.ARGB_8888)
+            clock.draw(android.graphics.Canvas(picture))
+            return clock.egyptiansPaintedForTest()
+        }
+        // The month, the four of it, the season, the day and the two tens and seven of it.
+        assertEquals("1700 BC", 1 + 4 + 1 + 1 + 9, signs(-1699))
+        // And with one: the year, and the three tens of it, before the rest.
+        assertEquals("1250 BC", 1 + 3 + 1 + 4 + 1 + 1 + 10, signs(-1249))
     }
 
-    /** Except on the one morning of the year Egypt actually wrote about. */
+    /** And on the one morning of the year Egypt actually wrote about, that. */
     @Test
-    fun `on the morning sothis returns the caption names the star`() {
+    fun `on the morning sothis returns it says so`() {
         val clock = sky()
         clock.windOrreryToYearForTest(-1249)
-        var found = false
-        for (day in 0 until 366) {
-            if (EgyptianCalendar.isSothicRising(clock.egyptianDate(), -1249)) {
-                assertEquals(
-                    "the opening of the year went unremarked",
-                    context.getString(R.string.egy_sothis), clock.orreryCaption()
-                )
-                found = true
-                break
-            }
+        var mornings = 0
+        for (day in 0 until 365) {
+            val rising = EgyptianCalendar.isSothicRising(clock.egyptianDate(), -1249)
+            val said = clock.orreryCaption()!!
+            assertEquals("day $day says $said", rising, said.endsWith(": Sirius is back"))
+            assertTrue("the date is not in it: $said", said.startsWith("Year 3") || said.startsWith("Year 2"))
+            if (rising) mornings++
             clock.nudgeOrreryForTest(CivilDays.DAY_MS)
         }
-        assertTrue("the star never rose in a whole year", found)
+        assertEquals("times it was back in a year", 1, mornings)
     }
 }

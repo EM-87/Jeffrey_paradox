@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string-array name="theme_entries">
         <item>Automatic (Midnight / Daylight)</item>
         <item>Daylight</item>
@@ -252,5 +252,5 @@
     <!-- What the kings of Egypt are called in a language, where it is not
          what the books in English call them (see EgyptianCalendar): the
          name without its number, an equals sign, and the name. -->
-    <string-array name="egypt_names" />
+    <string-array name="egypt_names" tools:ignore="InconsistentArrays" />
 </resources>

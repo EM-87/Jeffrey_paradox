@@ -264,7 +264,7 @@ class RomanDateTest {
             picture.eraseColor(Color.TRANSPARENT)
             // The longest day there is.
             scripts.drawPrintedDate(
-                canvas, DateScripts.Frame(white, 0L, true, w), Latin.day(y, 12, 14) + "\n" + year(y), 100f + w / 2f, 40f, digit
+                canvas, DateScripts.Frame(white, 0L, w), Latin.day(y, 12, 14) + "\n" + year(y), 100f + w / 2f, 40f, digit
             )
             val inked = (0 until h).filter { line ->
                 picture.getPixels(row, 0, w + 200, 0, line, w + 200, 1)
@@ -288,7 +288,7 @@ class RomanDateTest {
     fun `there is a dot between one word and the next`() {
         val picture = Bitmap.createBitmap(1600, 200, Bitmap.Config.ARGB_8888)
         val white = Paint().apply { color = Color.WHITE }
-        DateScripts().drawPrintedDate(Canvas(picture), DateScripts.Frame(white, 0L, true, 1600), Latin.day(200, 3, 15) + "\n" + year(200), 800f, 40f, 65f)
+        DateScripts().drawPrintedDate(Canvas(picture), DateScripts.Frame(white, 0L, 1600), Latin.day(200, 3, 15) + "\n" + year(200), 800f, 40f, 65f)
         fun ink(x: Int, y: Int) = Color.alpha(picture.getPixel(x, y)) > 100
         /** From where to where, each time, there is some. */
         fun runs(all: IntRange, some: (Int) -> Boolean): List<IntRange> {
@@ -378,6 +378,51 @@ class RomanDateTest {
             val (from, to) = inked.zipWithNext().maxByOrNull { (a, b) -> b - a }!!
             assertEquals("the space between the two", letter * 1.2f, (to - from).toFloat(), letter * 0.4f)
             assertEquals("where the first ends", inked.first() + widths.first, from.toFloat(), letter * 0.3f)
+        }
+    }
+
+    /**
+     * However long a name a king had, all of what is said is on the glass:
+     * in one line on a square of it, no wider than the dial, and upright on
+     * a phone on the morning Sirius is back, which is the longest there is.
+     */
+    @Test
+    fun `the longest there is to say is on the glass`() {
+        for ((w, h) in listOf(1000 to 1000, 1080 to 1700)) {
+            val sky = skyOn(-341, 5, 20, w, h)
+            if (h > w) {
+                var days = 0
+                while (!sky.captionsForTest().first!!.endsWith("back") && days++ < 366) sky.nudgeOrreryForTest(CivilDays.DAY_MS)
+            }
+            assertTrue("it says ${sky.captionsForTest()}", "Artaxerxes III" in sky.captionsForTest().first!!)
+            val picture = sky.drawn()
+            val said = underTheSky(sky, picture).second
+            assertEquals("lines on $w by $h", if (h > w) 2 else 1, said.size)
+            for (line in said) {
+                val inked = (0 until w).filter { x -> line.any { y -> isSaid(picture.getPixel(x, y)) } }
+                assertTrue("on $w by $h it runs from ${inked.first()} to ${inked.last()}", inked.first() >= w * 0.015f && inked.last() <= w * 0.985f)
+                assertEquals("on $w by $h its middle", w / 2f, (inked.first() + inked.last()) / 2f, w * 0.01f)
+            }
+            if (h == w) {
+                val long = (0 until w).filter { x -> said[0].any { y -> isSaid(picture.getPixel(x, y)) } }.let { it.last() - it.first() }
+                assertTrue("it is smaller than it need be: $long of $w", long > w * 0.92f)
+            }
+        }
+    }
+
+    /** Before there was writing there is our own date alone, between the arrows, where theirs would be: upright and on its side. */
+    @Test
+    fun `before writing our own date is between the arrows`() {
+        for ((w, h) in listOf(1080 to 1700, 1900 to 1000)) {
+            val sky = skyOn(-3999, 6, 15, w, h)
+            assertEquals(null to "15 Jun 4000 BC, Julian", sky.captionsForTest())
+            val picture = sky.drawn()
+            val r = sky.dialRadiusForTest()
+            fun rows(across: IntRange, ink: (Int) -> Boolean) = (h / 2 + (r * 0.7f).toInt() until h).filter { y -> across.any { x -> ink(picture.getPixel(x, y)) } }
+            val said = rows(w / 2 - (r * 0.3f).toInt()..w / 2 + (r * 0.3f).toInt(), ::isSaid)
+            val arrow = rows(w / 2 - (r * 1.07f).toInt()..w / 2 - (r * 0.95f).toInt()) { Color.alpha(it) > 100 && Color.blue(it) - Color.red(it) > 60 }
+            assertTrue("on $w by $h: nothing said, or no arrow", said.isNotEmpty() && arrow.isNotEmpty())
+            assertEquals("on $w by $h it is not level with the arrows", arrow.average().toFloat(), said.average().toFloat(), r * 0.02f)
         }
     }
 

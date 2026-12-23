@@ -579,13 +579,6 @@ object OrreryDial {
     }
 
     /**
-     * The December solstice of a calendar year: the day the astronomical
-     * year that ends in it begins.
-     */
-    private fun solsticeOf(year: Int): Int =
-        quarterDays(year).maxOrNull() ?: AstroCalendar.epochDayOf(year, 12, 21)
-
-    /**
      * The day the astronomical year containing [day] began.
      *
      * The December solstice on or before it. Asked for what a year is, the
@@ -598,16 +591,25 @@ object OrreryDial {
      * The cost is that a ring now spans two calendar years, which is the
      * honest shape of the thing: the ten days between the solstice and New
      * Year are ten days of the old year on a ring that has already turned.
+     *
+     * Found by the Sun and not in the calendar's year, where before 1300 BC
+     * the last corner is the September equinox: the December solstice is in
+     * January there, and the ring was cut at the beginning of autumn.
      */
-    fun yearStart(day: Int): Int {
-        val year = AstroCalendar.dateOfEpochDay(day).first
-        val thisYears = solsticeOf(year)
-        return if (day >= thisYears) thisYears else solsticeOf(year - 1)
-    }
+    fun yearStart(day: Int): Int = yearOf(day).first
 
     /** How many days that year runs for: one solstice to the next. */
-    fun yearLength(startDay: Int): Int =
-        solsticeOf(AstroCalendar.dateOfEpochDay(startDay).first + 1) - startDay
+    fun yearLength(startDay: Int): Int = yearOf(startDay).let { it.last - it.first + 1 }
+
+    /** The days of it: kept, for a dial standing still asks on every frame. */
+    private fun yearOf(day: Int): IntRange {
+        ringYear.let { if (day in it) return it }
+        val first = Ephemeris.sunReached(270.0, day)
+        return (first until Ephemeris.sunReached(270.0, first + 370)).also { ringYear = it }
+    }
+
+    @Volatile
+    private var ringYear = IntRange.EMPTY
 
     /**
      * The year the dial is standing in, marked out in days.
@@ -639,6 +641,11 @@ object OrreryDial {
     ) {
         val shown = CivilDays.dayOf(atMs, 0)
         val first = yearStart(shown)
+        // In the calendar of the date under the dial: of the day the sky is
+        // standing on, and not of the solstice before it.
+        val script = OrreryYear.scriptFor(SkyAge.yearOf(atMs))
+        val months = MonthRing.months(script, first, first + yearLength(first))
+        val starts = IntArray(months.size) { months[it].from }
         val today = CivilDays.dayOf(TimeKeeper.nowMs(), 0)
         val rim = r * 0.94f
         val startYear = AstroCalendar.dateOfEpochDay(first).first
@@ -647,7 +654,7 @@ object OrreryDial {
             val day = first + i
             val angle = Orrery.longitude(Orrery.Body.EARTH, day * CivilDays.DAY_MS)
             val quarterDay = day in quarters
-            val monthStart = AstroCalendar.dateOfEpochDay(day).third == 1
+            val monthStart = day in starts
             val length = when {
                 quarterDay -> 0.075f
                 monthStart -> 0.045f
@@ -671,7 +678,7 @@ object OrreryDial {
                 canvas.drawCircle(dot.x, dot.y, r * 0.011f, fill)
             }
         }
-        drawMonthNames(canvas, cx, cy, r, theme, first, alpha, res)
+        drawMonthNames(canvas, cx, cy, r, theme, first, months, script, SkyAge.yearOf(atMs), alpha, res)
         if (zodiac) drawZodiac(canvas, cx, cy, r, theme, first, alpha)
     }
 
@@ -685,12 +692,9 @@ object OrreryDial {
      * "Aug" through all of it, which is half a display in one alphabet and
      * half in another. The same rule applies to both now.
      *
-     * Before the year one there is nothing to write. These are Julian and
-     * Gregorian months on a ring that has been wound past the invention of
-     * either, and naming them would be the dial claiming a calendar nobody
-     * had. That is the rule the date row already follows for those
-     * centuries, and it is the reason the ring goes quiet rather than
-     * falling back to the nearest names to hand.
+     * Before the year one there is no word to write: the months are Egypt's
+     * and Uruk's, see [MonthRing], and those are signs, which are drawn —
+     * see [drawMonthNames]. Not ours, which nobody had invented.
      *
      * Past three thousand the phone's own names stay. The far-future date
      * is written in star glyphs that are drawn rather than typed, and a
@@ -739,6 +743,11 @@ object OrreryDial {
      * set a text height and a half in instead, and the months from April
      * to September stood five hundredths of the radius nearer the middle
      * than the rest, measured on the glass — see OrreryMonthsTest.
+     *
+     * The months of Egypt and of the clay are signs, as they are in the
+     * date, and stand upright in the middle of their arcs, their heads
+     * outwards over the top and inwards under the bottom like everybody
+     * else's.
      */
     private fun drawMonthNames(
         canvas: Canvas,
@@ -747,10 +756,13 @@ object OrreryDial {
         r: Float,
         theme: ClockTheme,
         first: Int,
+        months: List<MonthRing.Month>,
+        script: OrreryYear.Script,
+        year: Int,
         alpha: Float,
         res: android.content.res.Resources?
     ) {
-        val names = monthNamesFor(res, AstroCalendar.dateOfEpochDay(first).first) ?: return
+        val names = monthNamesFor(res, year)
         text.color = theme.numeral
         text.alpha = (150 * alpha).toInt()
         text.textSize = r * 0.045f
@@ -763,20 +775,20 @@ object OrreryDial {
         val over = text.textSize * 0.95f
         val under = -capBounds.top - over
         monthOval.set(cx - radius, cy - radius, cx + radius, cy + radius)
-        var day = first
         val end = first + yearLength(first)
-        while (day < end) {
-            val (_, month, _) = AstroCalendar.dateOfEpochDay(day)
+        // The ring is cut at the solstice, and the month it falls in with
+        // it. Where the two halves make up one month — as our December's
+        // do, and any of Egypt's — it is named once, in the middle of it;
+        // two of the Moon's are two, that were a year apart.
+        val cut = months.size > 1 && months[0].number == months.last().number &&
+            months[0].until - first + end - months.last().from <= LONGEST_MONTH
+        for ((n, month) in months.withIndex()) {
+            if (cut && n == 0) continue
             // This month's run on the ring, clipped to the year the ring is
-            // showing: the first and last months are part months, and a
-            // label centred on the whole month would sit off the end.
-            val monthEnd = minOf(end, AstroCalendar.epochDayOf(
-                AstroCalendar.dateOfEpochDay(day).first + if (month == 12) 1 else 0,
-                if (month == 12) 1 else month + 1,
-                1
-            ))
-            val from = Orrery.longitude(Orrery.Body.EARTH, day * CivilDays.DAY_MS)
-            val to = Orrery.longitude(Orrery.Body.EARTH, (monthEnd - 1) * CivilDays.DAY_MS)
+            // showing: the first and last months are part months.
+            val until = if (cut && n == months.lastIndex) months[0].until else minOf(month.until, end)
+            val from = Orrery.longitude(Orrery.Body.EARTH, maxOf(month.from, first) * CivilDays.DAY_MS)
+            val to = Orrery.longitude(Orrery.Body.EARTH, (until - 1) * CivilDays.DAY_MS)
             // Screen angles run the other way round from ecliptic ones,
             // because the sky's longitude climbs anticlockwise and a canvas
             // measures clockwise.
@@ -788,20 +800,63 @@ object OrreryDial {
             // than the centre's: sin of a canvas angle is positive going
             // down, so this is the negative half.
             val overTheTop = kotlin.math.sin(Math.toRadians(middle)) < 0.0
+            if (names == null) {
+                drawMonthSign(canvas, cx, cy, r, month.number, script, year, middle.toFloat(), sweep, overTheTop)
+                continue
+            }
+            // Only where there is room for a word.
+            if (sweep <= 12f) continue
             monthPath.reset()
             if (overTheTop) {
                 monthPath.addArc(monthOval, a1, sweep)
             } else {
                 monthPath.addArc(monthOval, a0, -sweep)
             }
-            val label = names.getOrNull(month - 1).orEmpty()
-            if (label.isNotEmpty() && sweep > 12f) {
+            val label = names.getOrNull(month.number - 1).orEmpty()
+            if (label.isNotEmpty()) {
                 canvas.drawTextOnPath(label, monthPath, 0f, if (overTheTop) over else under, text)
             }
-            day = monthEnd
         }
         text.alpha = 255
     }
+
+    /** One of the months that are written in signs, upright at an angle of the ring and no wider than its [sweep] of it, in the colour the names are. */
+    private fun drawMonthSign(
+        canvas: Canvas, cx: Float, cy: Float, r: Float,
+        month: Int, script: OrreryYear.Script, year: Int, angle: Float, sweep: Float, overTheTop: Boolean
+    ) {
+        canvas.save()
+        canvas.translate(cx, cy)
+        // The way the sign stands up, which is away from the middle over
+        // the top and towards it under the bottom.
+        canvas.rotate(angle + if (overTheTop) 90f else -90f)
+        val up = if (overTheTop) -r else r
+        if (script == OrreryYear.Script.EGYPTIAN) {
+            hand.drawEgyptianMonth(canvas, month, 0f, up * CARVED_RADIUS, r * CARVED_TALL, text.color, text.alpha)
+        } else {
+            val room = Math.toRadians(sweep.toDouble()).toFloat() * r * PRESSED_RADIUS
+            hand.drawClayMonth(canvas, month, year >= ProtoCuneiform.SIGNS_FROM, 0f, up * PRESSED_RADIUS, r * PRESSED_TALL, text.color, text.alpha, room)
+        }
+        canvas.restore()
+    }
+
+    /** Who draws them: the same that writes the dates, with clay and stone of its own. */
+    private val hand by lazy { DateScripts() }
+
+    /**
+     * How far out the middle of a month's signs is, and how tall they are,
+     * in radii of the dial: all of them clear of the days outside them.
+     * Egypt's are clear of the zodiac inside them too, which it had for its
+     * last five hundred years. In clay there is a number to be read inside
+     * a sun, and nothing inside that but the sky.
+     */
+    internal const val CARVED_RADIUS = 0.823f
+    internal const val CARVED_TALL = 0.072f
+    internal const val PRESSED_RADIUS = 0.802f
+    internal const val PRESSED_TALL = 0.105f
+
+    /** As many days as a month can have, in any of the calendars. */
+    private const val LONGEST_MONTH = 31
 
     /**
      * The twelve signs, in order from Aries.

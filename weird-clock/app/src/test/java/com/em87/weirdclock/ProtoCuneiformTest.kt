@@ -105,16 +105,20 @@ class ProtoCuneiformTest {
         }
     }
 
-    private fun picture(
-        year: Int, month: Int, day: Int, dayFirst: Boolean = true, digit: Float = 260f, box: Int = 9000, scripts: DateScripts = DateScripts()
-    ): Bitmap {
+    private fun on(year: Int, month: Int, day: Int): Int = AstroCalendar.epochDayOf(year, month, day)
+
+    private fun marks(value: Int) = ProtoCuneiform.tally(value).sumOf { (_, count) -> count }
+
+    /** The date of a day, since 1970, as it is pressed: and there is a mark for every one in its month and in its day, and nothing for the year. */
+    private fun picture(day: Int, digit: Float = 260f, box: Int = 9000, scripts: DateScripts = DateScripts()): Bitmap {
         val bitmap = Bitmap.createBitmap(minOf(box, 4200), (digit * 1.6f).toInt(), Bitmap.Config.ARGB_8888)
-        val at = AstroCalendar.msOf(year, month, day) + 12 * 3_600_000L
+        val at = day * CivilDays.DAY_MS + 12 * 3_600_000L
         scripts.drawProtoCuneiformDate(
-            Canvas(bitmap), DateScripts.Frame(Paint().apply { color = Color.WHITE }, at, dayFirst, box), bitmap.width / 2f, digit * 0.3f, digit
+            Canvas(bitmap), DateScripts.Frame(Paint().apply { color = Color.WHITE }, at, box), bitmap.width / 2f, digit * 0.3f, digit
         )
-        val marks = listOf(day, month, 1 - year).sumOf { ProtoCuneiform.tally(it).sumOf { (_, count) -> count } }
-        assertEquals("counted", marks to (if (year >= ProtoCuneiform.SIGNS_FROM) 3 else 0), scripts.pressedForTest())
+        val date = UrukCalendar.dateOf(day)
+        val signs = AstroCalendar.dateOfEpochDay(day).first >= ProtoCuneiform.SIGNS_FROM
+        assertEquals("counted", marks(date.month) + marks(date.day) to (if (signs) 2 else 0), scripts.pressedForTest())
         return bitmap
     }
 
@@ -149,75 +153,73 @@ class ProtoCuneiformTest {
 
     /**
      * Every mark by itself and every sign by itself, touching nothing: as
-     * many shapes as there are marks and signs, and one more in every mark
-     * for six hundred, which has a hole pressed in the middle of it. So the
-     * number is inside the sun for a month, and not on its edge; after it
-     * for a day; and before it for a year.
+     * many shapes as there are marks and signs. First the month, its number
+     * inside the sun and not on its edge; and then the day, its number
+     * after another. The month before the day, whatever this phone puts
+     * first, since a count on a tablet goes from the most to the least.
      */
     @Test
-    fun `a day is after the sun, a month inside it, and a year before it`() {
-        fun marks(value: Int) = ProtoCuneiform.tally(value).sumOf { (mark, count) -> if (mark == ProtoCuneiform.Mark.SIX_HUNDRED) 2 * count else count }
+    fun `a month is inside a sun and a day after one`() {
         val hanging = ArrayList<Float>()
         val lying = ArrayList<Float>()
-        for (n in 1..31) {
-            val month = (n - 1) % 12 + 1
-            val day = if (month == 2 && n > 28) 28 else if (n == 31 && month in setOf(4, 6, 9, 11)) 30 else n
-            val year = -3001 - n * 11
-            val shapes = shapesOn(picture(year, month, day))
-            val text = "the $day of month $month of ${1 - year}"
-            assertEquals(text, 3 + marks(day) + marks(month) + marks(1 - year), shapes.size)
-            // The three signs are the three tallest things there are.
-            val (sunOfDay, sunOfMonth, sunOfYear) = shapes.sortedByDescending { it.tall }.take(3).sortedBy { it.left }
-            assertEquals("$text: the first is not the day's", shapes.first(), sunOfDay)
-            assertEquals("$text: the last is not the year's", shapes.maxByOrNull { it.right }, sunOfYear)
-            assertTrue("$text: a sun that is not shut in", sunOfDay.shut && sunOfMonth.shut && sunOfYear.shut)
-            val between = shapes.filter { it.left > sunOfDay.right && it.right < sunOfMonth.left }
-            assertEquals("$text: the days after the first sun", marks(day), between.size)
-            assertEquals("$text: the months in the second", marks(month), shapes.count { sunOfMonth.has(it) })
-            assertEquals("$text: the years before the third", marks(1 - year), shapes.count { it.left > sunOfMonth.right && it.right < sunOfYear.left + sunOfYear.wide / 2 && it != sunOfYear })
-            // With a stroke of its own before it, which makes it wider than a day's.
-            assertTrue("$text: a year's sun has no stroke before it", sunOfYear.wide > sunOfDay.wide * 1.35f)
-            // Which begins where the reed was put down: a hole, and then the line.
-            assertTrue("$text: ${sunOfYear.thick(0.08f)} at the head of the stroke and ${sunOfYear.thick(0.22f)} along it", sunOfYear.thick(0.08f) > 1.8f * sunOfYear.thick(0.22f))
-            for (one in between.takeLast(day % 10)) hanging += one.deepAtTheTop
-            for (one in shapes.filter { sunOfMonth.has(it) }.takeLast(month % 10)) lying += one.deepOnTheLeft
+        // Thirty-six days a month and a bit apart, and one of a month put in.
+        val put = UrukCalendar.yearOf(on(-3150, 7, 1))
+        assertEquals("a year with no month put in", 14, put.size)
+        for (day in (0 until 36).map { on(-3100, 1, 1) + it * 31 } + (put[12] + 18)) {
+            val date = UrukCalendar.dateOf(day)
+            val shapes = shapesOn(picture(day))
+            val text = "day ${date.day} of month ${date.month}"
+            assertEquals(text, 2 + marks(date.month) + marks(date.day), shapes.size)
+            // The two signs are the two tallest things there are.
+            val (sunOfMonth, sunOfDay) = shapes.sortedByDescending { it.tall }.take(2).sortedBy { it.left }
+            assertEquals("$text: the first is not the month's", shapes.first(), sunOfMonth)
+            assertTrue("$text: a sun that is not shut in", sunOfMonth.shut && sunOfDay.shut)
+            assertEquals("$text: the months in the first", marks(date.month), shapes.count { sunOfMonth.has(it) })
+            assertEquals("$text: between the two", 0, shapes.count { it != sunOfDay && it.right > sunOfMonth.right && it.left < sunOfDay.right })
+            assertEquals("$text: the days after the second", marks(date.day), shapes.count { it.left > sunOfDay.right })
+            for (one in shapes.filter { it.left > sunOfDay.right }.takeLast(date.day % 10)) hanging += one.deepAtTheTop
+            for (one in shapes.filter { sunOfMonth.has(it) }.takeLast(date.month % 10)) lying += one.deepOnTheLeft
         }
         println("MEASURE solid at the deep end for one at the other: days ${hanging.minOrNull()} to ${hanging.maxOrNull()}, months ${lying.minOrNull()} to ${lying.maxOrNull()}")
         assertTrue("a day does not hang from its deep end: ${hanging.minOrNull()}", hanging.all { it > 1.6f })
         assertTrue("a month is not pressed from the left: ${lying.minOrNull()}", lying.all { it > 1.2f })
     }
 
-    /** For the first century and a half there are numbers and no signs; and between one number and the next, then as after, a line. */
+    /** For the first century and a half there are numbers and no signs, and a line between the two of them, or they would be one; and none once each has a sun. */
     @Test
     fun `before there were signs there were numbers`() {
-        assertEquals("the last of the numbers alone", 3 + 3 + (5 * 2 + 5 + 5 + 2), shapesOn(picture(-3351, 3, 3)).size)
-        val early = picture(-3400, 3, 12)
-        val marks = 3 + (1 + 2) + (5 * 2 + 6 + 4 + 1)
-        assertEquals("numbers", marks, shapesOn(early).size)
-        assertEquals("and the lines between them", marks + 2, shapesOn(early, least = 90).size)
-        val late = picture(-3350, 3, 12)
-        assertEquals("the signs", 3 + 3 + (1 + 2) + (5 * 2 + 5 + 5 + 1), shapesOn(late).size)
-        assertEquals("and the lines", 2, shapesOn(late, least = 90).size - shapesOn(late).size)
+        for (day in listOf(on(-3400, 3, 12), on(-3351, 12, 31))) {
+            val date = UrukCalendar.dateOf(day)
+            val early = picture(day)
+            assertEquals("numbers", marks(date.month) + marks(date.day), shapesOn(early).size)
+            assertEquals("and the line between them", marks(date.month) + marks(date.day) + 1, shapesOn(early, least = 90).size)
+            // Which is after the month and before the day.
+            val line = shapesOn(early, least = 90).maxByOrNull { it.tall }!!
+            assertEquals("the month before it", marks(date.month), shapesOn(early).count { it.right < line.left })
+        }
+        val late = picture(on(-3350, 1, 1))
+        val date = UrukCalendar.dateOf(on(-3350, 1, 1))
+        assertEquals("the signs", 2 + marks(date.month) + marks(date.day), shapesOn(late).size)
+        assertEquals("and no line", shapesOn(late).size, shapesOn(late, least = 90).size)
     }
 
-    /** The day and the month in the order this phone puts them, the year at the end as it always is. */
+    /** Three by three: in fewer rows the sun they are in is as wide as two. */
     @Test
-    fun `the month first where the phone puts it first`() {
-        val shapes = shapesOn(picture(-3200, 9, 1, dayFirst = false))
+    fun `nine months are three by three in their sun`() {
+        val day = on(-3100, 1, 1)
+        assertEquals("the first of January of 3101 BC", UrukCalendar.Date(9, 22), UrukCalendar.dateOf(day))
+        val shapes = shapesOn(picture(day))
         val nine = shapes.filter { shapes.first().has(it) }
         assertEquals("nine months are not in the first sign", 9, nine.size)
-        // Three by three: in fewer rows the sun they are in is as wide as two.
         assertEquals("nine months are not in three rows", 3, 1 + nine.map { it.top }.sorted().zipWithNext().count { (one, next) -> next - one > 12 })
-        val after = shapesOn(picture(-3200, 9, 1, dayFirst = true))
-        assertEquals("a day is not the first", 0, after.count { after.first().has(it) })
     }
 
     /** One date after another by the same hand, as the sky is wound: each on clay of its own. */
     @Test
     fun `a date is not pressed over the one before`() {
         val hand = DateScripts()
-        picture(-3200, 9, 29, scripts = hand)
-        assertTrue(picture(-3100, 1, 1, scripts = hand).sameAs(picture(-3100, 1, 1)))
+        picture(on(-3200, 9, 29), scripts = hand)
+        assertTrue(picture(on(-3100, 1, 1), scripts = hand).sameAs(picture(on(-3100, 1, 1))))
     }
 
     /** However many marks it takes, the row is between the arrows and on its line. */
@@ -226,21 +228,22 @@ class ProtoCuneiformTest {
         val box = 836
         val digit = 65f
         var widest = 0
-        for (year in -3500..-3001 step 3) for ((month, day) in listOf(9 to 29, 12 to 28, 1 to 10)) {
-            val bitmap = picture(year, month, day, digit = digit, box = box)
+        for (from in listOf(on(-3400, 5, 1), on(-3150, 5, 1))) for (day in from until from + 400 step 3) {
+            val date = UrukCalendar.dateOf(day)
+            val bitmap = picture(day, digit = digit, box = box)
             val row = IntArray(box)
             for (y in 0 until bitmap.height) {
                 bitmap.getPixels(row, 0, box, 0, y, box, 1)
                 val from = row.indexOfFirst { Color.alpha(it) > 60 }
                 if (from < 0) continue
                 val to = row.indexOfLast { Color.alpha(it) > 60 }
-                assertTrue("${1 - year} BC runs from $from to $to of $box", from >= box * 0.02f && to < box * 0.98f)
-                assertTrue("${1 - year} BC is written at $y", y > digit * 0.3f - digit * 0.12f && y < digit * 1.3f + digit * 0.12f)
+                assertTrue("$date runs from $from to $to of $box", from >= box * 0.02f && to < box * 0.98f)
+                assertTrue("$date is written at $y", y > digit * 0.3f - digit * 0.12f && y < digit * 1.3f + digit * 0.12f)
                 widest = maxOf(widest, to - from)
             }
         }
         println("MEASURE the widest date in clay: $widest of $box")
-        assertTrue("nothing comes near filling the row", widest > box * 0.85f)
+        assertTrue("there is next to nothing in the row", widest > box * 0.3f)
     }
 
     /** To be looked at. */
@@ -253,7 +256,7 @@ class ProtoCuneiformTest {
         val ink = Paint().apply { color = ClockThemes.SKY.numeral }
         dates.forEachIndexed { i, (year, month, day) ->
             val at = AstroCalendar.msOf(year, month, day) + 12 * 3_600_000L
-            DateScripts().drawProtoCuneiformDate(canvas, DateScripts.Frame(ink, at, true, 836), 500f, 130f * i + 30f, 65f)
+            DateScripts().drawProtoCuneiformDate(canvas, DateScripts.Frame(ink, at, 836), 500f, 130f * i + 30f, 65f)
         }
         val out = File("build/screenshots").apply { mkdirs() }
         File(out, "clay.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -322,36 +325,23 @@ class ProtoCuneiformTest {
     }
 
     /**
-     * The clay has the day the astronomers' calendar gives, whatever
-     * calendar the phone keeps.
+     * The clay has the Moon's day, whatever calendar the phone keeps.
      *
-     * The row read the day and the month off the phone's own calendar and
-     * the year off the astronomers' — and a phone on the Japanese
-     * imperial calendar has no Julian one behind it, so five thousand
-     * years back its day and month were weeks away from the ones the note
-     * under the row gives.
+     * The row read the day and the month off the phone's own calendar once,
+     * and a phone on the Japanese imperial one has no Julian one behind it,
+     * so that five thousand years back its day was weeks out.
      */
     @Test
-    fun `the clay has the astronomers' date whatever calendar the phone keeps`() {
+    fun `the clay has the Moon's date whatever calendar the phone keeps`() {
         val clock = sky()
         clock.windOrreryToYearForTest(-3200)
         val at = clock.orreryMsForTest()
-        val shown = AstroCalendar.dateAt(at, java.util.TimeZone.getDefault().getOffset(at))
-        val expected = listOf(shown.day, shown.month, 1 - shown.year).sumOf { ProtoCuneiform.tally(it).sumOf { (_, count) -> count } }
+        val date = UrukCalendar.dateOf(CivilDays.dayOf(at, java.util.TimeZone.getDefault().getOffset(at)))
         val keep = java.util.Locale.getDefault()
         try {
             java.util.Locale.setDefault(java.util.Locale("ja", "JP", "JP"))
-            val theirs = java.util.Calendar.getInstance().apply { timeInMillis = at }
-            assertTrue(
-                "this phone's calendar agrees with the astronomers', so the test proves nothing",
-                theirs.get(java.util.Calendar.DAY_OF_MONTH) != shown.day ||
-                    theirs.get(java.util.Calendar.MONTH) + 1 != shown.month
-            )
             clock.draw(canvas())
-            assertEquals(
-                "the marks are not the ${shown.day}th of month ${shown.month}",
-                expected to 3, clock.pressedForTest()
-            )
+            assertEquals("the marks are not day ${date.day} of month ${date.month}", marks(date.month) + marks(date.day) to 2, clock.pressedForTest())
         } finally {
             java.util.Locale.setDefault(keep)
         }
@@ -393,24 +383,29 @@ class ProtoCuneiformTest {
         assertEquals("hieroglyphs", 0, clock.egyptiansPaintedForTest())
         assertEquals("Roman bars", 0, clock.barsPaintedForTest())
         assertEquals("characters in the far-future face", 0, clock.yautjaCharsForTest())
+        assertTrue("there is something to press where there is no date", clock.dateRowForTest().isEmpty)
+        // But where in time it is can be read, in our own words, which are
+        // not the sky's: "que entiendan la fecha".
+        assertEquals(null to "15 Jun 9001 BC, Julian", clock.captionsForTest())
     }
 
     /**
-     * And the sky says nothing in a script I cannot caption.
+     * Under the clay it says what the clay says, for whoever has been wound
+     * back there, and never without our own date: "en principio esto debería
+     * servir para viajar en el tiempo y que entiendan la fecha".
      *
-     * The same rule the hieroglyphs and the star follow: Latin under a
-     * Roman date is a translation, and nobody knows what was spoken in Uruk.
+     * There was nothing, by the rule the star follows, since nobody knows
+     * what was spoken in Uruk. It is still not a caption in their language;
+     * it is one in the reader's, like the note.
      */
     @Test
-    fun `a date in clay is not captioned in English`() {
+    fun `what a date in clay says is said under it`() {
         val clock = sky()
-        clock.windOrreryToYearForTest(-3200)
-        for (day in 0 until 45) {
-            assertNull(
-                "a date in clay is captioned in English",
-                clock.orreryCaption()
-            )
-            clock.nudgeOrreryForTest(86_400_000L)
-        }
+        clock.nudgeOrreryForTest(AstroCalendar.msOf(-3100, 1, 1) + 12 * 3_600_000L - clock.orreryMsForTest())
+        assertEquals("Month 9, day 22 of the Moon" to "1 Jan 3101 BC, Julian", clock.captionsForTest())
+        clock.nudgeOrreryForTest(9 * CivilDays.DAY_MS)
+        assertEquals("Month 10, day 1 of the Moon" to "10 Jan 3101 BC, Julian", clock.captionsForTest())
+        clock.nudgeOrreryForTest(-300 * 365 * CivilDays.DAY_MS)
+        assertEquals("before there were signs", "Month 12, day 1 of the Moon" to "25 Mar 3401 BC, Julian", clock.captionsForTest())
     }
 }

@@ -93,6 +93,28 @@ object Ephemeris {
     fun equationOfTimeMinutes(atMs: Long): Double =
         4.0 * Orrery.wrapSigned(sunMeanLongitudeOfDate(atMs) - sunRightAscensionDeg(atMs))
 
+    /**
+     * The last day, up to [day], on which the Sun came to a longitude of
+     * the date: nought is the spring equinox, and 270 the December
+     * solstice. The day it did, in Greenwich, and not the first to begin
+     * after it. Days since 1970.
+     *
+     * By the sky and not by the calendar, which has slid under it: the
+     * solstice that is in December now was in January before 1300 BC.
+     */
+    fun sunReached(longitudeDeg: Double, day: Int): Int {
+        /** How far past it the Sun is as a day begins, all the way round. */
+        fun past(d: Int) = Orrery.wrap(sunLongitudeOfDate(d * CivilDays.DAY_MS) - longitudeDeg)
+        // As far back as it has come since, going at its average; and from
+        // there to the day, for it runs a little fast in winter.
+        var at = day - (past(day + 1) / DEGREES_A_DAY).toInt()
+        while (past(at) < 180.0) at--
+        while (past(at + 1) > 180.0) at++
+        return at
+    }
+
+    private const val DEGREES_A_DAY = 360.0 / 365.2422
+
     // ------------------------------------------------------------- the Moon
 
     /**

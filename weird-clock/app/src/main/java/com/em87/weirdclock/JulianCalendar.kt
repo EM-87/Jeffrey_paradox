@@ -38,11 +38,17 @@ object JulianCalendar {
         return day.toLong() + (153L * m + 2) / 5 + 365L * y + y / 4 - y / 100 + y / 400 - 32045
     }
 
-    /** And the Julian-calendar date that day number falls on. */
+    /**
+     * And the Julian-calendar date that day number falls on: any of them,
+     * counted from the year nought backwards as far as a sky can be wound.
+     * It went wrong before the 1st of March of 4801 BC, where the days
+     * counted from there are less than none and a division rounds the other
+     * way, and gave a month that there is not.
+     */
     fun julianOf(jdn: Long): Date {
         val c = jdn + 32082
-        val d = (4 * c + 3) / 1461
-        val e = c - 1461 * d / 4
+        val d = Math.floorDiv(4 * c + 3, 1461L)
+        val e = c - Math.floorDiv(1461 * d, 4L)
         val m = (5 * e + 2) / 153
         return Date(
             year = (d - 4800 + m / 10).toInt(),

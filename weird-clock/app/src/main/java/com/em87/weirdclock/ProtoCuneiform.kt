@@ -24,10 +24,18 @@ package com.em87.weirdclock
  * number inside it that many months, and with a stroke before it a year — as
  * A. Vaiman and R. Englund read them.
  *
- * No tablet says what year it is. They say how long: so much barley for so
- * many days, so many months, so many years. So a date here is one of those,
- * and as long as it is to the year one, which is more than anybody in Uruk
- * could have told them.
+ * They say how long: so much barley for so many days, so many months, so
+ * many years, which was enough for whoever was keeping the barley. So a
+ * date here is what of that a day has: the month of the year it is in, and
+ * the day of the month, by the Moon — see [UrukCalendar], and there which
+ * of it is on the tablets and which is supposed. The most first, as they
+ * always wrote it: ten before one, and on the one tablet that has a year
+ * and a month in the same breath, the year before the month (R. Englund,
+ * *Grain Accounting Practices in Archaic Mesopotamia*, 2001).
+ *
+ * And no year. It had ours in it, as long as it is to the year one, which is
+ * more than anybody in Uruk could have told them; that one is in our own
+ * figures under the row, where it can be read.
  */
 object ProtoCuneiform {
 
