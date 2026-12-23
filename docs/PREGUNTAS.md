@@ -269,6 +269,13 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **Animaciones.** El teléfono de Eduardo tiene apagadas las del sistema. Los «teletransportes» eran cinco animaciones hechas con el animador de Android, que en ese caso terminan en su primer fotograma. Las hechas a mano no se ven afectadas, y ahora lo son todas; una prueba impide que vuelva a usarse el del sistema.
 * **B-N6, sobre las pruebas:** todo lo anterior pasó 2253 pruebas sin que ninguna fallara. Las pruebas miraban piezas y ninguna abría la app con el teléfono lleno de fotos. Esta versión se ha abierto, además, en un Android emulado con la caché llena, y ahí se ha medido cuánto se para la app en cada puerta del globo: así salió que tocar el cronómetro la congelaba, desde la 40.22, sin que ninguna prueba lo viera. Conviene hacerlo en cada entrega.
 
+**Después de la navideña (40.30, 23 de diciembre).** La navideña es la 40.29 y no se toca. Lo que cambia respecto a lo escrito arriba (el detalle, en la sección de la 40.30 de `ROADMAP.md`):
+
+* **Las cuatro cosas pequeñas** que Eduardo vio en la 40.29, arregladas: el tamaño del digital con dos dedos, la tarjeta calendario|alarmas demasiado apagada, las burbujas que salían para irse y el planetario oscuro.
+* **Las auroras** (A3.7) son ahora de su propia noche: la foto cuando se puede leer y, cuando no, la que corresponde a la actividad magnética de esa hora, con tres días de previsión. Dos servicios nuevos, los dos sin clave y sin decirles dónde está el teléfono: la NOAA y el GFZ de Potsdam. Están en la política de privacidad.
+* **El año por wifi** (A2.7) sube de unos 30 a unos 60 MB con el velo o las nubes en directo: los otros 30 son las nubes de cada polo en sus meses sin sol. Con la foto, 55 como antes.
+* **Queda una decisión de Eduardo: nubes en el widget del globo.** Dibujarlas es barato; el widget tendría que descargarlas aunque la app no se abra: 1 MB al día en directo, o de 80 a 200 kB con la foto diaria. Respuesta:
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:

@@ -53,10 +53,9 @@ fuentes y no corregido:
 
 Ideas apuntadas durante el pulido de la 40.6. No se tocan hasta enero.
 
-- **Nubes iluminadas por la Luna** (nube × velo): el velo lunar se dibuja
-  hoy bajo las nubes como un tinte uniforme; las nubes de la noche deberían
-  ser más claras donde la Luna las alumbra, es decir, el velo multiplicado
-  por la nube y no sumado a ella.
+- ~~**Nubes iluminadas por la Luna** (nube × velo)~~: hecho en la 40.24. La
+  cima de la nube lleva cuatro veces el velo del suelo, que es lo que mide
+  la foto del satélite en una noche de luna llena.
 - ~~**Arrastrar la Luna para girar la Tierra**~~: hecho en la 40.18. La
   Luna del borde es la manecilla lenta: llevarla da cuerda al globo por días
   (12,19° por día) y al soltarla el mundo vuelve a hoy.
@@ -99,21 +98,17 @@ Hecho en la 40.19:
 
 Lo que queda:
 
-- **Nubes de noche**. El infrarrojo del mosaico horario las ve y no se
-  dibujan: la nube solo se pinta en el lado de día, como antes. Falta
-  decidir cómo conviven con las luces y con el velo lunar (enlaza con
-  «Nubes iluminadas por la Luna», arriba).
+- ~~**Nubes de noche**~~: hechas en la 40.24, apagando las ciudades de debajo.
 - **El borde de la mañana, en directo**. Donde el sol aún no había salido
   cuando se compuso el fotograma solo hay infrarrojo, que no ve las nubes
   bajas: una franja junto al terminador de la mañana, tanto más ancha
   cuanto más viejo es el fotograma (15° por hora), con menos nube de la que
   hay. En el océano Austral el infrarrojo solo encuentra una quinta parte
   de la nube de la foto, y no en los mismos sitios (correlación 0,10).
-- **Suelo frío como nube**, también en el infrarrojo: las mesetas altas y
-  el interior de los continentes en invierno llevan un velo que no existe,
-  casi siempre sobre nieve.
-- **Sin polos en directo**. El mosaico acaba a 72,7° de latitud y el
-  servicio solo responde de él hasta 60°.
+- ~~**Suelo frío como nube**, también en el infrarrojo~~: hecho en la 40.30.
+- ~~**Sin polos en directo**. El mosaico acaba a 72,7° de latitud y el
+  servicio solo responde de él hasta 60°~~: desde la 40.30, más allá hay la
+  nube de la noche anterior, que ve el Aqua de la NASA. No es de la hora.
 - **El velo salía de MODIS Terra**, con el relleno. Desde la 40.29 sale
   primero de NOAA-20, que no deja cuñas, porque Terra solo manda negro
   desde el 2 de diciembre de 2026. La regla del velo estaba ajustada a ojo
@@ -122,10 +117,8 @@ Lo que queda:
 - **Costura de la foto del día**. Donde la foto se acaba se funde con el
   mapa a lo largo de 4°; el mar de la foto y el del mapa no son del mismo
   azul y el cambio se ve como una banda.
-- **La descarga no tiene prueba**. Las pruebas sustituyen el socket por un
-  servicio de mentira que contesta como contestó el de verdad; el código
-  que abre la conexión y lee la cabecera `Warning` no se ejecuta en
-  ninguna, ni en este almacén ni en los anteriores.
+- ~~**La descarga no tiene prueba**~~: la tiene desde la 40.30, contra un
+  servidor de verdad montado dentro de la prueba (`DownloadTest`).
 - **Resolución**. Los mapas son de 1024×512 y el disco se proyecta a 512
   píxeles para una pantalla donde el mundo mide de 767 a 1080. En las dos
   vistas polares el mapa se lee ya entre píxeles; en la de globo sigue
@@ -136,15 +129,10 @@ Lo que queda:
   mapas de 2048×1024 (+1,5 MB de APK y unos 24 MB más de memoria); la foto
   del día tendría que pedirse entonces al mismo tamaño (unas cuatro veces
   más datos al día).
-- **Auroras con Luna**. El halo solo se lee donde la Luna estaba bajo el
-  horizonte al pasar el satélite, porque el hielo iluminado por la Luna es
-  más brillante que una aurora y no se distingue de ella por el brillo.
-  Con la Luna alta solo salen las auroras que superan el umbral píxel a
-  píxel. Al norte de 80° no hay capa «limpia» con la que comparar.
-- **Crepúsculo sobre el casquete**. La hora de paso del satélite se
-  calcula para el punto bajo él; sobre el propio polo pasa a todas las
-  horas, y en las semanas a cada lado de la noche polar el casquete queda
-  algo más claro de lo que la regla sabe (unos diez grises, en octubre).
+- ~~**Auroras con Luna**~~: desde la 40.30, donde la foto no se puede leer se
+  dibuja la que corresponde a la actividad magnética de esa hora.
+- ~~**Crepúsculo sobre el casquete**~~: lo que la foto lea de más se limita,
+  desde la 40.30, a lo que pudo haber con el índice de esa noche.
 
 ## El globo como una bola iluminada: lo hecho en la 40.20 y lo que queda
 
@@ -1577,10 +1565,9 @@ Lo que queda, y lo que conviene saber:
 - **Nada de esto se ha visto en su teléfono.** En el emulado, casi todo;
   los arreglos de la revisión de arriba, solo en las pruebas.
 - **La clave de firma sigue en este repositorio, que es público** (B-N5).
-- **Las nubes en directo, de noche, no ven las bajas**, y un suelo helado
-  puede pasar por nube: es lo que da el infrarrojo a 11 micras. Con el
-  canal de 3,9 se podría; idea sin hacer. Y el widget del globo no lleva
-  nubes, aunque ahora que tiene su hilo sería barato.
+- ~~**Las nubes en directo, de noche**, no ven las bajas, y un suelo helado
+  puede pasar por nube~~: el suelo, hecho en la 40.30; las bajas, medidas
+  allí, y no era para tanto. El widget del globo no lleva nubes.
 - **En el planetario**, una obra sin contar late, y mientras late se
   dibuja sin parar. Y los cometas, justo en el perihelio, quedan detrás
   del disco del Sol: se ve la cola y no la cabeza (la órbita está a otra
@@ -1631,3 +1618,130 @@ para después; miradas sin tocar el código de la versión:
 
 Tres de las cuatro son del modo exposición, que hoy es un caso aparte en cada
 esfera. Convendría que fuera una sola cosa antes de añadirle nada.
+
+## Las cuatro tonterías, las nubes y las auroras: la 40.30 (23 de diciembre)
+
+La navideña sigue siendo la 40.29. Esta es para después: primero las cuatro
+cosas pequeñas de arriba y luego, como se pidió, las nubes y las auroras del
+globo.
+
+**Las cuatro tonterías** (9c96289), todas del modo exposición o de al lado:
+
+- **El reloj digital vuelve a cambiar de tamaño con dos dedos.**
+- **La tarjeta calendario|alarmas del digital** no se apaga más que los
+  dígitos. El mes se bajaba dos veces por la noche.
+- **Las burbujas del reloj mundial** esperan segundo y medio junto a la
+  esfera sola antes de subir, así que pasar de largo no saca ninguna; y
+  pilladas a medio entrar vuelven por donde venían.
+- **El planetario** ya no baja de noche más que el mundo que tiene al lado,
+  y sus órbitas se distinguen.
+- Y tres más que estaban al lado: la noche que llega con el teléfono tumbado
+  dejaba las alarmas con la tinta del día, el reloj tumbado que se abría
+  desde un widget recuperaba el engranaje y los botones, y el aviso de las
+  teclas de volumen era lo único encendido en un reloj atenuado.
+
+**Las nubes:**
+
+- **Hay nubes sobre el polo donde no llega el sol** (39dba9b). La foto diaria
+  se hace con luz, y en diciembre no hay ninguna al norte de 56°: visto desde
+  el norte, un disco despejado hasta más de medio camino del borde, y de 68°
+  en adelante también en las nubes en directo. El Aqua de la NASA ve los
+  mismos sitios de noche y dice a qué altura está la cima de cada nube, o que
+  no la hay. La foto le da paso a lo largo de sus ocho últimos grados. Al
+  norte de 60°, de 0 a 20 sobre 255 de nube media; el mayor salto entre dos
+  paralelos baja de 22 a 8. Son 60 kB al día y solo en los meses de noche.
+- **El suelo helado no es nube** (3f29d09). De noche el directo ve frío, y el
+  cielo despejado se tomaba de lo más templado de cada paralelo: en invierno,
+  en el de Irkutsk, el Pacífico. Toda Siberia, Mongolia y el Tíbet estaban
+  cada noche bajo una nube que no existía, con sus ciudades apagadas. La app
+  lleva ahora doce mapas de lo frío que está el suelo de noche en cada mes
+  (39 kB, medias de la NASA de 2021 a 2025). Donde el Aqua dice que estaba
+  despejado, la nube de la noche del 22 de diciembre baja de 75 a 0,3 sobre
+  255, y la nube alta se queda igual (129 y 125). En noches de enero, abril,
+  julio y octubre: de 92, 30, 6 y 10 a 4, 3, 1 y 1.
+- **Las nubes bajas, de noche, no se pierden más que de día.** Era lo que
+  se creía (40.29) y no es así: medidas contra el Aqua, a uno o dos
+  kilómetros de altura quedan en 11 sobre 255 con la regla de noche y en 11
+  con la de día. El canal de 3,9 micras solo añadía de 3 a 9 grises sobre
+  ellas, y no se ha usado.
+
+**Las auroras** (29aebe6). Hasta ahora se veía la de la última foto que tuviera
+el teléfono, puesta en cualquier fecha a la que se girase el mundo, un año
+atrás o un año adelante; tapada por las nubes; y ninguna con la Luna alta, una
+semana o más de cada mes.
+
+- **Cada noche lleva la suya.** Donde hay foto que se pueda leer, la foto, con
+  sus arcos. Donde no, la que corresponde al índice Kp de esa hora: el óvalo
+  de Starkov, en coordenadas magnéticas de 2027, con el brillo que tienen 62
+  noches fotografiadas de 2026. Cae a menos de 2° de las fotos y a 2,6° como
+  mucho de la previsión de la NOAA.
+- **El índice** es el de la NOAA para la última semana, ahora y los tres días
+  siguientes, y el del GFZ de Potsdam para el año que hay detrás. Unos
+  kilobytes a la hora, y solo con el tiempo encendido. En los ajustes, la
+  línea de las luces dice cuánto es ahora y hasta cuánto llegará.
+- **Una tormenta que empieza hoy** se ve hoy, encima de la foto tranquila de
+  anoche. Y pasados los tres días de previsión no hay aurora, como no hay
+  nubes.
+- **Va por encima de las nubes** y es solo luz: está a cien kilómetros de
+  altura y ellas a diez.
+- **La mejor tormenta de 2026 se tapaba a sí misma.** La del 20 de enero bajó
+  hasta los 45°, y el fondo oscuro contra el que se mide se tomaba hasta los
+  50°. Se pintaba el 17 % de ella y ahora el 90 %.
+- **El anillo de bloques a 78° N**, que es el sol colándose en el
+  instrumento, se queda en lo que pudo haber con el índice de esa noche: en
+  la noche tranquila del 8 de diciembre, del 37 % pintado al 0,4 %.
+
+**Y de paso:**
+
+- **Las descargas tienen prueba** (94c2c03): los cuatro sitios donde la app abre
+  una conexión, contra un servidor montado en la propia prueba. No apareció
+  ningún fallo.
+- **Mirada en un Android emulado**, instalada encima de la 40.29 con su año de
+  fotos: abre, baja el índice de un año entero (3 kB), dibuja las nubes de la
+  hora y la aurora de ahora. Ahí salieron dos cosas que ninguna prueba decía:
+  - **Calcular la aurora era dos tercios del trabajo de cada fotograma al
+    girar el mundo** (e923b4f, 342b2fa): se hacía para los dos polos aunque
+    solo se vea uno, y con una potencia por cada sitio. Cada paso cuesta ahora
+    un tercio, de 1,05 a 0,38 ms en esta máquina, y la imagen es la misma a
+    medio gris.
+  - **Lo que comprime cada hora de nubes no se cerraba** (48e25a5): un cuarto
+    de megabyte por hora fuera de la cuenta, hasta que pasara el recolector.
+- **Los textos largos de los ajustes ya no se cortan** (5b3ea5a). La app
+  enseñaba 16 líneas de cada fila y se comía el resto sin avisar. La de las
+  luces, con todo descargado, necesitaba 26, y la última es la que dice cuánta
+  aurora habrá. Los textos son más cortos, y el tope se ha quitado: con la
+  letra grande de Android también se cortaban otros.
+
+202 roturas a propósito en total. A la primera escaparon 31; cada una tiene ya
+su prueba, o se quitó el código que no servía para nada.
+
+Suite completa sobre el código final: 2455 pruebas, ninguna falla. Lint sin
+errores y con los mismos 113 avisos. APK 40.30 (versión 211), 7 450 180 bytes,
+md5 `2fb8dad344d62faf38d0d35b09d087c3`, firmado con la misma clave de siempre
+(CN=Weird Clock, O=EM-87), para que se instale encima.
+
+Lo que queda, y lo que conviene saber:
+
+- **La aurora calculada no es la de esa noche.** Dice dónde está y cuánto brilla
+  en una noche corriente de esa actividad; los arcos y los pliegues solo salen
+  en la foto. El índice es uno para todo el planeta cada tres horas, y a tres
+  días vista es una previsión: puede no cumplirse.
+- **El Aqua se acaba.** La NASA espera despedirlo en el otoño de 2027. Ese día
+  el polo de invierno vuelve a quedarse sin nubes, salvo que haya relevo: la
+  altura que publican los satélites nuevos llama nube a 97 partes de cada 100
+  del hielo.
+- **Las nubes de la noche polar son de anoche**, no de la hora, aunque se elija
+  el directo.
+- **Con la clase «La propia foto de ayer»** el cielo del polo sigue vacío en
+  invierno: allí la foto se acaba y sigue el mapa.
+- **En una ola de frío** el suelo desnudo puede pasar por nube fina: se compara
+  con lo normal del mes, no con el día.
+- **El widget del globo sigue sin nubes, y es una decisión del propietario.**
+  Dibujarlas ya sería barato; bajarlas no: el widget tendría que pedirlas por su
+  cuenta aunque la app no se abra, 1 MB al día en directo o de 80 a 200 kB con
+  la foto diaria.
+- **Nada de esto se ha visto en su teléfono.** En el emulado y en las pruebas.
+- Siguen abiertos de antes los de la lista de la 40.29: la clave de firma en
+  este repositorio, que es público; la neblina (A7/H11, sin reproducir), la
+  elección A/B del rótulo de la hora de alarma, la plantilla de primera
+  instalación, la letra N de la flecha del solar, y el bloque de enero.

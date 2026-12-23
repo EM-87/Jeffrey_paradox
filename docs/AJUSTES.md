@@ -1,6 +1,6 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 22 de diciembre de 2026 (versión 40.29). Una fila por clave de `Prefs`:
+Generado del código el 23 de diciembre de 2026 (versión 40.30). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
@@ -8,8 +8,8 @@ Claves: 172. Sin ninguna prueba que las nombre: 14.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
-| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 94 |
-| `pref_face_asked` | no | MainActivity | 106 |
+| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 95 |
+| `pref_face_asked` | no | MainActivity | 107 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |
 | `pref_volume_keys_known` | no | MainActivity | 1 |
@@ -19,7 +19,7 @@ Claves: 172. Sin ninguna prueba que las nombre: 14.
 | `pref_bedside_zoom` | no | MainActivity | 1 |
 | `pref_desk_zoom` | no | Desk | 1 |
 | `pref_desk_share` | no | Desk, MainActivity | 1 |
-| `pref_exhibit_stand` | no | MainActivity | 3 |
+| `pref_exhibit_stand` | no | MainActivity | 4 |
 | `pref_digit_script` | no | DigitalReadout | 2 |
 | `pref_hour_24` | sí | AlarmCards, Face, HourText, MainActivity, SettingsActivity, WidgetRenderer | 6 |
 | `pref_leading_zero` | sí | Face, MainActivity, WidgetRenderer | 2 |
@@ -49,7 +49,7 @@ Claves: 172. Sin ninguna prueba que las nombre: 14.
 | `pref_next_alarm` | sí | Face, MainActivity | 1 |
 | `pref_bedside_seconds` | sí | Face, MainActivity | 2 |
 | `pref_bedside_date` | sí | Face, MainActivity | 3 |
-| `pref_weather` | sí | CloudStore, DialSettings, MainActivity, NightLightStore, SettingsActivity, WeatherStore | 22 |
+| `pref_weather` | sí | CloudStore, DialSettings, MainActivity, NightLightStore, SettingsActivity, WeatherStore | 26 |
 | `pref_agenda` | sí | AgendaStore, MainActivity, SettingsActivity | 5 |
 | `pref_ifttt` | sí | IftttStore, WeatherStore | 4 |
 | `pref_ifttt_key` | sí | Backup, IftttStore, SettingsActivity | 3 |
@@ -76,9 +76,9 @@ Claves: 172. Sin ninguna prueba que las nombre: 14.
 | `pref_hemisphere_moon` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
 | `pref_hemisphere_moonlight` | sí | Face, MainActivity | 1 |
 | `pref_hemisphere_alarms` | sí | Face, MainActivity, SettingsActivity | 3 |
-| `pref_hemisphere_clouds` | sí | CloudStore, Face, SettingsActivity | 11 |
-| `pref_hemisphere_clouds_kind` | sí | CloudStore, Face, SettingsActivity | 6 |
-| `pref_hemisphere_lights` | sí | Face, NightLightStore, SettingsActivity | 4 |
+| `pref_hemisphere_clouds` | sí | CloudStore, Face, SettingsActivity | 12 |
+| `pref_hemisphere_clouds_kind` | sí | CloudStore, Face, SettingsActivity | 7 |
+| `pref_hemisphere_lights` | sí | Face, NightLightStore, SettingsActivity | 7 |
 | `pref_date_format` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
 | `pref_date_order` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
 | `pref_moon_phase` | sí | DialSettings, Face | 20 |
@@ -149,8 +149,8 @@ Claves: 172. Sin ninguna prueba que las nombre: 14.
 | `pref_alarm_ramp` | sí | AlarmService, Face | 4 |
 | `pref_gentle_flash` | sí | AlarmScheduler, Face | 5 |
 | `pref_ring_timeout` | sí | AlarmService, Face | 4 |
-| `pref_night_from` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 10 |
-| `pref_night_to` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 10 |
+| `pref_night_from` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 12 |
+| `pref_night_to` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 12 |
 | `pref_night_window` | sí | SettingsActivity | 3 |
 | `pref_nag_at` | no | Backup, Nag | 1 |
 | `pref_nag_rounds` | no | Backup, Nag | 0 |
@@ -173,13 +173,13 @@ Claves: 172. Sin ninguna prueba que las nombre: 14.
 | `pref_bubble_y` | no | CountdownService | 0 |
 | `pref_once_migrated` | no | MainActivity | 3 |
 | `pref_alarm_examples` | no | AlarmExamples | 3 |
-| `pref_night_dim` | sí | BellScheduler, Face, MainActivity, SettingsActivity, WidgetRenderer | 14 |
+| `pref_night_dim` | sí | BellScheduler, Face, MainActivity, SettingsActivity, WidgetRenderer | 16 |
 | `pref_lume` | sí | Face, MainActivity, SettingsActivity | 5 |
 | `pref_week_start_monday` | no | AlarmCards, MainActivity | 1 |
 | `pref_past_days` | sí | Face, MainActivity | 3 |
 | `pref_timer_on_dial` | no | MainActivity | 1 |
 | `pref_selected_hours` | no | MainActivity, WidgetRenderer | 1 |
-| `pref_overlay_asked` | no | Backup, MainActivity | 106 |
+| `pref_overlay_asked` | no | Backup, MainActivity | 107 |
 
 ## Sin ninguna prueba que las nombre
 
