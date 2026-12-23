@@ -50,6 +50,28 @@ fuentes y no corregido:
   "en gran parte sustituidos hacia el siglo XVII" (Britannica); las portadas
   de los libros siguieron dando el año en romanos hasta el XVIII.
 
+## Para después de la 40.35: el reloj analógico que se derrite
+
+Encargo de Eduardo del 23 de diciembre de 2026, sin empezar. Con sus palabras:
+
+> El reloj analógico se derrite como los de Dalí. En su aniversario, todo el
+> día. Y también cuando la temperatura pase de 30 °C, más derretido cuanto más
+> calor. Que se siga pudiendo leer la hora, y con un interruptor.
+
+- **Solo el reloj analógico**, y nunca a costa de la hora: la esfera, los
+  números y las agujas se deforman juntos, de modo que cada aguja siga
+  señalando su número.
+- **Dos motivos, y basta uno**: el aniversario, las veinticuatro horas del día;
+  y el calor, desde 30 °C y a más con cada grado.
+- **Un interruptor** en los ajustes del reloj analógico.
+- **De dónde sale la temperatura**: del tiempo que la app ya consulta
+  (`Weather.kt`, `temperatureC`), que solo existe con «Clima» encendido y un
+  sitio puesto. Sin eso queda solo el aniversario, y los ajustes tienen que
+  decirlo.
+- **Por decidir: qué aniversario.** Mientras no se diga otra cosa, el del
+  nacimiento de Dalí, el 11 de mayo (Figueras, 1904). El otro sería el de su
+  muerte, el 23 de enero (1989).
+
 ## v41 (congelado hasta enero)
 
 Ideas apuntadas durante el pulido de la 40.6. No se tocan hasta enero.
