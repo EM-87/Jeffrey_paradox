@@ -67,7 +67,7 @@ class ExhibitModeTest {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             idle()
-            c.get().applyBedsideForTest()
+            c.get().applyExhibitForTest()
             idle()
             relaid(c.get())
             look(c.get())
@@ -94,7 +94,7 @@ class ExhibitModeTest {
             screen.layout(0, 0, w, h)
         }
         lay()
-        app.applyBedsideForTest()
+        app.applyExhibitForTest()
         idle()
         lay()
     }
@@ -124,17 +124,6 @@ class ExhibitModeTest {
     }
 
     private fun door(app: MainActivity, id: Int): Int = app.findViewById<View>(id).visibility
-
-    @Test
-    fun `it is the dial's clock and the digits', on its side, and nothing else`() {
-        for (face in Face.entries) for (card in Card.entries + null) for (landscape in listOf(true, false)) {
-            assertEquals(
-                "$face, $card, on its side $landscape",
-                (face == Face.ANALOG || face == Face.DIGITAL) && card == Card.CLOCK && landscape,
-                Exhibit.wanted(face, card, landscape)
-            )
-        }
-    }
 
     /**
      * On its side: the month on the left half and the dial on the right,
@@ -297,9 +286,11 @@ class ExhibitModeTest {
         for (face in listOf(Face.DIGITAL, Face.SUNDIAL, Face.HEMISPHERE)) {
             settle(face)
             app { app ->
-                assertEquals("$face is a stage", face == Face.DIGITAL, app.exhibitForTest())
+                assertEquals(
+                    "$face is a stage", face == Face.DIGITAL,
+                    app.findViewById<StageLayout>(R.id.clock_container).listener != null
+                )
                 if (face == Face.SUNDIAL) {
-                    assertTrue("the month is not beside the wall", app.wallForTest())
                     assertEquals(View.VISIBLE, app.exhibitCalendarForTest()?.visibility)
                 } else {
                     assertNull("$face has the month in its layout", app.exhibitCalendarForTest())

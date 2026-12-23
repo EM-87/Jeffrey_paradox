@@ -107,35 +107,6 @@ enum class Face(val key: String) {
     val typesTimes: Boolean
         get() = this == HEMISPHERE
 
-    /**
-     * Whether this face is worth turning the phone sideways for.
-     *
-     * A screenful of digits gets bigger when the screen does; anything
-     * round is a circle in a rectangular window and gains nothing from
-     * the extra width but a wider margin. This was written expecting the
-     * hemisphere to answer yes and it does not, for exactly that reason —
-     * a globe is as round as a dial. It stays a capability rather than
-     * "is it digital" because the thing it is really asking is whether
-     * this face is bounded by the shorter side of the screen.
-     */
-    val fills: Boolean
-        get() = this == DIGITAL
-
-    /**
-     * Whether this face is a bedside clock with the phone on its side: the
-     * card's buttons go and the bars with them, and stay gone until the
-     * phone is stood up again — see [Bedside].
-     *
-     * The digits, which grow as well — see [fills] — and the dial, which
-     * does not need to. Asked for from a phone: on its side the dial kept
-     * every button and lost a fifth of itself to the bars, which the page
-     * keeps clear of and which, on its side, come out of the shorter side
-     * of the screen: the one a dial is as big as. The world has a desk of
-     * its own, and a sundial is a plate lying flat.
-     */
-    val bedside: Boolean
-        get() = this == DIGITAL || this == ANALOG
-
     /** Which cards this face has. A card it cannot support is not there. */
     val cards: Set<Card>
         get() = when (this) {

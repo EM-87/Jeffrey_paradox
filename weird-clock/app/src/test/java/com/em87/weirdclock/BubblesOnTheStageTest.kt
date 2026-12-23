@@ -74,7 +74,7 @@ class BubblesOnTheStageTest {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             idle()
-            c.get().applyBedsideForTest()
+            c.get().applyExhibitForTest()
             idle()
             look(c.get())
         }
@@ -370,7 +370,7 @@ class BubblesOnTheStageTest {
                     View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)
                 )
                 screen.layout(0, 0, h, w)
-                app.applyBedsideForTest()
+                app.applyExhibitForTest()
                 idle(ms)
             }
             standUp(3000)

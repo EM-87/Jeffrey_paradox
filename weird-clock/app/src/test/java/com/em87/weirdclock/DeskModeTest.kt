@@ -69,7 +69,7 @@ class DeskModeTest {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             idle()
-            c.get().applyBedsideForTest()
+            c.get().applyExhibitForTest()
             idle()
             look(c.get())
         }
@@ -163,7 +163,7 @@ class DeskModeTest {
             screen.layout(0, 0, w, h)
         }
         lay()
-        app.applyBedsideForTest()
+        app.applyExhibitForTest()
         idle()
         lay()
     }
@@ -263,19 +263,8 @@ class DeskModeTest {
     // -------------------------------------------------------------- tests
 
     @Test
-    fun `it is the world's clock, on its side, and nothing else`() {
-        for (face in Face.entries) for (card in Card.entries + null) for (landscape in listOf(true, false)) {
-            assertEquals(
-                "$face, $card, on its side $landscape",
-                face == Face.HEMISPHERE && card == Card.CLOCK && landscape,
-                Desk.wanted(face, card, landscape)
-            )
-        }
-    }
-
-    @Test
     fun `on its side the solar system has the left half and the world the right, at one size`() = app { app ->
-        assertTrue("the phone is on its side on the world's clock and nothing happened", app.deskForTest())
+        assertTrue("the phone is on its side on the world's clock and nothing happened", app.exhibitForTest())
         relaid(app)
         val world = app.hemisphereForTest()!!
         val sky = app.deskSkyForTest()!!
@@ -362,7 +351,7 @@ class DeskModeTest {
             screen.layout(0, 0, width, h)
         }
         lay(w - strip)
-        app.applyBedsideForTest()
+        app.applyExhibitForTest()
         idle()
         lay(w - strip)
         val world = app.hemisphereForTest()!!
@@ -601,7 +590,7 @@ class DeskModeTest {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             idle()
-            c.get().applyBedsideForTest()
+            c.get().applyExhibitForTest()
             idle()
             relaid(c.get())
             val came = worldRadius(c.get().hemisphereForTest()!!)
@@ -679,9 +668,9 @@ class DeskModeTest {
         assertTrue(world.zoom > Hemisphere.ZOOM_MIN)
         app.goToForTest(Card.ALARM)
         idle(2)
-        app.applyBedsideForTest()
+        app.applyExhibitForTest()
         relaid(app)
-        assertFalse("the alarms' card is a desk", app.deskForTest())
+        assertFalse("the alarms' card is a desk", app.exhibitForTest())
         assertEquals(View.GONE, sky.visibility)
         assertEquals("the world's width, off the desk", app.findViewById<View>(android.R.id.content).width, world.width)
         assertEquals("how far out the world is, off the desk", Hemisphere.ZOOM_MIN, world.zoom, 0f)
@@ -695,9 +684,9 @@ class DeskModeTest {
         // And back on it, the two are as they were left.
         app.goToForTest(Card.CLOCK)
         idle(2)
-        app.applyBedsideForTest()
+        app.applyExhibitForTest()
         relaid(app)
-        assertTrue(app.deskForTest())
+        assertTrue(app.exhibitForTest())
         assertEquals(prefs.getFloat(Prefs.DESK_SHARE, 0f), world.worldShare(), 1e-6f)
         assertEquals(worldRadius(world), sky.dialRadiusForTest(), 1f)
     }
@@ -716,8 +705,8 @@ class DeskModeTest {
         assertEquals("a tap beside the world", View.VISIBLE, settings.visibility)
         assertEquals(View.VISIBLE, app.findViewById<View>(R.id.home_button_row).visibility)
         assertTrue("the buttons came back and the system's bars did not", barsShown(app))
-        assertTrue("the buttons came back and the desk went", app.deskForTest())
-        idle(Bedside.CHROME_MS / 1000 + 1)
+        assertTrue("the buttons came back and the desk went", app.exhibitForTest())
+        idle(Exhibit.CHROME_MS / 1000 + 1)
         assertEquals("the buttons, a few seconds on", View.GONE, settings.visibility)
         assertFalse("the system's bars, a few seconds on", barsShown(app))
         // A tap on the world itself is the world's.
@@ -763,12 +752,12 @@ class DeskModeTest {
             val screen = app.findViewById<View>(android.R.id.content)
             val wide = screen.width
             val tall = screen.height
-            assertTrue(app.deskForTest())
+            assertTrue(app.exhibitForTest())
             assertTrue("the most the world goes beside the sky is all the way", world.zoomMost < Hemisphere.ZOOM_MAX)
             // Stood up: one world the width of the screen, opened out
             // by hand as far as it goes.
             turned(app, tall, wide)
-            assertFalse("a phone standing up is a desk", app.deskForTest())
+            assertFalse("a phone standing up is a desk", app.exhibitForTest())
             assertEquals(tall, world.width)
             assertEquals(View.GONE, sky.visibility)
             // The card's own furniture back, which on the same card
@@ -783,7 +772,7 @@ class DeskModeTest {
             // Laid down: the two at their own size, which is the bare
             // world's until it has been set.
             turned(app, wide, tall)
-            assertTrue(app.deskForTest())
+            assertTrue(app.exhibitForTest())
             assertEquals("the size of the two, never set", Hemisphere.WORLD_BARE, world.worldShare(), 1e-4f)
             pinch(sky, 680f, 580f)
             val lying = world.zoom
@@ -791,7 +780,7 @@ class DeskModeTest {
             // The window given another width while it lies there: the
             // halves are halves of what it is now.
             turned(app, 2000, tall)
-            assertTrue(app.deskForTest())
+            assertTrue(app.exhibitForTest())
             assertEquals("the world's half of a window 2000 wide", 1000, world.width)
             assertEquals("the sky's half of a window 2000 wide", 1000, sky.width)
             assertEquals(2000, world.right)
@@ -801,7 +790,7 @@ class DeskModeTest {
             // And stood up again, the world is where it was left
             // standing, and the size of the two is still written.
             turned(app, tall, wide)
-            assertFalse(app.deskForTest())
+            assertFalse(app.exhibitForTest())
             println("MEASURE the world opened to %.2f standing up, the two to %.2f lying down, and stood up again the world at %.2f".format(standing, lying, world.zoom))
             assertEquals("how far out the world is, stood up again", standing, world.zoom, 0f)
             // And at its least, with no ring round it, as large as a bare
@@ -906,7 +895,7 @@ class DeskModeTest {
         assertFalse("the desk can be swiped off", pager.isUserInputEnabled)
         val screen = app.findViewById<View>(android.R.id.content)
         turned(app, screen.height, screen.width)
-        assertFalse(app.deskForTest())
+        assertFalse(app.exhibitForTest())
         assertEquals("the way to the month, stood up", View.VISIBLE, app.findViewById<View>(R.id.to_calendar_button).visibility)
         assertEquals("the way to the alarms, stood up", View.VISIBLE, app.findViewById<View>(R.id.to_alarms_button).visibility)
         assertTrue("stood up, the clock cannot be swiped off", pager.isUserInputEnabled)
@@ -932,7 +921,6 @@ class DeskModeTest {
         for (face in Face.entries - Face.HEMISPHERE) {
             settle(face)
             app { app ->
-                assertFalse("$face on its side is a desk", app.deskForTest())
                 assertNull("$face has a sky waiting beside it", app.deskSkyForTest())
                 assertNull(app.findViewById<View>(R.id.desk_sky_view))
             }
@@ -944,7 +932,7 @@ class DeskModeTest {
     @Config(sdk = [33], qualifiers = "w411dp-h891dp-xxhdpi")
     fun `upright, the world has the screen to itself`() = app { app ->
         relaid(app)
-        assertFalse(app.deskForTest())
+        assertFalse(app.exhibitForTest())
         assertEquals(View.GONE, app.deskSkyForTest()!!.visibility)
         assertEquals(app.findViewById<View>(android.R.id.content).width, app.hemisphereForTest()!!.width)
         assertEquals(View.VISIBLE, app.findViewById<View>(R.id.settings_button).visibility)

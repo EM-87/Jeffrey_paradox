@@ -79,7 +79,7 @@ class StageTest {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             idle()
-            c.get().applyBedsideForTest()
+            c.get().applyExhibitForTest()
             idle()
             relaid(c.get())
             look(c.get())
@@ -106,7 +106,7 @@ class StageTest {
             screen.layout(0, 0, w, h)
         }
         lay()
-        app.applyBedsideForTest()
+        app.applyExhibitForTest()
         idle()
         lay()
     }
@@ -268,7 +268,7 @@ class StageTest {
         // And so it stays when the card is dressed again — the pages
         // painted, the card asked for on its side again.
         app.applyPreferencesForTest()
-        app.applyBedsideForTest()
+        app.applyExhibitForTest()
         idle()
         assertEquals("painted over the dial", null, alarms.background)
         assertEquals("the list moved", w / 2, x(column), 1f)
@@ -322,7 +322,7 @@ class StageTest {
                 }
                 // Put up with the bar in its strip, as on the first layout.
                 lay(w - strip)
-                app.applyBedsideForTest()
+                app.applyExhibitForTest()
                 idle()
                 lay(w - strip)
                 // And the bars go, with nobody asking anything again.

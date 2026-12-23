@@ -20,8 +20,8 @@ import java.util.concurrent.TimeUnit
  *
  * Standing a digital clock sideways on a bedside table is most of what one
  * is for, and it is the part of this face that had nothing at all. The
- * rule is three questions and the answers are measured through the built
- * activity, not read off [Bedside] — a table agreeing with itself is not
+ * rule is two questions and the answers are measured through the built
+ * activity, not read off [Exhibit] — a table agreeing with itself is not
  * evidence that the buttons went away.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -40,42 +40,24 @@ class BedsideTest {
     }
 
     /**
-     * All three questions, and each one on its own.
+     * Both questions, and each one on its own.
      *
      * Spelled out here rather than looped, because what makes this rule
-     * worth having is that each of the three is a separate way for it to
-     * be wrong: a dial that loses its buttons, an alarm list that turns
-     * into a clock, and a portrait clock that goes full screen for no
-     * reason are three different bugs.
+     * worth having is that each of the two is a separate way for it to be
+     * wrong: an alarm list that turns into a clock, and a portrait clock
+     * that goes full screen for no reason, are two different bugs. It
+     * asked a third, which clock it was, and there were four rules that
+     * asked it — see [ExhibitRoomTest].
      */
     @Test
-    fun `it takes a face that fills a screen, the clock card, and a phone on its side`() {
-        assertTrue(Bedside.wanted(Face.DIGITAL, Card.CLOCK, landscape = true))
-        assertTrue("a dial on its side kept its buttons", Bedside.wanted(Face.ANALOG, Card.CLOCK, true))
-        assertFalse("a sundial went bare", Bedside.wanted(Face.SUNDIAL, Card.CLOCK, true))
-        assertFalse("the world has a desk of its own", Bedside.wanted(Face.HEMISPHERE, Card.CLOCK, true))
-        assertFalse("the alarm list did", Bedside.wanted(Face.DIGITAL, Card.ALARM, true))
-        assertFalse("upright did", Bedside.wanted(Face.DIGITAL, Card.CLOCK, false))
-        assertFalse("with no card at all", Bedside.wanted(Face.DIGITAL, null, true))
-        assertTrue("wider than tall is on its side", Bedside.landscape(891, 411))
-        assertFalse(Bedside.landscape(411, 891))
-    }
-
-    /**
-     * And the two capabilities it asks the face for: whether it lies down
-     * as a bedside clock, and whether it grows with the width when it does.
-     * A dial does the one and not the other — it is as round on its side
-     * as upright — and it was asked for from a phone: on its side it kept
-     * every button and lost a fifth of itself to the bars.
-     */
-    @Test
-    fun `a dial lies down as a bedside clock, and does not grow with the width`() {
-        assertTrue(Face.DIGITAL.fills)
-        assertFalse(Face.ANALOG.fills)
-        assertTrue(Face.DIGITAL.bedside)
-        assertTrue(Face.ANALOG.bedside)
-        assertFalse(Face.SUNDIAL.bedside)
-        assertFalse(Face.HEMISPHERE.bedside)
+    fun `it takes the clock's card, and a phone on its side`() {
+        assertTrue(Exhibit.wanted(Card.CLOCK, onItsSide = true))
+        for (card in Card.entries - Card.CLOCK) assertFalse("the $card did", Exhibit.wanted(card, onItsSide = true))
+        assertFalse("upright did", Exhibit.wanted(Card.CLOCK, onItsSide = false))
+        assertFalse("with no card at all", Exhibit.wanted(null, onItsSide = true))
+        assertTrue("wider than tall is on its side", Exhibit.onItsSide(891, 411))
+        assertFalse(Exhibit.onItsSide(411, 891))
+        assertFalse("as wide as tall is neither", Exhibit.onItsSide(600, 600))
     }
 
     /**
@@ -92,7 +74,7 @@ class BedsideTest {
             c.setup()
             val app = c.get()
             val digits = app.digitalForTest()!!
-            assertFalse("upright is not a bedside clock", app.bedsideForTest())
+            assertFalse("upright is not a bedside clock", app.exhibitForTest())
             assertFalse(digits.fullScreen)
             assertEquals(
                 View.VISIBLE,
@@ -100,7 +82,7 @@ class BedsideTest {
             )
 
             turnSideways(app)
-            assertTrue("the phone went over and nothing happened", app.bedsideForTest())
+            assertTrue("the phone went over and nothing happened", app.exhibitForTest())
             assertTrue("the digits are still card-sized", digits.fullScreen)
             assertEquals(
                 "the row of buttons is still on the bedside clock",
@@ -148,7 +130,7 @@ class BedsideTest {
 
     /** Still the bedside clock: no row of buttons, no gear, no bars. */
     private fun away(app: MainActivity, what: String) {
-        assertTrue("$what: no longer the bedside clock", app.bedsideForTest())
+        assertTrue("$what: no longer the bedside clock", app.exhibitForTest())
         assertEquals("$what: the row of buttons", View.GONE, app.findViewById<View>(R.id.home_button_row).visibility)
         assertEquals("$what: the gear", View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
         assertFalse("$what: the bars", barsShown(app))
@@ -189,8 +171,8 @@ class BedsideTest {
             away(app, "after a second")
             // And stood up, everything is back.
             app.findViewById<View>(R.id.pager).layout(0, 0, 411, 891)
-            app.applyBedsideForTest()
-            assertFalse("stood up, still the bedside clock", app.bedsideForTest())
+            app.applyExhibitForTest()
+            assertFalse("stood up, still the bedside clock", app.exhibitForTest())
             assertEquals("stood up, the row of buttons", View.VISIBLE, app.findViewById<View>(R.id.home_button_row).visibility)
             assertTrue("stood up, the bars", barsShown(app))
         }
@@ -200,7 +182,7 @@ class BedsideTest {
      * The two switches the bedside clock has of its own.
      *
      * They were reported twice as doing nothing, and the second time it
-     * was measured: nothing was wrong with them at all — [Bedside.wanted]
+     * was measured: nothing was wrong with them at all — [Exhibit.wanted]
      * asks whether the *pager* is wider than it is tall, and turning a
      * phone over changes the window before it changes the pager, so
      * anything reading the switch at that moment is reading the portrait
@@ -266,6 +248,6 @@ class BedsideTest {
     private fun turnSideways(app: MainActivity) {
         val pager = app.findViewById<View>(R.id.pager)
         pager.layout(0, 0, 891, 411)
-        app.applyBedsideForTest()
+        app.applyExhibitForTest()
     }
 }

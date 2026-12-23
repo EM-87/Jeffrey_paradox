@@ -2039,7 +2039,7 @@ class ClockView @JvmOverloads constructor(
                 // And a tap on a numeral marks it. A tap on nothing in
                 // particular is nothing: on its side the dial is put up to
                 // be looked at, and its buttons do not come back for one —
-                // see [Bedside].
+                // see [Exhibit].
                 if (tapCandidate) handleNumeralTap(e.x, e.y)
                 return true
             }

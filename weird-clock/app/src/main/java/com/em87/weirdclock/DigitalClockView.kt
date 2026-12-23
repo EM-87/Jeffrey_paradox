@@ -280,11 +280,11 @@ class DigitalClockView @JvmOverloads constructor(
     /**
      * Whether this clock has the screen to itself.
      *
-     * Set when the phone goes on its side on the face that fills one — see
-     * [Bedside]. It only changes how big the digits are allowed to get:
-     * the card's own furniture is taken away by whoever owns the card, and
-     * a view that hid other people's buttons would be a view reaching out
-     * of its own window.
+     * Set when the clock is put up on a phone on its side — see [Exhibit].
+     * It only changes how big the digits are allowed to get: the card's own
+     * furniture is taken away by whoever owns the card, and a view that hid
+     * other people's buttons would be a view reaching out of its own
+     * window.
      */
     var fullScreen: Boolean = false
         set(value) {

@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
  *
  * It used to be a tap on the glass, which a dial on its side answered with
  * its buttons for a moment; put up to be looked at, it now answers with
- * nothing at all — see [Bedside]. A tap on a numeral marks the numeral, as
+ * nothing at all — see [Exhibit]. A tap on a numeral marks the numeral, as
  * it always has.
  */
 @RunWith(RobolectricTestRunner::class)

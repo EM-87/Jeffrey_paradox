@@ -76,7 +76,7 @@ class SundialOnTheWallTest {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             idle()
-            c.get().applyBedsideForTest()
+            c.get().applyExhibitForTest()
             idle()
             look(c.get())
         }
@@ -93,7 +93,7 @@ class SundialOnTheWallTest {
             screen.layout(0, 0, w, h)
         }
         lay()
-        app.applyBedsideForTest()
+        app.applyExhibitForTest()
         idle()
         lay()
     }
@@ -189,15 +189,8 @@ class SundialOnTheWallTest {
     // -------------------------------------------------------------- tests
 
     @Test
-    fun `it is the sundial's clock on its side and nothing else, the month turns to it, and the hourglass stands`() {
+    fun `the month turns to the sundial's clock on its side, and the hourglass stands`() {
         for (face in Face.entries) for (card in Card.entries + null) {
-            for (landscape in listOf(true, false)) {
-                assertEquals(
-                    "$face, $card, on its side $landscape",
-                    face == Face.SUNDIAL && card == Card.CLOCK && landscape,
-                    Wall.wanted(face, card, landscape)
-                )
-            }
             assertEquals(
                 "$face, $card upright",
                 (face == Face.HEMISPHERE && card == Card.ALARM) || (face == Face.SUNDIAL && card == Card.HOURGLASS),
@@ -222,7 +215,7 @@ class SundialOnTheWallTest {
     fun `on its side the month has the left half and the dial on the wall the right`() {
         settle()
         app { app ->
-            assertTrue("the sundial is on its side and nothing happened", app.wallForTest())
+            assertTrue("the sundial is on its side and nothing happened", app.exhibitForTest())
             val dial = app.sundialForTest()!!
             val month = app.exhibitCalendarForTest()!!
             val screen = app.findViewById<View>(android.R.id.content)
@@ -268,13 +261,13 @@ class SundialOnTheWallTest {
     fun `stood up, the dial chosen is back on its own`() {
         settle(Sundial.Kind.EQUATORIAL)
         app { app ->
-            assertTrue(app.wallForTest())
+            assertTrue(app.exhibitForTest())
             app.applyPreferencesForTest()
             idle()
             assertEquals("the dial on the wall after the preferences", Sundial.Kind.VERTICAL, app.sundialForTest()!!.kind)
             upright(app)
             val dial = app.sundialForTest()!!
-            assertFalse("stood up and still on the wall", app.wallForTest())
+            assertFalse("stood up and still on the wall", app.exhibitForTest())
             assertEquals("the dial chosen", Sundial.Kind.EQUATORIAL, dial.kind)
             assertEquals(View.GONE, app.exhibitCalendarForTest()!!.visibility)
             assertEquals("the dial across the card", 1233, dial.width)
@@ -294,10 +287,10 @@ class SundialOnTheWallTest {
             on(app, Card.CALENDAR)
             onItsSide(app)
             assertEquals("not the clock's card", Card.CLOCK, app.showingCardForTest())
-            assertTrue("not on the wall", app.wallForTest())
+            assertTrue("not on the wall", app.exhibitForTest())
             upright(app)
             assertEquals("stood up, not the month", Card.CALENDAR, app.showingCardForTest())
-            assertFalse(app.wallForTest())
+            assertFalse(app.exhibitForTest())
         }
     }
 
@@ -351,7 +344,7 @@ class SundialOnTheWallTest {
             val dial = app.sundialForTest()!!
             swipe(dial, dial.height / 2f, 0.8f, 0.1f)
             assertEquals("a swipe across the dial left it", Card.CLOCK, app.showingCardForTest())
-            assertTrue(app.wallForTest())
+            assertTrue(app.exhibitForTest())
             tap(dial, dial.width / 2f, dial.height / 2f)
             tap(month, month.width / 2f, month.height / 2f)
             assertEquals("a tap brought the gear back", View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
@@ -362,7 +355,7 @@ class SundialOnTheWallTest {
             assertEquals("its arrow did not turn it", thisMonth + 1, month.shownMonthForTest())
             upright(app)
             onItsSide(app)
-            assertTrue(app.wallForTest())
+            assertTrue(app.exhibitForTest())
             assertEquals("put up again, not this month", thisMonth, month.shownMonthForTest())
         }
     }
@@ -396,7 +389,7 @@ class SundialOnTheWallTest {
         var dial = 0.0
         var day = 0.0
         app(hour = 23) { app ->
-            assertTrue(app.wallForTest())
+            assertTrue(app.exhibitForTest())
             val map = shoot(app, "sundial-wall-night")
             night = light(map, 0, map.width / 2)
             dial = light(map, map.width / 2, map.width)

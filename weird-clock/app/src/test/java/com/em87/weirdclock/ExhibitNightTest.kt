@@ -195,7 +195,7 @@ class ExhibitNightTest {
             c.setup()
             val app = c.get()
             wait(1_000)
-            app.applyBedsideForTest()
+            app.applyExhibitForTest()
             wait(1_000)
             val root = app.window.decorView
             fun shot(what: String): Bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { map ->
@@ -257,7 +257,7 @@ class ExhibitNightTest {
             c.setup()
             val app = c.get()
             later(1_000)
-            app.applyBedsideForTest()
+            app.applyExhibitForTest()
             later(1_000)
             if (face == Face.DIGITAL) swipeOn(app)
             if (then != null) {

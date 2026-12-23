@@ -1,7 +1,8 @@
 package com.em87.weirdclock
 
 /**
- * The month beside a sundial on a wall, on a phone lying on its side.
+ * The month beside a sundial on a wall, on a phone lying on its side — see
+ * [Exhibit].
  *
  * "Aquí el modo exposición será como en el hemisférico: desde esfera o
  * desde calendario genera una card horizontal de calendario|hora sin swipe
@@ -20,16 +21,8 @@ package com.em87.weirdclock
  * whichever one stands on the plate upright: a phone on its side is
  * stood up like a picture, and the dial that belongs on something standing
  * up is the wall's. Stood up again, the dial chosen.
- *
- * Like the desk and the clock that takes the screen — see [Bedside] — it
- * is not a setting. The same three things have to agree: the face, the
- * card, and the screen being wider than it is tall.
  */
 object Wall {
-
-    /** Whether the month and the dial on the wall stand side by side, given all three. */
-    fun wanted(face: Face, card: Card?, landscape: Boolean): Boolean =
-        face == Face.SUNDIAL && card == Card.CLOCK && landscape
 
     /** The dial drawn: the wall's while they stand, and the one [chosen] otherwise. */
     fun kind(chosen: Sundial.Kind, standing: Boolean): Sundial.Kind =

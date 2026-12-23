@@ -68,7 +68,7 @@ class MonthBesideAlarmsTest {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             idle()
-            c.get().applyBedsideForTest()
+            c.get().applyExhibitForTest()
             idle()
             relaid(c.get())
             look(c.get())
@@ -95,7 +95,7 @@ class MonthBesideAlarmsTest {
             screen.layout(0, 0, w, h)
         }
         lay()
-        app.applyBedsideForTest()
+        app.applyExhibitForTest()
         idle()
         lay()
     }
@@ -103,7 +103,7 @@ class MonthBesideAlarmsTest {
     private fun toAlarms(app: MainActivity) {
         app.goToForTest(Card.ALARM)
         idle(2)
-        app.applyBedsideForTest()
+        app.applyExhibitForTest()
         idle()
         relaid(app)
     }

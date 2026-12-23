@@ -49,7 +49,7 @@ class BedsideDialShotTest {
             c.setup()
             val app = c.get()
             shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
-            assertTrue("opened on its side, not a bedside clock", app.bedsideForTest())
+            assertTrue("opened on its side, not a bedside clock", app.exhibitForTest())
             assertEquals(View.GONE, app.findViewById<View>(R.id.home_button_row).visibility)
             assertEquals(View.GONE, app.findViewById<View>(R.id.settings_button).visibility)
             val view = app.window.decorView

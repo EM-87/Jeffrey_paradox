@@ -523,8 +523,7 @@ class CalendarPageView @JvmOverloads constructor(
     }
 
     /**
-     * And [year]'s [month1], quietly too: for a page standing in for
-     * another one that was showing it — see [AlarmSplit].
+     * And [year]'s [month1], quietly too.
      */
     fun showMonth(year: Int, month1: Int) {
         shown.set(year, month1 - 1, 1)

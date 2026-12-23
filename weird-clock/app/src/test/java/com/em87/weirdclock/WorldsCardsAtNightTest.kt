@@ -71,7 +71,7 @@ class WorldsCardsAtNightTest {
         return Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
             later(1_500)
-            c.get().applyBedsideForTest()
+            c.get().applyExhibitForTest()
             later(500)
             look(c.get())
         }

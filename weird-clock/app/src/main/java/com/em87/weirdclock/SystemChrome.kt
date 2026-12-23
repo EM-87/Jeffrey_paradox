@@ -54,10 +54,10 @@ object SystemChrome {
     /**
      * Takes the status and navigation bars away, or gives them back.
      *
-     * For the bedside clock — see [Bedside] — and nothing else. The clock
-     * on its side is the whole screen, and the last two things on it that
-     * are not the clock are the notification shade's row of icons and the
-     * gesture bar. They come back on a swipe from the edge, which is the
+     * For the clock put up to be looked at — see [Exhibit] — and nothing
+     * else. The clock on its side is the whole screen, and the last two
+     * things on it that are not the clock are the notification shade's row
+     * of icons and the gesture bar. They come back on a swipe from the edge, which is the
      * behaviour anybody with a phone already knows, and they come back for
      * good the moment the phone is turned upright again.
      */

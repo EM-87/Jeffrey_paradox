@@ -26,7 +26,7 @@ class StageLayout @JvmOverloads constructor(
     /**
      * What the stage is told: a swipe begun, how far it has gone, and let
      * go. Not a tap: the stage is put up to be looked at, and a tap on it
-     * is nothing — see [Bedside].
+     * is nothing — see [Exhibit].
      */
     interface Listener {
         fun onStageStart()

@@ -83,7 +83,7 @@ class TurnedOnItsSideTest {
             screen.layout(0, 0, w, h)
         }
         lay()
-        app.applyBedsideForTest()
+        app.applyExhibitForTest()
         idle()
         lay()
     }
@@ -330,10 +330,10 @@ class TurnedOnItsSideTest {
             on(app, Card.CALENDAR)
             onItsSide(app)
             assertEquals("not the clock's card", Card.CLOCK, app.showingCardForTest())
-            assertTrue("no desk", app.deskForTest())
+            assertTrue("no desk", app.exhibitForTest())
             upright(app)
             assertEquals("stood up, not the sky", Card.CALENDAR, app.showingCardForTest())
-            assertFalse(app.deskForTest())
+            assertFalse(app.exhibitForTest())
         }
     }
 

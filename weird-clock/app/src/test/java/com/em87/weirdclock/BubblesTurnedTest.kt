@@ -160,7 +160,7 @@ class BubblesTurnedTest {
             }
             fun turn(width: Int, height: Int) {
                 lay(width, height)
-                app.applyBedsideForTest()
+                app.applyExhibitForTest()
                 looper.idleFor(Duration.ofSeconds(1))
                 lay(width, height)
             }
@@ -229,7 +229,7 @@ class BubblesTurnedTest {
                     screen.layout(0, 0, width, height)
                 }
                 lay()
-                app.applyBedsideForTest()
+                app.applyExhibitForTest()
                 looper.idleFor(Duration.ofMillis(300))
                 lay()
             }

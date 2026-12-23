@@ -337,8 +337,8 @@ class BedsidePinchTest {
             c.setup()
             val app = c.get()
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-            app.applyBedsideForTest()
-            assertTrue("a phone on its side on the digits is not a bedside clock", app.bedsideForTest())
+            app.applyExhibitForTest()
+            assertTrue("a phone on its side on the digits is not a bedside clock", app.exhibitForTest())
             val digits = app.digitalForTest()!!
             assertTrue(digits.fullScreen)
             assertEquals("its size, never having been pinched", 1f, digits.bedsideZoom, 0f)
@@ -405,7 +405,7 @@ class BedsidePinchTest {
             c.setup()
             val app = c.get()
             wait(1_000)
-            app.applyBedsideForTest()
+            app.applyExhibitForTest()
             wait(1_000)
             val screen = app.window.decorView
             val digits = app.digitalForTest()!!
