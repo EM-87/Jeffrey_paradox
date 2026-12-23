@@ -229,7 +229,13 @@ class LiveCloudStoreTest {
                 picture.getPixels(it, 0, picture.width, 0, 0, picture.width, picture.height)
             }
         }
-        val alone = LiveClouds.field(pixels("nowcoast-ir-2026-11-24T04.jpg"), null, 720, 360, 0.0, 0.0)
+        /** With the ground as cold as it is that hour, which the store knows. */
+        fun ground(h: Int) = NormalGround.of(context)!!.under(at(h), 720, 360)
+        val alone = LiveClouds.field(pixels("nowcoast-ir-2026-11-24T04.jpg"), null, 720, 360, 0.0, 0.0, ground = ground(4))
+        assertFalse(
+            "the ground makes no difference to the hour",
+            alone.contentEquals(LiveClouds.field(pixels("nowcoast-ir-2026-11-24T04.jpg"), null, 720, 360, 0.0, 0.0))
+        )
         assertTrue(
             "an hour with no visible picture is not its infrared alone",
             LiveCloudStore.cached(context, at(4))!!.cover.contentEquals(alone)
@@ -240,11 +246,11 @@ class LiveCloudStoreTest {
             "an hour with both pictures is not made of both, or not with the sun where it stood",
             three.cover.contentEquals(
                 LiveClouds.field(
-                    pixels("nowcoast-ir-2026-11-24T03.jpg"), pixels("nowcoast-vis-2026-11-24T03.jpg"), 720, 360, sun[0], sun[1]
+                    pixels("nowcoast-ir-2026-11-24T03.jpg"), pixels("nowcoast-vis-2026-11-24T03.jpg"), 720, 360, sun[0], sun[1], ground = ground(3)
                 )
             )
         )
-        assertFalse(three.cover.contentEquals(LiveClouds.field(pixels("nowcoast-ir-2026-11-24T03.jpg"), null, 720, 360, 0.0, 0.0)))
+        assertFalse(three.cover.contentEquals(LiveClouds.field(pixels("nowcoast-ir-2026-11-24T03.jpg"), null, 720, 360, 0.0, 0.0, ground = ground(3))))
         // Not gone back for: the hour is on the phone.
         val asked = service.seens().size
         LiveCloudStore.refresh(context, now + 5 * 60_000L)
@@ -416,7 +422,7 @@ class LiveCloudStoreTest {
             val sun = Hemisphere.subsolar(at(h))
             return LiveClouds.field(
                 pixels("nowcoast-ir-2026-11-24T%02d.jpg".format(h)), pixels("nowcoast-vis-2026-11-24T%02d.jpg".format(h)),
-                720, 360, sun[0], sun[1]
+                720, 360, sun[0], sun[1], ground = NormalGround.of(context)!!.under(at(h), 720, 360)
             )
         }
         // Now, ten past six: five o'clock's, which is the newest.

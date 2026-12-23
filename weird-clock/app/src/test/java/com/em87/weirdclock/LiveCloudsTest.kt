@@ -156,8 +156,8 @@ class LiveCloudsTest {
             last = c
         }
         // The same grey is cloud over the tropics and clear sky by the pole.
-        assertTrue(LiveClouds.cover(150, 60f) > 200)
-        assertEquals(0, LiveClouds.cover(150, 126f))
+        assertTrue(LiveClouds.cover(134, 60f) > 120)
+        assertEquals(0, LiveClouds.cover(134, 126f))
         // A place the mosaic has nothing for is not the coldest cloud there is.
         assertEquals(0, LiveClouds.cover(LiveClouds.NO_DATA, clear))
         assertEquals(0, LiveClouds.cover(255, clear))
@@ -337,7 +337,9 @@ class LiveCloudsTest {
     }
 
     /**
-     * The measurement the two marks were set by, kept.
+     * The two marks held to the photograph, which had no part in setting
+     * them: they are the visible picture's of 22 December — see
+     * [LiveClouds.LOW] — and this is the 24th of November.
      *
      * The satellite that takes the photograph crosses the equator at
      * half past ten of the morning below it, so at any hour UTC there is

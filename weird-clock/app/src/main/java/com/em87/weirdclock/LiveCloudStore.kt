@@ -276,7 +276,8 @@ object LiveCloudStore {
         val visible = pixelsOf(seen)?.third
         val sun = Hemisphere.subsolar(of)
         val kept = LiveClouds.kept(infrared, w, h)
-        val field = SatelliteClouds.Field(w, h, LiveClouds.field(infrared, visible, w, h, sun[0], sun[1], kept), kept)
+        val ground = NormalGround.of(context)?.under(of, w, h)
+        val field = SatelliteClouds.Field(w, h, LiveClouds.field(infrared, visible, w, h, sun[0], sun[1], kept, ground), kept)
         synchronized(this) { built++ }
         keepMade(context, of, key, field)
         return shelf.keep(key, field)

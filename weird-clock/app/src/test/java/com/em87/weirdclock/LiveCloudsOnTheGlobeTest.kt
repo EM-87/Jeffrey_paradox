@@ -72,7 +72,8 @@ class LiveCloudsOnTheGlobeTest {
         val visible = pixels("nowcoast-vis-2026-11-24T%02d.jpg".format(h)).third
         val sun = Hemisphere.subsolar(at(h))
         val kept = LiveClouds.kept(infrared, w, ht)
-        return SatelliteClouds.Field(w, ht, LiveClouds.field(infrared, visible, w, ht, sun[0], sun[1], kept), kept)
+        val ground = NormalGround.of(context)!!.under(at(h), w, ht)
+        return SatelliteClouds.Field(w, ht, LiveClouds.field(infrared, visible, w, ht, sun[0], sun[1], kept, ground), kept)
     }
 
     @Before

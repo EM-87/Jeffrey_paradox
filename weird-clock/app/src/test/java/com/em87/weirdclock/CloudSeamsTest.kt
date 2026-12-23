@@ -185,8 +185,8 @@ class CloudSeamsTest {
 
     /**
      * The frame of 11:00 on 13 December: within a degree of where the
-     * mosaic has nothing its infrared reads as the thickest cloud there
-     * is in hundreds of places — the JPEG's white, bled — and the hour
+     * mosaic has nothing its infrared reads as thick cloud in hundreds of
+     * places — the JPEG's white, bled — and the hour
      * says nothing of any of them now; nor of the notch, which is the
      * day's photograph's.
      */
@@ -198,7 +198,7 @@ class CloudSeamsTest {
         var bled = 0
         for (i in infrared.indices) {
             if (reach[i] == 0f || reach[i] > LiveClouds.EDGE_DEG) continue
-            if (LiveClouds.cover(LiveClouds.grey(infrared[i]), clear[i / w]) >= 200) bled++
+            if (LiveClouds.cover(LiveClouds.grey(infrared[i]), clear[i / w]) >= 120) bled++
         }
         val field = LiveClouds.field(infrared, null, w, h, 0.0, 0.0)
         var said = 0
@@ -206,7 +206,7 @@ class CloudSeamsTest {
         // The notch: 55 east, 71 north — the mosaic stopped at 69.6 there
         // — nothing of the hour's.
         val notch = ((90.0 - 71.0) * h / 180.0).toInt() * w + ((55.0 + 180.0) * w / 360.0).toInt()
-        println("MEASURE the frame of 11:00, 13 Dec: $bled pixels within a degree of nothing read as the thickest cloud; the hour now says $said of them")
+        println("MEASURE the frame of 11:00, 13 Dec: $bled pixels within a degree of nothing read as thick cloud; the hour now says $said of them")
         assertTrue("the white was not bled into the edge: $bled", bled > 50)
         assertEquals("cloud said within a degree of where the mosaic has nothing", 0, said)
         assertEquals("the notch is the hour's", 0, LiveClouds.kept(infrared, w, h)[notch].toInt())

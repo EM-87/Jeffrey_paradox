@@ -28,8 +28,9 @@ import java.util.TimeZone
  * nearly as warm as the sea it lies on, and is missed — the decks that
  * cover most of the southern ocean are barely in it. And cold ground is
  * white too: a plateau four kilometres up, or the middle of a continent
- * in winter, wears a thin veil that is not there, mostly over snow,
- * which the map has white already.
+ * in winter. That one is mended by knowing how cold it is — see
+ * [NormalGround]: until version 40.29 all of Siberia was under a cloud
+ * that was not there, every night of the winter.
  *
  * So the visible picture is believed where the sun was well up when it
  * was taken, the infrared where it was not, and each a share between —
@@ -175,7 +176,9 @@ object LiveClouds {
      * there, and a cloud is a place colder than the clear sky *of its
      * own latitude*. So each row is asked what its clear sky looks like,
      * and the answer is its warmest places: somewhere along every
-     * parallel the sky is clear over the sea.
+     * parallel the sky is clear over the sea. Over land that is colder
+     * than the sea along its parallel it is the land's own that counts —
+     * see [infraredCloud].
      */
     const val CLEAR_SHARE = 0.10
 
@@ -186,35 +189,42 @@ object LiveClouds {
     const val REACH_DEG = 8.0
 
     /**
-     * How much whiter than its row's clear sky a place is before it is
-     * any cloud at all, and before it is the thickest there is.
+     * How much whiter than its clear sky a place is before it is any cloud
+     * at all, and before it is the thickest there is.
      *
-     * Set by the photograph. On 24 November 2026 the day's photograph
-     * and five hourly frames were had at once, and where the satellite
-     * that takes the photograph passed within the hour of a frame — a
-     * strip fifteen degrees wide for each, between forty-five north and
-     * south, twenty-five thousand pixels in all — these two numbers are
-     * the pair at which the infrared finds as much cloud as the
-     * photograph's rule does: a mean of 32 out of 255 against its 31.
-     * With 18 and 75 it found 45, with 30 and 110 it found 23.
+     * By day both pictures can be had of a place, so these are the pair at
+     * which the infrared finds what the visible does: over two hundred and
+     * ninety thousand places of seven hours of 22 December 2026, with the
+     * sun more than twenty degrees up, as much cloud on the whole — 31 of
+     * 255 by both — and as much thin and thick of it, its quantiles within
+     * 3.6 of the visible's by root mean square. And of the pairs that do
+     * that, at the middle of what is seen: ten greys colder than its clear
+     * sky a place has 13 of cloud in the visible picture, twenty colder 26,
+     * and by fifty, seventy and a hundred, 63, 96 and 130. Held to the
+     * daily photograph of another day, 24 November, over the strips it was
+     * taken of within the hour of a frame: 30 against its 31, and in
+     * agreement with it at 0.56.
      *
-     * As much, and not the same. Place by place the two agree as two
-     * different instruments do: a correlation of 0.76 and 0.64 in the
-     * two strips that are mostly Pacific, 0.30 to 0.55 in the three
-     * over China and Borneo, Burma and Sumatra, and India, 0.53 over
-     * all five. What this finds and the photograph does not is high
-     * thin cloud and cold ground; what the photograph finds and this
-     * does not is low cloud, and the sun on the sea.
+     * They were 25 and 90, set by that photograph with every row's warmest
+     * tenth for the ground of all of it, which made a cloud of the cold
+     * ground and then had to leave the thin cloud out: and of what it did
+     * find it made twice too much, so that by night, when it is the infrared
+     * that is seen, there was 64 of cloud on the whole to the day's 23.
      *
-     * A fixed step above the row's clear sky, and not a share of how
-     * far the row's greys run. That was tried, for the sake of the
-     * southern ocean, where this finds a fifth of the photograph's
-     * cloud: it found as much as the photograph there and in the wrong
-     * places, agreeing at 0.04 where this agrees at 0.10. More cloud
-     * and no more truth; the low cloud is the visible picture's to find.
+     * As much, and not the same: place by place it agrees with the visible
+     * as two different instruments do, at 0.66. What this finds and the
+     * visible does not is high thin cloud; what the visible finds and this
+     * does not is low cloud.
+     *
+     * A fixed step above the clear sky, and not a share of how far the
+     * row's greys run. That was tried, for the sake of the southern ocean,
+     * where this finds a fifth of the photograph's cloud: it found as much
+     * as the photograph there and in the wrong places, agreeing at 0.04
+     * where this agrees at 0.10. More cloud and no more truth; the low cloud
+     * is the visible picture's to find.
      */
-    const val LOW = 25
-    const val HIGH = 90
+    const val LOW = 10
+    const val HIGH = 120
 
     /**
      * Over how many degrees of arc the hour's cloud is handed over to the
@@ -288,7 +298,7 @@ object LiveClouds {
     }
 
     /**
-     * How much cloud is over a pixel of this [grey] in a row whose clear
+     * How much cloud is over a pixel of this [grey] at a place whose clear
      * sky is [clear], out of 255: none up to [LOW] above it, the
      * thickest the daily veil ever is from [HIGH] above it, and a curve
      * with no corner in it between.
@@ -890,13 +900,25 @@ object LiveClouds {
 
     // ------------------------------------------------------------ the field
 
-    /** The cloud the [infrared] picture alone shows over each pixel, out of 255; −1 where it has nothing. */
-    internal fun infraredCloud(infrared: IntArray, width: Int, height: Int): FloatArray {
+    /**
+     * The cloud the [infrared] picture alone shows over each pixel, out of
+     * 255; −1 where it has nothing.
+     *
+     * What a cloud is colder than is the clear sky of its row or the
+     * [ground] under it on a night like this, whichever is the colder: the
+     * sea's own clear sky is in its row, that day's and with that day's air
+     * over it, and the land's is not.
+     */
+    internal fun infraredCloud(infrared: IntArray, width: Int, height: Int, ground: FloatArray? = null): FloatArray {
         val none = nothing(infrared, width, height)
         val clear = clearSky(infrared, width, height)
         val raw = FloatArray(width * height) { -1f }
-        // White that is not nothing is the coldest cloud there is.
-        for (i in raw.indices) if (!none[i]) raw[i] = cover(minOf(grey(infrared[i]), NO_DATA - 1), clear[i / width]).toFloat()
+        for (i in raw.indices) {
+            if (none[i]) continue
+            val row = clear[i / width]
+            // White that is not nothing is the coldest cloud there is.
+            raw[i] = cover(minOf(grey(infrared[i]), NO_DATA - 1), if (ground == null) row else maxOf(row, ground[i])).toFloat()
+        }
         return raw
     }
 
@@ -954,7 +976,8 @@ object LiveClouds {
      * as it was believed — see [believeTheLesser] — so that by night,
      * when it says nothing, nothing is changed. And as much of it as is
      * [kept]: none near where the mosaic has nothing, the day's
-     * photograph saying the rest there.
+     * photograph saying the rest there. With how cold the [ground] is at
+     * that time of the year, if anybody knows — see [NormalGround].
      */
     fun field(
         infrared: IntArray,
@@ -963,12 +986,13 @@ object LiveClouds {
         height: Int,
         sunLatitude: Double,
         sunLongitude: Double,
-        kept: ByteArray = kept(infrared, width, height)
+        kept: ByteArray = kept(infrared, width, height),
+        ground: FloatArray? = null
     ): ByteArray {
         val n = width * height
         val out = ByteArray(infrared.size)
         if (width <= 0 || height <= 0 || infrared.size != n || kept.size != n) return out
-        val raw = infraredCloud(infrared, width, height)
+        val raw = infraredCloud(infrared, width, height, ground)
         val day = visible?.takeIf { it.size == n }
         if (day != null) {
             val believed = daylit(raw, day, width, height, sunLatitude, sunLongitude)
