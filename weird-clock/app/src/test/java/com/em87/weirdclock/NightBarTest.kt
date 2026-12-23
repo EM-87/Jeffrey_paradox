@@ -235,7 +235,7 @@ class NightBarTest {
                 "cat_digits",
                 "pref_digit_style", "pref_digit_colour", "pref_digit_font", "pref_digital_seconds", "pref_seconds_small",
                 "cat_dial",
-                "pref_night_dim", "pref_lume", "pref_theme", "pref_show_date",
+                "pref_night_dim", "pref_lume", "pref_lume_paint", "pref_theme", "pref_show_date",
                 // The one switch in this app that turns a network on.
                 "pref_weather",
                 "pref_show_weekday",

@@ -1833,3 +1833,61 @@ Lo que queda, y lo que conviene saber:
 - **Los cometas no están a escala junto al Sol**, y ahora menos: el camino se
   aparta para que se vea la cabeza. Las fechas y las longitudes son las mismas.
 - Siguen abiertos de antes los de la lista de la 40.30.
+
+## La pintura se carga con la luz que hay: la 40.32 (23 de diciembre)
+
+La segunda de las cinco. Lo pedido: que una luz fuerte en el sensor del teléfono
+recargue la luminiscencia, que brille mucho más unos segundos, y poder elegir
+otras pinturas de reloj, el tritio entre ellas.
+
+- **Una sola fórmula para las dos cosas** (5f66b83): el apagarse despacio y el
+  fogonazo son lo mismo. La pintura es aluminato de estroncio: la luz sube
+  electrones a unas trampas y el calor de la habitación los va soltando. Las
+  trampas poco hondas devuelven en segundos lo que las hondas guardan días. Aquí
+  hay 24, de un segundo a seis días, y la luz las llena todas a la vez. Una
+  lámpara apenas llena las poco hondas; una linterna sí, y por eso deslumbra
+  unos segundos. Dos números ajustados a las hojas de seis fabricantes, de un
+  minuto a cuarenta horas a oscuras, que salen con un 5,4 % de error, y
+  comprobados con nueve pinturas medidas en 2025.
+- **El ojo también cuenta.** A oscuras ve con los bastones, que ven mejor el azul
+  que el verde: la regla de la CIE para la penumbra (su informe 191) reparte
+  entre bastones y conos según la luz que hay.
+- **La noche de siempre, casi igual.** Del brillo a todo color: al minuto 0,90
+  (era 0,83), a los diez 0,51 (0,47), a la hora 0,29 (0,26) y a las nueve horas
+  0,14 (0,12).
+- **La linterna.** Cuatro horas después de empezar la noche la pintura está en
+  0,18. Cinco segundos de linterna pegada al teléfono (20 000 lux) la ponen en
+  2,8 a los dos segundos, 1,8 a los diez, 0,9 al minuto y 0,4 a los diez
+  minutos. Lo que pasa de 1 no cabe en el color y se derrama alrededor de cada
+  marca. Una lámpara encendida la va subiendo poco a poco.
+- **Cuatro pinturas** (Ajustes, «Con qué brilla»):
+  - verde, como la Super-LumiNova C3: la que más brilla al irse la luz;
+  - azul, como la BGW9: empieza un 5 % más floja y acaba la noche más viva;
+  - tubos de tritio, el de las doce naranja: 0,40 toda la noche, sin cargarse;
+  - radio, como recién puesto: 0,24 toda la noche, sin cargarse.
+
+50 roturas a propósito. A la primera escaparon 6: dos eran líneas que no servían
+para nada, y se quitaron; las otras cuatro tienen ya su prueba.
+
+Suite completa sobre el código final: 2491 pruebas. Falló una, la que lleva
+escrito el inventario de filas de Ajustes, porque le faltaba la fila nueva;
+corregida y vuelta a pasar, ninguna falla. Lint sin errores y con los mismos 113
+avisos. APK 40.32 (versión 213), 7 469 996 bytes, md5
+`200a8ad812a79103610760401aa5cac1`, firmado con la misma clave de siempre
+(CN=Weird Clock, O=EM-87), para que se instale encima.
+
+Lo que queda, y lo que conviene saber:
+
+- **Nada de esto se ha visto en su teléfono**, y esta vez tampoco en el Android
+  emulado: sale de las pruebas y de las láminas que dibujan.
+- **Falta afinarla con su sensor.** Cada teléfono lee una linterna a su manera, y
+  los hay que se quedan en 10 000 lux o menos. Hacen falta las cuatro lecturas
+  apuntadas en `docs/PREGUNTAS.md`.
+- **El sensor solo se escucha** de noche, con el reloj a la vista y con una
+  pintura que se cargue con la luz. Con la app fuera de la pantalla se da por
+  hecho que la pintura está a oscuras.
+- **La carga vive en la memoria**: si Android cierra la app, la noche vuelve a
+  empezar por la curva de siempre desde su hora.
+- **El tritio y el radio no salen de medir un reloj.** El tritio, de los 25
+  milicurios que puede llevar uno como mucho, entre quince tubos; el radio, de una
+  tabla de 1926.

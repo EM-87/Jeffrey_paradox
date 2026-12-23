@@ -284,6 +284,11 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **Las nubes en el widget**: decidido por Eduardo que sí, con la foto diaria y un interruptor. Van en la 40.33.
 * **Pendiente de Eduardo, para afinar la luminiscencia (40.32)**: cuatro lecturas de Ajustes → Opciones avanzadas → «Sensor de luz», con el reloj analógico: a oscuras con la pantalla al máximo, el salón de noche, junto a la ventana de día y con la linterna de otro móvil encima.
 
+**Después de la navideña (40.32, 23 de diciembre).** Segunda de las cinco:
+
+* **La luminiscencia**: la pintura se carga con la luz que lee el sensor, con una sola fórmula para la noche y para el fogonazo de una linterna. Y hay cuatro: verde, azul, tubos de tritio y radio (Ajustes, «Con qué brilla»).
+* **Las cuatro lecturas de arriba siguen pendientes**: sin ellas, la linterna se ha calculado para un sensor que llegue a 20 000 lux.
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:
