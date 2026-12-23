@@ -72,9 +72,12 @@ object WeatherStore {
     }
 
     /** The real one, replaced in tests. */
-    var fetch: Fetch = Fetch { url ->
+    var fetch: Fetch = Fetch { url -> download(url) }
+
+    /** One answer as text, or null for none: for this and for [KpStore], which asks other services and has a seam of its own. */
+    internal fun download(url: String): String? {
         var connection: HttpURLConnection? = null
-        try {
+        return try {
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
@@ -83,7 +86,7 @@ object WeatherStore {
                 // callers that do not identify themselves.
                 setRequestProperty("User-Agent", WeatherSources.AGENT)
             }
-            if (connection.responseCode != 200) return@Fetch null
+            if (connection.responseCode != 200) return null
             connection.inputStream.bufferedReader().use { it.readText() }
         } catch (e: Exception) {
             // Every network failure there is, and they are all the same

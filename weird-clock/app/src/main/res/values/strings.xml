@@ -853,7 +853,7 @@
          Band: the clean Black Marble, two or three days behind, and the
          raw night as the sensor saw it, aurora and moonlit cloud and all. -->
     <string name="pref_hemisphere_lights_title">Night lights</string>
-    <string name="pref_hemisphere_lights_summary">Last night\'s lights on the dark side, from NASA\'s VIIRS Day/Night Band. Clean is the Black Marble, with the moon and the cloud taken out, two or three days behind; raw is what the sensor saw that night, aurora, moonlit cloud, snow and fire included. Each place was taken as the satellite came over, around half past one in the morning there. Up to 0.8 MB a day. Needs the weather switched on</string>
+    <string name="pref_hemisphere_lights_summary">Last night\'s lights on the dark side, from NASA\'s VIIRS Day/Night Band. Clean is the Black Marble, with the moon and the cloud taken out, two or three days behind; raw is what the sensor saw that night, aurora, moonlit cloud, snow and fire included. Each place was taken as the satellite came over, around half past one in the morning there. With the raw night, the aurora it cannot show — under the moon, in the twilight, of another date, of the next three days or of a storm that has just begun — is worked out from the earth\'s magnetic activity (Kp index, from NOAA and GFZ Potsdam, CC BY 4.0). Up to 1 MB a day. Needs the weather switched on</string>
     <string-array name="hemisphere_lights_entries">
         <item>None</item>
         <item>Clean (Black Marble)</item>
@@ -871,6 +871,8 @@
     <string name="lights_layer_summary">%1$s: night of %2$s, %3$d days behind</string>
     <string name="lights_layer_none">%1$s: nothing yet</string>
     <string name="lights_layer_filled">%1$s, the places not flown over yet filled in from %2$s</string>
+    <!-- The magnetic index, one number of nought to nine: now, and the most of the next three days. -->
+    <string name="lights_activity">Magnetic activity (Kp, 0 to 9): %1$s now, up to %2$s in the next three days</string>
     <string name="lights_clean_short">clean %s</string>
     <string name="lights_raw_short">raw %s</string>
     <string name="hemisphere_lights_legend">lights %s</string>

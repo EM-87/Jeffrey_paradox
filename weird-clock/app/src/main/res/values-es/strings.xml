@@ -680,7 +680,7 @@
     <string name="pref_hemisphere_clouds_title">Nubes de sat\u00e9lite</string>
     <string name="pref_hemisphere_clouds_summary">Las nubes que vieron los sat\u00e9lites, al sol de d\u00eda y a la luz de la luna de noche. Cu\u00e1les, y lo que cuestan, en la fila siguiente. Necesita el clima activado</string>
     <string name="pref_hemisphere_lights_title">Luces nocturnas</string>
-    <string name="pref_hemisphere_lights_summary">Las luces de anoche en el lado oscuro, de la banda d\u00eda/noche de VIIRS de la NASA. Limpias es el Black Marble, sin luna ni nubes, con dos o tres d\u00edas de retraso; crudas es lo que vio el sensor esa noche, con auroras, nubes a la luz de la luna, nieve e incendios. Cada sitio se tom\u00f3 al pasar el sat\u00e9lite por encima, sobre la una y media de la madrugada all\u00ed. Hasta 0,8 MB al d\u00eda. Necesita el clima activado</string>
+    <string name="pref_hemisphere_lights_summary">Las luces de anoche en el lado oscuro, de la banda d\u00eda/noche de VIIRS de la NASA. Limpias es el Black Marble, sin luna ni nubes, con dos o tres d\u00edas de retraso; crudas es lo que vio el sensor esa noche, con auroras, nubes a la luz de la luna, nieve e incendios. Cada sitio se tom\u00f3 al pasar el sat\u00e9lite por encima, sobre la una y media de la madrugada all\u00ed. Con las crudas, la aurora que la foto no puede ense\u00f1ar (con Luna, en el crep\u00fasculo, en otra fecha, en los pr\u00f3ximos tres d\u00edas o si acaba de empezar una tormenta) se calcula con la actividad magn\u00e9tica de la Tierra (\u00edndice Kp, de la NOAA y del GFZ de Potsdam, CC BY 4.0). Hasta 1 MB al d\u00eda. Necesita el clima activado</string>
     <string-array name="hemisphere_lights_entries">
         <item>Ninguna</item>
         <item>Limpias (Black Marble)</item>
@@ -692,6 +692,7 @@
     <string name="lights_layer_summary">%1$s: noche del %2$s, hace %3$d d\u00edas</string>
     <string name="lights_layer_none">%1$s: a\u00fan nada</string>
     <string name="lights_layer_filled">%1$s, lo que el sat\u00e9lite a\u00fan no ha sobrevolado rellenado con la del %2$s</string>
+    <string name="lights_activity">Actividad magn\u00e9tica (Kp, de 0 a 9): ahora %1$s, hasta %2$s en los pr\u00f3ximos tres d\u00edas</string>
     <string name="lights_clean_short">limpias %s</string>
     <string name="lights_raw_short">crudas %s</string>
     <string name="hemisphere_lights_legend">luces %s</string>

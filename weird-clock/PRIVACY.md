@@ -1,6 +1,6 @@
 # Weird Clock — Privacy Policy / Política de privacidad
 
-_Last updated / Última actualización: 2026-11-25_
+_Last updated / Última actualización: 2026-12-23_
 
 ## English
 
@@ -33,7 +33,13 @@ to whom, is set out below.
     (`nowcoast.noaa.gov`): the hourly satellite mosaic, only if you
     choose the *Live, by the hour* clouds. These requests ask for the
     entire Earth, or for all of it round a pole, on a given day or hour.
-    There is no location in them.
+    There is no location in them. If the night lights you choose include
+    the raw night, the app also asks NOAA's Space Weather Prediction
+    Center (`services.swpc.noaa.gov`) and the GFZ in Potsdam
+    (`kp.gfz.de`) for the Kp index, the number that says how active the
+    Earth's magnetic field is, to work the aurora out from. It is one
+    number for the whole planet, and these requests say nothing about
+    you either.
   - **Tell the house (IFTTT).** With this switch on and your own IFTTT
     webhook key typed in, the app sends IFTTT (`maker.ifttt.com`) a
     message at five fixed moments: when an alarm or reminder is about to
@@ -134,7 +140,12 @@ a continuación.
     (`nowcoast.noaa.gov`): el mosaico horario de satélite, solo si eliges
     las nubes *En directo, hora a hora*. Estas peticiones piden la Tierra
     entera, o toda la que rodea a un polo, en un día o una hora dados. No
-    llevan ninguna ubicación.
+    llevan ninguna ubicación. Si las luces nocturnas que eliges incluyen
+    las crudas, la app pide además al centro de meteorología espacial de
+    la NOAA (`services.swpc.noaa.gov`) y al GFZ de Potsdam (`kp.gfz.de`)
+    el índice Kp, el número que dice cuánta actividad tiene el campo
+    magnético de la Tierra, para calcular con él la aurora. Es un número
+    para todo el planeta, y estas peticiones tampoco dicen nada de ti.
   - **Contárselo a la casa (IFTTT).** Con este interruptor encendido y tu
     propia clave de webhook de IFTTT escrita, la app envía a IFTTT
     (`maker.ifttt.com`) un mensaje en cinco momentos fijos: cuando una

@@ -247,7 +247,7 @@ class HemisphereView @JvmOverloads constructor(
         if (a == null || b == null) return false
         return a.mode == b.mode && a.clean?.lum === b.clean?.lum && a.raw?.lum === b.raw?.lum &&
             a.clean?.lagDays == b.clean?.lagDays && a.raw?.lagDays == b.raw?.lagDays &&
-            a.residueFloor == b.residueFloor
+            a.residueFloor == b.residueFloor && a.activity === b.activity
     }
 
     /**
@@ -1263,6 +1263,8 @@ class HemisphereView @JvmOverloads constructor(
         bareDisc = null
         cloudDisc?.recycle()
         lightDisc?.recycle()
+        auroraDisc?.recycle()
+        ovalGlow?.recycle()
         shadow?.recycle()
         veil?.recycle()
         tops?.recycle()
@@ -1274,6 +1276,9 @@ class HemisphereView @JvmOverloads constructor(
         nightDisc = null
         cloudDisc = null
         lightDisc = null
+        auroraDisc = null
+        ovalGlow = null
+        ovalFor = null
         shadow = null
         veil = null
         tops = null
@@ -1418,10 +1423,12 @@ class HemisphereView @JvmOverloads constructor(
         handedSky = null
         val veil = if (sky == null || !skyDue || handed != null) null else scratch(2, count)
         // And last night's lights, through the same projection again: a
-        // fourth disc, drawn on the dark side only — see [drawWorld].
+        // fourth disc, drawn on the dark side only — see [drawWorld]. And
+        // the glow of its sky in a fifth, which goes over the cloud and
+        // not under it.
         val glow = if (lamps == null || !lampsDue) null else scratch(3, count)
+        val aurora = if (lamps?.haze == null || !lampsDue) null else scratch(6, count)
         val cleanLights = lamps?.clean
-        val rawLights = lamps?.raw
         val smooth = Hemisphere.smoothMaps(view)
         // The maps' sizes, asked for here and not at every point: a
         // bitmap answers through a check that it has not been thrown
@@ -1469,16 +1476,13 @@ class HemisphereView @JvmOverloads constructor(
                 }
                 if (veil != null && sky != null) veil[at] = skyPixel(disc, sky, at, u)
                 if (glow != null && lamps != null) {
+                    val steady = cleanLights?.at(u, v) ?: 0
                     glow[at] = NightLights.pixel(
-                        lamps.mode,
-                        cleanLights?.at(u, v) ?: 0,
-                        rawLights?.at(u, v) ?: 0,
-                        disc.rho[at].toDouble(),
-                        lamps.residueFloor,
-                        rawFloor = lamps.rawFloor,
-                        haze = lamps.hazeAt(u, v),
-                        hazeFloor = lamps.hazeFloor
+                        lamps.mode, steady, lamps.rawAt(u, v, steady), disc.rho[at].toDouble(),
+                        lamps.residueFloor, rawFloor = lamps.rawFloor
                     )
+                    if (aurora != null) aurora[at] =
+                        NightLights.wash(lamps.hazeAt(u, v), lamps.hazeFloor, disc.rho[at].toDouble(), lamps.believedAt(v))
                 }
             }
         }
@@ -1521,6 +1525,12 @@ class HemisphereView @JvmOverloads constructor(
             } else {
                 painted[3]++
                 into(lightDisc, glow, size)
+            }
+            auroraDisc = if (aurora == null) {
+                auroraDisc?.recycle()
+                null
+            } else {
+                into(auroraDisc, aurora, size)
             }
         }
         bakedFor = key
@@ -1566,6 +1576,9 @@ class HemisphereView @JvmOverloads constructor(
     /** The lights of last night, projected, for the dark side. */
     private var lightDisc: Bitmap? = null
 
+    /** And the aurora there was over them, as it was photographed. */
+    private var auroraDisc: Bitmap? = null
+
     /**
      * The pixels written into [existing] if it is a disc of this size, or
      * into a new one. The discs used to be created afresh from their
@@ -1580,7 +1593,7 @@ class HemisphereView @JvmOverloads constructor(
     }
 
     /** The scratch pixels for one disc, kept between bakes. */
-    private val scratch = arrayOfNulls<IntArray>(6)
+    private val scratch = arrayOfNulls<IntArray>(7)
 
     private fun scratch(slot: Int, count: Int): IntArray {
         scratch[slot]?.let { if (it.size == count) return it }
@@ -2253,12 +2266,15 @@ class HemisphereView @JvmOverloads constructor(
         // [Moonlight.CLOUD_HIDES] of the lights under the thickest of it,
         // and as much less as it is thinner — cut from the lights alone,
         // in a layer of their own, and nothing else of the ground.
+        // The raw night by itself is of last night whole, lamps and all, and
+        // goes ahead of now with the rest of it — see [WeatherAhead].
         lightDisc?.let { lamps ->
             val clouds = cloudDisc
             val own = if (clouds != null) canvas.saveLayer(dst, null) else -1
             canvas.save()
             canvas.rotate(-spin, cx, cy)
-            canvas.drawBitmap(lamps, src, dst, blit)
+            lastNights.alpha = if (lights?.mode?.clean == true) 255 else (255f * WeatherAhead.left(wound)).toInt()
+            canvas.drawBitmap(lamps, src, dst, lastNights)
             if (clouds != null) canvas.drawBitmap(clouds, src, dst, putOut)
             canvas.restore()
             if (own >= 0) canvas.restoreToCount(own)
@@ -2278,6 +2294,25 @@ class HemisphereView @JvmOverloads constructor(
                 canvas.drawBitmap(clouds, src, dst, onlyCloud)
                 canvas.restore()
                 canvas.restoreToCount(layer2)
+            }
+        }
+        // The aurora over all of it, a hundred kilometres up, as light and
+        // nothing else: what was photographed, turned with the ground it
+        // was photographed over, and what is worked out, which stands still
+        // under the sun as the oval does — see [Aurora].
+        lights?.takeIf { it.mode.raw }?.let { sky ->
+            val worn = Aurora.worn(sky.raw?.day, sky.activity, ms, wound)
+            auroraDisc?.let { taken ->
+                asLight.alpha = (255f * worn.photographed).toInt()
+                canvas.save()
+                canvas.rotate(-spin, cx, cy)
+                canvas.drawBitmap(taken, src, dst, asLight)
+                canvas.restore()
+            }
+            oval(sky, worn, subLat, subLon)?.let {
+                asLight.alpha = 255
+                maskSrc.set(0, 0, it.width, it.height)
+                canvas.drawBitmap(it, maskSrc, dst, asLight)
             }
         }
         maskSrc.set(0, 0, mask.width, mask.height)
@@ -2451,6 +2486,14 @@ class HemisphereView @JvmOverloads constructor(
         alpha = Math.round(Moonlight.CLOUD_HIDES * 255.0).toInt()
     }
 
+    /** The aurora: light added to what is under it, and hiding none of it. */
+    private val asLight = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
+    }
+
+    /** Last night's lamps, as much of them as there still is. */
+    private val lastNights = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+
     /** What has been drawn, kept only where there is cloud, and as much as there is. */
     private val onlyCloud = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
         xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
@@ -2553,6 +2596,60 @@ class HemisphereView @JvmOverloads constructor(
         veiledFor = key
         return veil
     }
+
+    /**
+     * The aurora worked out for this instant, as a picture over the disc in
+     * the frame of the glass, like the night's mask and for the same
+     * reason: towards the sun it stands still, and what turns under it is
+     * the ground. Only the magnetic pole goes round with the ground, nine
+     * degrees from the other in the north and sixteen in the south, so it
+     * is made again at every step the ball is painted at — see [quantise] —
+     * and when the activity has changed by a twentieth of a unit.
+     *
+     * Null for nothing to show: no index for the instant, or a photograph
+     * that says all there is.
+     */
+    private fun oval(sky: NightLightStore.Sky, worn: Aurora.Worn, subLat: Double, subLon: Double): Bitmap? {
+        if (worn.worked <= 0f) return null
+        val sunLon = quantise(subLon)
+        val turn = when (view) {
+            Hemisphere.View.GLOBE -> pin - sunLon
+            Hemisphere.View.HERE -> Hemisphere.wrap(-longitude)
+            else -> Hemisphere.discTurn(view, sunLon, pin)
+        }
+        val key = "$view/${hereLat()}/$turn/$sunLon/${Math.round(subLat * 2.0)}/${Math.round(worn.kp * 20.0)}" +
+            "/${Math.round(worn.worked * 64f)}/${Math.round(worn.photographed * 64f)}"
+        if (key == ovalFor && ovalOver === sky.believed) return ovalGlow
+        val size = AIR_SIZE
+        val disc = DiscProjection.of(view, size, hereLat())
+        val light = Aurora.painted(worn.kp, subLat, sunLon)
+        val pixels = scratchOval
+        Strips.over(size * size) { from, until ->
+            for (at in from until until) {
+                if (!disc.onWorld(at)) continue
+                val v = disc.v[at].toDouble()
+                val there = light.at(disc.u(at, turn), v)
+                pixels[at] = if (there <= 0f) 0 else {
+                    NightLights.tint(NightLights.CYAN, Math.round(there * worn.workedWhere(sky.believedAt(v))), disc.rho[at].toDouble())
+                }
+            }
+        }
+        ovalGlow = into(ovalGlow, pixels, size)
+        ovalFor = key
+        ovalOver = sky.believed
+        ovals++
+        return ovalGlow
+    }
+
+    /** For the tests: how many times the aurora has been worked out. */
+    private var ovals = 0
+
+    internal fun ovalsForTest(): Int = ovals
+
+    private var ovalGlow: Bitmap? = null
+    private var ovalFor: String? = null
+    private var ovalOver: FloatArray? = null
+    private val scratchOval by lazy { IntArray(AIR_SIZE * AIR_SIZE) }
 
     /** The moonlight on cloud tops over the veil — see [Moonlight.topPixel] — made with the veil and kept with it. */
     private fun moonTops(ms: Long): Bitmap? = if (moonVeil(ms) == null) null else tops

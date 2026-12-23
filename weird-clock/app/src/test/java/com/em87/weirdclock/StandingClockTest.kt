@@ -47,10 +47,12 @@ class StandingClockTest {
 
     private val clouds = CopyOnWriteArrayList<String>()
     private val lights = CopyOnWriteArrayList<String>()
+    private val index = CopyOnWriteArrayList<String>()
     private val weather = CopyOnWriteArrayList<String>()
 
     private val realClouds = CloudStore.fetch
     private val realLights = NightLightStore.fetch
+    private val realIndex = KpStore.fetch
     private val realWeather = WeatherStore.fetch
 
     private fun bytes(name: String): ByteArray =
@@ -76,6 +78,7 @@ class StandingClockTest {
         WeatherStore.forget(context)
         clouds.clear()
         lights.clear()
+        index.clear()
         weather.clear()
         val day = bytes("gibs-sample.jpg")
         val night = bytes("gibs-lights-raw.png")
@@ -91,6 +94,11 @@ class StandingClockTest {
             lights += url
             if ("GapFilled" in url) nothing else night
         }
+        // Nor does anybody say how active the earth's field is.
+        KpStore.fetch = WeatherStore.Fetch { url ->
+            index += url
+            null
+        }
         // And nobody answers about the weather: an afternoon with the services down.
         WeatherStore.fetch = WeatherStore.Fetch { url ->
             weather += url
@@ -103,6 +111,7 @@ class StandingClockTest {
         TimeKeeper.solarOffsetMs = 0L
         CloudStore.fetch = realClouds
         NightLightStore.fetch = realLights
+        KpStore.fetch = realIndex
         WeatherStore.fetch = realWeather
         CloudStore.forget(context)
         NightLightStore.forget(context)
@@ -118,14 +127,16 @@ class StandingClockTest {
     /** Waits until the threads that fetch have gone quiet, and says what had been asked by then. */
     private fun quiet(): Triple<Int, Int, Int> {
         var last = asked()
+        var lastIndex = index.size
         var still = 0
         val deadline = System.currentTimeMillis() + 15_000L
         while (System.currentTimeMillis() < deadline) {
             Thread.sleep(40)
             Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             val now = asked()
-            if (now == last) still++ else still = 0
+            if (now == last && index.size == lastIndex) still++ else still = 0
             last = now
+            lastIndex = index.size
             if (still >= 12) return now
         }
         throw AssertionError("the fetching never went quiet: $last")
@@ -142,6 +153,7 @@ class StandingClockTest {
             // Coming to the glass asks once, as it always did.
             val first = quiet()
             assertTrue("coming to the glass asked for no clouds, lights or weather: $first", first.first > 0 && first.second > 0 && first.third > 0)
+            assertEquals("the magnetic index", listOf(KpStore.NOAA), index)
             val today = CloudStore.dayOf(TimeKeeper.nowMs())
             assertEquals(today, CloudStore.worn(context, TimeKeeper.nowMs())?.day)
 
@@ -151,6 +163,7 @@ class StandingClockTest {
             TimeKeeper.solarOffsetMs = minute + 1_000L
             aFewSeconds()
             assertEquals("a minute on, somebody was asked again", first, quiet())
+            assertEquals("a minute on, the index was", 1, index.size)
 
             // Two days on the stand, and nobody has touched it.
             TimeKeeper.solarOffsetMs = 2 * day + 2 * minute
@@ -165,6 +178,7 @@ class StandingClockTest {
             assertTrue("two days on, the night of $night was not sent for",
                 lights.drop(first.second).any { it.endsWith("TIME=$night") && "GapFilled" !in it })
             assertTrue("two days on, the weather was not asked about", later.third > first.third)
+            assertEquals("two days on, the index was not asked for", 2, index.size)
 
             // The minute after that, with the clean night still a blank
             // and the weather still silent: not again.
@@ -186,6 +200,7 @@ class StandingClockTest {
             assertTrue("an hour on, the clean night was not asked for again",
                 lights.drop(fiveOn.second).any { "GapFilled" in it })
             assertTrue(hourOn.third > fiveOn.third)
+            assertEquals("an hour on, the index was not asked for again", 3, index.size)
 
             // And the clouds the same way, on the day their service has
             // nothing: sent for when the day turns, and not again the
@@ -225,6 +240,7 @@ class StandingClockTest {
             val later = quiet()
             assertEquals("two days on, the dial sent for clouds", 0, later.first)
             assertEquals("two days on, the dial sent for the night's lights", 0, later.second)
+            assertEquals("the dial sent for the magnetic index", 0, index.size)
             assertTrue("two days on, the dial did not ask about the weather", later.third > first.third)
         }
     }

@@ -233,27 +233,27 @@ class AuroraTest {
         val h = 180
         val (rawLum, cleanLum) = flat(w, h, 47)
         val field = ByteArray(w * h)
-        // Within fifty degrees of the equator: a hundred rows, greys
+        // Within forty degrees of the equator: eighty rows, greys
         // nought to eighty-nine by column, each as often as the next;
         // outside it, a blaze.
         for (y in 0 until h) for (x in 0 until w) {
-            field[y * w + x] = if (y in 40 until 140) (x % 90).toByte() else 240.toByte()
+            field[y * w + x] = if (y in 50 until 130) (x % 90).toByte() else 240.toByte()
         }
         // The ninety-ninth percentile of nought to eighty-nine, and the margin.
         assertEquals(89 + NightLights.HAZE_MARGIN, NightLights.hazeFloor(field, rawLum, cleanLum, w, h))
-        // With the blaze half a row further in it is a two-hundredth of
-        // what is read and has not moved it; two rows, and it has.
-        for (x in 0 until w / 2) field[40 * w + x] = 240.toByte()
+        // With the blaze half a row further in it is less than a hundredth
+        // of what is read and has not moved it; two rows, and it has.
+        for (x in 0 until w / 2) field[50 * w + x] = 240.toByte()
         assertEquals(89 + NightLights.HAZE_MARGIN, NightLights.hazeFloor(field, rawLum, cleanLum, w, h))
         for (x in 0 until w) {
-            field[40 * w + x] = 240.toByte()
-            field[41 * w + x] = 240.toByte()
+            field[50 * w + x] = 240.toByte()
+            field[51 * w + x] = 240.toByte()
         }
         assertEquals(240 + NightLights.HAZE_MARGIN, NightLights.hazeFloor(field, rawLum, cleanLum, w, h))
         // A night with nothing in it has a floor all the same.
         assertEquals(NightLights.HAZE_FLOOR_LEAST, NightLights.hazeFloor(ByteArray(w * h), rawLum, cleanLum, w, h))
         assertEquals(255, NightLights.hazeFloor(ByteArray(10), rawLum, cleanLum, w, h))
-        assertEquals(50.0, NightLights.QUIET_LATITUDE, 0.0)
+        assertEquals(40.0, NightLights.QUIET_LATITUDE, 0.0)
     }
 
     /**
@@ -296,7 +296,7 @@ class AuroraTest {
         val h = 180
         val night = ByteArray(w * h)
         for (y in 0 until h) for (x in 0 until w) {
-            night[y * w + x] = if (y in 40 until 140) (10 + x % 90).toByte() else 250.toByte()
+            night[y * w + x] = if (y in 50 until 130) (10 + x % 90).toByte() else 250.toByte()
         }
         // The ninety-fifth percentile of ten to ninety-nine, each as often as the next.
         assertEquals(95 + NightLights.RESIDUE_MARGIN, NightLights.rawFloor(night, w, h))
@@ -307,36 +307,29 @@ class AuroraTest {
         assertEquals(NightLights.RAW_FLOOR, NightLights.rawFloor(ByteArray(w * h), w, h))
     }
 
-    /** What a pixel is painted: the haze above its floor is cyan, with the residue or without it. */
+    /** What a pixel is painted: the haze above its floor is cyan, and a light of its own apart from the lamps. */
     @Test
     fun `the haze is painted in the colour of the things only the raw night has`() {
         fun alpha(argb: Int) = argb ushr 24
         fun rgb(argb: Int) = argb and 0x00FFFFFF
-        val both = NightLights.Mode.BOTH
-        // Dark in both nights pixel by pixel, and nothing in the haze.
-        assertEquals(0, alpha(NightLights.pixel(both, 7, 40, 0.0, residueFloor = 77, haze = 20, hazeFloor = 27)))
-        // The same pixel, in a haze of sixty: cyan.
-        val glowing = NightLights.pixel(both, 7, 40, 0.0, residueFloor = 77, haze = 60, hazeFloor = 27)
+        // Up to its floor, nothing; a haze of sixty over twenty-seven, cyan.
+        assertEquals(0, alpha(NightLights.wash(20, 27, 0.0)))
+        assertEquals(0, alpha(NightLights.wash(27, 27, 0.0)))
+        val glowing = NightLights.wash(60, 27, 0.0)
         assertTrue("a haze of sixty over a floor of twenty-seven is painted at ${alpha(glowing)}", alpha(glowing) in 60..110)
         assertEquals(NightLights.CYAN and 0x00FFFFFF, rgb(glowing))
-        // A fire in a haze is the fire, in the same colour.
-        val fire = NightLights.pixel(both, 7, 250, 0.0, residueFloor = 77, haze = 60, hazeFloor = 27)
-        assertEquals(NightLights.CYAN and 0x00FFFFFF, rgb(fire))
-        assertTrue(alpha(fire) >= alpha(NightLights.pixel(both, 7, 250, 0.0, residueFloor = 77)))
-        // A town in a haze is still a town: the haze is under its lights.
-        val bare = NightLights.pixel(both, 150, 150, 0.0, residueFloor = 77)
-        val town = NightLights.pixel(both, 150, 150, 0.0, residueFloor = 77, haze = 60, hazeFloor = 27)
-        fun red(argb: Int) = (argb shr 16) and 0xFF
-        fun blue(argb: Int) = argb and 0xFF
-        assertEquals(NightLights.AMBER and 0x00FFFFFF, rgb(bare))
-        assertTrue("a town under the oval went from red ${red(bare)} to ${red(town)}", red(town) > red(bare) - 30)
-        assertTrue("and its blue from ${blue(bare)} to ${blue(town)}", blue(town) < blue(bare) + 25)
-        assertTrue(alpha(town) > alpha(bare))
-        // With no haze worked out, nothing is added.
+        // By as much as the night is to be believed there, and gone at the edge of the world.
+        assertEquals(alpha(glowing) / 2.0, alpha(NightLights.wash(60, 27, 0.0, believed = 0.5f)).toDouble(), 1.0)
+        assertEquals(0, alpha(NightLights.wash(60, 27, 0.0, believed = 0f)))
+        assertEquals(0, alpha(NightLights.wash(60, 27, 1.0)))
+        // With no floor to be over, nothing is painted whatever there is.
+        assertEquals(0, alpha(NightLights.wash(255, 255, 0.0)))
+        // A fire is a point, and goes with the lamps in the same colour; a
+        // town is a town whatever the sky over it does.
+        val both = NightLights.Mode.BOTH
         assertEquals(0, alpha(NightLights.pixel(both, 7, 40, 0.0, residueFloor = 77)))
-        // It is the raw night's and nobody else's.
-        assertEquals(0, alpha(NightLights.pixel(NightLights.Mode.CLEAN, 7, 40, 0.0, 77, haze = 200, hazeFloor = 27)))
-        assertEquals(0, alpha(NightLights.pixel(NightLights.Mode.NONE, 7, 40, 0.0, 77, haze = 200, hazeFloor = 27)))
+        assertEquals(NightLights.CYAN and 0x00FFFFFF, rgb(NightLights.pixel(both, 7, 250, 0.0, residueFloor = 77)))
+        assertEquals(NightLights.AMBER and 0x00FFFFFF, rgb(NightLights.pixel(both, 150, 150, 0.0, residueFloor = 77)))
         // Shown alone, the raw night is amber above its own floor.
         val alone = NightLights.Mode.RAW
         assertEquals(0, alpha(NightLights.pixel(alone, 0, 60, 0.0, 77)))
@@ -834,6 +827,9 @@ class AuroraTest {
         )
         assertTrue("the ice was $iceWas% painted: this is not the night that was looked at", iceWas > 80.0)
         assertEquals("the moonlit ice is still painted", 0.0, iceNow, 0.0)
+        // The only dark there was that night was the far south's, and it is
+        // read all the same: the southern lights are in it.
+        assertTrue("the floor of the far south's night is $floor", floor in 10..40)
         assertEquals("something north of the equator is painted by the haze under the moon", 0.0, northNow, 0.0)
     }
 

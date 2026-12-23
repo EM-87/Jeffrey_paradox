@@ -34,8 +34,10 @@ object NightLightStore {
         whenKey = "pref_lights_raw_at",
         sources = { day -> NightLights.rawUrls(day) },
         dayOf = { atMs -> NightLights.dayFor(atMs) },
-        stillFilling = { day, nowMs -> NightLights.stillFilling(day, nowMs) },
-        stands = true
+        stillFilling = { day, nowMs -> NightLights.stillFilling(day, nowMs) }
+        // And does not stand: what is only in the raw night — the aurora,
+        // the fires, the fleets — was there that night. It was worn on
+        // every date there is, a year ago and a year from now.
     )
 
     /** The real one, replaced in tests, for both layers at once. */
@@ -109,33 +111,53 @@ object NightLightStore {
          * only one layer, which has nothing to be the surplus of.
          */
         val haze: ByteArray? = null,
-        val hazeFloor: Int = 255
+        val hazeFloor: Int = 255,
+        /** How far the raw night is to be believed about that, row by row — see [NightLights.believed] — or null for all of it. */
+        val believed: FloatArray? = null,
+        /** How bright the aurora can have been that night, or null where nobody knows — see [NightLights.most]. */
+        val oval: AuroraOval.Field? = null,
+        /** The magnetic index, for the aurora of the nights that were not photographed — see [Aurora]. */
+        val activity: KpSeries? = null
     ) {
-        /** The haze at a point of the map, out of 255. */
+        /** The haze at a point of the map, out of 255, and no more of it than there can have been. */
         fun hazeAt(u: Double, v: Double): Int {
             val field = haze ?: return 0
             val layer = raw ?: return 0
             val x = (u * layer.width).toInt().coerceIn(0, layer.width - 1)
             val y = (v * layer.height).toInt().coerceIn(0, layer.height - 1)
-            return field[y * layer.width + x].toInt() and 0xFF
+            return minOf(field[y * layer.width + x].toInt() and 0xFF, mostAt(u, v))
         }
+
+        private fun mostAt(u: Double, v: Double): Int = oval?.let { NightLights.most(it.at(u, v)) } ?: 255
+
+        /** The raw night at a point of the map: as it was read, and beyond where there is anybody no more over the clean one than there can have been. */
+        fun rawAt(u: Double, v: Double, cleanLum: Int): Int {
+            val read = raw?.at(u, v) ?: return 0
+            if (v in (90.0 - NightLights.MOST_NORTH) / 180.0..(90.0 - NightLights.MOST_SOUTH) / 180.0) return read
+            return minOf(read, cleanLum + mostAt(u, v))
+        }
+
+        /** How far the raw night is to be believed about the aurora [v] of the way down the map. */
+        fun believedAt(v: Double): Float =
+            believed?.let { it[(v * it.size).toInt().coerceIn(0, it.size - 1)] } ?: if (raw == null) 0f else 1f
     }
 
     private var heldClean: Layer? = null
     private var heldRaw: Layer? = null
 
-    /** The last floor worked out, and which two pictures it was worked out for. */
+    /** What was read off the last raw night, against which clean one, if any: the floors, the haze and which rows of it can be believed — see [read]. */
+    private var readOff: ByteArray? = null
+    private var readAgainst: ByteArray? = null
     private var floor = NightLights.RESIDUE_FLOOR_LEAST
-    private var floorForClean: ByteArray? = null
-    private var floorForRaw: ByteArray? = null
-
-    /** And the haze of the same two pictures, with its own floor. */
+    private var rawFloor = NightLights.RAW_FLOOR
     private var haze: ByteArray? = null
     private var hazeFloor = 255
+    private var believed: FloatArray? = null
 
-    /** The raw night's own floor, and the picture it was read off. */
-    private var rawFloor = NightLights.RAW_FLOOR
-    private var rawFloorFor: ByteArray? = null
+    /** How bright the aurora can have been on the night in the picture, and what that was worked out from. */
+    private var oval: AuroraOval.Field? = null
+    private var ovalOf: Pair<String, String?>? = null
+    private var ovalBy: KpSeries? = null
 
     /** The greys of one picture on disk, the decoded picture let go of at once. */
     private fun greysOf(store: DailyImageStore, context: Context, atMs: Long): Triple<Int, Int, ByteArray>? {
@@ -209,10 +231,12 @@ object NightLightStore {
      *
      * Each layer is the nearest day at or before the one asked for — see
      * [DailyImageStore.dayCached] — and says how far behind that is, so
-     * the globe can decide whether that is worth a word.
+     * the globe can decide whether that is worth a word. Ahead of now the
+     * raw night is the present's for as long as any of the present's
+     * weather is left, and then there is none — see [WeatherAhead].
      */
     @Synchronized
-    fun skyFor(context: Context, atMs: Long = TimeKeeper.nowMs()): Sky? {
+    fun skyFor(context: Context, atMs: Long = TimeKeeper.nowMs(), nowMs: Long = TimeKeeper.nowMs()): Sky? {
         val mode = mode(context)
         if (mode == NightLights.Mode.NONE) return null
         var cleanLayer: Layer? = null
@@ -221,46 +245,70 @@ object NightLightStore {
             cleanLayer = layerOf(clean, context, atMs, heldClean, rawNight = false)
             heldClean = cleanLayer
         }
-        if (mode.raw) {
-            rawLayer = layerOf(raw, context, atMs, heldRaw, rawNight = true)
+        val whose = WeatherAhead.whose(atMs, nowMs)
+        if (mode.raw && whose != null) {
+            rawLayer = layerOf(raw, context, whose, heldRaw, rawNight = true)
             heldRaw = rawLayer
         }
-        if (cleanLayer == null && rawLayer == null) return null
-        // The floor is a pass over a megapixel, so it is worked out once
-        // per pair of pictures and kept against them — and the haze with
-        // it, which is a few passes more.
-        if (cleanLayer != null && rawLayer != null &&
-            (floorForClean !== cleanLayer.lum || floorForRaw !== rawLayer.lum)
-        ) {
-            floor = NightLights.residueFloor(rawLayer.lum, rawLayer.width, rawLayer.height) { u, v ->
-                cleanLayer.at(u, v)
-            }
-            // The sky's own glow is read only where the moon was down
-            // for the night in the picture — both nights, if it is two.
-            val moonless = NightLights.moonlessRows(rawLayer.height, rawLayer.day, rawLayer.filledFrom)
-            haze = if (cleanLayer.width == rawLayer.width && cleanLayer.height == rawLayer.height) {
-                NightLights.haze(rawLayer.lum, cleanLayer.lum, rawLayer.width, rawLayer.height, moonless)
-            } else {
-                null
-            }
-            hazeFloor = haze?.let {
-                NightLights.hazeFloor(it, rawLayer.lum, cleanLayer.lum, rawLayer.width, rawLayer.height, moonless)
-            } ?: 255
-            floorForClean = cleanLayer.lum
-            floorForRaw = rawLayer.lum
-        }
-        if (rawLayer != null && rawFloorFor !== rawLayer.lum) {
-            rawFloor = NightLights.rawFloor(rawLayer.lum, rawLayer.width, rawLayer.height)
-            rawFloorFor = rawLayer.lum
-        }
+        val activity = if (mode.raw) KpStore.series(context) else null
+        if (cleanLayer == null && rawLayer == null && activity == null) return null
+        if (rawLayer != null) read(rawLayer, cleanLayer, activity)
         val both = cleanLayer != null && rawLayer != null
         if (cleanLayer != null && rawLayer != null) measured = Measured(cleanLayer.day, rawLayer.day, floor)
+        // An aurora is of its own night: a raw night further behind than
+        // last night's says nothing about this one's.
+        val tonights = rawLayer != null && rawLayer.lagDays <= NightLights.RAW_LAG_DAYS
         return Sky(
             mode, cleanLayer, rawLayer, floor,
             rawFloor = if (rawLayer != null) rawFloor else NightLights.RAW_FLOOR,
-            haze = if (both) haze else null,
-            hazeFloor = if (both) hazeFloor else 255
+            haze = if (both && tonights) haze else null,
+            hazeFloor = if (both && tonights) hazeFloor else 255,
+            believed = if (tonights) believed else NOT_AT_ALL,
+            oval = if (both) oval else null,
+            activity = activity
         )
+    }
+
+    /** For a raw night that says nothing about the aurora of the night shown. */
+    private val NOT_AT_ALL = FloatArray(1)
+
+    /**
+     * What is worked out from the pictures and not looked up in them: a
+     * dozen passes over a megapixel, so once for each picture, or for each
+     * two, and kept against them.
+     */
+    private fun read(rawLayer: Layer, cleanLayer: Layer?, activity: KpSeries?) {
+        val rawLum = rawLayer.lum
+        val cleanLum = cleanLayer?.lum
+        val w = rawLayer.width
+        val h = rawLayer.height
+        if (readOff !== rawLum || readAgainst !== cleanLum) {
+            rawFloor = NightLights.rawFloor(rawLum, w, h)
+            // The sky's own glow is read only where the moon was down
+            // for the night in the picture — both nights, if it is two.
+            val moonless = NightLights.moonlessRows(h, rawLayer.day, rawLayer.filledFrom)
+            val held = cleanLum?.takeIf { cleanLayer.width == w && cleanLayer.height == h }
+            believed = NightLights.believed(rawLum, held, w, h, moonless)
+            if (cleanLayer != null) {
+                floor = NightLights.residueFloor(rawLum, w, h) { u, v -> cleanLayer.at(u, v) }
+                haze = held?.let { NightLights.haze(rawLum, it, w, h, moonless) }
+                hazeFloor = haze?.let { NightLights.hazeFloor(it, rawLum, held!!, w, h, moonless) } ?: 255
+                // Too little of the dark to tell it by, and it says nothing.
+                if (hazeFloor == 255) believed = NOT_AT_ALL
+            }
+            readOff = rawLum
+            readAgainst = cleanLum
+        }
+        val nights = rawLayer.day to rawLayer.filledFrom
+        if (ovalOf != nights || ovalBy !== activity) {
+            oval = if (activity == null) null else {
+                listOfNotNull(rawLayer.day, rawLayer.filledFrom).mapNotNull { NightLights.dayMs(it) }
+                    .map { AuroraOval.flownOver(it, activity::at) }
+                    .reduceOrNull(AuroraOval.Field::orMore)
+            }
+            ovalOf = nights
+            ovalBy = activity
+        }
     }
 
     /** Which day each layer on disk would show now, for the settings row. */
@@ -273,7 +321,7 @@ object NightLightStore {
      * globe chooses to say.
      */
     fun describe(context: Context, nowMs: Long = TimeKeeper.nowMs()): String {
-        val lines = ArrayList<String>(3)
+        val lines = ArrayList<String>(5)
         lines += context.getString(R.string.pref_hemisphere_lights_summary)
         val (cleanDay, rawDay) = daysNow(context, nowMs)
         fun line(name: Int, day: String?, filledFrom: String? = null): String {
@@ -299,6 +347,13 @@ object NightLightStore {
         val floor = residueFloorNow(context, nowMs)
         lines += if (floor == null) context.getString(R.string.lights_moon_summary_unmeasured, lit)
         else context.getString(R.string.lights_moon_summary, lit, floor)
+        // And what the aurora goes by, now and as far as it is forecast.
+        val activity = if (mode.raw) KpStore.series(context) else null
+        activity?.at(nowMs)?.let { now ->
+            val most = maxOf(now, activity.most(nowMs, nowMs + 3 * DailyImageStore.DAY_MS) ?: now)
+            fun said(kp: Double) = String.format(java.util.Locale.getDefault(), "%.1f", kp)
+            lines += context.getString(R.string.lights_activity, said(now), said(most))
+        }
         return lines.joinToString("\n")
     }
 
@@ -371,6 +426,7 @@ object NightLightStore {
         val now = TimeKeeper.nowMs()
         if (mode.clean) clean.refreshInBackground(context, now, patient)
         if (mode.raw) raw.refreshInBackground(context, now, patient)
+        if (mode.raw) KpStore.refreshInBackground(context)
     }
 
     /** Throws the pictures away, for the switch being turned off, and what was worked out from them. */
@@ -378,13 +434,15 @@ object NightLightStore {
     fun forget(context: Context) {
         clean.forget(context)
         raw.forget(context)
+        KpStore.forget(context)
         heldClean = null
         heldRaw = null
-        floorForClean = null
-        floorForRaw = null
         haze = null
-        hazeFloor = 255
-        rawFloorFor = null
+        believed = null
+        readOff = null
+        readAgainst = null
+        oval = null
+        ovalOf = null
         measured = null
     }
 }

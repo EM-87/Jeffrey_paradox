@@ -353,11 +353,14 @@ object NightLights {
      * the whole dark side cyan. So it is read off each night's own
      * picture — see [residueFloor].
      */
-    fun residue(rawLum: Int, cleanLum: Int, floor: Int): Int {
-        val over = rawLum - cleanLum - floor
-        if (over <= 0) return 0
+    fun residue(rawLum: Int, cleanLum: Int, floor: Int): Int = residue((rawLum - cleanLum).toFloat(), floor).toInt()
+
+    /** The same for a surplus already taken, and with what is between two steps of it. */
+    fun residue(surplus: Float, floor: Int): Float {
+        val over = surplus - floor
+        if (over <= 0f) return 0f
         val lit = over / (255.0 - floor).coerceAtLeast(1.0)
-        return (Math.pow(lit, CURVE) * BRIGHTEST).toInt().coerceIn(0, 255)
+        return (Math.pow(lit, CURVE) * BRIGHTEST).toFloat().coerceIn(0f, 255f)
     }
 
     /**
@@ -559,11 +562,18 @@ object NightLights {
      *
      * Read off the part of the world where the only things in the raw
      * night that are not in the clean one are the air's own glow and
-     * the moon — nobody has seen an aurora at fifty degrees and written
-     * it off as noise. The floor for [residue] is read off the whole
-     * world, the auroral zone included, which is the other half of why
-     * it stood where it did: the thing it was meant to find was part of
-     * what it measured as background.
+     * the moon. The floor for [residue] is read off the whole world, the
+     * auroral zone included, which is the other half of why it stood
+     * where it did: the thing it was meant to find was part of what it
+     * measured as background.
+     *
+     * And so it was here until version 40.29, which read within fifty
+     * degrees: no aurora comes to fifty, it said, and one had. On the 20th
+     * of January 2026, the best of that year, it came down to forty-five,
+     * the floor went from 26 to 121, and of the sky between fifty-eight and
+     * seventy-four north seventeen parts in a hundred were painted. Within
+     * forty the floor that night is 23, and ninety-one are; and on sixty-one
+     * nights of the year, storms and all, it is never under 19 nor over 31.
      *
      * Of the places that can have a haze — see [dark], and [rows] as
      * [haze] takes them — and not of the whole band: the raw night of a
@@ -571,20 +581,18 @@ object NightLights {
      * percentile that counted the blanks between them as the darkest
      * sky there is would sink as the day began and speckle the strips
      * that are there. With next to nothing in the band to read — the
-     * moon up over all of it, or the day hardly begun — the floor is
-     * the top of the scale and nothing is painted: see
-     * [HAZE_SAMPLE_LEAST].
+     * moon up over all of it, or the day hardly begun — it is read off a
+     * wider one, and with next to nothing in that the floor is the top of
+     * the scale and nothing is painted: see [HAZE_SAMPLE_LEAST].
      *
-     * Measured on those three nights: twenty-six, twenty-five and
-     * twenty-three, against an oval whose middle read twenty-five on the
-     * most active of them and twelve on the quietest, and whose
-     * brightest tenth read sixty-six and thirty-five. So 48, 30 and 22
-     * parts in a hundred of the band are painted where 9, 4 and 4 were
+     * Measured on those three nights, against an oval whose middle read
+     * twenty-five on the most active of them and twelve on the quietest,
+     * and whose brightest tenth read sixty-six and thirty-five: 48, 30 and
+     * 22 parts in a hundred of the band are painted where 9, 4 and 4 were
      * — on an active night half the oval, in one piece, and on a quiet
      * one the brighter fifth of it, which is what somebody standing
-     * under it would say too — and of the dark within fifty degrees of
-     * the equator, one part in two hundred, faintly, on each. Where the
-     * moon was up it is not read at all — see [MOON_LIMIT_DEG].
+     * under it would say too. Where the moon was up it is not read at
+     * all — see [MOON_LIMIT_DEG].
      */
     fun hazeFloor(
         haze: ByteArray,
@@ -598,33 +606,100 @@ object NightLights {
         if (width <= 0 || height <= 0) return 255
         if (haze.size != size || rawLum.size != size || cleanLum.size != size) return 255
         if (rows != null && rows.size != height) return 255
-        val histogram = IntArray(256)
-        var n = 0
-        val from = ((90.0 - QUIET_LATITUDE) / 180.0 * height).toInt().coerceIn(0, height)
-        val until = ((90.0 + QUIET_LATITUDE) / 180.0 * height).toInt().coerceIn(0, height)
-        for (y in from until until) {
-            if (rows != null && !rows[y]) continue
-            val base = y * width
-            for (x in 0 until width) {
-                if (!dark(rawLum[base + x].toInt() and 0xFF, cleanLum[base + x].toInt() and 0xFF)) continue
-                histogram[haze[base + x].toInt() and 0xFF]++
-                n++
+        for (quiet in doubleArrayOf(QUIET_LATITUDE, QUIET_LATITUDE_MOST)) {
+            val histogram = IntArray(256)
+            var n = 0
+            val from = ((90.0 - quiet) / 180.0 * height).toInt().coerceIn(0, height)
+            val until = ((90.0 + quiet) / 180.0 * height).toInt().coerceIn(0, height)
+            for (y in from until until) {
+                if (rows != null && !rows[y]) continue
+                val base = y * width
+                for (x in 0 until width) {
+                    if (!dark(rawLum[base + x].toInt() and 0xFF, cleanLum[base + x].toInt() and 0xFF)) continue
+                    histogram[haze[base + x].toInt() and 0xFF]++
+                    n++
+                }
+            }
+            if (n >= size / HAZE_SAMPLE_LEAST) {
+                return (percentile(histogram, n, HAZE_PERCENTILE) + HAZE_MARGIN).coerceIn(HAZE_FLOOR_LEAST, 255)
             }
         }
         // Too little sky to say what its background is: a first strip
         // of a day in progress, or the last few rows the moon was down
         // for.
-        if (n < size / HAZE_SAMPLE_LEAST) return 255
-        return (percentile(histogram, n, HAZE_PERCENTILE) + HAZE_MARGIN).coerceIn(HAZE_FLOOR_LEAST, 255)
+        return 255
     }
 
-    const val QUIET_LATITUDE = 50.0
+    const val QUIET_LATITUDE = 40.0
+
+    /**
+     * And how far with too little of it dark within that: with the moon in
+     * the north of the sky, the only dark there is is the far south's, and
+     * the southern lights are in it.
+     */
+    const val QUIET_LATITUDE_MOST = 50.0
     const val HAZE_PERCENTILE = 0.99
     const val HAZE_MARGIN = 2
     const val HAZE_FLOOR_LEAST = 8
 
     /** The least sky a floor is read off: one part in this many of the picture. */
     const val HAZE_SAMPLE_LEAST = 50
+
+    /**
+     * How far a raw night is to be believed about the sky's own glow, row
+     * by row from the top: nought where it cannot say — the moon was up, or
+     * a quarter of the row has no reading in the raw night or in the clean
+     * one it is held against, the twilight's having been taken out of it —
+     * and from there up to all of it over [BELIEVED_OVER_DEG] of latitude.
+     *
+     * The rest of the way the aurora is the one worked out: see [Aurora].
+     * One night has both. On the 8th of November 2026 the south was read
+     * down to fifty-five and was in twilight beyond.
+     */
+    fun believed(rawLum: ByteArray, cleanLum: ByteArray?, width: Int, height: Int, moonless: BooleanArray): FloatArray {
+        val out = FloatArray(height)
+        val step = 180f / height / BELIEVED_OVER_DEG
+        var so = 1f
+        for (y in 0 until height) {
+            val base = y * width
+            val says = moonless[y] &&
+                (0 until width).count { rawLum[base + it].toInt() == 0 || cleanLum?.get(base + it)?.toInt() == 0 } <= width / 4
+            so = if (says) minOf(1f, so + step) else 0f
+            out[y] = so
+        }
+        so = 1f
+        for (y in height - 1 downTo 0) {
+            so = if (out[y] == 0f) 0f else minOf(1f, so + step)
+            out[y] = minOf(out[y], so)
+        }
+        return out
+    }
+
+    const val BELIEVED_OVER_DEG = 3f
+
+    /**
+     * The most the raw night can be over the clean one by the light of the
+     * sky, where the aurora is on the whole [oval] greys bright by that
+     * night's activity — see [AuroraOval.flownOver].
+     *
+     * The instrument sees things that are not there. Coming out of the
+     * earth's shadow over the Arctic it catches the sun, and leaves a
+     * bright block for every orbit in a ring at seventy-eight north; and
+     * in the winter of the south, over much of Antarctica. An aurora can be
+     * three times what there is of it on the whole, where an arc is, and
+     * hardly more: over the nights of 2026 this took three parts in a
+     * hundred of the light painted between fifty-eight and seventy-four
+     * north, and of the ring, in the quiet December of that year, left
+     * twelve parts in a hundred painted where there were forty.
+     */
+    fun most(oval: Float): Int = (MOST_LEAST + MOST_TIMES * oval).toInt().coerceAtMost(255)
+
+    private const val MOST_LEAST = 10f
+    private const val MOST_TIMES = 2.5f
+
+    /** The latitudes beyond which a point that only the raw night has is held to that too: there is next to nobody there to light one. */
+    const val MOST_NORTH = 76.0
+    const val MOST_SOUTH = -66.0
 
     /** The grey below which [share] of a histogram's [count] entries lie. */
     private fun percentile(histogram: IntArray, count: Int, share: Double): Int {
@@ -701,15 +776,6 @@ object NightLights {
      * residue in cyan laid over the amber. Laid *over*: a place that is
      * both lit and different shows the difference, which is the thing
      * worth seeing.
-     *
-     * And under the amber, the sky's own glow: [haze] above [hazeFloor]
-     * on the same curve and in the same cyan, because it is the same
-     * answer to "what is here only in the raw night" — the spread of it
-     * where [residue] is the point. Under, because it is a wash a
-     * thousand miles long and a town is a dot: laid over, it took the
-     * towns beneath the oval off the map, which are how anybody knows
-     * where the oval is. With no haze worked out its floor is the top of
-     * the scale and it adds nothing.
      */
     fun pixel(
         mode: Mode,
@@ -717,9 +783,7 @@ object NightLights {
         rawLum: Int,
         rho: Double,
         residueFloor: Int,
-        rawFloor: Int = RAW_FLOOR,
-        haze: Int = 0,
-        hazeFloor: Int = 255
+        rawFloor: Int = RAW_FLOOR
     ): Int =
         when (mode) {
             Mode.NONE -> 0
@@ -728,17 +792,30 @@ object NightLights {
             Mode.BOTH -> {
                 val point = residue(rawLum, cleanLum, residueFloor)
                 val lamp = glow(cleanLum, CLEAN_FLOOR)
-                val wash = residue(haze, 0, hazeFloor)
-                // Most of the world is dark in all three, and this is
-                // asked a quarter of a million times a bake.
-                if (point == 0 && lamp == 0 && wash == 0) {
-                    0
-                } else {
-                    val lamps = tint(AMBER, lamp, rho)
-                    over(tint(CYAN, point, rho), if (wash == 0) lamps else over(lamps, tint(CYAN, wash, rho)))
-                }
+                // Most of the world is dark in both, and this is asked a
+                // quarter of a million times a bake.
+                if (point == 0 && lamp == 0) 0 else over(tint(CYAN, point, rho), tint(AMBER, lamp, rho))
             }
         }
+
+    /**
+     * And the sky's own glow, which is the [haze] above its floor on the
+     * same curve and in the same cyan, because it is the same answer to
+     * "what is here only in the raw night" — the spread of it where
+     * [residue] is the point.
+     *
+     * A disc of its own, added to whatever is under it. It was laid under
+     * the amber of the lamps, for laid over it took the towns beneath the
+     * oval off the map, which are how anybody knows where the oval is;
+     * and with the lamps it was put out by the cloud above them. But an
+     * aurora is a hundred kilometres up, and the cloud ten: seen from
+     * where the globe is seen from, it is in front of both, and hides
+     * neither, being nothing but light.
+     *
+     * As much of it as the night is to be [believed] there.
+     */
+    fun wash(haze: Int, hazeFloor: Int, rho: Double, believed: Float = 1f): Int =
+        tint(CYAN, Math.round(residue(haze.toFloat(), hazeFloor) * believed), rho)
 
     /** [top] laid over [bottom], both premultiplied by nothing: plain source-over. */
     fun over(top: Int, bottom: Int): Int {
