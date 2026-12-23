@@ -157,6 +157,9 @@
     <string name="pref_widget_hourglass_digits_summary">Una barra que se vacía en vez de arena que cae, esté como esté la app</string>
     <string name="pref_widget_globe_sun_title">El sol junto al mundo</string>
     <string name="pref_widget_globe_sun_summary">Apagado, nada queda fuera del mundo y este llena el widget</string>
+    <string name="pref_widget_clouds_title">Las nubes del día</string>
+    <string name="pref_widget_clouds_summary">La foto de satélite de ayer, de la clase que hayas elegido para el globo de la app. Se descarga una vez al día, y solo si la app no la tiene ya: unos 150 kB</string>
+    <string name="pref_widget_clouds_none">Antes, en los ajustes de la app, enciende Clima y Nubes de satélite</string>
     <string name="widget_alpha_reading">%1$d%% opaco</string>
     <string name="backup_from_a_file">Un archivo en su lugar…</string>
     <string name="cycle_mark_day">El periodo empezó aquí</string>

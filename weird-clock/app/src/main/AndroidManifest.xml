@@ -160,6 +160,12 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- Goes for the day's clouds for a globe on the home screen, when there is a network. -->
+        <service
+            android:name=".WidgetCloudsJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <service
             android:name=".BellService"
             android:exported="false"

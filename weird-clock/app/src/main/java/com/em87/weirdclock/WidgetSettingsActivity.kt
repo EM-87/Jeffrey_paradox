@@ -156,7 +156,7 @@ class WidgetSettingsActivity : AppCompatActivity() {
      * questions about a thing on the home screen, asked from the home
      * screen, which is exactly what a configuration activity is for.
      */
-    private class Extra(val key: String, val title: Int, val summary: Int, val default: Boolean)
+    private class Extra(val key: String, val title: Int, val summary: Int, val default: Boolean, val able: Boolean = true)
 
     /**
      * Which of them this widget has.
@@ -237,17 +237,21 @@ class WidgetSettingsActivity : AppCompatActivity() {
             // The sun is the only thing standing outside the world, so on
             // a widget its switch is also what lets the world fill the
             // whole of it.
-            WidgetKind.GLOBE -> rows += Extra(
-                kind.pref("sun"),
-                R.string.pref_widget_globe_sun_title,
-                R.string.pref_widget_globe_sun_summary,
-                true
-            )
+            WidgetKind.GLOBE -> {
+                rows += Extra(
+                    kind.pref("sun"),
+                    R.string.pref_widget_globe_sun_title,
+                    R.string.pref_widget_globe_sun_summary,
+                    true
+                )
+                rows += clouds()
+            }
             // The one that follows the app answers the app's questions,
             // and the date is the one it has of its own — on the face
             // that draws a bitmap, since the dial's widget is the
             // system's own AnalogClock and has nowhere to put one.
-            WidgetKind.FOLLOWING ->
+            WidgetKind.FOLLOWING -> {
+                if (face == Face.HEMISPHERE) rows += clouds()
                 if (face != null && !face.hands) {
                     rows += Extra(
                         Prefs.WIDGET_DATE,
@@ -256,9 +260,22 @@ class WidgetSettingsActivity : AppCompatActivity() {
                         false
                     )
                 }
+            }
             else -> Unit
         }
         return rows
+    }
+
+    /** The day's clouds on the globe — see [WidgetClouds] — which there are none of with them switched off in the app, and the row says where. */
+    private fun clouds(): Extra {
+        val had = CloudStore.kind(this) != null
+        return Extra(
+            WidgetClouds.KEY,
+            R.string.pref_widget_clouds_title,
+            if (had) R.string.pref_widget_clouds_summary else R.string.pref_widget_clouds_none,
+            true,
+            able = had
+        )
     }
 
     /**
@@ -411,7 +428,8 @@ class WidgetSettingsActivity : AppCompatActivity() {
             alpha = 0.7f
         }
         val toggle = android.widget.Switch(this).apply {
-            isChecked = prefs.getBoolean(extra.key, extra.default)
+            isEnabled = extra.able
+            isChecked = extra.able && prefs.getBoolean(extra.key, extra.default)
             setOnCheckedChangeListener { _, on ->
                 prefs.edit().putBoolean(extra.key, on).apply()
                 repaint(kind)

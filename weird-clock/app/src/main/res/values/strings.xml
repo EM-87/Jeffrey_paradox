@@ -216,6 +216,9 @@
     <string name="pref_widget_hourglass_digits_summary">A bar that empties instead of sand that falls, whatever the app is set to</string>
     <string name="pref_widget_globe_sun_title">The sun beside the world</string>
     <string name="pref_widget_globe_sun_summary">Off, nothing stands outside the world and it fills the widget</string>
+    <string name="pref_widget_clouds_title">The day\'s clouds</string>
+    <string name="pref_widget_clouds_summary">Yesterday\'s satellite photograph, the kind you chose for the app\'s globe. Fetched once a day, and only if the app does not have it already: about 150 kB</string>
+    <string name="pref_widget_clouds_none">In the app\'s settings, switch on Weather and Satellite clouds first</string>
     <string name="widget_alpha_reading">%1$d%% solid</string>
     <string name="backup_from_a_file">A file instead…</string>
     <string name="cycle_mark_day">Period started here</string>

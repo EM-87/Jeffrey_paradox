@@ -224,6 +224,17 @@ object CloudStore {
         return PolarNightStore.refresh(context, nowMs) || got
     }
 
+    /** Whether the day's picture is wanted and is not here, or the night's that goes with it — see [DailyImageStore.lacksToday]. */
+    fun lacksToday(context: Context, nowMs: Long): Boolean =
+        wanted(context) && (store.lacksToday(context, nowMs) || PolarNightStore.lacksToday(context, nowMs))
+
+    /** Fetches those and no others; blocking. Returns whether anything new was written. */
+    fun refreshToday(context: Context, nowMs: Long): Boolean {
+        if (!wanted(context)) return false
+        val got = store.refreshToday(context, nowMs)
+        return PolarNightStore.refreshToday(context, nowMs) || got
+    }
+
     /**
      * And the same on a thread nothing is waiting for; [patient] for a
      * clock asking by itself — see [DailyImageStore.due].

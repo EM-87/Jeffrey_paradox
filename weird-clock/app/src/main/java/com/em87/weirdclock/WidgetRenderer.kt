@@ -490,6 +490,12 @@ object WidgetRenderer {
                 latitude = DayNight.latitudeNow()
                 longitude = DayNight.longitudeNow()
             }
+            // The day's clouds, as the app's globe has them: one of the
+            // two, for each store hands over nothing but the kind chosen.
+            if (WidgetClouds.worn(context)) {
+                clouds = CloudStore.cached(context)
+                photo = PhotoStore.cached(context)
+            }
         }
         view.measure(
             android.view.View.MeasureSpec.makeMeasureSpec(widthPx, android.view.View.MeasureSpec.EXACTLY),

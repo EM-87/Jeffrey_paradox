@@ -40,6 +40,11 @@ to whom, is set out below.
     Earth's magnetic field is, to work the aurora out from. It is one
     number for the whole planet, and these requests say nothing about
     you either.
+    A globe on your home screen (the *Globe* widget) that shows clouds
+    goes for one of these pictures by itself, with the app closed: that
+    day's, once, from NASA's GIBS, and only if the app does not have it
+    already. Switch off *The day's clouds* in the widget's own settings
+    and it stops.
   - **Tell the house (IFTTT).** With this switch on and your own IFTTT
     webhook key typed in, the app sends IFTTT (`maker.ifttt.com`) a
     message at five fixed moments: when an alarm or reminder is about to
@@ -146,6 +151,11 @@ a continuación.
     el índice Kp, el número que dice cuánta actividad tiene el campo
     magnético de la Tierra, para calcular con él la aurora. Es un número
     para todo el planeta, y estas peticiones tampoco dicen nada de ti.
+    Un globo en tu pantalla de inicio (el widget *Globo*) que muestre
+    nubes va por su cuenta a por una de estas imágenes, con la app
+    cerrada: la de ese día, una vez, a GIBS, de la NASA, y solo si la app
+    no la tiene ya. Apaga *Las nubes del día* en los ajustes del propio
+    widget y deja de hacerlo.
   - **Contárselo a la casa (IFTTT).** Con este interruptor encendido y tu
     propia clave de webhook de IFTTT escrita, la app envía a IFTTT
     (`maker.ifttt.com`) un mensaje en cinco momentos fijos: cuando una

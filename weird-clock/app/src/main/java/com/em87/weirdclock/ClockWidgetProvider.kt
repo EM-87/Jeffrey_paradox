@@ -344,6 +344,12 @@ open class ClockWidgetProvider : AppWidgetProvider() {
             for ((cls, pinned) in KINDS) refreshKind(context, cls, pinned)
         }
 
+        /** And only the ones that are the world, for a new picture of its clouds — see [WidgetCloudsJob]. */
+        fun refreshWorlds(context: Context) {
+            val app = Face.of(PreferenceManager.getDefaultSharedPreferences(context))
+            for ((cls, pinned) in KINDS) if ((pinned ?: app) == Face.HEMISPHERE) refreshKind(context, cls, pinned)
+        }
+
         /** For the tests: how many times every widget has been asked to repaint. */
         @Volatile
         internal var refreshes = 0
@@ -376,6 +382,7 @@ open class ClockWidgetProvider : AppWidgetProvider() {
             WORLD.post {
                 try {
                     manager.updateAppWidget(id, buildViews(app, manager, id, pinned))
+                    WidgetClouds.sendFor(app)
                 } catch (e: Throwable) {
                     // Whatever it is, memory too: the widget goes on showing
                     // the world of five minutes ago, and the app goes on.

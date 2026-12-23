@@ -75,6 +75,16 @@ object PolarNightStore {
         return got
     }
 
+    /** Whether the day's is not here, of a pole that is in the dark. */
+    fun lacksToday(context: Context, nowMs: Long): Boolean = stores.values.any { it.lacksToday(context, nowMs) }
+
+    /** Fetches the day's and no others; blocking. */
+    fun refreshToday(context: Context, nowMs: Long): Boolean {
+        var got = false
+        for (store in stores.values) got = store.refreshToday(context, nowMs) || got
+        return got
+    }
+
     fun refreshInBackground(context: Context, nowMs: Long, patient: Boolean) {
         for (store in stores.values) store.refreshInBackground(context, nowMs, patient)
     }

@@ -294,6 +294,30 @@ class DailyImageStore(
         return got > 0
     }
 
+    /** Whether the picture a globe standing at [nowMs] is to wear is one there is to be had and this phone has not got. */
+    fun lacksToday(context: Context, nowMs: Long): Boolean = missing(context, dayOf(nowMs))
+
+    /**
+     * Fetches that one and no other, and throws away what is too old: for a
+     * globe on a home screen, which is never wound back and has no use for
+     * the week. Blocking; nothing while the week is being fetched already.
+     * Returns whether it was got.
+     */
+    fun refreshToday(context: Context, nowMs: Long): Boolean {
+        synchronized(this) {
+            if (fetching) return false
+            fetching = true
+        }
+        try {
+            val mine = era
+            val got = fill(context, listOf(dayOf(nowMs)), 1, 1, nowMs) { era == mine }
+            if (era == mine) prune(context, nowMs)
+            return got > 0
+        } finally {
+            fetching = false
+        }
+    }
+
     /**
      * How many times the pictures have been thrown away. A fetch that was
      * on its way when they were stops at the next day: it went on writing
