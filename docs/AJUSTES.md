@@ -1,6 +1,6 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 23 de diciembre de 2026 (versión 40.34). Una fila por clave de `Prefs`:
+Generado del código el 23 de diciembre de 2026 (versión 40.35). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
@@ -8,7 +8,7 @@ Claves: 174. Sin ninguna prueba que las nombre: 14.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
-| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 99 |
+| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 100 |
 | `pref_face_asked` | no | MainActivity | 110 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |

@@ -300,6 +300,13 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **Las cuñas de −3500 a −3001 ya no son cuñas**: son las marcas redondas de caña que se hacían entonces, y desde −3350 con los signos de día, mes y año.
 * **Las trece obras del futuro, en una página**, con su dibujo, quién la imaginó y dónde lo publicó. Las que no se han encontrado salen como «???».
 
+**Después de la navideña (40.35, 23 de diciembre).** Quinta y última de las cinco:
+
+* **El globo, nítido en cuanto se para**: mapas de 2048×1024, los de los meses y uno propio para las luces de las ciudades, pintados aparte a la resolución del cristal. Mientras se gira, el rápido de siempre. +1,46 MB de APK y unos 45 MB de memoria con el globo en pantalla, solo en teléfonos que dan 192 MB o más a cada app.
+* **Egipto, repasado** contra fechas grabadas en piedra: la lista de reyes entera, el año del rey que cambia el día que cambiaba, y la vuelta de Sirio en su día. Los nombres, en español.
+* **Siguen pendientes**, para cuando Eduardo pueda, las cuatro lecturas del sensor de luz apuntadas en la 40.31.
+* **Lo siguiente, ya apuntado en `ROADMAP.md`**: el reloj analógico que se derrite (23 de enero, y con más de 30 °C en la calle).
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:

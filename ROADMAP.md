@@ -139,7 +139,7 @@ Lo que queda:
   azul y el cambio se ve como una banda~~: hecho en la 40.31.
 - ~~**La descarga no tiene prueba**~~: la tiene desde la 40.30, contra un
   servidor de verdad montado dentro de la prueba (`DownloadTest`).
-- **Resolución**. Los mapas son de 1024×512 y el disco se proyecta a 512
+- ~~**Resolución**. Los mapas son de 1024×512 y el disco se proyecta a 512
   píxeles para una pantalla donde el mundo mide de 767 a 1080. En las dos
   vistas polares el mapa se lee ya entre píxeles; en la de globo sigue
   leyéndose del píxel más cercano, porque allí se vuelve a proyectar a
@@ -148,7 +148,8 @@ Lo que queda:
   nitidez: proyectar a 768 en las vistas polares (+10 MB de memoria) y
   mapas de 2048×1024 (+1,5 MB de APK y unos 24 MB más de memoria); la foto
   del día tendría que pedirse entonces al mismo tamaño (unas cuatro veces
-  más datos al día).
+  más datos al día)~~: hecho en la 40.35 de otra
+  manera, sin pagarlo al girar. La foto del día sigue a 1024×512.
 - ~~**Auroras con Luna**~~: desde la 40.30, donde la foto no se puede leer se
   dibuja la que corresponde a la actividad magnética de esa hora.
 - ~~**Crepúsculo sobre el casquete**~~: lo que la foto lea de más se limita,
@@ -2046,3 +2047,93 @@ Lo que queda, y lo que conviene saber:
   contaba los años así; las tablillas dicen cuántos, no cuáles.
 - **La fila de las obras solo sale en los ajustes del reloj del globo**, que es el que
   lleva el planetario en su tarjeta.
+
+## El globo se pone nítido al pararse: la 40.35 (23 de diciembre)
+
+La quinta y última de la lista. Lo pedido: mapas del doble de tamaño.
+
+El globo se vuelve a pintar entero cada grado y medio que gira, sesenta veces por
+segundo bajo un dedo, y en ese tiempo solo cabe un mundo con la mitad de puntos, a
+lo ancho y a lo alto, que el cristal. Nadie lo nota en algo que se mueve; y casi
+siempre está quieto. Así que hay dos:
+
+- **Mientras gira**, el de siempre, igual de rápido, con mapas de 1024×512.
+- **Quieto**, a los dos décimos de segundo se pinta otro, aparte y sin frenar nada,
+  con los mapas de 2048×1024 y un punto suyo por cada punto del cristal, y entra en
+  foco en un cuarto de segundo. Si se vuelve a coger, en ese mismo fotograma manda el
+  rápido. El paso de los minutos no lo desenfoca: cada seis se cambia uno por otro.
+- **Las luces de las ciudades** tienen mapa propio, del mismo tamaño, sacado de la
+  foto nocturna de la NASA (Black Marble, 2016): puntos donde había manchas.
+- **Los doce meses** están hechos de nuevo a partir de los originales de la NASA
+  (Blue Marble, 5400×2700), los grandes y los pequeños del mismo sitio, para que al
+  entrar en foco no cambie el color.
+- **Y girar con nubes vuelve a costar menos.** Con el dedo encima, las nubes se
+  iluminan con la mitad de puntos a lo ancho y a lo alto, y con todos en cuanto se
+  para. En esta máquina, un fotograma del giro baja de 7,2 a 4,9 ms en la vista de globo, de
+  6,7 a 4,4 desde encima de ti y de 3,8 a 1,3 en las dos polares; sin nubes cuesta lo
+  mismo que antes. Pintar el mundo fino son unos 100 ms la primera vez y unos 30 las
+  siguientes, en otro hilo.
+
+En los teléfonos que dan menos de 192 MB a cada app no hay mundo fino: ocupa unos
+cuarenta y cinco, y se queda el de siempre. En el widget tampoco, que es pequeño y se pinta
+una vez.
+
+### Y Egipto, repasado
+
+Al dar la última vuelta por el planetario salió «año 83 de Sobekneferu», que no llegó a
+reinar cinco. Se ha comprobado todo contra fechas que siguen grabadas y se pueden leer:
+
+- **El calendario estaba bien y los años no.** Mes, estación y día clavan los de Kadesh,
+  Megiddo, el decreto de Canopo y la piedra de Rosetta. Pero el año del rey iba hasta dos
+  de más (Kadesh salía en el séptimo de Ramsés II y es el quinto), y donde faltaba un rey,
+  el de antes seguía contando muerto: hasta 223 años llegó a tener Pepi II.
+- **La lista está entera**: todos los reyes a los que la *Oxford History of Ancient Egypt*
+  (Shaw, 2000) da años. Donde no se sabe de quién era un año, el día va sin año y sin rey.
+  La primera dinastía, por el carbono 14 de sus tumbas (Dee y otros, 2013) y sin número,
+  porque sus años no lo tenían: se llamaban por lo que había pasado en ellos. Shebitku va
+  delante de Shabaka (Broekman, 2017) y Ramsés X acaba en su cuarto año (Demarée, 2023).
+- **El año cambia cuando cambiaba**: el 1 de Thot, y en el Imperio Nuevo el día en que el
+  rey subió al trono, cuando se sabe. Desde Cambises, según el canon de Ptolomeo, que es
+  exacto al día.
+- **Sirio volvía al revés.** El día en que se le ve otra vez al alba («Sopdet») avanza por
+  el calendario egipcio un día cada cuatro años, y aquí retrocedía: en 1250 a. C. salía
+  cinco semanas antes de tiempo. Ahora cae el 1 de Payni en 238 a. C., como dice el decreto de Canopo, y a un
+  día como mucho del cálculo de verdad en tres mil años.
+- **Los reyes, en español**: Ramsés, Tutankamón, Keops, Ptolomeo.
+- **Lo de debajo respira**: el nombre ya no toca los jeroglíficos ni la arcilla; y con el
+  teléfono tumbado, la segunda línea se salía por abajo y ahora va al lado de la primera.
+
+En el globo, 45 roturas a propósito. A la primera escaparon seis: cinco tienen ya su prueba, y la
+otra enseñó que el suelo de noche pintado fino no se distingue del otro ni
+aclarándolo tres veces, así que se quitó. Antes de eso, las pruebas habían
+encontrado ya dos fallos en el borrador: en la vista de globo, que es la que más se
+usa, las nubes no se aligeraban al girar; y al entrar en foco, las luces de las
+ciudades perdían un cuarto de su brillo a medio camino.
+
+En Egipto, otras 34: cazadas todas menos una, que era un parámetro que no servía para
+nada y se ha quitado.
+
+Suite completa sobre el código final: 2572 pruebas, y no falla ninguna. Lint sin errores y con 115 avisos, uno más que antes. APK 40.35 (versión 216),
+8 971 449 bytes (1,46 MB más que la 40.34), md5 `70e9167d308dca0d27507a81af2d3d4a`,
+firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87), para que se instale
+encima.
+En el Android emulado, con la app de verdad: las nubes reales llegan y tienen su
+volumen y su color de tarde, el sol brilla en el mar, el globo parado es el nítido y la
+página de las obras se abre y se lee. Y lo que quedaba por ver de la 40.33: el
+encargo del widget lo ejecutó el sistema, que bajó en tres segundos la imagen que
+faltaba (la del día 22, 73 kB) y terminó bien. Y el planetario, llevado hacia atrás con su
+flecha, escribe allí la fecha romana (los cónsules del año 300) y la arcilla. Lo que
+tumbaba a ese Android a los diez minutos era una tarea suya, que se le ha quitado; y una
+vez dio la app por colgada mientras pintaba un widget: con un solo procesador, el hilo
+que pintaba esperó seis minutos su turno, y no había nada bloqueado. Esa pasada fue antes
+del repaso de Egipto, que está probado pero no se ha visto en ese Android.
+
+Lo que queda, y lo que conviene saber:
+
+- **Los años de Egipto son «hacia»**: antes de 690 a. C. pueden bailar una década en el
+  Imperio Nuevo y un siglo en el Antiguo. Es lo que se sabe.
+- **Nada de esto se ha visto en su teléfono.**
+- **«La propia foto de ayer» sigue a su tamaño** (1024×512). Pedirla al doble serían
+  unas cuatro veces más datos al día.
+- **Las nubes tampoco son más finas**: en su foto no hay más detalle que el que ya se
+  ve.
