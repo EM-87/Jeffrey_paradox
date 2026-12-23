@@ -1091,6 +1091,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             }
             return true
         }
+        // A finger may be about to take the clock either way.
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) buildEveryPage()
         return super.dispatchTouchEvent(ev)
     }
 
@@ -1117,6 +1119,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         override fun paintPages() = this@MainActivity.paintPages()
         override fun markMonths() = refreshCalendarMarks()
         override fun weekStarts(monday: Boolean) = weekStartChanged(monday)
+        override fun makeTheAlarms() = pageMaker.makeAhead(PAGE_RIGHT)
     })
 
     /**
@@ -1475,8 +1478,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // The pages keep clear of the bars; the pager's own background does
         // not, which is what makes the whole thing read as one surface.
         SystemChrome.padForBars(pager)
-        pager.offscreenPageLimit = 2
-        pager.adapter = PagerAdapter()
+        pager.adapter = pageMaker
+        // The clock first, and what is either side of it once it has been
+        // seen — see [buildTheRest].
+        androidx.core.view.OneShotPreDrawListener.add(pager) { handler.post(buildTheRest) }
         // The app opens on the clock, with calendar and alarms one swipe
         // away on either side.
         pager.setCurrentItem(Cards.positionOf(PAGE_HOME, face), false)
@@ -1915,6 +1920,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             Rect(0, 0, size.x, size.y)
         }
         if (bounds.width() <= 0 || bounds.height() <= 0) return
+        buildEveryPage()
         root.measure(
             View.MeasureSpec.makeMeasureSpec(bounds.width(), View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(bounds.height(), View.MeasureSpec.EXACTLY)
@@ -2325,6 +2331,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         handler.removeCallbacks(rebuildBehindNow)
         handler.removeCallbacks(endVisitIfLeft)
         handler.removeCallbacks(up)
+        handler.removeCallbacks(buildTheRest)
         chimePlayer.release()
         unplugged?.let {
             try {
@@ -2341,7 +2348,15 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     private class PageHolder(view: View) : RecyclerView.ViewHolder(view)
 
-    private inner class PagerAdapter : RecyclerView.Adapter<PageHolder>() {
+    /**
+     * The cards' pages, made as they are asked for: by the pager, or ahead
+     * of it — see [buildTheRest].
+     */
+    private inner class PageMaker : RecyclerView.Adapter<PageHolder>() {
+
+        /** The ones made ahead, until the pager asks for them; and which have been made. */
+        private val ahead = HashMap<Int, View>()
+        private val made = HashSet<Int>()
 
         // Only the pages this face has cards on — see [Cards.pagesOf].
         // A sundial has no alarm and no chronograph, so its right-hand
@@ -2352,21 +2367,94 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         override fun getItemViewType(position: Int): Int = Cards.pageAt(position, face)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PageHolder {
-            val inflater = LayoutInflater.from(parent.context)
-            val view = when (viewType) {
-                PAGE_LEFT -> inflater.inflate(R.layout.page_left, parent, false)
+            // The clock's own before any other, on a screen given back at
+            // another card: every one of them is dressed after the clock.
+            makeAhead(PAGE_HOME)
+            return PageHolder(ahead.remove(viewType) ?: make(viewType))
+        }
+
+        override fun onBindViewHolder(holder: PageHolder, position: Int) = Unit
+
+        /** Makes [page] now, for the pager to find made, unless it has been. */
+        fun makeAhead(page: Int) {
+            if (page !in made) ahead[page] = make(page)
+        }
+
+        /**
+         * The next thing there is to do ahead of the pager: a page made laid
+         * out, at the size it will have there, for the alarms' cards are
+         * made as they are laid out and are most of the work; or one not
+         * made yet, made. Whether there was anything.
+         */
+        fun oneThingAhead(): Boolean {
+            val waiting = ahead.values.firstOrNull { !it.isLaidOut }
+            if (waiting != null && row.width > 0) {
+                waiting.measure(
+                    View.MeasureSpec.makeMeasureSpec(row.width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(row.height, View.MeasureSpec.EXACTLY)
+                )
+                waiting.layout(0, 0, row.width, row.height)
+                return true
+            }
+            makeAhead(Cards.pagesOf(face).firstOrNull { it !in made } ?: return false)
+            return true
+        }
+
+        /** The row the pager lays its pages out in. */
+        private val row get() = pager.getChildAt(0) as ViewGroup
+
+        private fun make(page: Int): View {
+            made += page
+            val inflater = LayoutInflater.from(row.context)
+            val view = when (page) {
+                PAGE_LEFT -> inflater.inflate(R.layout.page_left, row, false)
                     .also { bindLeftPage(it) }
-                PAGE_HOME -> inflater.inflate(R.layout.page_center, parent, false)
+                PAGE_HOME -> inflater.inflate(R.layout.page_center, row, false)
                     .also { bindCenterPage(it) }
-                else -> inflater.inflate(R.layout.page_right, parent, false)
+                else -> inflater.inflate(R.layout.page_right, row, false)
                     .also { bindRightPage(it) }
             }
             pages += view
             paintPages()
-            return PageHolder(view)
+            return view
         }
+    }
 
-        override fun onBindViewHolder(holder: PageHolder, position: Int) = Unit
+    private val pageMaker = PageMaker()
+
+    /**
+     * The pages either side of the clock, made once it has been seen.
+     *
+     * They used to be made with it, before anything was on the screen: the
+     * calendar's and the alarms', nine tenths of the work of the three, for
+     * two cards nobody opening a clock is looking at. So the clock's page is
+     * made and drawn, and then the others, one thing at a time — a page
+     * made, its cards laid out, the next — with room for a frame between
+     * them.
+     *
+     * Sooner where they are wanted sooner: a finger on the glass, which may
+     * be about to swipe either way; a card asked for by a widget or a
+     * notification, which the pager has made on its way to it; and with the
+     * phone on its side the alarms, which stand on the clock's own card —
+     * see [ExhibitRoom].
+     */
+    private val buildTheRest = object : Runnable {
+        override fun run() {
+            if (pageMaker.oneThingAhead()) handler.post(this) else keepEveryPage()
+        }
+    }
+
+    /** All that is left of it at once. */
+    private fun buildEveryPage() {
+        if (pager.offscreenPageLimit == EVERY_PAGE) return
+        handler.removeCallbacks(buildTheRest)
+        while (pageMaker.oneThingAhead()) Unit
+        keepEveryPage()
+    }
+
+    /** The pages made, the pager keeps them: a swipe finds what it is going to where it is. */
+    private fun keepEveryPage() {
+        pager.offscreenPageLimit = EVERY_PAGE
     }
 
     /** The pages, as they are made, so their ground can follow the face's — see [paintPages]. */
@@ -3347,6 +3435,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /** For the tests: which card the pager and the row between them name. */
     internal fun showingCardForTest(): Card? = showingCard()
+
+    /** For the tests: the alarms' list, wherever its page is. */
+    internal fun alarmsListForTest(): RecyclerView? = alarmsRecycler
 
     /** For the tests: the clock with no hands, when this face has one. */
     internal fun digitalForTest(): DigitalClockView? = digitalView
@@ -6298,6 +6389,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         const val PAGE_LEFT = Cards.PAGE_LEFT
         const val PAGE_HOME = Cards.PAGE_HOME
         const val PAGE_RIGHT = Cards.PAGE_RIGHT
+
+        /** How far off the page showing the others are kept: all of them, there being three. */
+        private const val EVERY_PAGE = 2
 
         private const val DEFAULT_COUNTDOWN_MS = 5 * 60_000L
 

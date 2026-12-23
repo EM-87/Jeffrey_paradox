@@ -93,6 +93,9 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
 
         /** The week turned to begin on a Monday, or a Sunday, on one of the months. */
         fun weekStarts(monday: Boolean)
+
+        /** Has the alarms' page made, if it has not been yet: they are on the stage from the first. */
+        fun makeTheAlarms()
     }
 
     private val face get() = host.face
@@ -300,7 +303,7 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
         }
     }
 
-    /** While it is up, everything where it stands: for a screen that has just come to be another width, and an alarms' page only just built. */
+    /** While it is up, everything where it stands. */
     private fun fit(room: StageLayout) {
         beside?.let { standInHalves(it, clock) }
         if (face != Face.ANALOG && face != Face.DIGITAL) return
@@ -640,8 +643,9 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
      * sé qué más poner a pantalla partida para justificarlo".
      */
     private fun lendTheAlarms(room: StageLayout) {
-        val alarms = alarms ?: return
         if (alarmsLent) return
+        if (alarms == null) host.makeTheAlarms()
+        val alarms = alarms ?: return
         val home = alarms.parent as? ViewGroup ?: return
         alarmsHome = home
         alarmsHomeIndex = home.indexOfChild(alarms)
