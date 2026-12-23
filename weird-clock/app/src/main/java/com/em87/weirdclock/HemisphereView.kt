@@ -2622,13 +2622,13 @@ class HemisphereView @JvmOverloads constructor(
         if (key == ovalFor && ovalOver === sky.believed) return ovalGlow
         val size = AIR_SIZE
         val disc = DiscProjection.of(view, size, hereLat())
-        val light = Aurora.painted(worn.kp, subLat, sunLon)
+        val light = AuroraOval.field(worn.kp, subLat, sunLon, disc.rows.start, disc.rows.endInclusive)
         val pixels = scratchOval
         Strips.over(size * size) { from, until ->
             for (at in from until until) {
                 if (!disc.onWorld(at)) continue
                 val v = disc.v[at].toDouble()
-                val there = light.at(disc.u(at, turn), v)
+                val there = Aurora.painted(light.at(disc.u(at, turn), v))
                 pixels[at] = if (there <= 0f) 0 else {
                     NightLights.tint(NightLights.CYAN, Math.round(there * worn.workedWhere(sky.believedAt(v))), disc.rho[at].toDouble())
                 }

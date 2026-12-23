@@ -183,8 +183,8 @@ object AuroraOval {
      * nought, by the equatorward edge of the oval, which is one, to a step
      * inside the poleward edge, which is two.
      */
-    private val ACROSS = doubleArrayOf(
-        0.016, 0.034, 0.066, 0.131, 0.255, 0.463, 0.680, 0.829, 1.0, 0.925, 0.619, 0.464, 0.325, 0.194, 0.108, 0.050, 0.0
+    private val ACROSS = floatArrayOf(
+        0.016f, 0.034f, 0.066f, 0.131f, 0.255f, 0.463f, 0.680f, 0.829f, 1f, 0.925f, 0.619f, 0.464f, 0.325f, 0.194f, 0.108f, 0.050f, 0f
     )
 
     /** How bright the oval is where it is brightest, in the satellite's greys over the dark of that night. */
@@ -197,29 +197,32 @@ object AuroraOval {
     }
 
     /** The aurora at [colatitude] degrees from the magnetic pole between those three edges, as a share of its top. The edges are never less than a degree apart, at any activity and any hour. */
-    private fun across(colatitude: Double, poleward: Double, equatorward: Double, diffuse: Double): Double {
+    private fun across(colatitude: Float, poleward: Float, equatorward: Float, diffuse: Float): Float {
         val u = if (colatitude > equatorward) {
-            1.0 - (colatitude - equatorward) / (diffuse - equatorward)
+            1f - (colatitude - equatorward) / (diffuse - equatorward)
         } else {
-            1.0 + (equatorward - colatitude) / (equatorward - poleward)
+            1f + (equatorward - colatitude) / (equatorward - poleward)
         }
-        val at = (u + 1.0) * 4.0
-        if (at <= 0.0 || at >= ACROSS.size - 1.0) return 0.0
+        val at = (u + 1f) * 4f
+        if (at <= 0f || at >= ACROSS.size - 1f) return 0f
         val i = at.toInt()
         return ACROSS[i] + (ACROSS[i + 1] - ACROSS[i]) * (at - i)
     }
 
     /** How bright it is there, in the satellite's greys over the dark. */
-    fun light(kp: Double, colatitude: Double, hour: Double): Double =
-        top(kp) * share(hour) * across(
-            colatitude, edge(Edge.POLEWARD, kp, hour), edge(Edge.EQUATORWARD, kp, hour), edge(Edge.DIFFUSE, kp, hour)
-        )
+    fun light(kp: Double, colatitude: Double, hour: Double): Double = top(kp) * share(hour) * across(
+        colatitude.toFloat(),
+        edge(Edge.POLEWARD, kp, hour).toFloat(), edge(Edge.EQUATORWARD, kp, hour).toFloat(), edge(Edge.DIFFUSE, kp, hour).toFloat()
+    )
 
     // ------------------------------------------------------- over the whole world
 
     private const val ROWS = SPAN_DEG
     private const val COLUMNS = 180
+
+    /** How finely the clock round a pole is gone by: the edges are worked out for every quarter of an hour, and read off at every two minutes, which is half a degree. */
     private const val HOURS = 96
+    private const val STEPS = 720
 
     /** The magnetic place of the middle of every degree of latitude by two of longitude within [SPAN_DEG] of a pole: the north's and then the south's, a colatitude and a longitude each. */
     private val PLACES: FloatArray by lazy {
@@ -236,9 +239,6 @@ object AuroraOval {
 
     /** How bright the aurora is over both poles, in the satellite's greys. */
     class Field internal constructor(private val cells: FloatArray) {
-
-        /** The same with every place made into something else. */
-        fun mapped(into: (Float) -> Float): Field = Field(FloatArray(cells.size) { into(cells[it]) })
 
         /** The brighter of the two at every place. */
         fun orMore(other: Field): Field = Field(FloatArray(cells.size) { maxOf(cells[it], other.cells[it]) })
@@ -264,24 +264,42 @@ object AuroraOval {
         }
     }
 
+    /** What goes round the clock with the hour, at the middle of each of its [STEPS]: worked out at every quarter of an hour, and along the line from one to the next between them. */
+    private inline fun round(of: (Double) -> Double): FloatArray {
+        val quarters = DoubleArray(HOURS + 1) { of(it * 24.0 / HOURS) }
+        return FloatArray(STEPS) {
+            val h = (it + 0.5) * HOURS / STEPS
+            val from = h.toInt()
+            (quarters[from] + (quarters[from + 1] - quarters[from]) * (h - from)).toFloat()
+        }
+    }
+
     /**
-     * The aurora with the sun over this place and an activity of [kp].
+     * The aurora with the sun over this place and an activity of [kp], on as
+     * much of the map as there is [from] this far down it [until] that far —
+     * see [DiscProjection.rows] — and none on the rest.
      *
-     * The edges are worked out for every quarter of an hour round the
-     * clock, and each place asks the two nearest its own.
+     * It is worked out again at every step of a turn of the world, on the
+     * thread that draws: so not for the pole that is out of sight, and by
+     * reading each place's edges off the clock rather than working them
+     * out for it. On the emulated phone it was three fifths of every frame.
      */
-    fun field(kp: Double, sunLatitude: Double, sunLongitude: Double): Field {
-        val edges = Edge.entries.map { edge -> DoubleArray(HOURS + 1) { edge(edge, kp, it * 24.0 / HOURS) } }
-        val lit = DoubleArray(HOURS + 1) { top(kp) * share(it * 24.0 / HOURS) }
-        val noon = noon(sunLatitude, sunLongitude)
+    fun field(kp: Double, sunLatitude: Double, sunLongitude: Double, from: Double = 0.0, until: Double = 1.0): Field {
+        val poleward = round { edge(Edge.POLEWARD, kp, it) }
+        val equatorward = round { edge(Edge.EQUATORWARD, kp, it) }
+        val diffuse = round { edge(Edge.DIFFUSE, kp, it) }
+        val lit = round { top(kp) * share(it) }
+        // From magnetic midnight, and once more round, so as never to be short of nought.
+        val since = 180.0 - noon(sunLatitude, sunLongitude) + 360.0
+        val places = PLACES
         val cells = FloatArray(2 * ROWS * COLUMNS)
-        for (i in cells.indices) {
-            val h = hour(PLACES[2 * i + 1].toDouble(), noon) * HOURS / 24.0
-            val from = h.toInt().coerceIn(0, HOURS - 1)
-            val on = h - from
-            fun between(of: DoubleArray) = of[from] + (of[from + 1] - of[from]) * on
-            val a = across(PLACES[2 * i].toDouble(), between(edges[0]), between(edges[1]), between(edges[2]))
-            if (a > 0.0) cells[i] = (between(lit) * a).toFloat()
+        for (row in 0 until 2 * ROWS) {
+            val down = if (row < ROWS) row + 0.5 else 180.0 - (row - ROWS + 0.5)
+            if (down < from * 180.0 - 1.0 || down > until * 180.0 + 1.0) continue
+            for (i in row * COLUMNS until (row + 1) * COLUMNS) {
+                val at = ((places[2 * i + 1] + since) * STEPS / 360.0).toInt() % STEPS
+                cells[i] = lit[at] * across(places[2 * i], poleward[at], equatorward[at], diffuse[at])
+            }
         }
         return Field(cells)
     }

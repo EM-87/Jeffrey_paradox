@@ -488,7 +488,7 @@ class AuroraWornTest {
             val dark = shoot(bare)
             val lit = shoot(globe(view, at, unphotographed(6.0, at)))
             val sub = Hemisphere.subsolar(at)
-            val light = Aurora.painted(6.0, sub[0], sub[1])
+            val light = AuroraOval.field(6.0, sub[0], sub[1])
             val pin = if (view == Hemisphere.View.HERE) Hemisphere.hereSunAt(sub[1], 20.0) else 0.0
             val here = if (view == Hemisphere.View.HERE) 60.0 else 0.0
             val r = 1000 * bare.worldShareAtForTest(bare.zoom)
@@ -507,7 +507,7 @@ class AuroraWornTest {
                 if (sun > HemisphereView.DAWN + 0.03) {
                     if (added != 0) byDay++
                 } else if (sun < HemisphereView.DUSK - 0.03) {
-                    val wanted = light.at((lon + 180) / 360.0, (90 - lat) / 180.0)
+                    val wanted = Aurora.painted(light.at((lon + 180) / 360.0, (90 - lat) / 180.0))
                     off += Math.abs(added - wanted)
                     n++
                     if (wanted > 80) bright++

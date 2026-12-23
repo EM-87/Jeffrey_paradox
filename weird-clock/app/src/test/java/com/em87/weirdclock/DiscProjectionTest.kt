@@ -65,6 +65,21 @@ class DiscProjectionTest {
         }
     }
 
+    /** How much of the map is on the disc: as far as there is any world to see, whichever way it is looked at. */
+    @Test
+    fun `the rows of the map in sight are those of the half that faces you`() {
+        for ((view, here, wanted) in listOf(
+            Triple(Hemisphere.View.NORTH, 0.0, 90.0 to 0.0), Triple(Hemisphere.View.SOUTH, 0.0, 0.0 to -90.0),
+            Triple(Hemisphere.View.GLOBE, 0.0, 90.0 to Hemisphere.TILT - 90), Triple(Hemisphere.View.HERE, 40.0, 90.0 to -50.0),
+            Triple(Hemisphere.View.HERE, -20.0, 70.0 to -90.0)
+        )) {
+            val rows = DiscProjection(view, 256, here).rows
+            // The last pixel of the world stands a few degrees short of its edge, where the ball turns away.
+            assertEquals("$view from $here: the furthest north", wanted.first, 90 - rows.start * 180, 6.0)
+            assertEquals("$view from $here: the furthest south", wanted.second, 90 - rows.endInclusive * 180, 6.0)
+        }
+    }
+
     /**
      * One answer serves every view looking the same way: the widget's
      * throwaway views and the app's own.

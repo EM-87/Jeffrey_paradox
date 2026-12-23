@@ -125,21 +125,26 @@ class AuroraOvalTest {
         println("MEASURE the oval against NOAA's: ${said.joinToString("; ")}")
     }
 
-    /** Over the world: the same as place by place, on both sides of it, and nothing within forty degrees of the equator. */
+    /** Over the world: the same as place by place, on both sides of it, round the whole of the clock and at any activity; and nothing within forty degrees of the equator. */
     @Test
     fun `the whole of it is each place of it`() {
-        val sun = -23.4 to 40.0
-        val field = AuroraOval.field(4.0, sun.first, sun.second)
-        val noon = AuroraOval.noon(sun.first, sun.second)
-        var most = 0.0
-        for (latitude in listOf(-85.5, -71.5, -66.5, -60.5, 58.5, 63.5, 68.5, 74.5, 88.5)) for (longitude in -179..177 step 20) {
-            val at = AuroraOval.magnetic(latitude, longitude.toDouble())
-            val alone = AuroraOval.light(4.0, at[0], AuroraOval.hour(at[1], noon))
-            val worn = field.at((longitude + 180.0) / 360.0, (90.0 - latitude) / 180.0).toDouble()
-            most = maxOf(most, alone)
-            assertEquals("at $latitude, $longitude", alone, worn, 1.0)
+        for ((kp, sun) in listOf(0.7 to (12.0 to -170.0), 4.0 to (-23.4 to 40.0), 8.7 to (3.0 to 115.0))) {
+            val field = AuroraOval.field(kp, sun.first, sun.second)
+            val noon = AuroraOval.noon(sun.first, sun.second)
+            var most = 0.0
+            var off = 0.0
+            for (latitude in (41..89).flatMap { listOf(it + 0.5, -it - 0.5) }) for (longitude in -179..179 step 2) {
+                val at = AuroraOval.magnetic(latitude, longitude.toDouble())
+                val alone = AuroraOval.light(kp, at[0], AuroraOval.hour(at[1], noon))
+                val worn = field.at((longitude + 180.0) / 360.0, (90.0 - latitude) / 180.0).toDouble()
+                most = maxOf(most, alone)
+                off = maxOf(off, Math.abs(alone - worn))
+            }
+            println("MEASURE the oval at Kp $kp: %.2f greys at most from each place by itself, of the %.0f where it is brightest".format(off, most))
+            assertTrue("there is none of it: $most", most > AuroraOval.top(kp) * 0.9)
+            assertTrue("$off greys off at Kp $kp", off < most * 0.02)
         }
-        assertTrue("there is none of it: $most", most > 40)
+        val field = AuroraOval.field(4.0, -23.4, 40.0)
         for (latitude in -39..39 step 6) for (longitude in -180..170 step 30) {
             assertEquals("at $latitude", 0f, field.at((longitude + 180.0) / 360.0, (90.0 - latitude) / 180.0), 0f)
         }
@@ -148,5 +153,48 @@ class AuroraOvalTest {
             val v = (90.0 - latitude) / 180.0
             assertEquals("at the date line, $latitude", field.at(0.00001, v), field.at(0.99999, v), 0.05f)
         }
+    }
+
+    /** What is in sight of the world is all that is worked out: the same there, to its last row, and nothing on the other side. */
+    @Test
+    fun `the pole that is out of sight is not worked out`() {
+        val whole = AuroraOval.field(6.0, 10.0, 75.0)
+        for ((view, here) in listOf(
+            Hemisphere.View.NORTH to 0.0, Hemisphere.View.SOUTH to 0.0, Hemisphere.View.GLOBE to 0.0,
+            Hemisphere.View.HERE to 40.0, Hemisphere.View.HERE to -20.0, Hemisphere.View.HERE to 80.0
+        )) {
+            val disc = DiscProjection(view, 200, here)
+            val part = AuroraOval.field(6.0, 10.0, 75.0, disc.rows.start, disc.rows.endInclusive)
+            var lit = 0
+            for (at in disc.v.indices) {
+                if (!disc.onWorld(at)) continue
+                val u = disc.u(at, 100.0)
+                val v = disc.v[at].toDouble()
+                assertEquals("$view from $here, $u $v", whole.at(u, v), part.at(u, v), 0f)
+                if (part.at(u, v) > 0f) lit++
+            }
+            assertTrue("$view from $here: $lit points lit", lit > 1500)
+            // Two degrees past the last of it there is nothing.
+            for (row in 0 until 180) {
+                val v = (row + 0.5) / 180.0
+                if (v > disc.rows.start - 2.0 / 180.0 && v < disc.rows.endInclusive + 2.0 / 180.0) continue
+                for (column in 0 until 180) assertEquals("$view from $here: ${90 - v * 180} north", 0f, part.at((column + 0.5) / 180.0, v), 0f)
+            }
+        }
+    }
+
+    /** Painted off a table: what the photograph's own curve makes of it, to within what can be seen, up to the most there can be. */
+    @Test
+    fun `it is painted by the photograph's own curve`() {
+        val most = AuroraOval.top(9.0)
+        var off = 0f
+        for (i in 0..(most * 100).toInt()) {
+            val greys = i / 100f
+            off = maxOf(off, Math.abs(Aurora.painted(greys) - Aurora.SHARE * NightLights.residue(greys, Aurora.FLOOR)))
+        }
+        println("MEASURE painted off the table: %.1f of 255 off at most, and at the brightest there can be %.0f".format(off, Aurora.painted(most.toFloat())))
+        assertTrue("$off of 255 off", off < 2.5f)
+        assertEquals("something for nothing", 0f, Aurora.painted(0f), 0f)
+        assertEquals("something for as much as the air's own glow", 0f, Aurora.painted(Aurora.FLOOR.toFloat()), 0f)
     }
 }

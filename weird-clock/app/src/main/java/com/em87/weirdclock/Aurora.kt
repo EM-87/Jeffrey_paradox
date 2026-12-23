@@ -78,7 +78,10 @@ object Aurora {
     const val FLOOR = 10
     const val SHARE = 0.88f
 
-    /** The aurora worked out for an index, with the sun over this place, as it is painted: how solid, out of 255. */
-    fun painted(kp: Double, sunLatitude: Double, sunLongitude: Double): AuroraOval.Field =
-        AuroraOval.field(kp, sunLatitude, sunLongitude).mapped { SHARE * NightLights.residue(it, FLOOR) }
+    /** Eight to the grey, which is as near as makes no difference to what is seen, up to the most there can be of it. */
+    private const val FINE = 8
+    private val PAINTED = FloatArray((AuroraOval.top(9.0) * FINE).toInt() + 2) { SHARE * NightLights.residue(it.toFloat() / FINE, FLOOR) }
+
+    /** How solid the one worked out is painted, out of 255, where the satellite would have read this many [greys] of it — see [AuroraOval.Field]. Off a table, since every point of every frame of a turn asks. */
+    fun painted(greys: Float): Float = PAINTED[Math.round(greys * FINE)]
 }

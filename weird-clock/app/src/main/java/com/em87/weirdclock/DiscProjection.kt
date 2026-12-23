@@ -66,6 +66,17 @@ class DiscProjection(val view: Hemisphere.View, val size: Int, val hereLat: Doub
         }
     }
 
+    /** How much of the map there is on the disc, from the nearest it gets to the north pole to the nearest it gets to the south, whichever way the world is turned. */
+    val rows: ClosedFloatingPointRange<Double> by lazy {
+        var least = 1f
+        var most = 0f
+        for (down in v) if (down != OFF) {
+            if (down < least) least = down
+            if (down > most) most = down
+        }
+        least.toDouble()..most.toDouble()
+    }
+
     /** Whether the pixel is on the world at all. */
     fun onWorld(at: Int): Boolean = v[at] != OFF
 
