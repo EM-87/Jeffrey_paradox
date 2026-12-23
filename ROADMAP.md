@@ -206,14 +206,17 @@ Lo que queda:
   (tres imágenes más por cuadro, y 80 000 píxeles de cálculo cada vez que el
   sol cambia un cuarto de grado de latitud). Todo lo medido es sobre
   imágenes generadas en las pruebas.
-- **El brillo del sol en el mar**. El océano es el del mapa, mate.
-- **La sombra no es una proyección**: es un desplazamiento fijo en el plano
+- ~~**El brillo del sol en el mar**. El océano es el del mapa, mate~~: hecho
+  en la 40.33.
+- ~~**La sombra no es una proyección**: es un desplazamiento fijo en el plano
   de la pantalla. No se alarga con el sol bajo ni se acorta con el sol
-  alto, y junto al borde del mundo debería encogerse con la curvatura.
-- **Las nubes siguen siendo planas**: tienen luz y sombra en el suelo, no
-  volumen ni lado oscuro propio.
-- **El terminador no tiene color**. La penumbra va del 40 % de luz a la
-  noche sin el rojo del crepúsculo, y el aire del borde es de un solo azul.
+  alto, y junto al borde del mundo debería encogerse con la curvatura~~: hecho
+  en la 40.33.
+- ~~**Las nubes siguen siendo planas**: tienen luz y sombra en el suelo, no
+  volumen ni lado oscuro propio~~: hecho en la 40.33.
+- ~~**El terminador no tiene color**. La penumbra va del 40 % de luz a la
+  noche sin el rojo del crepúsculo, y el aire del borde es de un solo azul~~:
+  hecho en la 40.33.
 - **Con el zoom al máximo** la luz (una imagen de 128 píxeles de lado) y el
   aire (256) se estiran el doble; solo están medidos sin zoom.
 - **El contorno**: un anillo de dos o tres píxeles donde el recorte
@@ -1588,7 +1591,8 @@ Lo que queda, y lo que conviene saber:
 - **La clave de firma sigue en este repositorio, que es público** (B-N5).
 - ~~**Las nubes en directo, de noche**, no ven las bajas, y un suelo helado
   puede pasar por nube~~: el suelo, hecho en la 40.30; las bajas, medidas
-  allí, y no era para tanto. El widget del globo no lleva nubes.
+  allí, y no era para tanto. ~~El widget del globo no lleva nubes~~: desde la
+  40.33, sí.
 - ~~**En el planetario**, una obra sin contar late, y mientras late se
   dibuja sin parar. Y los cometas, justo en el perihelio, quedan detrás
   del disco del Sol: se ve la cola y no la cabeza~~: las dos cosas, hechas en
@@ -1758,10 +1762,11 @@ Lo que queda, y lo que conviene saber:
   invierno: allí la foto se acaba y sigue el mapa~~: hecho en la 40.31.
 - **En una ola de frío** el suelo desnudo puede pasar por nube fina: se compara
   con lo normal del mes, no con el día.
-- **El widget del globo sigue sin nubes, y es una decisión del propietario.**
+- ~~**El widget del globo sigue sin nubes, y es una decisión del propietario.**
   Dibujarlas ya sería barato; bajarlas no: el widget tendría que pedirlas por su
   cuenta aunque la app no se abra, 1 MB al día en directo o de 80 a 200 kB con
-  la foto diaria.
+  la foto diaria~~: decidido que sí, con la foto diaria y un interruptor, y hecho
+  en la 40.33.
 - **Nada de esto se ha visto en su teléfono.** En el emulado y en las pruebas.
 - Siguen abiertos de antes los de la lista de la 40.29: la clave de firma en
   este repositorio, que es público; la neblina (A7/H11, sin reproducir), la
@@ -1913,3 +1918,74 @@ Lo que queda, y lo que conviene saber:
 - **El tritio y el radio no salen de medir un reloj.** El tritio, de los 25
   milicurios que puede llevar uno como mucho, entre quince tubos; el radio, de una
   tabla de 1926.
+
+## El globo tiene atardecer, y su widget nubes: la 40.33 (23 de diciembre)
+
+La tercera de las cinco. Lo pedido: el color que le faltaba a la franja entre el
+día y la noche, el brillo del sol en el mar, volumen y una sombra que se alargue
+en las nubes, y las nubes del día en el widget, con la opción de quitarlas.
+
+**La luz del globo** (1a561ac):
+
+- **El atardecer.** La luz que llega a cada sitio se calcula en rojo, verde y
+  azul según el aire que atraviesa (la fórmula de Kasten y Young): la del sol, la
+  del cielo y la que el propio aire devuelve hacia arriba. En el suelo es un poco
+  de oro en los últimos diez grados. En la cima de las nubes, que ven el sol casi
+  tres grados más y con menos aire por medio, es oro y luego rojo. La nieve sigue
+  blanca hasta el final, como se ve desde el espacio, y el aire del borde del
+  mundo se calienta donde el sol está bajo.
+- **El sol en el mar.** Un espejo roto en olas. Cuánto se inclinan es la ley de
+  Cox y Munk (1954), sacada de fotos de este mismo reflejo, con todos los vientos
+  que soplan en el océano según lo que soplan (siete metros por segundo de
+  media); y cuánta luz devuelve cada ola, la de Fresnel. Sale una mancha de plata
+  apagada en medio del mundo y de oro vivo cerca del borde. Solo sobre el mapa:
+  la foto del día trae la suya. Se queda quieta en el cristal, como el sol, y la
+  tierra la recorta al pasar.
+- **Nubes con volumen.** La foto dice cuánta nube hay en cada punto, y la gruesa
+  es más alta que la fina: son lomas de hasta doce kilómetros, y cada ladera
+  tiene la luz que le da su inclinación. A mediodía casi no se nota; con el sol
+  bajo, las tormentas sobresalen.
+- **Y la sombra se alarga**, por la tangente de la altura del sol: debajo de la
+  nube a mediodía y hasta un 4 % del radio del mundo al anochecer. A tamaño real
+  no se vería (una quinta parte de un píxel): las nubes están tres veces más
+  altas de lo que llega a estar ninguna, como las montañas de un globo de relieve.
+
+**El widget del globo** (b18658b):
+
+- Lleva las nubes del día, de la clase elegida para el globo de la app: el velo o
+  la propia foto. Con «En directo», el velo, porque una imagen cada hora es 1 MB
+  al día y un widget está a la vista todo él.
+- Si la del día no está en el teléfono, la pide: solo esa, por el sistema, en
+  cuanto hay red, y como mucho un intento por hora. Son unos 150 kB los días en
+  que no se abre la app; si se abre, nada, porque es la misma imagen.
+- Se quitan y se ponen en los ajustes del widget («Las nubes del día»), a la vez
+  para todos los globos de la pantalla de inicio. Si en la app están apagados el
+  clima o las nubes, la fila dice dónde se encienden.
+
+91 roturas a propósito. A la primera escaparon 14: cada una tiene ya su prueba, o
+se quitó el código que no servía para nada.
+
+Suite completa sobre el código final: 2521 pruebas. Fallaron tres, y no por la
+app: abrían el globo con los gráficos de mentira del simulador, que no saben
+escribir una imagen de un byte por punto. Con los de verdad pasan, y no falla
+ninguna. Lint sin errores y con los mismos 113 avisos. APK 40.33 (versión 214),
+7 480 480 bytes, md5 `1aba168b6379c38a74940ac3f5e8c103`, firmado con la misma clave de
+siempre (CN=Weird Clock, O=EM-87), para que se instale encima.
+En el Android emulado se han visto el sol en el mar y el anochecer, en tres de
+las cuatro vistas. Las nubes y el encargo del widget no: a los diez minutos de
+arrancar, una tarea de ese Android lo bloquea y se reinicia él solo. Se ven en
+las pruebas y en las láminas, y quedan para la vuelta de la 40.35.
+
+Lo que queda, y lo que conviene saber:
+
+- **Nada de esto se ha visto en su teléfono.**
+- **Girar el globo con nubes cuesta más.** En esta máquina, 6,7 ms por fotograma
+  en la vista de globo (eran 4,4), 6,4 desde encima de ti (eran 2,6) y unos 3,5 en
+  las dos polares, donde no costaba casi nada. Con el mapa o con la foto, lo mismo
+  que antes. La 40.35 lo tiene que abaratar mientras se gira.
+- **Con «La propia foto de ayer» la franja del atardecer se ilumina entera como
+  nube**, también la tierra despejada: en la foto no se sabe siempre cuál es cuál,
+  y casi todo lo que hay en ella es nube.
+- **El widget necesita** encendidos en la app el clima y las nubes de satélite: son
+  los mismos permisos de red que usa ella.
+- Siguen abiertos de antes los de la lista de la 40.30.

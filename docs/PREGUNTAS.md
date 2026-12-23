@@ -289,6 +289,11 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **La luminiscencia**: la pintura se carga con la luz que lee el sensor, con una sola fórmula para la noche y para el fogonazo de una linterna. Y hay cuatro: verde, azul, tubos de tritio y radio (Ajustes, «Con qué brilla»).
 * **Las cuatro lecturas de arriba siguen pendientes**: sin ellas, la linterna se ha calculado para un sensor que llegue a 20 000 lux.
 
+**Después de la navideña (40.33, 23 de diciembre).** Tercera de las cinco:
+
+* **La luz del globo**: el atardecer tiene su color, el sol se refleja en el mar (solo sobre el mapa; la foto del día trae el suyo) y las nubes tienen volumen y una sombra que se alarga.
+* **Las nubes en el widget** (la decisión que quedó abierta en la 40.30, y Eduardo cerró en que sí): lleva las del día, de la clase elegida en la app, con su interruptor en los ajustes del widget. Descarga unos 150 kB al día, y solo si la app no tiene ya esa imagen. Está en la política de privacidad.
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:

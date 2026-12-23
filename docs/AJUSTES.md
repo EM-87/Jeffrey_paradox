@@ -1,6 +1,6 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 23 de diciembre de 2026 (versión 40.32). Una fila por clave de `Prefs`:
+Generado del código el 23 de diciembre de 2026 (versión 40.33). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
@@ -8,7 +8,7 @@ Claves: 173. Sin ninguna prueba que las nombre: 14.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
-| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 97 |
+| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 98 |
 | `pref_face_asked` | no | MainActivity | 109 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |
@@ -49,7 +49,7 @@ Claves: 173. Sin ninguna prueba que las nombre: 14.
 | `pref_next_alarm` | sí | Face, MainActivity | 1 |
 | `pref_bedside_seconds` | sí | Face, MainActivity | 2 |
 | `pref_bedside_date` | sí | Face, MainActivity | 3 |
-| `pref_weather` | sí | CloudStore, DialSettings, MainActivity, NightLightStore, SettingsActivity, WeatherStore | 26 |
+| `pref_weather` | sí | CloudStore, DialSettings, MainActivity, NightLightStore, SettingsActivity, WeatherStore | 27 |
 | `pref_agenda` | sí | AgendaStore, MainActivity, SettingsActivity | 5 |
 | `pref_ifttt` | sí | IftttStore, WeatherStore | 4 |
 | `pref_ifttt_key` | sí | Backup, IftttStore, SettingsActivity | 3 |
@@ -76,8 +76,8 @@ Claves: 173. Sin ninguna prueba que las nombre: 14.
 | `pref_hemisphere_moon` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
 | `pref_hemisphere_moonlight` | sí | Face, MainActivity | 1 |
 | `pref_hemisphere_alarms` | sí | Face, MainActivity, SettingsActivity | 3 |
-| `pref_hemisphere_clouds` | sí | CloudStore, Face, SettingsActivity | 12 |
-| `pref_hemisphere_clouds_kind` | sí | CloudStore, Face, SettingsActivity | 7 |
+| `pref_hemisphere_clouds` | sí | CloudStore, Face, SettingsActivity | 13 |
+| `pref_hemisphere_clouds_kind` | sí | CloudStore, Face, SettingsActivity | 8 |
 | `pref_hemisphere_lights` | sí | Face, NightLightStore, SettingsActivity | 7 |
 | `pref_date_format` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
 | `pref_date_order` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
