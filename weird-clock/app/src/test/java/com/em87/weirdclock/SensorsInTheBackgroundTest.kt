@@ -126,11 +126,13 @@ class SensorsInTheBackgroundTest {
     private fun idle() = Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
 
     /**
-     * Built, resumed, and laid out. The pages are bound on the first
-     * layout, which waits for a frame like everything else here.
+     * Built, resumed, and laid out. The clock's page is bound on the first
+     * layout, which waits for a frame like everything else here, and the
+     * others after it — see [withEveryPage].
      */
     private fun open(c: ActivityController<MainActivity>) {
         c.setup()
+        c.get().withEveryPage()
         idle()
     }
 

@@ -197,7 +197,7 @@ class OneWayToTheWatchesTest {
             settled(face)
             Robolectric.buildActivity(MainActivity::class.java).use { c ->
                 c.setup()
-                val app = c.get()
+                val app = c.get().withEveryPage()
                 idle(2_000)
                 TimeKeeper.standingAtForTest = TimeKeeper.nowMs()
                 val clock = containerOf(app, Card.CLOCK) as ViewGroup

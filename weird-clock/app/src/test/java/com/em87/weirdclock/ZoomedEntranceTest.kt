@@ -207,8 +207,7 @@ class ZoomedEntranceTest {
     fun `the calendar comes in from the solar system to the year`() {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
-            val app = c.get()
-            worldOf(app)
+            val app = c.get().withEveryPage()
             val sky = app.orreryCardForTest()!!
             assertEquals(1f, sky.orreryZoomForTest(), 0f)
             app.goToForTest(Card.CALENDAR)
@@ -258,8 +257,7 @@ class ZoomedEntranceTest {
     fun `a finger on the sky stops it where it is`() {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
-            val app = c.get()
-            worldOf(app)
+            val app = c.get().withEveryPage()
             val sky = app.orreryCardForTest()!!
             app.goToForTest(Card.CALENDAR)
             idle(ClockView.CALENDAR_HOLD_MS + ClockView.CALENDAR_ZOOM_MS / 3)
