@@ -42,6 +42,22 @@ class Ambience(private val context: Context) : SensorEventListener {
     /** Told whenever any of the three changes. */
     var onChange: (() -> Unit)? = null
 
+    /**
+     * Told of each reading of the light sensor as it came, in lux: what the
+     * smoothing is there to lose is what charges the dial's paint — see
+     * [LumeCharge].
+     */
+    var onLight: ((Double) -> Unit)? = null
+
+    /**
+     * What the light sensor last read, in lux, and still reads: it is
+     * listened to, and only speaks up when the light changes, so a paint
+     * that begins its night under a lamp would hear nothing of it. Nought
+     * while it is not listened to.
+     */
+    val reading: Double get() = if (metering) lastReading else 0.0
+    private var lastReading = 0.0
+
     /** How many readings the light sensor has given this one. */
     var readings = 0
         private set
@@ -131,6 +147,8 @@ class Ambience(private val context: Context) : SensorEventListener {
      */
     internal fun read(reading: Double, atMs: Long) {
         readings++
+        lastReading = reading
+        onLight?.invoke(reading)
         if (reading >= LightSensor.SEEN) {
             val now = LightSensor.now()
             seenAt = now

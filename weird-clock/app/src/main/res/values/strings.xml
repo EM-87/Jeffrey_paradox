@@ -23,12 +23,29 @@
     <string name="pref_glass_glint_title">Reflection in the glass</string>
     <string name="pref_glass_glint_summary">The light overhead shows in the watch glass and moves as you tilt the phone</string>
     <string name="pref_light_sensor_title">Light sensor</string>
-    <string name="light_sensor_none">This phone has none: the glass shows a lit room.</string>
+    <string name="light_sensor_none">This phone has none: the glass shows a lit room, and the luminous paint is not charged again.</string>
     <string name="light_sensor_silent">%1$s: no reading yet.</string>
     <string name="light_sensor_dark">%1$s: %2$s lux. It has seen no light in two days — in the dark, covered or not working — so the glass shows a lit room.</string>
-    <string name="light_sensor_working">%1$s: %2$s lux. The glass follows it.</string>
+    <string name="light_sensor_working">%1$s: %2$s lux. The glass follows it, and at night it charges the luminous paint.</string>
     <string name="pref_lume_title">Night luminescence</string>
-    <string name="pref_lume_summary">In the night hours the dial goes dark and its hands and hours glow like luminous paint, fading slowly until morning</string>
+    <string name="pref_lume_summary">In the night hours the dial goes dark and its hands and hours glow: with paint that light charges, with tritium or with radium</string>
+    <string name="pref_lume_paint_title">What glows</string>
+    <string-array name="lume_paint_entries">
+        <item>Green paint</item>
+        <item>Blue paint</item>
+        <item>Tritium tubes</item>
+        <item>Radium</item>
+    </string-array>
+    <string-array name="lume_paint_values" translatable="false">
+        <item>green</item>
+        <item>blue</item>
+        <item>tritium</item>
+        <item>radium</item>
+    </string-array>
+    <string name="lume_paint_green_summary">Green paint: strontium aluminate, like Super-LumiNova C3. The brightest when the light goes, and fading all night. A lamp charges it again little by little, and a torch held to the phone makes it blaze for a few seconds, if it has a light sensor</string>
+    <string name="lume_paint_blue_summary">Blue paint: its blue sister, like Super-LumiNova BGW9. It charges and fades the same; it starts a little dimmer and ends the night the livelier, for the eye in the dark sees blue better</string>
+    <string name="lume_paint_tritium_summary">Tritium tubes: little ones of glass, as on military watches, the one at twelve orange. They glow by themselves, the same all night, and no light charges them. They lose half of it in twelve years</string>
+    <string name="lume_paint_radium_summary">Radium: the paint of watches from 1910 to 1960, as if just put on. It glows by itself, dimly and always the same. Those that are left no longer do: the radium is still there, but it has worn out the zinc sulphide it lit</string>
     <string name="pref_fast_hand_title">Fast hand</string>
 
     <string name="pref_touch_hands_title">Grab the hands</string>

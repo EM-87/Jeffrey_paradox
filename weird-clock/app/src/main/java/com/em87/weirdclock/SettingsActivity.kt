@@ -697,6 +697,27 @@ class SettingsActivity : AppCompatActivity() {
                     DigitLook.printed(DigitStyle.of(it))
                 } ?: true
             }
+            // The paint is a question while there is any, and what each
+            // one does, which is all there is to choose by, is said under
+            // the row for the one chosen.
+            follows(Prefs.LUME, Prefs.LUME_PAINT)
+            findPreference<ListPreference>(Prefs.LUME_PAINT)?.let { row ->
+                fun tell(key: String?) {
+                    row.summary = getString(
+                        when (LumePaint.of(key)) {
+                            LumePaint.GREEN -> R.string.lume_paint_green_summary
+                            LumePaint.BLUE -> R.string.lume_paint_blue_summary
+                            LumePaint.TRITIUM -> R.string.lume_paint_tritium_summary
+                            LumePaint.RADIUM -> R.string.lume_paint_radium_summary
+                        }
+                    )
+                }
+                tell(row.value)
+                row.setOnPreferenceChangeListener { _, value ->
+                    tell(value as? String)
+                    true
+                }
+            }
             // And the alphabet follows the mechanism it is written on.
             //
             // Two of the three can be printed as well as lit — ours and

@@ -81,6 +81,9 @@ class ExhibitLumeTest {
     /** Ten minutes into the night. */
     private val charged = 600_000L
 
+    /** The green paint's colour, which is the one these dials wear. */
+    private val paint = LumePaint.GREEN.light.colour
+
     /** The dial at night, its paint on, [exhibit] or not, with the screen at [level]. */
     private fun clock(exhibit: Boolean, level: Double, night: Boolean = true): ClockView = ClockView(context).apply {
         theme = if (night) ClockThemes.dim(ClockThemes.MIDNIGHT) else ClockThemes.MIDNIGHT
@@ -132,18 +135,18 @@ class ExhibitLumeTest {
         val unders = intArrayOf(0xFF000000.toInt(), 0xFF080810.toInt(), 0xFF454545.toInt(), 0xFF4C1818.toInt(), 0xFF05090C.toInt())
         var worst = 0.0
         for (under in unders) for (share in doubleArrayOf(0.0, 0.013, 0.12, 0.47, 0.9, 3.0)) {
-            val p = Lume.over(under, share)
+            val p = Lume.over(under, share, paint)
             assertEquals("not opaque", 0xFF, p ushr 24)
             val added = DoubleArray(3) { i -> val shift = 16 - 8 * i; linear((p shr shift) and 0xFF) - linear((under shr shift) and 0xFF) }
-            val paint = DoubleArray(3) { i -> linear((Lume.COLOUR shr (16 - 8 * i)) and 0xFF) }
-            val room = DoubleArray(3) { i -> val shift = 16 - 8 * i; (1.0 - linear((under shr shift) and 0xFF)) / paint[i] }
+            val gives = DoubleArray(3) { i -> linear((paint shr (16 - 8 * i)) and 0xFF) }
+            val room = DoubleArray(3) { i -> val shift = 16 - 8 * i; (1.0 - linear((under shr shift) and 0xFF)) / gives[i] }
             val can = room.minOrNull()!!
             val given = minOf(share, can)
             for (i in 0..2) {
                 val code = (p shr (16 - 8 * i)) and 0xFF
                 val step = (linear(minOf(255, code + 1)) - linear(maxOf(0, code - 1))) / 4 + 1e-9
-                worst = maxOf(worst, Math.abs(added[i] - given * paint[i]) / step)
-                assertEquals("over %08x, %.3f of the paint, channel $i".format(under, share), given * paint[i], added[i], step)
+                worst = maxOf(worst, Math.abs(added[i] - given * gives[i]) / step)
+                assertEquals("over %08x, %.3f of the paint, channel $i".format(under, share), given * gives[i], added[i], step)
             }
             if (share > can) {
                 val top = room.indices.minByOrNull { room[it] }!!
@@ -195,7 +198,8 @@ class ExhibitLumeTest {
         // Five hours into the night, when the screen can give it down to
         // a fifth of its brightness and not below a twentieth.
         val since = 5 * 3_600_000L
-        val want = Lume.glow(since) * Surroundings.SCREEN_MOST * luminance(Lume.COLOUR)
+        val glow = LumePaint.GREEN.glow(LumePaint.GREEN.light, LumeCharge().apply { nightFrom(0L) }, since)
+        val want = glow * Surroundings.SCREEN_MOST * luminance(paint)
         for (level in doubleArrayOf(1.0, 0.6, 0.2, 0.05, 0.02, 0.0)) {
             val view = clock(exhibit = true, level = level).apply { lumeChargedAtMs = at() - since }
             val map = shot(view, "exhibit-lume-%.2f".format(level))
@@ -209,7 +213,7 @@ class ExhibitLumeTest {
             for ((name, shift) in listOf("red" to 16, "green" to 8, "blue" to 0)) {
                 assertTrue("darker than the hand in its $name at $level: %08x over %08x".format(p, under), (p shr shift and 0xFF) >= (under shr shift and 0xFF))
             }
-            val can = (1.0 - linear(Color.green(under))) * luminance(Lume.COLOUR) * nits
+            val can = (1.0 - linear(Color.green(under))) * luminance(paint) * nits
             if (want < can * 0.98) {
                 assertEquals("not the paint's candelas at $level", want, given, want * 0.04)
             } else {

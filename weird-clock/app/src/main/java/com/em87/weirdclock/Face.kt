@@ -315,6 +315,7 @@ object FaceOptions {
         Prefs.MINUTE_HAND,
         Prefs.SECOND_MOTION,
         Prefs.LUME,
+        Prefs.LUME_PAINT,
         Prefs.FAST_HAND,
         Prefs.TOUCH_HANDS,
         Prefs.PINCH_ZOOM,

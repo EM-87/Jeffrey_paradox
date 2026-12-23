@@ -1116,6 +1116,9 @@ object Prefs {
 
     /** Luminous paint on the dial while it is dimmed for the night — see [Lume]. Off by default. */
     const val LUME = "pref_lume"
+
+    /** Which paint it is: the green one that light charges, or another of those watches have worn — see [LumePaint]. */
+    const val LUME_PAINT = "pref_lume_paint"
     const val WEEK_START_MONDAY = "pref_week_start_monday"
     const val PAST_DAYS = "pref_past_days"
 

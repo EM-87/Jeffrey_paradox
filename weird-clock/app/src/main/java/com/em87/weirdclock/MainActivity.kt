@@ -489,11 +489,17 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      */
     private var appliedNightLook = false
 
-    /** Whether the dial wears its luminous paint: switched on, on the face that has it — see [Lume]. */
-    private fun paintWanted(): Boolean = FaceOptions.shows(face, Prefs.LUME) && prefs.getBoolean(Prefs.LUME, false)
+    /** The luminous paint the dial wears — see [LumePaint] — or null with it switched off, or on a face that has none. */
+    private fun paintWanted(): LumePaint? =
+        if (FaceOptions.shows(face, Prefs.LUME) && prefs.getBoolean(Prefs.LUME, false)) {
+            LumePaint.of(prefs.getString(Prefs.LUME_PAINT, null))
+        } else {
+            null
+        }
 
-    /** Whether the paint was on when the preferences were last applied; null before the first time. */
-    private var paintWas: Boolean? = null
+    /** The paint there was when the preferences were last applied, once they have been. */
+    private var paintWas: LumePaint? = null
+    private var paintKnown = false
 
     /** When the dial began showing its night to someone who had just put the paint on by day, by the phone's clock; and until when, by uptime. */
     private var paintShownFrom = 0L
@@ -506,24 +512,26 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * luminiscentes" — at a quarter to nine in the evening, before the
      * night's hours, when the paint had nothing to glow in, and an option
      * that does nothing when it is switched on looks like one that does
-     * not work. So the paint put on outside the night is shown: the next
-     * time the dial is looked at, it has its night for [PAINT_SHOWN_MS],
-     * the paint just charged, and goes back to its day.
+     * not work. So the paint put on outside the night is shown, or one
+     * put on for another: the next time the dial is looked at, it has its
+     * night for [PAINT_SHOWN_MS], the paint just charged, and goes back to
+     * its day.
      */
-    private fun showPaintIfPutOnByDay(paint: Boolean, night: Boolean) {
-        if (paintWas == false && paint && !night) {
+    private fun showPaintIfPutOnByDay(paint: LumePaint?, night: Boolean) {
+        if (paintKnown && paint != null && paint != paintWas && !night) {
             paintShownFrom = TimeKeeper.nowMs()
             paintShownUntil = SystemClock.uptimeMillis() + PAINT_SHOWN_MS
         }
-        if (!paint) paintShownUntil = 0L
+        if (paint == null) paintShownUntil = 0L
         paintWas = paint
+        paintKnown = true
     }
 
     /** The night the screen should be wearing now, and the quiet the house should have: what [appliedNightLook] and [appliedNightDim] are kept to. */
     private fun nightWanted(): Pair<Boolean, Boolean> {
         val night = isNightNow()
         val quiet = prefs.getBoolean(Prefs.NIGHT_DIM, false) && night
-        return (quiet || (paintWanted() && (night || paintShowing()))) to quiet
+        return (quiet || (paintWanted() != null && (night || paintShowing()))) to quiet
     }
 
     /** Last seen uiMode, to recreate on system light/dark changes. */
@@ -4743,7 +4751,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         cv.secondMotion = DialSettings.secondMotion(prefs)
         val paint = paintWanted()
         showPaintIfPutOnByDay(paint, isNightNow())
-        cv.lume = paint
+        cv.lume = paint != null
+        if (paint != null) cv.lumeKind = paint
         // Charged by the day and giving it back from the moment the night
         // began — or, shown by day, just now.
         cv.lumeChargedAtMs = if (paintShowing()) paintShownFrom else NightWindow.lastStart(

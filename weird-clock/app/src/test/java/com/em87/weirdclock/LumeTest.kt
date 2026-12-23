@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -22,14 +23,15 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Luminous paint on the dial at night — see [Lume].
+ * Luminous paint on the dial at night — see [LumePaint]; what each paint
+ * gives, and what light does to it, is [LumeChargeTest]'s.
  *
  * "Luminiscencia de noche: como opción está bien también." On, and with
  * the clock dimmed for the night, the hands carry a strip of the paint
  * and the hours a dot of it, glowing the yellow-green of the paint in the
  * dark and fading as it does from the moment the night began: bright,
- * then half as bright to the eye in ten minutes, a quarter in the hour,
- * and still a faint tenth at dawn.
+ * then half as bright to the eye in ten minutes, over a quarter in the
+ * hour, and still an eighth at dawn.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -47,11 +49,19 @@ class LumeTest {
     fun wipe() {
         prefs.edit().clear().commit()
         TimeKeeper.standingAtForTest = null
+        // There is one dial, and what light another test has given its
+        // paint is that night's: this is not it.
+        LumeCharge.tonight.nightFrom(-1L)
     }
+
+    /** How bright [paint] looks [since] ms into a night, nothing having lit it since; its light at twelve, or the rest of it. */
+    private fun glow(since: Long, paint: LumePaint = LumePaint.GREEN, light: LumePaint.Light = paint.light): Float =
+        paint.glow(light, LumeCharge().apply { nightFrom(0L) }, since)
 
     @After
     fun free() {
         TimeKeeper.standingAtForTest = null
+        System.clearProperty(WINDOWS_VISIBLE)
     }
 
     private fun at(hour: Int, minute: Int, second: Int): Long =
@@ -60,12 +70,13 @@ class LumeTest {
             set(java.util.Calendar.MILLISECOND, 0)
         }.timeInMillis
 
-    /** The dial at ten past ten and a half minute, painted or not, by night or by day, the light gone [since] ms before, in [theme] or midnight's. */
-    private fun clock(lume: Boolean, night: Boolean, since: Long, theme: ClockTheme = ClockThemes.MIDNIGHT): ClockView {
+    /** The dial at ten past ten and a half minute, painted or not and with [paint], by night or by day, the light gone [since] ms before, in [theme] or midnight's. */
+    private fun clock(lume: Boolean, night: Boolean, since: Long, theme: ClockTheme = ClockThemes.MIDNIGHT, paint: LumePaint = LumePaint.GREEN): ClockView {
         val now = at(22, 10, 30)
         return ClockView(context).apply {
             this.theme = if (night) ClockThemes.dim(theme) else theme
             this.lume = lume
+            lumeKind = paint
             lumeChargedAtMs = now - since
             measure(
                 View.MeasureSpec.makeMeasureSpec(side, View.MeasureSpec.EXACTLY),
@@ -168,7 +179,8 @@ class LumeTest {
      * The paint is a light: it adds its own to the light of what it is
      * painted on, channel by channel as light adds — the share of the
      * screen's white that the eye's brightness gives it, [Lume.glow], in
-     * the paint's colour — and never lays a veil over it. Laid over as a
+     * the paint's colour, whichever paint it is — and never lays a veil
+     * over it. Laid over as a
      * veil it was a green tint on grey hands by midnight, and in the
      * exhibit, where its share is kept as the screen goes down, a black
      * stripe. Measured on the hour and minute hands' paint against the same
@@ -182,12 +194,13 @@ class LumeTest {
     @Test
     fun `the paint's light is added to what it is painted on`() {
         var worst = 0.0
-        for (theme in listOf(ClockThemes.MIDNIGHT, ClockThemes.DAYLIGHT)) for (since in longArrayOf(600_000L, 5_400_000L, 32_400_000L)) {
-            val view = clock(lume = true, night = true, since = since, theme = theme)
+        val paints = LumePaint.entries.filter { !it.tubes }
+        for (paint in paints) for (theme in listOf(ClockThemes.MIDNIGHT, ClockThemes.DAYLIGHT)) for (since in longArrayOf(600_000L, 5_400_000L, 32_400_000L)) {
+            val view = clock(lume = true, night = true, since = since, theme = theme, paint = paint)
             val lit = shot(view)
-            if (theme === ClockThemes.DAYLIGHT && since == 5_400_000L) save(lit, "lume-daylight-90min")
+            if (theme === ClockThemes.DAYLIGHT && since == 5_400_000L) save(lit, "lume-daylight-90min-${paint.key}")
             val bare = shot(clock(lume = false, night = true, since = since, theme = theme))
-            val share = Lume.glow(since).toDouble()
+            val share = glow(since, paint).toDouble()
             val dot = view.lumeHourForTest(0)
             // The strips over their hands, bare by the tip; the dot on the
             // second hand, a dot of the paint as at the hours, over the
@@ -202,11 +215,11 @@ class LumeTest {
                 val a = (p shr shift) and 0xFF
                 val b = (under shr shift) and 0xFF
                 val added = linear(a) - linear(b)
-                val want = share * linear((Lume.COLOUR shr shift) and 0xFF)
+                val want = share * linear((paint.light.colour shr shift) and 0xFF)
                 val room = halfStep(a) + halfStep(b) + 1e-9
                 worst = maxOf(worst, Math.abs(added - want) / room)
                 assertEquals(
-                    "$where, its $name, ${since / 60_000} minutes into the night on ${if (theme === ClockThemes.MIDNIGHT) "midnight" else "daylight"}: %02x over %02x".format(a, b),
+                    "$paint: $where, its $name, ${since / 60_000} minutes into the night on ${if (theme === ClockThemes.MIDNIGHT) "midnight" else "daylight"}: %02x over %02x".format(a, b),
                     want, added, room
                 )
             }
@@ -215,9 +228,9 @@ class LumeTest {
     }
 
     /**
-     * The glow as the paint's afterglow falls: after an hour it gives
-     * (L(1 h)/L(10 min))^⅓ of the light it gave at ten minutes — 0.54 — and
-     * at dawn, nine hours on, 0.24, and still there. Measured as the light
+     * The glow as the paint's afterglow falls: after an hour it gives 0.56
+     * of the light it gave at ten minutes, and at dawn, nine hours on,
+     * 0.26, and still there. Measured as the light
      * the dot at twelve adds to the bare dial's, its green channel's.
      */
     @Test
@@ -234,33 +247,14 @@ class LumeTest {
         val dawn = added(9 * 3_600_000L)
         save(dial(lume = true, night = true, since = 9 * 3_600_000L), "lume-night-9h")
         save(dial(lume = true, night = true, since = 90 * 60_000L), "lume-night-90min")
-        val wantHour = Lume.glow(3_600_000L) / Lume.glow(600_000L)
-        val wantDawn = Lume.glow(9 * 3_600_000L) / Lume.glow(600_000L)
+        val wantHour = glow(3_600_000L) / glow(600_000L)
+        val wantDawn = glow(9 * 3_600_000L) / glow(600_000L)
         println("MEASURE the dot at twelve adds %.4f of the green's light at ten minutes, %.4f at an hour (%.3f, the paint %.3f), %.4f at dawn (%.3f, the paint %.3f)".format(
             ten, hour, hour / ten, wantHour, dawn, dawn / ten, wantDawn
         ))
         assertEquals("an hour on", wantHour.toDouble(), hour / ten, 0.01)
         assertEquals("at dawn", wantDawn.toDouble(), dawn / ten, 0.01)
         assertTrue("gone by dawn", dawn > 0.05)
-    }
-
-    /**
-     * The paint's own law: a power of the time, not an exponential — at
-     * ten minutes a fifth of the first minute's light (0.187), at the hour
-     * a thirtieth (0.030) — and the glow its cube root, as the eye sees it.
-     */
-    @Test
-    fun `the afterglow falls as a power of the time`() {
-        assertEquals(1.0, Lume.luminance(0L), 1e-12)
-        assertEquals(Math.pow(1.0 + 600.0 / 90.0, -1.1), Lume.luminance(600_000L), 1e-12)
-        val minute = Lume.luminance(60_000L)
-        println("MEASURE the paint at ten minutes %.3f of the first minute's, at the hour %.4f".format(
-            Lume.luminance(600_000L) / minute, Lume.luminance(3_600_000L) / minute
-        ))
-        assertEquals(0.187, Lume.luminance(600_000L) / minute, 0.002)
-        assertEquals(0.0295, Lume.luminance(3_600_000L) / minute, 0.0005)
-        assertEquals(Math.cbrt(Lume.luminance(3_600_000L)).toFloat(), Lume.glow(3_600_000L), 1e-6f)
-        assertEquals("before the night, as at its start", 1f, Lume.glow(-5_000L), 0f)
     }
 
     /**
@@ -406,15 +400,308 @@ class LumeTest {
         }
     }
 
+    /**
+     * The phone's light sensor is listened to at night, while the dial is on
+     * the screen, for a paint that light charges — and at no other time and
+     * for no other paint. What it reads charges the paint; and off the
+     * screen, where nobody can say what light there is, it is in the dark.
+     */
+    @Test
+    fun `the light sensor charges the paint, at night and on the screen`() {
+        System.setProperty(WINDOWS_VISIBLE, "true")
+        val sensors = shadowOf(context.getSystemService(android.hardware.SensorManager::class.java))
+        val meter = org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_LIGHT)
+        sensors.addSensor(meter)
+        fun metering(): Boolean = sensors.getListeners().any { sensors.hasListener(it, meter) }
+        Robolectric.buildActivity(android.app.Activity::class.java).use { c ->
+            c.setup()
+            val began = at(22, 0, 0)
+            val now = began + 4 * 3_600_000L
+            TimeKeeper.standingAtForTest = now
+            val view = ClockView(c.get()).apply { shakeDropEnabled = false; theme = ClockThemes.MIDNIGHT; lumeChargedAtMs = began }
+            c.get().setContentView(view)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            view.lume = true
+            assertFalse("listening by day", metering())
+            view.theme = ClockThemes.dim(ClockThemes.MIDNIGHT)
+            assertTrue("the night fell and the paint does not hear the light", metering())
+            view.lumeKind = LumePaint.TRITIUM
+            assertFalse("listening for tubes that no light charges", metering())
+            view.lumeKind = LumePaint.BLUE
+            assertTrue("not listening for the blue", metering())
+            view.lume = false
+            assertFalse("listening with the paint off", metering())
+            view.lume = true
+
+            fun glowing(on: Long) = LumePaint.BLUE.glow(LumePaint.BLUE.light, LumeCharge.tonight, now + on)
+            val dark = glowing(10_000L)
+            assertEquals("not the night's", glow(4 * 3_600_000L + 10_000L, LumePaint.BLUE), dark, 0f)
+            view.lightWatchForTest()!!.read(20_000.0, 1_000L)
+            TimeKeeper.standingAtForTest = now + 5_000L
+            view.lightWatchForTest()!!.read(0.0, 6_000L)
+            val after = glowing(10_000L)
+            println("MEASURE five seconds of a torch on the sensor, five seconds after: %.2f, and %.2f without it".format(after, dark))
+            assertTrue("the torch charged nothing: $after", after > 10 * dark)
+            // A lamp on, and the dial taken off the screen with it on it:
+            // what it would be in an hour, under the lamp and out of it.
+            view.lightWatchForTest()!!.read(200.0, 7_000L)
+            val lamp = glowing(3_600_000L)
+            view.dispatchWindowVisibilityChanged(View.GONE)
+            assertFalse("listening off the screen", metering())
+            val off = glowing(3_600_000L)
+            println("MEASURE an hour of a lamp on the sensor: %.2f, and %.2f off the screen".format(lamp, off))
+            assertTrue("charging off the screen: $off for $lamp", off < lamp / 2)
+            // And another dial, elsewhere, leaving the screen does not put this one in the dark.
+            view.dispatchWindowVisibilityChanged(View.VISIBLE)
+            view.lightWatchForTest()!!.read(200.0, 8_000L)
+            val other = ClockView(c.get()).apply { theme = ClockThemes.dim(ClockThemes.MIDNIGHT) }
+            other.dispatchWindowVisibilityChanged(View.VISIBLE)
+            other.dispatchWindowVisibilityChanged(View.GONE)
+            assertEquals("another view put the dial's paint in the dark", lamp, glowing(3_600_000L), 0f)
+        }
+    }
+
+    /**
+     * The night falling on a dial whose glass was following the light
+     * already, under a lamp that has not changed since: the sensor has
+     * nothing new to say, and the paint is charged by what it last said.
+     * Come back to the screen, the sensor says how it is there, and not how
+     * it was.
+     */
+    @Test
+    fun `the night falls under a lamp`() {
+        System.setProperty(WINDOWS_VISIBLE, "true")
+        val sensors = shadowOf(context.getSystemService(android.hardware.SensorManager::class.java))
+        sensors.addSensor(org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_LIGHT))
+        Robolectric.buildActivity(android.app.Activity::class.java).use { c ->
+            c.setup()
+            val began = at(22, 0, 0)
+            TimeKeeper.standingAtForTest = began
+            val view = ClockView(c.get()).apply { shakeDropEnabled = false; theme = ClockThemes.MIDNIGHT; glassGlint = true; lume = true }
+            c.get().setContentView(view)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            view.lightWatchForTest()!!.read(200.0, 1_000L)
+            view.lumeChargedAtMs = began
+            view.theme = ClockThemes.dim(ClockThemes.MIDNIGHT)
+            fun inAnHour() = LumePaint.GREEN.glow(LumePaint.GREEN.light, LumeCharge.tonight, began + 3_600_000L)
+            val lamp = inAnHour()
+            println("MEASURE an hour after the night fell under a lamp: %.2f, and %.2f in the dark".format(lamp, glow(3_600_000L)))
+            assertTrue("the lamp that was on already charges nothing: $lamp", lamp > 2 * glow(3_600_000L))
+            view.dispatchWindowVisibilityChanged(View.GONE)
+            view.dispatchWindowVisibilityChanged(View.VISIBLE)
+            assertEquals("lit by a lamp of before", glow(3_600_000L), inAnHour(), 0.01f)
+        }
+    }
+
+    /** What is not blazing is drawn no more than it takes: each dot of paint and the light round it, once. */
+    @Test
+    fun `the spill is drawn only when there is one`() {
+        fun circles(since: Long): Int {
+            var drawn = 0
+            clock(lume = true, night = true, since = since).draw(object : Canvas(Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)) {
+                override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: android.graphics.Paint) {
+                    drawn++
+                    super.drawCircle(cx, cy, radius, paint)
+                }
+            })
+            return drawn
+        }
+        val settled = circles(600_000L)
+        val bare = clock(lume = false, night = true, since = 0L).let { view ->
+            var drawn = 0
+            view.draw(object : Canvas(Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)) {
+                override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: android.graphics.Paint) {
+                    drawn++
+                    super.drawCircle(cx, cy, radius, paint)
+                }
+            })
+            drawn
+        }
+        println("MEASURE circles in a dial: $bare bare, $settled painted, ${circles(0L)} blazing")
+        assertEquals("thirteen dots and the light round each", bare + 26, settled)
+        assertTrue("no spill while it blazes", circles(0L) > settled)
+    }
+
+    /**
+     * A paint fading fast is drawn as soon as there is a step of it to be
+     * seen, and one fading slowly, or not at all, with the second hand. A
+     * light on it changes how fast, so it is asked again there and then.
+     */
+    @Test
+    fun `a paint fading fast is drawn as fast`() {
+        TimeKeeper.standingAtForTest = at(22, 10, 30)
+        fun wait(since: Long, paint: LumePaint = LumePaint.GREEN) = clock(lume = true, night = true, since = since, paint = paint).tickDelayMs()
+        println("MEASURE drawn again in ${wait(0L)} ms as the light goes, ${wait(10_000L)} ten seconds on, ${wait(600_000L)} ten minutes on, ${wait(0L, LumePaint.TRITIUM)} with tubes")
+        assertTrue("as the light goes, every ${wait(0L)} ms", wait(0L) in 16L..80L)
+        assertTrue("ten seconds on, every ${wait(10_000L)} ms", wait(10_000L) in 100L..900L)
+        assertEquals("ten minutes on, drawn for nothing", 1000L, wait(600_000L))
+        assertEquals("tubes, which never change, drawn for nothing", 1000L, wait(0L, LumePaint.TRITIUM))
+        assertEquals("with the paint off", 1000L, clock(lume = false, night = true, since = 0L).tickDelayMs())
+        System.setProperty(WINDOWS_VISIBLE, "true")
+        shadowOf(context.getSystemService(android.hardware.SensorManager::class.java)).addSensor(org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_LIGHT))
+        Robolectric.buildActivity(android.app.Activity::class.java).use { c ->
+            c.setup()
+            val view = clock(lume = true, night = true, since = 600_000L)
+            c.get().setContentView(view)
+            val kicks = view.tickerKicks
+            view.lightWatchForTest()!!.read(20_000.0, 1_000L)
+            assertTrue("a torch on it, and drawn at the next second", view.tickerKicks > kicks && view.tickDelayMs() < 100L)
+        }
+    }
+
+    /**
+     * Which paint is asked under the switch while it is on, and what each
+     * of them is and does is said there for the one chosen, in both
+     * languages.
+     */
+    @Test
+    fun `the settings ask which paint, and say what each is`() {
+        fun screen(look: (androidx.preference.PreferenceFragmentCompat) -> Unit) {
+            Robolectric.buildActivity(SettingsActivity::class.java).use { c ->
+                c.setup()
+                look(c.get().supportFragmentManager.findFragmentById(R.id.settings_container) as androidx.preference.PreferenceFragmentCompat)
+            }
+        }
+        prefs.edit().putString(Prefs.FACE, Face.ANALOG.key).putBoolean(Prefs.LUME, false).commit()
+        screen { assertFalse("asked with the paint off", it.findPreference<androidx.preference.Preference>(Prefs.LUME_PAINT)!!.isVisible) }
+        prefs.edit().putBoolean(Prefs.LUME, true).commit()
+        screen { fragment ->
+            val row = fragment.findPreference<androidx.preference.ListPreference>(Prefs.LUME_PAINT)!!
+            assertTrue("not asked with the paint on", row.isVisible)
+            assertEquals("not every paint is offered", LumePaint.entries.map { it.key }, row.entryValues.map { it.toString() })
+            assertEquals(LumePaint.GREEN.key, row.value)
+            val said = LumePaint.entries.map { paint ->
+                assertTrue(row.callChangeListener(paint.key))
+                row.value = paint.key
+                row.summary.toString()
+            }
+            assertEquals("two paints said to be the same", LumePaint.entries.size, said.toSet().size)
+            for ((paint, words) in LumePaint.entries.zip(said)) {
+                val name = row.entries[paint.ordinal].toString()
+                assertTrue("$paint is said to be: $words", words.startsWith(name))
+            }
+        }
+        prefs.edit().putString(Prefs.LUME_PAINT, LumePaint.RADIUM.key).commit()
+        screen { assertTrue("the one chosen is not the one told of", it.findPreference<androidx.preference.Preference>(Prefs.LUME_PAINT)!!.summary!!.startsWith(context.resources.getStringArray(R.array.lume_paint_entries)[3])) }
+    }
+
+    /** Another paint put on by day is shown as well: it is to see it that it was chosen. */
+    @Test
+    fun `another paint put on by day shows its night too`() {
+        opened(Face.ANALOG, lume = true, at = at(12, 0, 0)) { a ->
+            assertFalse("dark at noon", a.clockForTest().theme.dimmed)
+            prefs.edit().putString(Prefs.LUME_PAINT, LumePaint.TRITIUM.key).commit()
+            a.applyPreferencesForTest()
+            assertEquals("not the paint chosen", LumePaint.TRITIUM, a.clockForTest().lumeKind)
+            assertTrue("the tubes put on by day are not shown", a.clockForTest().theme.dimmed)
+        }
+    }
+
+    /** A point of the dial at [deg] and [out] of its half width from the middle. */
+    private fun place(deg: Double, out: Double): Pair<Int, Int> {
+        val c = side / 2.0
+        val a = Math.toRadians(deg)
+        return (c + sin(a) * out).toInt() to (c - cos(a) * out).toInt()
+    }
+
+    /**
+     * The tubes are tubes: at each hour a bar of light laid along the way
+     * to the middle, three times as long as it is wide, square at its ends,
+     * the glass darker down either side; orange at twelve and green at the
+     * rest; and one let into each hand.
+     */
+    @Test
+    fun `tritium is in tubes, and orange at twelve`() {
+        val view = clock(lume = true, night = true, since = 5_400_000L, paint = LumePaint.TRITIUM)
+        val lit = shot(view)
+        save(lit, "lume-tritium")
+        val bare = shot(clock(lume = false, night = true, since = 0L))
+        val full = linear(Color.green(LumePaint.TRITIUM.light.colour)) * glow(0L, LumePaint.TRITIUM)
+        // Three o'clock, clear of the hands: how far the light goes along
+        // the way to the middle, and how far across it.
+        val dot = view.lumeHourForTest(3)
+        fun light(dx: Int, dy: Int): Double {
+            val x = dot[0].toInt() + dx
+            val y = dot[1].toInt() + dy
+            return linear(Color.green(lit.getPixel(x, y))) - linear(Color.green(bare.getPixel(x, y)))
+        }
+        val along = (-60..60).filter { it + dot[0].toInt() < side && light(it, 0) > full * 0.7 }
+        val across = (-60..60).filter { light(0, it) > full * 0.2 }
+        val within = (-60..60).filter { light(0, it) > full * 0.7 }
+        println("MEASURE the tube at three: ${along.size} long, ${across.size} wide, ${within.size} of it within the glass")
+        assertTrue("not a tube: ${along.size} by ${across.size}", along.size > 2 * across.size)
+        assertTrue("no glass to it: ${within.size} of ${across.size}", within.size * 4 <= across.size * 3)
+        // And the light round it goes round its ends as well.
+        val past = light(along.max() + across.size / 3, 0)
+        assertTrue("no light past the end of it: $past", past > 0.0)
+        // Square: as wide a step short of its end as at its middle.
+        val end = along.max() - 1
+        assertEquals("round at the end", within.size, (-60..60).count { linear(Color.green(lit.getPixel(dot[0].toInt() + end, dot[1].toInt() + it))) - linear(Color.green(bare.getPixel(dot[0].toInt() + end, dot[1].toInt() + it))) > full * 0.7 })
+        val twelve = view.lumeHourForTest(0).let { lit.getPixel(it[0].toInt(), it[1].toInt()) }
+        val three = lit.getPixel(dot[0].toInt(), dot[1].toInt())
+        println("MEASURE the tube at twelve %08x and at three %08x".format(twelve, three))
+        assertTrue("twelve is not orange: %08x".format(twelve), Color.red(twelve) > Color.green(twelve) && Color.green(twelve) > Color.blue(twelve))
+        assertTrue("three is not green: %08x".format(three), Color.green(three) > Color.red(three) && Color.red(three) > Color.blue(three))
+        for ((deg, what, from, to) in listOf(Quad(63.0, "minute", 0.35, 0.6), Quad(305.25, "hour", 0.2, 0.45), Quad(180.0, "second", 0.4, 0.75))) {
+            assertTrue("no tube on the $what hand", greener(lit, bare, deg, from, to) > 40)
+        }
+        // A tube, which is shorter than the strip there is of paint: a
+        // third of the way out on the hour hand there is only the hand, and
+        // the light that falls on it.
+        val middle = view.lumeOnForTest(ClockView.Hand.HOUR).let { Math.hypot(it[0] - side / 2.0, it[1] - side / 2.0) }
+        val third = middle / 0.58 * 0.35 / (side / 2.0)
+        val tubed = greener(lit, bare, 305.25, third - 0.005, third + 0.005)
+        val painted = greener(shot(clock(lume = true, night = true, since = 1_200_000L)), bare, 305.25, third - 0.005, third + 0.005)
+        println("MEASURE a third of the way out on the hour hand: $tubed greener by a tube, $painted by the paint")
+        assertTrue("paint on the hour hand with tubes on it: $tubed", tubed < painted / 2)
+    }
+
+    private data class Quad(val deg: Double, val what: String, val from: Double, val to: Double)
+
+    /**
+     * Charged past its full colour, what is over spills round the paint,
+     * wider and brighter the more there is; at its colour or under it, the
+     * light round it goes no further than it did.
+     */
+    @Test
+    fun `what the colour has no room for spills round it`() {
+        val now = at(22, 10, 30)
+        val bare = shot(clock(lume = false, night = true, since = 0L))
+        /** How far from the middle of the dot at three light reaches, in its widths, [ms] after the light went. */
+        fun reach(since: Long): Double {
+            val view = clock(lume = true, night = true, since = since)
+            val lit = shot(view)
+            if (since == 0L) save(lit, "lume-blazing")
+            val dot = view.lumeHourForTest(3)
+            val far = (0..200).last { d ->
+                val x = dot[0].toInt() - d
+                Color.green(lit.getPixel(x, dot[1].toInt())) > Color.green(bare.getPixel(x, dot[1].toInt())) + 2
+            }
+            return far / dot[2].toDouble()
+        }
+        val blazing = reach(0L)
+        val settling = reach(10_000L)
+        val settled = reach(120_000L)
+        println("MEASURE the light round a dot reaches %.1f of its radius as the light goes, %.1f ten seconds on and %.1f at two minutes ($now)".format(blazing, settling, settled))
+        assertTrue("no spill as the light goes: $blazing", blazing > 3.2)
+        assertTrue("not drawing in: $settling after $blazing", settling < blazing - 0.4 && settling > settled)
+        assertEquals("a spill with nothing over", 2.0, settled, 0.15)
+    }
+
     /** Offered on the dial's screen, for the dial only, with the night it belongs to. */
     @Test
     fun `offered for the dial, in both languages`() {
         assertTrue(FaceOptions.shows(Face.ANALOG, Prefs.LUME))
         assertFalse(FaceOptions.shows(Face.DIGITAL, Prefs.LUME))
+        for (face in Face.entries) assertEquals("the paint asked of $face", FaceOptions.shows(face, Prefs.LUME), FaceOptions.shows(face, Prefs.LUME_PAINT))
         val english = context.getString(R.string.pref_lume_title)
         val spanish = context.createConfigurationContext(
             android.content.res.Configuration(context.resources.configuration).apply { setLocale(java.util.Locale("es")) }
         ).getString(R.string.pref_lume_title)
         assertTrue("the same in both: $english", english != spanish)
+    }
+
+    private companion object {
+        const val WINDOWS_VISIBLE = "robolectric.areWindowsMarkedVisible"
     }
 }

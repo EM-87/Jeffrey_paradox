@@ -161,6 +161,15 @@ class ClockView @JvmOverloads constructor(
             invalidate()
         }
 
+    /** Which paint, of those a watch can wear — see [LumePaint]. */
+    var lumeKind = LumePaint.GREEN
+        set(value) {
+            if (field == value) return
+            field = value
+            if (windowVisibility == VISIBLE) listenForLight()
+            invalidate()
+        }
+
     /**
      * Whether the dial stands beside the month on a phone on its side —
      * see [Exhibit]. There, at night, the paint keeps its own light as the
@@ -224,13 +233,17 @@ class ClockView @JvmOverloads constructor(
 
     private val mainQueue = android.os.Handler(android.os.Looper.getMainLooper())
 
-    /** When the night began, from which the paint's glow has been falling. */
+    /** When the night began, from which the paint has been giving back what the day put in it — see [LumeCharge]. */
     var lumeChargedAtMs = 0L
-        set(value) { field = value; invalidate() }
+        set(value) {
+            field = value
+            LumeCharge.tonight.nightFrom(value)
+            invalidate()
+        }
 
-    /** How bright the paint looks now, or nought when it is not showing. */
-    private fun lumeGlow(): Float =
-        if (lume && theme.dimmed && !lcd()) Lume.glow(displayNowMs() - lumeChargedAtMs) else 0f
+    /** How bright one of the paint's lights looks [inMs] from now, or nought when it is not showing. */
+    private fun lumeGlow(light: LumePaint.Light = lumeKind.light, inMs: Long = 0L): Float =
+        if (lume && theme.dimmed && !lcd()) lumeKind.glow(light, LumeCharge.tonight, displayNowMs() + inMs) else 0f
 
     private val lumePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -238,13 +251,28 @@ class ClockView @JvmOverloads constructor(
     }
 
     /**
-     * The paint's light now, as a share of the screen's white, its [glow]
-     * now: upright, as bright as the eye takes it; in the exhibit at night
-     * — [kept] — its candelas kept as the screen goes down — see
-     * [Lume.kept].
+     * One of the paint's lights as it is drawn in this frame: its colour,
+     * how bright it looks, and the share of the screen's white that is —
+     * upright, as bright as the eye takes it; in the exhibit at night, its
+     * candelas kept as the screen goes down, see [Lume.kept].
      */
-    private fun lumeShare(glow: Float, kept: Boolean): Double =
-        if (kept) Lume.kept(glow, Surroundings.screenNits(screenLevel())) else glow.toDouble()
+    private inner class LumeNow {
+        var colour = 0
+            private set
+        var glow = 0f
+            private set
+        var share = 0.0
+            private set
+
+        fun read(light: LumePaint.Light, kept: Boolean) {
+            colour = light.colour
+            glow = lumeGlow(light)
+            share = if (kept) Lume.kept(glow, Surroundings.screenNits(screenLevel())) else glow.toDouble()
+        }
+    }
+
+    private val lumeNow = LumeNow()
+    private val lumeAtTwelve = LumeNow()
 
     /** [lumePaint] for the paint itself, in [colour], laid on; or for the light it throws round it, added. */
     private fun lumeCore(colour: Int) {
@@ -258,60 +286,125 @@ class ClockView @JvmOverloads constructor(
     }
 
     /**
-     * The paint on [hand] at [angleDeg]: a strip along the middle of the
-     * hour and minute hands, its light [share] of the screen's white added
-     * to the hand's own, the hand taken down to [keep] of 255 — see
-     * [Lume.over]; or towards the end of the second hand a dot of it, as
-     * at the hours — see [drawLumeDot]. Round the strip, twice as wide,
-     * the light it throws on the hand round it: [LUME_HALO] of what it
-     * gives.
+     * The light round the paint, added to what is there; [draw] draws it so
+     * many times as wide as the paint is. [LUME_HALO] of what the paint
+     * gives over [body], twice as wide, on what is [under] it.
+     *
+     * And for the seconds after a strong light, when the paint has more to
+     * give than its colour has room for, what is over it spills round it,
+     * the wider the more there is, as round any light too bright for the
+     * eye: in rings, each within the one before it and brighter, by the
+     * cube of how far in it is, which to the eye is evenly.
      */
-    private fun drawLumeOn(canvas: Canvas, cx: Float, cy: Float, r: Float, hand: Hand, angleDeg: Float, share: Double, keep: Int) {
+    private inline fun drawLumeRound(light: LumeNow, body: Int, under: Int, keep: Int, draw: (Float) -> Unit) {
+        val over = light.glow - 1f
+        var had = 0.0
+        if (over > 0f) {
+            val face = keptOf(theme.face, keep)
+            for (ring in LUME_RINGS downTo 1) {
+                val within = (LUME_RINGS + 1 - ring) / LUME_RINGS.toDouble()
+                val share = LUME_SPILL * over * within * within * within
+                lumeHalo(Lume.added(face, share, light.colour, had))
+                draw(2f + LUME_SPILL_REACH * over * ring / LUME_RINGS)
+                had = share
+            }
+        }
+        lumeHalo(Lume.added(under, had + Lume.given(body, light.share, light.colour) * LUME_HALO, light.colour, had))
+        draw(2f)
+    }
+
+    /**
+     * The paint on [hand] at [angleDeg]: a strip along the middle of the
+     * hour and minute hands, its light added to the hand's own, the hand
+     * taken down to [keep] of 255 — see [Lume.over]; or towards the end of
+     * the second hand a dot of it, as at the hours — see [drawLumeDot]. Or
+     * a tube let into each of the three — see [drawTube].
+     */
+    private fun drawLumeOn(canvas: Canvas, cx: Float, cy: Float, r: Float, hand: Hand, angleDeg: Float, light: LumeNow, keep: Int) {
         val width = r * widthOf(hand) * faceScale()
         val reach = handReach(hand)
+        if (lumeKind.tubes) {
+            val across = if (hand == Hand.SECOND) width * LUME_DOT else width * 2f * LUME_STRIP
+            val ends = if (hand == Hand.SECOND) TUBE_ON_SECOND else TUBE_ON_HAND
+            drawTube(
+                canvas, pointAt(cx, cy, angleDeg, reach * ends[0]), pointAt(cx, cy, angleDeg, reach * ends[1]),
+                across, light, keptOf(paintOf(hand).color, keep), keep
+            )
+            return
+        }
         if (hand == Hand.SECOND) {
             val dot = pointAt(cx, cy, angleDeg, reach * LUME_DOT_AT)
-            drawLumeDot(canvas, dot.x, dot.y, width * LUME_DOT, share, keep)
+            drawLumeDot(canvas, dot.x, dot.y, width * LUME_DOT, light, keep)
             return
         }
         val body = keptOf(paintOf(hand).color, keep)
         val from = pointAt(cx, cy, angleDeg, reach * LUME_FROM)
         val to = pointAt(cx, cy, angleDeg, reach * LUME_TO)
-        lumeHalo(Lume.added(body, Lume.given(body, share) * LUME_HALO))
-        lumePaint.strokeWidth = width * 2f * LUME_STRIP * 2f
+        val across = width * 2f * LUME_STRIP
+        drawLumeRound(light, body, body, keep) { wide ->
+            lumePaint.strokeWidth = across * wide
+            canvas.drawLine(from.x, from.y, to.x, to.y, lumePaint)
+        }
+        lumeCore(Lume.over(body, light.share, light.colour))
+        lumePaint.strokeWidth = across
         canvas.drawLine(from.x, from.y, to.x, to.y, lumePaint)
-        lumeCore(Lume.over(body, share))
-        lumePaint.strokeWidth = width * 2f * LUME_STRIP
+        lumePaint.xfermode = null
+    }
+
+    /**
+     * A tube of tritium from [from] to [to], [across] wide, on [under]: the
+     * light is on the inside of its wall, so the glass shows down either
+     * side of it, darker; and it is cut square at the ends, as a tube is.
+     */
+    private fun drawTube(canvas: Canvas, from: PointF, to: PointF, across: Float, light: LumeNow, under: Int, keep: Int) {
+        val body = keptOf(theme.tick, keep)
+        drawLumeRound(light, body, under, keep) { wide ->
+            lumePaint.strokeWidth = across * wide
+            canvas.drawLine(from.x, from.y, to.x, to.y, lumePaint)
+        }
+        lumePaint.strokeCap = Paint.Cap.BUTT
+        lumeCore(Lume.over(body, light.share * TUBE_GLASS, light.colour))
+        lumePaint.strokeWidth = across
         canvas.drawLine(from.x, from.y, to.x, to.y, lumePaint)
+        lumeCore(Lume.over(body, light.share, light.colour))
+        lumePaint.strokeWidth = across * TUBE_WITHIN
+        canvas.drawLine(from.x, from.y, to.x, to.y, lumePaint)
+        lumePaint.strokeCap = Paint.Cap.ROUND
         lumePaint.xfermode = null
     }
 
     /**
      * A dot of the paint, at ([x], [y]) and [radius] across the half: the
      * paint's own colour by day — the marks' — taken down to [keep] of
-     * 255, its light [share] of the screen's white added; round it, twice
-     * as wide, the light it throws on the face, [LUME_HALO] of what it
-     * gives. A dot of paint and not a dot of the hand it is on: on the
-     * second hand's red it was the red's light and the paint's together,
-     * olive by dawn.
+     * 255, its light added; round it, the light it throws on the face — see
+     * [drawLumeRound]. A dot of paint and not a dot of the hand it is on:
+     * on the second hand's red it was the red's light and the paint's
+     * together, olive by dawn.
      */
-    private fun drawLumeDot(canvas: Canvas, x: Float, y: Float, radius: Float, share: Double, keep: Int) {
+    private fun drawLumeDot(canvas: Canvas, x: Float, y: Float, radius: Float, light: LumeNow, keep: Int) {
         val body = keptOf(theme.tick, keep)
         lumePaint.style = Paint.Style.FILL
-        lumeHalo(Lume.added(keptOf(theme.face, keep), Lume.given(body, share) * LUME_HALO))
-        canvas.drawCircle(x, y, radius * 2f, lumePaint)
-        lumeCore(Lume.over(body, share))
+        drawLumeRound(light, body, keptOf(theme.face, keep), keep) { wide -> canvas.drawCircle(x, y, radius * wide, lumePaint) }
+        lumeCore(Lume.over(body, light.share, light.colour))
         canvas.drawCircle(x, y, radius, lumePaint)
         lumePaint.style = Paint.Style.STROKE
         lumePaint.xfermode = null
     }
 
-    /** A dot of the paint on each marked hour's mark — see [drawLumeDot]. */
-    private fun drawLumeHours(canvas: Canvas, cx: Float, cy: Float, r: Float, share: Double, keep: Int) {
+    /** The paint on each marked hour's mark: a dot of it — see [drawLumeDot] — or a tube laid along the way to the middle. */
+    private fun drawLumeHours(canvas: Canvas, cx: Float, cy: Float, r: Float, keep: Int) {
         val radius = r * LUME_HOUR * faceScale()
+        val out = apothemRadius() * LUME_HOURS_AT
         for (i in markedHours()) {
-            val at = pointAt(cx, cy, i.toFloat() / hoursOnDial * 360f, apothemRadius() * LUME_HOURS_AT)
-            drawLumeDot(canvas, at.x, at.y, radius, share, keep)
+            val light = if (i == 0) lumeAtTwelve else lumeNow
+            val deg = i.toFloat() / hoursOnDial * 360f
+            if (lumeKind.tubes) {
+                val half = r * TUBE_HALF * faceScale()
+                drawTube(canvas, pointAt(cx, cy, deg, out - half), pointAt(cx, cy, deg, out + half), radius * 2f, light, keptOf(theme.face, keep), keep)
+            } else {
+                val at = pointAt(cx, cy, deg, out)
+                drawLumeDot(canvas, at.x, at.y, radius, light, keep)
+            }
         }
     }
 
@@ -429,19 +522,42 @@ class ClockView @JvmOverloads constructor(
     internal fun glintLightForTest(): DoubleArray = doubleArrayOf(glintExposure(), glintIndoors())
 
     private fun listenForLight() {
-        if (!glassGlint && !(exhibit && lume)) {
+        val charges = lume && lumeKind.charged && theme.dimmed
+        if (!charges) leaveTheLumeInTheDark()
+        if (!glassGlint && !(exhibit && lume) && !charges) {
             stopListeningForLight()
             return
         }
         val watch = ambience ?: Ambience(context).also { made ->
             made.onChange = { invalidate() }
+            made.onLight = { lux ->
+                if (lumeCharging) {
+                    LumeCharge.tonight.lit(lux, displayNowMs())
+                    kickTicker()
+                }
+            }
             ambience = made
         }
-        watch.start(light = glassGlint)
+        if (charges && !lumeCharging) {
+            lumeCharging = true
+            LumeCharge.tonight.lit(watch.reading, displayNowMs())
+        }
+        watch.start(light = glassGlint || charges)
     }
 
     private fun stopListeningForLight() {
         ambience?.stop()
+        leaveTheLumeInTheDark()
+    }
+
+    /** Whether what the light sensor reads is charging the dial's paint: at night, while this is on the screen. */
+    private var lumeCharging = false
+
+    /** Nothing more is known of the light on the paint, and it is taken to be in the dark, as it was. */
+    private fun leaveTheLumeInTheDark() {
+        if (!lumeCharging) return
+        lumeCharging = false
+        LumeCharge.tonight.lit(0.0, displayNowMs())
     }
 
     /**
@@ -817,7 +933,13 @@ class ClockView @JvmOverloads constructor(
      */
     var onPinched: ((Float) -> Boolean)? = null
     var theme: ClockTheme = ClockThemes.MIDNIGHT
-        set(value) { field = value; applyTheme(value); invalidate() }
+        set(value) {
+            field = value
+            applyTheme(value)
+            // The night come or gone, and the paint to be charged or not.
+            if (windowVisibility == VISIBLE) listenForLight()
+            invalidate()
+        }
     var timeZone: TimeZone = TimeZone.getDefault()
         set(value) { field = value; cal.timeZone = value; invalidate() }
 
@@ -1717,8 +1839,15 @@ class ClockView @JvmOverloads constructor(
             return BEAT_MS - Math.floorMod(TimeKeeper.nowMs(), BEAT_MS)
         }
         // Otherwise on the second, so the second hand steps when the second
-        // does rather than a fraction of a second after it.
-        return 1000L - (TimeKeeper.nowMs() % 1000L).coerceIn(0L, 999L)
+        // does rather than a fraction of a second after it; or sooner, for
+        // the paint just after a strong light, which fades faster than that.
+        return minOf(1000L - (TimeKeeper.nowMs() % 1000L).coerceIn(0L, 999L), lumeStepMs())
+    }
+
+    /** How long until the paint looks a step brighter or dimmer than it does, by how fast it is changing now. */
+    private fun lumeStepMs(): Long {
+        val perMs = Math.abs(lumeGlow(inMs = LUME_LOOK_MS) - lumeGlow()) / LUME_LOOK_MS
+        return if (perMs > 0f) (LUME_STEP / perMs).toLong().coerceAtLeast(16L) else Long.MAX_VALUE
     }
 
     /**
@@ -5865,8 +5994,11 @@ class ClockView @JvmOverloads constructor(
         // In the exhibit at night the paint keeps its own light and goes on
         // top of the dial as it goes down: drawn after the dial is.
         val kept = exhibit && glow > 0f
-        val share = lumeShare(glow, kept)
-        if (glow > 0f && !kept) drawLumeHours(canvas, cx, cy, r, share, 255)
+        if (glow > 0f) {
+            lumeNow.read(lumeKind.light, kept)
+            lumeAtTwelve.read(lumeKind.atTwelve, kept)
+            if (!kept) drawLumeHours(canvas, cx, cy, r, 255)
+        }
         dialLabel?.let { label ->
             datePaint.textSize = r * 0.15f
             canvas.drawText(
@@ -5917,7 +6049,7 @@ class ClockView @JvmOverloads constructor(
                 dimPaint.alpha = 255 - keep
                 canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dimPaint)
             }
-            drawLumeHours(canvas, cx, cy, r, share, keep)
+            drawLumeHours(canvas, cx, cy, r, keep)
         }
         tellDialLeft(left)
 
@@ -5937,7 +6069,7 @@ class ClockView @JvmOverloads constructor(
                 body
             )
             body.colorFilter = null
-            if (glow > 0f) drawLumeOn(canvas, cx, cy, r, hand, angle, share, keep)
+            if (glow > 0f) drawLumeOn(canvas, cx, cy, r, hand, angle, lumeNow, keep)
         }
 
         drawFallenBodies(canvas)
@@ -8958,6 +9090,31 @@ class ClockView @JvmOverloads constructor(
         private const val LUME_HOURS_AT = 0.93f
         private const val LUME_HOUR = 0.02f
         private const val LUME_HALO = 0.05
+
+        /**
+         * The light over the paint's full colour: in so many rings round
+         * it, this share of the colour for each time over it looks, and
+         * reaching this many widths of the paint further out for each.
+         */
+        private const val LUME_RINGS = 14
+        private const val LUME_SPILL = 0.12
+        private const val LUME_SPILL_REACH = 2.8f
+
+        /** The least the paint's glow can change by and be seen to, a level of the screen's green; and how far ahead it is looked at to tell how fast it is changing, in milliseconds. */
+        private const val LUME_STEP = 0.01f
+        private const val LUME_LOOK_MS = 100L
+
+        /**
+         * The tubes: from this share of a hand's length to this one, and
+         * near the end of the second hand; half as long as this at the
+         * hours; how much of the light comes through the glass at either
+         * side, and how much of the width is within it.
+         */
+        private val TUBE_ON_HAND = floatArrayOf(0.42f, 0.84f)
+        private val TUBE_ON_SECOND = floatArrayOf(0.64f, 0.80f)
+        private const val TUBE_HALF = 0.05f
+        private const val TUBE_GLASS = 0.35
+        private const val TUBE_WITHIN = 0.62f
 
         /** Where along a hand the tests find it bare: past the paint's strip and its light, short of the tip. */
         private const val BARE_AT = 0.98f

@@ -127,6 +127,15 @@
             android:summary="@string/pref_lume_summary"
             android:title="@string/pref_lume_title" />
 
+        <!-- And which paint: what each is, and does, is said under it for
+             the one chosen. -->
+        <ListPreference
+            android:defaultValue="green"
+            android:entries="@array/lume_paint_entries"
+            android:entryValues="@array/lume_paint_values"
+            android:key="pref_lume_paint"
+            android:title="@string/pref_lume_paint_title" />
+
         <ListPreference
             android:defaultValue="midnight"
             android:entries="@array/theme_entries"

@@ -22,12 +22,23 @@
     <string name="pref_glass_glint_title">Reflejo en el cristal</string>
     <string name="pref_glass_glint_summary">La luz del techo se refleja en el cristal del reloj y se mueve al inclinar el teléfono</string>
     <string name="pref_light_sensor_title">Sensor de luz</string>
-    <string name="light_sensor_none">Este teléfono no tiene: el cristal refleja una habitación iluminada.</string>
+    <string name="light_sensor_none">Este teléfono no tiene: el cristal refleja una habitación iluminada y la pintura luminosa no se recarga.</string>
     <string name="light_sensor_silent">%1$s: aún sin lectura.</string>
     <string name="light_sensor_dark">%1$s: %2$s lux. No ha visto luz en dos días —a oscuras, tapado o sin funcionar—, así que el cristal refleja una habitación iluminada.</string>
-    <string name="light_sensor_working">%1$s: %2$s lux. El cristal lo sigue.</string>
+    <string name="light_sensor_working">%1$s: %2$s lux. El cristal lo sigue, y de noche carga la pintura luminosa.</string>
     <string name="pref_lume_title">Luminiscencia de noche</string>
-    <string name="pref_lume_summary">En el horario nocturno la esfera se oscurece y sus agujas y sus horas brillan como pintura luminiscente, que se va apagando hasta la mañana</string>
+    <string name="pref_lume_summary">En el horario nocturno la esfera se oscurece y sus agujas y sus horas brillan: con pintura que se carga con la luz, con tritio o con radio</string>
+    <string name="pref_lume_paint_title">Con qué brilla</string>
+    <string-array name="lume_paint_entries">
+        <item>Pintura verde</item>
+        <item>Pintura azul</item>
+        <item>Tubos de tritio</item>
+        <item>Radio</item>
+    </string-array>
+    <string name="lume_paint_green_summary">Pintura verde: aluminato de estroncio, como la Super-LumiNova C3. La que más brilla al irse la luz, y se va apagando toda la noche. Una lámpara la recarga poco a poco, y una linterna pegada al teléfono la enciende de golpe unos segundos, si tiene sensor de luz</string>
+    <string name="lume_paint_blue_summary">Pintura azul: su hermana, como la Super-LumiNova BGW9. Se carga y se apaga igual; empieza algo más floja y acaba la noche más viva, porque a oscuras el ojo ve mejor el azul</string>
+    <string name="lume_paint_tritium_summary">Tubos de tritio: tubitos de vidrio, como en los relojes militares, el de las doce naranja. Brillan solos, toda la noche igual, y ninguna luz los carga. Pierden la mitad en doce años</string>
+    <string name="lume_paint_radium_summary">Radio: la pintura de los relojes de 1910 a 1960, como recién puesta. Brilla sola, poco y siempre igual. Los que quedan ya no brillan: el radio sigue ahí, pero ha gastado el sulfuro de cinc que encendía</string>
     <string name="pref_fast_hand_title">Manecilla rápida</string>
 
     <string name="pref_touch_hands_title">Agarrar las manecillas</string>
