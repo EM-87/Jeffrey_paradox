@@ -294,6 +294,12 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **La luz del globo**: el atardecer tiene su color, el sol se refleja en el mar (solo sobre el mapa; la foto del día trae el suyo) y las nubes tienen volumen y una sombra que se alarga.
 * **Las nubes en el widget** (la decisión que quedó abierta en la 40.30, y Eduardo cerró en que sí): lleva las del día, de la clase elegida en la app, con su interruptor en los ajustes del widget. Descarga unos 150 kB al día, y solo si la app no tiene ya esa imagen. Está en la política de privacidad.
 
+**Después de la navideña (40.34, 23 de diciembre).** Cuarta de las cinco, la fidelidad histórica del planetario:
+
+* **La fecha romana**, en dos líneas: el día contado hacia las calendas, nonas o idus, y debajo los cónsules del año (del 1 al 541) o `ANNO DOMINI` (desde el 542).
+* **Las cuñas de −3500 a −3001 ya no son cuñas**: son las marcas redondas de caña que se hacían entonces, y desde −3350 con los signos de día, mes y año.
+* **Las trece obras del futuro, en una página**, con su dibujo, quién la imaginó y dónde lo publicó. Las que no se han encontrado salen como «???».
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:

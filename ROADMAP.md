@@ -27,21 +27,20 @@ Lo que quedó medido y no hecho al unificar el Sol y la Luna:
 ## Rigor histórico del orrery (lo que queda sin hacer)
 
 La escala de escrituras de la fecha quedó así: dígitos encendidos desde
-1970, las mismas cifras en tipo de imprenta de 1600 a 1969, numerales
-romanos del año 1 a 1599, jeroglíficos de −3000 a 0, cuñas de −3500 a
-−3001 y nada antes. Lo que sigue sin ser riguroso, medido contra las
+1970, las mismas cifras en tipo de imprenta de 1600 a 1969, fechas
+romanas del año 1 a 1599, jeroglíficos de −3000 a 0, marcas de caña en
+arcilla de −3500 a −3001 y nada antes. Lo que sigue sin ser riguroso, medido contra las
 fuentes y no corregido:
 
-- **La fecha romana es la nuestra con otras letras**: día·mes·año contados
+- ~~**La fecha romana es la nuestra con otras letras**: día·mes·año contados
   desde el año 1, cuando la era cristiana se propuso en 525 y no fue de uso
   corriente hasta el siglo VIII. Un romano fechaba por cónsules y contaba
   los días hacia las calendas, nonas e idus ("a. d. III Id. Mart."). Hacerlo
   como se hizo con Egipto (año de reinado, estaciones del Nilo) es un
-  calendario romano entero.
-- **Las cuñas son tres mil años más jóvenes que su ventana**: el sistema
+  calendario romano entero~~: hecho en la 40.34.
+- ~~**Las cuñas son tres mil años más jóvenes que su ventana**: el sistema
   posicional en sesentas es de hacia −2000; entre −3500 y −3000 los números
-  eran marcas redondas impresas (protocuneiforme). Ya estaba anotado en
-  `Cuneiform.Word`.
+  eran marcas redondas impresas (protocuneiforme)~~: hecho en la 40.34.
 - **Los nombres latinos de los planetas acaban en 1600**, con los numerales,
   para que toda la pantalla cruce una sola línea; Kepler y Newton todavía
   escribieron en latín.
@@ -1397,9 +1396,10 @@ Lo que queda, y lo que conviene saber:
   foto. El año entero llega en seis actualizaciones.
 - **Las cinco decisiones del futuro** se tomaron como recomendaba el
   documento, sin que el propietario las viera; cualquiera se cambia.
-  Como no hay catálogo, lo que el documento quería contar en él (que con
+  ~~Como no hay catálogo, lo que el documento quería contar en él (que con
   el Sol aligerado a la Tierra le llega la mitad de la luz) no se cuenta
-  en ninguna parte: la burbuja solo dice qué es y quién lo imaginó.
+  en ninguna parte: la burbuja solo dice qué es y quién lo imaginó~~: hay
+  catálogo desde la 40.34, y ahí se cuenta.
 - **El velo lunar se eligió sin capturas.**
 - **En la Luna, un sabotaje escapó**: la anchura con que se mide la
   pendiente es libre (de una hora a un día da lo mismo en tres pasos).
@@ -1989,3 +1989,60 @@ Lo que queda, y lo que conviene saber:
 - **El widget necesita** encendidos en la app el clima y las nubes de satélite: son
   los mismos permisos de red que usa ella.
 - Siguen abiertos de antes los de la lista de la 40.30.
+
+## Fechas de verdad en el planetario, y sus obras reunidas: la 40.34 (23 de diciembre)
+
+La cuarta de las cinco. Lo pedido: la fecha romana de verdad, signos de la edad de
+los años en los que salen, y un catálogo con las obras del futuro.
+
+- **La fecha, como la decía Roma.** Dos líneas. Arriba, el día, contado hacia la
+  próxima de sus tres fechas señaladas —calendas, nonas e idus— con los dos
+  extremos incluidos: el 24 de agosto es `A·D·VIIII·KAL·SEP`, y la víspera,
+  `PRID`. En año bisiesto se dice dos veces el sexto antes de las calendas de
+  marzo, que es de donde viene la palabra bisiesto. Abajo, de quién era el año:
+  sus cónsules, del 1 al 541 (`VESPASIANO·VIIII·ET·TITO·VII·COS`), y desde el 542,
+  cuando ya no se nombraron más, `ANNO·DOMINI`. Debajo sigue diciendo qué día es
+  en nuestro calendario, ahora hasta 1599.
+- **De dónde sale.** La lista es la que un calígrafo de Roma copió para el año 354,
+  corregida con la moderna; los 541 años están repasados en las dos, uno a uno. Los
+  números, como los escribían ellas (IIII, VIIII). Las reglas del día se prueban con
+  la bula que arregló el calendario en 1582, que da siete fechas, y con las que
+  dejaron escritas Plinio, Suetonio y el propio libro del 354.
+- **De −3500 a −3001, arcilla y no cuñas.** Las cuñas son mil años posteriores. Ahora
+  hay lo que dejaba entonces la punta redonda de una caña: la uña de una fina vale
+  uno; su agujero, diez; la uña de una gruesa, sesenta, y con un agujero dentro,
+  seiscientos. Y desde −3350, cuando aparecen los signos, el del sol entre las
+  montañas: con el número detrás son días; con el número dentro, meses; y con un
+  trazo delante, años. Antes de −3350 solo hay números, como en las tablillas.
+- **Las obras del futuro, reunidas.** Una página (Ajustes → Opciones avanzadas →
+  «Obras del futuro», bajo «Futuro imaginado», o tocando la burbuja que cuenta una)
+  con las trece: su dibujo sacado del propio cielo, qué sería, quién la imaginó y
+  dónde lo publicó. Las que no se han encontrado son un disco oscuro y «???». Ahí se
+  cuenta por fin lo que no se contaba en ningún sitio: que con el Sol aligerado a la
+  Tierra le llega la mitad de la luz.
+
+106 roturas a propósito. A la primera escaparon 16: quince tienen ya su prueba, y
+la otra está en una pantalla de barras que ningún reloj usa. Al taparlas salió un
+fallo de verdad: con el teléfono apaisado, la línea que dice qué día es en nuestro
+calendario se salía por debajo de la pantalla.
+
+Suite completa sobre el código final: 2546 pruebas, y no falla ninguna.
+Lint sin errores y con 114 avisos, uno más: propone un plural para «3 de 13
+vistas», que no lo necesita. APK 40.34 (versión 215), 7 514 600 bytes, md5
+`96e0ed919036a98d550962d244d713ce`, firmado con la misma clave de siempre (CN=Weird
+Clock, O=EM-87), para que se instale encima.
+En el Android emulado no se ha pasado: se hará con la 40.35, que lleva lo mismo.
+
+Lo que queda, y lo que conviene saber:
+
+- **Nada de esto se ha visto en su teléfono.**
+- **Los primeros años pueden ir un día fuera.** Los pontífices se equivocaron con
+  los bisiestos al estrenar el calendario de César, y no volvieron a ser uno de
+  cada cuatro hasta el año 4 o el 8, según a quién se lea. Aquí lo son siempre.
+- **El año empieza el 1 de enero**, como para los cónsules. En la Edad Media, según
+  el sitio, empezaba en Navidad, el 1 o el 25 de marzo o en Pascua: un `ANNO DOMINI`
+  de enero o febrero puede ser, en un documento de entonces, el año de antes.
+- **En arcilla, el número del año es nuestro**: los que faltan hasta el año 1. Nadie
+  contaba los años así; las tablillas dicen cuántos, no cuáles.
+- **La fila de las obras solo sale en los ajustes del reloj del globo**, que es el que
+  lleva el planetario en su tarjeta.
