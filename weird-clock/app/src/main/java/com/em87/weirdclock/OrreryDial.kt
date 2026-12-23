@@ -680,7 +680,7 @@ object OrreryDial {
      * if they had no names yet.
      *
      * The date under the dial changes script with the century — figures
-     * back to 1600, Roman letters behind that, hieroglyphs and cuneiform
+     * back to 1600, Roman letters behind that, hieroglyphs and clay
      * further back — and the months round the ring went on saying
      * "Aug" through all of it, which is half a display in one alphabet and
      * half in another. The same rule applies to both now.

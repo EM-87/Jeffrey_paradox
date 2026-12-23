@@ -20,9 +20,10 @@ package com.em87.weirdclock
  * The dates are all real and none of them is close to arguable. The one
  * judgement call is where the naked-eye planets start, since nobody
  * discovered them — they were always up there and somebody eventually
- * wrote them down. That is put at the Mesopotamian star lists, which is
- * also where this clock's dates start being written in wedges, so the two
- * changes happen together and the dial says the same thing twice.
+ * wrote them down. That is put at the oldest records of Mesopotamia's
+ * sky, which is also where this clock's dates change from Egypt's writing
+ * to Uruk's, so the two changes happen together and the dial says the same
+ * thing twice.
  */
 object SkyAge {
 

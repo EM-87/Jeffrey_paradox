@@ -435,6 +435,7 @@
     <string name="sky_opposition">%1$s en su punto más brillante</string>
     <string name="orrery_aligned">%1$s alineados</string>
     <string name="orrery_julian_date">%1$d %2$s %3$s, juliano</string>
+    <string name="orrery_gregorian_date">%1$d %2$s %3$s, gregoriano</string>
     <string name="year_before_christ">%1$d a. C.</string>
 
     <string name="exact_alarms_title">Las alarmas no son exactas en este móvil</string>

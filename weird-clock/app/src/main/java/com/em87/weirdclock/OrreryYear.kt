@@ -16,7 +16,8 @@ package com.em87.weirdclock
  * It is a joke about how far you have wound, and jokes on a clock have to
  * still be legible. Each script keeps the same three groups in the same
  * order — day, month, year — so a year you cannot read is still in the
- * place a year goes.
+ * place a year goes; all but Rome's, which had a way of its own of saying
+ * what day it was and whose year — see [Latin].
  */
 object OrreryYear {
 
@@ -31,11 +32,11 @@ object OrreryYear {
         NONE,
 
         /**
-         * Before Egypt: wedges pressed into clay, in sixties — see
-         * [Cuneiform]. The oldest writing there is, and the reason an hour
-         * has sixty minutes in it.
+         * Before Egypt: the round end of a reed pressed into clay — see
+         * [ProtoCuneiform]. The oldest writing there is, and the reason an
+         * hour has sixty minutes in it.
          */
-        CUNEIFORM,
+        PROTO_CUNEIFORM,
 
         /**
          * Before the year one: the oldest counting there is a picture of.
@@ -45,9 +46,10 @@ object OrreryYear {
         EGYPTIAN,
 
         /**
-         * Before 1600: Roman numerals, cut in capitals — the way a year
-         * was written from the Republic until the figures we use now had
-         * pushed them out. See [ARABIC_FROM].
+         * Before 1600: a date as Rome said it, in its letters and its
+         * numerals, cut in capitals — see [Latin.day] and [Latin.year] —
+         * until the figures we use now had pushed them out. See
+         * [ARABIC_FROM].
          */
         ROMAN,
 
@@ -79,9 +81,9 @@ object OrreryYear {
     /**
      * The year Mesopotamian numerals give out, going back.
      *
-     * Wedges in clay are the oldest writing anybody has, and this is about
-     * where they start: the Uruk tablets are a little after it, and the
-     * clay tokens they grew out of a little before. Past here there is no
+     * Marks in clay are the oldest writing anybody has, and this is about
+     * where they start: the first tablets, with nothing on them but
+     * numbers, are of it, and the clay tokens they grew out of are older. Past here there is no
      * writing, and therefore no dates — not an unknown date, no such
      * thing as a date.
      */
@@ -166,7 +168,7 @@ object OrreryYear {
      * Whether a date is printed rather than lit.
      *
      * Everything from the year one to 1969, in whichever numerals. The
-     * hieroglyphs and the wedges are carved and pressed rather than
+     * hieroglyphs and the clay are carved and pressed rather than
      * displayed at all, so the question does not arise for them.
      */
     fun isPrinted(script: Script): Boolean =
@@ -181,7 +183,7 @@ object OrreryYear {
         // goes away rather than being written in the nearest script to
         // hand.
         year < WRITING_BEGINS -> Script.NONE
-        year < EGYPT_BEGINS -> Script.CUNEIFORM
+        year < EGYPT_BEGINS -> Script.PROTO_CUNEIFORM
         // Roman has no nought and no way to say "before", so the year one
         // is where it gives out — and what is on the other side of it is
         // not an earlier way of writing the same thing, it is an earlier
@@ -201,19 +203,18 @@ object OrreryYear {
      * The day and the month change with it — see
      * [ClockView.orreryDateDigits]. This is only the year part, kept
      * separate because it is the part that decides which alphabet the
-     * whole row is in.
+     * whole row is in. Rome's is not a part of a row: see [Latin.year].
      */
     fun yearText(year: Int, script: Script): String = when {
         // Nothing was written down that far back, so nothing is written
         // here either.
         script == Script.NONE -> ""
-        script == Script.ROMAN && year >= 1 -> Roman.of(year)
         // Egyptian is drawn from the number rather than spelled out of
         // characters — a tally of signs, not a string — so what comes back
         // here is the number itself, and how far back it is. Years before
         // the year one are counted forwards from it the way anybody
         // counts backwards out loud: 44 before, not minus 44.
-        script == Script.EGYPTIAN || script == Script.CUNEIFORM ->
+        script == Script.EGYPTIAN || script == Script.PROTO_CUNEIFORM ->
             (1 - year).coerceAtLeast(1).toString()
         else -> year.toString()
     }

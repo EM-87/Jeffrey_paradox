@@ -56,9 +56,11 @@ class OrreryCalendarTest {
         assertEquals("4 Oct 1582, Julian", skyOn(1582, 10, 4).orreryCalendarNote())
     }
 
+    /** From the reform on, for as long as the date is a Roman one, whose numbers are on no calendar: see [RomanDateTest]. */
     @Test
-    fun `from the reform on there is nothing to say`() {
-        assertNull(skyOn(1582, 10, 15).orreryCalendarNote())
+    fun `from sixteen hundred on there is nothing to say`() {
+        assertEquals("15 Oct 1582, Gregorian", skyOn(1582, 10, 15).orreryCalendarNote())
+        assertNull(skyOn(1600, 1, 1).orreryCalendarNote())
         assertNull(skyOn(1715, 5, 3).orreryCalendarNote())
         assertNull(skyOn(2026, 11, 10).orreryCalendarNote())
     }

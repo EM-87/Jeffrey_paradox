@@ -1347,8 +1347,8 @@ class ClockView @JvmOverloads constructor(
     /** And hieroglyphs. */
     internal fun egyptiansPaintedForTest(): Int = scripts.egyptiansPaintedForTest()
 
-    /** And wedges. */
-    internal fun wedgesPaintedForTest(): Int = scripts.wedgesPaintedForTest()
+    /** And marks of a reed in clay, and signs. */
+    internal fun pressedForTest(): Pair<Int, Int> = scripts.pressedForTest()
 
     /** And characters set in type. */
     internal fun printedCharsForTest(): Int = scripts.printedCharsForTest()
@@ -1372,11 +1372,6 @@ class ClockView @JvmOverloads constructor(
     internal fun drawEgyptianForTest(
         canvas: Canvas, value: Int, x: Float, y: Float, h: Float
     ): Float = scripts.drawEgyptianForTest(canvas, value, x, y, h)
-
-    /** For the camera: one number in wedges, drawn anywhere. */
-    internal fun drawCuneiformForTest(
-        canvas: Canvas, value: Int, x: Float, y: Float, h: Float
-    ): Float = scripts.drawCuneiformForTest(canvas, value, x, y, h)
 
     private val digitalPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -7818,10 +7813,11 @@ class ClockView @JvmOverloads constructor(
         // beside it, and that is two displays sharing a row: the joke is
         // that the sky has been wound somewhere the date is written
         // differently, not that a third of it has.
-        if (script == OrreryYear.Script.ROMAN) {
-            return "${Roman.of(first)} ${Roman.of(second)} " +
-                OrreryYear.yearText(y, script)
-        }
+        //
+        // And Rome's is not our three numbers in its letters: the day by how
+        // long it is to the next of three, and on a line of its own whose
+        // year it was — see [Latin.day] and [Latin.year].
+        if (script == OrreryYear.Script.ROMAN) return "${Latin.day(y, m, d)}\n${Latin.year(resources, y)}"
         // Figures set in type: no noughts in front of a single one, which
         // is a habit of displays with a fixed number of places and not of
         // anybody writing a date down.
@@ -7861,19 +7857,23 @@ class ClockView @JvmOverloads constructor(
      * A word under the date when the calendar it is written in is not the
      * one on the wall: "4 Feb 3000 BC, Julian". Only before the Gregorian
      * reform, where the day and month the sky is wound to are not the
-     * ones a phone would print for that instant; the rest of the time the
-     * date is the date and needs no footnote.
+     * ones a phone would print for that instant, and for as long after it
+     * as the date is a Roman one, which has no number in it that is on any
+     * calendar; the rest of the time the date is the date and needs no
+     * footnote.
      */
     internal fun orreryCalendarNote(): String? {
         val shown = orreryDate()
-        if (!shown.julian) return null
+        if (!shown.julian && orreryScript() != OrreryYear.Script.ROMAN) return null
         val month = java.text.DateFormatSymbols.getInstance().shortMonths[shown.month - 1]
         val year = if (shown.year <= 0) {
             context.getString(R.string.year_before_christ, 1 - shown.year)
         } else {
             shown.year.toString()
         }
-        return context.getString(R.string.orrery_julian_date, shown.day, month, year)
+        return context.getString(
+            if (shown.julian) R.string.orrery_julian_date else R.string.orrery_gregorian_date, shown.day, month, year
+        )
     }
 
     /**
@@ -8191,13 +8191,17 @@ class ClockView @JvmOverloads constructor(
         // On the face it was lying across the orbits, and half of Mars
         // spent the year behind it.
         val digitH = r * 0.13f
-        val under = cy + boundaryRadius(180f) + digitH * 0.4f
-        val yTop = min(under, height - digitH * 1.6f)
         // A sky that writes no date has no row — see [writesDate].
         if (!writesDate) {
             noRow()
             return
         }
+        val script = orreryScript()
+        val date = orreryDateDigits()
+        // And no further down than there is room for what is said under it.
+        val deeper = DateScripts.deeper(date)
+        val under = cy + boundaryRadius(180f) + digitH * 0.4f
+        val yTop = min(under, height - digitH * (1.6f + deeper))
         drawArrows(canvas, cx, yTop, r, digitH, fade)
         // Where the row ended up, so a finger can find it. Recorded rather
         // than worked out twice: the row is placed against the bottom of
@@ -8207,10 +8211,8 @@ class ClockView @JvmOverloads constructor(
         dateRow.set(0f, yTop - digitH * 0.45f, width.toFloat(), yTop + digitH * 1.75f)
         val keep = digitalPaint.alpha
         digitalPaint.alpha = (215 * fade).toInt()
-        val script = orreryScript()
-        val date = orreryDateDigits()
         sevenBarChars = 0
-        // Nothing was written down before the wedges, so nothing is drawn.
+        // Nothing was written down before there was clay to write on, so nothing is drawn.
         // The counters are cleared rather than left at whatever the last
         // legible century put in them, or a test asking "is there a date"
         // gets yesterday's answer.
@@ -8221,11 +8223,11 @@ class ClockView @JvmOverloads constructor(
             dateRow.setEmpty()
             return
         }
-        if (script == OrreryYear.Script.EGYPTIAN || script == OrreryYear.Script.CUNEIFORM) {
+        if (script == OrreryYear.Script.EGYPTIAN || script == OrreryYear.Script.PROTO_CUNEIFORM) {
             if (script == OrreryYear.Script.EGYPTIAN) {
                 scripts.drawEgyptianDate(canvas, scriptFrame(), cx, yTop, digitH)
             } else {
-                scripts.drawCuneiformDate(canvas, scriptFrame(), cx, yTop, digitH)
+                scripts.drawProtoCuneiformDate(canvas, scriptFrame(), cx, yTop, digitH)
             }
             digitalPaint.alpha = keep
             drawOrreryCaptions(canvas, cx, yTop + digitH * 1.45f, r, fade)
@@ -8251,7 +8253,7 @@ class ClockView @JvmOverloads constructor(
             else -> drawSevenSegment(canvas, date, cx, yTop, digitH)
         }
         digitalPaint.alpha = keep
-        drawOrreryCaptions(canvas, cx, yTop + digitH * 1.45f, r, fade)
+        drawOrreryCaptions(canvas, cx, yTop + digitH * (1.45f + deeper), r, fade)
     }
 
     /**

@@ -18,7 +18,7 @@ import kotlin.math.sin
  * shown on one is the same anachronism as Neptune over Babylon, so before
  * 1970 the date is set in serif type: our own figures back to 1600 and
  * Roman numerals before that. Further back still there are hieroglyphs,
- * and behind those, wedges. The sixteen-bar module is the far future's,
+ * and behind those, clay. The sixteen-bar module is the far future's,
  * which writes its day and its month on one.
  *
  * All of it lifted out of [ClockView] whole. It is a thousand lines about
@@ -155,7 +155,8 @@ class DateScripts {
         barsPainted = 0
         yautjaChars = 0
         egyptiansPainted = 0
-        wedgesPainted = 0
+        pressedMarks = 0
+        signsPressed = 0
         printedChars = 0
         screenChars = 0
     }
@@ -528,10 +529,8 @@ class DateScripts {
         val wide = moduleW * span
         val keepStyle = glyphPaint.style
         glyphPaint.style = Paint.Style.FILL
+        nothingWritten()
         barsPainted = masks.size
-        egyptiansPainted = 0
-        wedgesPainted = 0
-        printedChars = 0
         // Vertically centred on the line the seven-bar row would have
         // used, so switching script does not make the date jump.
         segments.row(
@@ -619,11 +618,8 @@ class DateScripts {
             }
             if (i < words.size - 1) x += gap
         }
+        nothingWritten()
         egyptiansPainted = carved
-        barsPainted = 0
-        wedgesPainted = 0
-        printedChars = 0
-        screenChars = 0
     }
 
     /**
@@ -655,243 +651,188 @@ class DateScripts {
         return drawEgyptianNumber(canvas, value, x, y, h, h * 0.34f)
     }
 
-    // -------------------------------------------------------------- the wedges
+    // ---------------------------------------------------------------- clay
+
+    /** What is pressed deep into the clay, what is only drawn round it, and the lines between one case of a tablet and the next. */
+    private val pressed = Path()
+    private val drawn = Path()
+    private val ruled = Path()
 
     /**
-     * The word signs a wedge date is built from — see [Cuneiform.Word].
-     *
-     * Made of the same two impressions everything else in this script is,
-     * because that is all a reed has: MU is a vertical wedge crossed by
-     * two horizontals, ITI is a vertical with a corner wedge tucked into
-     * it, and UD is the sun on the horizon — a horizontal with a wedge
-     * rising out of it. Reduced hard, as everything on this row is, to
-     * whatever tells them apart at forty pixels.
+     * One mark of a reed — see [ProtoCuneiform.Mark] — with its corner at
+     * ([x], [y]), [k] times as big as it usually is in a row a hundred high:
+     * the deep end filled and the shallow one a line round it. [upright] for
+     * the ones that count days, which hang from their deep end. Comes back
+     * with how wide it is.
      */
-    private fun drawCuneiformWord(
-        canvas: Canvas, word: Cuneiform.Word, x: Float, y: Float, w: Float, h: Float
-    ) {
-        when (word) {
-            // MU, the year: an upright with two strokes across it.
-            Cuneiform.Word.YEAR -> {
-                drawWedge(canvas, false, x + w * 0.34f, y, w * 0.42f, h)
-                drawHorizontalWedge(canvas, x, y + h * 0.20f, w, h * 0.20f)
-                drawHorizontalWedge(canvas, x, y + h * 0.58f, w, h * 0.20f)
-            }
-            // ITI, the month: an upright with the corner wedge beside it.
-            Cuneiform.Word.MONTH -> {
-                drawWedge(canvas, false, x + w * 0.04f, y, w * 0.40f, h)
-                drawWedge(canvas, true, x + w * 0.46f, y + h * 0.10f, w * 0.54f, h * 0.60f)
-            }
-            // UD, the day: the sun coming up over a line.
-            Cuneiform.Word.DAY -> {
-                drawHorizontalWedge(canvas, x, y + h * 0.62f, w, h * 0.22f)
-                drawWedge(canvas, true, x + w * 0.18f, y + h * 0.10f, w * 0.64f, h * 0.46f)
-            }
+    private fun press(mark: ProtoCuneiform.Mark, x: Float, y: Float, k: Float = 1f, upright: Boolean = false): Float {
+        val thick = mark == ProtoCuneiform.Mark.SIXTY || mark == ProtoCuneiform.Mark.SIX_HUNDRED
+        val across = (if (thick) THICK else THIN) * k
+        val long = across * 1.14f
+        if (mark == ProtoCuneiform.Mark.TEN) {
+            pressed.addCircle(x + HOLE * k, y + across / 2f, HOLE * k, Path.Direction.CW)
+            return 2f * HOLE * k
         }
-    }
-
-    /**
-     * A wedge lying on its side: the same impression, made with the reed
-     * turned through a right angle.
-     *
-     * A third shape only in the sense that a letter turned on its side is
-     * a third letter — the scribes had the one stylus and used it every
-     * way round, and the horizontal is as common on a tablet as the
-     * upright. It is not one of the two *numerals*, which is why it lives
-     * here with the words rather than in [drawWedge].
-     */
-    private fun drawHorizontalWedge(
-        canvas: Canvas, x: Float, y: Float, w: Float, h: Float
-    ) {
-        glyphPath.reset()
-        val cy = y + h / 2f
-        glyphPath.moveTo(x + w * 0.06f, cy - h * 0.34f)
-        glyphPath.lineTo(x + w * 0.06f, cy + h * 0.34f)
-        glyphPath.lineTo(x + w * 0.46f, cy + h * 0.11f)
-        glyphPath.lineTo(x + w * 0.96f, cy)
-        glyphPath.lineTo(x + w * 0.46f, cy - h * 0.11f)
-        glyphPath.close()
-        canvas.drawPath(glyphPath, wedgePaint)
-    }
-
-    /**
-     * One impression of a reed in clay: either the vertical wedge worth
-     * one or the corner wedge worth ten.
-     *
-     * There are only two signs in the whole system, and they are the same
-     * stylus held two ways: end-on it leaves a long tapering nail, and
-     * turned on its corner it leaves a short hook. So they are drawn as
-     * two triangles with deliberately opposite proportions — the one tall
-     * and narrow with its point straight down, the ten wide and short with
-     * its point down and to the left — because the only thing a reader has
-     * to do with these is tell them apart at a glance in a row of nine.
-     *
-     * Filled, not stroked, which is where they differ from the hieroglyphs
-     * next door: a carved outline is a drawing of a thing, and a wedge is
-     * a hole punched in a surface.
-     */
-    private fun drawWedge(canvas: Canvas, ten: Boolean, x: Float, y: Float, w: Float, h: Float) {
-        glyphPath.reset()
-        if (ten) {
-            // The corner wedge: a flat head across the top and the point
-            // dropping away to the left, the way the corner of the reed
-            // comes out of the clay.
-            glyphPath.moveTo(x + w * 0.06f, y + h * 0.16f)
-            glyphPath.lineTo(x + w * 0.94f, y + h * 0.30f)
-            glyphPath.lineTo(x + w * 0.10f, y + h * 0.84f)
-        } else {
-            // The vertical wedge: a head at the top and a long tail to a
-            // point at the bottom. Five corners rather than three, because
-            // a plain triangle at this size is a spike and this has to
-            // read as something that was pressed.
-            val cx = x + w / 2f
-            glyphPath.moveTo(cx - w * 0.34f, y + h * 0.08f)
-            glyphPath.lineTo(cx + w * 0.34f, y + h * 0.08f)
-            glyphPath.lineTo(cx + w * 0.11f, y + h * 0.46f)
-            glyphPath.lineTo(cx, y + h * 0.94f)
-            glyphPath.lineTo(cx - w * 0.11f, y + h * 0.46f)
+        val straight = long * 0.36f
+        val deep = across * 0.36f
+        if (upright) {
+            drawn.moveTo(x, y)
+            drawn.lineTo(x, y + straight)
+            drawn.cubicTo(x, y + long * 1.21f, x + across, y + long * 1.21f, x + across, y + straight)
+            drawn.lineTo(x + across, y)
+            drawn.close()
+            pressed.moveTo(x, y)
+            pressed.cubicTo(x + across * 0.1f, y + deep, x + across * 0.9f, y + deep, x + across, y)
+            pressed.close()
+            return across
         }
-        glyphPath.close()
-        canvas.drawPath(glyphPath, wedgePaint)
+        drawn.moveTo(x, y)
+        drawn.lineTo(x + straight, y)
+        drawn.cubicTo(x + long * 1.21f, y, x + long * 1.21f, y + across, x + straight, y + across)
+        drawn.lineTo(x, y + across)
+        drawn.close()
+        pressed.moveTo(x, y)
+        pressed.cubicTo(x + deep, y + across * 0.1f, x + deep, y + across * 0.9f, x, y + across)
+        pressed.close()
+        if (mark == ProtoCuneiform.Mark.SIX_HUNDRED) pressed.addCircle(x + long * 0.6f, y + across / 2f, across * 0.17f, Path.Direction.CW)
+        return long
     }
 
     /**
-     * A whole number in wedges: its sexagesimal places, most significant
-     * first, tens before ones inside each place.
-     *
-     * The gap between places is wider than the gap inside one, and it has
-     * to be: place value with no nought means the only thing separating
-     * "one, twenty" from "eighty" is white space, and if the two gaps look
-     * alike the number cannot be read at all. An empty place — the hole
-     * where a nought would go — is that gap and nothing else, which is
-     * precisely the ambiguity the scribes lived with.
-     *
-     * Comes back with the width it used, since like the hieroglyphs a
-     * number's width here depends on the number.
+     * A number in them from [x], half way up at [middle]: the same marks
+     * together, in one row to three and in as many as [rows] past that.
+     * Comes back with where it ends.
      */
-    private fun drawCuneiformNumber(
-        canvas: Canvas, value: Int, x: Float, y: Float, h: Float, unit: Float
-    ): Float {
+    private fun pressNumber(value: Int, x: Float, middle: Float, k: Float = 1f, upright: Boolean = false, rows: Int = 2): Float {
         var at = x
-        val places = Cuneiform.places(value)
-        for ((i, place) in places.withIndex()) {
-            for ((isTen, count) in listOf(true to place.tens, false to place.ones)) {
-                if (count == 0) continue
-                val rows = Cuneiform.rowsFor(count)
-                val across = Cuneiform.perRow(count)
-                val cellH = h / rows
-                // The ten is a squat hook and the one a tall nail, so they
-                // are given cells of different shapes to sit in.
-                val cellW = if (isTen) unit else unit * 0.62f
-                for (k in 0 until count) {
-                    val row = k / across
-                    val col = k % across
-                    val inRow = minOf(across, count - row * across)
-                    val indent = (across - inRow) / 2f
-                    drawWedge(
-                        canvas, isTen,
-                        at + (col + indent) * cellW, y + row * cellH,
-                        cellW, cellH
-                    )
-                }
-                at += across * cellW + unit * Cuneiform.GROUP_GAP
+        for ((mark, count) in ProtoCuneiform.tally(value)) {
+            val deep = if (count <= 3) 1 else minOf(rows, (count + 2) / 3)
+            val across = (count + deep - 1) / deep
+            val tall = (if (mark == ProtoCuneiform.Mark.SIXTY || mark == ProtoCuneiform.Mark.SIX_HUNDRED) THICK else THIN) * k
+            val apart = APART * (0.4f + 0.6f * k)
+            val step = tall + apart
+            var wide = 0f
+            for (i in 0 until count) {
+                val y = middle + (i / across - (deep - 1) / 2f) * step - tall / 2f
+                wide = press(mark, at + (i % across) * (wide + apart), y, k, upright)
+                pressedMarks++
             }
-            if (i < places.size - 1) at += unit * Cuneiform.PLACE_GAP
+            at += across * (wide + apart) + apart / 2f
         }
-        return at - x
+        return at - APART * (0.4f + 0.6f * k) * 1.5f
     }
 
     /**
-     * The date in wedges: three numbers, each in sixties.
-     *
-     * Measured before it is drawn for the same reason the hieroglyphs are
-     * — nine wedges is wider than one — and laid out on the same line, so
-     * winding across the handover at three thousand before Christ changes
-     * the writing without moving the row.
+     * The sun between the mountains, with its corner at [x]: a long bow,
+     * and a shorter one from it and back to it that shuts the sun in. As
+     * wide as [wide], and shut in for as much of a hundred as [tall].
      */
-    fun drawCuneiformDate(canvas: Canvas, frame: Frame, cx: Float, top: Float, digitH: Float) {
-        // The astronomers' calendar and not the phone's — see
-        // [AstroCalendar] — as the rest of this row is.
-        val shown = AstroCalendar.dateAt(
-            frame.atMs, TimeZone.getDefault().getOffset(frame.atMs)
-        )
-        val d = shown.day
-        val m = shown.month
-        val y = shown.year
-        val parts = intArrayOf(
-            if (frame.dayFirst) d else m,
-            if (frame.dayFirst) m else d,
-            (1 - y).coerceAtLeast(1)
-        )
-        val h = digitH * 1.05f
-        var unit = h * 0.30f
-        // Twice the gap between two sexagesimal places, which is itself
-        // much wider than the gap inside one. Three widths of white space,
-        // each meaning something different, and they have to be plainly
-        // ordered or the year's own place break reads as the break between
-        // the month and the year — which is what it did.
-        var gap = unit * Cuneiform.PLACE_GAP * 2.2f
-        fun widthOfNumber(v: Int): Float {
-            val places = Cuneiform.places(v)
-            var w = 0f
-            for (place in places) {
-                if (place.tens > 0) w += Cuneiform.perRow(place.tens) * unit + unit * Cuneiform.GROUP_GAP
-                if (place.ones > 0) w += Cuneiform.perRow(place.ones) * unit * 0.62f + unit * Cuneiform.GROUP_GAP
-            }
-            return w + (places.size - 1).coerceAtLeast(0) * unit * Cuneiform.PLACE_GAP
-        }
-        val words = if (frame.dayFirst) {
-            listOf(Cuneiform.Word.DAY, Cuneiform.Word.MONTH, Cuneiform.Word.YEAR)
-        } else {
-            listOf(Cuneiform.Word.MONTH, Cuneiform.Word.DAY, Cuneiform.Word.YEAR)
-        }
-        var wide = parts.sumOf { widthOfNumber(it).toDouble() }.toFloat() + gap * 2f +
-            parts.size * (unit * 1.15f + unit * Cuneiform.GROUP_GAP * 2f)
-        val room = frame.boxWidth * 0.86f
-        if (wide > room && wide > 0f) {
-            val k = room / wide
-            unit *= k
-            gap *= k
-            wide = room
-        }
-        wedgePaint.color = frame.ink.color
-        wedgePaint.alpha = frame.ink.alpha
-        var x = cx - wide / 2f
-        for ((i, value) in parts.withIndex()) {
-            // The word first, then the number it counts. A tablet does not
-            // date itself with three bare numbers in a row: it writes MU,
-            // ITI, UD — year, month, day — in front of each one, and those
-            // are among the commonest signs there are, because nearly
-            // every tablet is dated. See [Cuneiform.Word] for how far this
-            // can honestly be taken.
-            drawCuneiformWord(canvas, words[i], x, top, unit * 1.15f, h)
-            x += unit * 1.15f + unit * Cuneiform.GROUP_GAP * 2f
-            x += drawCuneiformNumber(canvas, value, x, top, h, unit)
-            if (i < parts.size - 1) x += gap
-        }
-        wedgesPainted = parts.sumOf { Cuneiform.wedgeCount(it) } + words.size
-        barsPainted = 0
-        egyptiansPainted = 0
-        printedChars = 0
-        screenChars = 0
+    private fun drawSun(x: Float, wide: Float, tall: Float): Float {
+        drawn.moveTo(x + wide * 0.18f, 0f)
+        drawn.cubicTo(x + wide * 0.62f, 5f, x + wide, 26f, x + wide, 48f)
+        drawn.cubicTo(x + wide, 75f, x + wide * 0.66f, 94f, x + wide * 0.12f, 100f)
+        val top = 50f - tall / 2f
+        val foot = 50f + tall / 2f
+        drawn.moveTo(x + wide * along(top, 0f, 5f, 26f, 48f, 0.18f, 0.62f, 1f, 1f), top)
+        drawn.cubicTo(x + wide * 0.12f, top, x, 50f - tall * 0.30f, x, 50f)
+        drawn.cubicTo(x, 50f + tall * 0.30f, x + wide * 0.10f, foot, x + wide * along(foot, 48f, 75f, 94f, 100f, 1f, 1f, 0.66f, 0.12f), foot)
+        signsPressed++
+        return x + wide
     }
 
-    /** For the tests: wedges in the last row the sky wrote. */
-    internal fun wedgesPaintedForTest(): Int = wedgesPainted
-
-    private var wedgesPainted = 0
+    /** How far across a curve is where it is as far down as [y]: one that only goes down, by its four points down and its four across. */
+    private fun along(y: Float, y0: Float, y1: Float, y2: Float, y3: Float, x0: Float, x1: Float, x2: Float, x3: Float): Float {
+        fun at(t: Float, a: Float, b: Float, c: Float, d: Float): Float {
+            val u = 1f - t
+            return u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d
+        }
+        var from = 0f
+        var to = 1f
+        repeat(14) {
+            val half = (from + to) / 2f
+            if (at(half, y0, y1, y2, y3) < y) from = half else to = half
+        }
+        return at(from, x0, x1, x2, x3)
+    }
 
     /**
-     * The clay the wedges are pressed into.
+     * The date in clay: three counts, each in a case of its own, by the
+     * calendar the rest of the row goes by and in the order this phone puts
+     * a day and a month. Before there were signs — see
+     * [ProtoCuneiform.SIGNS_FROM] — the numbers and nothing else.
      *
-     * Solid, where the hieroglyphs next door are outlines: a carved sign
-     * is a line drawn round a thing and a wedge is a hole punched in a
-     * surface, and at this size the difference between the two is most of
-     * what tells the two scripts apart.
+     * Laid out in a row a hundred high, however long that comes to, and
+     * then as big as there is room for.
      */
-    private val wedgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
+    fun drawProtoCuneiformDate(canvas: Canvas, frame: Frame, cx: Float, top: Float, digitH: Float) {
+        nothingWritten()
+        val shown = AstroCalendar.dateAt(frame.atMs, TimeZone.getDefault().getOffset(frame.atMs))
+        val signs = shown.year >= ProtoCuneiform.SIGNS_FROM
+        pressed.reset()
+        drawn.reset()
+        ruled.reset()
+        var x = 0f
+        for (case in 0 until 3) {
+            if (case > 0) {
+                ruled.moveTo(x + CASE, 0f)
+                ruled.lineTo(x + CASE, 100f)
+                x += 2f * CASE
+            }
+            x = when {
+                case == 2 -> pressYear(1 - shown.year, x, signs)
+                (case == 0) == frame.dayFirst -> pressDay(shown.day, x, signs)
+                else -> pressMonth(shown.month, x, signs)
+            }
+        }
+        val high = digitH * 1.15f
+        val k = min(high / 100f, frame.boxWidth * 0.94f / x)
+        canvas.save()
+        canvas.translate(cx - x * k / 2f, top + (digitH - 100f * k) / 2f)
+        canvas.scale(k, k)
+        glyphPaint.color = frame.ink.color
+        glyphPaint.alpha = frame.ink.alpha
+        canvas.drawPath(pressed, glyphPaint)
+        carvedPaint.color = frame.ink.color
+        carvedPaint.alpha = frame.ink.alpha
+        carvedPaint.strokeWidth = 4.4f
+        canvas.drawPath(drawn, carvedPaint)
+        carvedPaint.alpha = frame.ink.alpha / 2
+        carvedPaint.strokeWidth = 2.5f
+        canvas.drawPath(ruled, carvedPaint)
+        canvas.restore()
     }
+
+    /** So many days: the number after the sun, its ones hanging. */
+    private fun pressDay(day: Int, x: Float, signs: Boolean): Float =
+        if (signs) pressNumber(day, drawSun(x, 42f, 52f) + 14f, 50f, upright = true) else pressNumber(day, x, 50f)
+
+    /** So many months: the number inside it, and the sun as wide as that takes. */
+    private fun pressMonth(month: Int, x: Float, signs: Boolean): Float {
+        if (!signs) return pressNumber(month, x, 50f)
+        // An eye is as wide as it is only in the middle: with three rows in
+        // it, the first and the last need room at the corners, and most of
+        // all at the lower right, where the bow has begun to turn in.
+        val rows = month in 7..9
+        val inside = pressNumber(month, x + (if (rows) 19f else 12f), 50f, k = 0.52f, rows = 3)
+        return drawSun(x, inside - x + (if (rows) 35f else 15f), 86f)
+    }
+
+    /** So many years: the number, and after it the sun with a stroke before it. */
+    private fun pressYear(years: Int, x: Float, signs: Boolean): Float {
+        val after = pressNumber(years, x, 50f)
+        if (!signs) return after
+        val from = after + 12f
+        drawn.moveTo(from + 4f, 50f)
+        drawn.lineTo(from + 26f, 50f)
+        pressed.addCircle(from + 4f, 50f, 5.5f, Path.Direction.CW)
+        return drawSun(from + 26f, 42f, 52f)
+    }
+
+    /** For the tests: marks of a reed in the last row the sky wrote, and signs. */
+    internal fun pressedForTest(): Pair<Int, Int> = pressedMarks to signsPressed
+
+    private var pressedMarks = 0
+    private var signsPressed = 0
 
     // ------------------------------------------------------------- printed
 
@@ -917,35 +858,46 @@ class DateScripts {
     /**
      * A date set in type rather than lit up.
      *
-     * Fitted to the row the same way the bar displays are, because a Roman
-     * date is not a fixed number of characters wide —
-     * `XXVIII·XII·MDLXXXVIII` is twenty-one of them — and a size that
-     * suits `I·I·MD` runs a long year off both edges of the phone.
-     *
      * Sat on the same line as every other display, so winding across 1970
      * changes the face without moving the row.
+     *
+     * A Roman one is two lines, the day and whose year it was — see
+     * [Latin]. Each as big as the longest there usually is can be, and not
+     * as big as it can be itself, or the two of them would swell and shrink
+     * by the day.
      */
     fun drawPrintedDate(
         canvas: Canvas, frame: Frame, text: String, cx: Float, top: Float, digitH: Float
     ) {
         nothingWritten()
-        if (text.isEmpty()) return
-        // The groups are separated by a space in the string; on a printed
-        // date a middle dot is what a Roman inscription actually used, and
-        // it stops a long date reading as one word.
-        val set = text.replace(' ', '·')
         printedPaint.color = frame.ink.color
         printedPaint.alpha = frame.ink.alpha
-        printedPaint.textSize = digitH * 1.10f
-        val room = frame.boxWidth * 0.86f
-        val wide = printedPaint.measureText(set)
-        if (wide > room && wide > 0f) printedPaint.textSize *= room / wide
-        // Centred on the line the lit displays use, so the row does not
-        // jump as the sky is wound across 1970.
-        val metrics = printedPaint.fontMetrics
-        val y = top + (digitH - (metrics.descent - metrics.ascent)) / 2f - metrics.ascent
-        canvas.drawText(set, cx, y, printedPaint)
-        printedChars = set.length
+        val lines = text.split('\n')
+        if (lines.size == 1) {
+            printedPaint.textSize = digitH * 1.10f
+            // Centred on the line the lit displays use, so the row does not
+            // jump as the sky is wound across 1970.
+            val metrics = printedPaint.fontMetrics
+            canvas.drawText(text, cx, top + (digitH - (metrics.descent - metrics.ascent)) / 2f - metrics.ascent, printedPaint)
+        } else {
+            drawInscribed(canvas, lines[0], cx, top + digitH * 0.66f, digitH * 0.84f, frame.boxWidth * 0.88f)
+            drawInscribed(canvas, lines[1], cx, top + digitH * 1.32f, digitH * 0.52f, frame.boxWidth * 0.88f)
+        }
+        printedChars = text.length
+    }
+
+    /**
+     * One line of a Roman date, with its foot at [y]: as big as [size], or
+     * as there is [room] for, which for the names of two emperors is less.
+     * Its words are a middle dot apart, which is what an inscription put
+     * between them.
+     */
+    private fun drawInscribed(canvas: Canvas, text: String, cx: Float, y: Float, size: Float, room: Float) {
+        val cut = text.replace(' ', '·')
+        printedPaint.textSize = size
+        val wide = printedPaint.measureText(cut)
+        if (wide > room) printedPaint.textSize *= room / wide
+        canvas.drawText(cut, cx, y, printedPaint)
     }
 
     /** For the tests: characters set in type in the last row the sky wrote. */
@@ -1013,15 +965,6 @@ class DateScripts {
         boxWidth = boxWidth
     )
 
-    /** For the camera: one number in wedges, drawn anywhere. */
-    internal fun drawCuneiformForTest(
-        canvas: Canvas, value: Int, x: Float, y: Float, h: Float
-    ): Float {
-        wedgePaint.color = android.graphics.Color.WHITE
-        wedgePaint.alpha = 255
-        return drawCuneiformNumber(canvas, value, x, y, h, h * 0.30f)
-    }
-
     /**
      * For the camera: a row of one of the other displays, drawn anywhere.
      *
@@ -1035,5 +978,20 @@ class DateScripts {
         starFrom: Int = Int.MAX_VALUE, boxWidth: Int = 4000
     ) {
         drawOtherScript(canvas, whiteFrame(boxWidth), text, cx, top, digitH, starFrom)
+    }
+
+    companion object {
+
+        /** How big what a reed leaves is, in a row a hundred high: a thick one across, a thin one across, half the hole of a thin one upright; and how far the line between two cases is from either. */
+        private const val THICK = 44f
+        private const val THIN = 27f
+        private const val HOLE = 11.5f
+        private const val CASE = 15f
+
+        /** And how far one mark is from the next: twice as far as the line round it is thick, so that there is as much clay as line. */
+        private const val APART = 10f
+
+        /** How much further down than under a date of one line whatever is said under [date] goes, in heights of the row. */
+        fun deeper(date: String): Float = if ('\n' in date) 0.6f else 0f
     }
 }

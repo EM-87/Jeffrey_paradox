@@ -222,29 +222,14 @@ class OrreryYearTest {
         assertEquals(2013, OrreryYear.SCREEN_FROM)
     }
 
-    /** Roman years are Roman; the others stay as figures. */
+    /** The years since are figures; and before them, a Roman one is somebody's — see [RomanDateTest]. */
     @Test
-    fun `only the years before 1600 are written in letters`() {
-        assertEquals("MDXCIX", OrreryYear.yearText(1599, OrreryYear.Script.ROMAN))
+    fun `the years from 1600 are written in figures`() {
+        assertEquals("1600", OrreryYear.yearText(1600, OrreryYear.Script.PRINTED))
         assertEquals("1750", OrreryYear.yearText(1750, OrreryYear.Script.PRINTED))
         assertEquals("1999", OrreryYear.yearText(1999, OrreryYear.Script.DIGITS))
         assertEquals("2026", OrreryYear.yearText(2026, OrreryYear.Script.SCREEN))
         assertEquals("3211", OrreryYear.yearText(3211, OrreryYear.Script.YAUTJA))
-    }
-
-    /**
-     * And a year Roman cannot say is not said in Roman.
-     *
-     * There is no nought in it and no way to say "before", so wound back
-     * past the year one the Roman writer returns an empty string — a date
-     * with a hole where its year should be, which looks like a display
-     * fault rather than like a very old date.
-     */
-    @Test
-    fun `a year before Rome is not written in Roman`() {
-        assertEquals("0", OrreryYear.yearText(0, OrreryYear.Script.ROMAN))
-        assertEquals("-44", OrreryYear.yearText(-44, OrreryYear.Script.ROMAN))
-        assertEquals("I", OrreryYear.yearText(1, OrreryYear.Script.ROMAN))
     }
 
     // ------------------------------------------------- on the dial
@@ -272,24 +257,17 @@ class OrreryYearTest {
                 "the sky is writing $year in the wrong alphabet",
                 OrreryYear.scriptFor(year), clock.orreryScript()
             )
-            assertTrue(
-                "'$text' does not end with the year it is standing on",
-                text.endsWith(OrreryYear.yearText(year, OrreryYear.scriptFor(year)))
-            )
-            // Roman groups are spaced; digits are separated by an oblique
-            // stroke, which is a thing the seven-bar row draws for itself.
-            val groups = text.split(" ", "/")
-            assertEquals("'$text' is not a day, a month and a year", 3, groups.size)
             if (OrreryYear.scriptFor(year) == OrreryYear.Script.ROMAN) {
-                assertTrue(
-                    "'$text' has Arabic digits in it beside a Roman year",
-                    groups.all { g -> g.none { it.isDigit() } }
-                )
-                assertTrue(
-                    "'$text' is not written in Roman letters at all",
-                    groups.all { g -> g.all { it in "IVXLCDM" } }
-                )
+                assertEquals("XVII KAL IVL\nANNO DOMINI MD", text)
             } else {
+                assertTrue(
+                    "'$text' does not end with the year it is standing on",
+                    text.endsWith(OrreryYear.yearText(year, OrreryYear.scriptFor(year)))
+                )
+                // Separated by an oblique stroke, which is a thing the
+                // seven-bar row draws for itself.
+                val groups = text.split("/")
+                assertEquals("'$text' is not a day, a month and a year", 3, groups.size)
                 assertTrue(
                     "'$text' is not day, month and year in digits",
                     groups.all { g -> g.all { it.isDigit() } }
@@ -503,7 +481,7 @@ class OrreryYearTest {
         )
         assertTrue(OrreryYear.isPrinted(OrreryYear.scriptFor(1599)))
         assertTrue(OrreryYear.isPrinted(OrreryYear.scriptFor(1)))
-        // Nothing else is ever printed: the hieroglyphs and the wedges are
+        // Nothing else is ever printed: the hieroglyphs and the clay are
         // carved and pressed rather than displayed at all.
         assertTrue(!OrreryYear.isPrinted(OrreryYear.scriptFor(-1250)))
         assertTrue(!OrreryYear.isPrinted(OrreryYear.scriptFor(-3200)))

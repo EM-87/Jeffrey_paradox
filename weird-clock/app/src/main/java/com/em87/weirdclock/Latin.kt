@@ -43,4 +43,59 @@ object Latin {
         ides(month) -> "ID"
         else -> null
     }
+
+    /**
+     * A day as Rome said it: by how long it was to the next of those three,
+     * the day itself and the other both counted. So the 13th of March is
+     * the third before the Ides, A D III ID MAR, and the 14th is not the
+     * second but the eve, PRID ID MAR; and what is left of a month after
+     * its Ides is before the Kalends of the next, so that Christmas was the
+     * eighth before the Kalends of January.
+     *
+     * In a leap year the day more is not at the end of February but after
+     * the 23rd: the sixth before the Kalends of March is said twice, the
+     * 24th as BIS VI, and that is what "bissextile" means.
+     *
+     * Four by the numbers as the lists of the time have them, IIII and
+     * VIIII. Once there are no more consuls — see [Consuls] — they are ours,
+     * and without the A D, which is ante diem and would be read by then as
+     * something else: "XII Kalendas Aprilis", says the bull that mended the
+     * calendar in 1582, of the 21st of March.
+     */
+    fun day(year: Int, month: Int, day: Int): String {
+        val ancient = year <= Consuls.LAST
+        // In both calendars, as far as this goes, which is to 1599.
+        val leap = month == 2 && year % 4 == 0
+        val after = day > ides(month)
+        val mark = if (day == 1 || after) "KAL" else if (day <= nones(month)) "NON" else "ID"
+        val of = MONTHS_SHORT[if (after) month % 12 else month - 1]
+        val left = when {
+            day == 1 -> 1
+            after -> AstroCalendar.epochDayOf(year + month / 12, month % 12 + 1, 1) -
+                AstroCalendar.epochDayOf(year, month, day) + (if (leap && day <= 24) 0 else 1)
+            day <= nones(month) -> nones(month) - day + 1
+            else -> ides(month) - day + 1
+        }
+        return when (left) {
+            1 -> "$mark $of"
+            2 -> "PRID $mark $of"
+            else -> (if (ancient) "A D " else "") + (if (leap && day == 24) "BIS " else "") +
+                (if (ancient) Roman.added(left) else Roman.of(left)) + " $mark $of"
+        }
+    }
+
+    /**
+     * And the year: by its consuls while there were any — see [Consuls] —
+     * and after them by the Lord's, as a monk called Dionysius had begun to
+     * count it in 525. From the first of January, as the consuls' was, which
+     * not everybody's of the Lord's was: that same bull, of a February, puts
+     * itself in the year before.
+     *
+     * The day a year was a leap one is taken by the rule. The first after
+     * Caesar's death were miscounted and then left out until it was right
+     * again, some say by the year four and some by the year eight; which
+     * day it was called in between is not known.
+     */
+    fun year(resources: android.content.res.Resources, year: Int): String =
+        if (year <= Consuls.LAST) Consuls.of(resources, year) else "ANNO DOMINI ${Roman.of(year)}"
 }
