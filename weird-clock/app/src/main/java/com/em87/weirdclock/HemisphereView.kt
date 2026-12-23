@@ -2620,7 +2620,7 @@ class HemisphereView @JvmOverloads constructor(
         val key = "$view/${hereLat()}/$turn/$sunLon/${Math.round(subLat * 2.0)}/${Math.round(worn.kp * 20.0)}" +
             "/${Math.round(worn.worked * 64f)}/${Math.round(worn.photographed * 64f)}"
         if (key == ovalFor && ovalOver === sky.believed) return ovalGlow
-        val size = AIR_SIZE
+        val size = OVAL_SIZE
         val disc = DiscProjection.of(view, size, hereLat())
         val light = AuroraOval.field(worn.kp, subLat, sunLon, disc.rows.start, disc.rows.endInclusive)
         val pixels = scratchOval
@@ -2649,7 +2649,7 @@ class HemisphereView @JvmOverloads constructor(
     private var ovalGlow: Bitmap? = null
     private var ovalFor: String? = null
     private var ovalOver: FloatArray? = null
-    private val scratchOval by lazy { IntArray(AIR_SIZE * AIR_SIZE) }
+    private val scratchOval by lazy { IntArray(OVAL_SIZE * OVAL_SIZE) }
 
     /** The moonlight on cloud tops over the veil — see [Moonlight.topPixel] — made with the veil and kept with it. */
     private fun moonTops(ms: Long): Bitmap? = if (moonVeil(ms) == null) null else tops
@@ -3228,6 +3228,9 @@ class HemisphereView @JvmOverloads constructor(
          * at the mask's size that is two pixels of it.
          */
         const val AIR_SIZE = 256
+
+        /** And the picture of the aurora that is worked out: a degree and a half of the earth is two of its pixels, and it is worked out by the degree. */
+        const val OVAL_SIZE = 160
 
         /** The sun, and you. */
         const val SUN = 0xFFFFC93C.toInt()
