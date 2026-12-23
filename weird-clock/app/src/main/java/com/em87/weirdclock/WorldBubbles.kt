@@ -125,6 +125,9 @@ class WorldBubbles(
         /** Let go to float up off the top of the screen — see [Place.GONE]. */
         var leaving = false
 
+        /** And leaving by the foot of it, having come no further — see [floatAway]. */
+        var sinking = false
+
         /** Rising into its place beside the dial, at ([tx], [ty]) — see [Place.BESIDE]. */
         var arriving = false
         var tx = 0f
@@ -194,10 +197,18 @@ class WorldBubbles(
         }
     }
 
-    /** Let go, every one that is to be seen, to float away. */
+    /**
+     * Let go, every one that is to be seen, to float away: up, or for one
+     * still on its way in and not yet half way up the screen, back down the
+     * way it came, as soon as it has lost the way it had on it. Going on up
+     * from there it crossed the whole of what was coming in beside the
+     * dial, only to leave.
+     */
     private fun floatAway() {
+        val half = (layer?.height ?: 0) / 2f
         for ((i, b) in bubbles.withIndex()) {
             if (b.view.visibility != View.VISIBLE) continue
+            b.sinking = b.arriving && b.centerY() > half
             b.arriving = false
             b.dragged = false
             b.leaving = true
@@ -696,18 +707,20 @@ class WorldBubbles(
      * One step of a bubble let go: buoyant, its lift against a drag that
      * holds it to 1,100 dp a second, swaying a little as it goes, as a
      * bubble does — and with nothing over it. Out over the top, it is
-     * gone, and still.
+     * gone, and still. One going back down — see [floatAway] — is the same
+     * upside down, and gone under the foot of a screen [h] tall.
      */
-    private fun floatUp(b: Bubble, dt: Float, density: Float) {
+    private fun floatUp(b: Bubble, dt: Float, density: Float, h: Float) {
         b.aloft += dt
-        b.vy += (-RISE_LIFT * density - RISE_DRAG * b.vy) * dt
+        val lift = if (b.sinking) RISE_LIFT else -RISE_LIFT
+        b.vy += (lift * density - RISE_DRAG * b.vy) * dt
         // The sway eases in, so that letting go is not a jerk sideways.
         b.vx = RISE_SWAY * density * Math.sin((RISE_SWAY_RATE * b.aloft + b.sway).toDouble()).toFloat() *
             minOf(1f, b.aloft / RISE_SWAY_EASE)
         b.x += b.vx * dt
         b.y += b.vy * dt
         b.place()
-        if (b.y + b.sizePx < 0f) {
+        if (b.y + b.sizePx < 0f || b.sinking && b.y > h) {
             b.leaving = false
             b.moving = false
             b.vx = 0f
@@ -771,7 +784,7 @@ class WorldBubbles(
         val density = host.resources.displayMetrics.density
         for (b in bubbles) {
             if (b.leaving) {
-                floatUp(b, dt, density)
+                floatUp(b, dt, density, h)
                 continue
             }
             if (b.arriving) {

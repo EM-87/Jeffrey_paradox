@@ -357,6 +357,86 @@ class BedsidePinchTest {
         }
     }
 
+    /**
+     * The clock with the screen to itself keeps a finger that does nothing
+     * by itself, for the second to be heard; and no other keeps one: the
+     * little one on an alarm's card is touched to open the card.
+     */
+    @Test
+    fun `the little one on an alarm's card leaves the tap to the card`() {
+        /** Whether what it is on has the finger that came down on it. */
+        fun has(full: Boolean): Boolean {
+            val card = android.widget.FrameLayout(context)
+            card.isClickable = true
+            card.addView(bedside(full = full), android.widget.FrameLayout.LayoutParams(w, h))
+            card.measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+            )
+            card.layout(0, 0, w, h)
+            one(card, MotionEvent.ACTION_DOWN, w / 2f, h / 2f, android.os.SystemClock.uptimeMillis())
+            return card.isPressed
+        }
+        assertTrue("a finger on the time of an alarm is not its card's", has(full = false))
+        assertTrue("the clock with the screen to itself let its finger go", !has(full = true))
+    }
+
+    /**
+     * And two fingers put down on the screen, and not on the clock: a
+     * screen hands a touch to whoever keeps the first finger of it, and one
+     * nobody keeps is not followed, so that the second is never heard of.
+     * The clock kept it for the tap that brought the buttons back, and when
+     * that tap went — "un toque no saca nada" — the pinch went with it, "se
+     * ha perdido la capacidad de hacerle zoom al reloj digital en
+     * exposición", with every test here passing: they put the fingers on
+     * the clock itself.
+     *
+     * One finger across it is the stage's swipe all the same.
+     */
+    @Test
+    fun `two fingers on the screen of the app reach the clock`() {
+        prefs.edit().clear()
+            .putBoolean(Prefs.OVERLAY_ASKED, true)
+            .putBoolean(Prefs.FACE_ASKED, true)
+            .putString(Prefs.FACE, Face.DIGITAL.key)
+            .commit()
+        fun wait(ms: Long) = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            val app = c.get()
+            wait(1_000)
+            app.applyBedsideForTest()
+            wait(1_000)
+            val screen = app.window.decorView
+            val digits = app.digitalForTest()!!
+            ink(screen)
+            pinch(screen, 1400f, 900f)
+            wait(1_000)
+            ink(screen)
+            val smaller = digits.bedsideZoomDrawnForTest()
+            assertTrue("two fingers moved together on the screen left it $smaller times its size", smaller < 0.85f)
+            assertEquals("the stage was swiped by a pinch", Stage.DIGITS.toFloat(), app.stageForTest(), 0f)
+            pinch(screen, 800f, 1100f)
+            wait(1_000)
+            ink(screen)
+            val larger = digits.bedsideZoomDrawnForTest()
+            assertTrue("and moved apart, $larger where it was $smaller", larger > smaller * 1.1f)
+            assertEquals("what the app wrote down", digits.bedsideZoom, prefs.getFloat(Prefs.BEDSIDE_ZOOM, 0f), 0f)
+            // One finger, from the middle of the digits to the left.
+            val down = android.os.SystemClock.uptimeMillis()
+            val y = screen.height / 2f
+            one(screen, MotionEvent.ACTION_DOWN, screen.width * 0.7f, y, down)
+            for (step in 1..8) {
+                ShadowSystemClock.advanceBy(Duration.ofMillis(25))
+                one(screen, MotionEvent.ACTION_MOVE, screen.width * (0.7f - 0.06f * step), y, down)
+            }
+            one(screen, MotionEvent.ACTION_UP, screen.width * 0.22f, y, down)
+            wait(3_000)
+            assertEquals("one finger across it no longer moves the stage", Stage.MONTH_AND_ALARMS.toFloat(), app.stageForTest(), 0f)
+            assertEquals("and changed its size", larger, digits.bedsideZoom, 0f)
+        }
+    }
+
     @Test
     fun `no size written down is the size it comes, and a broken one is too`() {
         val clock = bedside()

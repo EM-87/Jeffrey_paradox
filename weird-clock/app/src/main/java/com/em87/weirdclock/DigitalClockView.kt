@@ -1860,7 +1860,11 @@ class DigitalClockView @JvmOverloads constructor(
         // whatever one finger would have done there.
         if (fullScreen && pinchTouch(event)) return true
         if (pokeable && style == DigitStyle.SEGMENT) return pokeTouch(event)
-        return super.onTouchEvent(event)
+        // And the first of the two is kept, though it does nothing by
+        // itself: a finger nobody keeps is not followed, and the second is
+        // never heard of. A swipe is taken off it all the same — see
+        // [StageLayout].
+        return super.onTouchEvent(event) || fullScreen
     }
 
     /** Whether this touch has had two fingers in it, which a tap has not. */

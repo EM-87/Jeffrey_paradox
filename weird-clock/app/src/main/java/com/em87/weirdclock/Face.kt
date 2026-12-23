@@ -275,6 +275,20 @@ enum class Face(val key: String) {
         get() = this == HEMISPHERE
 
     /**
+     * Whether the night takes this clock down to a third of its light, and
+     * its cards with it: a clock left on by a bed is not to light the room.
+     *
+     * Not the turning world. It is a picture of the night already, most of
+     * it dark, and was never taken down — but its cards were, so that the
+     * solar system beside it gave a sixth of its light and had eight orbits
+     * nobody could see: "por algún motivo se ve muy oscuro". No card is to
+     * be darker than its clock; and at its brightest the solar system gives
+     * less light than the world does.
+     */
+    val goesDownAtNight: Boolean
+        get() = this != HEMISPHERE
+
+    /**
      * Whether this clock only works while the sun is up.
      *
      * One face answers yes, and it is not a defect: an instrument that

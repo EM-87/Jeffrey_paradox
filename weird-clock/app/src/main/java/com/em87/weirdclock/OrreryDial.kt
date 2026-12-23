@@ -974,8 +974,10 @@ object OrreryDial {
         stroke.strokeWidth = r * 0.004f
         // Stronger on a daylit sky. A thin grey circle that reads against
         // black disappears against pale blue, and the orbits are the thing
-        // that makes this a solar system rather than nine dots.
-        val lift = if (isPale(theme.face)) 1.9f else 1f
+        // that makes this a solar system rather than nine dots. And on the
+        // black stronger than they were, which was twenty to forty greys
+        // over it: there on a drawing, and not on a phone.
+        val lift = if (isPale(theme.face)) 1.9f else 1.5f
         for (body in Orrery.planets) {
             // No orbit for a planet nobody knew was there. The ring is the
             // loudest part of a planet on this dial — a circle across the

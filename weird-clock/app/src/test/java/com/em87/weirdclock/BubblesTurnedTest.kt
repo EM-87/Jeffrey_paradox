@@ -191,4 +191,76 @@ class BubblesTurnedTest {
             assertEquals("the one put there is not", put.second.toDouble(), where()[1].second.toDouble(), 3.0)
         }
     }
+
+    /**
+     * Stood up while the dial alone waits for its bubbles to come — see
+     * [BubblesOnTheStageTest]: they are the card's by then, over and under
+     * the dial, and do not go off to stand beside it.
+     */
+    @Test
+    fun `stood up before they come in beside the dial, they are where they were`() {
+        PreferenceManager.getDefaultSharedPreferences(context).edit().clear()
+            .putBoolean(Prefs.OVERLAY_ASKED, true)
+            .putBoolean(Prefs.FACE_ASKED, true)
+            .putString(Prefs.FACE, Face.ANALOG.key)
+            .putBoolean(Prefs.WORLD_CLOCK, true)
+            .putStringSet(Prefs.WORLD_TZS, setOf("Europe/Madrid", "Asia/Tokyo", "America/New_York", "Australia/Sydney"))
+            .putInt(Prefs.EXHIBIT_STAND, Stage.DIAL_AND_ALARMS)
+            .commit()
+        // With the hands lying level: see above.
+        TimeKeeper.standingAtForTest = java.util.Calendar.getInstance().apply {
+            set(2026, java.util.Calendar.DECEMBER, 22, 9, 15, 45)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            val looper = shadowOf(android.os.Looper.getMainLooper())
+            looper.idleFor(Duration.ofMillis(1000))
+            val app = c.get()
+            val screen = app.findViewById<View>(android.R.id.content)
+            val w = screen.width
+            val h = screen.height
+            fun turn(width: Int, height: Int) {
+                fun lay() {
+                    screen.measure(
+                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+                    )
+                    screen.layout(0, 0, width, height)
+                }
+                lay()
+                app.applyBedsideForTest()
+                looper.idleFor(Duration.ofMillis(300))
+                lay()
+            }
+            fun places() = app.worldClocksForTest().map { listOf(it.visibility, Math.round(it.translationX), Math.round(it.translationY)) }
+            val were = places()
+            assertEquals("not every city over and under the dial", 4, were.count { it[0] == View.VISIBLE })
+            turn(h, w)
+            assertEquals("not beside the alarms", Stage.DIAL_AND_ALARMS.toFloat(), app.stageForTest(), 0f)
+            val stage = app.findViewById<View>(R.id.clock_container)
+            val down = android.os.SystemClock.uptimeMillis()
+            fun send(action: Int, fx: Float) {
+                val e = android.view.MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, stage.width * fx, stage.height * 0.5f, 0)
+                stage.dispatchTouchEvent(e)
+                e.recycle()
+            }
+            send(android.view.MotionEvent.ACTION_DOWN, 0.3f)
+            for (i in 1..8) {
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(25))
+                send(android.view.MotionEvent.ACTION_MOVE, 0.3f + 0.0625f * i)
+            }
+            send(android.view.MotionEvent.ACTION_UP, 0.8f)
+            var waited = 0
+            while ((app.settlingForTest() != null || app.stageForTest() != Stage.DIAL.toFloat()) && waited < 300) {
+                looper.idleFor(Duration.ofMillis(16))
+                waited++
+            }
+            assertEquals("not at the dial alone", Stage.DIAL.toFloat(), app.stageForTest(), 0f)
+            turn(w, h)
+            looper.idleFor(Duration.ofMillis(3000))
+            turn(w, h)
+            assertEquals("not where they were", were, places())
+        }
+    }
 }

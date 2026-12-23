@@ -98,8 +98,8 @@ class TurnedOnItsSideTest {
         assertEquals("not on the $card to begin with", card, app.showingCardForTest())
     }
 
-    /** A finger across the stage from [from] to [to] of its width, and the settling run out. */
-    private fun swipe(app: MainActivity, from: Float, to: Float) {
+    /** A finger across the stage from [from] to [to] of its width, and the settling run out, unless it is not to be [settled]. */
+    private fun swipe(app: MainActivity, from: Float, to: Float, settled: Boolean = true) {
         val stage = app.findViewById<View>(R.id.clock_container)
         val down = android.os.SystemClock.uptimeMillis()
         fun send(action: Int, fx: Float) {
@@ -113,7 +113,7 @@ class TurnedOnItsSideTest {
             send(android.view.MotionEvent.ACTION_MOVE, from + (to - from) * i / 8f)
         }
         send(android.view.MotionEvent.ACTION_UP, to)
-        idle(3000)
+        if (settled) idle(3000)
     }
 
     /**
@@ -208,6 +208,24 @@ class TurnedOnItsSideTest {
             assertEquals("the dial not on the left half", 0f, at[0].toFloat(), 2f)
             upright(app)
             assertEquals("stood up, not the alarms", Card.ALARM, app.showingCardForTest())
+        }
+    }
+
+    /**
+     * And asked for while the stage is still on its way somewhere else, as
+     * a swipe left it: it goes to the alarms, and not on to where it was
+     * going.
+     */
+    @Test
+    fun `asked for as the stage is moving, the alarms are where it ends`() {
+        settle(Face.ANALOG)
+        app { app ->
+            onItsSide(app)
+            swipe(app, 0.3f, 0.8f, settled = false)
+            assertTrue("at rest already", app.settlingForTest() != null)
+            app.goToForTest(Card.ALARM)
+            idle(3000)
+            assertEquals("not beside the alarms", Stage.DIAL_AND_ALARMS.toFloat(), app.stageForTest(), 0f)
         }
     }
 

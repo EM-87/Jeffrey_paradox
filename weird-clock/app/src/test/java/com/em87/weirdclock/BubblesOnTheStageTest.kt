@@ -43,6 +43,7 @@ class BubblesOnTheStageTest {
 
     @After
     fun clean() {
+        TimeKeeper.standingAtForTest = null
         prefs.edit().clear().commit()
         AlarmStore.forget()
     }
@@ -57,6 +58,13 @@ class BubblesOnTheStageTest {
             .putInt(Prefs.EXHIBIT_STAND, stand)
             .commit()
         AlarmStore.forget()
+        // With the hands lying level, clear of both rows whichever way up
+        // it is: at noon, at six and a minute past midnight one of them
+        // knocked a parked bubble off the card, which is the golf.
+        TimeKeeper.standingAtForTest = java.util.Calendar.getInstance().apply {
+            set(2026, java.util.Calendar.DECEMBER, 22, 9, 15, 45)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
     }
 
     private fun idle(ms: Long = 1000) =
@@ -155,9 +163,10 @@ class BubblesOnTheStageTest {
 
     /**
      * Swiped back to the dial alone they rise into their places from
-     * below the screen: a moment after the stage has come to rest every
-     * one is lower than its place and on its way up, and a while later in
-     * its place.
+     * below the screen: when the stage has stood there a while — see
+     * [`gone past on the way from the alarms to the month not one is seen`]
+     * — every one is lower than its place and on its way up, and a while
+     * later in its place.
      */
     @Test
     fun `swiped back to the dial alone they rise from below into their places`() {
@@ -176,6 +185,11 @@ class BubblesOnTheStageTest {
                 waited++
             }
             assertEquals("back at the dial alone", Stage.DIAL.toFloat(), app.stageForTest(), 0f)
+            waited = 0
+            while (shown(app).isEmpty() && waited < 300) {
+                idle(16)
+                waited++
+            }
             val coming = app.worldClocksForTest().map { it.translationY }
             val h = app.findViewById<View>(R.id.bubble_layer).height.toFloat()
             for ((i, y) in coming.withIndex()) assertTrue("bubble $i not below the foot of the screen: $y of $h", y >= h)
@@ -191,6 +205,141 @@ class BubblesOnTheStageTest {
                 assertTrue("bubble $i came from above: $coming then ${p[1]}", coming[i] > p[1])
             }
             println("MEASURE on a stage $h tall, as it came to rest: ${coming.map { "%.0f".format(it) }}, 150 ms on ${rising.map { "%.0f".format(it) }}, at rest ${places.map { "%.0f".format(it[1]) }}")
+        }
+    }
+
+    /** The stage run on until it rests at the dial alone, a frame at a time, and then [more] of them, at each of which [look] is had. */
+    private fun toTheDialAlone(app: MainActivity, more: Int, look: () -> Unit) {
+        var waited = 0
+        while ((app.settlingForTest() != null || app.stageForTest() != Stage.DIAL.toFloat()) && waited < 300) {
+            idle(16)
+            look()
+            waited++
+        }
+        assertEquals("not at the dial alone", Stage.DIAL.toFloat(), app.stageForTest(), 0f)
+        repeat(more) {
+            idle(16)
+            look()
+        }
+    }
+
+    /**
+     * From the alarms to the month the dial alone is on the way, and is
+     * passed by: "se empeñan en aparecer para desaparecer". Looked at for a
+     * second as it is gone past, and at every frame there is and after,
+     * there is not one.
+     */
+    @Test
+    fun `gone past on the way from the alarms to the month not one is seen`() {
+        settle(Stage.DIAL_AND_ALARMS)
+        app { app ->
+            idle(3000)
+            var most = 0
+            val look = { most = maxOf(most, shown(app).size) }
+            swipe(app, 0.3f, 0.8f)
+            toTheDialAlone(app, 60, look)
+            swipe(app, 0.3f, 0.8f)
+            repeat(200) {
+                idle(16)
+                look()
+            }
+            assertEquals("not at the month", Stage.MONTH_AND_DIAL.toFloat(), app.stageForTest(), 0f)
+            assertEquals("bubbles came to go", 0, most)
+        }
+    }
+
+    /**
+     * Left there a while and then moved as they are coming up: those that
+     * have not come half way go back down, the way they came, and do not
+     * cross the screen to leave it.
+     */
+    @Test
+    fun `caught on their way up they go back the way they came`() {
+        settle(Stage.DIAL_AND_ALARMS)
+        app { app ->
+            idle(3000)
+            swipe(app, 0.3f, 0.8f)
+            toTheDialAlone(app, 0) {}
+            val layer = app.findViewById<View>(R.id.bubble_layer)
+            var waited = 0
+            // On, until the first of them has come up into sight.
+            while (app.worldClocksForTest().none { it.visibility == View.VISIBLE && it.translationY < layer.height - it.height / 2f } && waited < 400) {
+                idle(16)
+                waited++
+            }
+            assertTrue("left there they never come", waited < 400)
+            val caught = app.worldClocksForTest().map { it.translationY }
+            swipe(app, 0.3f, 0.8f)
+            var highest = caught
+            repeat(70) {
+                idle(16)
+                val now = app.worldClocksForTest()
+                highest = highest.mapIndexed { i, y -> if (now[i].visibility == View.VISIBLE) minOf(y, now[i].translationY) else y }
+            }
+            println("MEASURE caught at ${caught.map { "%.0f".format(it) }} on a stage ${layer.height} tall, they went no higher than ${highest.map { "%.0f".format(it) }}")
+            // The swipe itself is eight frames of the finger, in which they are still coming.
+            for (i in caught.indices) assertTrue("bubble $i went on up: from ${caught[i]} to ${highest[i]}", highest[i] > layer.height / 2f)
+            assertEquals("a second on, still there", 0, shown(app).size)
+        }
+    }
+
+    /**
+     * And later than that, when the upper two are over the middle of the
+     * screen and the lower two under it: each leaves by the nearer end of
+     * it, and is seen all the way there.
+     */
+    @Test
+    fun `caught further up, each leaves by the nearer end of the screen`() {
+        settle(Stage.DIAL_AND_ALARMS)
+        app { app ->
+            idle(3000)
+            swipe(app, 0.3f, 0.8f)
+            toTheDialAlone(app, 0) {}
+            val h = app.findViewById<View>(R.id.bubble_layer).height.toFloat()
+            fun tops() = app.worldClocksForTest().map { it.translationY }
+            fun middle(i: Int) = app.worldClocksForTest()[i].let { it.translationY + it.height / 2f }
+            var waited = 0
+            while (!(app.worldClocksForTest().any { it.visibility == View.VISIBLE } && (0..1).all { middle(it) < h / 2f - 20f }) && waited < 400) {
+                idle(8)
+                waited++
+            }
+            assertTrue("the first of each side never pass the middle", waited < 400)
+            for (i in 2..3) assertTrue("the second of each side is over the middle already: ${middle(i)}", middle(i) > h / 2f + 20f)
+            val caught = tops()
+            swipe(app, 0.3f, 0.8f)
+            // The last place each is seen at.
+            val last = caught.toMutableList()
+            repeat(120) {
+                idle(8)
+                for ((i, b) in app.worldClocksForTest().withIndex()) if (b.visibility == View.VISIBLE) last[i] = b.translationY
+            }
+            val size = app.worldClocksForTest()[0].height
+            println("MEASURE caught at ${caught.map { "%.0f".format(it) }} on a stage $h tall, last seen at ${last.map { "%.0f".format(it) }}")
+            assertEquals("still there", 0, shown(app).size)
+            for (i in 0..1) assertTrue("bubble $i, over the middle, was last seen at ${last[i]} and not going off the top", last[i] < -size * 0.7f)
+            for (i in 2..3) assertTrue("bubble $i, under the middle, was last seen at ${last[i]} and not going off the foot", last[i] > h - size * 0.3f)
+        }
+    }
+
+    /**
+     * Moved a little and let go to come back to the dial alone, the stage
+     * has only just come to stand there: the wait is from then, not from
+     * the first time.
+     */
+    @Test
+    fun `back at the dial alone the wait begins again`() {
+        settle(Stage.DIAL_AND_ALARMS)
+        app { app ->
+            idle(3000)
+            swipe(app, 0.3f, 0.8f)
+            // Nine tenths of a second there, a nudge, and back.
+            toTheDialAlone(app, 56) {}
+            swipe(app, 0.5f, 0.42f)
+            var most = 0
+            toTheDialAlone(app, 80) { most = maxOf(most, shown(app).size) }
+            assertEquals("they came by the first time it stood there", 0, most)
+            idle(1000)
+            assertEquals("and never came", 4, shown(app).size)
         }
     }
 
@@ -215,16 +364,20 @@ class BubblesOnTheStageTest {
             val screen = app.findViewById<View>(android.R.id.content)
             val w = screen.width
             val h = screen.height
-            screen.measure(
-                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)
-            )
-            screen.layout(0, 0, h, w)
-            app.applyBedsideForTest()
-            idle(3000)
-            screen.layout(0, 0, h, w)
-            idle(500)
+            fun standUp(ms: Long) {
+                screen.measure(
+                    View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)
+                )
+                screen.layout(0, 0, h, w)
+                app.applyBedsideForTest()
+                idle(ms)
+            }
+            standUp(3000)
+            // The window, which was not turned, has laid it out on its side again.
+            standUp(0)
             val layer = app.findViewById<View>(R.id.bubble_layer)
+            assertTrue("not stood up: ${layer.width}x${layer.height}", layer.height > layer.width)
             val bubbles = shown(app)
             assertEquals("not every one back on the card", 4, bubbles.size)
             for (b in bubbles) {

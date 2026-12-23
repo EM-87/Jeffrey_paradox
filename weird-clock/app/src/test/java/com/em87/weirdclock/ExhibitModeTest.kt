@@ -331,4 +331,30 @@ class ExhibitModeTest {
             ReminderStore.save(context)
         }
     }
+
+    /**
+     * Put up on its side and then asked for — a widget touched, a tile, an
+     * alarm's notice: the same clock or a card that is on it already — it
+     * stays as it was put up, on every face there is. Going to a card
+     * brings back the buttons of the card upright, and the gear and the
+     * doors came back over the exhibit and stayed there.
+     */
+    @Test
+    fun `asked for on its side it keeps its buttons put away`() {
+        for (face in Face.entries) for (card in listOf(Card.CLOCK, Card.CALENDAR, Card.ALARM)) {
+            if (card !in face.cards) continue
+            settle(face)
+            app { app ->
+                fun away(): List<Boolean> = listOf(R.id.settings_button, R.id.home_button_row).map { !app.findViewById<View>(it).isShown }
+                val what = "${face.key}, asked for ${card.name.lowercase()}"
+                // The world's alarms stand upright whichever way the phone
+                // is held — see [OnItsSide] — and are not put up at all.
+                if (OnItsSide.upright(face, card)) return@app
+                assertEquals("$what: before", listOf(true, true), away())
+                app.goToForTest(card)
+                idle(3)
+                assertEquals("$what: the gear and the doors, put away", listOf(true, true), away())
+            }
+        }
+    }
 }

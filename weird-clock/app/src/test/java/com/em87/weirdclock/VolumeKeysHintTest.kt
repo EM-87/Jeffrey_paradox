@@ -97,6 +97,34 @@ class VolumeKeysHintTest {
         }
     }
 
+    /** At night it goes down with the watch it is beside, and was the one bright thing on the screen; beside the world, which does not, it does not. */
+    @Test
+    fun `at night it is no brighter than the watch`() {
+        fun ink(face: Face, night: Boolean): Int {
+            prefs.edit().putString(Prefs.FACE, face.key).putInt(Prefs.VOLUME_HINTS, 0)
+                .putBoolean(Prefs.NIGHT_DIM, night).putInt(Prefs.NIGHT_FROM, 22).putInt(Prefs.NIGHT_TO, 7).commit()
+            TimeKeeper.standingAtForTest = java.util.Calendar.getInstance().apply {
+                set(2026, java.util.Calendar.DECEMBER, 22, 23, 30, 0)
+            }.timeInMillis
+            return try {
+                Robolectric.buildActivity(MainActivity::class.java).use { c ->
+                    c.setup()
+                    idle(500)
+                    c.get().goToForTest(Card.STOPWATCH)
+                    idle(200)
+                    assertTrue("not shown on ${face.key}", hint(c.get()).showingForTest())
+                    hint(c.get()).ink
+                }
+            } finally {
+                TimeKeeper.standingAtForTest = null
+            }
+        }
+        for (face in listOf(Face.ANALOG, Face.DIGITAL)) {
+            assertEquals("${face.key} at night", ClockThemes.dimColour(ink(face, night = false)), ink(face, night = true))
+        }
+        assertEquals("the world's at night", ink(Face.HEMISPHERE, night = false), ink(Face.HEMISPHERE, night = true))
+    }
+
     @Test
     fun `once the keys have been used on a watch it is never shown again`() {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->

@@ -1353,11 +1353,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             }
             dial.kind = Wall.kind(chosenSundialKind(), standing)
             if (appliedNightLook) applyPreferences()
-            val furniture = if (standing) View.GONE else View.VISIBLE
-            settingsButton?.visibility = furniture
-            homeButtonRow?.visibility = furniture
-            SystemChrome.bars(this, hidden = standing)
         }
+        // Every time it is asked, for going to a card brings them back —
+        // see [goTo].
+        val furniture = if (standing) View.GONE else View.VISIBLE
+        settingsButton?.visibility = furniture
+        homeButtonRow?.visibility = furniture
+        SystemChrome.bars(this, hidden = standing)
         pager.isUserInputEnabled = swipes()
     }
 
@@ -1492,8 +1494,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     /** And takes it down: everything back where the card has it. */
     private fun closeStage(room: StageLayout) {
         exhibit = false
-        stageSettling?.cancel()
-        stageSettling = null
+        stopStage()
         worldBubbles.moveTo(WorldBubbles.Place.CARD, drift = false)
         room.listener = null
         room.resized = null
@@ -1639,21 +1640,25 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * dial is. Their card's own ground goes, the stage's black being under
      * it; and the share the night takes off the card on its page is not
      * taken twice.
+     *
+     * The list, and the word there is when it is empty; and not the month
+     * that stands beside them on the digits' card, which is drawn in the
+     * clock's own colours and has been taken down with them. Inked as well
+     * it had a ninth of its light where the digits have a third, and in
+     * light mode was turned round out of the dark into a grey page.
      */
     private fun inkTheStage() {
         val list = alarmsContainer ?: return
         val inked = stageAtNight() && list.parent === clockContainer
         if (inked == alarmsInked) return
         alarmsInked = inked
-        if (inked) {
-            list.background = null
-            val light = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) !=
-                android.content.res.Configuration.UI_MODE_NIGHT_YES
-            list.setLayerType(View.LAYER_TYPE_HARDWARE, android.graphics.Paint().apply {
-                colorFilter = android.graphics.ColorMatrixColorFilter(NightInk.matrix(turned = light, keep = ClockThemes.NIGHT_SHARE.toFloat()))
-            })
-        } else {
-            list.setLayerType(View.LAYER_TYPE_NONE, null)
+        val light = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) !=
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val ink = if (!inked) null else android.graphics.Paint().apply {
+            colorFilter = android.graphics.ColorMatrixColorFilter(NightInk.matrix(turned = light, keep = ClockThemes.NIGHT_SHARE.toFloat()))
+        }
+        for (id in intArrayOf(R.id.alarms_list_column, R.id.alarms_empty)) {
+            list.findViewById<View>(id)?.setLayerType(if (ink != null) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE, ink)
         }
         list.alpha = besideLeft * shownAlpha(list)
     }
@@ -1696,8 +1701,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     private val stageListener = object : StageLayout.Listener {
         override fun onStageStart() {
-            stageSettling?.cancel()
-            stageSettling = null
+            stopStage()
             stageFrom = Math.round(stage)
             stageStart = stage
         }
@@ -1743,11 +1747,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 val rest = Stage.rest(face, to)
                 stage = rest.toFloat()
                 placeStage()
-                // Come to rest beside nothing, the bubbles rise back in.
-                if (face == Face.ANALOG && rest == Stage.DIAL) {
-                    worldBubbles.moveTo(WorldBubbles.Place.BESIDE, drift = true)
+                if (face == Face.ANALOG) {
+                    prefs.edit().putInt(Prefs.EXHIBIT_STAND, rest).apply()
+                    // Come to rest beside nothing, the bubbles rise back in —
+                    // when it has been there a while: see [bubblesIn].
+                    if (rest == Stage.DIAL) handler.postDelayed(bubblesIn, BUBBLES_WAIT_MS)
                 }
-                if (face == Face.ANALOG) prefs.edit().putInt(Prefs.EXHIBIT_STAND, rest).apply()
             }
         ) {
             stage = (to + spring.offset(it * spring.seconds)).toFloat()
@@ -1755,6 +1760,22 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         }
         stageSettling = settling
         settling.start()
+    }
+
+    /**
+     * The bubbles, back in beside the dial alone. Not as it comes to rest
+     * there but once it has stood a while: from the alarms to the month the
+     * dial alone is on the way, and they came up as it was gone past, to be
+     * let go again at the next swipe — "se empeñan en aparecer para
+     * desaparecer". Called off by whatever moves the stage on: [stopStage].
+     */
+    private val bubblesIn = Runnable { worldBubbles.moveTo(WorldBubbles.Place.BESIDE, drift = true) }
+
+    /** The stage taken in hand, or taken down: its spring stopped where it is, and nothing left waiting on it. */
+    private fun stopStage() {
+        stageSettling?.cancel()
+        stageSettling = null
+        handler.removeCallbacks(bubblesIn)
     }
 
     /** For the tests: where the stage stands. */
@@ -3817,11 +3838,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /**
      * How opaque a card is when fully shown. Normally solid — but the alarms
-     * card is dimmed at night, and the fade has to land on that value instead
+     * card is dimmed at night, where the clock is — see
+     * [Face.goesDownAtNight] — and the fade has to land on that value instead
      * of undoing it.
      */
     private fun shownAlpha(view: View): Float =
-        if (view === alarmsContainer && appliedNightLook && !alarmsInked) NIGHT_DIM_ALPHA else 1f
+        if (view === alarmsContainer && appliedNightLook && face.goesDownAtNight && !alarmsInked) NIGHT_DIM_ALPHA else 1f
 
     private val fadeTokens = HashMap<View, Int>()
 
@@ -5481,10 +5503,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // The digits on the black theme, or on any dark one at night,
             // stand on black: their pixels off — see [ClockThemes.PITCH].
             .let { if (face == Face.DIGITAL && ClockThemes.digitsOnBlack(it, appliedNightLook)) ClockThemes.pitch(it) else it }
-            .let { if (appliedNightLook) ClockThemes.dim(it) else it }
+            .let { if (appliedNightLook && face.goesDownAtNight) ClockThemes.dim(it) else it }
         cv.theme = resolvedTheme
         pagesOnBlack = resolvedTheme.face == ClockThemes.PITCH
         paintPages()
+        // And the alarms, if they are lent to the stage and the night has
+        // just come or gone.
+        inkTheStage()
         // The buttons on the page go down with the clock. Drawn in the
         // phone's own grey at three fifths and three quarters, they were the
         // brightest thing on a screen dimmed for the night: 153, 149 and
@@ -5985,8 +6010,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         if (card != asked) {
             turnedFrom = asked
             if (exhibit) {
-                stageSettling?.cancel()
-                stageSettling = null
+                stopStage()
                 stage = standTurnedTo().toFloat()
                 placeStage()
             }
@@ -6025,6 +6049,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             showWeather()
             askTheSky()
         }
+        // And the clock put up on its side, asked for by a widget or a
+        // tile, stays as it was put up: [applyRow] has just brought back the
+        // buttons that belong to the card upright.
+        applyBedside()
     }
 
     /**
@@ -6297,12 +6325,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         val shown = prefs.getInt(Prefs.VOLUME_HINTS, 0)
         if (shown >= VolumeKeysHint.TIMES) return
         prefs.edit().putInt(Prefs.VOLUME_HINTS, shown + 1).apply()
-        // Light on a dark ground and dark on a light one.
-        hint.ink = if (androidx.core.graphics.ColorUtils.calculateLuminance(surroundColour) < 0.5) {
+        // Light on a dark ground and dark on a light one; and gone down at
+        // night with the watch it is beside.
+        val ink = if (androidx.core.graphics.ColorUtils.calculateLuminance(surroundColour) < 0.5) {
             0xFFEDEDED.toInt()
         } else {
             0xFF1E2128.toInt()
         }
+        hint.ink = if (appliedNightLook && face.goesDownAtNight) ClockThemes.dimColour(ink) else ink
         hint.downLaps = card == Card.STOPWATCH && stopwatchRunning
         hint.show()
     }
@@ -7154,6 +7184,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
          * stage's spring — see [Stage.Spring].
          */
         private const val STAGE_FLING_DP = 400f
+
+        /**
+         * How long the stage has stood at the dial alone before its bubbles
+         * come up. Somebody going past it swipes again within the second.
+         */
+        private const val BUBBLES_WAIT_MS = 1_500L
 
         /** How far off the dial alone, in stands, the stage goes before its bubbles are let go. */
         private const val BUBBLES_LET_GO = 0.04f
