@@ -124,15 +124,24 @@ class PhotoOnTheGlobeTest {
 
     // ------------------------------------------------------------ the store
 
-    /** Three days at a time, each asked of the first satellite, at the size of the map. */
+    /** What was asked for of the photograph, and of the cloud by night it goes on with past where it stops. */
+    private fun photographs() = asked.filter { "VIIRS" in it }
+    private fun nights() = asked.filter { PolarNight.LAYER in it }
+
+    /**
+     * Three days at a time, each asked of the first satellite, at the size
+     * of the map; and of the pole in the dark, the days of the week, for the
+     * service here has none of them and each is asked for.
+     */
     @Test
     fun `the photographs of the days are fetched from the afternoon satellite`() {
         assertEquals(context.getString(R.string.clouds_on_phone_none), PhotoStore.describe(context))
         assertTrue(PhotoStore.refresh(context, now))
-        assertEquals(
-            listOf("2026-11-22", "2026-11-21", "2026-11-20").map { SatellitePhoto.urls(it)[0] },
-            asked.toList()
-        )
+        val days = listOf("2026-11-22", "2026-11-21", "2026-11-20")
+        assertEquals(days.map { SatellitePhoto.urls(it)[0] }, photographs())
+        val week = (22 downTo 16).map { "2026-11-$it" }
+        assertEquals("the north's nights, and not the south's", week.map { PolarNight.url(it, PolarNight.Pole.NORTH) }, nights())
+        assertEquals("something else was asked for", 3 + 7, asked.size)
         assertEquals(
             listOf("photo-2026-11-20.jpg", "photo-2026-11-21.jpg", "photo-2026-11-22.jpg"),
             context.cacheDir.list()!!.filter { it.startsWith("photo-") }.sorted()
@@ -145,7 +154,28 @@ class PhotoOnTheGlobeTest {
         assertFalse(CloudStore.refresh(context, now))
         assertEquals(null, CloudStore.cached(context, now))
         assertEquals(null, CloudStore.worn(context, now))
-        assertEquals(3, asked.size)
+        assertEquals(3 + 7, asked.size)
+    }
+
+    /**
+     * The cloud of the night beyond the photograph's end is worn as soon as
+     * it is here, in a photograph of its own, and thrown away with it.
+     */
+    @Test
+    fun `the photograph goes on with the night as soon as the night is here`() {
+        PhotoStore.refresh(context, now)
+        val bare = PhotoStore.cached(context, now)!!
+        fun night(of: SatellitePhoto.Picture) = of.ends.single { it.pole == PolarNight.Pole.NORTH }.night
+        assertEquals("a night nobody has sent", null, night(bare))
+        val file = File(context.cacheDir, "night-north-2026-11-22.png")
+        file.writeBytes(bytes("gibs-night-north-2026-12-21.png"))
+        val dressed = PhotoStore.cached(context, now)!!
+        assertNotSame("the night has come and the photograph is the one without", bare, dressed)
+        assertNotNull(night(dressed))
+        assertTrue("the night has no cloud in it", night(dressed)!!.count { (it.toInt() and 0xFF) > 100 } > 10_000)
+        assertSame("made again for nothing", dressed, PhotoStore.cached(context, now))
+        PhotoStore.forget(context)
+        assertFalse("left behind", file.exists())
     }
 
     /** A day the first satellite has nothing of is asked of the second, and only that day. */
@@ -159,7 +189,7 @@ class PhotoOnTheGlobeTest {
                 SatellitePhoto.urls("2026-11-21")[0], SatellitePhoto.urls("2026-11-21")[1],
                 SatellitePhoto.urls("2026-11-20")[0]
             ),
-            asked.toList()
+            photographs()
         )
         assertEquals(3, context.cacheDir.list()!!.count { it.startsWith("photo-") })
         // A day neither has is left missing, and is not a black world on the globe.
@@ -347,7 +377,7 @@ class PhotoOnTheGlobeTest {
             // Not asked again the minute after for the day that did not
             // come: a clock asking by itself waits the hour.
             assertEquals("asked again a minute after the service had nothing", first.size + next.size, standingAt(now + day + 181_000L).size)
-            assertEquals("the veil's photograph or the hours were sent for", 0, asked.count { "VIIRS" !in it })
+            assertEquals("the veil's photograph or the hours were sent for", 0, asked.count { "VIIRS" !in it && PolarNight.LAYER !in it })
         }
     }
 

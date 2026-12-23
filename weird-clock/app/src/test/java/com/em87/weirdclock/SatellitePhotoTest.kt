@@ -81,29 +81,65 @@ class SatellitePhotoTest {
         assertEquals(SatellitePhoto.HEIGHT, h)
     }
 
-    /** No row is more than its distance from a row that is running out allows. */
+    /**
+     * It ends where it ends, pass by pass, and not along a parallel: how
+     * much of it is laid is by how far the end is on the ground, sideways
+     * as well as up. Four degrees of step between one half of the world and
+     * the other, at fifty-six and at sixty.
+     */
     @Test
-    fun `the photograph slopes down to where it stops`() {
+    fun `the photograph ends by the ground and not by the row`() {
+        val w = 360
         val h = 180
-        // Nothing for the top twenty rows, everything below: four degrees is four rows here.
-        val slope = SatellitePhoto.slope(FloatArray(h) { if (it < 20) 0f else 1f })
-        for (y in 0 until 20) assertEquals("row $y", 0f, slope[y], 0f)
-        assertTrue("the first row is ${slope[20]}", slope[20] > 0.05f && slope[20] < 0.25f)
-        assertEquals(0.5f, slope[21], 0.001f)
-        assertTrue(slope[22] > 0.75f && slope[22] < 1f)
-        assertEquals(1f, slope[23], 0f)
-        assertEquals(1f, slope[100], 0f)
-        assertEquals(1f, slope[h - 1], 0f)
-        for (y in 20..23) assertTrue("not a slope at $y", slope[y] > slope[y - 1])
-        // A row that is half there is half, and holds its neighbours down with it.
-        val dip = SatellitePhoto.slope(FloatArray(h) { if (it == 60) 0.5f else 1f })
-        assertEquals(0.5f, dip[60], 0.001f)
-        assertTrue(dip[59] < 1f && dip[61] < 1f && dip[59] > dip[60] && dip[61] > dip[60])
-        assertEquals(1f, dip[56], 0f)
-        assertEquals(1f, dip[64], 0f)
-        // Whole all the way: nothing taken off anywhere.
-        assertTrue(SatellitePhoto.slope(FloatArray(h) { 1f }).all { it == 1f })
-        assertEquals(4.0, SatellitePhoto.FADE_DEG, 0.0)
+        val sea = rgb(20, 40, 90)
+        val stepped = SatellitePhoto.picture(IntArray(w * h) { if (it / w < (if (it % w < 180) 30 else 34)) rgb(0, 0, 0) else sea }, w, h)
+        fun share(x: Int, y: Int) = (stepped.pixels[y * w + x] ushr 24) / 255.0
+        fun smooth(degrees: Double) = (degrees / SatellitePhoto.FADE_DEG).coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }
+        // Far from the step, by the rows: the pixel's own middle from the end.
+        for (y in 31..40) assertEquals("row $y, where it goes to sixty", smooth(y + 0.5 - 30), share(90, y), 0.004)
+        for (y in 35..44) assertEquals("row $y, where it goes to fifty-six", smooth(y + 0.5 - 34), share(270, y), 0.004)
+        // Beside the step, by how near its side is: at fifty-seven a degree
+        // of longitude is half a degree of ground.
+        for (x in 170..178) {
+            val aside = (180 - x) * Math.sin(Math.toRadians(33.5))
+            assertEquals("column $x beside the step", smooth(minOf(aside, 3.5)), share(x, 33), 0.004)
+        }
+        assertEquals(5.0, SatellitePhoto.FADE_DEG, 0.0)
+        // What it says of where it ends.
+        val end = stepped.ends.single()
+        assertEquals(PolarNight.Pole.NORTH, end.pole)
+        assertEquals(30, end.from[10])
+        assertEquals(34, end.from[200])
+        assertEquals(34, end.furthest)
+        // And the other pole, the other way up.
+        val south = SatellitePhoto.picture(IntArray(w * h) { if (it / w >= 150) rgb(0, 0, 0) else sea }, w, h)
+        assertEquals(PolarNight.Pole.SOUTH, south.ends.single().pole)
+        for (y in 140..148) assertEquals("row $y from the south", smooth(150 - (y + 0.5)), (south.pixels[y * w + 5] ushr 24) / 255.0, 0.004)
+        // Whole all the way: no end, and nothing taken off anywhere.
+        assertTrue(SatellitePhoto.picture(IntArray(w * h) { sea }, w, h).ends.isEmpty())
+    }
+
+    /**
+     * In a pole's summer the passes do not quite meet at it, and a nick is
+     * left there of a degree or so: closed with what is beside it, at either
+     * pole, and not opened further into the map. A day of the first dark is
+     * an end, however small.
+     */
+    @Test
+    fun `a nick at the pole is closed, and not taken for a night`() {
+        val w = 1024
+        val h = 512
+        val ice = rgb(225, 230, 235)
+        for (south in listOf(false, true)) {
+            fun row(i: Int) = if (south) h - 1 - i else i
+            fun nicked(rows: Int) = IntArray(w * h) { ice }.also { for (i in 0 until rows) for (x in 300 until 420) it[row(i) * w + x] = rgb(2, 2, 2) }
+            val closed = SatellitePhoto.picture(nicked(4), w, h)
+            assertTrue("south $south: a nick taken for a night", closed.ends.isEmpty())
+            assertTrue("south $south: the nick is not closed", closed.pixels.all { it == ice })
+            val dusk = SatellitePhoto.picture(nicked(9), w, h)
+            assertEquals("south $south: three degrees of dark taken for a nick", 9, dusk.ends.single().furthest)
+            assertEquals(0, dusk.pixels[row(2) * w + 350] ushr 24)
+        }
     }
 
     /** All of it where it was photographed, none where it was not, nor beside where it was not. */
@@ -137,19 +173,19 @@ class SatellitePhotoTest {
         assertEquals(sea, round.pixels[90 * w + w - 2])
 
         // The photograph running out towards the pole: none of the rows
-        // it has not got, and a slope of four degrees up to them.
+        // it has not got, and a slope of five degrees up to them.
         val ended = IntArray(w * h) { if (it / w < 30) rgb(0, 0, 0) else sea }
         val faded = SatellitePhoto.picture(ended, w, h)
         for (y in 0..30) assertEquals("row $y", 0, faded.pixels[y * w + 50] ushr 24)
         var last = 0
-        for (y in 31..32) {
+        for (y in 31..34) {
             val share = faded.pixels[y * w + 50] ushr 24
             assertTrue("row $y is laid $share after $last", share > last && share < 255)
             assertEquals("the colour was changed with the share", sea and 0xFFFFFF, faded.pixels[y * w + 50] and 0xFFFFFF)
             last = share
         }
-        assertEquals(128, faded.pixels[31 * w + 50] ushr 24)
-        assertEquals(255, faded.pixels[33 * w + 50] ushr 24)
+        assertEquals("half way", 128, faded.pixels[32 * w + 50] ushr 24)
+        assertEquals(255, faded.pixels[35 * w + 50] ushr 24)
         assertEquals(255, faded.pixels[90 * w + 50] ushr 24)
         // A picture that is not the size it says is nothing.
         assertTrue(SatellitePhoto.picture(IntArray(10), 4, 4).pixels.all { it == 0 })
@@ -262,7 +298,10 @@ class SatellitePhotoTest {
             val latitude = 90.0 - (y + 0.5) * 180.0 / h
             for (x in 0 until w) {
                 val i = y * w + x
-                if (latitude > 62.0) {
+                if (latitude > 64.0) {
+                    // The land and the ice of it, that is: the sea is
+                    // brought to the photograph's light.
+                    if ((map[i] and 0xFF) > ((map[i] shr 16) and 0xFF) + 8) continue
                     north++
                     if (laid[i] == (map[i] or (0xFF shl 24))) northSame++
                 } else if (latitude < 45.0 && picture.pixels[i] ushr 24 == 255) {
@@ -274,7 +313,7 @@ class SatellitePhotoTest {
             }
         }
         println(
-            "MEASURE laid over the November map: north of 62 N the map itself at $northSame of $north pixels | south of 45 N the photograph itself at $photographExactly of $south, mean brightness %.0f where the map's is %.0f"
+            "MEASURE laid over the November map: north of 64 N the map itself at $northSame of $north pixels that are not sea | south of 45 N the photograph itself at $photographExactly of $south, mean brightness %.0f where the map's is %.0f"
                 .format(laidLuma.toDouble() / south, mapLuma.toDouble() / south)
         )
         assertEquals("the map was changed where there is no photograph", north, northSame)
@@ -282,5 +321,111 @@ class SatellitePhotoTest {
         // A day has cloud in it and a month's composite has none: it is a brighter world.
         assertTrue(laidLuma > mapLuma * 1.3)
         assertFalse(laid.contentEquals(map))
+    }
+
+    private fun resource(name: String): Triple<Int, Int, IntArray> {
+        val raw = javaClass.classLoader!!.getResourceAsStream(name)!!.use { it.readBytes() }
+        val picture = BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inScaled = false })!!
+        val out = IntArray(picture.width * picture.height)
+        picture.getPixels(out, 0, picture.width, 0, 0, picture.width, picture.height)
+        return Triple(picture.width, picture.height, out)
+    }
+
+    private fun mapOf(day: String, w: Int, h: Int): IntArray {
+        val world = HemisphereView(context)
+        world.atMs = DailyImageStore.msOf(day)
+        return IntArray(w * h).also { world.dayMapForTest().getPixels(it, 0, w, 0, 0, w, h) }
+    }
+
+    /**
+     * The longest night, when the photograph stops at fifty-one north by one
+     * pass and fifty-seven by another: seen from over the pole it was a
+     * circle drawn round a clear sea of another blue. Beyond the end the map
+     * goes on as the photograph does: as bright, over the sea, in the five
+     * degrees beyond it as in the five before, and as grey; under the cloud
+     * of that same night, and not the photograph's smeared.
+     */
+    @Test
+    fun `where the photograph stops the map goes on in its light, under the night's cloud`() {
+        val (w, h, pixels) = resource("gibs-photo-2026-12-21.jpg")
+        val (nw, nh, dark) = resource("gibs-night-north-2026-12-21.png")
+        val night = PolarNight.brightness(dark, nw, nh, PolarNight.Pole.NORTH)
+        val map = mapOf("2026-12-21", w, h)
+        fun world(picture: SatellitePhoto.Picture) = SatellitePhoto.over(map, w, h, picture)!!
+        val picture = SatellitePhoto.picture(pixels, w, h, mapOf(PolarNight.Pole.NORTH to night))
+        val now = world(picture)
+        val from = picture.ends.single { it.pole == PolarNight.Pole.NORTH }.from
+        fun sea(argb: Int) = (argb and 0xFF) > ((argb shr 16) and 0xFF) + 8 && maxOf((argb shr 16) and 0xFF, (argb shr 8) and 0xFF, argb and 0xFF) < 110
+        /** The mean red, green and blue of [of] over the map's sea, the rows from [nearer] to [further] from the end of the photograph. */
+        fun mean(of: IntArray, nearer: Int, further: Int): DoubleArray {
+            val sum = DoubleArray(3)
+            var n = 0
+            for (x in 0 until w) for (y in from[x] + nearer until from[x] + further) {
+                val i = y * w + x
+                if (y < 0 || !sea(map[i])) continue
+                n++
+                for (c in 0..2) sum[c] += ((of[i] shr (16 - 8 * c)) and 0xFF).toDouble()
+            }
+            return DoubleArray(3) { sum[it] / n }
+        }
+        // Rows of a third of a degree: a degree to six before the end, where
+        // it is all but whole, and one to six beyond.
+        val before = mean(now, 14, 28)
+        val beyond = mean(now, -17, -3)
+        val alone = mean(world(SatellitePhoto.Picture(w, h, picture.pixels)), -17, -3)
+        val unlit = mean(world(SatellitePhoto.picture(pixels, w, h)), -17, -3)
+        fun said(c: DoubleArray) = c.joinToString("/") { "%.0f".format(it) }
+        println("MEASURE the sea either side of the photograph's end, 21 Dec 2026: ${said(before)} before it, ${said(beyond)} beyond; ${said(alone)} by the map alone, ${said(unlit)} with no night's cloud")
+        for (c in 0..2) assertEquals("colour $c beyond the end against before it", 1.0, beyond[c] / before[c], 0.2)
+        assertTrue("the map alone is as bright: there was nothing to mend", alone[0] < before[0] / 5)
+        assertTrue("with no cloud sent the sea is still the map's: ${said(unlit)}", unlit[0] > alone[0] * 3 && unlit[2] - unlit[0] < 25)
+        // Far beyond, clear sea is the map's own again; and what was laid whole is the photograph.
+        val top = (0 until w).filter { sea(map[3 * w + it]) }.map { (world(SatellitePhoto.picture(pixels, w, h))[3 * w + it] and 0xFFFFFF) to (map[3 * w + it] and 0xFFFFFF) }
+        assertTrue("no sea at the pole to look at", top.size > w / 2)
+        for ((laid, own) in top) assertTrue("at the pole the sea is toned: %06X for %06X".format(laid, own), Math.abs((laid shr 16) - (own shr 16)) <= 8)
+        for (i in now.indices step 11) if (picture.pixels[i] ushr 24 == 255 && i < (h - 8) * w) assertEquals("the photograph was changed at $i", pixels[i] or (0xFF shl 24), now[i])
+        // No row of it steps by a third of the way from one to the next.
+        var steepest = 0.0
+        for (y in 90..130) {
+            fun row(i: Int) = (0 until w).filter { sea(map[i * w + it]) && sea(map[(i + 1) * w + it]) }
+            val both = row(y)
+            if (both.size < 100) continue
+            steepest = maxOf(steepest, Math.abs(both.sumOf { ((now[y * w + it] shr 8) and 0xFF) - ((now[(y + 1) * w + it] shr 8) and 0xFF) }.toDouble() / both.size))
+        }
+        println("MEASURE from row to row over the sea there, at most %.1f of 255".format(steepest))
+        assertTrue("a step of $steepest between two rows", steepest < 12)
+    }
+
+    /** The night's cloud lies where it is, either way up: a bank over one meridian in the north, and over another in the south. */
+    @Test
+    fun `the night's cloud is laid where it is over either pole`() {
+        val w = 1024
+        val h = 512
+        // The world all sea, photographed to sixty and no further; and one square of high cloud at 75, 90 east.
+        val sea = rgb(8, 16, 50)
+        val shot = rgb(60, 62, 72)
+        val white = rgb(236, 234, 238)
+        val pixels = IntArray(w * h) {
+            val latitude = 90.0 - (it / w + 0.5) * 180.0 / h
+            if (Math.abs(latitude) > 60) rgb(0, 0, 0) else if ((it / 7) % 4 == 0) white else shot
+        }
+        for (pole in PolarNight.Pole.entries) {
+            val nw = PolarNight.WIDTH
+            val nh = PolarNight.HEIGHT
+            val night = ByteArray(nw * nh)
+            for (y in 0 until nh) for (x in 0 until nw) {
+                val latitude = if (pole == PolarNight.Pole.NORTH) 90.0 - (y + 0.5) / 2 else -40.0 - (y + 0.5) / 2
+                val longitude = -180.0 + (x + 0.5) / 2
+                if (Math.abs(Math.abs(latitude) - 75) < 4 && Math.abs(longitude - 90) < 8) night[y * nw + x] = 255.toByte()
+            }
+            val laid = SatellitePhoto.over(IntArray(w * h) { sea }, w, h, SatellitePhoto.picture(pixels, w, h, mapOf(pole to night)))!!
+            fun at(latitude: Double, longitude: Double) = (laid[((90 - latitude) / 180 * h).toInt() * w + ((longitude + 180) / 360 * w).toInt()] shr 16) and 0xFF
+            val sign = if (pole == PolarNight.Pole.NORTH) 1 else -1
+            assertTrue("$pole: no cloud where the night has it: ${at(75.0 * sign, 90.0)}", at(75.0 * sign, 90.0) > 225)
+            for ((latitude, longitude) in listOf(75.0 to -90.0, 75.0 to 60.0, 85.0 to 90.0, 66.0 to 90.0)) {
+                assertTrue("$pole: cloud at $latitude, $longitude: ${at(latitude * sign, longitude)}", at(latitude * sign, longitude) < 70)
+            }
+            assertTrue("$pole: and at the other pole too: ${at(-75.0 * sign, 90.0)}", at(-75.0 * sign, 90.0) < 70)
+        }
     }
 }

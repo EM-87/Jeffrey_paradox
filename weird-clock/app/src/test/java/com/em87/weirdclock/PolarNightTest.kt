@@ -275,6 +275,51 @@ class PolarNightTest {
         }
     }
 
+    /**
+     * What a lost pass of the satellite has left is filled from the night
+     * before: a strip with nothing in it at all. Not a clear patch with
+     * cloud round about, which is weather; and nothing that is there is
+     * changed. Over the date line as anywhere.
+     */
+    @Test
+    fun `a lost pass is filled from the night before, and clear sky is left`() {
+        val w = PolarNight.WIDTH
+        val h = PolarNight.HEIGHT
+        val low = 0xFFFF0000.toInt()
+        val high = 0xFF660077.toInt()
+        val before = IntArray(w * h) { high }
+        for (pole in PolarNight.Pole.entries) {
+            fun row(latitude: Int) = if (pole == PolarNight.Pole.NORTH) (90 - latitude) * 2 else (latitude - 40) * 2
+            // Cloud everywhere but for a strip of thirty degrees across the
+            // date line, forty to sixty, and a clear patch of five elsewhere.
+            val lost = IntArray(w * h) { low }
+            for (latitude in 40 until 60) for (half in 0..1) for (d in -30 until 30) lost[(row(latitude) + half).coerceIn(0, h - 1) * w + Math.floorMod(d, w)] = 0
+            for (latitude in 50 until 53) for (half in 0..1) for (d in 300 until 310) lost[(row(latitude) + half).coerceIn(0, h - 1) * w + d] = 0
+            val sent = lost.copyOf()
+            val filled = PolarNight.fill(lost, before, w, h, pole)
+            println("MEASURE a strip of 60 by 40 pixels lost, $pole: $filled filled")
+            assertEquals("$pole: the middle of the strip", high, lost[row(50) * w + 0])
+            assertEquals("$pole: this side of the date line", high, lost[row(50) * w + 8])
+            assertEquals("$pole: and that", high, lost[row(50) * w + w - 8])
+            assertEquals("$pole: clear sky was filled", 0, lost[row(51) * w + 305])
+            var changed = 0
+            for (i in lost.indices) if (lost[i] != sent[i]) {
+                changed++
+                assertEquals("$pole: something that was there was changed", 0, sent[i])
+            }
+            assertEquals(filled, changed)
+            assertTrue("$pole: only $filled of it", filled > 400)
+            // The cloud a place is near may be across the date line from it.
+            val beside = IntArray(w * h) { if (it % w < 60) 0 else low }
+            PolarNight.fill(beside, before, w, h, pole)
+            assertEquals("$pole: filled with cloud just over the date line", 0, beside[row(50) * w + 3])
+            assertEquals("$pole: the middle of a strip from the date line", high, beside[row(50) * w + 30])
+            // Nor from a night that has nothing there either.
+            assertEquals(0, PolarNight.fill(sent.copyOf(), IntArray(w * h), w, h, pole))
+        }
+        assertEquals("of another size", 0, PolarNight.fill(IntArray(w * h), IntArray(4), w, h, PolarNight.Pole.NORTH))
+    }
+
     /** Worn over the pole as soon as it is here, the day's or while it is not the day before's, in a field of its own. */
     @Test
     fun `the globe has weather over the pole as soon as the night is here`() {
@@ -288,13 +333,22 @@ class PolarNightTest {
             before.writeBytes(bytes("gibs-night-north-2026-12-21.png"))
             val old = CloudStore.cached(context, now)!!
             assertTrue("the night before's is not worn: ${over(old)}", over(old) > 15)
-            // The day's own, when it is here: clear sky, to be told from the other.
+            // The day's own, when it is here: cloud too low for the veil, to be told from the other.
             val clear = java.io.ByteArrayOutputStream().also { out ->
                 android.graphics.Bitmap.createBitmap(PolarNight.WIDTH, PolarNight.HEIGHT, android.graphics.Bitmap.Config.ARGB_8888)
+                    .apply { eraseColor(0xFFFF0000.toInt()) }
                     .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
             }.toByteArray()
-            java.io.File(context.cacheDir, "night-north-2026-12-21.png").writeBytes(clear)
+            val own = java.io.File(context.cacheDir, "night-north-2026-12-21.png")
+            own.writeBytes(clear)
             assertEquals("the day's own is not worn before the day before's", 0.0, over(CloudStore.cached(context, now)!!), 0.1)
+            // And with nothing at all in it, no satellite having gone over: the night before's in its place.
+            own.writeBytes(java.io.ByteArrayOutputStream().also { out ->
+                android.graphics.Bitmap.createBitmap(PolarNight.WIDTH, PolarNight.HEIGHT, android.graphics.Bitmap.Config.ARGB_8888)
+                    .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            }.toByteArray())
+            own.setLastModified(own.lastModified() + 5_000)
+            assertEquals("a night with no pass in it is worn empty", over(old), over(CloudStore.cached(context, now)!!), 0.5)
         }
     }
 }

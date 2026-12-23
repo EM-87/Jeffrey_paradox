@@ -19,7 +19,8 @@ package com.em87.weirdclock
  * 247 where it has cloud. The newer satellites publish a height as well,
  * and give one to all but three or four parts in a hundred of the ice.
  *
- * So the photograph as far as it goes, and this beyond: see [over].
+ * So the photograph as far as it goes, and this beyond: as a veil, see
+ * [over], or as the photograph would have shown it, see [brightness].
  *
  * Aqua is old. It was to stop in 2026, and is now expected to be let go of
  * in the autumn of 2027; the day it does the pole is clear again in
@@ -106,9 +107,28 @@ object PolarNight {
         Math.round(t * t * (3.0 - 2.0 * t) * SatelliteClouds.THICKEST).toInt()
     }
 
+    /**
+     * And how white each of them is in a photograph, out of 255 on the way
+     * from the sea to the whitest cloud: for the photograph itself to go on
+     * with, which shows all the cloud there is and not what a veil keeps of
+     * it.
+     *
+     * Measured as the veil's was: nine days of June and December 2026, on
+     * the sea between forty and where the photograph stops, where there are
+     * both; the darkest of the one laid beside the clear sky of the other,
+     * the next beside its lowest cloud, and so on up. A bank of cloud eight
+     * hundred metres high is half as white as the whitest there is, and by
+     * the veil's measure is nothing at all: gone on with by that, the
+     * photograph ended in a ring of dark sea.
+     */
+    private val WHITENESS = intArrayOf(66, 130, 168, 184, 194, 204, 207, 209, 214, 222, 227, 235, 242, 250, 255, 255)
+
     /** How much cloud a pixel of the picture is, out of 255: none where there is no colour, which is clear sky. */
-    fun cover(argb: Int): Int {
-        if (argb ushr 24 < 128) return 0
+    fun cover(argb: Int): Int = heightOf(argb).let { if (it < 0) 0 else COVERS[it] }
+
+    /** Which of the [PALETTE]'s heights a pixel is, or less than nought for none. */
+    private fun heightOf(argb: Int): Int {
+        if (argb ushr 24 < 128) return -1
         val r = (argb shr 16) and 0xFF
         val g = (argb shr 8) and 0xFF
         val b = argb and 0xFF
@@ -124,7 +144,7 @@ object PolarNight {
                 best = i
             }
         }
-        return COVERS[best]
+        return best
     }
 
     /**
@@ -138,17 +158,20 @@ object PolarNight {
      * the picture's foot, six of them at eighty and the whole way round at
      * the pole.
      */
-    fun field(pixels: IntArray, width: Int, height: Int, pole: Pole): ByteArray {
+    fun field(pixels: IntArray, width: Int, height: Int, pole: Pole): ByteArray = spread(pixels, width, height, pole, COVERS)
+
+    /** The same of how white it is in a photograph — see [WHITENESS]. */
+    fun brightness(pixels: IntArray, width: Int, height: Int, pole: Pole): ByteArray = spread(pixels, width, height, pole, WHITENESS)
+
+    private fun spread(pixels: IntArray, width: Int, height: Int, pole: Pole, each: IntArray): ByteArray {
         val n = width * height
         val out = ByteArray(maxOf(n, 0))
         if (width <= 0 || height <= 0 || pixels.size != n) return out
-        val step = (90.0 - FROM_DEG) / height
         val across = FloatArray(n)
         val row = IntArray(width)
         for (y in 0 until height) {
-            for (x in 0 until width) row[x] = cover(pixels[y * width + x])
-            val latitude = if (pole == Pole.NORTH) 90.0 - (y + 0.5) * step else FROM_DEG + (y + 0.5) * step
-            val reach = Math.round(SOFT_DEG * width / 360.0 / Math.cos(Math.toRadians(latitude))).toInt().coerceAtMost((width - 1) / 2)
+            for (x in 0 until width) row[x] = heightOf(pixels[y * width + x]).let { if (it < 0) 0 else each[it] }
+            val reach = across(SOFT_DEG, y, width, height, pole)
             var sum = 0
             for (d in -reach..reach) sum += row[Math.floorMod(d, width)]
             for (x in 0 until width) {
@@ -166,8 +189,63 @@ object PolarNight {
         return out
     }
 
+    /** How many pixels either side of one on row [y] are within [deg] of it on the ground. */
+    private fun across(deg: Double, y: Int, width: Int, height: Int, pole: Pole): Int {
+        val step = (90.0 - FROM_DEG) / height
+        val latitude = if (pole == Pole.NORTH) 90.0 - (y + 0.5) * step else FROM_DEG + (y + 0.5) * step
+        return Math.round(deg * width / 360.0 / Math.cos(Math.toRadians(latitude))).toInt().coerceAtMost((width - 1) / 2)
+    }
+
     /** How far on the ground a place is taken together with what is round it. */
     const val SOFT_DEG = 0.5
+
+    /**
+     * Fills what a lost pass of the satellite has left empty with the night
+     * [before]'s, in place, and says how many pixels.
+     *
+     * Clear sky and a sky nobody looked at are the same to the picture:
+     * nothing. But the one has a speck of cloud somewhere in it, and the
+     * other is a strip two thousand kilometres wide with none at all, cut
+     * with a rule: on 8 December 2026 there was one from Greenland to
+     * Ireland, and a wedge of open sea in a sky that was cloud from side to
+     * side. So a place with nothing within [LOST_DEG] of it is taken for
+     * one nobody looked at. Where it was the clear air of the ice, the night
+     * before's is as clear.
+     */
+    fun fill(pixels: IntArray, before: IntArray, width: Int, height: Int, pole: Pole): Int {
+        val n = width * height
+        if (n <= 0 || pixels.size != n || before.size != n) return 0
+        // How many have any colour, above and to the left of each corner.
+        val sums = IntArray((width + 1) * (height + 1))
+        for (y in 0 until height) for (x in 0 until width) {
+            val own = if (pixels[y * width + x] ushr 24 >= 128) 1 else 0
+            sums[(y + 1) * (width + 1) + x + 1] = own + sums[y * (width + 1) + x + 1] + sums[(y + 1) * (width + 1) + x] - sums[y * (width + 1) + x]
+        }
+        fun within(x0: Int, x1: Int, y0: Int, y1: Int): Int =
+            sums[y1 * (width + 1) + x1] - sums[y0 * (width + 1) + x1] - sums[y1 * (width + 1) + x0] + sums[y0 * (width + 1) + x0]
+        val tall = Math.round(LOST_DEG * height / (90 - FROM_DEG)).toInt()
+        var filled = 0
+        for (y in 0 until height) {
+            val wide = across(LOST_DEG, y, width, height, pole)
+            val y0 = maxOf(0, y - tall)
+            val y1 = minOf(height, y + tall + 1)
+            for (x in 0 until width) {
+                if (pixels[y * width + x] ushr 24 >= 128 || before[y * width + x] ushr 24 < 128) continue
+                val x0 = x - wide
+                val x1 = x + wide + 1
+                // Round the back at the date line.
+                val near = within(maxOf(0, x0), minOf(width, x1), y0, y1) +
+                    (if (x0 < 0) within(width + x0, width, y0, y1) else 0) + (if (x1 > width) within(0, x1 - width, y0, y1) else 0)
+                if (near > 0) continue
+                pixels[y * width + x] = before[y * width + x]
+                filled++
+            }
+        }
+        return filled
+    }
+
+    /** How far on the ground there has to be nothing for a place to be one nobody looked at. */
+    const val LOST_DEG = 4.0
 
     // ------------------------------------------------- the going over to it
 

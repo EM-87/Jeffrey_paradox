@@ -66,37 +66,20 @@ object CloudStore {
         yearDays = DailyImageStore.YEAR_DAYS
     )
 
-    /**
-     * And the cloud over either pole on the days the photograph stops short
-     * of it — see [PolarNight] — kept the same way, sixty kilobytes a day of
-     * each.
-     */
-    private val nights = PolarNight.Pole.entries.associateWith { pole ->
-        DailyImageStore(
-            prefix = "night-${pole.name.lowercase()}-",
-            suffix = ".png",
-            whenKey = "pref_night_${pole.name.lowercase()}_at",
-            sources = { day -> listOf(PolarNight.url(day, pole)) },
-            dayOf = { atMs -> SatelliteClouds.dayFor(atMs) },
-            yearDays = DailyImageStore.YEAR_DAYS,
-            wanted = { day -> PolarNight.dark(day, pole) }
-        )
-    }
-
-    private val stores get() = nights.values + store
-
-    /** The real one, replaced in tests. */
+    /** The real one, replaced in tests; and the night's over the poles comes the same way — see [PolarNightStore]. */
     var fetch: Fetch
         get() = Fetch { url -> store.fetch.get(url) }
         set(value) {
-            for (each in stores) each.fetch = DailyImageStore.Fetch { url -> value.get(url) }
+            store.fetch = DailyImageStore.Fetch { url -> value.get(url) }
+            PolarNightStore.fetchWith(store.fetch)
         }
 
     /** Whether the phone is on a wifi, where the year is filled in — see [DailyImageStore.unmetered]. */
     var unmetered: (Context) -> Boolean
         get() = store.unmetered
         set(value) {
-            for (each in stores) each.unmetered = value
+            store.unmetered = value
+            PolarNightStore.unmeteredBy(value)
         }
 
     /**
@@ -183,19 +166,17 @@ object CloudStore {
     // night's over the poles: off the shelf, or made and put there.
     private fun made(context: Context, day: String): SatelliteClouds.Field? {
         val before = DailyImageStore.before(day)
-        // The night's of the day, or of the one before while it is not here.
-        val over = nights.mapValues { (_, night) -> listOfNotNull(day, before).firstOrNull { night.stamp(context, it) != 0L } }
         // A file that is not there has no date on it, which is a date
         // like any other: the day it arrives, the key is another key.
         val key = day + "@" + store.stamp(context, day) + "+" + (before?.let { store.stamp(context, it) } ?: 0L) +
-            over.entries.joinToString("") { (pole, of) -> "+" + (of?.let { nights.getValue(pole).stamp(context, it) } ?: 0L) }
+            PolarNightStore.stamp(context, day)
         shelf[key]?.let { return it }
         val (w, h, pixels) = daily(context, day) ?: return null
         before?.let { daily(context, it) }?.let { SatelliteClouds.fill(pixels, it.third) }
         val kept = SatelliteClouds.rowsKept(pixels, w, h)
         val cover = SatelliteClouds.field(pixels, w, h, kept)
-        for ((pole, of) in over) {
-            val (nw, nh, night) = pixelsOf(of?.let { nights.getValue(pole).decode(context, it) }) ?: continue
+        for (pole in PolarNight.Pole.entries) {
+            val (nw, nh, night) = PolarNightStore.picture(context, day, pole) ?: continue
             PolarNight.over(cover, kept, w, PolarNight.field(night, nw, nh, pole), pole)
         }
         return shelf.keep(key, SatelliteClouds.Field(w, h, cover))
@@ -225,7 +206,7 @@ object CloudStore {
     /** Whether what is on disk is old enough to be worth adding to. */
     fun stale(context: Context, nowMs: Long = TimeKeeper.nowMs()): Boolean {
         if (!wanted(context)) return false
-        return stores.any { it.stale(context, nowMs) }
+        return store.stale(context, nowMs) || PolarNightStore.stale(context, nowMs)
     }
 
     /**
@@ -239,9 +220,8 @@ object CloudStore {
         // day and would sit in the cache for ever.
         File(context.cacheDir, WAS).delete()
         // The photograph first: the poles are only filled in under one.
-        var got = store.refresh(context, nowMs)
-        for (night in nights.values) got = night.refresh(context, nowMs) || got
-        return got
+        val got = store.refresh(context, nowMs)
+        return PolarNightStore.refresh(context, nowMs) || got
     }
 
     /**
@@ -252,14 +232,16 @@ object CloudStore {
         if (!wanted(context)) return
         File(context.cacheDir, WAS).delete()
         val now = TimeKeeper.nowMs()
-        for (each in stores) each.refreshInBackground(context, now, patient)
+        store.refreshInBackground(context, now, patient)
+        PolarNightStore.refreshInBackground(context, now, patient)
     }
 
     /** Throws the picture away, for the switch being turned off. */
     @Synchronized
     fun forget(context: Context) {
         File(context.cacheDir, WAS).delete()
-        for (each in stores) each.forget(context)
+        store.forget(context)
+        PolarNightStore.forget(context)
         shelf.clear()
         CloudLayers.forget()
     }

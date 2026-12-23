@@ -9,7 +9,9 @@ import android.content.Context
  *
  * Only with the weather switch on, the clouds on, and this kind chosen:
  * it is a hundred and fifty kilobytes a day, twice the veil's, and the
- * veil's photograph is not fetched while this one is.
+ * veil's photograph is not fetched while this one is. The cloud over the
+ * poles in their months of dark is, for the photograph to go on with — see
+ * [PolarNightStore].
  */
 object PhotoStore {
 
@@ -27,6 +29,7 @@ object PhotoStore {
         get() = store.fetch
         set(value) {
             store.fetch = value
+            PolarNightStore.fetchWith(value)
         }
 
     /** Whether the phone is on a wifi, where the year is filled in — see [DailyImageStore.unmetered]. */
@@ -34,6 +37,7 @@ object PhotoStore {
         get() = store.unmetered
         set(value) {
             store.unmetered = value
+            PolarNightStore.unmeteredBy(value)
         }
 
     /** Whether this kind of cloud is the one asked for. */
@@ -83,7 +87,7 @@ object PhotoStore {
     }
 
     private fun made(context: Context, day: String): SatellitePhoto.Picture? {
-        val key = day + "@" + store.stamp(context, day)
+        val key = day + "@" + store.stamp(context, day) + PolarNightStore.stamp(context, day)
         shelf[key]?.let { return it }
         val sent = store.decode(context, day) ?: return null
         val w = sent.width
@@ -91,7 +95,10 @@ object PhotoStore {
         val pixels = IntArray(w * h)
         sent.getPixels(pixels, 0, w, 0, 0, w, h)
         sent.recycle()
-        return shelf.keep(key, SatellitePhoto.picture(pixels, w, h))
+        val nights = PolarNight.Pole.entries.mapNotNull { pole ->
+            PolarNightStore.picture(context, day, pole)?.let { (nw, nh, night) -> pole to PolarNight.brightness(night, nw, nh, pole) }
+        }
+        return shelf.keep(key, SatellitePhoto.picture(pixels, w, h, nights.toMap()))
     }
 
     // The week, made: two megabytes a day. There was room for four days,
@@ -104,22 +111,28 @@ object PhotoStore {
 
     /** Whether what is on disk is old enough to be worth adding to. */
     fun stale(context: Context, nowMs: Long = TimeKeeper.nowMs()): Boolean =
-        wanted(context) && store.stale(context, nowMs)
+        wanted(context) && (store.stale(context, nowMs) || PolarNightStore.stale(context, nowMs))
 
     /** Fetch what is missing, newest first; blocking. Returns whether anything new was written. */
-    fun refresh(context: Context, nowMs: Long = TimeKeeper.nowMs()): Boolean =
-        wanted(context) && store.refresh(context, nowMs)
+    fun refresh(context: Context, nowMs: Long = TimeKeeper.nowMs()): Boolean {
+        if (!wanted(context)) return false
+        val got = store.refresh(context, nowMs)
+        return PolarNightStore.refresh(context, nowMs) || got
+    }
 
     /** The same on a thread nothing is waiting for; [patient] for a clock asking by itself. */
     fun refreshInBackground(context: Context, patient: Boolean = false) {
         if (!wanted(context)) return
-        store.refreshInBackground(context, TimeKeeper.nowMs(), patient)
+        val now = TimeKeeper.nowMs()
+        store.refreshInBackground(context, now, patient)
+        PolarNightStore.refreshInBackground(context, now, patient)
     }
 
     /** Throws the photographs away, for another kind of cloud being chosen. */
     @Synchronized
     fun forget(context: Context) {
         store.forget(context)
+        PolarNightStore.forget(context)
         shelf.clear()
     }
 }
