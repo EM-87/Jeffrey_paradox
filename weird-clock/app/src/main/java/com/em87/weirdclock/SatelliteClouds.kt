@@ -365,10 +365,9 @@ object SatelliteClouds {
      * for every point of every disc projected from one, a quarter of a
      * million times a bake, with a power in it.
      */
-    fun field(pixels: IntArray, width: Int, height: Int): ByteArray {
+    fun field(pixels: IntArray, width: Int, height: Int, kept: FloatArray = rowsKept(pixels, width, height)): ByteArray {
         val out = ByteArray(pixels.size)
         if (width <= 0 || height <= 0 || pixels.size != width * height) return out
-        val kept = rowsKept(pixels, width, height)
         for (y in 0 until height) {
             val share = kept[y]
             if (share <= 0f) continue

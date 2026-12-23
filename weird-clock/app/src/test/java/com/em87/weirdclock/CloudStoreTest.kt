@@ -40,6 +40,9 @@ class CloudStoreTest {
         get() = ApplicationProvider.getApplicationContext()
 
     private val asked = ArrayList<String>()
+
+    /** And what is asked of the night over the poles, beside the photographs — see [PolarNight] — and counted apart. */
+    private val nights = ArrayList<String>()
     private val real = CloudStore.fetch
 
     /** A real day's mosaic, kept beside the tests rather than fetched. */
@@ -49,8 +52,9 @@ class CloudStoreTest {
     @Before
     fun watchTheWire() {
         asked.clear()
+        nights.clear()
         CloudStore.fetch = CloudStore.Fetch { url ->
-            asked += url
+            (if (PolarNight.LAYER in url) nights else asked) += url
             sample()
         }
         switchedOn(weather = true, clouds = true)
@@ -240,7 +244,7 @@ class CloudStoreTest {
                 .compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
         }.toByteArray()
         CloudStore.fetch = CloudStore.Fetch { url ->
-            asked += url
+            (if (PolarNight.LAYER in url) nights else asked) += url
             if ("VIIRS" in url) black else sample()
         }
         assertTrue(CloudStore.refresh(context, TimeKeeper.nowMs()))
@@ -263,7 +267,9 @@ class CloudStoreTest {
     fun `only one fetch runs at a time`() {
         val started = java.util.concurrent.atomic.AtomicInteger()
         val letGo = java.util.concurrent.CountDownLatch(1)
-        CloudStore.fetch = CloudStore.Fetch {
+        CloudStore.fetch = CloudStore.Fetch { url ->
+            // The poles' are fetched beside the photographs, one at a time as well.
+            if (PolarNight.LAYER in url) return@Fetch null
             started.incrementAndGet()
             letGo.await(2, java.util.concurrent.TimeUnit.SECONDS)
             sample()

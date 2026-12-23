@@ -26,12 +26,14 @@ to whom, is set out below.
     open with *Hemispheric* chosen as its kind of clock (the globe), the
     app also downloads pictures of the whole planet. From NASA's GIBS
     (`gibs.earthdata.nasa.gov`): the daily satellite photograph for the
-    globe's clouds (*Satellite clouds*, on unless you turn it off) and,
-    if you choose them, last night's lights (*Night lights*). From NOAA's
+    globe's clouds, and the night's clouds round a pole the sun does not
+    reach (*Satellite clouds*, on unless you turn it off), and, if you
+    choose them, last night's lights (*Night lights*). From NOAA's
     nowCOAST
     (`nowcoast.noaa.gov`): the hourly satellite mosaic, only if you
     choose the *Live, by the hour* clouds. These requests ask for the
-    entire Earth on a given day or hour. There is no location in them.
+    entire Earth, or for all of it round a pole, on a given day or hour.
+    There is no location in them.
   - **Tell the house (IFTTT).** With this switch on and your own IFTTT
     webhook key typed in, the app sends IFTTT (`maker.ifttt.com`) a
     message at five fixed moments: when an alarm or reminder is about to
@@ -125,12 +127,14 @@ a continuación.
     está abierta con *Hemisférico* elegido como tipo de reloj (el globo),
     la app descarga además imágenes del planeta entero. De GIBS, de la
     NASA (`gibs.earthdata.nasa.gov`): la foto diaria de satélite para las
-    nubes del globo (*Nubes de satélite*, encendido salvo que lo apagues)
-    y, si las eliges, las luces de anoche (*Luces nocturnas*). De
+    nubes del globo, y las nubes de la noche alrededor del polo al que no
+    llega el sol (*Nubes de satélite*, encendido salvo que lo apagues), y,
+    si las eliges, las luces de anoche (*Luces nocturnas*). De
     nowCOAST, de la NOAA
     (`nowcoast.noaa.gov`): el mosaico horario de satélite, solo si eliges
     las nubes *En directo, hora a hora*. Estas peticiones piden la Tierra
-    entera en un día o una hora dados. No llevan ninguna ubicación.
+    entera, o toda la que rodea a un polo, en un día o una hora dados. No
+    llevan ninguna ubicación.
   - **Contárselo a la casa (IFTTT).** Con este interruptor encendido y tu
     propia clave de webhook de IFTTT escrita, la app envía a IFTTT
     (`maker.ifttt.com`) un mensaje en cinco momentos fijos: cuando una

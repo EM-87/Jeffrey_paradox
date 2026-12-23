@@ -36,6 +36,9 @@ class YearOfPicturesTest {
         get() = ApplicationProvider.getApplicationContext()
 
     private val asked = ArrayList<String>()
+
+    /** And what is asked of the night over the poles, beside the photographs — see [PolarNight] — and counted apart. */
+    private val nights = ArrayList<String>()
     private val real = CloudStore.fetch
     private val realNetwork = CloudStore.unmetered
     private var wifi = false
@@ -48,10 +51,8 @@ class YearOfPicturesTest {
     @Before
     fun watchTheWire() {
         asked.clear()
-        CloudStore.fetch = CloudStore.Fetch { url ->
-            asked += url
-            sample()
-        }
+        nights.clear()
+        answering { sample() }
         CloudStore.unmetered = { wifi }
         PreferenceManager.getDefaultSharedPreferences(context).edit()
             .putBoolean(Prefs.WEATHER, true)
@@ -66,6 +67,19 @@ class YearOfPicturesTest {
         CloudStore.unmetered = realNetwork
         CloudStore.forget(context)
         PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
+    }
+
+    /** The photographs' service answering with this, and the poles' with a picture. */
+    private fun answering(with: () -> ByteArray?) {
+        CloudStore.fetch = CloudStore.Fetch { url ->
+            if (PolarNight.LAYER in url) {
+                nights += url
+                sample()
+            } else {
+                asked += url
+                with()
+            }
+        }
     }
 
     private fun days(): List<String> = asked.map { it.substringAfter("&TIME=") }.distinct()
@@ -84,16 +98,27 @@ class YearOfPicturesTest {
         assertTrue("it took $runs runs", runs in 6..8)
         // Every picture asked for once: nothing fetched twice.
         assertEquals(asked.size, days().size)
+        // And the poles' nights with them, for the months there are any:
+        // of the year behind now, seven or nine of the twelve.
+        for (box in listOf("BBOX=40", "BBOX=-90")) {
+            val nightly = nights.filter { box in it }
+            println("MEASURE the nights over a pole ($box): ${nightly.size} of the year")
+            assertTrue("the year of one pole's nights is ${nightly.size}", nightly.size in 200..300)
+            assertEquals("asked for twice", nightly.size, nightly.distinct().size)
+        }
     }
 
     @Test
     fun `on a data plan it is the week and no more`() {
         wifi = false
-        val now = TimeKeeper.nowMs()
+        // At noon: seven hours on, below, it is still the same day's that
+        // is wanted. Run late in the evening or before six it was the next.
+        val now = TimeKeeper.nowMs().let { it - it % day + day / 2 }
         var runs = 0
         while (CloudStore.refresh(context, now) && runs < 20) runs++
         println("MEASURE on a data plan: $runs runs, ${days().size} days")
         assertEquals("more than the week on a data plan", CloudStore.KEEP_DAYS, days().size)
+        assertTrue("more nights than the week's on a data plan: ${nights.size}", nights.size <= 2 * CloudStore.KEEP_DAYS)
         // And then wants nothing more — until it is on a wifi, when the
         // year behind the week is worth going back for.
         val later = now + 7 * 3_600_000L
@@ -110,10 +135,7 @@ class YearOfPicturesTest {
     @Test
     fun `a service that does not answer is given up on`() {
         wifi = true
-        CloudStore.fetch = CloudStore.Fetch { url ->
-            asked += url
-            null
-        }
+        answering { null }
         CloudStore.refresh(context, TimeKeeper.nowMs())
         println("MEASURE one run against a service that does not answer: ${asked.size} requests")
         // Once for the week, and once more for the year behind it.
@@ -129,10 +151,7 @@ class YearOfPicturesTest {
                 .apply { eraseColor(android.graphics.Color.BLACK) }
                 .compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
         }.toByteArray()
-        CloudStore.fetch = CloudStore.Fetch { url ->
-            asked += url
-            black
-        }
+        answering { black }
         CloudStore.refresh(context, TimeKeeper.nowMs())
         assertEquals(CloudStore.KEEP_DAYS + 2 * DailyImageStore.BACKFILL, days().size)
     }
@@ -141,8 +160,7 @@ class YearOfPicturesTest {
     @Test
     fun `off the wifi the year stops where it is`() {
         wifi = true
-        CloudStore.fetch = CloudStore.Fetch { url ->
-            asked += url
+        answering {
             if (asked.size == 20) wifi = false
             sample()
         }
@@ -154,8 +172,7 @@ class YearOfPicturesTest {
     @Test
     fun `the pictures thrown away while they come down stay away`() {
         wifi = true
-        CloudStore.fetch = CloudStore.Fetch { url ->
-            asked += url
+        answering {
             if (asked.size == 12) CloudStore.forget(context)
             sample()
         }

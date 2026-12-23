@@ -61,7 +61,13 @@ class DailyImageStore(
      * weather — so that an instant with no picture in the week before it
      * wears the nearest there is, however far off, rather than none.
      */
-    private val stands: Boolean = false
+    private val stands: Boolean = false,
+    /**
+     * Whether there is a picture of a day to be wanted at all: one of the
+     * polar night is not, in summer — see [PolarNight.dark]. A day that is
+     * not is never asked for and never missed.
+     */
+    private val wanted: (day: String) -> Boolean = { true }
 ) {
 
     /**
@@ -218,6 +224,9 @@ class DailyImageStore(
             }
             .sorted()
 
+    /** Whether a day there is a picture to be had of has none here. */
+    private fun missing(context: Context, day: String): Boolean = wanted(day) && !file(context, day).exists()
+
     /** Whether a day on disk is old enough, and still filling, to ask for again. */
     private fun worthAskingAgain(context: Context, day: String, nowMs: Long): Boolean =
         stillFilling(day, nowMs) &&
@@ -228,10 +237,10 @@ class DailyImageStore(
         val today = dayOf(nowMs)
         // Today's is missing: go now, whatever the throttle says. This is
         // the first run and the morning after every night.
-        if (!file(context, today).exists()) return true
+        if (missing(context, today)) return true
         if (worthAskingAgain(context, today, nowMs)) return true
-        if (daysBack(nowMs).any { !file(context, it).exists() } ||
-            (filling(context) && yearBehind(nowMs).any { !file(context, it).exists() })
+        if (daysBack(nowMs).any { missing(context, it) } ||
+            (filling(context) && yearBehind(nowMs).any { missing(context, it) })
         ) {
             val at = PreferenceManager.getDefaultSharedPreferences(context).getLong(whenKey, 0L)
             return at <= 0L || nowMs - at >= everyMs || nowMs < at
@@ -303,7 +312,7 @@ class DailyImageStore(
         var silent = 0
         for (day in days) {
             if (got >= most || asked >= tries || !goOn()) break
-            if (file(context, day).exists() && !worthAskingAgain(context, day, nowMs)) continue
+            if (!missing(context, day) && !worthAskingAgain(context, day, nowMs)) continue
             asked++
             for (url in sources(day)) {
                 val bytes = fetch.get(url)
