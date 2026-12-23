@@ -307,6 +307,12 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **Siguen pendientes**, para cuando Eduardo pueda, las cuatro lecturas del sensor de luz apuntadas en la 40.31.
 * **Lo siguiente, ya apuntado en `ROADMAP.md`**: el reloj analógico que se derrite (23 de enero, y con más de 30 °C en la calle).
 
+**Después de la navideña (40.36, 23 de diciembre).** La corona de meses y la fecha en arcilla:
+
+* **La corona del planetario lleva los meses de su época** también antes del año 1: en arcilla, el sol con el número dentro, uno por luna (doce o trece); en Egipto, mes y estación. Antes no escribía nada y sus rayas marcaban nuestros meses.
+* **La fecha en arcilla es mes y día por la Luna**, sin año, como la habría puesto un escriba de Uruk según lo que se sabe; en `ROADMAP.md` está qué es de las tablillas y qué se supone.
+* **Debajo de cada fecha antigua, lo que dice y la nuestra con su año**, en el idioma del teléfono. También antes de la escritura, donde no había manera de saber el año.
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:

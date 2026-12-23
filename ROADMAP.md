@@ -48,6 +48,8 @@ fuentes y no corregido:
   numerales. "Ampliamente adoptados a mediados del siglo XVI" (Wikipedia) y
   "en gran parte sustituidos hacia el siglo XVII" (Britannica); las portadas
   de los libros siguieron dando el año en romanos hasta el XVIII.
+- **El día empieza a medianoche en todos los siglos**, la del teléfono. En
+  Mesopotamia empezaba al ponerse el sol y en Egipto al amanecer.
 
 ## Para después de la 40.35: el reloj analógico que se derrite
 
@@ -2137,3 +2139,88 @@ Lo que queda, y lo que conviene saber:
   unas cuatro veces más datos al día.
 - **Las nubes tampoco son más finas**: en su foto no hay más detalle que el que ya se
   ve.
+
+## La corona de meses y la fecha en arcilla, como se escribían entonces: la 40.36 (23 de diciembre)
+
+Encargo de Eduardo, del mismo día:
+
+> Mira qué escribe la corona de los meses del planetario en los años de la arcilla y de
+> Egipto. […] Cambia también la fecha en arcilla. Ahora son nuestro día, mes y año
+> escritos con sus números; que sea la que habría puesto un escriba de Uruk. […] No queda
+> claro cómo gestionar los años históricos: en principio esto debería servir para «viajar
+> en el tiempo» y que entiendan la fecha.
+
+**Qué escribía la corona**: nada. Se callaba antes del año 1, pero sus rayas largas seguían
+marcando el día 1 de cada uno de *nuestros* meses.
+
+**Qué escribe ahora**: los meses de entonces, donde cayeron ese año.
+
+- **En arcilla**, el sol con el número del mes dentro, uno por cada luna; trece los años que
+  los tuvieron. Antes de 3351 a. C., cuando no había signos, el número solo.
+- **En Egipto**, el mes y su estación, y una estrella en los cinco días de más. Como su año
+  no tenía bisiesto, los meses se corren un día en el cielo cada cuatro años, y se ve.
+- **La fecha en arcilla** es el mes y el día, por la Luna que dibuja el planetario: el uno,
+  un creciente recién salido; hacia el catorce, luna llena. Sin año.
+
+**Los años.** La fila la escribe cada siglo a su manera. Debajo van siempre dos líneas en el
+idioma del teléfono: lo que dicen los signos («Mes 9, día 22 de la Luna»; «Año 5 de Ramsés
+II, mes 3 de la cosecha, día 9») y nuestra fecha, con su año («12 may 1274 a. C.,
+juliano»). Antes de que hubiera escritura no hay fila, pero nuestra fecha sí está: hasta
+ahora, más allá de 3501 a. C. no había manera de saber en qué año se estaba. Y mientras se
+mantiene la flecha y corren los siglos, se lee el año a secas («1274 a. C.»).
+
+### Qué está en las tablillas y qué se supone
+
+| | En las tablillas de Uruk | Supuesto, por lo que se sabe después |
+|---|---|---|
+| **Signos** | El sol con el número detrás, días; con el número dentro, meses; con rayas delante, años (Vaiman, Englund). | |
+| **Orden** | Todo número, de mayor a menor. En la única anotación que parece llevar año y mes, el año primero. | Mes y luego día: no he encontrado ninguna que lleve los dos. |
+| **El mes** | De treinta días, para calcular raciones y «nunca para fechar» (Brack-Bernsen, 2007). | De un primer creciente al siguiente. Lo cree casi todo el que las lee, y «no hay prueba escrita»; la hay desde hacia 2600 a. C. |
+| **El mes de más** | Una tablilla cuenta 37 meses, tres años y uno. Nissen se ha preguntado si será ese. | Uno cada dos o tres años. El primero seguro es de Lagash, del siglo XXIV a. C. |
+| **El comienzo del año** | Nada. | La primera luna nueva tras el equinoccio de primavera, como en Babilonia. |
+| **El número del año** | En Uruk, nada. En Jemdet Nasr, ya al final, un «primero» a un «cuarto» que Englund cree que podrían ser de algún gobernante. | |
+
+**Lo lunar se sostiene**, y por eso no ha hecho falta el año de los contables: ese era para
+hacer cuentas, y un mes redondo de treinta días es el redondeo de algo. Es, entonces, el
+calendario de Babilonia llevado hacia atrás, y se ha comprobado con lo que Babilonia sí
+fechó: la misma regla da el 16 del mes séptimo para la caída de la ciudad, el 3 del octavo
+para la entrada de Ciro, el 24 del sexto para Gaugamela, el 29 del segundo para la muerte
+de Alejandro y el 1 del primero para el diario del año 37 de Nabucodonosor. Las cinco, al
+día. Y los meses de 29 y de 30 salen en la proporción que Huber calculó para los
+crecientes de Babilonia: 47 y 53 de cada cien.
+
+### Lo que ha salido por el camino
+
+- **La corona cambia de mano el mismo día que la fecha.** Iba por el solsticio en que
+  empieza, que es del año anterior: todo el año 1 se quedaba sin meses, y todo 1600 los
+  llevaba en latín con la fecha ya en cifras.
+- **Se cortaba en otoño.** Antes de 1300 a. C. el solsticio de diciembre cae en enero, y la
+  corona empezaba el año en el equinoccio de septiembre. Ahora va por el Sol y no por el
+  calendario; y el mes que el solsticio parte en dos se escribe una vez, en su centro.
+- **Más allá de 4801 a. C. el calendario daba meses que no existen**, y al escribir ahí
+  nuestra fecha la app se habría cerrado. Lo encontró una prueba antes de salir.
+
+56 roturas a propósito. A la primera se escaparon tres: dos enseñaron que la prueba de
+los meses de Egipto comparaba un dibujo consigo mismo, y ahora se cuentan sus trazos uno
+a uno; y la tercera, que una línea del calendario no servía para nada, y se ha quitado.
+
+Suite completa sobre el código final: 2593 pruebas, y no falla ninguna. Lint sin errores y con 114 avisos. APK 40.36 (versión 217), 8 980 853 bytes (9 kB más que la 40.35), md5
+`3a5a088f92e5f66a6bdfbeb2fcda9693`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+
+En el Android emulado, con esta misma APK y el teléfono en inglés: en 1800 a. C., el año 32
+de Amenemhat III con su mes y su estación, y en la corona los doce meses y la estrella; en
+3401, los números solos; en 3301, el sol con el ocho dentro y el día treinta, con la Luna
+nueva en el dibujo y la Tierra al final del octavo de trece meses; y en 3813, nuestra fecha
+sola. La flecha ha llegado a sus dos topes, 4001 a. C. y el año 9900, sin que la app se
+cayera. Android la cerró una vez, y fue por congelarla a propósito para fotografiarla con el
+dedo puesto. Lo que no se ha llegado a ver ahí es el año a secas mientras corren los siglos:
+eso solo lo han visto las pruebas.
+
+Lo que queda, y lo que conviene saber:
+
+- **El día cambia a medianoche**, la del teléfono. En Mesopotamia empezaba al ponerse el
+  sol y en Egipto al amanecer.
+- **La luna puede bailar un día.** Hace cinco mil años la Tierra giraba algo más deprisa, y
+  no se sabe cuánto al minuto.
+- **«Mes 13» es nuestro nombre** para el añadido; cómo lo llamarían, no se sabe.
+- **Nada de esto se ha visto en su teléfono.**

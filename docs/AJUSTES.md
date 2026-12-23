@@ -1,6 +1,6 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 23 de diciembre de 2026 (versión 40.35). Una fila por clave de `Prefs`:
+Generado del código el 23 de diciembre de 2026 (versión 40.36). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
@@ -82,7 +82,7 @@ Claves: 174. Sin ninguna prueba que las nombre: 14.
 | `pref_date_format` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
 | `pref_date_order` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
 | `pref_moon_phase` | sí | DialSettings, Face | 21 |
-| `pref_orrery` | no | — | 18 |
+| `pref_orrery` | no | — | 19 |
 | `pref_zodiac` | sí | Face, MainActivity | 6 |
 | `pref_orrery_future` | sí | Face, FutureLog, SettingsActivity | 4 |
 | `pref_future_seen` | no | FutureLog | 2 |
