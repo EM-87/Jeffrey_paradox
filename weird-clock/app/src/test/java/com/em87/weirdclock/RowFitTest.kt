@@ -107,18 +107,25 @@ open class RowFitTest {
      * the layout is complete, the box around it is not. That version
      * passed on a screen whose picture plainly showed a sentence stopping
      * in the middle of itself.
+     *
+     * And on a phone as it comes, those that run to more than [enough]
+     * lines, whether or not there is room for them: this is where the app
+     * explains itself, but a row that takes that many has stopped being a
+     * settings row.
      */
     private fun cutOff(list: View): List<String> {
         val bad = ArrayList<String>()
         for (view in texts(list)) {
             if (view.id != android.R.id.summary) continue
             val layout = view.layout ?: continue
-            val limit = view.maxLines
-            if (limit <= 0 || layout.lineCount <= limit) continue
+            val limit = minOf(view.maxLines, enough)
+            if (layout.lineCount <= limit) continue
             bad += "\"${view.text.take(30)}…\" needs ${layout.lineCount} lines and has $limit"
         }
         return bad
     }
+
+    private var enough = 16
 
     /** Both faults on the screen that opens first. */
     private fun openSettings(): List<String> =
@@ -171,6 +178,60 @@ open class RowFitTest {
             "settings rows the screen did not have room for:\n  " + bad.joinToString("\n  "),
             bad.isEmpty()
         )
+    }
+
+    /**
+     * And on a phone that has everything it can have. Under what the
+     * lights and the clouds are, their rows say what of them has come:
+     * which nights, filled in from which, how active the magnetic field is
+     * and will be. Up to seven lines more than on the bare phone above,
+     * and what would be cut is the last of them, which is the one that is
+     * news.
+     */
+    @Test
+    fun `the lights and the clouds have room for all they say`() {
+        val now = DailyImageStore.msOf("2026-11-08")!! + 90L * 60_000L
+        TimeKeeper.standingAtForTest = now
+        fun put(name: String, bytes: ByteArray) = java.io.File(context.cacheDir, name).writeBytes(bytes)
+        fun real(name: String) = javaClass.classLoader!!.getResourceAsStream(name)!!.use { it.readBytes() }
+        put("lights-raw-2026-11-08.png", real("gibs-lights-raw-aurora.png"))
+        put("lights-raw-2026-11-07.png", real("gibs-lights-raw-aurora.png"))
+        put("lights-clean-2026-11-07.png", real("gibs-lights-clean-aurora.png"))
+        put("kp.txt", KpSeries.EMPTY.with((-8..20).associate { KpSeries.blockOf(now) + it to 20 }, now).text().toByteArray())
+        for (kind in listOf("clouds-", "photo-")) for (day in listOf("2025-11-08", "2026-11-06")) put("$kind$day.jpg", ByteArray(9))
+        for (hour in 0..11) put("live-${now / 3_600_000L * 60 - hour * 60}.jpg", ByteArray(9))
+        val bad = ArrayList<String>()
+        for (kind in SatelliteClouds.Kind.entries) {
+            prefs.edit().clear()
+                .putString(Prefs.FACE, Face.HEMISPHERE.key)
+                .putBoolean(Prefs.WEATHER, true)
+                .putString(Prefs.HEMISPHERE_LIGHTS, NightLights.Mode.BOTH.key)
+                .putString(Prefs.HEMISPHERE_CLOUDS_KIND, kind.key)
+                .commit()
+            // The floor of the night on the phone, which the row waits for.
+            NightLightStore.skyFor(context, now, now)
+            for (line in open(SettingsActivity.AdvancedSettingsFragment())) bad += "${kind.key}: $line"
+        }
+        val said = NightLightStore.describe(context, now)
+        assertTrue("not all there is to say: $said", said.lines().size == 5 && "2026-11-07" in said.lines()[2])
+        assertTrue("the screen did not have room for:\n  " + bad.joinToString("\n  "), bad.isEmpty())
+    }
+
+    /** A phone whose letters are set as large as they go: more lines for the same words, and all of them there. */
+    @Test
+    fun `in large letters nothing is cut off either`() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        enough = Int.MAX_VALUE
+        prefs.edit().clear().putString(Prefs.FACE, Face.HEMISPHERE.key).putBoolean(Prefs.WEATHER, true).commit()
+        val bad = open(SettingsActivity.AdvancedSettingsFragment()).filter { "lines and has" in it }
+        assertTrue("the screen did not have room for:\n  " + bad.joinToString("\n  "), bad.isEmpty())
+    }
+
+    @org.junit.After
+    fun tidy() {
+        TimeKeeper.standingAtForTest = null
+        NightLightStore.forget(context)
+        context.cacheDir.listFiles()?.forEach { it.delete() }
     }
 }
 

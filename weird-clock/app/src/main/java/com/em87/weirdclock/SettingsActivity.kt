@@ -37,18 +37,6 @@ class SettingsActivity : AppCompatActivity() {
          * is somewhere else entirely.
          */
         const val NESTED_INDENT_DP = 24f
-
-        /**
-         * How many lines a summary may run to before somebody should have
-         * written less.
-         *
-         * Well above the longest one here, which is eleven — this is not a
-         * budget to spend, it is the line past which a settings row has
-         * stopped being a settings row. AndroidX's own cap of ten is below
-         * what this app already writes, so it had to move; leaving it at
-         * no cap at all would mean nothing ever noticed a runaway string.
-         */
-        const val WHOLE_SUMMARY = 16
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -255,14 +243,14 @@ class SettingsActivity : AppCompatActivity() {
          * once the dial has" — and a phone with no fix yet is a first run,
          * the only time that sentence is ever shown at all.
          *
-         * Still a cap, not a licence: [WHOLE_SUMMARY] is far above
-         * anything here and [RowFitTest] fails if a row ever reaches it,
-         * because a settings row that needs sixteen lines is a bug of a
-         * different kind.
+         * No cap at all, where for a while there was one of sixteen: a
+         * phone whose letters are set large needs more lines for the same
+         * words, and a phone full of pictures has more of them to say. How
+         * much a row may say is held in the writing of it, by
+         * [RowFitTest].
          */
         private fun letItFinish(view: android.view.View) {
-            view.findViewById<android.widget.TextView>(android.R.id.summary)?.maxLines =
-                WHOLE_SUMMARY
+            view.findViewById<android.widget.TextView>(android.R.id.summary)?.maxLines = Int.MAX_VALUE
         }
 
         /** What the nested rows are called, and how deep — titles are how

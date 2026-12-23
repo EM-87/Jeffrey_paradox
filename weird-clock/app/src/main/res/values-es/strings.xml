@@ -680,7 +680,7 @@
     <string name="pref_hemisphere_clouds_title">Nubes de sat\u00e9lite</string>
     <string name="pref_hemisphere_clouds_summary">Las nubes que vieron los sat\u00e9lites, al sol de d\u00eda y a la luz de la luna de noche. Cu\u00e1les, y lo que cuestan, en la fila siguiente. Necesita el clima activado</string>
     <string name="pref_hemisphere_lights_title">Luces nocturnas</string>
-    <string name="pref_hemisphere_lights_summary">Las luces de anoche en el lado oscuro, de la banda d\u00eda/noche de VIIRS de la NASA. Limpias es el Black Marble, sin luna ni nubes, con dos o tres d\u00edas de retraso; crudas es lo que vio el sensor esa noche, con auroras, nubes a la luz de la luna, nieve e incendios. Cada sitio se tom\u00f3 al pasar el sat\u00e9lite por encima, sobre la una y media de la madrugada all\u00ed. Con las crudas, la aurora que la foto no puede ense\u00f1ar (con Luna, en el crep\u00fasculo, en otra fecha, en los pr\u00f3ximos tres d\u00edas o si acaba de empezar una tormenta) se calcula con la actividad magn\u00e9tica de la Tierra (\u00edndice Kp, de la NOAA y del GFZ de Potsdam, CC BY 4.0). Hasta 1 MB al d\u00eda. Necesita el clima activado</string>
+    <string name="pref_hemisphere_lights_summary">Lo que ve de noche el sat\u00e9lite de la NASA. Limpias: las ciudades, sin luna ni nubes, con dos o tres d\u00edas de retraso. Crudas: la noche como fue, con auroras, nieve e incendios. Donde la foto no puede ense\u00f1ar la aurora, o en otra fecha, se calcula con la actividad magn\u00e9tica de la Tierra (\u00edndice Kp, de la NOAA y del GFZ de Potsdam, CC BY 4.0). Hasta 1 MB al d\u00eda. Necesita el clima activado</string>
     <string-array name="hemisphere_lights_entries">
         <item>Ninguna</item>
         <item>Limpias (Black Marble)</item>
@@ -689,9 +689,9 @@
     </string-array>
     <string name="lights_clean_name">Limpias</string>
     <string name="lights_raw_name">Crudas</string>
-    <string name="lights_layer_summary">%1$s: noche del %2$s, hace %3$d d\u00edas</string>
+    <string name="lights_layer_summary">%1$s: la del %2$s, hace %3$d d\u00edas</string>
     <string name="lights_layer_none">%1$s: a\u00fan nada</string>
-    <string name="lights_layer_filled">%1$s, lo que el sat\u00e9lite a\u00fan no ha sobrevolado rellenado con la del %2$s</string>
+    <string name="lights_layer_filled">%1$s; los huecos, de la del %2$s</string>
     <string name="lights_activity">Actividad magn\u00e9tica (Kp, de 0 a 9): ahora %1$s, hasta %2$s en los pr\u00f3ximos tres d\u00edas</string>
     <string name="lights_clean_short">limpias %s</string>
     <string name="lights_raw_short">crudas %s</string>
@@ -707,8 +707,8 @@
         <item>En directo, hora a hora</item>
         <item>La propia foto de ayer</item>
     </string-array>
-    <string name="clouds_kind_veil_summary">Las nubes de la foto diaria de la NASA desde el sat\u00e9lite NOAA-20, o desde otro de los suyos si ese no tiene nada, en blanco sobre el mapa: cada sitio como estaba sobre la una y media de la tarde all\u00ed, hace uno o dos d\u00edas, con los huecos entre pasadas del sat\u00e9lite rellenados con los del d\u00eda anterior; y sobre un polo en sus meses de oscuridad, donde no hay luz del d\u00eda con la que hacer la foto, las nubes que vio esa noche el infrarrojo del sat\u00e9lite Aqua. Unos 80 kB al d\u00eda, y 60 m\u00e1s por cada polo a oscuras; con wifi, tambi\u00e9n el a\u00f1o anterior, unos 60 MB</string>
-    <string name="clouds_kind_live_summary">Las nubes tal como estaban hace una o dos horas, del mosaico horario de la NOAA con cinco sat\u00e9lites meteorol\u00f3gicos: lo que vieron a la luz del d\u00eda y, donde era de noche, lo que vio su infrarrojo. El infrarrojo compara lo fr\u00edas que est\u00e1n las cimas con lo fr\u00edo que suele estar all\u00ed el suelo ese mes, as\u00ed que de noche se le escapan las nubes bajas y, en una ola de fr\u00edo, el suelo desnudo puede pasar por nube fina. M\u00e1s all\u00e1 de 73\u00b0 norte o sur, y en los d\u00edas de los que no hay fotograma, las nubes son las de la foto diaria. Unos 45 kB por hora mientras el globo est\u00e1 en pantalla</string>
+    <string name="clouds_kind_veil_summary">Las nubes de la foto diaria de la NASA desde el sat\u00e9lite NOAA-20, o desde otro de los suyos si ese no tiene nada, en blanco sobre el mapa: cada sitio como estaba sobre la una y media de la tarde all\u00ed, hace uno o dos d\u00edas, con los huecos entre pasadas rellenados con los del d\u00eda anterior; y sobre un polo en sus meses de oscuridad, las nubes que vio esa noche el infrarrojo del sat\u00e9lite Aqua. Unos 80 kB al d\u00eda, y 60 m\u00e1s por cada polo a oscuras; con wifi, tambi\u00e9n el a\u00f1o anterior, unos 60 MB</string>
+    <string name="clouds_kind_live_summary">Las nubes tal como estaban hace una o dos horas, del mosaico horario de la NOAA con cinco sat\u00e9lites meteorol\u00f3gicos: lo que vieron a la luz del d\u00eda y, donde era de noche, lo que vio su infrarrojo. Ese compara lo fr\u00edas que est\u00e1n las cimas con lo fr\u00edo que suele estar all\u00ed el suelo ese mes: se le escapan las nubes bajas y, en una ola de fr\u00edo, el suelo desnudo puede pasar por nube fina. M\u00e1s all\u00e1 de 73\u00b0 norte o sur, y en los d\u00edas sin fotograma, las nubes son las de la foto diaria. Unos 45 kB por hora mientras el globo est\u00e1 en pantalla</string>
     <string name="live_on_phone">En el tel\u00e9fono: de %2$s a %3$s UTC, fotogramas: %1$d</string>
     <string name="clouds_kind_photo_summary">La foto diaria de la NASA desde el sat\u00e9lite NOAA-20 en lugar del mapa del mes all\u00ed donde llega, con sus nubes, su calima y su humo: cada sitio como estaba sobre la una y media de la tarde all\u00ed, hace uno o dos d\u00edas. Donde la foto se acaba, en la noche alrededor del polo de invierno, sigue el mapa. Unos 150 kB al d\u00eda; con wifi, tambi\u00e9n el a\u00f1o anterior, unos 55 MB</string>
     <string name="hemisphere_photo_legend">foto del %s</string>
