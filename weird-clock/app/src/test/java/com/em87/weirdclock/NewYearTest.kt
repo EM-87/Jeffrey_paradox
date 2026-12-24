@@ -1,0 +1,132 @@
+package com.em87.weirdclock
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+import java.util.GregorianCalendar
+import java.util.TimeZone
+
+/**
+ * The last night of the year — see [NewYear].
+ *
+ * "Si te apetece meterle nieve el día 31, o cualquier tontería que se te
+ * ocurra, tienes vía libre."
+ */
+class NewYearTest {
+
+    private val madrid = TimeZone.getTimeZone("Europe/Madrid")
+
+    private fun ms(zone: TimeZone, y: Int, mo: Int, d: Int, h: Int = 0, mi: Int = 0, s: Int = 0): Long =
+        GregorianCalendar(zone).run { clear(); set(y, mo - 1, d, h, mi, s); timeInMillis }
+
+    private fun clock(h: Int, m: Int, s: Int = 0, thousandths: Int = 0): Long =
+        ((h * 60L + m) * 60 + s) * 1000 + thousandths - if (h >= 12) 86_400_000L else 0L
+
+    @Test
+    fun `the nearest beginning of a year`() {
+        for (zone in listOf(madrid, TimeZone.getTimeZone("Pacific/Kiritimati"), TimeZone.getTimeZone("America/Los_Angeles"))) {
+            val newYear = ms(zone, 2027, 1, 1)
+            assertEquals(newYear, NewYear.midnightNear(ms(zone, 2026, 12, 31, 23, 59, 59), zone))
+            assertEquals(newYear, NewYear.midnightNear(ms(zone, 2027, 1, 1, 0, 0, 1), zone))
+            assertEquals(newYear, NewYear.midnightNear(newYear, zone))
+            assertEquals(newYear, NewYear.midnightNear(ms(zone, 2026, 7, 1), zone))
+            assertEquals(newYear, NewYear.midnightNear(ms(zone, 2027, 6, 30, 23), zone))
+            assertEquals(2027, NewYear.yearOf(newYear, zone))
+        }
+        // And it is asked for again when there is another nearer.
+        assertTrue(NewYear.near(ms(madrid, 2027, 3, 1) - ms(madrid, 2027, 1, 1)))
+        assertFalse(NewYear.near(ms(madrid, 2027, 12, 31) - ms(madrid, 2027, 1, 1)))
+        assertFalse(NewYear.near(ms(madrid, 2026, 1, 31) - ms(madrid, 2027, 1, 1)))
+    }
+
+    @Test
+    fun `a grape a minute, and one less at each stroke`() {
+        fun there(since: Long) = (1..12).filter { NewYear.grape(it, since) == 1f }
+        fun gone(since: Long) = (1..12).filter { NewYear.grape(it, since) == 0f }
+        assertEquals((1..12).toList(), gone(clock(23, 47, 59)))
+        assertEquals(listOf(1), there(clock(23, 48, 1)))
+        assertEquals(listOf(1, 2, 3, 4, 5), there(clock(23, 52, 30)))
+        assertEquals((1..11).toList(), there(clock(23, 58, 59)))
+        assertEquals((1..12).toList(), there(clock(23, 59, 1)))
+        // The quarters are not to be eaten to.
+        assertEquals((1..12).toList(), there(-1L))
+        assertEquals((1..12).toList(), there(0L))
+        for (k in 1..12) {
+            val stroke = PuertaDelSol.strokeMs(k)
+            assertEquals("just before the stroke $k", (k..12).toList(), there(stroke))
+            assertEquals("just after the stroke $k", (1..k).toList(), gone(stroke + NewYear.EATEN_MS))
+            assertEquals((k + 1..12).toList(), there(stroke + NewYear.EATEN_MS))
+        }
+        assertEquals((1..12).toList(), gone(clock(0, 1)))
+    }
+
+    @Test
+    fun `the ball comes down while its bell is rung`() {
+        assertEquals("up before its minute", 0f, NewYear.ballSeen(clock(23, 58, 59)), 0f)
+        for (t in listOf(clock(23, 59, 1), clock(23, 59, 33))) assertEquals(1f, NewYear.ballSeen(t), 0f)
+        assertEquals("on its way before it is let go", 0f, NewYear.ballDown(PuertaDelSol.BALL_FROM_MS), 0f)
+        assertEquals(0.5f, NewYear.ballDown((PuertaDelSol.BALL_FROM_MS + PuertaDelSol.BALL_TO_MS) / 2), 1e-4f)
+        assertEquals(1f, NewYear.ballDown(PuertaDelSol.BALL_TO_MS), 0f)
+        assertEquals("goes before the last stroke", 1f, NewYear.ballSeen(PuertaDelSol.LAST_STROKE_MS), 0f)
+        assertEquals(1f, NewYear.ballDown(PuertaDelSol.LAST_STROKE_MS), 0f)
+        assertEquals("still there a minute into the year", 0f, NewYear.ballSeen(clock(0, 1)), 0f)
+    }
+
+    @Test
+    fun `what is said`() {
+        assertNull(NewYear.words(clock(23, 59, 40)))
+        // From just before the first quarter until just before the first stroke.
+        for (q in PuertaDelSol.HIGH_MS + PuertaDelSol.LOW_MS) assertEquals(NewYear.Words.QUARTERS, NewYear.words(q))
+        assertNull("not yet, said at midnight", NewYear.words(0L))
+        for (k in 1..12) assertNull("said over the stroke $k", NewYear.words(PuertaDelSol.strokeMs(k)))
+        assertEquals(NewYear.Words.HAPPY, NewYear.words(clock(0, 1)))
+        assertEquals(1f, NewYear.wordsSeen(clock(0, 1)), 0f)
+        assertNull(NewYear.words(clock(0, 10)))
+        assertEquals(0f, NewYear.wordsSeen(clock(0, 10)), 0f)
+        assertEquals(0f, NewYear.wordsSeen(0L), 0f)
+    }
+
+    @Test
+    fun `it snows all the last day, and then what is thrown comes down`() {
+        val midnight = ms(madrid, 2027, 1, 1)
+        fun air(y: Int, mo: Int, d: Int, h: Int, mi: Int, s: Int = 0) = NewYear.air(ms(madrid, y, mo, d, h, mi, s) - midnight)
+        assertEquals(NewYear.Air.CLEAR, air(2026, 12, 30, 23, 59, 59))
+        assertEquals(NewYear.Air.SNOW, air(2026, 12, 31, 0, 0))
+        assertEquals(NewYear.Air.SNOW, air(2026, 12, 31, 17, 30))
+        assertEquals("the snow stops before the last grape", NewYear.Air.SNOW, NewYear.air(PuertaDelSol.LAST_STROKE_MS))
+        assertEquals(NewYear.Air.CONFETTI, air(2027, 1, 1, 0, 0, 40))
+        assertEquals(NewYear.Air.CONFETTI, air(2027, 1, 1, 0, 9, 59))
+        assertEquals(NewYear.Air.CLEAR, air(2027, 1, 1, 0, 10))
+        assertEquals(NewYear.Air.CLEAR, air(2027, 5, 31, 12, 0))
+    }
+
+    /**
+     * A dial that draws itself once a second, on the second, has to know
+     * by then that something is about to move: everything that changes
+     * from one frame to the next has been announced on the second before.
+     */
+    @Test
+    fun `nothing moves on a dial that is not looking`() {
+        fun look(t: Long): List<Float> = (1..12).map { NewYear.grape(it, t) } +
+            listOf(NewYear.ballSeen(t), if (NewYear.ballSeen(t) > 0f) NewYear.ballDown(t) else 0f, NewYear.wordsSeen(t))
+        var awake = 0L
+        var t = clock(23, 40)
+        var was = look(t)
+        while (t < clock(0, 12)) {
+            val next = t + 20
+            val now = look(next)
+            val onTheSecond = Math.floorDiv(next, 1_000L) * 1_000L
+            if (now != was) assertTrue("something moves at $next and nobody is looking", NewYear.moving(onTheSecond) || NewYear.moving(t))
+            if (NewYear.moving(next)) awake += 20
+            was = now
+            t = next
+        }
+        // A minute and ten of the last one, and not much of the rest.
+        assertTrue("awake for ${awake / 1000} s", awake in 60_000L..85_000L)
+        assertFalse(NewYear.moving(-86_400_000L))
+        assertFalse(NewYear.moving(clock(0, 11)))
+    }
+}
