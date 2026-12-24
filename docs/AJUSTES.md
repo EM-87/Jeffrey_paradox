@@ -1,15 +1,15 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 23 de diciembre de 2026 (versión 40.36). Una fila por clave de `Prefs`:
+Generado del código el 24 de diciembre de 2026 (versión 40.37). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
-Claves: 174. Sin ninguna prueba que las nombre: 14.
+Claves: 175. Sin ninguna prueba que las nombre: 14.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
-| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 100 |
-| `pref_face_asked` | no | MainActivity | 110 |
+| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 104 |
+| `pref_face_asked` | no | MainActivity | 114 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |
 | `pref_volume_keys_known` | no | MainActivity | 1 |
@@ -49,7 +49,7 @@ Claves: 174. Sin ninguna prueba que las nombre: 14.
 | `pref_next_alarm` | sí | Face, MainActivity | 1 |
 | `pref_bedside_seconds` | sí | Face, MainActivity | 2 |
 | `pref_bedside_date` | sí | Face, MainActivity | 3 |
-| `pref_weather` | sí | CloudStore, DialSettings, MainActivity, NightLightStore, SettingsActivity, WeatherStore | 27 |
+| `pref_weather` | sí | CloudStore, DialSettings, MainActivity, NightLightStore, SettingsActivity, WeatherStore | 28 |
 | `pref_agenda` | sí | AgendaStore, MainActivity, SettingsActivity | 5 |
 | `pref_ifttt` | sí | IftttStore, WeatherStore | 4 |
 | `pref_ifttt_key` | sí | Backup, IftttStore, SettingsActivity | 3 |
@@ -94,6 +94,7 @@ Claves: 174. Sin ninguna prueba que las nombre: 14.
 | `pref_comets` | sí | Face, MainActivity, OrreryWidgetProvider | 6 |
 | `pref_hand_shadows` | sí | ClockWidgetProvider, Face, MainActivity, SettingsActivity, WidgetRenderer | 4 |
 | `pref_glass_glint` | sí | Face, MainActivity | 2 |
+| `pref_soft_watch` | sí | Face, MainActivity, SettingsActivity | 2 |
 | `pref_light_sensor` | sí | Face, SettingsActivity | 2 |
 | `pref_light_seen_at` | no | LightSensor | 1 |
 | `pref_exact_denied` | no | AlarmScheduler, MainActivity | 1 |
@@ -108,7 +109,7 @@ Claves: 174. Sin ninguna prueba que las nombre: 14.
 | `pref_pinch_zoom` | sí | Face, MainActivity | 2 |
 | `pref_shake_drop` | sí | Face, MainActivity | 2 |
 | `pref_dial_scale` | no | MainActivity | 1 |
-| `pref_bells` | sí | BellScheduler, MainActivity, SettingsActivity | 13 |
+| `pref_bells` | sí | BellScheduler, MainActivity, SettingsActivity | 14 |
 | `pref_bell_style` | sí | Face, SettingsActivity | 5 |
 | `pref_bells_background` | sí | BellScheduler, SettingsActivity | 4 |
 | `pref_bell_priority` | sí | AlarmService, BellScheduler, Face, MainActivity, SettingsActivity | 5 |
@@ -150,8 +151,8 @@ Claves: 174. Sin ninguna prueba que las nombre: 14.
 | `pref_alarm_ramp` | sí | AlarmService, Face | 4 |
 | `pref_gentle_flash` | sí | AlarmScheduler, Face | 5 |
 | `pref_ring_timeout` | sí | AlarmService, Face | 4 |
-| `pref_night_from` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 13 |
-| `pref_night_to` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 13 |
+| `pref_night_from` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 14 |
+| `pref_night_to` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 14 |
 | `pref_night_window` | sí | SettingsActivity | 3 |
 | `pref_nag_at` | no | Backup, Nag | 1 |
 | `pref_nag_rounds` | no | Backup, Nag | 0 |
@@ -174,14 +175,14 @@ Claves: 174. Sin ninguna prueba que las nombre: 14.
 | `pref_bubble_y` | no | CountdownService | 0 |
 | `pref_once_migrated` | no | MainActivity | 3 |
 | `pref_alarm_examples` | no | AlarmExamples | 3 |
-| `pref_night_dim` | sí | BellScheduler, Face, MainActivity, SettingsActivity, WidgetRenderer | 17 |
+| `pref_night_dim` | sí | BellScheduler, Face, MainActivity, SettingsActivity, WidgetRenderer | 18 |
 | `pref_lume` | sí | Face, MainActivity, SettingsActivity | 5 |
 | `pref_lume_paint` | sí | Face, MainActivity, SettingsActivity | 2 |
 | `pref_week_start_monday` | no | AlarmCards, MainActivity | 1 |
 | `pref_past_days` | sí | Face, MainActivity | 3 |
 | `pref_timer_on_dial` | no | MainActivity | 2 |
 | `pref_selected_hours` | no | MainActivity, WidgetRenderer | 1 |
-| `pref_overlay_asked` | no | Backup, MainActivity | 110 |
+| `pref_overlay_asked` | no | Backup, MainActivity | 114 |
 
 ## Sin ninguna prueba que las nombre
 

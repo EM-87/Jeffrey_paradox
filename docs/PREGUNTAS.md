@@ -313,6 +313,14 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **La fecha en arcilla es mes y día por la Luna**, sin año, como la habría puesto un escriba de Uruk según lo que se sabe; en `ROADMAP.md` está qué es de las tablillas y qué se supone.
 * **Debajo de cada fecha antigua, lo que dice y la nuestra con su año**, en el idioma del teléfono. También antes de la escritura, donde no había manera de saber el año.
 
+**Después de la navideña (40.37, 24 de diciembre).** El reloj blando y una lista de arreglos:
+
+* **El reloj analógico se derrite como los de Dalí** el 23 de enero y con más de 30 °C en la calle, sin perder la hora. Con interruptor.
+* **El noctulabio se usa como uno de verdad**: de noche, con «Sostenerlo en la mano», se levanta el móvil al cielo y se busca la Polar.
+* **De lado, el planetario y el globo van juntos**: Luna, estación y hora.
+* **Decidido por Eduardo:** un widget abre su esfera y no cambia el reloj elegido, ni sus campanadas.
+* **Lecturas del sensor de luz (de la 40.31): recibidas tres de cuatro**: 0,0 a oscuras; 7-8 lux el salón de noche; de 200 a 10 000 la linterna. Falta la ventana de día.
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:

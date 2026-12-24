@@ -53,7 +53,7 @@ fuentes y no corregido:
 
 ## Para después de la 40.35: el reloj analógico que se derrite
 
-Encargo de Eduardo del 23 de diciembre de 2026, sin empezar. Con sus palabras:
+Encargo de Eduardo del 23 de diciembre de 2026, hecho en la 40.37. Con sus palabras:
 
 > El reloj analógico se derrite como los de Dalí. En su aniversario, todo el
 > día. Y también cuando la temperatura pase de 30 °C, más derretido cuanto más
@@ -64,8 +64,7 @@ Encargo de Eduardo del 23 de diciembre de 2026, sin empezar. Con sus palabras:
   señalando su número.
 - **El aniversario es el de su muerte**, el 23 de enero (Dalí murió ese día de
   1989): lo decidió Eduardo el mismo día del encargo. Las veinticuatro horas,
-  haga frío o calor. Cuánto se derrite ese día, sin calor que lo mida, se
-  decide al hacerlo.
+  haga frío o calor. Ese día se derrite del todo.
 - **El resto del año manda la temperatura de la calle**, la misma que enseña la
   tarjeta de clima (`Weather.kt`, `temperatureC`): desde 30 °C, y más derretido
   con cada grado. No la del teléfono ni la de casa.
@@ -2224,3 +2223,107 @@ Lo que queda, y lo que conviene saber:
   no se sabe cuánto al minuto.
 - **«Mes 13» es nuestro nombre** para el añadido; cómo lo llamarían, no se sabe.
 - **Nada de esto se ha visto en su teléfono.**
+
+## El reloj blando, la Polar en la mano y una lista de arreglos: la 40.37 (24 de diciembre)
+
+Encargo de Eduardo, tras probar la 40.36. Con sus palabras, y lo que era cada cosa:
+
+### El reloj se derrite como los de Dalí
+
+> El reloj analógico se derrite como los de Dalí. […] El día de su muerte mejor. Para el
+> resto del año, la temperatura de la tarjeta de clima, la de la calle.
+
+- **El 23 de enero, todo el día y del todo**; y cualquier día en que la calle pase de 30 °C,
+  más blando cuanto más calor, hasta los 45 °C. Vuelve a cuajar 0,7 °C por debajo, para que
+  un termómetro en la raya no lo tenga derritiéndose y cuajando toda la tarde.
+- **Es el reloj de la izquierda del cuadro**: media esfera tumbada en una repisa y la otra
+  media colgando del borde. Escurre hacia abajo según se tenga el móvil: si se tumba,
+  escurre hacia el otro lado.
+- **La hora se sigue leyendo** porque todo lo que hay en la esfera pasa por el mismo molde:
+  la aguja que estaba en el cuatro sigue en el cuatro. Nunca se pliega sobre sí misma, y por
+  eso el dedo que toca una aguja derretida tiene esa aguja y no la que habría debajo.
+- **Interruptor** en los ajustes del analógico, avanzados: «Reloj blando, como los de Dalí»,
+  encendido de fábrica. Al encenderlo se enseña catorce segundos.
+- Sin el clima encendido solo queda el 23 de enero, y el ajuste lo dice.
+- Se derrite el reloj que da la hora: ni los cronógrafos, ni las esferas pequeñas de las
+  alarmas, ni el widget.
+
+### El noctulabio, en la mano
+
+> ¿A lo Sky Maps es mucho fliparse? Que tuvieras que buscar tú la estrella como con el reloj
+> solar el norte.
+
+- Con «Sostenerlo en la mano» encendido, de noche y de pie, **al levantar el móvil la ventana
+  enseña el cielo al que apunta**: las estrellas de verdad en cualquier dirección (479 más,
+  del mismo catálogo), las figuras más conocidas, los nombres de las brillantes, la Luna con
+  su fase, y el suelo con los cuatro puntos cardinales en latín.
+- El brazo cuelga suelto y el anillo de las horas también, siempre derechos. Una flecha dice
+  hacia dónde queda la Polar, y un aro del tamaño del agujero la marca. **Al llevarla al
+  agujero, el móvil da un toque, el cielo se engancha y el brazo sube a señalar la hora.**
+- Al bajar el móvil vuelve a ser el de antes, quieto y en hora. De lado no hace nada de esto.
+- La brújula del teléfono dentro de una casa puede equivocarse unos cuantos grados: el juego
+  funciona igual, pero la estrella puede no caer donde está la de verdad.
+
+### El planetario y el globo, un solo instante
+
+> En el modo horizontal orrery|globo deberían estar interconectados, al menos la Luna, el Sol
+> también estaría bien.
+
+- De lado, **mover uno mueve el otro**: la Luna, la línea del día y la noche con su estación,
+  y la hora. Se gira el globo y el planetario va con él; al soltarlo vuelven los dos a donde
+  estaba el planetario.
+- Cuando los años pasan muy deprisa, el globo no intenta seguirlos vuelta a vuelta, que sería
+  un parpadeo: se queda como estaba y, al pararse el planetario, va a su sitio por el camino
+  corto en un segundo.
+- **Las ciudades se apagan al ir hacia atrás**: en 1950 brillan un tercio y antes de 1878, el
+  año de la primera calle con luz eléctrica, no hay ninguna. De 1992 a 2017 es lo medido por
+  satélite (Sánchez de Miguel y otros, 2021: un 49 % más, como poco); lo anterior es una
+  suposición, un 4 % al año.
+- Tras tres minutos sin tocarlos vuelven a ahora: el globo es el reloj, y un reloj parado en
+  el año 3000 no da la hora.
+- La deriva continental no hace falta: entre los dos topes del planetario, 4001 a. C. y el
+  año 9900, los continentes no llegan a moverse un kilómetro y medio, y un píxel del globo son
+  trece.
+
+### Lo que fallaba
+
+- **Entrar por un widget con los ajustes abiertos detrás.** Android traía al frente lo que
+  hubiera encima del reloj, o ponía un segundo reloj encima. Repetida su receta en un Android
+  de verdad con la 40.36, el widget del globo abría los ajustes, las dos veces. Ahora todas
+  las entradas (widgets, avisos, azulejos, la próxima alarma) van al reloj que ya está abierto
+  y cierran lo que haya encima.
+- **Una visita por widget enseña esa esfera y no cambia nada más**: ni el reloj elegido, ni
+  ahora sus campanadas. Antes, mirar el solar desde su widget dejaba la bocina.
+- **La neblina** (abierta desde la 40.22) era de Android: la luz que pone encima de lo que tiene el foco
+  del teclado. Una pantalla construida detrás de los ajustes no sabe que se usa con el dedo, y
+  el foco iba a parar a la lista de páginas, que es la pantalla entera. Vista en el emulador
+  con la 40.36 y quitada. El arreglo anterior, que no arreglaba nada, se ha borrado.
+- **Auroras en el futuro**: eran la previsión de tres días de la NOAA. Hacia el futuro ya no
+  aparece nada que no esté ahora: las auroras se van con las nubes, en seis horas.
+- **El digital de noche** no bajaba su luz si se había elegido un color de cifras: daba la
+  misma que de día. Ahora baja como el calendario y las alarmas, que sí lo hacían.
+- **El reflejo en el cristal** se perdía con poca luz: con los 7 u 8 lux del salón de Eduardo
+  quedaba en una milésima. Ahora sale con la misma fuerza que en un reloj a su lado.
+- **El botón de recoger los planetas** quedaba debajo de la tarjeta del planetario: se veía a
+  través, pero el dedo no llegaba.
+
+### Las lecturas del sensor
+
+A oscuras, 0,0 lux. El salón de noche, 7 u 8. La linterna, de 200 a un palmo a 10 000 sobre el
+sensor. Con ellas la pintura luminiscente queda como estaba: un golpe de linterna encima del
+sensor la carga más que nada, y a un palmo la deja a media carga. Falta la ventana de día.
+
+Rompiendo a propósito 47 cosas de lo nuevo, las pruebas notaron 40; las 7 que se escaparon tienen ya prueba nueva. Roturas de la 40.37 que faltan: sin repetir al escribir esto.
+
+Las 258 pruebas de lo tocado pasan. Suite entera de la 40.37: sin terminar al escribir esto. Lint de la 40.37: sin pasar al escribir esto. APK 40.37 (versión 218), 9 017 113 bytes (36260 más que la 40.36), md5
+`f0114f89fe9368d1554fdf3a332849d8`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+En el emulador (Android 11) se vieron la neblina y el fallo de los widgets con la 40.36, y que la nueva trae el reloj al frente; el APK final no se ha visto en él.
+
+Lo que queda, y lo que conviene saber:
+
+- **El widget no se derrite**: es una imagen que se pinta una vez por minuto.
+- **La luz de las ciudades antes de 1992 es una suposición**; de ese año a 2017 está medida.
+- **Nada de esto se ha visto en su teléfono.**
+- **Esta versión se hizo dos veces**: la máquina de trabajo se reinició con todo sin guardar y
+  se rehízo el mismo día. Desde entonces se guarda en la rama a cada avance, y las
+  herramientas de probar y de romper están en `weird-clock/tools`.
