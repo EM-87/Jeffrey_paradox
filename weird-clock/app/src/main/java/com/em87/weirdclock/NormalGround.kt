@@ -31,7 +31,8 @@ import android.graphics.BitmapFactory
  * ground north of thirty is within a dozen greys of this two times in
  * three. On a night in the middle of each of January, April, July and
  * October 2026 the cloud found over clear land there was 92, 30, 6 and 10
- * of 255 thick, and is 4, 3, 1 and 1.
+ * of 255 thick, and with this 4, 3, 1 and 1: measured with one mark of the
+ * thickest for the whole world, before [LiveClouds.high].
  */
 class NormalGround internal constructor(private val months: ByteArray, private val width: Int, private val height: Int) {
 
