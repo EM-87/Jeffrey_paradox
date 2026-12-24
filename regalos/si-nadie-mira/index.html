@@ -95,7 +95,8 @@ section.garnet{background:var(--garnet)}
   <div><h2>La aguja de las horas es un muón</h2><p class="big">207 <small>veces</small></p></div>
   <div>
   <p>En todos los relojes, la aguja de las horas es la corta y la gruesa. Aquí también. El anillo de dentro lleva un muón, que es como un electrón pero pesa 207 veces más. Para que vuelva a estar entero cada hora, su anillo tiene que medir 25,3 milímetros, poco más de la mitad que el otro.</p>
-  <p>Tiene una pega: un muón dura dos millonésimas de segundo.</p>
+  <p>Como reloj es una calamidad: el muón solo está entero a las horas en punto. Durante un rato queda su rastro en el pozo rojo, un arco más claro que señala la hora que acaba de dar. A y media se junta otra vez, pero enfrente.</p>
+  <p>Y tiene otra pega: un muón dura dos millonésimas de segundo.</p>
   </div>
 </div></section>
 
@@ -196,7 +197,7 @@ class Ring {
     this.put(t, t, i / M); return i / M;
   }
 }
-const minute = new Ring(2048, 60e3, 1 / 60), hour = new Ring(1024, 3600e3, 1 / 12);
+const minute = new Ring(1024, 60e3, 1 / 60), hour = new Ring(1024, 3600e3, 1 / 12);
 let looked = false;
 function setRight(from) { // whole on the hour, by this device's own time
   const d = new Date(); d.setMinutes(0, 0, 0); minute.put(from, +d, 0); hour.put(from, +d, d.getHours() % 12 / 12); looked = false;
@@ -227,8 +228,8 @@ const palette = new Uint8Array(256 * 2 * 4);
 [[[0, 5, 20, 16], [.25, 20, 66, 54], [.55, 104, 168, 142], [.8, 240, 228, 182], [1, 255, 253, 244]], [[0, 24, 5, 10], [.25, 92, 16, 30], [.55, 198, 62, 58], [.8, 252, 190, 128], [1, 255, 247, 230]]].forEach((stops, row) => {
   for (let i = 0; i < 256; i++) { const v = i / 255; let j = 0; while (stops[j + 1][0] < v) j++; const a = stops[j], b = stops[j + 1], f = (v - a[0]) / (b[0] - a[0]); for (let c = 0; c < 3; c++) palette[(row * 256 + i) * 4 + c] = a[c + 1] + (b[c + 1] - a[c + 1]) * f; palette[(row * 256 + i) * 4 + 3] = 255; }
 });
-let draw = () => {};
-let lastRow = -1, rowsH = 0;
+let draw = () => false; // says whether some of the past is still to be drawn
+const KEPT = 400; let lastRow = -1, firstRow = 0, rowsH = 0; // rows of the electron's past: the newest and the oldest there are
 if (gl) {
   const program = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); return p; };
   const wells = program('attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}', `precision highp float;
@@ -257,19 +258,22 @@ void main(){float d=length(gl_PointCoord-.5)*2.;float body=smoothstep(.24,.18,d)
   texture(0, minute.M, ROWS, gl.LUMINANCE, null, gl.REPEAT); texture(1, hour.M, ROWS_H, gl.LUMINANCE, null, gl.CLAMP_TO_EDGE); texture(2, 256, 2, gl.RGBA, palette, gl.CLAMP_TO_EDGE);
   const known = new Map(), at = (p, n) => { const k = (p === wells ? 'w' : 'b') + n; if (!known.has(k)) known.set(k, gl.getUniformLocation(p, n)); return known.get(k); }, line = new Uint8Array(minute.M), lineH = new Uint8Array(hour.M);
   const older = r => DEEP_H * (1 / r - 1);
-  const rowH = (i, now) => { const a = (i + 1) / ROWS_H, b = Math.max(i / ROWS_H, .004); hour.tones(now - older(b), older(b) - older(a), 5, lineH); gl.activeTexture(gl.TEXTURE1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, i, hour.M, 1, gl.LUMINANCE, gl.UNSIGNED_BYTE, lineH); };
+  const rowE = i => { minute.tones(i * PER_ROW, PER_ROW, 3, line); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, i % ROWS, minute.M, 1, gl.LUMINANCE, gl.UNSIGNED_BYTE, line); };
+  const rowH = (i, now) => { const a = (i + 1) / ROWS_H, b = Math.max(i / ROWS_H, .004); hour.tones(now - older(b), older(b) - older(a), 5, lineH); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, i, hour.M, 1, gl.LUMINANCE, gl.UNSIGNED_BYTE, lineH); };
   draw = (now, lights) => {
-    const row = Math.floor(now / PER_ROW) + 1; if (row - lastRow > 400) lastRow = row - 400; gl.activeTexture(gl.TEXTURE0);
-    while (lastRow < row) { lastRow++; minute.tones(lastRow * PER_ROW, PER_ROW, 3, line); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, lastRow % ROWS, minute.M, 1, gl.LUMINANCE, gl.UNSIGNED_BYTE, line); }
-    for (let i = 0; i < (rowsH < ROWS_H ? 24 : 4); i++, rowsH++) rowH(rowsH < ROWS_H ? ROWS_H - 1 - rowsH : rowsH * 97 % ROWS_H, now);
+    const began = performance.now(), row = Math.floor(now / PER_ROW) + 1; gl.activeTexture(gl.TEXTURE0);
+    if (row < lastRow || row - lastRow > 90) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, minute.M, ROWS, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, new Uint8Array(minute.M * ROWS)); lastRow = row - 1; firstRow = row; }
+    while (lastRow < row) rowE(++lastRow);
+    firstRow = Math.max(firstRow, row - KEPT); while (firstRow > row - KEPT && performance.now() - began < 7) rowE(--firstRow);
+    gl.activeTexture(gl.TEXTURE1); do rowH(rowsH < ROWS_H ? ROWS_H - 1 - rowsH : rowsH * 97 % ROWS_H, now); while ((++rowsH % 2 || rowsH < ROWS_H) && performance.now() - began < 9);
     gl.viewport(0, 0, glass.width, glass.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(wells); gl.bindBuffer(gl.ARRAY_BUFFER, quad); let p = gl.getAttribLocation(wells, 'p'); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
     gl.uniform1f(at(wells, 'side'), glass.width); gl.uniform1f(at(wells, 'scale'), glass.width / box); gl.uniform1f(at(wells, 'R'), R); gl.uniform1f(at(wells, 'RH'), RH); gl.uniform1f(at(wells, 'head'), now / PER_ROW % ROWS); gl.uniform1i(at(wells, 'past'), 0); gl.uniform1i(at(wells, 'pastH'), 1); gl.uniform1i(at(wells, 'ink'), 2);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p);
-    if (!lights.length) return;
+    const more = firstRow > row - KEPT || rowsH < ROWS_H; if (!lights.length) return more;
     gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(bulbs); gl.bindBuffer(gl.ARRAY_BUFFER, dots); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lights.flat()), gl.DYNAMIC_DRAW); gl.uniform1f(at(bulbs, 'side'), glass.width);
     const a = gl.getAttribLocation(bulbs, 'at'), c = gl.getAttribLocation(bulbs, 'ink'); for (const [l, o] of [[a, 0], [c, 16]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, o); }
-    gl.drawArrays(gl.POINTS, 0, lights.length); gl.disableVertexAttribArray(a); gl.disableVertexAttribArray(c);
+    gl.drawArrays(gl.POINTS, 0, lights.length); gl.disableVertexAttribArray(a); gl.disableVertexAttribArray(c); return more;
   };
 }
 
@@ -324,9 +328,9 @@ function look(which) {
   let text, spoilt = true;
   if (which === 'hour') text = by === 0 ? 'Has mirado la aguja de las horas y estaba en su sitio. Ha habido suerte.' : `Has mirado la aguja de las horas. Podía estar en muchos sitios y ahora está en uno: va ${by === 1 ? 'una hora' : by + ' horas'} ${late ? 'atrasada' : 'adelantada'}.`;
   else if (Math.abs(off) <= .75 && (sec > 59.85 || sec < .15)) { text = `¡En punto! Estaba entero en el minuto ${Math.round(at * 60) % 60}, y ahí sigue. Es el único momento en que se puede mirar.`; spoilt = false; }
-  else if (by === 0) text = `Podía estar en muchos sitios, y ha salido el bueno: el minuto ${Math.floor(at * 60)}. Ha habido suerte.`;
+  else if (by === 0) text = `Podía estar en muchos sitios, y ha salido el bueno: el minuto ${d.getMinutes()}. Ha habido suerte.`;
   else if (Math.abs(sec - 30) < .15 && by >= 29) text = 'Has mirado en el segundo 30: estaba entero, pero enfrente. Ahora va media hora mal.';
-  else text = `Podía estar en muchos sitios. Has mirado y está en uno: el minuto ${Math.floor(at * 60)}. Ahora va ${by === 1 ? 'un minuto' : by + ' minutos'} ${late ? 'atrasado' : 'adelantado'}.`;
+  else text = `Podía estar en muchos sitios. Has mirado y está en uno: el minuto ${Math.round(at * 60) % 60}. Ahora va ${by === 1 ? 'un minuto' : by + ' minutos'} ${late ? 'atrasado' : 'adelantado'}.`;
   $('says').textContent = text; if (!spoilt) { setRight(t); hold = t + 9e3; return; }
   looked = true; $('look').textContent = 'Ponerlo en hora'; $('look').classList.add('fix'); syllables.forEach(i => i.classList.remove('on'));
 }
@@ -339,10 +343,11 @@ $('sieve').innerHTML = Array.from({ length: 60 }, (_, s) => { const n = count.pl
 const cells = [...$('sieve').children];
 
 /* ---------- Time ---------- */
-let second = -1;
+let second = -1, held = 0, filling = false;
 function tick() {
   const t = Date.now(), d = new Date(t), s = d.getSeconds(), fresh = s !== second;
-  if (box && (!calm || fresh || dirty)) { draw(t, lit(t)); dirty = false; } else lightsE.now(t);
+  if (!calm || fresh) held = t;
+  if (box && (!calm || fresh || dirty || filling)) { filling = draw(held, lit(held)); dirty = false; } else lightsE.now(t);
   if (fresh) {
     cells[second]?.classList.remove('now'); cells[s].classList.add('now');
     if (!looked) { if (t > hold) $('says').innerHTML = says(d); syllables.forEach((e, i) => e.classList.toggle('on', s >= PRIMES[i])); if (ringing && second >= 0) { const i = PRIMES.indexOf(s); if (i >= 0) strike(TUNE[i], BOX, .16); else if (s === 0) strike(55, BELL, .13); } }
