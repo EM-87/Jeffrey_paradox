@@ -276,6 +276,8 @@ class NightBarTest {
                 // and configurable all the same.
                 "pref_bell_marks", "pref_bell_style", "pref_bell_style_sundial", "pref_bells_background",
                 "pref_bells_as_alarm", "pref_bell_priority", "pref_test_bells",
+                // The last night of a year, and the way to see it on any other.
+                "pref_new_year", "pref_new_year_rehearse",
                 // The sky's rows, under a heading named for whichever of
                 // them the face has: the moon on the dial's token, or
                 // what is drawn in the solar system.

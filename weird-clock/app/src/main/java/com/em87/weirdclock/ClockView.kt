@@ -7344,12 +7344,6 @@ class ClockView @JvmOverloads constructor(
 
     /** Whether this dial keeps the last night of the year — see [NewYear]. */
     var newYear = false
-        set(value) {
-            if (field == value) return
-            field = value
-            kickTicker()
-            invalidate()
-        }
 
     /** The beginning of a year this dial's time is nearest to, by the dial's own zone. */
     private val midnights = NewYear.Nearest()
@@ -7415,18 +7409,16 @@ class ClockView @JvmOverloads constructor(
     /** For the tests: the snow there is on this dial, if there is any. */
     internal fun snowForTest(): Snowfall? = snow
 
-    /** What the snow goes by: a dial gone soft has none. */
-    private fun sinceForSnow(): Long? = if (flow.soft > 0.0) null else sinceNewYear()
-
-    private fun snowIsMoving(): Boolean = snow?.moving(sinceForSnow(), SystemClock.uptimeMillis()) == true
+    private fun snowIsMoving(): Boolean = snow?.moving(sinceNewYear(), SystemClock.uptimeMillis()) == true
 
     /**
      * The snow in the case, that is as deep at midnight as the second hand
-     * is long: in front of everything, and behind the glass.
+     * is long: in front of everything, and behind the glass. On a dial gone
+     * soft there is none, that is for being over thirty degrees out there.
      */
     private fun drawSnow(canvas: Canvas, cx: Float, cy: Float, dim: android.graphics.ColorFilter?) {
         if (canvas === softCanvas) return
-        val since = sinceForSnow()
+        val since = sinceNewYear()
         val fall = snow ?: if (!Snowfall.there(since)) return else Snowfall(1.0 - SECOND_LEN / SNOW_WALL).also {
             snow = it
             listenForShakes()

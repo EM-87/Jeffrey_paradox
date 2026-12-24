@@ -216,7 +216,12 @@ class SnowGlobeTest {
         println("MEASURE of them $high over the middle, and $right to its right")
         assertTrue(high in globe.flying / 5..globe.flying * 4 / 5)
         assertTrue("blown to one side", right in globe.flying / 4..globe.flying * 3 / 4)
-        var took = 0.5
+        // The wind of it goes round here and there, and not only as the case did: there are some going up on either side.
+        globe.seconds(0.4)
+        val up = globe.bits.filter { it.vyForTest() < 0.0 }
+        println("MEASURE going up ${up.count { it.x < -0.2 }} on the left, and ${up.count { it.x > 0.2 }} on the right")
+        assertTrue("no wind", min(up.count { it.x < -0.2 }, up.count { it.x > 0.2 }) >= 8)
+        var took = 0.9
         while (globe.moving && took < 60) {
             globe.go(1.0 / 60)
             took += 1.0 / 60
@@ -225,9 +230,15 @@ class SnowGlobeTest {
         assertTrue("$took", took in 4.0..16.0)
         assertEquals(1.0, globe.lying(), 0.01)
         assertTrue(globe.steepest() < STANDS)
+        // And what comes from above after it comes straight down.
+        globe.falling = 1.0
+        globe.seconds(3.0)
+        println("MEASURE after it, down by ${globe.bits.minOf { it.vyForTest() }} to ${globe.bits.maxOf { it.vyForTest() }}")
+        assertTrue("it still goes round", globe.bits.all { it.vyForTest() in 0.18..0.48 })
         // A little one takes up a little.
+        val few = globe.flying
         globe.stir(0.2)
-        assertTrue("${globe.flying}", globe.flying in 10..100)
+        assertTrue("${globe.flying - few}", globe.flying - few in 10..100)
     }
 
     /** The case is what turns: what is in the air of it stays where it was in the room, or nearly. */

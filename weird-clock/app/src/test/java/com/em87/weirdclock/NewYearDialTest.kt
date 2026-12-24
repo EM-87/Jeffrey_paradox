@@ -3,6 +3,8 @@ package com.em87.weirdclock
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
@@ -130,8 +132,8 @@ class NewYearDialTest {
     }
 
     /** Where the dial's hour [k] is, of twelve, on the picture. */
-    private fun place(k: Int, view: ClockView, out: Double = 0.76): Pair<Int, Int> {
-        val a = Math.toRadians(k * 30.0) * if (view.mirrored) -1 else 1
+    private fun place(k: Number, view: ClockView, out: Double = 0.76): Pair<Int, Int> {
+        val a = Math.toRadians(k.toDouble() * 30.0) * if (view.mirrored) -1 else 1
         val r = view.dialRadiusForTest() * out
         return (side / 2 + r * sin(a)).toInt() to (side / 2 - r * cos(a)).toInt()
     }
@@ -177,9 +179,9 @@ class NewYearDialTest {
 
     @Test
     fun `a grape is instead of its numeral, and of no other`() {
-        fun same(a: IntArray, b: IntArray, view: ClockView, k: Int, out: Double): Boolean {
+        fun same(a: IntArray, b: IntArray, view: ClockView, k: Number, out: Double, reach: Int = 28): Boolean {
             val (x, y) = place(k, view, out)
-            for (j in -28..28) for (i in -28..28) {
+            for (j in -reach..reach) for (i in -reach..reach) {
                 val at = (y + j) * side + x + i
                 if (a[at] != b[at]) return false
             }
@@ -195,6 +197,18 @@ class NewYearDialTest {
             for (k in 1..5) assertTrue("the numeral shows through the grape $k of $hours", same(with, none, view, k, out))
             for (k in 6..11) assertTrue("the hour $k of $hours has changed", same(with, plain, view, k, out))
         }
+        // On a dial of sixteen hours the numerals are not all where the grapes are: one that is between two of them stays.
+        val sixteen: ClockView.() -> Unit = { bare(); hoursOnDial = 16 }
+        val odd = dial(at(23, 52, 30), dress = sixteen)
+        val with = pixels(odd)
+        val none = pixels(dial(at(23, 52, 30)) { sixteen(); numeralStyle = ClockView.NumeralStyle.NONE })
+        val before = pixels(dial(at(23, 52, 30), keeps = false, dress = sixteen))
+        assertTrue("the four, under the third grape", same(with, none, odd, 3, 0.68))
+        assertFalse(same(before, none, odd, 1.5, 0.68, 8))
+        assertTrue("the two, between the first and the second", same(with, before, odd, 1.5, 0.68, 8))
+        // And the widest there are, that stick out from behind any grape.
+        val roman = pixels(dial(at(23, 59, 30)) { bare(); numeralStyle = ClockView.NumeralStyle.ROMAN })
+        assertArrayEquals(pixels(dial(at(23, 59, 30)) { bare(); numeralStyle = ClockView.NumeralStyle.NONE }), roman)
         // On its way, there is some of each.
         val coming = grapes(at(23, 48, 0, 350))
         val view = dial(at(23, 48, 0, 350), dress = bare)
@@ -294,5 +308,24 @@ class NewYearDialTest {
         view.goAhead(0L)
         assertTrue("the long way back: ${view.handWindForTest()}", abs(view.handWindForTest()) <= 21_600.0)
         assertNotEquals(0.0, view.handWindForTest(), 0.0)
+    }
+
+    @Test
+    fun `and a finger on one of its hands is left with nothing in it`() {
+        val view = dial(at(17, 40))
+        val down = SystemClock.uptimeMillis()
+        fun touch(action: Int, hour: Int) {
+            val (x, y) = place(hour, view, 0.65)
+            val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0)
+            view.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        touch(MotionEvent.ACTION_DOWN, 8)
+        assertEquals(ClockView.Hand.MINUTE, view.grabbedHandForTest())
+        view.goAhead(1_000_000L)
+        assertNull("it is still in hand", view.grabbedHandForTest())
+        val wound = view.handWindForTest()
+        touch(MotionEvent.ACTION_MOVE, 10)
+        assertEquals("wound by a finger that has let it go", wound, view.handWindForTest(), 0.0)
     }
 }

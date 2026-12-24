@@ -50,6 +50,8 @@ class BellPunctualityTest {
         prefs.edit().clear()
             .putBoolean(Prefs.BELLS, true)
             .putBoolean(Prefs.BELLS_BACKGROUND, true)
+            // The first of a year goes before its hour, and has its own: see NewYearClosedTest.
+            .putBoolean(Prefs.NEW_YEAR, false)
             .commit()
         AlarmStore.forget()
         AlarmStore.all(context).clear()

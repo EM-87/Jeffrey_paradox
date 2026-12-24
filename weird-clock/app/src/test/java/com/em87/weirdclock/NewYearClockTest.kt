@@ -116,6 +116,20 @@ class NewYearClockTest {
         }
     }
 
+    /** Or the hours would be hours, and grapes a second later. */
+    @Test
+    fun `it is there from the first of the clock`() {
+        stand(-5 * 60_000L)
+        for (face in Face.entries) {
+            prefs.edit().putString(Prefs.FACE, face.key).commit()
+            Robolectric.buildActivity(MainActivity::class.java).use { c ->
+                c.setup()
+                if (face == Face.ANALOG) assertTrue(c.get().clockForTest().newYear)
+                else assertTrue("$face", c.get().findViewById<NewYearView>(R.id.new_year_view).kept)
+            }
+        }
+    }
+
     @Test
     fun `opened in the middle of it, the rest of it`() {
         stand(12_000L)

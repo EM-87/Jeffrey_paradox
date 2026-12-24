@@ -1,7 +1,9 @@
 package com.em87.weirdclock
 
+import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Looper
 import android.os.SystemClock
 import androidx.preference.PreferenceManager
@@ -23,6 +25,7 @@ import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The last night of a year with the app closed: the alarm that is armed
@@ -38,7 +41,11 @@ class NewYearClosedTest {
     private var midnight = 0L
 
     private val held = CountDownLatch(1)
-    private val listener = ShadowAudioTrack.OnAudioDataWrittenListener { _, _, _ -> held.await(30, TimeUnit.SECONDS) }
+    private val pieces = AtomicInteger()
+    private val listener = ShadowAudioTrack.OnAudioDataWrittenListener { _, _, _ ->
+        pieces.incrementAndGet()
+        held.await(30, TimeUnit.SECONDS)
+    }
 
     @Before
     fun setUp() {
@@ -55,6 +62,8 @@ class NewYearClosedTest {
         ChimePlayer.silencePeal()
         held.countDown()
         ShadowAudioTrack.removeAudioDataListener(listener)
+        TimeKeeper.standingAtForTest = null
+        context.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_NORMAL
         MainActivity.inFront = false
         prefs.edit().clear().commit()
         PhoneZone.goHome()
@@ -94,11 +103,36 @@ class NewYearClosedTest {
         assertEquals(Triple(0L, begins, true), next(-1_800_000L, ringing = true))
     }
 
+    /** What the phone has been asked for: when it goes off, for which hour, and which midnight that is if it begins a year. */
+    private fun armed(): Triple<Long, Int, Long?> {
+        val alarm = shadowOf(context.getSystemService(AlarmManager::class.java)).peekNextScheduledAlarm()!!
+        val said = shadowOf(alarm.operation).savedIntent
+        assertEquals(alarm.triggerAtTime, said.getLongExtra(BellScheduler.EXTRA_ARMED_FOR, 0L))
+        return Triple(
+            alarm.triggerAtTime - midnight, said.getIntExtra(BellScheduler.EXTRA_HOUR, -1),
+            said.getLongExtra(BellScheduler.EXTRA_NEW_YEAR, 0L).takeIf { it > 0L }?.minus(midnight)
+        )
+    }
+
+    @Test
+    fun `the phone is told which midnight it is, and by whoever rings it, which hour is next`() {
+        TimeKeeper.standingAtForTest = midnight - 600_000L
+        BellScheduler.update(context)
+        assertEquals(Triple(begins, 0, 0L), armed())
+        // Delivered to the second, which is before the hour it is for.
+        service(begins) { assertEquals("once more, by the service", Triple(hour, 1, null), armed()) }
+        BellScheduler.update(context)
+        assertEquals("let go of before it was rung", Triple(begins, 0, 0L), armed())
+        BellReceiver().onReceive(context, Intent(context, BellReceiver::class.java).putExtra(BellScheduler.EXTRA_NEW_YEAR, midnight))
+        assertEquals("once more, by the receiver", Triple(hour, 1, null), armed())
+    }
+
     private fun service(since: Long, look: (BellService) -> Unit) {
+        TimeKeeper.standingAtForTest = midnight + since
         val intent = Intent(context, BellService::class.java)
             .putExtra(BellScheduler.EXTRA_MINUTE, 0)
             .putExtra(BellScheduler.EXTRA_HOUR, 0)
-            .putExtra(BellScheduler.EXTRA_NEW_YEAR, System.currentTimeMillis() - since)
+            .putExtra(BellScheduler.EXTRA_NEW_YEAR, midnight)
         val c = Robolectric.buildService(BellService::class.java, intent).create().startCommand(0, 1)
         try {
             look(c.get())
@@ -145,6 +179,19 @@ class NewYearClosedTest {
         // And the clock open, which rings it itself.
         MainActivity.inFront = true
         service(-30_000L) { assertFalse("twice over", ChimePlayer.ringingTheYear()) }
+    }
+
+    /** Somebody rings in the middle of it, to wish a happy new year. */
+    @Test
+    fun `it is not rung into a call that comes in the middle`() {
+        service(-30_000L) {
+            val by = System.currentTimeMillis() + 10_000
+            while (pieces.get() == 0) assertTrue("nothing is rung", System.currentTimeMillis() < by)
+            context.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_RINGTONE
+            held.countDown()
+            while (ChimePlayer.ringingTheYear() && pieces.get() < 20) assertTrue(System.currentTimeMillis() < by)
+            assertTrue("${pieces.get()} pieces", pieces.get() <= 2)
+        }
     }
 
     @Test

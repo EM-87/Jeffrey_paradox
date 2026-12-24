@@ -36,6 +36,9 @@ object TimeKeeper {
 
     fun nowMs(): Long = standingAtForTest ?: (speedNowMs() + solarOffsetMs)
 
+    /** The phone's own time, whatever this clock's is: what an alarm is set by. */
+    fun phoneMs(): Long = standingAtForTest ?: System.currentTimeMillis()
+
     /**
      * For the tests: the instant it is, standing still, or null for the
      * phone's own clock.

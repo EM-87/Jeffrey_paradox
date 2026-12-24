@@ -2791,6 +2791,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         sundialView = root.findViewById(R.id.sundial_view)
         hemisphereView = root.findViewById(R.id.hemisphere_view)
         newYearView = root.findViewById<NewYearView>(R.id.new_year_view).also { it.shownMs = { TimeKeeper.nowMs() + yearAheadMs } }
+        // The snow and the grapes come with the clock, and not a second after it.
+        showTheNewYear()
         // The world comes in over its dial each time it comes on — see
         // [HemisphereView.enter] — except beside the sky, see [ExhibitRoom].
         hemisphereView?.entersOpened = true
@@ -5262,15 +5264,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * the bedside table, and that one keeps the quiet it has been asked for.
      */
     private fun keepTheNewYear() {
-        val kept = prefs.getBoolean(Prefs.NEW_YEAR, true) && TimeKeeper.speedPercent == 100
-        clockView?.newYear = kept
-        // From when it is looked at, and not from the settings.
-        if (rehearsalAsked && resumed) {
+        val kept = newYearKept()
+        if (rehearsalAsked) {
             rehearsalAsked = false
             if (kept) rehearse()
         }
+        showTheNewYear()
         val since = sinceNewYear()
-        newYearView?.kept = kept && Snowfall.there(since)
         sayTheNewYear(if (kept && current() == Card.CLOCK) since else null)
         if (yearAheadMs != 0L && (!kept || current() != Card.CLOCK || NewYear.rehearsed(since))) {
             stopRehearsing()
@@ -5280,6 +5280,15 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         if (nightstand && appliedNightDim) return
         if (!Bells.mayStrike(prefs.getString(Prefs.BELL_PRIORITY, Bells.PRIORITY_ALARM), AlarmService.ringing)) return
         chimePlayer.ringInTheYear { sinceNewYear() }
+    }
+
+    /** Whether it is kept at all: with its switch on, and by a clock that goes at the pace of the others. */
+    private fun newYearKept(): Boolean = prefs.getBoolean(Prefs.NEW_YEAR, true) && TimeKeeper.speedPercent == 100
+
+    /** Whoever draws it is told whether to. */
+    private fun showTheNewYear() {
+        clockView?.newYear = newYearKept()
+        newYearView?.kept = newYearKept() && Snowfall.there(sinceNewYear())
     }
 
     private var yearSaid: NewYear.Words? = null

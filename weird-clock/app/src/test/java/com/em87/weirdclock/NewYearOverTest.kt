@@ -292,10 +292,16 @@ class NewYearOverTest {
             val idle = looks(4.0, 50L)
             println("MEASURE looked at $idle times in four seconds with nothing falling")
             assertTrue("$idle", idle in 3..5)
-            // And it begins again by itself, a little on the minute.
-            go(app, 24.0)
+            // And it begins again by itself, a little on the minute: with somebody having looked at another card in between.
+            app.goToForTest(Card.STOPWATCH)
+            go(app, 1.0)
+            app.goToForTest(Card.CLOCK)
+            go(app, 23.0)
             assertTrue("none on the minute", view.snowForTest()!!.globe!!.flying > 5)
-            // A finger on the clock, wherever it is.
+            // A finger on the clock, wherever it is, when that is down.
+            go(app, 36.0)
+            val still = looks(2.0, 50L)
+            assertTrue("$still", still <= 3)
             val down = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 200f, 500f, 0)
             app.dispatchTouchEvent(down)
             assertTrue("not for a finger", looks(2.0, 20L) > 60)

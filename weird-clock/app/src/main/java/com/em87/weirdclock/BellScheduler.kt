@@ -142,7 +142,7 @@ object BellScheduler {
                 emptySet()
             }
         val (slotMs, next, year) = next(
-            System.currentTimeMillis(), slots, prefs.getBoolean(Prefs.NEW_YEAR, true), yearBegun, ChimePlayer.ringingTheYear()
+            TimeKeeper.phoneMs(), slots, prefs.getBoolean(Prefs.NEW_YEAR, true), yearBegun, ChimePlayer.ringingTheYear()
         )
         val slot = Calendar.getInstance().apply { timeInMillis = slotMs }
         // The strike is told which slot it belongs to. Working it out from
@@ -400,10 +400,10 @@ class BellService : Service() {
             // to: from now, with the seconds there are to go before they
             // begin — unless the phone has been so long about it that they
             // are over, and then they are twelve like any other.
-            val since = System.currentTimeMillis() - year
+            val since = TimeKeeper.phoneMs() - year
             chimePlayer.hushed = { OnTheLine.now(this) }
             val rung = year > 0L && since < PuertaDelSol.LAST_STROKE_MS &&
-                chimePlayer.ringInTheYear { System.currentTimeMillis() - year }
+                chimePlayer.ringInTheYear { TimeKeeper.phoneMs() - year }
             if (rung) {
                 lasts = PuertaDelSol.ENDS_MS - since + 2_000L
             } else {
