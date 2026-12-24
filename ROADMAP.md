@@ -2315,7 +2315,7 @@ sensor la carga más que nada, y a un palmo la deja a media carga. Falta la vent
 
 Rompiendo a propósito 47 cosas de lo nuevo, las pruebas notaron 40; las 7 que se escaparon tienen ya prueba nueva. Roturas de la 40.37 que faltan: sin repetir al escribir esto.
 
-Las 258 pruebas de lo tocado pasan. Suite entera: 1328 pruebas, 1 fallan: SightingTest :: found, it tells the time. (1 de las dos mitades no llegó a correr.) Lint de la 40.37: sin pasar al escribir esto. APK 40.37 (versión 218), 9 017 113 bytes (36260 más que la 40.36), md5
+Las 258 pruebas de lo tocado pasan. Suite entera: 1328 pruebas, 1 fallan: SightingTest :: found, it tells the time. (1 de las dos mitades no llegó a correr.) Lint: 0 errores y 114 avisos (114 en la 40.36). APK 40.37 (versión 218), 9 017 113 bytes (36260 más que la 40.36), md5
 `f0114f89fe9368d1554fdf3a332849d8`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
 En el emulador (Android 11) se vieron la neblina y el fallo de los widgets con la 40.36, y que la nueva trae el reloj al frente; el APK final no se ha visto en él.
 
