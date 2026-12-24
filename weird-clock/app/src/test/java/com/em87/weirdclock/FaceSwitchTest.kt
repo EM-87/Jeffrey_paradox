@@ -60,6 +60,8 @@ class FaceSwitchTest {
             .putBoolean(Prefs.OVERLAY_ASKED, true)
             .putBoolean(Prefs.FACE_ASKED, true)
             .putString(Prefs.FACE, face.key)
+            // Whatever day this is run: on the last of a year there is snow in the corner that is looked at.
+            .putBoolean(Prefs.NEW_YEAR, false)
             .commit()
     }
 

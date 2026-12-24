@@ -58,6 +58,8 @@ class DeskModeTest {
             .putBoolean(Prefs.OVERLAY_ASKED, true)
             .putBoolean(Prefs.FACE_ASKED, true)
             .putString(Prefs.FACE, face.key)
+            // Whatever day this is run: on the last of a year it snows over both halves.
+            .putBoolean(Prefs.NEW_YEAR, false)
             .commit()
         AlarmStore.forget()
     }

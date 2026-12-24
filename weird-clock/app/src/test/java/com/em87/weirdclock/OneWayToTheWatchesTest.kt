@@ -67,6 +67,8 @@ class OneWayToTheWatchesTest {
             .putBoolean(Prefs.OVERLAY_ASKED, true)
             .putBoolean(Prefs.FACE_ASKED, true)
             .putString(Prefs.FACE, face.key)
+            // Whatever day this is run: a card with snow falling on it is never still.
+            .putBoolean(Prefs.NEW_YEAR, false)
             .commit()
     }
 

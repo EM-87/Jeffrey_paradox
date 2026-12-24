@@ -28,11 +28,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAudioTrack
 import org.robolectric.shadows.ShadowSensor
 import java.io.File
 import java.time.Duration
 import java.util.Calendar
 import java.util.GregorianCalendar
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** The last night of a year over the clocks that have no hands — see [NewYearView]. */
 @RunWith(RobolectricTestRunner::class)
@@ -44,8 +47,13 @@ class NewYearOverTest {
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(context)
     private var midnight = 0L
 
+    /** A loudspeaker takes its time to say what it is given: without one the bells of a minute are over in a moment. */
+    private val held = CountDownLatch(1)
+    private val listener = ShadowAudioTrack.OnAudioDataWrittenListener { _, _, _ -> held.await(120, TimeUnit.SECONDS) }
+
     @Before
     fun setUp() {
+        ShadowAudioTrack.addAudioDataListener(listener)
         PhoneZone.move("Europe/Madrid")
         midnight = GregorianCalendar().run { clear(); set(2027, Calendar.JANUARY, 1); timeInMillis }
         prefs.edit().clear()
@@ -58,6 +66,8 @@ class NewYearOverTest {
     @After
     fun tearDown() {
         ChimePlayer.silencePeal()
+        held.countDown()
+        ShadowAudioTrack.removeAudioDataListener(listener)
         TimeKeeper.standingAtForTest = null
         prefs.edit().clear().commit()
         PhoneZone.goHome()
@@ -278,7 +288,7 @@ class NewYearOverTest {
 
     @Test
     fun `looked at once a second when it lies, and at every frame when it falls`() {
-        up(Face.SUNDIAL, at(15, 0, 8)) { app ->
+        up(Face.DIGITAL, at(15, 0, 8)) { app ->
             val view = over(app)
             fun looks(seconds: Double, frame: Long): Int = view.looksForTest.let { was ->
                 go(app, seconds, frame)
@@ -292,11 +302,16 @@ class NewYearOverTest {
             val idle = looks(4.0, 50L)
             println("MEASURE looked at $idle times in four seconds with nothing falling")
             assertTrue("$idle", idle in 3..5)
-            // And it begins again by itself, a little on the minute: with somebody having looked at another card in between.
+            // Away to another card and back, with nothing falling, it is looked at again.
             app.goToForTest(Card.STOPWATCH)
-            go(app, 1.0)
+            go(app, 4.0)
+            assertFalse(view.isShown)
             app.goToForTest(Card.CLOCK)
-            go(app, 23.0)
+            go(app, 1.0)
+            val back = looks(4.0, 50L)
+            assertTrue("$back since it came back", back in 3..5)
+            // And it begins again by itself, a little on the minute.
+            go(app, 15.0)
             assertTrue("none on the minute", view.snowForTest()!!.globe!!.flying > 5)
             // A finger on the clock, wherever it is, when that is down.
             go(app, 36.0)
