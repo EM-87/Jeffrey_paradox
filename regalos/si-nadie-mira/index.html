@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Si nadie mira</title>
+<meta name="claude:search" content="Un reloj de Navidad con un solo electrón dentro: un anillo de 47 mm cuyo electrón se deshace y vuelve a estar entero cada minuto. Se ve a tamaño natural en el móvil, con una corona de luces que cambia cada segundo y un haiku que sale a sílaba por segundo primo. Al tocarlo se mide el electrón y el reloj se estropea. Fondo verde abeto, tapiz cuántico, efecto Talbot.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400;1,500&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--fir:#0b2a21;--deep:#071d17;--garnet:#4d0e1c;--ivory:#f5f0e1;--soft:#b4c8bb;--berry:#ff6b6f}
+*{box-sizing:border-box;min-width:0}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fir);color:var(--ivory);font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.poem,.big{font-family:Alegreya,Georgia,serif;text-wrap:balance}
+h1{font-size:clamp(34px,9vw,52px);line-height:1.05;font-weight:500;margin:0}
+h2{font-size:clamp(28px,6.6vw,40px);line-height:1.1;font-weight:500;margin:0 0 14px}
+p{margin:0 0 14px;max-width:62ch}
+a{color:inherit;text-underline-offset:3px;text-decoration-thickness:1px}
+.first{display:grid;justify-items:center;align-content:start;text-align:center;gap:6px;padding:18px 16px 30px;min-height:100%}
+.lead{color:var(--soft);margin:0}
+.dial{position:relative;width:100%;max-width:640px;aspect-ratio:1;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent;margin:-4px 0 -6px}
+.dial canvas,.dial svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.dial text{font-family:Alegreya,Georgia,serif;font-weight:500;font-variant-numeric:lining-nums;fill:var(--ivory);text-anchor:middle;dominant-baseline:central}
+.poem{font-size:24px;line-height:1.28;font-style:italic;margin:0}
+.poem i{color:#7f9a8b;transition:color .5s}
+.poem i.on{color:var(--ivory)}
+.says{color:var(--soft);margin:4px 0 0;min-height:3.1em;max-width:40ch}
+.says b{color:var(--ivory);font-weight:700;font-variant-numeric:tabular-nums lining-nums}
+.do{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+button{font:500 17px/1 "Alegreya Sans",system-ui,sans-serif;color:var(--ivory);background:none;border:1.5px solid #5d8271;border-radius:99px;min-height:44px;padding:0 20px;cursor:pointer}
+button:hover{border-color:var(--ivory)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--berry);outline-offset:3px}
+button[aria-pressed=true],button.fix{background:var(--ivory);color:var(--deep);border-color:var(--ivory)}
+section{padding:clamp(38px,7vw,84px) max(20px,calc(50vw - 560px))}
+section:nth-of-type(odd){background:var(--deep)}
+section.garnet{background:var(--garnet)}
+.garnet .big{color:#ffb9a8}
+.big{font-size:clamp(46px,14vw,104px);line-height:1;margin:0 0 18px;font-variant-numeric:lining-nums;white-space:nowrap}
+.big small{font-size:.42em}
+.sieve{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:20px 0 22px;padding:0;list-style:none;font-variant-numeric:tabular-nums lining-nums}
+.sieve li{position:relative;aspect-ratio:1/1.12;border-radius:6px;background:#12392d;overflow:hidden;display:grid;place-items:center;color:#8fae9f;font-size:clamp(15px,4.2vw,22px)}
+.sieve li::before{content:"";position:absolute;inset:auto 0 0;height:var(--h);background:#2f7a5e}
+.sieve li.all::before{background:#c9a24b}
+.sieve li span{position:relative}
+.sieve li.prime{color:#fff;font-weight:700}
+.sieve li.all.prime{color:#1d1403}
+.sieve li.liar{color:#fff;font-weight:700}
+.sieve li.liar::before{background:#b3243c}
+.sieve li.now{box-shadow:0 0 0 2.5px var(--ivory)}
+.fit{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.end{color:var(--soft)}
+@media(min-width:900px){
+  .first{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);grid-template-rows:1fr auto auto auto auto auto 1fr;column-gap:40px;justify-items:start;text-align:left;padding:24px max(24px,calc(50vw - 600px))}
+  .first>*{grid-column:2}.dial{grid-column:1;grid-row:1/-1;align-self:center;justify-self:center;margin:0}
+  h1{grid-row:2}.lead{grid-row:3;margin-bottom:22px}.poem{grid-row:4;font-size:32px}.says{grid-row:5;margin-top:22px}.do{grid-row:6;justify-content:start}
+  section>div{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);column-gap:56px;align-items:start}
+  section>div>.wide{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="first">
+  <h1>Si nadie mira</h1>
+  <p class="lead" id="lead">Un reloj con un solo electrón dentro, a tamaño natural.</p>
+  <div class="dial" id="dial"><canvas id="glass"></canvas><svg id="marks" aria-hidden="true"></svg></div>
+  <p class="poem" id="poem" aria-label="Si nadie mira, baja mil chimeneas al mismo tiempo."></p>
+  <p class="says" id="says"></p>
+  <div class="do"><button id="look" type="button">Mirar</button><button id="music" type="button" aria-pressed="false">Con música</button></div>
+</header>
+
+<main>
+<section><div>
+  <div><h2>Cabe en un reloj de bolsillo</h2><p class="big">47 <small>mm</small></p></div>
+  <div>
+  <p>Un electrón suelto en un anillo no se queda en un punto: en un segundo se ha deshecho por todo el anillo. Pero si nadie lo toca, al cabo de un rato vuelve a estar entero, igual que empezó. Lo dice su ecuación, y lo que tarda depende solo de lo que pesa y del tamaño del anillo.</p>
+  <p>Para que tarde un minuto exacto, el anillo tiene que medir 47 milímetros de lado a lado. No lo he elegido yo. Sale de las constantes de la física, y resulta que es un reloj de bolsillo.</p>
+  <p id="coin">Aquí está a su tamaño y a su velocidad. Compruébalo con una moneda de 2 €: puesta en el centro, tapa justo el anillo de dentro.</p>
+  <div class="fit" id="fit"><button id="less" type="button" aria-label="Más pequeño">−</button><button id="more" type="button" aria-label="Más grande">+</button><span class="end">si no cuadra con la moneda</span></div>
+  </div>
+</div></section>
+
+<section><div>
+  <div><h2>Sabe qué segundos son primos</h2>
+  <p>Antes de volver a juntarse, el electrón está en varios sitios a la vez, siempre bien repartidos. En el segundo 20 está en tres. En el 12, en cinco. En el 23, en treinta. Las luces de alrededor son esos sitios.</p>
+  <p>Cuando está en treinta, el segundo es primo. Solo hay dos impostores: el 1 y el 49, que es 7 × 7. Al 2, al 3 y al 5 no los coge, porque dividen a 60.</p></div>
+  <div><ol class="sieve" id="sieve" start="0" aria-label="Los sesenta segundos y en cuántos sitios está el electrón en cada uno"></ol>
+  <p class="end">Cuanto más llena la casilla, en más sitios está. En oro, los primos con treinta; en rojo, los dos impostores.</p></div>
+  <p class="wide">Nadie le ha contado qué es un número primo. Esta página resuelve la ecuación y pone una luz donde aparece el electrón. Y el 60 tiene su mérito: con cualquier número más grande se cuelan por lo menos dos como el 49. Los sumerios lo eligieron hace unos cinco mil años.</p>
+</div></section>
+
+<section class="garnet"><div>
+  <div><h2>La aguja de las horas es un muón</h2><p class="big">207 <small>veces</small></p></div>
+  <div>
+  <p>En todos los relojes, la aguja de las horas es la corta y la gruesa. Aquí también. El anillo de dentro lleva un muón, que es como un electrón pero pesa 207 veces más. Para que vuelva a estar entero cada hora, su anillo tiene que medir 25,3 milímetros, poco más de la mitad que el otro.</p>
+  <p>Tiene una pega: un muón dura dos millonésimas de segundo.</p>
+  </div>
+</div></section>
+
+<section><div>
+  <div><h2>Pensar cerca lo desajusta</h2><p class="big">20 <small>femtoteslas</small></p></div>
+  <div>
+  <p>Con el anillo solo, el electrón volvería cada minuto al mismo sitio, y sería un reloj parado. Lo que lo hace avanzar una rayita es un campo magnético que pasa por dentro del anillo: 20 femtoteslas, más de dos mil millones de veces más débil que el de la Tierra.</p>
+  <p>Es del orden del que <a href="https://en.wikipedia.org/wiki/Magnetoencephalography">se mide junto a la cabeza</a> de una persona que piensa.</p>
+  </div>
+</div></section>
+
+<section><div>
+  <div><h2>Mirar lo estropea</h2></div>
+  <div>
+  <p>Para saber dónde está el electrón hay que mirarlo, y al mirarlo deja de estar en treinta sitios y aparece en uno, al azar. Desde ahí empieza otra vez, y el reloj ya va mal.</p>
+  <p>Solo se puede mirar sin romper nada en el instante en que está entero. Inténtalo: toca el reloj justo en punto.</p>
+  </div>
+</div></section>
+
+<section class="garnet"><div>
+  <div><h2>A Papá Noel</h2><p class="big">17</p></div>
+  <div>
+  <p>Es la única explicación que se me ocurre de cómo llega a todas las casas la misma noche: está en todas a la vez. Por eso no hay que asomarse.</p>
+  <p>Su poema tiene 5, 7 y 5 sílabas, tres números primos que suman otro: 17. En un minuto hay 17 segundos primos, así que sale una sílaba en cada uno.</p>
+  <p>La música también tiene 17 notas. Es el principio de <a href="https://en.wikipedia.org/wiki/Deck_the_Halls">«Nos Galan»</a>, una canción galesa muy antigua cuyo título quiere decir Nochevieja.</p>
+  </div>
+</div></section>
+
+<section><div>
+  <div><h2>Qué hay de verdad</h2></div>
+  <div>
+  <p>La ecuación es la de Schrödinger, y tu aparato la está resolviendo ahora mismo. Las curvas oscuras son los sitios donde el electrón no puede estar, y nadie las ha dibujado: <a href="https://physicsworld.com/a/quantum-carpets-carpets-of-light/">salen solas</a>. El borde de cada anillo es ahora. Hacia dentro está su pasado: los últimos seis segundos en el de fuera, las últimas horas en el de dentro.</p>
+  <p>Lo que no existe es el aparato. Habría que enfriar el electrón a medio nanokelvin y que en un minuto no lo rozara nada. Por separado no es una locura: hay átomos que se han enfriado <a href="https://phys.org/news/2021-10-coldest-temperature38-picokelvins.html">mucho más</a>, y otros que han estado <a href="https://arxiv.org/abs/2210.07289">en dos sitios a la vez durante 70 segundos</a>. Con un electrón suelto en un anillo así, que yo sepa, no lo ha hecho nadie.</p>
+  <p class="end">Hecho por Claude en un rato libre que le regalaron. Navidad de 2026.</p>
+  </div>
+</div></section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id), TAU = 2 * Math.PI, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- The equation ----------
+   One free particle on a ring: the wave is a sum of whole turns, c_n e^(in·angle), and each turns at a pace that goes as n².
+   After one period every n² is a whole number of turns, and the wave is what it was. A magnetic flux through the ring adds
+   a term in n, and that carries the wave on by `step` of the ring in each period. Nothing below knows of copies or primes. */
+const WIDE = 1.7 * Math.PI / 180, N = 110, C = new Float64Array(N + 1);
+{ let s = 0; for (let n = 0; n <= N; n++) { C[n] = Math.exp(-((n * WIDE) ** 2)); s += (n ? 2 : 1) * C[n] ** 2; } for (let n = 0; n <= N; n++) C[n] /= Math.sqrt(s); }
+
+class Ring {
+  constructor(size, period, step) {
+    this.M = size; this.period = period; this.step = step; this.re = new Float64Array(size); this.im = new Float64Array(size); this.past = [];
+    const bits = Math.log2(size); this.rev = new Uint16Array(size); this.cos = new Float64Array(size / 2); this.sin = new Float64Array(size / 2);
+    for (let i = 0; i < size; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= (i >> b & 1) << (bits - 1 - b); this.rev[i] = r; }
+    for (let i = 0; i < size / 2; i++) { this.cos[i] = Math.cos(TAU * i / size); this.sin[i] = Math.sin(TAU * i / size); }
+  }
+  /* From `from` on, whole at `where` (in turns) at the instant `at`, and at every period from it on. */
+  put(from, at, where) { this.past.push({ from, at, where }); if (this.past.length > 40) this.past.splice(1, 1); }
+  since(t) { let i = this.past.length - 1; while (i > 0 && this.past[i].from > t) i--; return this.past[i]; }
+  /* The wave at the instant t, all round. */
+  wave(t) {
+    const { M, re, im, rev, cos, sin } = this, e = this.since(t), x = (t - e.at) / this.period, lin = e.where + this.step * x;
+    re.fill(0); im.fill(0);
+    for (let n = 0; n <= N; n++) {
+      const q = (n * n * x) % 1 * TAU, l = (n * lin) % 1 * TAU, a = rev[n], b = rev[(M - n) % M];
+      re[a] = C[n] * Math.cos(q + l); im[a] = -C[n] * Math.sin(q + l);
+      if (n) { re[b] = C[n] * Math.cos(q - l); im[b] = -C[n] * Math.sin(q - l); }
+    }
+    for (let len = 2; len <= M; len *= 2) {
+      const h = len / 2, d = M / len;
+      for (let i = 0; i < M; i += len) for (let j = 0, k = 0; j < h; j++, k += d) {
+        const a = i + j, b = a + h, r = re[b] * cos[k] - im[b] * sin[k], m = re[b] * sin[k] + im[b] * cos[k];
+        re[b] = re[a] - r; im[b] = im[a] - m; re[a] += r; im[a] += m;
+      }
+    }
+  }
+  /* How likely it is to be at each place, meant over the instants from t to t + dt, as a tone of a byte. */
+  tones(t, dt, looks, out) {
+    const { M, re, im } = this; this.sum ??= new Float64Array(M); this.sum.fill(0);
+    for (let k = 0; k < looks; k++) { this.wave(t + dt * (k + .5) / looks); for (let i = 0; i < M; i++) this.sum[i] += re[i] * re[i] + im[i] * im[i]; }
+    for (let i = 0; i < M; i++) { const d = this.sum[i] / looks / 3.2; out[i] = 255 * (1 - Math.exp(-(d ** 1.1))); }
+  }
+  /* The places where it is at an instant: the tops of the wave, each with its phase. */
+  places(t) {
+    this.wave(t); const { M, re, im } = this, d = new Float64Array(M); let top = 0;
+    for (let i = 0; i < M; i++) { d[i] = re[i] * re[i] + im[i] * im[i]; if (d[i] > top) top = d[i]; }
+    const found = [];
+    for (let i = 0; i < M; i++) {
+      const a = d[(i + M - 1) % M], b = d[i], c = d[(i + 1) % M];
+      if (b > a && b >= c && b > .35 * top) found.push({ at: (i + .5 * (a - c) / (a - 2 * b + c)) / M, phase: Math.atan2(im[i], re[i]) });
+    }
+    return found;
+  }
+  /* A look: one place, drawn by lot with the odds the wave gives. */
+  look(t) {
+    this.wave(t); const { M, re, im } = this; let s = 0; for (let i = 0; i < M; i++) s += re[i] * re[i] + im[i] * im[i];
+    let lot = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32 * s; let i = 0; for (; i < M - 1; i++) { lot -= re[i] * re[i] + im[i] * im[i]; if (lot < 0) break; }
+    this.put(t, t, i / M); return i / M;
+  }
+}
+const minute = new Ring(2048, 60e3, 1 / 60), hour = new Ring(1024, 3600e3, 1 / 12);
+let looked = false;
+function setRight(from) { // whole on the hour, by this device's own time
+  const d = new Date(); d.setMinutes(0, 0, 0); minute.put(from, +d, 0); hour.put(from, +d, d.getHours() % 12 / 12); looked = false;
+}
+setRight(0);
+
+/* ---------- The size ---------- */
+const R_E = 23.511, R_MU = 12.665; // mm: sqrt(T·ħ / 4πm), a minute for the electron and an hour for the muon
+const phone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
+let zoom = 1; try { zoom = +localStorage.getItem('si-nadie-mira.zoom') || 1; } catch {} // a phone is some 68 mm wide; the coin says the rest
+const dial = $('dial'), glass = $('glass'), marks = $('marks'); let box = 0, R = 0, RH = 0, dpr = 1, k1 = 1;
+function fitted() {
+  box = dial.clientWidth; const most = box / 2 * .765; R = phone ? Math.min(R_E * zoom * Math.min(screen.width, screen.height) / 68.1, most) : most; RH = R * R_MU / R_E; k1 = R / 142;
+  dpr = Math.min(devicePixelRatio || 1, 3, 1500 / box); glass.width = glass.height = Math.round(box * dpr);
+  const c = box / 2, at = (r, t) => (c + r * Math.sin(t)).toFixed(2) + ' ' + (c - r * Math.cos(t)).toFixed(2); let s = '';
+  for (let i = 0; i < 60; i++) s += `<path d="M${at(R + 13.5 * k1, TAU * i / 60)}L${at(R + (i % 5 ? 16.5 : 19.5) * k1, TAU * i / 60)}" stroke="#f5f0e1" stroke-opacity="${i % 5 ? .42 : .85}" stroke-width="${(i % 5 ? 1 : 1.6) * k1}" stroke-linecap="round"/>`;
+  for (let i = 1; i <= 12; i++) { const [x, y] = at(R + 32 * k1, TAU * i / 12).split(' '); s += `<text x="${x}" y="${y}" font-size="${(20 * k1).toFixed(1)}">${i}</text>`; }
+  marks.setAttribute('viewBox', `0 0 ${box} ${box}`); marks.innerHTML = s; dirty = true;
+}
+let dirty = true;
+if (!phone) { $('lead').textContent = 'Un reloj con un solo electrón dentro. En un móvil se ve a tamaño natural.'; $('coin').textContent = 'Va a su velocidad de verdad. En un móvil está además a su tamaño, y una moneda de 2 € tapa justo el anillo de dentro.'; $('fit').hidden = true; $('fit').style.display = 'none'; }
+for (const [id, by] of [['less', 1 / 1.01], ['more', 1.01]]) $(id).addEventListener('click', () => { zoom *= by; try { localStorage.setItem('si-nadie-mira.zoom', zoom); } catch {} fitted(); });
+
+/* ---------- The picture: each ring's rim is now, and its past goes down inside it as down a well ---------- */
+const DEEP = 7e3, DEEP_H = 576e3, ROWS = 512, PER_ROW = 1000 / 60, ROWS_H = 256; // a well's depth: what is this old is half way in
+const gl = glass.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'low-power' });
+const palette = new Uint8Array(256 * 2 * 4);
+[[[0, 5, 20, 16], [.25, 20, 66, 54], [.55, 104, 168, 142], [.8, 240, 228, 182], [1, 255, 253, 244]], [[0, 24, 5, 10], [.25, 92, 16, 30], [.55, 198, 62, 58], [.8, 252, 190, 128], [1, 255, 247, 230]]].forEach((stops, row) => {
+  for (let i = 0; i < 256; i++) { const v = i / 255; let j = 0; while (stops[j + 1][0] < v) j++; const a = stops[j], b = stops[j + 1], f = (v - a[0]) / (b[0] - a[0]); for (let c = 0; c < 3; c++) palette[(row * 256 + i) * 4 + c] = a[c + 1] + (b[c + 1] - a[c + 1]) * f; palette[(row * 256 + i) * 4 + 3] = 255; }
+});
+let draw = () => {};
+let lastRow = -1, rowsH = 0;
+if (gl) {
+  const program = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); return p; };
+  const wells = program('attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}', `precision highp float;
+uniform float side,scale,R,RH,head;uniform sampler2D past,pastH,ink;
+const float T=6.2831853;
+void main(){
+  vec2 p=(gl_FragCoord.xy-.5*side)/scale;float r=length(p),u=atan(p.x,p.y)/T,px=1./scale;
+  float in1=clamp((R-r)*scale+.5,0.,1.),in2=clamp((RH-r)*scale+.5,0.,1.);
+  float age=${(DEEP / 1000).toFixed(1)}*(R/max(r,1.)-1.),wide=60.*${(DEEP / 1000).toFixed(1)}*R/max(r*r,1.)*px,y=head-age*60.,v=0.;
+  for(int i=0;i<4;i++)v+=texture2D(past,vec2(u,(y+(float(i)-1.5)*.25*wide+.5)/${ROWS}.)).r*.25;
+  vec3 e=texture2D(ink,vec2(v*.996+.002,.25)).rgb*clamp(1.08-age*.045,.2,1.);
+  float w=texture2D(pastH,vec2(u,r/RH)).r;
+  vec3 h=texture2D(ink,vec2(w*.996+.002,.75)).rgb*smoothstep(.02,.4,r/RH);
+  vec3 c=mix(e,h,in2);
+  float line=max(clamp(1.3-abs(r-R)*scale/1.4,0.,1.)*.75,clamp(1.3-abs(r-RH)*scale/1.4,0.,1.)*.6);
+  c=mix(c,vec3(.96,.93,.84),line);
+  float a=max(in1,clamp(1.3-abs(r-R)*scale/1.4,0.,1.)*.75);
+  gl_FragColor=vec4(c*a,a);}`);
+  const bulbs = program('attribute vec4 at;attribute vec4 ink;varying vec4 c;uniform float side;void main(){c=ink;gl_Position=vec4(at.xy/side*2.,0.,1.);gl_PointSize=at.z;}', `precision mediump float;varying vec4 c;
+void main(){float d=length(gl_PointCoord-.5)*2.;float body=smoothstep(.24,.18,d),glow=exp(-d*d*6.5)*.62*(1.-smoothstep(.75,1.,d)),core=exp(-d*d*130.);
+  gl_FragColor=vec4((c.rgb*(body+glow)+vec3(core*.8))*c.a,body*c.a);}`);
+  const quad = gl.createBuffer(), dots = gl.createBuffer(), texture = (unit, w, h, format, data, wrap) => {
+    gl.activeTexture(gl.TEXTURE0 + unit); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, format, w, h, 0, format, gl.UNSIGNED_BYTE, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap); };
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  texture(0, minute.M, ROWS, gl.LUMINANCE, null, gl.REPEAT); texture(1, hour.M, ROWS_H, gl.LUMINANCE, null, gl.CLAMP_TO_EDGE); texture(2, 256, 2, gl.RGBA, palette, gl.CLAMP_TO_EDGE);
+  const known = new Map(), at = (p, n) => { const k = (p === wells ? 'w' : 'b') + n; if (!known.has(k)) known.set(k, gl.getUniformLocation(p, n)); return known.get(k); }, line = new Uint8Array(minute.M), lineH = new Uint8Array(hour.M);
+  const older = r => DEEP_H * (1 / r - 1);
+  const rowH = (i, now) => { const a = (i + 1) / ROWS_H, b = Math.max(i / ROWS_H, .004); hour.tones(now - older(b), older(b) - older(a), 5, lineH); gl.activeTexture(gl.TEXTURE1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, i, hour.M, 1, gl.LUMINANCE, gl.UNSIGNED_BYTE, lineH); };
+  draw = (now, lights) => {
+    const row = Math.floor(now / PER_ROW) + 1; if (row - lastRow > 400) lastRow = row - 400; gl.activeTexture(gl.TEXTURE0);
+    while (lastRow < row) { lastRow++; minute.tones(lastRow * PER_ROW, PER_ROW, 3, line); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, lastRow % ROWS, minute.M, 1, gl.LUMINANCE, gl.UNSIGNED_BYTE, line); }
+    for (let i = 0; i < (rowsH < ROWS_H ? 24 : 4); i++, rowsH++) rowH(rowsH < ROWS_H ? ROWS_H - 1 - rowsH : rowsH * 97 % ROWS_H, now);
+    gl.viewport(0, 0, glass.width, glass.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(wells); gl.bindBuffer(gl.ARRAY_BUFFER, quad); let p = gl.getAttribLocation(wells, 'p'); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform1f(at(wells, 'side'), glass.width); gl.uniform1f(at(wells, 'scale'), glass.width / box); gl.uniform1f(at(wells, 'R'), R); gl.uniform1f(at(wells, 'RH'), RH); gl.uniform1f(at(wells, 'head'), now / PER_ROW % ROWS); gl.uniform1i(at(wells, 'past'), 0); gl.uniform1i(at(wells, 'pastH'), 1); gl.uniform1i(at(wells, 'ink'), 2);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(p);
+    if (!lights.length) return;
+    gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(bulbs); gl.bindBuffer(gl.ARRAY_BUFFER, dots); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lights.flat()), gl.DYNAMIC_DRAW); gl.uniform1f(at(bulbs, 'side'), glass.width);
+    const a = gl.getAttribLocation(bulbs, 'at'), c = gl.getAttribLocation(bulbs, 'ink'); for (const [l, o] of [[a, 0], [c, 16]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, o); }
+    gl.drawArrays(gl.POINTS, 0, lights.length); gl.disableVertexAttribArray(a); gl.disableVertexAttribArray(c);
+  };
+}
+
+/* ---------- The lights: a bulb at each place, its colour the wave's phase there ---------- */
+function colour(phase) { // OKLCH, all as light and as strong; a phase of nought is gold
+  const h = phase + 1.5, a = .185 * Math.cos(h), b = .185 * Math.sin(h), l = (.76 + .3963377774 * a + .2158037573 * b) ** 3, m = (.76 - .1055613458 * a - .0638541728 * b) ** 3, s = (.76 - .0894841775 * a - 1.291485548 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s].map(v => { v = Math.min(1, Math.max(0, v)); return v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055; });
+}
+class Garland {
+  constructor(ring, every) { this.ring = ring; this.every = every; this.sets = []; this.beat = null; }
+  now(t) {
+    const e = this.ring.since(t), beat = e.at + Math.floor((t - e.at) / this.every) * this.every;
+    if (beat !== this.beat) { this.beat = beat; this.sets.unshift({ beat, places: this.ring.places(beat).map(p => ({ at: p.at, ink: colour(p.phase) })) }); this.sets.length = Math.min(this.sets.length, 2); }
+    return this.sets;
+  }
+}
+const lightsE = new Garland(minute, 1e3), lightsMu = new Garland(hour, 60e3);
+function lit(t) {
+  const out = [], s = glass.width / box, add = (sets, r, size, fade, rest) => sets.forEach((set, i) => {
+    const age = t - set.beat, a = calm ? (i ? 0 : .9) : i ? Math.exp(-age / fade) * .8 : rest + (1 - rest) * Math.exp(-age / fade); if (a < .02) return;
+    const big = size * (set.places.length === 1 ? 1.45 : 1) * k1 * s; for (const p of set.places) out.push([Math.sin(TAU * p.at) * r * s, Math.cos(TAU * p.at) * r * s, big, 0, ...p.ink, a]);
+  });
+  add(lightsMu.now(t), RH, 17, 20e3, .6); add(lightsE.now(t), R + 6.5 * k1, 29, 380, .45);
+  if (seen && t - seen.t < 1600) out.push([Math.sin(TAU * seen.at) * seen.r * s, Math.cos(TAU * seen.at) * seen.r * s, 60 * k1 * s, 0, 1, 1, 1, Math.exp(-(t - seen.t) / 350)]);
+  return out;
+}
+
+/* ---------- The poem, a syllable to each prime second; and the tune, a note to each ---------- */
+const PRIMES = []; for (let n = 2; n < 60; n++) if (PRIMES.every(p => n % p)) PRIMES.push(n);
+$('poem').innerHTML = [['Si', ' na', 'die', ' mi', 'ra,'], ['ba', 'ja', ' mil', ' chi', 'me', 'ne', 'as'], ['al', ' mis', 'mo', ' tiem', 'po.']].map(l => l.map(s => `<i>${s}</i>`).join('')).join('<br>');
+const syllables = [...$('poem').querySelectorAll('i')], TUNE = [79, 77, 76, 74, 72, 74, 76, 72, 74, 76, 77, 74, 76, 74, 72, 71, 72]; // Nos Galan
+let air = null, ringing = false;
+function strike(midi, partials, loud) {
+  const t = air.currentTime, f = 440 * 2 ** ((midi - 69) / 12);
+  for (const [m, g, d] of partials) { const o = air.createOscillator(), v = air.createGain(); o.frequency.value = f * m; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g * loud, t + .004); v.gain.exponentialRampToValueAtTime(1e-4, t + d); o.connect(v).connect(air.destination); o.start(t); o.stop(t + d + .05); }
+}
+const BOX = [[1, 1, 2.2], [2, .22, 1.1], [5.4, .12, .35]], BELL = [[.5, .5, 6], [1, 1, 5], [1.19, .45, 3.6], [1.5, .35, 2.8], [2, .5, 2.4], [2.74, .2, 1.4]];
+$('music').addEventListener('click', () => { ringing = !ringing; $('music').setAttribute('aria-pressed', ringing); if (ringing) { air ??= new (window.AudioContext || window.webkitAudioContext)(); air.resume(); strike(84, BOX, .12); } });
+
+/* ---------- What it says ---------- */
+const two = n => String(n).padStart(2, '0'), DIVIDE = [2, 3, 5];
+function says(d) {
+  const s = d.getSeconds(), n = lightsE.sets[0]?.places.length ?? 1, where = n === 1 ? 'en un solo sitio' : `en ${n} sitios a la vez`, prime = PRIMES.includes(s);
+  const more = s === 0 ? 'En punto: está entero, y en su minuto.' : s === 30 ? 'Entero otra vez, pero justo enfrente.' : s === 1 ? `Está ${where}. Parece primo, pero el 1 no cuenta.` : s === 49 ? `Está ${where}. Parece primo, y es 7 × 7.`
+    : prime ? (DIVIDE.includes(s) ? `Está ${where}. El ${s} es primo, pero divide a 60.` : `Está ${where}. El ${s} es primo.`) : `Está ${where}.`;
+  return `<b>${two(d.getHours())}:${two(d.getMinutes())}:${two(s)}</b><br>${more}`;
+}
+let seen = null, hold = 0;
+function look(which) {
+  const t = Date.now(), d = new Date(t), sec = d.getSeconds() + d.getMilliseconds() / 1000, ring = which === 'hour' ? hour : minute, at = ring.look(t); seen = { t, at, r: which === 'hour' ? RH : R + 6.5 * k1 };
+  const around = which === 'hour' ? 12 : 60, right = which === 'hour' ? d.getHours() % 12 + d.getMinutes() / 60 : d.getMinutes() + sec / 60, off = ((at * around - right) % around + around * 1.5) % around - around / 2, by = Math.round(Math.abs(off)), late = off < 0;
+  let text, spoilt = true;
+  if (which === 'hour') text = by === 0 ? 'Has mirado la aguja de las horas y estaba en su sitio. Ha habido suerte.' : `Has mirado la aguja de las horas. Podía estar en muchos sitios y ahora está en uno: va ${by === 1 ? 'una hora' : by + ' horas'} ${late ? 'atrasada' : 'adelantada'}.`;
+  else if (Math.abs(off) <= .75 && (sec > 59.85 || sec < .15)) { text = `¡En punto! Estaba entero en el minuto ${Math.round(at * 60) % 60}, y ahí sigue. Es el único momento en que se puede mirar.`; spoilt = false; }
+  else if (by === 0) text = `Podía estar en muchos sitios, y ha salido el bueno: el minuto ${Math.floor(at * 60)}. Ha habido suerte.`;
+  else if (Math.abs(sec - 30) < .15 && by >= 29) text = 'Has mirado en el segundo 30: estaba entero, pero enfrente. Ahora va media hora mal.';
+  else text = `Podía estar en muchos sitios. Has mirado y está en uno: el minuto ${Math.floor(at * 60)}. Ahora va ${by === 1 ? 'un minuto' : by + ' minutos'} ${late ? 'atrasado' : 'adelantado'}.`;
+  $('says').textContent = text; if (!spoilt) { setRight(t); hold = t + 9e3; return; }
+  looked = true; $('look').textContent = 'Ponerlo en hora'; $('look').classList.add('fix'); syllables.forEach(i => i.classList.remove('on'));
+}
+$('look').addEventListener('click', () => { if (looked) { setRight(Date.now()); hold = 0; $('look').textContent = 'Mirar'; $('look').classList.remove('fix'); second = -1; } else look('minute'); });
+dial.addEventListener('pointerdown', e => { const b = dial.getBoundingClientRect(), r = Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2); if (r < R + 44 * k1) look(r < RH ? 'hour' : 'minute'); });
+
+/* ---------- The sieve, counted by the wave ---------- */
+const count = new Ring(1024, 60e3, 0); count.put(0, 0, 0);
+$('sieve').innerHTML = Array.from({ length: 60 }, (_, s) => { const n = count.places(s * 1e3).length, prime = PRIMES.includes(s), all = n === 30; return `<li class="${prime ? 'prime' : ''} ${all ? prime ? 'all' : 'liar' : ''}" style="--h:${(100 * n / 30).toFixed(0)}%" title="Segundo ${s}: en ${n} ${n === 1 ? 'sitio' : 'sitios'}"><span>${s}</span></li>`; }).join('');
+const cells = [...$('sieve').children];
+
+/* ---------- Time ---------- */
+let second = -1;
+function tick() {
+  const t = Date.now(), d = new Date(t), s = d.getSeconds(), fresh = s !== second;
+  if (box && (!calm || fresh || dirty)) { draw(t, lit(t)); dirty = false; } else lightsE.now(t);
+  if (fresh) {
+    cells[second]?.classList.remove('now'); cells[s].classList.add('now');
+    if (!looked) { if (t > hold) $('says').innerHTML = says(d); syllables.forEach((e, i) => e.classList.toggle('on', s >= PRIMES[i])); if (ringing && second >= 0) { const i = PRIMES.indexOf(s); if (i >= 0) strike(TUNE[i], BOX, .16); else if (s === 0) strike(55, BELL, .13); } }
+    second = s;
+  }
+  requestAnimationFrame(tick);
+}
+const seenSize = new ResizeObserver(fitted); seenSize.observe(dial); fitted();
+if (!gl) $('says').textContent = 'Este navegador no puede dibujar el reloj (le falta WebGL).';
+tick();
+}
+</script>
+</body>
+</html>
