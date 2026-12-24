@@ -118,7 +118,7 @@ class LightSensorTest {
             val dark = dial.glintLightForTest()[0]
             println("MEASURE then %.3g at 300 lux, and %.3g in the dark after".format(lit, dark))
             assertTrue("300 lux not followed: $lit", lit > none[0])
-            assertTrue("the dark not followed once it had seen light: $dark", dark < none[0] / 100)
+            assertTrue("the dark not followed once it had seen light: $dark", dark < none[0] / 20)
             // Two days on without light, not believed any longer.
             later(49)
             reads(sensor, 0f, times = 2)

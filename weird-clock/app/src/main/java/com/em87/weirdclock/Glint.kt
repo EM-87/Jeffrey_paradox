@@ -52,9 +52,9 @@ import kotlin.math.sqrt
  * phone is to be indoors — see [Surroundings] — and both are given per
  * lux on a level surface facing up, so that how bright they are is the
  * light the phone's own meter reads. The light the glass throws back,
- * against the screen's own white, is how much it shows: a lamp's
- * reflection in a room of 300 lux is a few hundredths of a screen half
- * up, and the open sky's a large share of one at its brightest. Shown at
+ * against the light of what is under it, is how much it shows — see
+ * [exposure]: a lamp's reflection is a few hundredths of it in any lit
+ * room, and the open sky's a large share of the screen's own. Shown at
  * [GLARE] of that — a watch glass is coated, and so is this — and as film
  * takes light, under [A_MOST]: in proportion while faint, and never so
  * much that the dial goes.
@@ -289,12 +289,38 @@ object Glint {
         return if (all <= 0.0) share else inside / all
     }
 
+    /** How much of the light on it a watch's white dial gives back; and how many lux there have to be in a room for its lamp to be half as much to be seen in the glass as in a lit one. */
+    private const val DIAL_WHITE = 0.8
+    private const val ROOM_HALF = 1.0
+
     /**
-     * How many lux a candela a square metre of the screen's white is
-     * worth, as the dial is first drawn: a room of 150 lux and a screen of
+     * How many lux on the level a candela a square metre of the dial's
+     * white is worth, by [lux] of them, on a screen whose white is [nits],
+     * by day or at [night].
+     *
+     * "No veo la reflexión en el cristal por algún motivo", from a living
+     * room that the phone's own meter gives seven or eight lux in the
+     * evening. It was the room's light against the screen's, and a screen
+     * shines whatever the room does: in that one the lamp was a thousandth
+     * of the white. A watch's dial is lit by the light its glass throws
+     * back, less in a dim room and more in a bright one, and the lamp is as
+     * much to be seen on it in either: a candela of its white is π over
+     * [DIAL_WHITE] of the lux there are, whatever they are. So that is what
+     * this is, going out as the room does — in the dark there is no lamp to
+     * be seen — and at night as much less as the dial is; and the room's
+     * light over [nits]: more than the watch's once it is strong, by a
+     * window or under the sky.
+     */
+    fun exposure(lux: Double, nits: Double, night: Boolean): Double {
+        val watch = Math.PI / DIAL_WHITE * lux / (lux + ROOM_HALF) * if (night) ClockThemes.NIGHT_SHARE else 1.0
+        return max(watch, lux / nits)
+    }
+
+    /**
+     * That, as the dial is first drawn: a room of 150 lux and a screen of
      * two fifths — see [Surroundings.screenNits].
      */
-    val DEFAULT_EXPOSURE = 150.0 / Surroundings.screenNits(0.4)
+    val DEFAULT_EXPOSURE = exposure(150.0, Surroundings.screenNits(0.4), night = false)
 
     /**
      * The look the glass throws back at ([x], [y]) dial radii from the

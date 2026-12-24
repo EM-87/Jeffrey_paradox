@@ -44,6 +44,10 @@ import android.graphics.Typeface
  * The ring of hours is turned for the date, to the instant: where the arm
  * crosses it is the sun's own time, the time the dial tells by day — see
  * [SolarTime.hourAngleDeg] — which is what a nocturnal was made to tell.
+ * Lifted to the sky with the dial in the hand it is used as one is, and
+ * the window is one: see [Sighting]. Then there are the other stars as
+ * well, those with no pole near them, and the moon.
+ *
  * And each star is the colour of its temperature: its B−V colour index
  * from the catalogue, to a temperature by Ballesteros (2012), to the
  * colour of a black body at it by the Planckian locus of Kim et al.
@@ -490,16 +494,20 @@ internal object Nocturnal {
 
     private const val COLUMNS = 7
 
-    /** How many stars there are. */
+    /** How many stars there are round the two poles, and in the whole sky: those come first, and then [StarBand]'s. */
     val count: Int get() = STARS.size / COLUMNS
+    val everywhere: Int get() = count + StarBand.STARS.size / COLUMNS
 
-    fun hr(i: Int): Int = STARS[i * COLUMNS].toInt()
-    fun magnitude(i: Int): Double = STARS[i * COLUMNS + 3].toDouble()
-    fun colourIndex(i: Int): Double = STARS[i * COLUMNS + 6].toDouble()
+    private fun of(i: Int, column: Int): Float =
+        if (i < count) STARS[i * COLUMNS + column] else StarBand.STARS[(i - count) * COLUMNS + column]
+
+    fun hr(i: Int): Int = of(i, 0).toInt()
+    fun magnitude(i: Int): Double = of(i, 3).toDouble()
+    fun colourIndex(i: Int): Double = of(i, 6).toDouble()
 
     /** The star with catalogue number [hr], or −1. */
     fun indexOf(hr: Int): Int {
-        for (i in 0 until count) if (hr(i) == hr) return i
+        for (i in 0 until everywhere) if (hr(i) == hr) return i
         return -1
     }
 
@@ -570,9 +578,9 @@ internal object Nocturnal {
      */
     fun meanPlace(i: Int, t: Double, out: DoubleArray) {
         val years = t * 100.0
-        val dec0 = Math.toRadians(STARS[i * COLUMNS + 2].toDouble()) + STARS[i * COLUMNS + 5] * years * ARCSEC
-        val ra0 = Math.toRadians(STARS[i * COLUMNS + 1].toDouble()) +
-            STARS[i * COLUMNS + 4] * years * ARCSEC / Math.cos(Math.toRadians(STARS[i * COLUMNS + 2].toDouble()))
+        val dec = Math.toRadians(of(i, 2).toDouble())
+        val dec0 = dec + of(i, 5) * years * ARCSEC
+        val ra0 = Math.toRadians(of(i, 1).toDouble()) + of(i, 4) * years * ARCSEC / Math.cos(dec)
         precess(ra0, dec0, t, out)
     }
 
@@ -613,6 +621,29 @@ internal object Nocturnal {
         fun place(i: Int, out: DoubleArray) {
             meanPlace(i, t, radec)
             placeOf(radec[0], radec[1], out)
+        }
+
+        /**
+         * How the sky is turned to a glass whose right, up and away — see
+         * [Sighting.Shown.axes] — are these in the world, nine numbers into
+         * [out]: what a star's direction among the stars, by the equator and
+         * the equinox of date, is multiplied by to be its direction from the
+         * eye, to the right, up and ahead.
+         */
+        fun turnedTo(axes: DoubleArray, out: DoubleArray) {
+            val c = Math.cos(lst)
+            val s = Math.sin(lst)
+            for (row in 0..2) {
+                val e = axes[3 * row]
+                val n = axes[3 * row + 1]
+                val u = axes[3 * row + 2]
+                // East is where the sky turns towards, north and up as the
+                // latitude has them.
+                val across = u * cosPhi - n * sinPhi
+                out[3 * row] = -s * e + c * across
+                out[3 * row + 1] = c * e + s * across
+                out[3 * row + 2] = n * cosPhi + u * sinPhi
+            }
         }
 
         /** The same for a place of date, [ra] and [dec] in radians. */
@@ -762,15 +793,43 @@ internal object Nocturnal {
         val path = Path()
         val place = DoubleArray(3)
         val colour = DoubleArray(3)
-        val xs = FloatArray(count)
-        val ys = FloatArray(count)
-        val sizes = FloatArray(count)
-        val shown = BooleanArray(count)
-        val gapFrom = FloatArray(count)
-        val gapTo = FloatArray(count)
+        val xs = FloatArray(everywhere)
+        val ys = FloatArray(everywhere)
+        val sizes = FloatArray(everywhere)
+        val shown = BooleanArray(everywhere)
+
+        /** How nearly ahead of the glass each is: one there, and less all the way round to behind. */
+        val ahead = FloatArray(everywhere)
+        val gapFrom = FloatArray(everywhere)
+        val gapTo = FloatArray(everywhere)
+
+        /**
+         * Which way each star is among the stars, by the equator of date,
+         * three numbers to a star; and the date. They are worked out again
+         * when a day has gone by, in which none has moved by a hundredth of
+         * a pixel: carrying nine hundred stars from J2000 is work for once
+         * a day, and not for every frame of a phone held up to them.
+         */
+        val directions = FloatArray(3 * everywhere)
+        var directionsAt = Double.NaN
+        val turn = DoubleArray(9)
+        val moon = DoubleArray(3)
+        val sun = DoubleArray(3)
+
+        /** The figures' stars by where they are in the table: those of the poles, and those of the rest of the sky. */
+        val figures = IntArray(FIGURES.size) { indexOf(FIGURES[it]) }
+        val others = IntArray(StarBand.FIGURES.size) { indexOf(StarBand.FIGURES[it]) }
+        val named = IntArray(StarBand.NAMED.size) { indexOf(StarBand.NAMED[it].first) }
+
+        /** The sky's own light in a window that is held up to it: small, made again for each frame and drawn large. Three, for one being drawn is not to be written on. */
+        val glows = Array(3) { android.graphics.Bitmap.createBitmap(GLOW_ACROSS, GLOW_ACROSS, android.graphics.Bitmap.Config.ARGB_8888) }
+        val glowPixels = IntArray(GLOW_ACROSS * GLOW_ACROSS)
+        var glowAt = 0
+        val glowPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+        val glowOver = android.graphics.RectF()
 
         /** Each star's light, its colour fading out from its middle: made the first time it is drawn. */
-        val stars = arrayOfNulls<RadialGradient>(count)
+        val stars = arrayOfNulls<RadialGradient>(everywhere)
         val star = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         val starMatrix = Matrix()
 
@@ -830,7 +889,7 @@ internal object Nocturnal {
      * stars, the ground over whatever is below the horizon — then the ring
      * of hours turned for the date, the arm laid along the pointer, and the
      * sighting hole at the pole. Its hours in Roman numerals if [roman], as
-     * the dial's are.
+     * the dial's are. [inHand], it is as the phone is held: see [Sighting].
      */
     fun draw(
         canvas: Canvas,
@@ -842,55 +901,58 @@ internal object Nocturnal {
         longitudeDeg: Double,
         roman: Boolean,
         theme: ClockTheme,
-        p: Paints
+        p: Paints,
+        inHand: Sighting.Shown? = null
     ) {
         val sky = Sky(ms, latitudeDeg, longitudeDeg)
         val rw = r * WINDOW
         val brass = BRASS
-        // The sky, brighter towards the horizon by its own light.
-        val size = Math.ceil(2.0 * rw).toInt().coerceAtLeast(2)
-        val key = size.toLong() * 10_000L + Math.round(Math.abs(latitudeDeg) * 10.0)
-        if (p.skyKey != key || p.skyShader == null) {
-            val bitmap = android.graphics.Bitmap.createBitmap(skyPixels(size, latitudeDeg), size, size, android.graphics.Bitmap.Config.ARGB_8888)
-            p.skyShader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            p.skyKey = key
-        }
-        p.skyMatrix.setScale(2f * rw / size, 2f * rw / size)
-        p.skyMatrix.postTranslate(cx - rw, cy - rw)
-        p.skyShader!!.setLocalMatrix(p.skyMatrix)
-        p.sky.shader = p.skyShader
-        canvas.drawCircle(cx, cy, rw, p.sky)
+        val live = inHand?.live ?: 0f
+        val axes = inHand?.axes ?: Sighting.standingAxes(latitudeDeg)
+        if (inHand == null) drawSky(canvas, cx, cy, rw, latitudeDeg, p) else drawGlow(canvas, cx, cy, rw, axes, p)
         canvas.save()
         p.path.reset()
         p.path.addCircle(cx, cy, rw, Path.Direction.CW)
         canvas.clipPath(p.path)
 
-        // Where every star stands, once.
-        for (i in 0 until count) {
-            sky.place(i, p.place)
-            val inside = p.place[0] <= Math.toRadians(REACH_DEG + 1.0)
-            p.shown[i] = inside
-            if (!inside) continue
-            val rho = projected(p.place[0]) * rw
-            p.xs[i] = (cx + rho * Math.sin(p.place[1])).toFloat()
-            p.ys[i] = (cy - rho * Math.cos(p.place[1])).toFloat()
-            p.sizes[i] = (rw * 0.0105 * Math.pow(10.0, -0.2 * (magnitude(i) - 1.0))).coerceIn(rw * 0.0032, rw * 0.016).toFloat()
+        // Where every star stands: turned from among the stars to the glass
+        // and laid on it stereographically, each as far from the middle as
+        // the tangent of half its distance from straight ahead. Standing,
+        // that is the pole, and the stars far from it are not asked for.
+        if (!(Math.abs(sky.t - p.directionsAt) < A_DAY)) {
+            for (i in 0 until everywhere) {
+                meanPlace(i, sky.t, p.place)
+                p.directions[3 * i] = (Math.cos(p.place[1]) * Math.cos(p.place[0])).toFloat()
+                p.directions[3 * i + 1] = (Math.cos(p.place[1]) * Math.sin(p.place[0])).toFloat()
+                p.directions[3 * i + 2] = Math.sin(p.place[1]).toFloat()
+            }
+            p.directionsAt = sky.t
+        }
+        sky.turnedTo(axes, p.turn)
+        val glass = rw / Math.tan(Math.toRadians(REACH_DEG) / 2.0)
+        val many = if (inHand == null) count else everywhere
+        for (i in 0 until many) {
+            val x = p.directions[3 * i]
+            val y = p.directions[3 * i + 1]
+            val z = p.directions[3 * i + 2]
+            val ahead = p.turn[6] * x + p.turn[7] * y + p.turn[8] * z
+            p.ahead[i] = ahead.toFloat()
+            p.shown[i] = ahead >= EDGE
+            if (ahead < BEHIND) continue
+            val k = glass / (1.0 + ahead)
+            p.xs[i] = (cx + k * (p.turn[0] * x + p.turn[1] * y + p.turn[2] * z)).toFloat()
+            p.ys[i] = (cy - k * (p.turn[3] * x + p.turn[4] * y + p.turn[5] * z)).toFloat()
+            if (p.shown[i]) p.sizes[i] = (rw * 0.0105 * Math.pow(10.0, -0.2 * (magnitude(i) - 1.0))).coerceIn(rw * 0.0032, rw * 0.016).toFloat()
         }
         // The figures, under the stars.
-        p.line.color = FIGURE
         p.line.strokeWidth = rw * 0.0035f
-        var k = 0
-        while (k < FIGURES.size) {
-            val a = indexOf(FIGURES[k])
-            val b = indexOf(FIGURES[k + 1])
-            if (a >= 0 && b >= 0 && p.shown[a] && p.shown[b]) canvas.drawLine(p.xs[a], p.ys[a], p.xs[b], p.ys[b], p.line)
-            k += 2
-        }
+        drawFigures(canvas, p.figures, p, 1f, live > 0f)
+        if (live > 0f) drawFigures(canvas, p.others, p, live, true)
         // The stars, each the colour of its heat, larger and brighter as it
         // is brighter, its light falling off from the middle as a star's
         // image does — a Gaussian, the size of the disc it used to be where
         // it is at half its height.
-        for (i in 0 until count) {
+        for (i in 0 until many) {
             if (!p.shown[i]) continue
             val v = magnitude(i)
             val shader = p.stars[i] ?: starLight(i, p).also { p.stars[i] = it }
@@ -903,45 +965,35 @@ internal object Nocturnal {
             canvas.drawCircle(p.xs[i], p.ys[i], reach, p.star)
         }
         p.star.shader = null
-        // The ground, over what is below the horizon: where the altitude
-        // sin φ·cos p + cos φ·sin p·cos A comes to nought, at the distance
-        // p from the pole for which tan p = sin φ / (−cos φ·cos A), on the
-        // side away from the zenith; past the window, the window's edge.
-        val phi = Math.toRadians(Math.abs(latitudeDeg))
-        val reach = Math.toRadians(REACH_DEG)
-        var any = false
-        p.path.reset()
-        for (step in 0..180) {
-            val a = Math.toRadians(90.0 + step)
-            val c = Math.cos(a)
-            val ph = if (c < 0.0) Math.atan2(Math.sin(phi), -Math.cos(phi) * c) else Math.PI
-            val d = minOf(ph, reach + 0.05)
-            if (ph < reach) any = true
-            val rho = projected(d) * rw
-            val x = (cx + rho * Math.sin(a)).toFloat()
-            val y = (cy - rho * Math.cos(a)).toFloat()
-            if (step == 0) p.path.moveTo(x, y) else p.path.lineTo(x, y)
-        }
-        if (any) {
-            for (step in 180 downTo 0) {
-                val a = Math.toRadians(90.0 + step)
-                val rho = projected(reach + 0.05) * rw
-                p.path.lineTo((cx + rho * Math.sin(a)).toFloat(), (cy - rho * Math.cos(a)).toFloat())
+        if (live > 0f) {
+            drawMoon(canvas, cx, cy, rw, ms, glass, live, p)
+            // What the brightest are called.
+            p.text.textSize = r * 0.034f
+            p.text.color = withAlpha(NAME, (190 * live).toInt())
+            for (n in p.named.indices) {
+                val i = p.named[n]
+                if (p.shown[i]) canvas.drawText(StarBand.NAMED[n].second, p.xs[i], p.ys[i] + p.sizes[i] * HALO + p.text.textSize, p.text)
             }
-            p.path.close()
-            p.fill.color = GROUND
-            canvas.drawPath(p.path, p.fill)
         }
+        drawGround(canvas, cx, cy, rw, axes, glass, p)
         // And the way the sky is faced, at the foot of the window: the
         // north, or the south, as a Roman mason would have cut it.
         p.text.textSize = r * 0.042f
-        p.text.color = withAlpha(brass, 150)
-        canvas.drawText(if (sky.north) "SEPTENTRIO" else "MERIDIES", cx, cy + rw * 0.9f, p.text)
+        if (live < 1f) {
+            p.text.color = withAlpha(brass, (150 * (1f - live)).toInt())
+            canvas.drawText(if (sky.north) "SEPTENTRIO" else "MERIDIES", cx, cy + rw * 0.9f, p.text)
+        }
+        if (inHand != null) {
+            drawQuarters(canvas, cx, cy, axes, glass, live, brass, p)
+            drawPole(canvas, cx, cy, r, rw, Sighting.pole(latitudeDeg), axes, glass, live * (1f - inHand.held), sky.north, brass, p)
+        }
         canvas.restore()
 
         // The ring of hours, turned for the date.
         val arm = armAngle(sky, p.place)
         val now = solarHours(ms, longitudeDeg)
+        // Upright, however the phone is held.
+        val hangs = inHand?.ring ?: 0.0
         p.line.color = withAlpha(brass, 255)
         p.fill.color = ringOf(brass)
         p.path.reset()
@@ -952,7 +1004,7 @@ internal object Nocturnal {
         canvas.drawCircle(cx, cy, r, p.line)
         canvas.drawCircle(cx, cy, rw, p.line)
         for (q in 0 until 96) {
-            val a = ringAngle(q / 4.0, arm, now, sky.north)
+            val a = hangs + ringAngle(q / 4.0, arm, now, sky.north)
             val out = rw + r * when {
                 q % 4 == 0 -> TICK
                 q % 2 == 0 -> 0.035f
@@ -975,7 +1027,7 @@ internal object Nocturnal {
         val cap = p.bounds.height().toFloat()
         val mid = r * NUMERALS
         for (hour in 0 until 24) {
-            val a = ringAngle(hour.toDouble(), arm, now, sky.north)
+            val a = hangs + ringAngle(hour.toDouble(), arm, now, sky.north)
             if (hour == 12) {
                 p.fill.color = withAlpha(brass, 150)
                 canvas.drawCircle(cx + mid * Math.sin(a).toFloat(), cy - mid * Math.cos(a).toFloat(), r * 0.016f, p.fill)
@@ -996,8 +1048,9 @@ internal object Nocturnal {
         // pointer, so the star stays in sight beside it, whose end comes to
         // a point on that line among the ring's ticks — short of the hours,
         // which are there to be read — and a fine line along its edge.
-        val ux = Math.sin(arm).toFloat()
-        val uy = -Math.cos(arm).toFloat()
+        val points = inHand?.arm ?: arm
+        val ux = Math.sin(points).toFloat()
+        val uy = -Math.cos(points).toFloat()
         val side = if (sky.north) 1f else -1f
         val nx = -uy * side
         val ny = ux * side
@@ -1031,7 +1084,7 @@ internal object Nocturnal {
         // round the faint ones: in the Milky Way, by the Cross, it would be
         // a dotted line.
         var gaps = 0
-        for (i in 0 until count) {
+        for (i in 0 until many) {
             if (!p.shown[i] || magnitude(i) > GAPPED) continue
             val dx = p.xs[i] - cx
             val dy = p.ys[i] - cy
@@ -1060,6 +1113,13 @@ internal object Nocturnal {
         }
         if (from < apex) canvas.drawLine(cx + ux * from, cy + uy * from, cx + ux * apex, cy + uy * apex, p.line)
 
+        // The star in the hole: the rim of it lit.
+        if (inHand != null && inHand.held > 0f) {
+            p.line.color = withAlpha(LIT, (255 * inHand.held).toInt())
+            p.line.strokeWidth = r * 0.009f
+            canvas.drawCircle(cx, cy, hole, p.line)
+        }
+
         // Night mode turns every colour on the dial down to thirty per cent
         // — see [ClockThemes.dim] — and the instrument, which is opaque out
         // to its ring, goes down with it under a veil that leaves that much.
@@ -1068,6 +1128,254 @@ internal object Nocturnal {
             canvas.drawCircle(cx, cy, r * 1.01f, p.fill)
         }
     }
+
+    /** The window's sky as the instrument stands, brighter towards the horizon by its own light: made once for a latitude and a size. */
+    private fun drawSky(canvas: Canvas, cx: Float, cy: Float, rw: Float, latitudeDeg: Double, p: Paints) {
+        val size = Math.ceil(2.0 * rw).toInt().coerceAtLeast(2)
+        val key = size.toLong() * 10_000L + Math.round(Math.abs(latitudeDeg) * 10.0)
+        if (p.skyKey != key || p.skyShader == null) {
+            val bitmap = android.graphics.Bitmap.createBitmap(skyPixels(size, latitudeDeg), size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            p.skyShader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            p.skyKey = key
+        }
+        p.skyMatrix.setScale(2f * rw / size, 2f * rw / size)
+        p.skyMatrix.postTranslate(cx - rw, cy - rw)
+        p.skyShader!!.setLocalMatrix(p.skyMatrix)
+        p.sky.shader = p.skyShader
+        canvas.drawCircle(cx, cy, rw, p.sky)
+    }
+
+    /** And as it is held up to anywhere: the same light, asked of [GLOW_ACROSS] places across the window for each frame and laid over it as smooth as they are far apart. */
+    private fun drawGlow(canvas: Canvas, cx: Float, cy: Float, rw: Float, axes: DoubleArray, p: Paints) {
+        val t = Math.tan(Math.toRadians(REACH_DEG) / 2.0)
+        val half = GLOW_ACROSS / 2.0
+        for (j in 0 until GLOW_ACROSS) {
+            // Out to the edge of the outermost ones and a little past it, so that the window's own edge is inside them.
+            val y = -(j + 0.5 - half) / (half - 1.0) * t
+            for (i in 0 until GLOW_ACROSS) {
+                val x = (i + 0.5 - half) / (half - 1.0) * t
+                val rho2 = x * x + y * y
+                val sinAlt = ((2.0 * x * axes[2] + 2.0 * y * axes[5] + (1.0 - rho2) * axes[8]) / (1.0 + rho2)).coerceIn(0.0, 1.0)
+                p.glowPixels[j * GLOW_ACROSS + i] = GLOW[(sinAlt * (GLOW.size - 1)).toInt()]
+            }
+        }
+        p.glowAt = (p.glowAt + 1) % p.glows.size
+        val glow = p.glows[p.glowAt]
+        glow.setPixels(p.glowPixels, 0, GLOW_ACROSS, 0, 0, GLOW_ACROSS, GLOW_ACROSS)
+        val reach = (rw * half / (half - 1.0)).toFloat()
+        p.glowOver.set(cx - reach, cy - reach, cx + reach, cy + reach)
+        canvas.save()
+        p.path.reset()
+        p.path.addCircle(cx, cy, rw, Path.Direction.CW)
+        canvas.clipPath(p.path)
+        canvas.drawBitmap(glow, null, p.glowOver, p.glowPaint)
+        canvas.restore()
+    }
+
+    /** The lines of [pairs] of stars, as much of them as [share]; with one of the two out of the window as well, if they may [run] out of it. */
+    private fun drawFigures(canvas: Canvas, pairs: IntArray, p: Paints, share: Float, run: Boolean) {
+        p.line.color = withAlpha(FIGURE, ((FIGURE ushr 24) * share).toInt())
+        for (k in pairs.indices step 2) {
+            val a = pairs[k]
+            val b = pairs[k + 1]
+            val drawn = if (run) (p.shown[a] || p.shown[b]) && p.ahead[a] > BEHIND && p.ahead[b] > BEHIND else p.shown[a] && p.shown[b]
+            if (drawn) canvas.drawLine(p.xs[a], p.ys[a], p.xs[b], p.ys[b], p.line)
+        }
+    }
+
+    /**
+     * The moon, where it is, as lit as it is and from the side it is; seven
+     * times as large as it would be among these stars, which are larger
+     * than they are themselves.
+     */
+    private fun drawMoon(canvas: Canvas, cx: Float, cy: Float, rw: Float, ms: Long, wide: Double, live: Float, p: Paints) {
+        fun turned(ra: Double, dec: Double, out: DoubleArray) {
+            val x = Math.cos(dec) * Math.cos(ra)
+            val y = Math.cos(dec) * Math.sin(ra)
+            val z = Math.sin(dec)
+            for (row in 0..2) out[row] = p.turn[3 * row] * x + p.turn[3 * row + 1] * y + p.turn[3 * row + 2] * z
+        }
+        turned(Math.toRadians(Ephemeris.moonRightAscensionDeg(ms)), Math.toRadians(Ephemeris.moonDeclinationDeg(ms)), p.moon)
+        if (p.moon[2] < EDGE) return
+        turned(Math.toRadians(Ephemeris.sunRightAscensionDeg(ms)), Math.toRadians(Ephemeris.sunDeclinationDeg(ms)), p.sun)
+        val k = wide / (1.0 + p.moon[2])
+        val x = (cx + k * p.moon[0]).toFloat()
+        val y = (cy - k * p.moon[1]).toFloat()
+        val size = rw * MOON
+        // Which way the sun is from it on the glass: a little of the way
+        // there along the sky, and where that has come to.
+        val along = p.moon[0] * p.sun[0] + p.moon[1] * p.sun[1] + p.moon[2] * p.sun[2]
+        val near = DoubleArray(3) { p.moon[it] + 0.01 * (p.sun[it] - along * p.moon[it]) }
+        val k2 = wide / (Math.sqrt(near[0] * near[0] + near[1] * near[1] + near[2] * near[2]) + near[2])
+        val to = Math.toDegrees(Math.atan2(-(k2 * near[1] - k * p.moon[1]), k2 * near[0] - k * p.moon[0])).toFloat()
+        // The dark of it first, which hides the stars behind; then the lit
+        // half and what is lit past it, or not up to it.
+        p.fill.color = withAlpha(MOON_DARK, (255 * live).toInt())
+        canvas.drawCircle(x, y, size, p.fill)
+        val bulge = (-along).toFloat()
+        canvas.save()
+        canvas.rotate(to, x, y)
+        p.path.reset()
+        p.glowOver.set(x - size, y - size, x + size, y + size)
+        p.path.addArc(p.glowOver, -90f, 180f)
+        p.glowOver.set(x - size * Math.abs(bulge), y - size, x + size * Math.abs(bulge), y + size)
+        p.path.arcTo(p.glowOver, 90f, if (bulge >= 0f) 180f else -180f)
+        p.path.close()
+        p.fill.color = withAlpha(MOON_LIT, (255 * live).toInt())
+        canvas.drawPath(p.path, p.fill)
+        canvas.restore()
+    }
+
+    /**
+     * The ground, over what is below the horizon: every point of which is
+     * a right angle from overhead, and it is laid on the glass a degree of
+     * it at a time, from one hand to the other, and closed a long way down.
+     * None of it where the window does not reach it, and nothing else where
+     * the glass is held to the ground.
+     */
+    private fun drawGround(canvas: Canvas, cx: Float, cy: Float, rw: Float, axes: DoubleArray, wide: Double, p: Paints) {
+        p.fill.color = GROUND
+        if (axes[8] > HORIZON_IN) return
+        if (axes[8] < -HORIZON_IN) {
+            canvas.drawCircle(cx, cy, rw, p.fill)
+            return
+        }
+        val level = Math.hypot(axes[6], axes[7])
+        val e = axes[6] / level
+        val n = axes[7] / level
+        p.path.reset()
+        for (step in -90..90) {
+            val a = Math.toRadians(step.toDouble())
+            // To the right of where it is held is clockwise from it: from north, east.
+            val de = e * Math.cos(a) + n * Math.sin(a)
+            val dn = n * Math.cos(a) - e * Math.sin(a)
+            val k = wide / (1.0 + axes[6] * de + axes[7] * dn)
+            val x = (cx + k * (axes[0] * de + axes[1] * dn)).toFloat()
+            val y = (cy - k * (axes[3] * de + axes[4] * dn)).toFloat()
+            if (step == -90) p.path.moveTo(x, y) else p.path.lineTo(x, y)
+        }
+        // Down the glass is away from where overhead is on it.
+        val down = Math.hypot(axes[2], axes[5])
+        val x = (-axes[2] / down * 6.0 * rw).toFloat()
+        val y = (axes[5] / down * 6.0 * rw).toFloat()
+        p.path.rLineTo(x, y)
+        val a = -Math.PI / 2.0
+        val de = e * Math.cos(a) + n * Math.sin(a)
+        val dn = n * Math.cos(a) - e * Math.sin(a)
+        p.path.lineTo((cx + wide * (axes[0] * de + axes[1] * dn)).toFloat() + x, (cy - wide * (axes[3] * de + axes[4] * dn)).toFloat() + y)
+        p.path.close()
+        canvas.drawPath(p.path, p.fill)
+    }
+
+    /** The four quarters, cut in the ground under the horizon where each is. */
+    private fun drawQuarters(canvas: Canvas, cx: Float, cy: Float, axes: DoubleArray, wide: Double, live: Float, brass: Int, p: Paints) {
+        p.text.color = withAlpha(brass, (170 * live).toInt())
+        for ((q, name) in QUARTERS.withIndex()) {
+            val c = Math.cos(Math.toRadians(QUARTER_DEG))
+            val e = c * (if (q == 1) 1.0 else if (q == 3) -1.0 else 0.0)
+            val n = c * (if (q == 0) 1.0 else if (q == 2) -1.0 else 0.0)
+            val u = Math.sin(Math.toRadians(QUARTER_DEG))
+            val ahead = axes[6] * e + axes[7] * n + axes[8] * u
+            if (ahead < EDGE) continue
+            val k = wide / (1.0 + ahead)
+            val x = (cx + k * (axes[0] * e + axes[1] * n + axes[2] * u)).toFloat()
+            val y = (cy - k * (axes[3] * e + axes[4] * n + axes[5] * u)).toFloat()
+            // Along the horizon there: where a step to its right goes, which is clockwise.
+            val se = e + 0.02 * n
+            val sn = n - 0.02 * e
+            val k2 = wide / (1.0 + axes[6] * se + axes[7] * sn + axes[8] * u)
+            val dx = cx + k2 * (axes[0] * se + axes[1] * sn + axes[2] * u) - x
+            val dy = cy - k2 * (axes[3] * se + axes[4] * sn + axes[5] * u) - y
+            canvas.save()
+            canvas.rotate(Math.toDegrees(Math.atan2(dy, dx)).toFloat(), x, y)
+            canvas.drawText(name, x, y + p.text.textSize * 0.36f, p.text)
+            canvas.restore()
+        }
+    }
+
+    /**
+     * What is looked for: a ring the size of the hole round the pole, and,
+     * while that is out of the window or nearly, an arrow at its edge that
+     * says which way it is.
+     */
+    private fun drawPole(
+        canvas: Canvas, cx: Float, cy: Float, r: Float, rw: Float, pole: DoubleArray, axes: DoubleArray, wide: Double,
+        share: Float, north: Boolean, brass: Int, p: Paints
+    ) {
+        if (share <= 0f) return
+        val right = axes[0] * pole[0] + axes[1] * pole[1] + axes[2] * pole[2]
+        val up = axes[3] * pole[0] + axes[4] * pole[1] + axes[5] * pole[2]
+        val ahead = axes[6] * pole[0] + axes[7] * pole[1] + axes[8] * pole[2]
+        if (ahead >= EDGE) {
+            val k = wide / (1.0 + ahead)
+            val x = (cx + k * right).toFloat()
+            val y = (cy - k * up).toFloat()
+            p.line.color = withAlpha(LIT, (235 * share).toInt())
+            p.line.strokeWidth = r * 0.007f
+            canvas.drawCircle(x, y, r * HOLE, p.line)
+            p.text.textSize = r * 0.036f
+            p.text.color = withAlpha(LIT, (220 * share).toInt())
+            canvas.drawText(if (north) "POLARIS" else "POLVS", x, y + r * (HOLE + 0.045f), p.text)
+        }
+        val off = Math.toDegrees(Math.acos(ahead.coerceIn(-1.0, 1.0)))
+        val lost = ((off - ARROW_FROM) / (ARROW_FULL - ARROW_FROM)).coerceIn(0.0, 1.0).toFloat()
+        if (lost <= 0f) return
+        val far = Math.hypot(right, up)
+        val ux = if (far < 1e-6) 0f else (right / far).toFloat()
+        val uy = if (far < 1e-6) -1f else (-up / far).toFloat()
+        val tip = rw * 0.965f
+        val base = rw * 0.86f
+        val half = rw * 0.055f
+        p.path.reset()
+        p.path.moveTo(cx + ux * tip, cy + uy * tip)
+        p.path.lineTo(cx + ux * base - uy * half, cy + uy * base + ux * half)
+        p.path.lineTo(cx + ux * base + uy * half, cy + uy * base - ux * half)
+        p.path.close()
+        p.fill.color = withAlpha(LIT, (235 * share * lost).toInt())
+        canvas.drawPath(p.path, p.fill)
+    }
+
+    /** How near ahead a thing has to be to be in the window, as a cosine, and how far round one end of a line can be and the line be a line. */
+    private val EDGE = Math.cos(Math.toRadians(REACH_DEG + 1.0))
+    private const val BEHIND = -0.2
+
+    /** How high the window can be held with the horizon still in it, as a sine. */
+    private val HORIZON_IN = Math.sin(Math.toRadians(REACH_DEG + 2.0))
+
+    /** A day of the stars' own, in centuries. */
+    private const val A_DAY = 1.0 / 36_525.0
+
+    private const val GLOW_ACROSS = 48
+
+    /** The sky's colour by the sine of the altitude, for a window held up to it. */
+    private val GLOW by lazy {
+        IntArray(1024) { s ->
+            val glow = skyGlow(Math.acos(s / 1023.0))
+            var argb = 0xFF shl 24
+            for (c in 0..2) {
+                val zenith = (ZENITH shr (16 - 8 * c)) and 0xFF
+                argb = argb or (Math.round(255.0 * encode(decode(zenith / 255.0) * glow)).toInt().coerceIn(0, 255) shl (16 - 8 * c))
+            }
+            argb
+        }
+    }
+
+    /** The moon's size, as a share of the window, and its light and its dark. */
+    private const val MOON = 0.034f
+    private const val MOON_LIT = 0xF3EEDC
+    private const val MOON_DARK = 0x23283A
+
+    /** The quarters of the horizon as they were cut, from the north by the east, and how far under it. */
+    private val QUARTERS = arrayOf("SEPTENTRIO", "ORIENS", "MERIDIES", "OCCIDENS")
+    private const val QUARTER_DEG = -4.0
+
+    /** How far the pole is from the middle of the window when the arrow to it begins to come, and when it is all there. */
+    private const val ARROW_FROM = 40.0
+    private const val ARROW_FULL = 48.0
+
+    /** A star's name, and what is lit on the instrument. */
+    private const val NAME = 0xC6D3FF
+    private const val LIT = 0xFFEFC4
 
     /** How far out the ring's hour ticks reach past the window, as a share of the radius. */
     const val TICK = 0.055f

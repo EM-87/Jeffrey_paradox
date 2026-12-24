@@ -310,6 +310,7 @@ object FaceOptions {
         Prefs.MINUTE_MARKS,
         Prefs.HAND_SHADOWS,
         Prefs.GLASS_GLINT,
+        Prefs.SOFT_WATCH,
         Prefs.LIGHT_SENSOR,
         Prefs.SHADOW_SURFACE,
         Prefs.MINUTE_HAND,

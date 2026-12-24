@@ -124,7 +124,8 @@ class SundialView @JvmOverloads constructor(
     var phoneOrientation: FloatArray? = null
         set(value) {
             field = value
-            if (value == null) steady.forget() else steady.hear(value, android.os.SystemClock.elapsedRealtimeNanos())
+            val at = android.os.SystemClock.elapsedRealtimeNanos()
+            for (each in arrayOf(steady, window)) if (value == null) each.forget() else each.hear(value, at)
             invalidate()
         }
 
@@ -134,6 +135,25 @@ class SundialView @JvmOverloads constructor(
      * thing that tells you where north is, and is wanted quick.
      */
     private val steady = Steady()
+
+    /** And as the nocturnal's window takes it, which is no weight to be carried — see [Sighting]. */
+    private val window = Steady.window()
+
+    /**
+     * Whether the nocturnal can be held up to the sky, with the dial in the
+     * hand — see [Sighting]: not on a phone on its side, where the clock is
+     * put up to be looked at.
+     */
+    var held: Boolean = true
+        set(value) { field = value; invalidate() }
+
+    private val sighting = Sighting().apply {
+        onFound = { performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
+        onRead = { performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+    }
+
+    /** For the tests. */
+    internal fun sightingForTest(): Sighting = sighting
 
     /**
      * Whether the glass and the thermometer stand beside the dial.
@@ -287,9 +307,23 @@ class SundialView @JvmOverloads constructor(
         } else {
             -1
         }
-        Nocturnal.draw(canvas, cx, cy, r, nowMs(), latitude, longitude, roman, theme, nocturnalPaints)
+        Nocturnal.draw(canvas, cx, cy, r, nowMs(), latitude, longitude, roman, theme, nocturnalPaints, inHand())
         nightsDrawn++
         if (layer >= 0) canvas.restoreToCount(layer)
+    }
+
+    /** How the nocturnal is held up to the sky at this frame, or null for one that stands. */
+    private fun inHand(): Sighting.Shown? {
+        if (!compass || !held || phoneOrientation == null) {
+            sighting.putDown()
+            return null
+        }
+        val at = android.os.SystemClock.elapsedRealtimeNanos()
+        val stands = Nocturnal.armAngle(Nocturnal.Sky(nowMs(), latitude, longitude), nocturnalPaints.place)
+        val shown = sighting.step(window.at(at), latitude, stands, at)
+        // Still on its way to where the phone is held, or the arm swinging: the next frame too.
+        if (shown != null && (sighting.moving || !window.settled())) postInvalidateOnAnimation()
+        return shown
     }
 
     /**

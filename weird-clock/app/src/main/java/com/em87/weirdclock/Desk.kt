@@ -54,6 +54,9 @@ object Desk {
      */
     const val WORLD_LEAST = Hemisphere.WORLD_RINGED
 
+    /** How long the two stand at another instant with nobody touching them before they go home to now: see [ExhibitRoom]. */
+    const val HOME_AFTER_MS = 180_000L
+
     /**
      * The size the two were left at, as a share of the shorter side of a
      * half: written down as that, or, from before it was, the zoom of the

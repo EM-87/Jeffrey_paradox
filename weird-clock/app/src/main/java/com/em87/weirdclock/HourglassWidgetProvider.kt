@@ -58,8 +58,8 @@ class HourglassWidgetProvider : AppWidgetProvider() {
             val density = context.resources.displayMetrics.density
             val open = PendingIntent.getActivity(
                 context,
-                5,
-                Intent(context, MainActivity::class.java)
+                25,
+                MainActivity.door(context)
                     .putExtra(MainActivity.EXTRA_OPEN_TIMER, true),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )

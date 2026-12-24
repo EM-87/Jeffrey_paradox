@@ -205,8 +205,8 @@ class OrreryWidgetProvider : AppWidgetProvider() {
             // clock asks for its clock.
             val open = PendingIntent.getActivity(
                 context,
-                7,
-                Intent(context, MainActivity::class.java)
+                27,
+                MainActivity.door(context)
                     .putExtra(MainActivity.EXTRA_OPEN_SKY, true)
                     .putExtra(MainActivity.EXTRA_SHOW_FACE, Face.HEMISPHERE.key),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

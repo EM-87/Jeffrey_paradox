@@ -743,8 +743,9 @@ class GlassGlintTest {
     /**
      * Before the light sensor has said — or on a phone with none — the
      * glass shows a lived-in room of 150 lux against a screen at two
-     * fifths, and at night an eighth of it, and is drawn so: on a clock
-     * that was already showing the day, too, the moment night falls on it.
+     * fifths, and at night an eighth of that light on a dial that has gone
+     * down to three tenths, and is drawn so: on a clock that was already
+     * showing the day, too, the moment night falls on it.
      */
     @Test
     fun `at night the room is dark`() {
@@ -753,11 +754,43 @@ class GlassGlintTest {
         view.theme = ClockThemes.dim(ClockThemes.MIDNIGHT)
         val lit = shot(view)
         val bare = shot(clock(glint = false, up = readingAngle, night = true, ambience = null))
-        val seen = against(lit, bare, view.glassRadiusForTest().toDouble(), readingAngle, 0.12 * Glint.DEFAULT_EXPOSURE)
+        val room = Glint.exposure(0.12 * 150.0, Surroundings.screenNits(0.4), night = true)
+        val seen = against(lit, bare, view.glassRadiusForTest().toDouble(), readingAngle, room)
         val day = Glint.lightAt(0.0, -0.6123, 0.0, sqrt(0.5), sqrt(0.5), Glint.DEFAULT_EXPOSURE)
         println("MEASURE at night: off by %.4f on average, %.4f at worst; brightest %.3f against %.3f by day".format(seen.mean, seen.most, seen.brightest, day))
         assertTrue("at night not drawn as worked out", seen.mean < 0.003 && seen.most < 0.03)
-        assertTrue("at night as bright as by day: ${seen.brightest}", seen.brightest < day / 4)
+        assertTrue("at night as bright as by day: ${seen.brightest}", seen.brightest < day * 0.4)
+    }
+
+    /**
+     * "No veo la reflexión en el cristal por algún motivo." His living room
+     * in the evening is seven or eight lux by the phone's own meter; and
+     * the lamp's light in the glass was held against a screen that shines
+     * whatever the room does, which left a thousandth of it to be seen.
+     */
+    @Test
+    fun `in the evening's few lux the lamp is still seen in the glass`() {
+        fun brightest(lux: Double): Double {
+            val lit = shot(clock(glint = true, up = readingAngle, ambience = doubleArrayOf(lux, 0.4, 1.0)))
+            val bare = shot(clock(glint = false, up = readingAngle, ambience = doubleArrayOf(lux, 0.4, 1.0)))
+            val radius = clock(glint = true, up = readingAngle).also { shot(it) }.glassRadiusForTest().toDouble()
+            return against(lit, bare, radius, readingAngle, Glint.exposure(lux, Surroundings.screenNits(0.4), night = false)).brightest
+        }
+        val seen = listOf(0.0, 7.5, 300.0, 5_000.0).associateWith { brightest(it) }
+        println("MEASURE the lamp in the glass, as a share of white, by the lux of the room: " + seen.entries.joinToString(" ") { "%.1f:%.3f".format(it.key, it.value) })
+        assertEquals("a lamp in the dark", 0.0, seen[0.0]!!, 1e-9)
+        assertTrue("in the living room there is ${seen[7.5]} of it", seen[7.5]!! > 0.04)
+        assertTrue("it is no more by a stronger lamp", seen[300.0]!! > seen[7.5]!!)
+        assertTrue("a room is a glare", seen[300.0]!! < 0.09)
+        assertTrue("by a window it is no more than in a room", seen[5_000.0]!! > 2 * seen[300.0]!!)
+        // The more light the more of it, and never by a jump.
+        var last = 0.0
+        for (step in 0..200) {
+            val now = Glint.exposure(Math.pow(10.0, step / 40.0 - 1.0), Surroundings.screenNits(0.4), night = false)
+            assertTrue("less of it with more light", now >= last)
+            assertTrue("a jump at step $step", last == 0.0 || now < last * 1.1 + 0.05)
+            last = now
+        }
     }
 
     /**

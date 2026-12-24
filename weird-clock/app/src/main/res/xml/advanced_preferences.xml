@@ -441,6 +441,15 @@
             android:selectable="false"
             android:title="@string/pref_light_sensor_title" />
 
+        <!-- And the whole of it gone soft, on Dalí's day and in the heat:
+             see SoftWatch. On from the start: whoever has it in front of
+             them on the day did not come here first. -->
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pref_soft_watch"
+            android:summary="@string/pref_soft_watch_summary"
+            android:title="@string/pref_soft_watch_title" />
+
         <!-- Which hours count as night. Down from the first screen, where
              the switch stays: whether the dial dims at night is something
              you might change any evening, and which hours those are is a

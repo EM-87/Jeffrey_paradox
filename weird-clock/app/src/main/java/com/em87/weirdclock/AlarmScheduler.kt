@@ -147,8 +147,8 @@ object AlarmScheduler {
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         val show = PendingIntent.getActivity(
             context,
-            101,
-            Intent(context, MainActivity::class.java),
+            121,
+            MainActivity.door(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         try {
@@ -458,8 +458,8 @@ object AlarmScheduler {
         )
         val show = PendingIntent.getActivity(
             context,
-            103,
-            Intent(context, MainActivity::class.java),
+            123,
+            MainActivity.door(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         try {

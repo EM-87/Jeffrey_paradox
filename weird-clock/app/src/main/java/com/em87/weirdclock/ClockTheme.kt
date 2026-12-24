@@ -276,13 +276,17 @@ object ClockThemes {
     fun pitch(theme: ClockTheme): ClockTheme = theme.copy(face = PITCH)
 
     /** Whether a theme's face is light enough to need dark ink on it. */
-    fun isPaleFace(theme: ClockTheme): Boolean {
-        val c = theme.face
-        val r = (c shr 16) and 0xFF
-        val g = (c shr 8) and 0xFF
-        val b = c and 0xFF
-        return 0.299f * r + 0.587f * g + 0.114f * b > 140f
-    }
+    fun isPaleFace(theme: ClockTheme): Boolean = lightness(theme.face) > PALE
+
+    /** And whether it is by day: turned down for the night — see [dim] — a pale face is a grey one, and what stands on it is ink all the same. */
+    fun isPaleByDay(theme: ClockTheme): Boolean =
+        lightness(theme.face) > PALE * (if (theme.dimmed) NIGHT_SHARE.toFloat() else 1f)
+
+    private fun lightness(c: Int): Float =
+        0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
+
+    /** How light a face has to be to be a pale one, of 255. */
+    private const val PALE = 140f
 
     private fun systemInDarkMode(context: android.content.Context): Boolean =
         (context.resources.configuration.uiMode and

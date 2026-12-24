@@ -13,18 +13,21 @@ package com.em87.weirdclock
  *
  *  - on a night there is no photograph of, the one worked out by that
  *    night's index: any of the last year;
- *  - ahead of now last night's goes, as the clouds do — see
- *    [WeatherAhead] — and the forecast's comes, for the three days there
- *    is one of, and goes out at the end of them;
- *  - and at now itself, when there is a storm that there was not last
- *    night, the storm.
+ *  - at now itself, when there is a storm that there was not last night,
+ *    the storm;
+ *  - and ahead of now what there is at now, going as the clouds go — see
+ *    [WeatherAhead] — and nothing that is not there now. There is a
+ *    forecast for three days, and until version 40.37 the globe wore it:
+ *    a world turned to the morning after grew a ring of light round its
+ *    pole that it had not had, "si tiro al futuro con el globo aparecen
+ *    auroras", and nothing on it said that somebody had foretold it.
  */
 object Aurora {
 
-    /** How much of the photograph's there is, where it can be read, and the index the other is worked out by and how much of it there is, where it is worn. */
-    class Worn(val photographed: Float, val kp: Double, val worked: Float) {
+    /** How much of the photograph's there is, where it can be read; the index the other is worked out by and how much of it there is, where it is worn; and how much is [left] of both. */
+    class Worn(val photographed: Float, val kp: Double, val worked: Float, val left: Float) {
 
-        /** How much there is of the one worked out where the photograph is to be believed by this much. */
+        /** How much there is of the one worked out where the photograph is to be believed by this much, before any of it has gone. */
         fun workedWhere(believed: Float): Float = worked * (1f - photographed * believed)
     }
 
@@ -34,14 +37,16 @@ object Aurora {
      * under, if there is one, and [activity] as far as it is known.
      */
     fun worn(photograph: String?, activity: KpSeries?, atMs: Long, aheadMs: Long): Worn {
-        val kp = activity?.at(atMs)
+        val whose = atMs - maxOf(aheadMs, 0L)
+        val kp = activity?.at(whose)
         val taken = photograph?.let { NightLights.dayMs(it) }?.let { minOf(it + DailyImageStore.DAY_MS, atMs - aheadMs) }
         val then = if (taken == null) null else activity?.mean(taken - DailyImageStore.DAY_MS, taken)
         val storm = if (kp == null || then == null) 0f else smooth((kp - then - STORM_FROM) / STORM_OVER)
         return Worn(
-            photographed = if (taken == null) 0f else WeatherAhead.left(aheadMs) * (1f - storm),
+            photographed = if (taken == null) 0f else 1f - storm,
             kp = kp ?: 0.0,
-            worked = if (kp == null) 0f else smooth((activity.untilMs - atMs).toDouble() / GOING_MS)
+            worked = if (kp == null) 0f else smooth((activity.untilMs - whose).toDouble() / GOING_MS),
+            left = WeatherAhead.left(aheadMs)
         )
     }
 

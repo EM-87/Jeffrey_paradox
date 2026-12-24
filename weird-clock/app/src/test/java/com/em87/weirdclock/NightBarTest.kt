@@ -267,7 +267,7 @@ class NightBarTest {
                 // it — up from the too-advanced screen, where nobody found
                 // it.
                 "pref_dial_marks", "pref_minute_marks",
-                "pref_hand_shadows", "pref_shadow_surface", "pref_glass_glint", "pref_light_sensor",
+                "pref_hand_shadows", "pref_shadow_surface", "pref_glass_glint", "pref_light_sensor", "pref_soft_watch",
                 // Which hours count as night, down from the first screen.
                 "pref_night_window",
                 // And the bedside clock's two refinements under them.

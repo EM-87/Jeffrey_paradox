@@ -503,15 +503,74 @@ class HemisphereView @JvmOverloads constructor(
      * is the planet.
      */
     private var wound = 0L
+        set(value) {
+            if (field == value) return
+            field = value
+            onTurned?.invoke(value)
+        }
+
+    /** Told how far off now the world has been turned, each time it is: for the sky beside it to go with it — see [Geared]. */
+    var onTurned: ((Long) -> Unit)? = null
+
+    /**
+     * How this world goes after the sky that stands beside it, on a phone
+     * on its side, and how far off now that is wound: null, and nought, for
+     * a world by itself. What the world is turned by a finger is on top of
+     * it, and what it comes home to is the sky's instant.
+     */
+    private var geared: Geared? = null
+    private var skyMs = 0L
+    private var skyHoldsMoon = false
+
+    /** Goes after a sky wound [ms] from now, whose own moon it has let go of or not — see [Geared]. */
+    fun goAfter(ms: Long, moonHeld: Boolean) {
+        if (geared != null && ms == skyMs && moonHeld == skyHoldsMoon) return
+        if (geared == null) geared = Geared()
+        skyMs = ms
+        skyHoldsMoon = moonHeld
+        invalidate()
+    }
+
+    /** By itself again, and at now. */
+    fun goAlone() {
+        if (geared == null) return
+        geared = null
+        skyMs = 0L
+        skyHoldsMoon = false
+        invalidate()
+    }
+
+    /** What the sky beside this world calls the day the two are at, or null for one that says so itself: see [woundDay]. */
+    var dayBeside: (() -> String?)? = null
 
     /** For the tests and the widget: pretend it is this instant. */
     internal var atMs: Long? = null
         set(value) { field = value; invalidate() }
 
-    private fun nowMs(): Long = (atMs ?: TimeKeeper.nowMs()) + wound
+    /** How far off now the instant shown is. */
+    private fun offNow(): Long = wound + skyMs
 
-    /** For the tests: how far the world has been turned off now. */
+    private fun nowMs(): Long = (atMs ?: TimeKeeper.nowMs()) + offNow()
+
+    /**
+     * Where the sun is overhead on the world at [ms], which is now's
+     * instant — see [nowMs] — or, going after a sky that is on the move,
+     * where the edge of the night and the earth under it have got to.
+     */
+    private fun underSun(ms: Long): DoubleArray {
+        val after = geared ?: return Hemisphere.subsolar(ms)
+        val alone = ms - after.offMs
+        return doubleArrayOf(SolarTime.declinationDeg(alone + after.sunAt), Hemisphere.subsolar(alone + after.earthAt)[1])
+    }
+
+    /** The instant whose moon is shown at [ms], the same way. */
+    private fun moonMs(ms: Long): Long = geared?.let { ms - it.offMs + it.moonAt } ?: ms
+
+    /** For the tests: how far the world has been turned off now by itself; how far off now it is; and where the sun is overhead on it and the moon's mark stands. */
     internal fun woundForTest(): Long = wound
+    internal fun offNowForTest(): Long = offNow()
+    internal fun underSunForTest(): DoubleArray = underSun(nowMs())
+    internal fun moonBearingForTest(): Double = Hemisphere.moonBearing(view, moonMs(nowMs()))
 
     /** For the tests: turned this far off now, without a finger to do it. */
     internal fun windForTest(ms: Long) {
@@ -617,7 +676,7 @@ class HemisphereView @JvmOverloads constructor(
 
     /** Where the moon's mark is on the glass now. */
     private fun moonMark(): android.graphics.PointF {
-        val a = Math.toRadians(Hemisphere.moonBearing(view, nowMs()) + sunAt)
+        val a = Math.toRadians(Hemisphere.moonBearing(view, moonMs(nowMs())) + sunAt)
         val at = marksAt(worldR())
         return android.graphics.PointF(
             width / 2f + (cos(a) * at).toFloat(), height / 2f - (sin(a) * at).toFloat()
@@ -1215,11 +1274,13 @@ class HemisphereView @JvmOverloads constructor(
      * held. The night map is the night map; the day map is the month's,
      * and a month that has turned under the world — by waiting or by
      * winding — throws the baked discs away with the old one, because
-     * they were projected from it.
+     * they were projected from it. Not while the sky beside the world is
+     * on its way, which goes through the months of a year in a second: the
+     * map is of the month it stops in.
      */
     private fun maps(): Boolean {
         val month = monthOf(nowMs())
-        if (dayMap == null || dayMapMonth != month) {
+        if (dayMap == null || (dayMapMonth != month && geared?.going != true)) {
             val options = BitmapFactory.Options().apply { inScaled = false }
             val was = dayMap
             dayMap = BitmapFactory.decodeResource(resources, DAY_MAPS[month - 1], options)
@@ -1861,8 +1922,9 @@ class HemisphereView @JvmOverloads constructor(
         // that it is a window.
         if (ground) canvas.drawColor(SPACE)
 
+        geared?.let { if (it.follow(skyMs, android.os.SystemClock.uptimeMillis(), skyHoldsMoon)) postInvalidateOnAnimation() }
         val ms = nowMs()
-        val sub = Hemisphere.subsolar(ms)
+        val sub = underSun(ms)
         val subLat = sub[0]
         val subLon = sub[1]
         // Where the sun is pinned for this frame: where it was put, or,
@@ -1911,11 +1973,12 @@ class HemisphereView @JvmOverloads constructor(
             val at = android.os.SystemClock.uptimeMillis()
             val another = hour != cloudsAskedHour
             // While the moon is carrying the days past — in the hand, or
-            // on its way home — another day's weather is not sent for at
-            // every one of them: see [CLOUDS_DAY_MS]. A frame is asked
-            // for when that has passed, so the day the moon is left on
-            // has its own weather whether or not anything else moves.
-            val hurried = (moonHeld || gliding) && at - cloudsAskedAt < CLOUDS_DAY_MS
+            // on its way home — or the sky beside the world is, another
+            // day's weather is not sent for at every one of them: see
+            // [CLOUDS_DAY_MS]. A frame is asked for when that has passed,
+            // so the day the moon is left on has its own weather whether or
+            // not anything else moves.
+            val hurried = (moonHeld || gliding || geared?.going == true) && at - cloudsAskedAt < CLOUDS_DAY_MS
             if (another && hurried) {
                 catchUps++
                 postInvalidateDelayed(CLOUDS_DAY_MS)
@@ -1937,7 +2000,7 @@ class HemisphereView @JvmOverloads constructor(
         refine(-subLon + pin)
         drawWorld(canvas, cx, cy, r, subLat, subLon, ms)
         if (showSun && sunLeft > 0.01f) drawSunMark(canvas, cx, cy, r, marksAt, sunLeft)
-        if (moonOnRim()) drawMoonMark(canvas, cx, cy, r, marksAt, ms)
+        if (moonOnRim()) drawMoonMark(canvas, cx, cy, r, marksAt, moonMs(ms))
         if (ring) drawAlarms(canvas, cx, cy, ringR, fade)
         drawPlaces(canvas, cx, cy, r, subLon)
         if (located) drawYou(canvas, cx, cy, r, subLat, subLon, ring)
@@ -1970,7 +2033,7 @@ class HemisphereView @JvmOverloads constructor(
      * [WEATHER_IN_MS].
      */
     private fun weatherShown(): Float {
-        val left = WeatherAhead.left(wound)
+        val left = WeatherAhead.left(offNow())
         if (weatherSince == 0L) return left
         val t = ((android.os.SystemClock.uptimeMillis() - weatherSince) / WEATHER_IN_MS).coerceIn(0f, 1f)
         if (t >= 1f) weatherSince = 0L else postInvalidateOnAnimation()
@@ -2093,7 +2156,7 @@ class HemisphereView @JvmOverloads constructor(
                 // Not if the world has been let go and is back at now: an
                 // answer about the day it was turned to would be laid over
                 // it, until the next.
-                if (wound != 0L || abs(ms - nowMs()) < LiveClouds.HOUR_MS) {
+                if (offNow() != 0L || abs(ms - nowMs()) < LiveClouds.HOUR_MS) {
                     wear?.invoke()
                     invalidate()
                 }
@@ -2166,7 +2229,9 @@ class HemisphereView @JvmOverloads constructor(
         // through days, and neither says which day it has got to: the
         // terminator looks the same on any of them.
         woundDay()?.let { phrases += it }
-        lights?.let { sky ->
+        // Within the year the phone keeps pictures of: further off nobody
+        // takes them for that night's.
+        lights?.takeIf { abs(offNow()) <= DailyImageStore.YEAR_DAYS * Hemisphere.DAY_MS }?.let { sky ->
             val parts = ArrayList<String>(2)
             sky.clean?.let {
                 if (NightLights.overdue(raw = false, lagDays = it.lagDays)) {
@@ -2199,12 +2264,14 @@ class HemisphereView @JvmOverloads constructor(
 
     /**
      * The day the world is wound to, as the phone's own calendar names
-     * it, or nothing while that is still today.
+     * it, or nothing while that is still today; beside the sky, which goes
+     * through centuries and has a date of its own to say them with, what
+     * that says, where it does not say it itself.
      */
     private fun woundDay(): String? {
-        if (wound == 0L) return null
+        if (offNow() == 0L) return null
         val today = java.util.Calendar.getInstance()
-        today.timeInMillis = nowMs() - wound
+        today.timeInMillis = nowMs() - offNow()
         val shown = java.util.Calendar.getInstance()
         shown.timeInMillis = nowMs()
         val sameYear = today.get(java.util.Calendar.YEAR) == shown.get(java.util.Calendar.YEAR)
@@ -2213,6 +2280,7 @@ class HemisphereView @JvmOverloads constructor(
         ) {
             return null
         }
+        if (geared != null) return dayBeside?.invoke()
         // The year as well once it is another one: the moon goes round
         // twelve times in one and nothing stops a finger going on.
         return android.text.format.DateFormat
@@ -2345,12 +2413,13 @@ class HemisphereView @JvmOverloads constructor(
         // the map as it was, to the grey, where there is no cloud; and
         // where there is, [Moonlight.CLOUD_HIDES] of the thickest's put
         // out, and the ground under it left as it is.
-        nightLampDisc?.takeIf { mapLights }?.let { lamps ->
+        val lampsLit = NightLights.lampsBy(SkyAge.yearOf(ms))
+        nightLampDisc?.takeIf { mapLights && lampsLit > 0f }?.let { lamps ->
             val clouds = cloudDisc
             val own = if (clouds != null) canvas.saveLayer(dst, added) else -1
             canvas.save()
             canvas.rotate(-spin, cx, cy)
-            layLight(canvas, lamps, sharp?.lamps, focus, addedLamps, SCRIM_LEAVES)
+            layLight(canvas, lamps, sharp?.lamps, focus, addedLamps, (SCRIM_LEAVES * lampsLit).toInt())
             if (clouds != null) canvas.drawBitmap(clouds, null, dst, putOut)
             canvas.restore()
             if (own >= 0) canvas.restoreToCount(own)
@@ -2377,12 +2446,12 @@ class HemisphereView @JvmOverloads constructor(
         // in a layer of their own, and nothing else of the ground.
         // The raw night by itself is of last night whole, lamps and all, and
         // goes ahead of now with the rest of it — see [WeatherAhead].
-        lightDisc?.let { lamps ->
+        lightDisc?.takeIf { lampsLit > 0f }?.let { lamps ->
             val clouds = cloudDisc
             val own = if (clouds != null) canvas.saveLayer(dst, null) else -1
             canvas.save()
             canvas.rotate(-spin, cx, cy)
-            val left = if (lights?.mode?.clean == true) 255 else (255f * WeatherAhead.left(wound)).toInt()
+            val left = (255f * lampsLit * if (lights?.mode?.clean == true) 1f else WeatherAhead.left(offNow())).toInt()
             layLight(canvas, lamps, sharp?.lights, focus, lastNights, left)
             if (clouds != null) canvas.drawBitmap(clouds, null, dst, putOut)
             canvas.restore()
@@ -2410,16 +2479,16 @@ class HemisphereView @JvmOverloads constructor(
         // was photographed over, and what is worked out, which stands still
         // under the sun as the oval does — see [Aurora].
         lights?.takeIf { it.mode.raw }?.let { sky ->
-            val worn = Aurora.worn(sky.raw?.day, sky.activity, ms, wound)
+            val worn = Aurora.worn(sky.raw?.day, sky.activity, ms, offNow())
             auroraDisc?.let { taken ->
-                asLight.alpha = (255f * worn.photographed).toInt()
+                asLight.alpha = (255f * worn.photographed * worn.left).toInt()
                 canvas.save()
                 canvas.rotate(-spin, cx, cy)
                 canvas.drawBitmap(taken, null, dst, asLight)
                 canvas.restore()
             }
             oval(sky, worn, subLat, subLon)?.let {
-                asLight.alpha = 255
+                asLight.alpha = (255f * worn.left).toInt()
                 maskSrc.set(0, 0, it.width, it.height)
                 canvas.drawBitmap(it, maskSrc, dst, asLight)
             }
@@ -2532,10 +2601,10 @@ class HemisphereView @JvmOverloads constructor(
         if (!of.same(fineWanted)) {
             // The ball goes round by itself too, a step in six minutes, and
             // for that the one there is does until there is the next.
-            if (wound != fineWound || !of.nearly(fineWanted)) letFineGo()
+            if (offNow() != fineWound || !of.nearly(fineWanted)) letFineGo()
             fineWanted = of
             fineWantedAt = now
-            fineWound = wound
+            fineWound = offNow()
         }
         if (fine?.of?.same(of) == true || refining) return
         val wait = fineWantedAt + STILL_MS - now
@@ -2829,16 +2898,17 @@ class HemisphereView @JvmOverloads constructor(
      */
     private fun moonVeil(ms: Long): Bitmap? {
         if (!moonlight) return null
-        val lit = SolarTime.moonIllumination(ms)
+        val its = moonMs(ms)
+        val lit = SolarTime.moonIllumination(its)
         if (Moonlight.alpha(lit) * 255 < 1.0) return null
-        val moon = Hemisphere.sublunarPoint(ms)
+        val lat = SolarTime.moonDeclinationDeg(its)
         // The mask's frame is longitude from the sun, so the moon goes
         // into it the same way: how far east of the sun it stands.
-        val lonFromSun = Hemisphere.wrap(moon[1] - Hemisphere.subsolar(ms)[1])
-        val key = "$view/${Math.round(moon[0] * 4.0)}/${Math.round(lonFromSun * 2.0)}" +
+        val lonFromSun = Hemisphere.wrap(Hemisphere.moonEastOfSunDeg(its))
+        val key = "$view/${Math.round(lat * 4.0)}/${Math.round(lonFromSun * 2.0)}" +
             "/${Math.round(pin * 2.0)}/${Math.round(lit * 100.0)}/${hereLat()}"
         if (key == veiledFor && veil != null) return veil
-        val toMoon = Hemisphere.project(view, moon[0], lonFromSun, 0.0, pin, hereLat())
+        val toMoon = Hemisphere.project(view, lat, lonFromSun, 0.0, pin, hereLat())
         val strength = Moonlight.alpha(lit)
         val size = MASK
         val pixels = IntArray(size * size)
@@ -2872,11 +2942,12 @@ class HemisphereView @JvmOverloads constructor(
      * is made again at every step the ball is painted at — see [quantise] —
      * and when the activity has changed by a twentieth of a unit.
      *
-     * Null for nothing to show: no index for the instant, or a photograph
-     * that says all there is.
+     * Null for nothing to show: no index for the instant, a photograph
+     * that says all there is, or an instant too far ahead of now to have an
+     * aurora.
      */
     private fun oval(sky: NightLightStore.Sky, worn: Aurora.Worn, subLat: Double, subLon: Double): Bitmap? {
-        if (worn.worked <= 0f) return null
+        if (worn.worked <= 0f || worn.left <= 0f) return null
         val sunLon = quantise(subLon)
         val turn = when (view) {
             Hemisphere.View.GLOBE -> pin - sunLon
@@ -3018,7 +3089,7 @@ class HemisphereView @JvmOverloads constructor(
     private fun drawAlarms(canvas: Canvas, cx: Float, cy: Float, r: Float, fade: Float) {
         val now = nowMs()
         val minute = Math.floorDiv(now, 60_000L)
-        if (minute != ringsAsked) {
+        if (minute != ringsAsked && geared?.going != true) {
             ringsAsked = minute
             rings = alarmsOn?.invoke(now).orEmpty()
         }

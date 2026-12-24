@@ -383,9 +383,8 @@ class AlarmService : Service() {
                 .setContentIntent(
                     PendingIntent.getActivity(
                         this,
-                        6,
-                        Intent(this, MainActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        26,
+                        MainActivity.door(this),
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
                 )

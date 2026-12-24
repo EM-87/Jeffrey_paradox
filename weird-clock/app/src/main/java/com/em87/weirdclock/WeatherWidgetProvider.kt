@@ -229,8 +229,8 @@ class WeatherWidgetProvider : AppWidgetProvider() {
                 R.id.widget_weather_image,
                 PendingIntent.getActivity(
                     context,
-                    "weather-open".hashCode(),
-                    Intent(context, MainActivity::class.java)
+                    "weather-door".hashCode(),
+                    MainActivity.door(context)
                         .putExtra(MainActivity.EXTRA_OPEN_WEATHER, true),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )

@@ -1035,6 +1035,13 @@ class SettingsActivity : AppCompatActivity() {
             // it is before the slider is drawn — see [DigitalReadout.carryBlink].
             preferenceManager.sharedPreferences?.let { DigitalReadout.carryBlink(it) }
             setPreferencesFromResource(R.xml.advanced_preferences, rootKey)
+            // Switched on, the soft dial is shown to whoever switched it on
+            // — see [MainActivity.softPutOn] — whether or not they went to
+            // look at it off.
+            findPreference<SwitchPreferenceCompat>(Prefs.SOFT_WATCH)?.setOnPreferenceChangeListener { _, on ->
+                MainActivity.softPutOn = on == true
+                true
+            }
             keepOnlyFor(face())
             // The bedside clock's refinements wait, faded, on its switch on
             // the first screen.

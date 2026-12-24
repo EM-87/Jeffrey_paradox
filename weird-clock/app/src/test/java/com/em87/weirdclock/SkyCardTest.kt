@@ -107,4 +107,48 @@ class SkyCardTest {
             )
         }
     }
+
+    /**
+     * "En el orrery si se caen los planetas el botón de reparar no
+     * funciona." It was there to be seen, and a finger put on it went to
+     * the sky, which its card had been raised over it with: seen through,
+     * and not pressed through. So it is a finger that asks, put on the
+     * screen where the button is and left to find what is there.
+     */
+    @Test
+    fun `a finger on the toolbox puts the planets back`() {
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            c.setup()
+            val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            looper.idleFor(Duration.ofSeconds(1))
+            val app = c.get()
+            app.goToForTest(Card.CALENDAR)
+            looper.idleFor(Duration.ofSeconds(2))
+            val sky = app.orreryCardForTest()!!
+            sky.knockHandsOff()
+            assertTrue("nothing fell", sky.isDisarranged())
+            app.showReassembleForTest()
+            looper.idleFor(Duration.ofMillis(100))
+            val button = app.orreryToolboxForTest()!!
+            val screen = app.window.decorView
+            screen.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(screen.width, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(screen.height, android.view.View.MeasureSpec.EXACTLY)
+            )
+            screen.layout(0, 0, screen.width, screen.height)
+            val at = IntArray(2).also { button.getLocationInWindow(it) }
+            assertTrue("the button is nowhere on the screen: ${at.toList()}", button.width > 0 && at[0] in 0 until screen.width && at[1] in 0 until screen.height)
+            val x = at[0] + button.width / 2f
+            val y = at[1] + button.height / 2f
+            val down = android.os.SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val e = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
+                app.dispatchTouchEvent(e)
+                e.recycle()
+                looper.idleFor(Duration.ofMillis(60))
+            }
+            looper.idleFor(Duration.ofSeconds(1))
+            assertTrue("the planets are still on the floor", !sky.isDisarranged())
+        }
+    }
 }

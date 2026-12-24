@@ -34,7 +34,11 @@ import kotlin.math.sqrt
  * Both on the rotation itself, as a unit quaternion, rather than on three
  * angles, which have a seam at north and a pole where the dial stands up.
  */
-internal class Steady {
+internal class Steady(
+    private val spring: Double = SPRING,
+    private val slowestHz: Double = SLOWEST_HZ,
+    private val quickening: Double = QUICKENING
+) {
 
     /** The last reading, the steadied one, how fast the phone is turning, and when it was heard. */
     private var raw: DoubleArray? = null
@@ -71,7 +75,7 @@ internal class Steady {
         val d = share(SPEED_HZ, te)
         for (i in 0..2) turning[i] += d * (step[i] / te - turning[i])
         val speed = sqrt(turning[0] * turning[0] + turning[1] * turning[1] + turning[2] * turning[2])
-        steadied = slerp(steady, q, share(SLOWEST_HZ + QUICKENING * speed, te))
+        steadied = slerp(steady, q, share(slowestHz + quickening * speed, te))
         raw = q
         heardAt = nanos
     }
@@ -91,7 +95,7 @@ internal class Steady {
         val target = steadied ?: return null
         var now = shown ?: return null
         var left = ((nanos - shownAt) / 1e9).coerceIn(0.0, MAX_STEP)
-        val k = SPRING
+        val k = spring
         val c = 2.0 * sqrt(k)
         while (left > 0.0) {
             val h = minOf(left, SPRING_STEP)
@@ -125,6 +129,15 @@ internal class Steady {
 
         /** The hands' spring: see [ClockView], where they spring back on this stiffness. */
         private const val SPRING = 38.0
+
+        /**
+         * A window onto the sky, for [Sighting]: it goes with the hand. The
+         * shadow is steadied till it does not tremble on a table, and takes
+         * two seconds to be where a phone that has just been stopped is;
+         * a star that crept on for two seconds after the hand had stopped
+         * would never be got into a hole.
+         */
+        fun window() = Steady(spring = 400.0, slowestHz = 1.0, quickening = 4.0)
 
         /** The spring's step, and the longest gap between readings taken at its word. */
         private const val SPRING_STEP = 0.004
@@ -178,7 +191,8 @@ internal class Steady {
             )
         }
 
-        private fun times(a: DoubleArray, b: DoubleArray) = doubleArrayOf(
+        /** One turn after another: [b], and then [a]. */
+        fun times(a: DoubleArray, b: DoubleArray) = doubleArrayOf(
             a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
             a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
             a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
@@ -211,8 +225,19 @@ internal class Steady {
             return doubleArrayOf(cos(angle / 2.0), x * s, y * s, z * s)
         }
 
+        /** The turn that takes the unit direction [a] to [b] by the short way. */
+        fun between(a: DoubleArray, b: DoubleArray): DoubleArray {
+            val x = a[1] * b[2] - a[2] * b[1]
+            val y = a[2] * b[0] - a[0] * b[2]
+            val z = a[0] * b[1] - a[1] * b[0]
+            val s = sqrt(x * x + y * y + z * z)
+            if (s < 1e-12) return doubleArrayOf(1.0, 0.0, 0.0, 0.0)
+            val angle = atan2(s, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / s
+            return rotation(x * angle, y * angle, z * angle)
+        }
+
         /** Part of the way from [a] to [b]: [t] of the turn between them, along it. */
-        private fun slerp(a: DoubleArray, b: DoubleArray, t: Double): DoubleArray {
+        fun slerp(a: DoubleArray, b: DoubleArray, t: Double): DoubleArray {
             val (x, y, z) = turnOf(times(b, conjugate(a)))
             return normalised(times(rotation(x * t, y * t, z * t), a))
         }

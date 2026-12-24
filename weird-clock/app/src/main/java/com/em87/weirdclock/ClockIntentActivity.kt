@@ -97,8 +97,8 @@ class ClockIntentActivity : Activity() {
 
     private fun open(extra: String?): Boolean {
         startActivity(
-            Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            MainActivity.door(this)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .apply { extra?.let { putExtra(it, true) } }
         )
         return true

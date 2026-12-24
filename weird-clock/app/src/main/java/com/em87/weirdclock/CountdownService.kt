@@ -232,7 +232,7 @@ class CountdownService : Service() {
                     if (hypot(event.rawX - downRawX, event.rawY - downRawY) < slop) {
                         // A tap opens the app on the countdown.
                         startActivity(
-                            Intent(this, MainActivity::class.java)
+                            MainActivity.door(this)
                                 .putExtra(MainActivity.EXTRA_OPEN_TIMER, true)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
@@ -423,8 +423,8 @@ class CountdownService : Service() {
 
     private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
         this,
-        2,
-        Intent(this, MainActivity::class.java)
+        22,
+        MainActivity.door(this)
             .putExtra(MainActivity.EXTRA_OPEN_TIMER, true),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )

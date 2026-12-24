@@ -129,6 +129,43 @@ object NightLights {
     fun overdue(raw: Boolean, lagDays: Int): Boolean =
         lagDays > if (raw) RAW_LAG_DAYS else CLEAN_LAG_DAYS
 
+    // ------------------------------------------------------- the lamps' age
+
+    /**
+     * How bright the cities are painted in [year], as a share of how they
+     * are now, which is how they were photographed.
+     *
+     * Turned back by the sky beside it — see [Geared] — the world went into
+     * the nights of Babylon with every street of this century lit. There is
+     * no picture of the whole earth by night from before 1992 to say how it
+     * was; from then to 2017 the satellites have its light half as much
+     * again — 49 % at the least: Sánchez de Miguel and others, *Remote
+     * Sensing* 13, 3311, 2021 — and before that it is taken to have grown
+     * by a twenty-fifth of itself a year, which is a guess, back to the
+     * first street lit by electricity, in 1878, where it is a hundredth and
+     * goes out. What is ahead nobody has photographed either, and they are
+     * left as they are.
+     *
+     * The square root of the light, and not the light, for the reason a
+     * photograph has a curve: a tenth of the light is a third as bright to
+     * look at.
+     */
+    fun lampsBy(year: Int): Float {
+        if (year >= PHOTOGRAPHED) return 1f
+        if (year < FIRST_LAMP) return 0f
+        val since = if (year >= FIRST_SEEN) Math.pow(GROWN, (year - PHOTOGRAPHED).toDouble() / (PHOTOGRAPHED - FIRST_SEEN))
+        else Math.pow(A_YEAR, (year - FIRST_SEEN).toDouble()) / GROWN
+        // Out altogether at the first, and not with a step.
+        val first = ((year - FIRST_LAMP) / 20.0).coerceIn(0.0, 1.0)
+        return (Math.sqrt(since) * first).toFloat()
+    }
+
+    private const val FIRST_LAMP = 1878
+    private const val FIRST_SEEN = 1992
+    private const val PHOTOGRAPHED = 2017
+    private const val GROWN = 1.49
+    private const val A_YEAR = 1.04
+
     // ------------------------------------------------------ the twilight
 
     /**

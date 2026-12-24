@@ -139,7 +139,8 @@ class DigitLookTest {
     // ---------------------------------------------------------- the colours
 
     /** How far apart two colours are in lightness, the way a reader's eye takes it: 1 to 21. */
-    private fun contrast(a: Int, b: Int): Double {
+    /** How much [a] stands out from [b] in a room that puts [roomLight] of the screen's white on the glass: a twentieth, by the rule for reading. */
+    private fun contrast(a: Int, b: Int, roomLight: Double = 0.05): Double {
         fun light(c: Int): Double {
             fun channel(v: Int): Double {
                 val s = v / 255.0
@@ -149,7 +150,7 @@ class DigitLookTest {
         }
         val la = light(a)
         val lb = light(b)
-        return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+        return (maxOf(la, lb) + roomLight) / (minOf(la, lb) + roomLight)
     }
 
     @Test
@@ -176,6 +177,46 @@ class DigitLookTest {
         println("MEASURE the hardest colour to read: $where, at %.2f to 1".format(worst))
         // Both kinds of face were there to be worn.
         assertTrue(themes.values.any { ClockThemes.isPaleFace(it) } && themes.values.any { !ClockThemes.isPaleFace(it) })
+    }
+
+    /**
+     * "El digital ha perdido el modo nocturno, pero en horizontal salen
+     * fadeados alarma y calendario." At night a theme's colours go down to
+     * three tenths, and a colour somebody had chosen was given as it is by
+     * day: as bright in the dark as at noon, beside a month and alarms that
+     * had gone down.
+     */
+    @Test
+    fun `at night a chosen colour goes down as the theme does`() {
+        for ((name, theme) in themes) {
+            val night = ClockThemes.dim(theme)
+            for (colour in DigitLook.Colour.entries) {
+                val dark = DigitLook.colour(colour.key, night)!!
+                assertEquals("${colour.key} on $name at night", ClockThemes.dimColour(DigitLook.colour(colour.key, theme)!!), dark)
+                // Still to be read, by eyes and in a room as much darker.
+                val ratio = contrast(dark, night.face, roomLight = 0.05 * Math.pow(ClockThemes.NIGHT_SHARE, 2.4))
+                assertTrue("${colour.key} on $name at night stands out by only %.2f to 1".format(ratio), ratio >= 2.5)
+                // On the black the night's digits stand on there is no ink, whatever the theme is by day.
+                assertEquals("${colour.key} on $name in the pitch dark", ClockThemes.dimColour(colour.lit), DigitLook.colour(colour.key, ClockThemes.pitch(night)))
+            }
+        }
+        // And on the glass of the app, half an hour before midnight.
+        for (theme in listOf("midnight", "ivory")) {
+            settled(Prefs.DIGIT_COLOUR to "green", Prefs.THEME to theme)
+            prefs.edit().putBoolean(Prefs.NIGHT_DIM, true).putInt(Prefs.NIGHT_FROM, 22).putInt(Prefs.NIGHT_TO, 7).commit()
+            TimeKeeper.standingAtForTest = java.util.GregorianCalendar(2026, 11, 13, 23, 30).timeInMillis
+            try {
+                Robolectric.buildActivity(MainActivity::class.java).use { c ->
+                    c.setup()
+                    val digits = c.get().digitalForTest()!!
+                    assertTrue("the test's night is not one", digits.theme.dimmed)
+                    val lit = maxOf((digits.tint!! shr 8) and 0xFF, (digits.tint!! shr 16) and 0xFF)
+                    assertTrue("the digits of $theme at night are $lit of 255", lit <= 255 * ClockThemes.NIGHT_SHARE)
+                }
+            } finally {
+                TimeKeeper.standingAtForTest = null
+            }
+        }
     }
 
     @Test

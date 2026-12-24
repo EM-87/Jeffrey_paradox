@@ -679,6 +679,9 @@ object Prefs {
     /** The lamp overhead seen in the watch glass, moving as the phone is tilted — see [Glint]. Off by default. */
     const val GLASS_GLINT = "pref_glass_glint"
 
+    /** The dial gone soft, as Dalí's watches are, on the day he died and in the heat — see [SoftWatch]. On by default. */
+    const val SOFT_WATCH = "pref_soft_watch"
+
     /** The row under it that says what the light sensor is and reads — see [LightSensor]; nothing is kept under it. */
     const val LIGHT_SENSOR = "pref_light_sensor"
 

@@ -95,27 +95,34 @@ class AuroraWornTest {
         assertEquals(0f, Aurora.worn("2026-01-12", quiet, utc("2026-02-12"), 0L).worked, 0f)
     }
 
-    /** Ahead of now last night's goes as the clouds do, and the forecast comes and goes out at its end. */
+    /**
+     * "Si tiro al futuro con el globo aparecen auroras." Ahead of now there
+     * is what there is at now, going as the clouds go, and nothing that was
+     * not there: not the storm that is foretold for tomorrow, on a phone
+     * with last night's photograph or without.
+     */
     @Test
-    fun `ahead of now the forecast's comes on as last night's goes`() {
+    fun `ahead of now no aurora comes, and what there is goes as the clouds do`() {
         val now = utc("2026-01-12", 12.0)
-        // Known to noon of the 15th.
-        val kp = series("2026-01-10", *DoubleArray(44) { 3.0 })
-        fun at(hours: Double) = Aurora.worn("2026-01-12", kp, now + (hours * hour).toLong(), (hours * hour).toLong())
-        assertEquals(0.5f, at(3.0).photographed, 0.01f)
-        assertEquals(0.5f, at(3.0).workedWhere(1f), 0.01f)
-        assertEquals(0f, at(6.0).photographed, 0f)
-        for (h in 6..65) assertEquals("$h h ahead", 1f, at(h.toDouble()).workedWhere(1f), 0f)
-        assertEquals("three hours before the end of it", 0.5f, at(69.0).worked, 0.01f)
-        assertEquals("at the end of it", 0f, at(72.0).worked, 0f)
-        assertEquals("and a year on", 0f, at(8760.0).worked, 0f)
-        // And none of it jumps under the finger.
-        var last = at(0.0)
-        for (minute in 5..4320 step 5) {
-            val here = at(minute / 60.0)
-            assertTrue("at $minute min", Math.abs(here.photographed - last.photographed) < 0.03f && Math.abs(here.worked - last.worked) < 0.03f)
-            last = here
+        // Quiet up to now, and a storm foretold from six hours on, to noon of the 15th.
+        val kp = series("2026-01-10", *DoubleArray(44) { if (it < 22) 2.0 else 7.0 })
+        for (photograph in listOf("2026-01-12", null)) {
+            fun at(minute: Int) = Aurora.worn(photograph, kp, now + minute * 60_000L, minute * 60_000L)
+            val here = at(0)
+            assertEquals(1f, here.left, 0f)
+            for (minute in 0..4320 step 5) {
+                val then = at(minute)
+                assertEquals("what is left $minute min ahead", WeatherAhead.left(minute * 60_000L), then.left, 0f)
+                assertEquals("the photograph $minute min ahead", here.photographed, then.photographed, 0f)
+                assertEquals("the index $minute min ahead", here.kp, then.kp, 0.0)
+                for (believed in listOf(0f, 0.5f, 1f)) assertEquals(
+                    "the one worked out $minute min ahead", here.workedWhere(believed), then.workedWhere(believed), 0f
+                )
+            }
+            assertEquals("six hours on there is some of it yet", 0f, at(360).left, 0f)
         }
+        // Behind now it is each night's own, and all of it.
+        assertEquals(1f, Aurora.worn(null, kp, now - 30 * hour, -30 * hour).left, 0f)
     }
 
     /** A storm that there was not last night takes the photograph off; one that there was, and is over, leaves it. */
@@ -584,6 +591,33 @@ class AuroraWornTest {
         val full = shoot(globe(Hemisphere.View.SOUTH, at, NightLightStore.Sky(sky.mode, sky.clean, sky.raw, sky.residueFloor, sky.rawFloor, sky.haze, sky.hazeFloor, null, sky.oval, null)))
         println("MEASURE a degree from where the photograph ends, greys on the whole: %.1f of the %.1f there are".format(light(only, -54.0), light(full, -54.0)))
         assertTrue("the photograph ends at a stroke", light(only, -54.0) < light(full, -54.0) * 0.75)
+    }
+
+    /** And on the glass: a world turned on towards a storm that is foretold loses what aurora it has, and gets no other. */
+    @Test
+    fun `a world turned ahead of now has no aurora on it but now's, going`() {
+        val now = utc("2026-01-12", 12.0)
+        val sky = NightLightStore.Sky(
+            NightLights.Mode.BOTH, null, null, 32,
+            activity = series("2026-01-10", *DoubleArray(44) { if (it < 22) 3.0 else 8.0 })
+        )
+        /** What the aurora adds to the world [hours] ahead of now, in greens. */
+        fun light(hours: Double): Long {
+            fun turned(of: NightLightStore.Sky?) =
+                shoot(globe(Hemisphere.View.NORTH, now, of).apply { windForTest((hours * hour).toLong()) })
+            val with = turned(sky)
+            val bare = turned(null)
+            var sum = 0L
+            for (y in 0 until 1000 step 4) for (x in 0 until 1000 step 4) sum += Math.abs(green(with, x, y) - green(bare, x, y))
+            return sum
+        }
+        val hours = listOf(0.0, 1.5, 3.0, 4.5, 6.0, 9.0, 24.0, 48.0)
+        val lit = hours.map { light(it) }
+        println("MEASURE the aurora on the north of the world, turned ahead of now, a storm foretold: " + hours.zip(lit).joinToString(" ") { "${it.first}h:${it.second}" })
+        assertTrue("there is none to begin with", lit[0] > 1_000)
+        assertEquals("it does not go little by little", lit.sortedDescending(), lit)
+        assertTrue("half way there is not about half of it", lit[2] in lit[0] * 35 / 100..lit[0] * 65 / 100)
+        for ((h, sum) in hours.zip(lit)) if (h >= 6.0) assertEquals("an aurora $h hours ahead of now", 0L, sum)
     }
 
     /** Worked out once and kept: not at every frame, and again when the world has turned a step under the sun. */

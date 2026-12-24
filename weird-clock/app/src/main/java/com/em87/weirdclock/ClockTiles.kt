@@ -41,7 +41,7 @@ class TimerTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        openApp(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_TIMER, true))
+        openApp(MainActivity.door(this).putExtra(MainActivity.EXTRA_OPEN_TIMER, true))
     }
 
     private fun shortWait(ms: Long): String {
@@ -88,7 +88,7 @@ class AlarmTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        openApp(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_ALARMS, true))
+        openApp(MainActivity.door(this).putExtra(MainActivity.EXTRA_OPEN_ALARMS, true))
     }
 }
 

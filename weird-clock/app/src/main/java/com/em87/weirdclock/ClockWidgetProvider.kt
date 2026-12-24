@@ -438,8 +438,8 @@ open class ClockWidgetProvider : AppWidgetProvider() {
             // is how a tap on the globe used to arrive at the dial.
             val openApp = PendingIntent.getActivity(
                 context,
-                if (pinned == null) 0 else pinned.ordinal + 1,
-                Intent(context, MainActivity::class.java).apply {
+                if (pinned == null) 10 else pinned.ordinal + 11,
+                MainActivity.door(context).apply {
                     pinned?.let { putExtra(MainActivity.EXTRA_SHOW_FACE, it.key) }
                     // A picture of a clock is a door to the clock, and not
                     // to whichever card the app was last left on.

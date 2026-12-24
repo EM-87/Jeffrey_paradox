@@ -394,17 +394,18 @@ class RoomOrSkyTest {
     }
 
     /**
-     * As bright as the light round it, against the screen's: the lamp's
-     * reflection grows with the light the meter reads and shrinks as the
-     * screen is turned up, in proportion while faint and never past
-     * [Glint.A_MOST]; and drawn so, the brightest pixel following it.
+     * As bright as it would be on a watch, whose dial goes by the same
+     * light as its glass, in a room; and by a strong light as bright as
+     * that is against the screen's: it grows with the light the meter reads
+     * and shrinks as the screen is turned up, never past [Glint.A_MOST]; and
+     * drawn so, the brightest pixel following it.
      */
     @Test
     fun `as bright as the light round it, against the screen's`() {
         val up = readingAngle
         val spot = Glint.spot(up[0].toFloat(), up[1].toFloat(), up[2].toFloat())!!
         fun worked(lux: Double, level: Double) =
-            Glint.lightAt(spot[0].toDouble(), spot[1].toDouble(), up[0], up[1], up[2], lux / Surroundings.screenNits(level), 1.0)
+            Glint.lightAt(spot[0].toDouble(), spot[1].toDouble(), up[0], up[1], up[2], Glint.exposure(lux, Surroundings.screenNits(level), night = false), 1.0)
         var before = 0.0
         // Up to full sun: beyond, one less a hundred-thousandth of a
         // millionth is past what a double tells from one.
@@ -414,7 +415,11 @@ class RoomOrSkyTest {
             assertTrue("past the most a reflection covers: $a", a < Glint.A_MOST)
             before = a
         }
-        assertEquals("not in proportion while faint", 2.0, worked(2.0, 0.5) / worked(1.0, 0.5), 0.001)
+        // A white that gives back four fifths of the light on it, in a room, and the screen's under the sky.
+        for (lux in doubleArrayOf(20.0, 150.0, 700.0)) {
+            assertEquals("in a room of $lux lux", Math.PI / 0.8 * lux / (lux + 1.0), Glint.exposure(lux, Surroundings.screenNits(0.5), night = false), 1e-9)
+        }
+        assertEquals("under the sky", 20_000.0 / Surroundings.screenNits(0.5), Glint.exposure(20_000.0, Surroundings.screenNits(0.5), night = false), 1e-9)
         assertEquals("not as much as a reflection covers in full sun on a dark screen", Glint.A_MOST, worked(1e9, 0.0), 1e-9)
         val bare = shot(clock(glint = false, up = up))
         fun drawn(lux: Double, level: Double): Double {
@@ -422,7 +427,7 @@ class RoomOrSkyTest {
             return brightest(shot(view), bare, view.glassRadiusForTest().toDouble(), Glint.CAP_END - 0.02)
         }
         var last = 0.0
-        for (lux in doubleArrayOf(30.0, 300.0, 3000.0, 30_000.0)) {
+        for (lux in doubleArrayOf(300.0, 3000.0, 10_000.0, 30_000.0)) {
             val got = drawn(lux, 0.5)
             println("MEASURE %.0f lux, the screen half up: the brightest drawn %.4f, worked out %.4f".format(lux, got, worked(lux, 0.5)))
             assertEquals("not drawn as bright as worked out at $lux lux", worked(lux, 0.5), got, 0.006)
@@ -442,8 +447,8 @@ class RoomOrSkyTest {
     /**
      * Barely there: as the dial is first drawn, before a light sensor
      * has said anything — a lived-in room of 150 lux, the screen at two
-     * fifths — the glass shows nowhere as much as a fiftieth of white,
-     * however the phone is held; but it shows.
+     * fifths — the glass shows nowhere as much as a twelfth of white,
+     * however the phone is held; but it shows, by ten greys at the least.
      */
     @Test
     fun `barely there, as a room is`() {
@@ -454,8 +459,8 @@ class RoomOrSkyTest {
             save(lit, "glass-room-" + what.replace(' ', '-'))
             val most = brightest(lit, bare, view.glassRadiusForTest().toDouble())
             println("MEASURE %s, in a room of 150 lux with the screen at two fifths: the brightest the glass shows %.4f of white".format(what, most))
-            assertTrue("$what: not barely there: $most", most < 0.02)
-            assertTrue("$what: not there at all: $most", most > 0.004)
+            assertTrue("$what: not barely there: $most", most < 0.083)
+            assertTrue("$what: not there at all: $most", most > 10.0 / 255)
         }
     }
 
@@ -599,7 +604,7 @@ class RoomOrSkyTest {
             assertTrue("the glass on, and the light not listened for", listening())
             assertTrue("the glass on, and the brightness not watched", watching())
             val before = view.glintLightForTest()
-            assertEquals("before a reading, not a lived-in room", 150.0 / Surroundings.screenNits(0.5), before[0], 1e-9)
+            assertEquals("before a reading, not a lived-in room", Math.PI / 0.8 * 150.0 / 151.0, before[0], 1e-9)
             assertEquals("before a reading, not under a roof", 1.0, before[1], 0.0)
             val shadowView = Shadows.shadowOf(view)
             shadowView.clearWasInvalidated()

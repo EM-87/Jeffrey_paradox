@@ -464,7 +464,7 @@ class ClockView @JvmOverloads constructor(
             // turned off — by settings, or by swiping to a card where a
             // knock means nothing — put it down, because a listener left
             // running is the whole of what this switch costs.
-            if (value) listenForShakes() else if (!glassGlint) stopListeningForShakes()
+            if (value) listenForShakes() else if (!feelsTheWayDown()) stopListeningForShakes()
         }
 
     /**
@@ -489,7 +489,7 @@ class ClockView @JvmOverloads constructor(
                 glintPixels = null
                 glintShader = null
                 flatGlintMap = null
-                if (!(shakeDropEnabled && chronoProvider == null)) stopListeningForShakes()
+                if (!feelsTheWayDown()) stopListeningForShakes()
                 // The paint in the exhibit may still want the screen's
                 // brightness, without the light sensor.
                 if (windowVisibility == VISIBLE) listenForLight() else stopListeningForLight()
@@ -561,9 +561,9 @@ class ClockView @JvmOverloads constructor(
     }
 
     /**
-     * How many lux on the level a candela a square metre of the screen's
-     * white is worth now — see [Glint.lightAligned]: the light sensor's
-     * reading against the screen's brightness. Before the sensor has
+     * How many lux on the level a candela a square metre of the dial's
+     * white is worth now — see [Glint.exposure]: by the light sensor's
+     * reading and the screen's brightness. Before the sensor has
      * said, on a phone with none, or with one not believed — one that has
      * not seen light lately, see [LightSensor] — a lived-in room of
      * [GLINT_LUX], and at night [GLINT_NIGHT] of it.
@@ -574,7 +574,7 @@ class ClockView @JvmOverloads constructor(
         val lux = held?.get(0) ?: watch?.takeIf { it.believed }?.lux?.takeUnless { it.isNaN() }
             ?: (GLINT_LUX * if (theme.dimmed) GLINT_NIGHT else 1.0)
         val level = held?.get(1) ?: watch?.brightness ?: Ambience.DEFAULT_BRIGHTNESS
-        return lux / Surroundings.screenNits(level)
+        return Glint.exposure(lux, Surroundings.screenNits(level), theme.dimmed)
     }
 
     /** How likely the phone is to be under a roof, for the glass: the ceiling's light until the sensor has said, and is believed. */
@@ -1741,6 +1741,8 @@ class ClockView @JvmOverloads constructor(
             tiltX = gx
             tiltY = gy
             applyGravity()
+            // A soft dial at rest wakes to run the other way.
+            if (flow.soft > 0.0 && flow.stirs(gx.toDouble(), gy.toDouble())) runOn()
 
             // The glass follows up as the smoothing has it, and the dial is
             // drawn again when up has turned enough to see.
@@ -1887,7 +1889,11 @@ class ClockView @JvmOverloads constructor(
 
     private val ticker = object : Runnable {
         override fun run() {
+            // With nothing but the time gone by, the second hand is all
+            // there is new on the dial — see [drawSoft].
+            beat = !isAnimating() && !showsFastHand()
             invalidate()
+            beat = false
             val delay = tickDelayMs()
             if (delay >= 0L) postDelayed(this, delay)
         }
@@ -2007,11 +2013,14 @@ class ClockView @JvmOverloads constructor(
         super.onWindowVisibilityChanged(visibility)
         restedAt = 0L
         if (visibility == VISIBLE) {
+            goSoftAgain()
             listenForShakes()
             listenForLight()
         } else {
             stopListeningForShakes()
             stopListeningForLight()
+            // And the sky that moves the clock beside it is not left moved.
+            if (onWound != null) backToNow()
         }
     }
 
@@ -2020,7 +2029,7 @@ class ClockView @JvmOverloads constructor(
      * alarm list can hold a dozen of these little ones at once.
      */
     private fun listenForShakes() {
-        if (!(shakeDropEnabled && chronoProvider == null) && !glassGlint) return
+        if (!feelsTheWayDown()) return
         if (sensorManager != null) return
         sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         // Whatever the smoothing thinks it knows is from the last time this
@@ -2031,6 +2040,9 @@ class ClockView @JvmOverloads constructor(
             sensorManager?.registerListener(shakeListener, it, SensorManager.SENSOR_DELAY_GAME)
         }
     }
+
+    /** Whether anything here goes by which way the phone is held, or by its being knocked: the hands that fall, the light in the glass, and a dial gone soft. */
+    private fun feelsTheWayDown(): Boolean = (shakeDropEnabled && chronoProvider == null) || glassGlint || softness > 0f
 
     private fun stopListeningForShakes() {
         sensorManager?.unregisterListener(shakeListener)
@@ -2247,6 +2259,14 @@ class ClockView @JvmOverloads constructor(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // On a dial gone soft a finger is where it is on the firm one.
+        val firm = firm(event)
+        val taken = touched(firm)
+        if (firm !== event) firm.recycle()
+        return taken
+    }
+
+    private fun touched(event: MotionEvent): Boolean {
         // Whoever touches the sky on its way in has taken it over.
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             calendarEntrance?.cancel()
@@ -2896,8 +2916,9 @@ class ClockView @JvmOverloads constructor(
             baseline += lineH
         }
         // Its own clock, so it fades whether or not anything else on the
-        // dial happens to be animating.
-        invalidate()
+        // dial happens to be animating; and over a soft one that is not to
+        // be drawn again for it.
+        if (flow.soft > 0.0) runOn() else invalidate()
     }
 
     /**
@@ -5955,6 +5976,11 @@ class ClockView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (goneSoft()) drawSoft(canvas) else drawDial(canvas)
+    }
+
+    /** The dial, all of it, as it is when it is firm. */
+    private fun drawDial(canvas: Canvas) {
         lcdGlassShown = false
         // Noted before the frame rather than after it, so a transition
         // started from inside a draw still counts this face as seen.
@@ -6172,8 +6198,328 @@ class ClockView @JvmOverloads constructor(
         // The hour hand names what it is standing on, then the bubble is
         // drawn last of all, over everything including the lap scrim.
         followHourHand(a.hour)
-        drawMarkBubble(canvas, r)
+        if (canvas !== softCanvas) drawMarkBubble(canvas, r)
         checkShownDay()
+    }
+
+    // ------------------------------------------------------------ gone soft
+
+    /**
+     * How soft the dial is to be, nought to one — see [SoftWatch] — which
+     * it gets to in its own time, running the way the phone is held. Only
+     * a dial that is telling the time by its hands: one a time is being
+     * set on, or a watch is, or the planets are on, is firm while it is —
+     * see [runs].
+     */
+    var softness: Float = 0f
+        set(value) {
+            val next = value.coerceIn(0f, 1f)
+            if (field == next) return
+            field = next
+            if (next > 0f) {
+                if (windowVisibility == VISIBLE) listenForShakes()
+            } else if (!feelsTheWayDown()) {
+                stopListeningForShakes()
+            }
+            runOn()
+        }
+
+    private fun runs(): Boolean =
+        chronoProvider == null && !staticFace && !skyOnly && !lcd() && !pear() && !orreryShowing()
+
+    private val flow = SoftWatch.Flow()
+    private var flowedAt = 0L
+
+    /** For the tests: how soft the dial is now, and which way down is on it. */
+    internal fun softForTest(): DoubleArray = doubleArrayOf(flow.soft, flow.downX, flow.downY)
+
+    /**
+     * Whether the dial is to be drawn soft, carried on to this frame; and
+     * asks for the next while it is on its way.
+     */
+    private fun goneSoft(): Boolean {
+        val wanted = if (runs()) softness.toDouble() else 0.0
+        val now = SystemClock.uptimeMillis()
+        flowing = (wanted > 0.0 || flow.soft > 0.0) &&
+            flow.carry((now - flowedAt) / 1000.0, wanted, tiltX.toDouble(), tiltY.toDouble())
+        if (flowing) runOn()
+        flowedAt = now
+        if (flow.soft > 0.0) return true
+        // Firm: what the soft one was made with, three megabytes of it, is
+        // let go.
+        softMap = null
+        return false
+    }
+
+    /** Seen again, it is firm and goes soft in front of whoever is looking: they opened a clock, and it is running down the screen. */
+    private fun goSoftAgain() {
+        if (softness <= 0f) return
+        flow.set()
+        runOn()
+    }
+
+    /** The dial as it is on a firm one, for the soft one to be made of; and whether it has anything new on it since. */
+    private var softMap: android.graphics.Bitmap? = null
+    private var softCanvas: Canvas? = null
+    private var dialStale = true
+
+    /** Whether it is the second hand alone that has gone on; whether the clock is asking for that, now; and whether the soft dial is on its way to being softer, or firmer, or to run another way. */
+    private var handStale = false
+    private var beat = false
+    private var flowing = false
+
+    /** Of what is on the sheet: the second it was last drawn whole in, when that was, and where the second hand is on it. */
+    private var sheetSecond = 0L
+    private var sheetWholeAt = 0L
+    private var sheetHand = 0f
+
+    /** Every way the dial has of asking to be drawn again comes through here, and is told from the soft one's own. */
+    override fun invalidate() {
+        if (beat) handStale = true else dialStale = true
+        super.invalidate()
+    }
+
+    private var frameAsked = false
+    private val nextFrame = Runnable {
+        frameAsked = false
+        redrawAsItIs()
+    }
+
+    private fun redrawAsItIs() = super.invalidate()
+
+    /** And the frame a sheet that has something new on it is waiting for — see [SHEET_EVERY_MS]. */
+    private var sheetAsked = false
+    private val sheetDue = Runnable {
+        sheetAsked = false
+        redrawAsItIs()
+    }
+
+    /** Another frame of the soft dial running, with nothing new on it. */
+    private fun runOn() {
+        if (frameAsked) return
+        frameAsked = true
+        postOnAnimation(nextFrame)
+    }
+
+    /** The soft dial's lattice: where each knot of it is on the view, two numbers to a knot, and how much of its light it has there. */
+    private val softMesh = FloatArray((SOFT_KNOTS + 1) * (SOFT_KNOTS + 1) * 2)
+    private val softLight = IntArray((SOFT_KNOTS + 1) * (SOFT_KNOTS + 1))
+    private val softPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val softAt = DoubleArray(2)
+
+    /** How much smaller than the firm one the soft dial is drawn, and how far moved, to be all on the view: longer than it was, it has not always the room. */
+    private var softFit = 1.0
+    private var softMoveX = 0.0
+    private var softMoveY = 0.0
+
+    /**
+     * The dial, soft: drawn whole on a sheet of its own as it is when it
+     * is firm, and the sheet laid on the view through [SoftWatch.at], knot
+     * by knot of a lattice — so that whatever is on the dial, hands and
+     * numerals and the light in its glass, goes the same way.
+     *
+     * The sheet is the dear part of it: the phone draws it by itself, with
+     * no help from what draws its screen, and a whole dial is three or four
+     * frames of that. So it is drawn whole once a second, and while it is
+     * running not even that; for a second hand that sweeps between two
+     * seconds only what the hand has gone over; and for the light in its
+     * glass, which stirs at every tremble of a hand, no more than
+     * [SHEET_EVERY_MS] apart. A hand being turned has all of it at every
+     * frame. What is said in a bubble is over the dial, and flat, where the
+     * finger was.
+     */
+    private fun drawSoft(canvas: Canvas) {
+        val r = dialRadius()
+        if (r < 1f) return
+        val cx = width / 2f
+        val cy = height / 2f
+        val reach = (r * SOFT_REACH).toFloat()
+        val side = Math.ceil(2.0 * reach).toInt().coerceIn(2, SOFT_SHEET_MOST)
+        val sheet = softMap?.takeIf { it.width == side } ?: android.graphics.Bitmap
+            .createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
+            .also {
+                softMap = it
+                softCanvas = Canvas(it)
+                dialStale = true
+            }
+        val now = SystemClock.uptimeMillis()
+        val wait = if (dialStale && !isAnimating()) sheetWholeAt + SHEET_EVERY_MS - now else 0L
+        if (wait > 0L && !sheetAsked) {
+            sheetAsked = true
+            postDelayed(sheetDue, wait)
+        }
+        if (handStale || (dialStale && wait <= 0L)) {
+            val second = Math.floorDiv(TimeKeeper.nowMs(), 1000L)
+            val hand = currentAngles().second
+            val whole = wait <= 0L && (
+                dialStale || !handIsOn(Hand.SECOND) ||
+                    (if (flowing) now - sheetWholeAt > SHEET_KEPT_MS else second != sheetSecond)
+                )
+            // Before it is drawn: a dial that asks for another frame as it
+            // is drawn has something new to show in it.
+            if (whole) dialStale = false
+            handStale = false
+            softCanvas?.let {
+                val scale = side / (2f * reach)
+                it.save()
+                if (whole) {
+                    sheetSecond = second
+                    sheetWholeAt = now
+                } else {
+                    goneOver(sheetHand, hand, r, sweptBox)
+                    it.clipRect(
+                        Math.floor(((reach + sweptBox.left) * scale).toDouble()).toInt(),
+                        Math.floor(((reach + sweptBox.top) * scale).toDouble()).toInt(),
+                        Math.ceil(((reach + sweptBox.right) * scale).toDouble()).toInt(),
+                        Math.ceil(((reach + sweptBox.bottom) * scale).toDouble()).toInt()
+                    )
+                }
+                sheetHand = hand
+                it.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+                it.scale(scale, scale)
+                it.translate(reach - cx, reach - cy)
+                drawDial(it)
+                it.restore()
+            }
+        }
+        fitSoft(cx.toDouble(), cy.toDouble(), r.toDouble())
+        var k = 0
+        for (j in 0..SOFT_KNOTS) for (i in 0..SOFT_KNOTS) {
+            val u = SOFT_REACH * (2.0 * i / SOFT_KNOTS - 1.0)
+            val v = SOFT_REACH * (2.0 * j / SOFT_KNOTS - 1.0)
+            softPoint(u, v, softAt)
+            softMesh[2 * k] = (cx + softAt[0] * r * softFit + softMoveX).toFloat()
+            softMesh[2 * k + 1] = (cy + softAt[1] * r * softFit + softMoveY).toFloat()
+            val across = u * flow.downY - v * flow.downX
+            val along = u * flow.downX + v * flow.downY
+            val grey = (255.0 * SoftWatch.light(across, along, flow.soft) + 0.5).toInt().coerceIn(0, 255)
+            softLight[k] = android.graphics.Color.rgb(grey, grey, grey)
+            k++
+        }
+        canvas.drawBitmapMesh(sheet, SOFT_KNOTS, SOFT_KNOTS, softMesh, 0, softLight, 0, softPaint)
+        if (bubbleText != null) {
+            val x = bubbleX
+            val y = bubbleY
+            val at = softPointOf(x, y)
+            bubbleX = at.x
+            bubbleY = at.y
+            drawMarkBubble(canvas, r)
+            bubbleX = x
+            bubbleY = y
+        }
+    }
+
+    private val sweptBox = RectF()
+
+    /** What a second hand gone from [from] to [to], in degrees, can have changed, about the middle of a dial [r] across, into [out]: where it was and is, and as much round it as its shadow and its light reach. */
+    private fun goneOver(from: Float, to: Float, r: Float, out: RectF) {
+        val reach = handReach(Hand.SECOND)
+        val tail = r * tailOf(Hand.SECOND) * faceScale()
+        out.setEmpty()
+        for (degrees in floatArrayOf(from, to)) {
+            val a = Math.toRadians(degrees.toDouble())
+            val s = Math.sin(a).toFloat()
+            val c = Math.cos(a).toFloat()
+            out.union(s * reach, -c * reach)
+            out.union(-s * tail, c * tail)
+        }
+        out.inset(-r * HAND_CLEAR, -r * HAND_CLEAR)
+    }
+
+    /** For the tests: the sheet the soft dial is made of, while there is one. */
+    internal fun softSheetForTest(): android.graphics.Bitmap? = softMap
+
+    /** [SoftWatch.at], with its way down the way the dial is running: from ([u], [v]) on the firm dial, right and down the screen, in radii. */
+    private fun softPoint(u: Double, v: Double, out: DoubleArray) {
+        SoftWatch.at(u * flow.downY - v * flow.downX, u * flow.downX + v * flow.downY, flow.soft, out)
+        val across = out[0]
+        val along = out[1]
+        out[0] = across * flow.downY + along * flow.downX
+        out[1] = along * flow.downY - across * flow.downX
+    }
+
+    /**
+     * How the soft dial is to be made to fit: smaller, if it is longer than
+     * the view has room for, as it is on a phone on its side; and moved, by
+     * no more than brings it all on. What a pinch has made larger than the
+     * view was off it already, and may be.
+     */
+    private fun fitSoft(cx: Double, cy: Double, r: Double) {
+        var left = 1e9
+        var right = -1e9
+        var top = 1e9
+        var foot = -1e9
+        for (i in 0 until 72) {
+            val a = Math.toRadians(5.0 * i)
+            softPoint(SOFT_RIM * Math.sin(a), -SOFT_RIM * Math.cos(a), softAt)
+            left = minOf(left, softAt[0])
+            right = maxOf(right, softAt[0])
+            top = minOf(top, softAt[1])
+            foot = maxOf(foot, softAt[1])
+        }
+        val roomLeft = minOf(-cx, -SOFT_RIM * r)
+        val roomRight = maxOf(width - cx, SOFT_RIM * r)
+        val roomTop = minOf(-cy, -SOFT_RIM * r)
+        val roomFoot = maxOf(height - cy, SOFT_RIM * r)
+        softFit = minOf(1.0, (roomRight - roomLeft) / ((right - left) * r), (roomFoot - roomTop) / ((foot - top) * r))
+        val k = r * softFit
+        softMoveX = maxOf(roomLeft - left * k, 0.0) + minOf(roomRight - right * k, 0.0)
+        softMoveY = maxOf(roomTop - top * k, 0.0) + minOf(roomFoot - foot * k, 0.0)
+    }
+
+    /**
+     * What [event] is on the firm dial: the same, or on a soft one the
+     * finger, or every one of them, put back to what it is touching.
+     */
+    private fun firm(event: MotionEvent): MotionEvent {
+        if (flow.soft <= 0.0) return event
+        val n = event.pointerCount
+        val fingers = Array(n) { i -> MotionEvent.PointerProperties().also { event.getPointerProperties(i, it) } }
+        val places = Array(n) { i ->
+            MotionEvent.PointerCoords().also {
+                event.getPointerCoords(i, it)
+                val on = firmPoint(it.x, it.y)
+                it.x = on.x
+                it.y = on.y
+            }
+        }
+        return MotionEvent.obtain(
+            event.downTime, event.eventTime, event.action, n, fingers, places, event.metaState, event.buttonState,
+            event.xPrecision, event.yPrecision, event.deviceId, event.edgeFlags, event.source, event.flags
+        )
+    }
+
+    /** Where ([x], [y]) on the soft dial is on the firm one, in the view's own pixels. */
+    internal fun firmPoint(x: Float, y: Float): PointF {
+        val r = dialRadius().toDouble()
+        val cx = width / 2.0
+        val cy = height / 2.0
+        if (r < 1.0) return PointF(x, y)
+        val u = (x - cx - softMoveX) / (r * softFit)
+        val v = (y - cy - softMoveY) / (r * softFit)
+        SoftWatch.back(u * flow.downY - v * flow.downX, u * flow.downX + v * flow.downY, flow.soft, softAt)
+        val across = softAt[0]
+        val along = softAt[1]
+        return PointF(
+            (cx + (across * flow.downY + along * flow.downX) * r).toFloat(),
+            (cy + (along * flow.downY - across * flow.downX) * r).toFloat()
+        )
+    }
+
+    /** For the tests: that. */
+    internal fun softPointForTest(x: Float, y: Float): PointF = softPointOf(x, y)
+
+    /** Where ([x], [y]) on the firm dial, in the view's pixels, has gone on the soft one. */
+    private fun softPointOf(x: Float, y: Float): PointF {
+        val r = dialRadius().toDouble()
+        val cx = width / 2.0
+        val cy = height / 2.0
+        if (r < 1.0) return PointF(x, y)
+        softPoint((x - cx) / r, (y - cy) / r, softAt)
+        return PointF(
+            (cx + softAt[0] * r * softFit + softMoveX).toFloat(),
+            (cy + softAt[1] * r * softFit + softMoveY).toFloat()
+        )
     }
 
     /**
@@ -7325,7 +7671,46 @@ class ClockView @JvmOverloads constructor(
 
     /** The instant the solar system is showing. */
     internal fun orreryMs(): Long =
-        displayNowMs() + (visualOffsetSeconds * 1000.0).toLong() + winding.windBack()
+        displayNowMs() + (visualOffsetSeconds * 1000.0).toLong() + winding.windBack() + turnedBeside
+
+    /**
+     * How far the world that stands beside this sky, on a phone on its
+     * side, has been turned off the instant the sky is wound to: a finger
+     * on the one moves the other — see [Geared].
+     */
+    var turnedBeside = 0L
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /** Told how far off now this sky is wound, and whether it has let go of its moon, at each frame either is another: for the world beside it to go after it. */
+    var onWound: ((ms: Long, moonHeld: Boolean) -> Unit)? = null
+    private var toldWound = 0L
+    private var toldHeld = false
+
+    private fun tellWound() {
+        val told = onWound ?: return
+        val ms = winding.windBack()
+        val held = grabbedBody != null && !Orrery.moonFollows(grabbedBody)
+        if (ms == toldWound && held == toldHeld) return
+        toldWound = ms
+        toldHeld = held
+        told(ms, held)
+    }
+
+    /** Whether this sky is wound off now, or on its way somewhere. */
+    internal fun isWound(): Boolean = winding.targetOffsetMs() != 0L || winding.travelling()
+
+    /** Back at now, at once and out of whoever's hand it is in: for a sky that has been left. */
+    internal fun backToNow() {
+        grabbedBody = null
+        letTheRowGo()
+        winding.reset()
+        tellWound()
+        invalidate()
+    }
 
     /**
      * Carries the sky to a wound offset, travelling rather than cutting.
@@ -7880,15 +8265,23 @@ class ClockView @JvmOverloads constructor(
     internal fun orreryCalendarNote(): String? {
         val shown = orreryDate()
         if (!shown.julian && orreryScript() != OrreryYear.Script.ROMAN) return null
+        return plainDate(if (shown.julian) R.string.orrery_julian_date else R.string.orrery_gregorian_date, shown)
+    }
+
+    private fun plainDate(words: Int, shown: AstroCalendar.Date): String {
         val month = java.text.DateFormatSymbols.getInstance().shortMonths[shown.month - 1]
         val year = if (shown.year <= 0) {
             context.getString(R.string.year_before_christ, 1 - shown.year)
         } else {
             shown.year.toString()
         }
-        return context.getString(
-            if (shown.julian) R.string.orrery_julian_date else R.string.orrery_gregorian_date, shown.day, month, year
-        )
+        return context.getString(words, shown.day, month, year)
+    }
+
+    /** The day the sky is wound to as it is said today, whatever it is written in under it: "15 Jun 501 BC, Julian", "15 Jun 3400". */
+    internal fun plainDay(): String {
+        val shown = orreryDate()
+        return plainDate(if (shown.julian) R.string.orrery_julian_date else R.string.orrery_plain_date, shown)
     }
 
     /**
@@ -8156,6 +8549,7 @@ class ClockView @JvmOverloads constructor(
             buildFacePath(cx, cy)
         }
         val at = orreryMs()
+        tellWound()
         val moving = winding.travelling() || grabbedBody != null
         // What went by since the frame before, of a sky on the move.
         sweptMs = if (moving && wasMoving) at - skyDrawnMs else 0L
@@ -9135,6 +9529,24 @@ class ClockView @JvmOverloads constructor(
         /** How long a name stays in its bubble, and the future's longer words. */
         const val BUBBLE_MS = 2200L
         const val FUTURE_BUBBLE_MS = 4000L
+
+        /**
+         * The soft dial's sheet and the lattice it is laid by — see
+         * [drawSoft]: how far out of the dial the sheet goes, in radii; how
+         * far out the rim is, which is what has to be on the view; how many
+         * steps of the lattice there are across it; and how many pixels it
+         * is drawn at the most.
+         */
+        private const val SOFT_REACH = 1.16
+        private const val SOFT_RIM = 1.03
+        private const val SOFT_KNOTS = 32
+        private const val SOFT_SHEET_MOST = 900
+
+        /** How far apart the sheet is drawn whole for what is not a hand on it; how long it does without while the dial is running; and how far round the second hand it is drawn again. */
+        private const val SHEET_EVERY_MS = 120L
+        private const val SHEET_KEPT_MS = 5_000L
+        private const val HAND_CLEAR = 0.1f
+
         /**
          * How high a fallen piece lies above the face, against the lowest
          * mounted hand.

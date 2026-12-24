@@ -53,7 +53,7 @@ object Nag {
     const val EXTRA_ROUND = "extra_nag_round"
 
     private const val FIRE_REQUEST = 104
-    private const val SHOW_REQUEST = 105
+    private const val SHOW_REQUEST = 125
 
     /**
      * Whether the alarm should book another go.
@@ -101,7 +101,7 @@ object Nag {
         val show = PendingIntent.getActivity(
             context,
             SHOW_REQUEST,
-            Intent(context, MainActivity::class.java),
+            MainActivity.door(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         try {

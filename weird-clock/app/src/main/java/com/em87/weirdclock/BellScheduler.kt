@@ -43,7 +43,7 @@ object BellScheduler {
     private const val REQUEST_CODE = 200
 
     /** The alarm clock's "show me" intent, when the bells are one. */
-    private const val SHOW_REQUEST_CODE = 201
+    private const val SHOW_REQUEST_CODE = 221
 
     /** Which slot the strike was armed for, so a late one still rings right. */
     const val EXTRA_ON_THE_HOUR = "extra_on_the_hour"
@@ -186,7 +186,7 @@ object BellScheduler {
     private fun showIntent(context: Context): PendingIntent = PendingIntent.getActivity(
         context,
         SHOW_REQUEST_CODE,
-        Intent(context, MainActivity::class.java),
+        MainActivity.door(context),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 

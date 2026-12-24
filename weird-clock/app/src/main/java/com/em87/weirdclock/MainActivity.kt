@@ -879,6 +879,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             if (nightWanted() != (appliedNightLook to appliedNightDim)) applyPreferences()
 
             showReassembleIfNeeded()
+            // The day come or gone, or the few seconds it is shown for.
+            softenTheDial()
 
             // "in 7 h 20 min" is only true for a minute at a time.
             val minuteNow = System.currentTimeMillis() / 60_000L
@@ -1092,6 +1094,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * reaches nothing inside it. Unlocked, it is the clock's as ever.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) exhibit.touched()
         if (nightstand && ev.actionMasked == MotionEvent.ACTION_DOWN && lockedAway()) {
             if (android.os.Build.VERSION.SDK_INT >= 26) {
                 getSystemService(android.app.KeyguardManager::class.java)
@@ -1483,6 +1486,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         sortAlarms()
 
         pager = findViewById(R.id.pager)
+        neverVeiled(pager)
         // The pages keep clear of the bars; the pager's own background does
         // not, which is what makes the whole thing read as one surface.
         SystemChrome.padForBars(pager)
@@ -1811,6 +1815,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 leftWhileBorrowed = false
                 borrowedFace = wanted
                 if (wanted != face) {
+                    // Day or night, known now: built once for it, and not
+                    // once for the stored face and again for this one.
+                    nightForALentFace = wanted.alwaysNight
                     recreateFor("borrowed $face->$wanted")
                 } else if (!intent.getBooleanExtra(EXTRA_OPEN_SKY, false)) {
                     // Unless it asked for a card of that face as well:
@@ -1903,6 +1910,32 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
         builtBehind = true
         recreateFor("behind $face->$wanted")
+    }
+
+    /**
+     * Takes from the pages the light Android lays over whatever has the
+     * keyboard's focus.
+     *
+     * "La neblina… sale seguro si cambio de modo de reloj. Se quita
+     * cambiando de card." A view with no way of its own to show that it is
+     * focused has a pale film painted over it, where the phone is not
+     * being used by touch. A screen built out of sight is not told that it
+     * is: up to Android 12, a window that is stopped goes on taking itself
+     * for one worked by keys until somebody comes back to it — and laid
+     * out like that, see [layOutUnseen], the first thing on it with a size
+     * is handed the focus. That is the list the pages are kept in, which
+     * is the whole screen: every face chosen in the settings came up under
+     * white at a sixth — space on a picture from the phone was 45 47 52
+     * for 5 7 13 — and stayed so until the focus went somewhere else,
+     * which touching the clock does not do and turning a card does.
+     *
+     * The buttons keep theirs, each round itself, for whoever does use
+     * keys: it is the pages that are nothing to press.
+     */
+    private fun neverVeiled(pages: ViewPager2) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        pages.defaultFocusHighlightEnabled = false
+        for (i in 0 until pages.childCount) pages.getChildAt(i).defaultFocusHighlightEnabled = false
     }
 
     /**
@@ -2069,7 +2102,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         if (nightstand && Residence.charging(this) == false) leaveNightstand()
         Nightstand.look(this)
         keepScreenAwake()
-        for (after in WINDOW_SETTLES_AFTER_MS) handler.postDelayed(settleTheWindow, after)
         offerToCallOffTheNag()
         // The store is not ours alone. The assistant adds alarms through
         // ClockIntentActivity, and a one-shot switches itself off from the
@@ -2223,43 +2255,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun takesVolumeKeys(): Boolean =
         dialJob == null && current().let { it == Card.STOPWATCH || it == Card.REVERSE }
 
-    /**
-     * The window handed to the system again, unchanged, a moment after the
-     * screen has come back — once the system's own move between screens
-     * should be over.
-     *
-     * "Al entrar en el reloj hemisférico por primera vez, se aclara la
-     * pantalla como con una neblina uniforme… tienes que hacer swap al
-     * calendario y volver para que se quite." A picture of it from the
-     * phone said what it was: every pixel of the globe exactly as it is
-     * drawn, under white at sixteen per cent. The sun's yellow, 255 201
-     * 60, came out 255 210 91, which is that and nothing else, and space
-     * came out 45 47 52 for 5 7 13. Nothing this app draws is white over
-     * the whole glass, and laid out and drawn here every way the face can
-     * be reached it comes out clean. What cleared it on the phone was
-     * turning a card, and the one thing a card turned does to the window
-     * itself is hand it back to the system to be laid out — the screen is
-     * kept awake on the clock and not on the calendar. Touching the globe
-     * draws it again and did not clear it. So the likeliest culprit is a
-     * layer the system's move from the settings left behind, over a
-     * screen built again behind them; and the screen now hands its window
-     * back itself, twice, the second time for a slow phone.
-     */
-    private val settleTheWindow = Runnable { window.attributes = window.attributes }
-
-    /** How many times the window has been handed to the system to be laid out. */
-    private var windowHandedOver = 0
-
-    override fun onWindowAttributesChanged(params: WindowManager.LayoutParams) {
-        super.onWindowAttributesChanged(params)
-        windowHandedOver++
-    }
-
-    /** For the tests: that count. */
-    internal fun windowHandedOverForTest(): Int = windowHandedOver
-
     override fun onPause() {
-        handler.removeCallbacks(settleTheWindow)
         resumed = false
         watchTheSand()
         // The sensors go first, whatever else this pause turns out to be.
@@ -3610,6 +3606,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     /** And the same one, on the page the solar system has to itself. */
     internal fun orreryToolboxShowing(): Boolean =
         orreryToolbox?.visibility == View.VISIBLE
+
+    /** For the tests: that toolbox, to be pressed. */
+    internal fun orreryToolboxForTest(): View? = orreryToolbox
 
     /** For the tests: work out whether either toolbox is wanted, now. */
     internal fun showReassembleForTest() = showReassembleIfNeeded()
@@ -4975,9 +4974,11 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         alarmsRecycler?.let { if (!it.isComputingLayout) refreshAlarmsUi() }
 
         bellsEnabled = prefs.getBoolean(Prefs.BELLS, false)
-        // The face on the screen's, which on a visit to a lent face is
-        // the lent one's: a sundial blows its horn whoever's it is.
-        bellStyle = Prefs.bellStyle(prefs, face)
+        // The voice of the clock its owner has set, and not of the one a
+        // widget has lent for a visit: "no podemos hacer que suenen
+        // cornetas porque el último widget que tocaste fue el reloj
+        // solar". A widget is a door to a card.
+        bellStyle = Prefs.bellStyle(prefs)
         bellMarks = Bells.marksFrom(
             prefs.getString(Prefs.BELL_MARKS, null),
             prefs.getBoolean(Prefs.HALF_HOUR, false)
@@ -5146,6 +5147,40 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             if (!setting && Card.WEATHER in face.cards) { { goTo(Card.WEATHER) } } else null
     }
 
+    /** How hot the street was last said to be, in °C, or null; and when it was said — see [showWeather]. */
+    private var streetC: Double? = null
+    private var streetSaidAt = 0L
+
+    /** Until when the soft dial is being shown to whoever has just asked for it — see [softPutOn] — by uptime. */
+    private var softShownUntil = 0L
+
+    /**
+     * How soft the dial is to be now: by the day, by the heat — see
+     * [SoftWatch] — and all of it for [SOFT_SHOWN_MS] to whoever has just
+     * switched it on, on a day with nothing to melt it: an option that does
+     * nothing when it is switched on looks like one that does not work.
+     */
+    private fun softenTheDial() {
+        val dial = clockView ?: return
+        val wanted = face == Face.ANALOG && prefs.getBoolean(Prefs.SOFT_WATCH, true)
+        // From when it is looked at, and not from the settings.
+        if (wanted && softPutOn && resumed) {
+            softPutOn = false
+            softShownUntil = SystemClock.uptimeMillis() + SOFT_SHOWN_MS
+        }
+        dial.softness = when {
+            !wanted -> 0f
+            SystemClock.uptimeMillis() < softShownUntil -> 1f
+            else -> {
+                // What was said hours ago, by a phone with no network since,
+                // is not what the street is at.
+                val now = TimeKeeper.nowMs()
+                val said = streetC?.takeIf { now - streetSaidAt in 0L..Weather.FRESH_MS }
+                SoftWatch.softness(now, said, dial.softness > 0f)
+            }
+        }
+    }
+
     /**
      * Everything on screen that shows the weather, from what is written
      * down: the marks round the dial's token, the two brass instruments
@@ -5158,6 +5193,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      */
     private fun showWeather() {
         val outside = WeatherStore.cached(this)
+        streetC = outside.temperatureC.value
+        streetSaidAt = outside.atMs
+        softenTheDial()
         clockView?.let {
             it.weather = Weather.look(outside)
             it.weatherSure = outside.cloudPercent.trust != Weather.Trust.LONE
@@ -6348,15 +6386,37 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         /** The keypad a time is typed on, on the faces that type them — see [typeTheTime]. */
         internal const val TYPED_TIME = "typed_time"
 
-        /**
-         * When the window is handed back after the screen has arrived: past
-         * the system's move between screens, which is about a third of a
-         * second and half a second on the slower phones, and again later.
-         */
-        internal val WINDOW_SETTLES_AFTER_MS = longArrayOf(800L, 2_400L)
-
         /** How long a rebuild that has been asked for is taken to be on its way. */
         private const val REBUILD_GRACE_MS = 2_000L
+
+        /**
+         * The way into this screen from outside it: a widget, a notice, a
+         * tile, the next alarm at the top of the phone.
+         *
+         * To the clock there is. The settings are a screen over this one,
+         * and asked for plainly while they were open — left open, that is,
+         * by somebody who went home from them — the system put a second
+         * clock over the settings over the first: "trato de entrar por
+         * widget y se bugea, y si lo intentas dos veces se reinicia la
+         * aplicación". Two of them, each with its pictures and its bells,
+         * and the way back from the one a widget had opened went through
+         * the settings to the other. So what is over the clock is closed,
+         * and the clock that was there hears what is asked of it — see
+         * [onNewIntent].
+         *
+         * And dressed as the icon's own: a clock first opened by a widget
+         * and then by its icon was two as well, the one having been opened
+         * by a request that was not the other's.
+         *
+         * Whoever asks has a number of its own for it, and none of those
+         * asked for with before this: the phone keeps the old request
+         * under the old number, as it was, over an update.
+         */
+        fun door(context: android.content.Context): Intent =
+            Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setClass(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         const val EXTRA_OPEN_ALARMS = "extra_open_alarms"
         const val EXTRA_OPEN_TIMER = "extra_open_timer"
@@ -6446,6 +6506,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
         /** How long the dial shows its night to someone who has just put the luminous paint on by day: long enough to look, and go back. */
         private const val PAINT_SHOWN_MS = 8_000L
+
+        /** Whether the soft dial has just been switched on in the settings, and has not been shown for it yet — see [softenTheDial]. */
+        internal var softPutOn = false
+
+        /** How long the dial is soft for someone who has just asked for it on a day with nothing to melt it: to run, be looked at, and turned about. */
+        private const val SOFT_SHOWN_MS = 14_000L
 
         /**
          * How far the smoothed gravity may move, in m/s², and the phone

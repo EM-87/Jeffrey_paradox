@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.view.View
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -172,41 +173,65 @@ class FaceSwitchTest {
     }
 
     /**
-     * And once the move back is over, the window is handed to the system
-     * again to be laid out, as turning a card does — which is what cleared
-     * the haze reported over a globe chosen in the settings. Not during
-     * the move, and not for a screen that has been left in the meantime.
+     * "La neblina se ha vuelto ya un bug prominente, sale seguro si cambio
+     * de modo de reloj. Se quita cambiando de card."
+     *
+     * A screen built behind the settings is, up to Android 12, one that
+     * nobody has told it is worked by touch, and the first thing laid out
+     * on it is handed the keyboard's focus: the list the pages are in,
+     * which had Android's own light for that laid over all of it. A phone
+     * worked by keys is what that is, and so it is made one here.
      */
     @Test
-    fun `back on a face built behind the settings, the window is laid out again once the move is over`() {
-        settled(Face.ANALOG)
-        val main = opened()
-        val settings = intoSettings(main)
-        tap(settings, Face.HEMISPHERE)
-        later(MainActivity.REBUILD_BEHIND_AFTER_MS + 200)
-        val built = main.get()
-        backOutOf(settings, main)
-        val arrived = built.windowHandedOverForTest()
-        later(MainActivity.WINDOW_SETTLES_AFTER_MS[0] - 200)
-        val duringTheMove = built.windowHandedOverForTest()
-        later(400)
-        val afterIt = built.windowHandedOverForTest()
-        later(MainActivity.WINDOW_SETTLES_AFTER_MS[1])
-        val later = built.windowHandedOverForTest()
-        println("MEASURE the window handed over: $arrived on arriving, $duringTheMove during the move, $afterIt after it, $later later")
-        assertEquals("handed over again while the move was still going", arrived, duringTheMove)
-        assertTrue("not handed over again after the move", afterIt > duringTheMove)
-        assertTrue("not handed over a second time, for a slow phone", later > afterIt)
-        // Come back to and left again before the move is over, it does
-        // nothing more.
-        main.pause()
-        main.resume()
-        main.pause()
-        val left = built.windowHandedOverForTest()
-        later(MainActivity.WINDOW_SETTLES_AFTER_MS[1] + 500)
-        assertEquals("a screen that has been left was handed over", left, built.windowHandedOverForTest())
-        main.stop().destroy()
+    fun `a face built behind the settings comes up with nothing laid over it`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        try {
+            for ((from, to) in listOf(Face.ANALOG to Face.HEMISPHERE, Face.HEMISPHERE to Face.SUNDIAL, Face.SUNDIAL to Face.ANALOG)) {
+                settled(from)
+                val main = opened()
+                val settings = intoSettings(main)
+                tap(settings, to)
+                later(MainActivity.REBUILD_BEHIND_AFTER_MS + 200)
+                backOutOf(settings, main)
+                later(1_000)
+                val app = main.get()
+                assertEquals(to, app.faceForTest())
+                val pager = app.findViewById<androidx.viewpager2.widget.ViewPager2>(R.id.pager)
+                val pages = pager.getChildAt(0)
+                val gear = app.findViewById<View>(R.id.settings_button)
+                // As it comes, and as the focus comes to the pages and goes
+                // from them again.
+                val seen = mutableListOf(rgb(cornerOf(pager)))
+                for (with in listOf(gear, pages, gear)) {
+                    with.requestFocus()
+                    assertTrue("$to: the focus did not go where it was sent", with.isFocused)
+                    seen += rgb(cornerOf(pager))
+                }
+                println("MEASURE $to, a corner of the pages as they come, with the keyboard's focus on the gear, on them, and on the gear: $seen")
+                assertEquals("$to came up under a light of Android's own: $seen", 1, seen.toSet().size)
+                main.pause().stop().destroy()
+            }
+        } finally {
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        }
     }
+
+    /**
+     * The colour of the pages' own corner, where no clock has anything
+     * drawn but its ground. Drawn twice, and the second looked at: Android's
+     * light begins to grow when it is first drawn.
+     */
+    private fun cornerOf(pages: View): Int {
+        val picture = Bitmap.createBitmap(pages.width, pages.height, Bitmap.Config.ARGB_8888)
+        pages.draw(Canvas(picture))
+        later(800)
+        pages.draw(Canvas(picture))
+        return picture.getPixel(3, pages.height - 4)
+    }
+
+    private fun rgb(colour: Int) = listOf(
+        android.graphics.Color.red(colour), android.graphics.Color.green(colour), android.graphics.Color.blue(colour)
+    )
 
     /**
      * Somebody faster than the rebuild still gets the face, the way they

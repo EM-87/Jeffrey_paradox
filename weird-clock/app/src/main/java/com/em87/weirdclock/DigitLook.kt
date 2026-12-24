@@ -43,11 +43,16 @@ object DigitLook {
 
     /**
      * The colour stored as [key], on [theme]'s face — or null for the
-     * theme's own, which is also what anything unrecognised means.
+     * theme's own, which is also what anything unrecognised means. At
+     * night it goes down as the theme's own does: "el digital ha perdido
+     * el modo nocturno", which it had for everybody who had chosen a
+     * colour, whose digits were as bright in the dark as at noon beside a
+     * month and alarms that were not.
      */
     fun colour(key: String?, theme: ClockTheme): Int? {
         val chosen = Colour.entries.firstOrNull { it.key == key } ?: return null
-        return if (ClockThemes.isPaleFace(theme)) chosen.ink else chosen.lit
+        val tone = if (ClockThemes.isPaleByDay(theme)) chosen.ink else chosen.lit
+        return if (theme.dimmed) ClockThemes.dimColour(tone) else tone
     }
 
     /**

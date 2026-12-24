@@ -286,7 +286,10 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
         when (face) {
             Face.ANALOG, Face.DIGITAL -> openStage(room)
             Face.HEMISPHERE -> openDesk()
-            Face.SUNDIAL -> (clock as? SundialView)?.kind = sundialKind()
+            Face.SUNDIAL -> (clock as? SundialView)?.let {
+                it.kind = sundialKind()
+                it.held = false
+            }
         }
     }
 
@@ -299,7 +302,10 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
         when (face) {
             Face.ANALOG, Face.DIGITAL -> closeStage(room)
             Face.HEMISPHERE -> closeDesk()
-            Face.SUNDIAL -> (clock as? SundialView)?.kind = sundialKind()
+            Face.SUNDIAL -> (clock as? SundialView)?.let {
+                it.kind = sundialKind()
+                it.held = true
+            }
         }
     }
 
@@ -787,12 +793,46 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
             }
         }
         world.onMarginTapped = { showChrome() }
+        // And one instant for the two, wound from either — see [Geared]. The
+        // sky says the day it is wound to where there is room for its date,
+        // and the world where there is not.
+        sky.onWound = { ms, moonHeld ->
+            world.goAfter(ms, moonHeld)
+            handler.removeCallbacks(bringThemHome)
+            if (sky.isWound()) handler.postDelayed(bringThemHome, Desk.HOME_AFTER_MS)
+        }
+        world.onTurned = { ms -> sky.turnedBeside = ms }
+        world.dayBeside = { if (sky.dateShare > 0.5f) null else sky.plainDay() }
         fitTheDesk()
     }
 
+    /**
+     * The two back at now, some while after anybody last touched them. The
+     * sky by itself stays where it is left, for what is there to be read;
+     * but beside it stands the clock, which goes with it, and a clock left
+     * at the year 3000 is a clock that is not telling the time.
+     */
+    private val bringThemHome = Runnable { if (up) sky?.glideOrreryHome() }
+
+    /** Somebody has touched the screen: whatever comes home by itself waits from now. */
+    fun touched() {
+        if (!up || sky?.isWound() != true) return
+        handler.removeCallbacks(bringThemHome)
+        handler.postDelayed(bringThemHome, Desk.HOME_AFTER_MS)
+    }
+
     private fun closeDesk() {
-        sky?.onPinched = null
+        handler.removeCallbacks(bringThemHome)
+        sky?.let { sky ->
+            sky.onPinched = null
+            sky.onWound = null
+            sky.turnedBeside = 0L
+            sky.backToNow()
+        }
         world?.let { world ->
+            world.onTurned = null
+            world.dayBeside = null
+            world.goAlone()
             world.entersOpened = true
             world.onZoomed = null
             world.onMarginTapped = null

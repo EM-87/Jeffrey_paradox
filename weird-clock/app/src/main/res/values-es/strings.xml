@@ -22,6 +22,8 @@
     <string name="pref_glass_glint_title">Reflejo en el cristal</string>
     <string name="pref_glass_glint_summary">La luz del techo se refleja en el cristal del reloj y se mueve al inclinar el teléfono</string>
     <string name="pref_light_sensor_title">Sensor de luz</string>
+    <string name="pref_soft_watch_title">Reloj blando, como los de Dalí</string>
+    <string name="pref_soft_watch_summary">La esfera se derrite todo el 23 de enero, el día que murió, y siempre que en la calle se pase de 30 °C: cuanto más calor, más blanda. El calor lo dice el clima; sin él, solo ese día. Apágalo y enciéndelo para verlo unos segundos.</string>
     <string name="light_sensor_none">Este teléfono no tiene: el cristal refleja una habitación iluminada y la pintura luminosa no se recarga.</string>
     <string name="light_sensor_silent">%1$s: aún sin lectura.</string>
     <string name="light_sensor_dark">%1$s: %2$s lux. No ha visto luz en dos días —a oscuras, tapado o sin funcionar—, así que el cristal refleja una habitación iluminada.</string>
@@ -436,6 +438,7 @@
     <string name="orrery_aligned">%1$s alineados</string>
     <string name="orrery_julian_date">%1$d %2$s %3$s, juliano</string>
     <string name="orrery_gregorian_date">%1$d %2$s %3$s, gregoriano</string>
+    <string name="orrery_plain_date">%1$d %2$s %3$s</string>
     <string name="year_before_christ">%1$d a. C.</string>
     <string name="year_after_christ">%1$d d. C.</string>
     <!-- Lo que dice una fecha escrita en signos, con nuestras palabras. -->
@@ -613,7 +616,7 @@
     <string name="pref_sundial_latitude_fixed_summary">Un reloj tallado para un sitio se equivoca una hora en otro</string>
     <string name="pref_sundial_latitude_title">Latitud</string>
     <string name="pref_sundial_compass_title">Sostenerlo en la mano</string>
-    <string name="pref_sundial_compass_summary">La sombra cae donde la pone el sol de verdad y es tan larga como el sol la hace: la placa gira con el móvil, e inclinarlo hacia el sol la acorta. Así que el reloj solo acierta cuando lo has alineado. Una marca en el borde dice dónde está el meridiano. Solo la placa horizontal</string>
+    <string name="pref_sundial_compass_summary">La sombra cae donde la pone el sol de verdad y es tan larga como el sol la hace: la placa gira con el móvil, e inclinarlo hacia el sol la acorta. Así que el reloj solo acierta cuando lo has alineado. Una marca en el borde dice dónde está el meridiano; solo con la placa horizontal. De noche, levanta el móvil al cielo y lleva la estrella polar al agujero del noctulabio: cuando la tienes, el brazo sube y marca la hora</string>
     <string name="pref_sundial_motto_title">Lema en el borde</string>
     <string name="pref_sundial_motto_summary">Uno al día, en latín, como se tallaban</string>
     <string name="pref_sundial_halves_title">Medias horas</string>
@@ -706,7 +709,7 @@
     <string name="pref_hemisphere_clouds_title">Nubes de sat\u00e9lite</string>
     <string name="pref_hemisphere_clouds_summary">Las nubes que vieron los sat\u00e9lites, al sol de d\u00eda y a la luz de la luna de noche. Cu\u00e1les, y lo que cuestan, en la fila siguiente. Necesita el clima activado</string>
     <string name="pref_hemisphere_lights_title">Luces nocturnas</string>
-    <string name="pref_hemisphere_lights_summary">Lo que ve de noche el sat\u00e9lite de la NASA. Limpias: las ciudades, sin luna ni nubes, con dos o tres d\u00edas de retraso. Crudas: la noche como fue, con auroras, nieve e incendios. Donde la foto no puede ense\u00f1ar la aurora, o en otra fecha, se calcula con la actividad magn\u00e9tica de la Tierra (\u00edndice Kp, de la NOAA y del GFZ de Potsdam, CC BY 4.0). Hasta 1 MB al d\u00eda. Necesita el clima activado</string>
+    <string name="pref_hemisphere_lights_summary">Lo que ve de noche el sat\u00e9lite de la NASA. Limpias: las ciudades, sin luna ni nubes, con dos o tres d\u00edas de retraso. Crudas: la noche como fue, con auroras, nieve e incendios. Donde la foto no puede ense\u00f1ar la aurora, o en otra noche del \u00faltimo a\u00f1o, se calcula con la actividad magn\u00e9tica de la Tierra (\u00edndice Kp, de la NOAA y del GFZ de Potsdam, CC BY 4.0). Hasta 1 MB al d\u00eda. Necesita el clima activado</string>
     <string-array name="hemisphere_lights_entries">
         <item>Ninguna</item>
         <item>Limpias (Black Marble)</item>
