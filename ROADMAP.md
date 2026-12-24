@@ -2311,7 +2311,16 @@ Encargo de Eduardo, tras probar la 40.36. Con sus palabras, y lo que era cada co
 
 A oscuras, 0,0 lux. El salón de noche, 7 u 8. La linterna, de 200 a un palmo a 10 000 sobre el
 sensor. Con ellas la pintura luminiscente queda como estaba: un golpe de linterna encima del
-sensor la carga más que nada, y a un palmo la deja a media carga. Falta la ventana de día.
+sensor la carga más que nada, y a un palmo la deja a media carga.
+
+Y de día, la que faltaba: 100 lux de espaldas a la ventana y de 500 a 1500 hacia ella, que da al
+norte. Pasadas por las tres fórmulas, no hay nada que tocar. **La pintura** entra en la noche
+cargada como la prueba de los fabricantes, mil lux cinco minutos, y un día en ese salón la deja
+igual al cabo de una hora a oscuras: 0,27 del brillo pleno la supuesta, de 0,28 a 0,34 la de
+verdad. **El techo o el cielo** en el cristal: en casa las cuatro salen como interior, con 0,88 de
+probabilidad en el peor caso (1500 lux y el sol a cinco grados); sin wifi, pegado a la ventana y
+con el sol bajo, puede tomarlo por la calle. **El reflejo** solo crece junto a la ventana si la
+pantalla está baja, que es lo que hace un cristal de verdad.
 
 Rotas a propósito 68 cosas de lo nuevo, alguna prueba nota 68; de ellas nueve, después de escribir la que faltaba.
 
@@ -2325,7 +2334,7 @@ Lo que queda, y lo que conviene saber:
 - **La luz de las ciudades antes de 1992 es una suposición**; de ese año a 2017 está medida.
 - **En el APK de la 40.37 la explicación de las luces del globo pierde su última línea en las
   pantallas más estrechas** (320 puntos; la de Eduardo tiene 411). Corregido en la rama, para la siguiente.
-- **Nada de esto se ha visto en su teléfono.**
+- **Eduardo la ha probado por encima en su M31** el 24 de diciembre y no ha encontrado fallos.
 - **Esta versión se hizo dos veces**: la máquina de trabajo se reinició con todo sin guardar y
   se rehízo el mismo día. Desde entonces se guarda en la rama a cada avance, y las
   herramientas de probar y de romper están en `weird-clock/tools`.

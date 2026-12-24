@@ -282,7 +282,7 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **A2.5 y B-N4, la Luna**: además de no saltar al soltarla, el punto de la Tierra que la tiene encima está donde debe (0,02° de media; antes, 3,3°).
 * **A2.7, el año por wifi**: con la foto diaria, de unos 55 a unos 85 MB, por las nubes de cada polo en sus meses sin sol.
 * **Las nubes en el widget**: decidido por Eduardo que sí, con la foto diaria y un interruptor. Van en la 40.33.
-* **Pendiente de Eduardo, para afinar la luminiscencia (40.32)**: cuatro lecturas de Ajustes → Opciones avanzadas → «Sensor de luz», con el reloj analógico: a oscuras con la pantalla al máximo, el salón de noche, junto a la ventana de día y con la linterna de otro móvil encima.
+* **Recibidas de Eduardo el 24 de diciembre (ver 40.37)**, para afinar la luminiscencia (40.32): cuatro lecturas de Ajustes → Opciones avanzadas → «Sensor de luz», con el reloj analógico: a oscuras con la pantalla al máximo, el salón de noche, junto a la ventana de día y con la linterna de otro móvil encima.
 
 **Después de la navideña (40.32, 23 de diciembre).** Segunda de las cinco:
 
@@ -319,7 +319,7 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **El noctulabio se usa como uno de verdad**: de noche, con «Sostenerlo en la mano», se levanta el móvil al cielo y se busca la Polar.
 * **De lado, el planetario y el globo van juntos**: Luna, estación y hora.
 * **Decidido por Eduardo:** un widget abre su esfera y no cambia el reloj elegido, ni sus campanadas.
-* **Lecturas del sensor de luz (de la 40.31): recibidas tres de cuatro**: 0,0 a oscuras; 7-8 lux el salón de noche; de 200 a 10 000 la linterna. Falta la ventana de día.
+* **Lecturas del sensor de luz (de la 40.31): recibidas las cuatro**: 0,0 a oscuras; 7-8 lux el salón de noche; de 200 a 10 000 la linterna; de día, 100 de espaldas a la ventana y de 500 a 1500 hacia ella, que da al norte. Confirman los valores que había: no se toca nada.
 
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 

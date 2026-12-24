@@ -163,6 +163,19 @@ class RoomOrSkyTest {
         return prior * indoors / (prior * indoors + (1.0 - prior) * outdoors)
     }
 
+    /** The owner's phone in the living room, by its own meter: by day with its back to the window and held to it, which faces north; in the evening; and in the dark. At home none of them is the street, however low the sun. */
+    @Test
+    fun `his living room is a room at every hour`() {
+        for (h in listOf(5.0, 12.0, 26.0)) for (lux in listOf(100.0, 500.0, 1_000.0, 1_500.0)) {
+            val p = Surroundings.indoors(lux, h, onWifi = true, dayOfYear = 358, home = true)
+            assertTrue("$lux lux with the sun at $h is taken for the street: $p", p > 0.85)
+        }
+        for (lux in listOf(0.0, 7.0, 8.0)) {
+            val p = Surroundings.indoors(lux, -30.0, onWifi = true, dayOfYear = 358, home = true)
+            assertTrue("$lux lux at night is taken for the street: $p", p > 0.85)
+        }
+    }
+
     /**
      * The clear sky's light as the sun climbs, every quarter degree from
      * twenty-five below the horizon to overhead, five days of the year:
