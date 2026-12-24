@@ -13,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.ViewStub
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
@@ -70,8 +71,13 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
          */
         val swiped: Boolean
 
-        /** Whether a time is being set on the clock. */
+        /** Whether a time is being set on the clock, and what it is — see [SettingSign]. */
         val setting: Boolean
+        val beingSet: BeingSet?
+
+        /** The tick, and the cross. */
+        fun confirmSetting()
+        fun cancelSetting()
 
         /** Whether the clocks are in the night's look. */
         val night: Boolean
@@ -117,6 +123,9 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
     private var gear: View? = null
     private var doors: View? = null
 
+    /** What says a time is being set, over the clock: where there is no [sign] beside it to say it. */
+    private var banner: View? = null
+
     /** The alarms' card, and what of it is laid out again on the stage. */
     private var alarms: View? = null
     private var alarmsColumn: View? = null
@@ -157,6 +166,7 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
         )
         gear = page.findViewById(R.id.settings_button)
         doors = page.findViewById(R.id.home_button_row)
+        banner = page.findViewById(R.id.alarm_set_banner)
         val month = page.findViewById<CalendarPageView>(R.id.exhibit_calendar_view)
         val sky = page.findViewById<ClockView>(R.id.desk_sky_view)
         beside = when (face) {
@@ -359,6 +369,32 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
         host.pager?.isUserInputEnabled = host.swiped && !up && !host.setting
         val listening = if (up && !host.setting && (face == Face.ANALOG || face == Face.DIGITAL)) swiping else null
         room?.let { if (it.listener !== listening) it.listener = listening }
+        sayWhatIsSet()
+    }
+
+    /**
+     * What is being set, said: beside the dial on its side by the [sign],
+     * in the list's place; and over the clock by its banner, upright and
+     * on the digits, which are kept from under it. A face that types its
+     * times says it on its keypad.
+     */
+    private fun sayWhatIsSet() {
+        val signed = up && host.setting && face == Face.ANALOG && alarmsLent
+        banner?.let { banner ->
+            banner.visibility = if (host.setting && !signed && !face.typesTimes) View.VISIBLE else View.GONE
+            val over = banner.layoutParams as? ViewGroup.MarginLayoutParams ?: return@let
+            val margin = Math.round((if (up) BANNER_UP_DP else BANNER_DP) * density)
+            if (over.topMargin != margin) {
+                over.topMargin = margin
+                banner.layoutParams = over
+            }
+            (clock as? DigitalClockView)?.headroom = if (!up || !host.setting) 0f else {
+                val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                banner.measure(any, any)
+                2f * margin + banner.measuredHeight
+            }
+        }
+        if (signed != signUp) crossTheSign(signed)
     }
 
     // -------------------------------------------- the card it was turned from
@@ -442,6 +478,12 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
      */
     private fun openStage(room: StageLayout) {
         stage = standTurnedTo().toFloat()
+        if (host.setting) {
+            // Turned over with a time being set: straight to where it is
+            // set, and back here after.
+            settingFrom = Math.round(stage)
+            stage = standToSet().toFloat()
+        }
         // The digits grow into the screen; the dial is as big as its
         // shorter side already, once the bars are out of it.
         (clock as? DigitalClockView)?.fullScreen = true
@@ -566,7 +608,8 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
                 val rest = Stage.rest(face, to)
                 stage = rest.toFloat()
                 placeStage()
-                if (face == Face.ANALOG) {
+                // Where it is put for a time to be set is not where it was left.
+                if (face == Face.ANALOG && !host.setting) {
                     host.prefs.edit().putInt(Prefs.EXHIBIT_STAND, rest).apply()
                     // Come to rest beside nothing, the bubbles rise back in —
                     // when it has been there a while: see [bubblesIn].
@@ -600,14 +643,24 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
     /** The stand the stage was at when a time began to be set from it, to put it back at after. */
     private var settingFrom: Int? = null
 
+    /** The stand a time is set at: the digits by themselves, and the dial where the [sign] can stand beside it. */
+    private fun standToSet(): Int = if (face == Face.ANALOG) Stage.DIAL_AND_ALARMS else Stage.DIGITS
+
     /**
      * A time is about to be set on the clock. On the stage it is set where
      * the clock stands: the digits are brought on if the month beside the
-     * alarms was showing, and beside the dial, the dial is on the screen.
+     * alarms was showing, and the dial goes to the left, where what is
+     * being set stands beside it. [held] is the card it was asked for on,
+     * if it was — see [AlarmCards.holdToSet] — which goes from its place in
+     * the list to its place on the sign.
      */
-    fun beginSetting() {
-        settingFrom = if (up) Stage.rest(face, Math.round(stage)) else null
-        if (up && face == Face.DIGITAL && settingFrom != Stage.DIGITS) settleStage(stage, Math.round(stage) + 1)
+    fun beginSetting(held: View? = null) {
+        settingFrom = null
+        heldAt = held?.takeIf { up }?.let { topOf(it) } ?: Float.NaN
+        if (!up) return
+        val from = Stage.rest(face, Math.round(stage))
+        settingFrom = from
+        if (from != standToSet()) settleStage(stage, if (face == Face.DIGITAL) Math.round(stage) + 1 else standToSet())
     }
 
     /**
@@ -619,8 +672,88 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
         val from = settingFrom ?: return false
         settingFrom = null
         if (!up) return false
-        if (face == Face.DIGITAL && from != Stage.DIGITS) settleStage(stage, Math.round(stage) - 1)
+        if (from != standToSet()) settleStage(stage, if (face == Face.DIGITAL) Math.round(stage) - 1 else from)
         return true
+    }
+
+    /** What stands beside the dial while a time is wound on it — see [SettingSign] — made the first time it is wanted; whether it is up; and it and the list changing places. */
+    private var sign: SettingSign? = null
+    private var signUp = false
+    private var signing: HandClocked? = null
+
+    /** Where the card held to be set was, down the window. */
+    private var heldAt = Float.NaN
+
+    private fun topOf(view: View): Float = IntArray(2).also { view.getLocationInWindow(it) }[1].toFloat()
+
+    /**
+     * The sign in the list's place, or the list in the sign's: one fades
+     * into the other where they are seen to, and the alarm's card goes
+     * between its place in the list and its place on the sign — going back,
+     * to wherever its new hour has put it. Off the screen, or with the
+     * stage on its way, at once.
+     */
+    private fun crossTheSign(on: Boolean) {
+        signUp = on
+        signing?.cancel()
+        signing = null
+        val column = alarmsColumn ?: return
+        val dial = dial ?: return
+        val what = host.beingSet
+        if (on) {
+            val sign = sign ?: makeTheSign() ?: return
+            sign.put(what ?: return, dial)
+            dial.onSettingRead = { at, read -> sign.says(at, read) }
+        } else {
+            dial.onSettingRead = null
+        }
+        val sign = sign ?: return
+        val seen = up && stageSettling == null && Math.round(stage) == Stage.DIAL_AND_ALARMS
+        fun stand(there: Float, gap: Float) {
+            sign.view.visibility = if (there > 0f) View.VISIBLE else View.GONE
+            sign.view.alpha = there
+            sign.card.translationY = gap * (1f - there)
+            column.visibility = if (there < 1f) View.VISIBLE else View.INVISIBLE
+            column.alpha = 1f - there
+            alarmsEmpty?.alpha = 1f - there
+        }
+        if (!seen) {
+            stand(if (on) 1f else 0f, 0f)
+            return
+        }
+        if (on) sign.view.visibility = View.VISIBLE
+        sign.view.alpha = if (on) 0f else 1f
+        val ease = android.view.animation.AccelerateDecelerateInterpolator()
+        var gap = Float.NaN
+        val crossing = HandClocked(SIGN_MS, ended = { signing = null }) { t ->
+            // Measured once both are laid out where they will stand.
+            if (gap.isNaN() && !sign.view.isLayoutRequested && sign.card.height > 0) {
+                val from = if (on) heldAt else cardInTheList()
+                gap = if (from.isNaN()) 0f else from - (topOf(sign.card) - sign.card.translationY)
+            }
+            val along = ease.getInterpolation(t)
+            stand(if (on) along else 1f - along, if (gap.isNaN()) 0f else gap)
+        }
+        signing = crossing
+        crossing.start()
+    }
+
+    /** Where the card on the sign is in the list now, or not a number if it is not on the screen. */
+    private fun cardInTheList(): Float {
+        val list = alarmsList ?: return Float.NaN
+        val id = sign?.alarmId ?: return Float.NaN
+        val at = host.alarmCards.placeOf(id)
+        return list.findViewHolderForAdapterPosition(at)?.let { topOf(it.itemView) } ?: Float.NaN
+    }
+
+    private fun makeTheSign(): SettingSign? {
+        val stub = alarms?.findViewById<ViewStub>(R.id.alarm_sign_stub) ?: return null
+        val view = stub.inflate()
+        view.layoutParams = HalvesLayout.Half(Gravity.END or Gravity.CENTER_VERTICAL, WRAP_CONTENT)
+        return SettingSign(view, host.prefs, host.alarmCards, confirm = { host.confirmSetting() }, cancel = { host.cancelSetting() }).also {
+            sign = it
+            it.ink(nightInk)
+        }
     }
 
     // ------------------------------------------------- the alarms, lent to it
@@ -721,9 +854,10 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
     /** Whether the clock stands at night: up, and in the night's look. */
     val atNight: Boolean get() = up && host.night
 
-    /** Whether the alarms on the stage are in the night's ink now. */
+    /** Whether the alarms on the stage are in the night's ink now, and that ink. */
     var alarmsInked = false
         private set
+    private var nightInk: Paint? = null
 
     /**
      * The alarms lent to the stage, in the night's ink while it stands at
@@ -734,13 +868,16 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
      * it; and the share the night takes off the card on its page is not
      * taken twice.
      *
-     * The list, and the word there is when it is empty; and not the month
+     * The list, the word there is when it is empty, and what says a time is
+     * being set — the [sign] beside the dial, and the banner over the
+     * digits, whose words were dark on the dark; and not the month
      * that stands beside them on the digits' card, which is drawn in the
      * clock's own colours and has been taken down with them. Inked as well
      * it had a ninth of its light where the digits have a third, and in
      * light mode was turned round out of the dark into a grey page.
      */
     fun inkTheAlarms() {
+        dial?.let { sign?.wear(it.theme) }
         val inked = atNight && alarmsLent
         if (inked == alarmsInked) return
         alarmsInked = inked
@@ -748,9 +885,11 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
         val ink = if (!inked) null else Paint().apply {
             colorFilter = ColorMatrixColorFilter(NightInk.matrix(turned = light, keep = ClockThemes.NIGHT_SHARE.toFloat()))
         }
-        for (view in listOfNotNull(alarmsColumn, alarmsEmpty)) {
+        for (view in listOfNotNull(alarmsColumn, alarmsEmpty, banner)) {
             view.setLayerType(if (ink != null) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE, ink)
         }
+        nightInk = ink
+        sign?.ink(ink)
         alarms?.alpha = besideLeft * host.alarmsAlpha
     }
 
@@ -926,6 +1065,13 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
 
         /** How far off the dial alone, in stands, the stage goes before its bubbles are let go. */
         const val BUBBLES_LET_GO = 0.04f
+
+        /** How long the list and the sign take to change places. */
+        const val SIGN_MS = 320L
+
+        /** How far under the edge of the screen the banner hangs, upright and on its side, where there is less of it. */
+        const val BANNER_DP = 20f
+        const val BANNER_UP_DP = 8f
 
         /** Room at the foot of the alarms' list on the stage, where there is no button over it. */
         const val LIST_FOOT_DP = 24f

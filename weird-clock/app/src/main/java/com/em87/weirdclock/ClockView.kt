@@ -4270,8 +4270,28 @@ class ClockView @JvmOverloads constructor(
 
     private fun snapCountdown(ms: Long, hand: Hand?): Long = magnetFor(ms, hand) ?: ms
 
-    /** What the dial currently reads while a time is being set, for tests. */
+    /** Where the hands are while a time is being set, in milliseconds since midnight. */
     internal fun settingValueMs(): Long? = chronoDisplayMs()
+
+    /**
+     * Told where the hands are and what they say — see [settingValueMs] and
+     * [settingReadoutMs] — while a time of day is wound on this dial, each
+     * time it is drawn at another minute: after the frame, not in it.
+     */
+    var onSettingRead: ((Long, Long) -> Unit)? = null
+        set(value) {
+            field = value
+            minuteRead = -1L
+        }
+    private var minuteRead = -1L
+
+    private fun tellTheSetting() {
+        if (onSettingRead == null || !chronoWrapsDay) return
+        val minute = (chronoDisplayMs() ?: return) / 60_000L
+        if (minute == minuteRead) return
+        minuteRead = minute
+        mainQueue.post { onSettingRead?.invoke(chronoDisplayMs() ?: return@post, settingReadoutMs()) }
+    }
 
     /**
      * What the digital readout says while something is being wound.
@@ -4283,9 +4303,7 @@ class ClockView @JvmOverloads constructor(
      * nobody asked. Measured from the hour it starts at, the same origin the
      * magnets count from.
      */
-    internal fun readoutForTest(): Long = settingReadoutMs()
-
-    private fun settingReadoutMs(): Long {
+    internal fun settingReadoutMs(): Long {
         val shown = chronoDisplayMs() ?: 0L
         if (magnetOrigin == 0L) return shown
         val day = 86_400_000L
@@ -5976,6 +5994,7 @@ class ClockView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        tellTheSetting()
         if (goneSoft()) drawSoft(canvas) else drawDial(canvas)
     }
 
@@ -6775,9 +6794,13 @@ class ClockView @JvmOverloads constructor(
         // A face used as a plain time-of-day badge wants hands and nothing
         // else.
         !showDigitalReadout -> null
-        // A time of day, or a length of one: hours and minutes, steady.
+        // A time of day, or a length of one: hours and minutes, steady. And
+        // on its side they stand beside the dial instead — see [SettingSign]
+        // — where there is room for them: under it they lay over its six,
+        // cut by its rim. Not on a face that is a screen, which has them in
+        // it.
         chronoProvider != null && chronoSettable && chronoWrapsDay ->
-            formatClockish(settingReadoutMs())
+            if (exhibit && !lcd()) null else formatClockish(settingReadoutMs())
         // While setting a duration the readout must follow the hands — that
         // is what you are reading as you wind. Otherwise it reports the
         // mechanism's own value, so a wound hand cannot drag the display

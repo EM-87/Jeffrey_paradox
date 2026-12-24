@@ -96,6 +96,7 @@
     <string name="chrono_start">Start</string>
     <string name="chrono_pause">Pause</string>
     <string name="chrono_label_countdown">Timer</string>
+    <string name="alarm_hold_to_set">Set the time on the big clock</string>
     <string name="set_alarm_time">Set alarm time</string>
     <string name="set_reminder_time">Set reminder time</string>
     <string name="set_duration">How long does it last?</string>

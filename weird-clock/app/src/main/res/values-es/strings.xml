@@ -78,6 +78,7 @@
     <string name="chrono_start">Iniciar</string>
     <string name="chrono_pause">Pausa</string>
     <string name="chrono_label_countdown">Cuenta atrás</string>
+    <string name="alarm_hold_to_set">Poner la hora en el reloj grande</string>
     <string name="set_alarm_time">Ajusta la hora de la alarma</string>
     <string name="set_reminder_time">Ajusta la hora del recordatorio</string>
     <string name="set_duration">¿Cuánto dura?</string>

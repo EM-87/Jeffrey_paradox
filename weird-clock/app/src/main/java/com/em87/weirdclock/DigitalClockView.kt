@@ -387,7 +387,7 @@ class DigitalClockView @JvmOverloads constructor(
         // The neon's glow, and a card's pins, are in [widest] already —
         // see [glowRoom].
         val across = width / (widest - air + bar / ratio)
-        val down = height / (stack + bar) * ratio
+        val down = tall / (stack + bar) * ratio
         return minOf(across, down)
     }
 
@@ -623,6 +623,22 @@ class DigitalClockView @JvmOverloads constructor(
             rolling = null
             invalidate()
         }
+
+    /**
+     * Room kept clear over the digits, in pixels, for what stands over them
+     * while a time is set with the screen to themselves — the banner, which
+     * lay across the tops of them. They are centred, and sized, in what is
+     * left.
+     */
+    var headroom: Float = 0f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    /** The height the digits have to themselves — see [headroom]. */
+    private val tall: Float get() = (height - headroom).coerceAtLeast(1f)
 
     /**
      * A time of day to show and leave alone, as milliseconds since
@@ -952,7 +968,7 @@ class DigitalClockView @JvmOverloads constructor(
                 (rowWidth(it) + if (panel) 0f else ALARM_FLAG) * ALARM_SCALE
             } ?: 0f
         )
-        val tallest = height * (if (fullScreen) BEDSIDE_TALLEST else TALLEST)
+        val tallest = tall * (if (fullScreen) BEDSIDE_TALLEST else TALLEST)
         // And the whole block has to fit as well as one digit of it. Only
         // the digit was capped for a long time, which is right until the
         // width stops being what binds — the in-app face is always too
@@ -964,12 +980,17 @@ class DigitalClockView @JvmOverloads constructor(
         // fingers have left it the room — see [citiesShown].
         val stack = stackOf(cells, date, said, if (fullScreen) emptyList() else ladder, alarm != null) +
             if (rails != null) 2f * (CometPanel.RAIL + CometPanel.RAIL_GAP) else 0f
-        val byHeight = height * (if (chip) CHIP_BLOCK_FILL else BLOCK_FILL) / stack * cellRatio()
+        // And a time being set with the screen to itself has its two arrows
+        // on it — see [drawHandles] — which were off the glass, and is no
+        // size two fingers made it but the one that leaves them their room.
+        val handled = fullScreen && settingMs != null
+        val byHeight = tall * (if (chip) CHIP_BLOCK_FILL else BLOCK_FILL) /
+            (if (handled) stack + 2f * (HANDLE_AWAY + HANDLE_TALL) else stack) * cellRatio()
         val fits = if (widest > 0f) minOf(room / widest, tallest, byHeight) else 0f
         // With the screen to itself the clock is whatever size two
         // fingers have made it, between a floor and the glass itself: the
         // widest row from edge to edge, or the block from top to bottom.
-        val digitW = if (fullScreen && fits > 0f) {
+        val digitW = if (fullScreen && !handled && fits > 0f) {
             val glass = glassFits(widest, stack)
             zoomRoom = maxOf(glass / fits, 1f)
             zoomDrawn = bedsideZoom.coerceIn(BEDSIDE_ZOOM_LEAST, zoomRoom)
@@ -1014,7 +1035,7 @@ class DigitalClockView @JvmOverloads constructor(
         // and the whole ladder take room in proportion to the size two
         // fingers have made it: the size at which the pair just fits is
         // this one over how many times the room they take now.
-        val fit = if (height > 0) (blockH + ladderH) / (height * BLOCK_FILL) else 0f
+        val fit = if (height > 0) (blockH + ladderH) / (tall * BLOCK_FILL) else 0f
         ladderAllIn = if (fullScreen && ladder.isNotEmpty() && fit > 0f) minOf(zoomDrawn / fit, 1f / FADE_FROM) else 0f
         ladderShown = when {
             ladder.isEmpty() -> 0f
@@ -1024,7 +1045,7 @@ class DigitalClockView @JvmOverloads constructor(
         // Centred with as much of the ladder as is shown: all of it on the
         // card, and on the screen as it comes none, the time alone in the
         // middle of it.
-        val top = (height - blockH - ladderShown * ladderH) / 2f
+        val top = headroom + (tall - blockH - ladderShown * ladderH) / 2f
         // The panel, top rail first, so the time lands between the two.
         val timeTop = if (rails == null) top else top + railH + railGap
         rails?.let { drawRail(canvas, it.first, top, railH) }
@@ -2859,8 +2880,8 @@ class DigitalClockView @JvmOverloads constructor(
         punctuation(false)
         lit.alpha = HANDLE_ALPHA
         val wide = h * 0.13f
-        val tall = h * 0.075f
-        val away = h * 0.24f
+        val tall = h * HANDLE_TALL
+        val away = h * HANDLE_AWAY
         for (up in listOf(true, false)) {
             val tip = if (up) top - away - tall else top + h + away + tall
             val base = if (up) top - away else top + h + away
@@ -3320,8 +3341,10 @@ class DigitalClockView @JvmOverloads constructor(
          */
         private const val GHOST_ALPHA = 34
 
-        /** How faint the two arrows over a drum are. */
+        /** How faint the two arrows over a drum are, how tall, and how far from it, as shares of its height. */
         private const val HANDLE_ALPHA = 110
+        private const val HANDLE_TALL = 0.075f
+        private const val HANDLE_AWAY = 0.24f
         private const val GHOST_ALPHA_SIXTEEN = 20
 
         private const val DAY_MS = 86_400_000L

@@ -208,7 +208,10 @@ class ExhibitRoomTest {
                 if (way == "turned on its side") onItsSide(app)
                 if (way == "stood up again") upright(app)
                 assertTrue("$face, $way: no time is being set", app.settingForTest())
-                assertTrue("$face, $way: nothing to say it is set with", shown(app, R.id.alarm_set_banner))
+                // Over the clock, or beside the dial where it is on its side.
+                val beside = face == Face.ANALOG && way == "turned on its side"
+                assertEquals("$face, $way: nothing to say it is set with", !beside, shown(app, R.id.alarm_set_banner))
+                if (face == Face.ANALOG) assertEquals("$face, $way: beside it", beside, app.findViewById<View>(R.id.alarm_sign)?.isShown == true)
                 bare(app, "$face, $way")
                 assertNull("$face, $way: the stage's swipe", room(app).listener)
             }

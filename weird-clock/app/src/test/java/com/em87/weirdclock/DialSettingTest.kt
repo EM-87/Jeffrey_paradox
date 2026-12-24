@@ -142,15 +142,15 @@ class DialSettingTest {
             chronoWrapsDay = true
             magnetOrigin = 18 * hour
         }
-        assertEquals("nothing wound yet, so no length yet", 0L, v.readoutForTest())
+        assertEquals("nothing wound yet, so no length yet", 0L, v.settingReadoutMs())
         value = 18 * hour + 20 * minute
-        assertEquals(20 * minute, v.readoutForTest())
+        assertEquals(20 * minute, v.settingReadoutMs())
         value = 20 * hour + 30 * minute
-        assertEquals(2 * hour + 30 * minute, v.readoutForTest())
+        assertEquals(2 * hour + 30 * minute, v.settingReadoutMs())
         // Over midnight the length keeps counting forward rather than
         // going negative: an event cannot last minus twenty minutes.
         value = hour
-        assertEquals(7 * hour, v.readoutForTest())
+        assertEquals(7 * hour, v.settingReadoutMs())
     }
 
     /** A time of day still reads as the time of day, hands and digits agreeing. */
@@ -162,7 +162,7 @@ class DialSettingTest {
             chronoWrapsDay = true
             magnetOrigin = 0L
         }
-        assertEquals(9 * hour + 45 * minute, v.readoutForTest())
+        assertEquals(9 * hour + 45 * minute, v.settingReadoutMs())
     }
 
     // -------------------------------------------------- the digital readout

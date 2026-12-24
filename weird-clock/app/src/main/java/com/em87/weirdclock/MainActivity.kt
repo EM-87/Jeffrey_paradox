@@ -106,7 +106,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * orbits there had nothing anywhere to pick them up with.
      */
     private var orreryToolbox: ImageButton? = null
-    private var alarmSetBanner: View? = null
     private var alarmSetLabel: TextView? = null
     private var sandStartStop: Button? = null
     private var sandFreeze: Button? = null
@@ -185,7 +184,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             /** Born only so the dial had a target; cancelling takes it back. */
             val isNew: Boolean,
             /** Which of the alarm's up-to-four times is being wound. */
-            val timeIndex: Int
+            val timeIndex: Int,
+            /**
+             * Asked for on the exhibit's stage, on the alarm's little clock
+             * — see [windOnTheStage]: the tick keeps it, and there is no
+             * sheet to go back to.
+             */
+            val onTheStage: Boolean = false
         ) : DialJob {
             override val isLength = false
         }
@@ -1122,6 +1127,15 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         override val card get() = showingCard()
         override val swiped get() = row == Row.MIDDLE
         override val setting get() = dialJob != null
+        override val beingSet get() = dialJob?.let { job ->
+            when (job) {
+                is DialJob.AlarmTime -> BeingSet(jobLabel(job), job.draft, job.timeIndex)
+                is DialJob.AlarmLength -> BeingSet(jobLabel(job), job.draft, -1)
+                is DialJob.ReminderTime, is DialJob.ReminderLength -> BeingSet(jobLabel(job), null, -1)
+            }
+        }
+        override fun confirmSetting() = confirmAlarmSet()
+        override fun cancelSetting() = exitAlarmSetMode()
         override val night get() = appliedNightLook
         override val alarmsAlpha get() = alarmsContainer?.let { shownAlpha(it) } ?: 1f
         override val bubbles get() = worldBubbles
@@ -1353,7 +1367,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             onToggled = { alarm, checked -> toggleAlarm(alarm, checked) },
             // On the stage a card is not opened: only its switch is the
             // stage's to turn — see [ExhibitRoom].
-            onOpen = { alarm -> if (!exhibit.alarmsLent) showAlarmSheet(alarm) }
+            onOpen = { alarm -> if (!exhibit.alarmsLent) showAlarmSheet(alarm) },
+            onHeld = { alarm, which, card -> windOnTheStage(alarm, which, card) }
         )
         alarmSheet = AlarmSheet(this, alarmCards, alarms, object : AlarmSheet.Callbacks {
             override fun animateSheet(
@@ -2795,7 +2810,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 showReassembleIfNeeded()
             }
         }
-        alarmSetBanner = root.findViewById(R.id.alarm_set_banner)
         alarmSetLabel = root.findViewById(R.id.alarm_set_label)
         root.findViewById<Button>(R.id.alarm_set_confirm).setOnClickListener { confirmAlarmSet() }
         root.findViewById<Button>(R.id.alarm_set_cancel).setOnClickListener { exitAlarmSetMode() }
@@ -3670,7 +3684,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * four lines with a different set of fields poked before each — which is
      * how one of them came to clear a flag the exit still needed.
      */
-    private fun startDial(job: DialJob, startMs: Long, magnetOrigin: Long = 0L) {
+    private fun startDial(job: DialJob, startMs: Long, magnetOrigin: Long = 0L, held: View? = null) {
         if (!face.setsTimes) return
         if (face.typesTimes) {
             dialJob = job
@@ -3691,9 +3705,27 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         alarmWorkingMs = startMs
         row = Row.MIDDLE
         keepScreenAwake()
-        exhibit.beginSetting()
+        exhibit.beginSetting(held)
         pager.currentItem = Cards.positionOf(PAGE_HOME, face)
         applyAlarmSetUi()
+    }
+
+    /**
+     * The [which]-th time of [alarm], wound on the big clock beside the
+     * list its [card] was held on: "ya tenemos la esfera y las tarjetas lado
+     * a lado, quizás una pulsación larga sobre el minireloj para que la
+     * esfera grande entre en modo configuración". The hour and nothing
+     * else: on its side an alarm is not made nor opened, only turned on and
+     * off — see [ExhibitRoom].
+     */
+    private fun windOnTheStage(alarm: Alarm, which: Int, card: View) {
+        if (dialJob != null || !exhibit.alarmsLent) return
+        val draft = alarm.copy(extraTimes = alarm.extraTimes.toMutableList())
+        val (h, m) = draft.timeAt(which)
+        startDial(
+            DialJob.AlarmTime(alarm, draft, isNew = false, timeIndex = which, onTheStage = true),
+            (h * 60L + m) * 60_000L, held = card
+        )
     }
 
     /**
@@ -3721,6 +3753,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 // change to warn about, and the one place the new time
                 // lived was a draft nobody was going to commit.
                 job.draft.setTime(job.timeIndex, hour, minute)
+                // On the stage there is no sheet and no Save: this is it.
+                // Unless the alarm has gone in the meantime.
+                if (job.onTheStage && alarms.any { it.id == job.target.id }) commitDraft(job.target, job.draft, isNew = false)
                 job
             }
             is DialJob.AlarmLength -> {
@@ -3779,7 +3814,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             )
         }
         when (job) {
-            is DialJob.AlarmTime -> showAlarmSheet(job.target, job.draft)
+            is DialJob.AlarmTime -> if (!job.onTheStage) showAlarmSheet(job.target, job.draft)
             is DialJob.AlarmLength -> showAlarmSheet(job.target, job.draft)
             is DialJob.ReminderTime, is DialJob.ReminderLength -> {
                 val d = if (job is DialJob.ReminderTime) job.draft
@@ -3845,15 +3880,17 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun applyAlarmSetUi() {
         val active = dialJob != null
         backOutOfSetMode?.isEnabled = active
-        alarmSetBanner?.visibility = if (active) View.VISIBLE else View.GONE
-        alarmSetLabel?.setText(
-            when {
-                dialJob?.isLength == true -> R.string.set_duration
-                dialJob is DialJob.ReminderTime -> R.string.set_reminder_time
-                else -> R.string.set_alarm_time
-            }
-        )
+        dialJob?.let { alarmSetLabel?.setText(jobLabel(it)) }
+        // And with the row, where it is said: over the clock, or beside it
+        // — see [ExhibitRoom.furnish].
         applyRow(row)
+    }
+
+    /** What [job] is called, on the banner or the sign. */
+    private fun jobLabel(job: DialJob): Int = when {
+        job.isLength -> R.string.set_duration
+        job is DialJob.ReminderTime -> R.string.set_reminder_time
+        else -> R.string.set_alarm_time
     }
 
     /**

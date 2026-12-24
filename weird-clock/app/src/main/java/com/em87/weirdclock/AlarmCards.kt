@@ -1,11 +1,16 @@
 package com.em87.weirdclock
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.PointF
+import android.graphics.Rect
+import android.graphics.RectF
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -13,6 +18,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.recyclerview.widget.RecyclerView
 import java.util.Calendar
 import java.util.Locale
@@ -45,18 +52,27 @@ class AlarmCards(
     private val hoursOnDial: () -> Int,
     private val dialShape: () -> ClockView.DialShape,
     private val onToggled: (Alarm, Boolean) -> Unit,
-    private val onOpen: (Alarm) -> Unit
+    private val onOpen: (Alarm) -> Unit,
+    /** A card's little clock held down on the stage: the alarm, which of its times — see [Alarm.timeAt] — and the card. */
+    private val onHeld: (Alarm, Int, View) -> Unit = { _, _, _ -> }
 ) {
 
     val adapter = Adapter()
 
     /**
-     * Set while the list is on the exhibit's stage, where it is only
-     * switches: a card with no label says nothing there, rather than ask
-     * for one it cannot be given. Read as each card is bound, and the
-     * cards are bound afresh as the list is moved on to the stage and back.
+     * Set while the list is on the exhibit's stage, where it is switches,
+     * and little clocks that can be held to be set — see [holdToSet]: a
+     * card with no label says nothing there, rather than ask for one it
+     * cannot be given. Read as each card is bound, so they are bound
+     * afresh: turned on its side from their own card, the ones on the
+     * screen stayed as they were there.
      */
     var onStage = false
+        set(value) {
+            if (field == value) return
+            field = value
+            adapter.notifyDataSetChanged()
+        }
 
     /**
      * How early a reminder speaks up. Minutes for the same-day nudge, days
@@ -203,6 +219,12 @@ class AlarmCards(
             listOf(Mission.NONE to Mission.DEFAULT_LEVEL) +
                 (1..Mission.LEVELS).map { Mission.MATHS to it } +
                 listOf(Mission.SHAKE to Mission.DEFAULT_LEVEL)
+
+        /** What stands between an alarm's other times, written in a line. */
+        private const val BETWEEN_TIMES = "  "
+
+        /** How far past a card's little clock a finger holding it may land. */
+        private const val HELD_SLACK_DP = 10f
     }
 
     /**
@@ -256,6 +278,9 @@ class AlarmCards(
         }
     )
 
+    /** Where the alarm [id] is in the list, or −1. */
+    fun placeOf(id: Int): Int = alarms.indexOfFirst { it.id == id }
+
     inner class AlarmHolder(view: View) : RecyclerView.ViewHolder(view) {
         val dials: LinearLayout = view.findViewById(R.id.alarm_dials)
         val timeBox: View = view.findViewById(R.id.alarm_time_box)
@@ -290,8 +315,6 @@ class AlarmCards(
             val times = alarm.allTimes()
             val analog = alarmsAreAnalog()
 
-            holder.timeBox.visibility = if (analog) View.GONE else View.VISIBLE
-            holder.dials.visibility = if (analog) View.VISIBLE else View.GONE
             // Faces wind themselves into place when they are born, so they are
             // only born when they would actually show something different —
             // otherwise every switch flicked anywhere in the list set every
@@ -304,120 +327,7 @@ class AlarmCards(
                 holder.dials.removeAllViews()
                 if (analog) fillDials(holder.dials, times)
             }
-
-            holder.time.text = HourText.large(prefs, times[0].first, times[0].second)
-            // A concept that happens four times a day says so under its
-            // first time, rather than pretending to be four alarms.
-            holder.extraTimes.text = times.drop(1).joinToString("  ") {
-                written(it.first, it.second)
-            }
-            holder.extraTimes.visibility =
-                if (times.size > 1) View.VISIBLE else View.GONE
-
-            paintNextRing(holder, alarm)
-
-            holder.name.text = alarm.label.ifBlank { host.getString(R.string.alarm_label_hint) }
-            holder.name.alpha = if (alarm.label.isBlank()) 0.45f else 1f
-            holder.name.visibility = if (onStage && alarm.label.isBlank()) View.GONE else View.VISIBLE
-
-            // The weekday strip: lit letters are the days it rings on. A
-            // one-shot has no days to light, so it says what it is instead
-            // of showing seven dim letters that mean nothing.
-            val letters = weekdayLetters()
-            val lit = ContextCompat.getColor(host, R.color.accent)
-            val dim = ContextCompat.getColor(host, R.color.text_secondary)
-            val strip = SpannableString(letters.joinToString(" "))
-            var at = 0
-            for ((i, letter) in letters.withIndex()) {
-                val dayOfWeek = weekdayOrder()[i]
-                val on = (alarm.daysMask and (1 shl (dayOfWeek - 1))) != 0
-                strip.setSpan(
-                    ForegroundColorSpan(if (on) lit else dim),
-                    at, at + letter.length, 0
-                )
-                at += letter.length + 1
-            }
-            if (alarm.once) holder.days.setText(R.string.alarm_once)
-            else holder.days.text = strip
-
-            // Leading the row: whether this one goes off in the light or in
-            // the dark. No colour filter at all — the drawable carries the
-            // same tint as every other icon beside it, and forcing pure
-            // white made this one glyph stand out from a row it is supposed
-            // to belong to.
-            //
-            // An alarm that rings in the light *and* in the dark gets
-            // neither glyph. It used to be judged by its first time, so an
-            // alarm set for seven in the morning and eleven at night showed
-            // a sun and said nothing true: the icon is there to be read at
-            // a glance, and one that is half wrong is worse than none.
-            //
-            // Gone rather than merely invisible: an invisible one still
-            // holds its sixteen density-independent pixels open and the
-            // row begins with a hole. The rest of the marks move up and
-            // the line starts where a line should start.
-            //
-            // Beside a little dial it is which of the dial's two turns
-            // this is, the same as the colour of its dot on the big one.
-            // Digits have no turns to tell apart, and what is left to say
-            // beside them is what a sun says anywhere: that it is light.
-            val split = times.map { (h, m) ->
-                val up = if (analog) null else DayNight.sunIsUp(h * 60 + m)
-                up?.not() ?: DayNight.isDarkAt(h, m)
-            }.distinct()
-            if (split.size > 1) {
-                holder.iconDayNight.visibility = View.GONE
-                holder.iconDayNight.contentDescription = null
-            } else {
-                val dark = split.first()
-                holder.iconDayNight.visibility = View.VISIBLE
-                holder.iconDayNight.setImageResource(
-                    if (dark) R.drawable.ic_moon else R.drawable.ic_sun
-                )
-                holder.iconDayNight.contentDescription = host.getString(
-                    if (dark) R.string.a11y_night else R.string.a11y_day
-                )
-            }
-            // Views are recycled, and a filter set on a previous binding
-            // would otherwise still be on this one.
-            holder.iconDayNight.clearColorFilter()
-
-            // Icons appear only for what is actually switched on.
-            holder.soundName.text = soundLabel(alarm.sound)
-            val hasSnooze = alarm.snoozeMinutes > 0
-            holder.iconSnooze.visibility = if (hasSnooze) View.VISIBLE else View.GONE
-            // The glyph alone. The minutes were there because the number
-            // was known, not because anybody needed it: what a card is for
-            // is what this alarm will do to you, and "there is a snooze" is
-            // that. How long it is for is a question you ask inside the
-            // alarm, where you can change it.
-            holder.snoozeMin.visibility = View.GONE
-            holder.iconVibrate.visibility = if (alarm.vibrate) View.VISIBLE else View.GONE
-            holder.iconFlash.visibility = if (alarm.flash) View.VISIBLE else View.GONE
-            // Two things that are easy to set and then forget, and both
-            // change what happens at six in the morning: a sunrise for the
-            // screen that comes up slowly, and a multiplication sign for
-            // the alarm that will want an answer before it stops.
-            holder.iconGentle.visibility =
-                if (alarm.gentleWakeSeconds > 0) View.VISIBLE else View.GONE
-            holder.iconMission.visibility =
-                if (Mission.any(alarm.mission)) View.VISIBLE else View.GONE
-            // Which mission, not merely that there is one: a sum sign for
-            // the one that wants arithmetic, a phone shaking for the one
-            // that wants shaking. Two icons for two quite different things
-            // to be woken by is worth the extra drawable.
-            holder.iconMission.setImageResource(missionIcon(alarm.mission))
-            holder.iconMission.contentDescription =
-                missionLabel(alarm.mission, alarm.missionLevel)
-            holder.iconCalendar.visibility =
-                if (alarm.durationMinutes > 0) View.VISIBLE else View.GONE
-
-            val alpha = if (alarm.enabled) 1f else 0.4f
-            holder.time.alpha = alpha
-            holder.dials.alpha = alpha
-            holder.extraTimes.alpha = alpha
-            holder.days.alpha = alpha
-            holder.itemView.findViewById<View>(R.id.alarm_icons).alpha = alpha
+            dress(holder, alarm, times)
 
             holder.enabled.setOnCheckedChangeListener(null)
             holder.enabled.isChecked = alarm.enabled
@@ -425,7 +335,204 @@ class AlarmCards(
                 onToggled(alarm, checked)
             }
             holder.itemView.setOnClickListener { onOpen(alarm) }
+            holdToSet(holder, alarm, times)
         }
+    }
+
+    /**
+     * On the exhibit's stage, a card's little clock held down is the big
+     * one's to set: "ya tenemos la esfera y las tarjetas lado a lado,
+     * quizás una pulsación larga sobre el minireloj para que la esfera
+     * grande entre en modo configuración". With several clocks on it, the
+     * one held; and where nothing says which — a screen reader holds a
+     * card and not a place on it — the first.
+     *
+     * The clock's side of the card, from its edge to a little past the
+     * clock, so that a thumb need not be exact; and the rest of the card
+     * goes on being nothing there. On the list's own page a card held is
+     * picked up to be carried, and this is taken off it.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun holdToSet(holder: AlarmHolder, alarm: Alarm, times: List<Pair<Int, Int>>) {
+        val card = holder.itemView
+        if (!onStage) {
+            card.setOnLongClickListener(null)
+            card.isLongClickable = false
+            card.setOnTouchListener(null)
+            ViewCompat.replaceAccessibilityAction(card, AccessibilityActionCompat.ACTION_LONG_CLICK, null, null)
+            return
+        }
+        var at: PointF? = null
+        card.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> at = PointF(event.x, event.y)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> at = null
+            }
+            false
+        }
+        card.setOnLongClickListener {
+            val which = at?.let { heldClock(holder, times.size, it) } ?: 0
+            if (which < 0) return@setOnLongClickListener false
+            onHeld(alarm, (0 until alarm.timeCount()).first { alarm.timeAt(it) == times[which] }, card)
+            true
+        }
+        ViewCompat.replaceAccessibilityAction(
+            card, AccessibilityActionCompat.ACTION_LONG_CLICK, host.getString(R.string.alarm_hold_to_set), null
+        )
+    }
+
+    /** Which of the [count] times on [holder]'s card is at [at] on it: the nearest of its little clocks, or −1 past them. */
+    private fun heldClock(holder: AlarmHolder, count: Int, at: PointF): Int {
+        val card = holder.itemView as ViewGroup
+        fun place(view: View): RectF {
+            val box = Rect(0, 0, view.width, view.height)
+            card.offsetDescendantRectToMyCoords(view, box)
+            return RectF(box)
+        }
+        val analog = holder.dials.visibility == View.VISIBLE
+        val clock = place(if (analog) holder.dials else holder.timeBox)
+        if (at.x > clock.right + HELD_SLACK_DP * host.resources.displayMetrics.density) return -1
+        if (count == 1) return 0
+        if (!analog) {
+            // In type: the first over the others, which are one line.
+            val line = place(holder.extraTimes)
+            if (at.y < line.top) return 0
+            val letter = holder.extraTimes.getOffsetForPosition(at.x - line.left, at.y - line.top)
+            return 1 + holder.extraTimes.text.take(letter).split(BETWEEN_TIMES).lastIndex.coerceIn(0, count - 2)
+        }
+        val faces = facesOf(holder.dials).map { place(it) }
+        return faces.indices.minByOrNull { Math.hypot((faces[it].centerX() - at.x).toDouble(), (faces[it].centerY() - at.y).toDouble()) } ?: 0
+    }
+
+    /** The little clocks in [dials], in the order of the times they were made for — see [fillDials]. */
+    private fun facesOf(dials: ViewGroup): List<View> = (0 until dials.childCount).flatMap { i ->
+        val child = dials.getChildAt(i)
+        if (child is ClockView || child is DigitalClockView) listOf(child) else facesOf(child as ViewGroup)
+    }
+
+    /**
+     * Puts [alarm] on [holder]'s card, its times being [times]: all of it
+     * but the little clocks, which are made — see [fillDials] — and what
+     * its switch and a finger on it do, which is the list's.
+     */
+    fun dress(holder: AlarmHolder, alarm: Alarm, times: List<Pair<Int, Int>>) {
+        val analog = alarmsAreAnalog()
+        holder.timeBox.visibility = if (analog) View.GONE else View.VISIBLE
+        holder.dials.visibility = if (analog) View.VISIBLE else View.GONE
+
+        holder.time.text = HourText.large(prefs, times[0].first, times[0].second)
+        // A concept that happens four times a day says so under its
+        // first time, rather than pretending to be four alarms.
+        holder.extraTimes.text = times.drop(1).joinToString(BETWEEN_TIMES) {
+            written(it.first, it.second)
+        }
+        holder.extraTimes.visibility =
+            if (times.size > 1) View.VISIBLE else View.GONE
+
+        paintNextRing(holder, alarm)
+
+        holder.name.text = alarm.label.ifBlank { host.getString(R.string.alarm_label_hint) }
+        holder.name.alpha = if (alarm.label.isBlank()) 0.45f else 1f
+        holder.name.visibility = if (onStage && alarm.label.isBlank()) View.GONE else View.VISIBLE
+
+        // The weekday strip: lit letters are the days it rings on. A
+        // one-shot has no days to light, so it says what it is instead
+        // of showing seven dim letters that mean nothing.
+        val letters = weekdayLetters()
+        val lit = ContextCompat.getColor(host, R.color.accent)
+        val dim = ContextCompat.getColor(host, R.color.text_secondary)
+        val strip = SpannableString(letters.joinToString(" "))
+        var at = 0
+        for ((i, letter) in letters.withIndex()) {
+            val dayOfWeek = weekdayOrder()[i]
+            val on = (alarm.daysMask and (1 shl (dayOfWeek - 1))) != 0
+            strip.setSpan(
+                ForegroundColorSpan(if (on) lit else dim),
+                at, at + letter.length, 0
+            )
+            at += letter.length + 1
+        }
+        if (alarm.once) holder.days.setText(R.string.alarm_once)
+        else holder.days.text = strip
+
+        // Leading the row: whether this one goes off in the light or in
+        // the dark. No colour filter at all — the drawable carries the
+        // same tint as every other icon beside it, and forcing pure
+        // white made this one glyph stand out from a row it is supposed
+        // to belong to.
+        //
+        // An alarm that rings in the light *and* in the dark gets
+        // neither glyph. It used to be judged by its first time, so an
+        // alarm set for seven in the morning and eleven at night showed
+        // a sun and said nothing true: the icon is there to be read at
+        // a glance, and one that is half wrong is worse than none.
+        //
+        // Gone rather than merely invisible: an invisible one still
+        // holds its sixteen density-independent pixels open and the
+        // row begins with a hole. The rest of the marks move up and
+        // the line starts where a line should start.
+        //
+        // Beside a little dial it is which of the dial's two turns
+        // this is, the same as the colour of its dot on the big one.
+        // Digits have no turns to tell apart, and what is left to say
+        // beside them is what a sun says anywhere: that it is light.
+        val split = times.map { (h, m) ->
+            val up = if (analog) null else DayNight.sunIsUp(h * 60 + m)
+            up?.not() ?: DayNight.isDarkAt(h, m)
+        }.distinct()
+        if (split.size > 1) {
+            holder.iconDayNight.visibility = View.GONE
+            holder.iconDayNight.contentDescription = null
+        } else {
+            val dark = split.first()
+            holder.iconDayNight.visibility = View.VISIBLE
+            holder.iconDayNight.setImageResource(
+                if (dark) R.drawable.ic_moon else R.drawable.ic_sun
+            )
+            holder.iconDayNight.contentDescription = host.getString(
+                if (dark) R.string.a11y_night else R.string.a11y_day
+            )
+        }
+        // Views are recycled, and a filter set on a previous binding
+        // would otherwise still be on this one.
+        holder.iconDayNight.clearColorFilter()
+
+        // Icons appear only for what is actually switched on.
+        holder.soundName.text = soundLabel(alarm.sound)
+        val hasSnooze = alarm.snoozeMinutes > 0
+        holder.iconSnooze.visibility = if (hasSnooze) View.VISIBLE else View.GONE
+        // The glyph alone. The minutes were there because the number
+        // was known, not because anybody needed it: what a card is for
+        // is what this alarm will do to you, and "there is a snooze" is
+        // that. How long it is for is a question you ask inside the
+        // alarm, where you can change it.
+        holder.snoozeMin.visibility = View.GONE
+        holder.iconVibrate.visibility = if (alarm.vibrate) View.VISIBLE else View.GONE
+        holder.iconFlash.visibility = if (alarm.flash) View.VISIBLE else View.GONE
+        // Two things that are easy to set and then forget, and both
+        // change what happens at six in the morning: a sunrise for the
+        // screen that comes up slowly, and a multiplication sign for
+        // the alarm that will want an answer before it stops.
+        holder.iconGentle.visibility =
+            if (alarm.gentleWakeSeconds > 0) View.VISIBLE else View.GONE
+        holder.iconMission.visibility =
+            if (Mission.any(alarm.mission)) View.VISIBLE else View.GONE
+        // Which mission, not merely that there is one: a sum sign for
+        // the one that wants arithmetic, a phone shaking for the one
+        // that wants shaking. Two icons for two quite different things
+        // to be woken by is worth the extra drawable.
+        holder.iconMission.setImageResource(missionIcon(alarm.mission))
+        holder.iconMission.contentDescription =
+            missionLabel(alarm.mission, alarm.missionLevel)
+        holder.iconCalendar.visibility =
+            if (alarm.durationMinutes > 0) View.VISIBLE else View.GONE
+
+        val alpha = if (alarm.enabled) 1f else 0.4f
+        holder.time.alpha = alpha
+        holder.dials.alpha = alpha
+        holder.extraTimes.alpha = alpha
+        holder.days.alpha = alpha
+        holder.itemView.findViewById<View>(R.id.alarm_icons).alpha = alpha
     }
 
     /**
@@ -439,15 +546,22 @@ class AlarmCards(
      * mosaic. And the block is the same square whether it holds one face
      * or four, so the icon rows underneath line up all the way down the
      * list however the alarms are set.
+     *
+     * The one of the [wound]-th time, if there is one, is not still: it
+     * says what [now] says each time it is drawn — see [SettingSign].
      */
-    fun fillDials(row: LinearLayout, times: List<Pair<Int, Int>>) {
+    fun fillDials(row: LinearLayout, times: List<Pair<Int, Int>>, wound: Int = -1, now: () -> Long = { 0L }) {
         val density = host.resources.displayMetrics.density
         val gap = (4 * density).toInt()
         val block = (46 * density).toInt()
+        fun face(i: Int): View {
+            val (hour, minute) = times[i]
+            return if (i == wound && alarmsAreAnalog()) miniDial(hour, minute, now = now) else miniFace(hour, minute)
+        }
 
         if (times.size == 1) {
             row.addView(
-                miniFace(times[0].first, times[0].second),
+                face(0),
                 LinearLayout.LayoutParams(block, block)
             )
             return
@@ -469,9 +583,9 @@ class AlarmCards(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
             }
-            for ((column, t) in inLine.withIndex()) {
+            for (column in inLine.indices) {
                 strip.addView(
-                    miniFace(t.first, t.second),
+                    face(line * 2 + column),
                     LinearLayout.LayoutParams(small, small).apply {
                         if (column > 0) marginStart = gap
                     }
@@ -614,9 +728,10 @@ class AlarmCards(
 
     /**
      * The dial half of it: a small, still face showing one fixed time of
-     * day, wearing whatever shape and hour count the big clock wears.
+     * day, wearing whatever shape and hour count the big clock wears; or,
+     * given [now], the time that says.
      */
-    fun miniDial(hour: Int, minute: Int, sky: Boolean = false): ClockView {
+    fun miniDial(hour: Int, minute: Int, sky: Boolean = false, now: (() -> Long)? = null): ClockView {
         val fixedMs = (hour * 3_600_000L) + (minute * 60_000L)
         return ClockView(host).apply {
             touchHandsEnabled = false
@@ -637,7 +752,7 @@ class AlarmCards(
             // A constant "duration" makes the dial a static clock — and
             // saying so out loud is what lets it stop redrawing.
             staticFace = true
-            chronoProvider = { fixedMs }
+            chronoProvider = now ?: { fixedMs }
         }
     }
 

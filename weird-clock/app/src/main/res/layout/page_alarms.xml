@@ -95,6 +95,16 @@
             android:paddingBottom="96dp" />
     </LinearLayout>
 
+    <!-- And in the list's place while a time is wound on the dial beside
+         it: see SettingSign. Made the first time it is wanted. -->
+    <ViewStub
+        android:id="@+id/alarm_sign_stub"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:inflatedId="@+id/alarm_sign"
+        android:layout="@layout/sign_setting" />
+
     <TextView
         android:id="@+id/alarms_empty"
         android:layout_width="wrap_content"
