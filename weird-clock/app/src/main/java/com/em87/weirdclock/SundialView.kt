@@ -260,10 +260,11 @@ class SundialView @JvmOverloads constructor(
         // the arrow head sitting on a letter. There is no room to put the
         // ring outside the motto at full size — 1.20 of the plate plus the
         // arrow's nose is past the edge of the view — so the plate gives
-        // up the difference. Nothing is dropped: outside, pointing a phone
-        // at the sun, both are still there.
+        // up the difference, and enough of it for the arrow's letter to be
+        // whole at either side of the screen. Nothing is dropped: outside,
+        // pointing a phone at the sun, both are still there.
         val pointing = compass && Sundial.pointable(kind)
-        val r = min(w, h) * (if (pointing) 0.37f else 0.42f)
+        val r = min(w, h) * (if (pointing) POINTED_PLATE else 0.42f)
         val cx = w / 2f
         // The gnomon stands on the noon line, and the whole fan opens away
         // from it — so the dial's centre is not the plate's centre. A
@@ -1147,33 +1148,37 @@ class SundialView @JvmOverloads constructor(
         arrowhead(cx, cy, r, -Math.PI / 2.0, PLACE_BASE, PLACE_TIP)
         canvas.drawPath(path, fill)
         // The head, standing on the ring where the meridian is.
-        val hx = cx + (cos(at) * ring).toFloat()
-        val hy = cy + (sin(at) * ring).toFloat()
         fill.color = if (good) GREEN else theme.secondHand
         fill.alpha = if (bearing == null) 110 else 255
-        val nose = r * 0.09f
         arrowhead(cx, cy, r, at, ARROW_BASE, ARROW_TIP)
         canvas.drawPath(path, fill)
         // And which way it is pointing, in one letter, because an arrow
         // on a rim with no letter beside it is an arrow that could be
-        // pointing at anything.
+        // pointing at anything. Just past its tip and as near to it all the
+        // way round, so that it is whole on the screen all the way round:
+        // it stood further out, and with the arrow within twenty degrees of
+        // either side was cut by the edge, and at the side was off it.
         ink.typeface = CUT
-        ink.textAlign = Paint.Align.CENTER
+        ink.textAlign = Paint.Align.LEFT
         ink.textSize = r * 0.10f
         ink.color = if (good) GREEN else theme.numeral
         ink.alpha = if (bearing == null) 110 else 235
+        val letter = context.getString(if (latitude >= 0.0) R.string.compass_north else R.string.compass_south)
+        ink.getTextBounds(letter, 0, letter.length, letterBox)
+        val out = LETTER_FROM * r + (abs(cos(at)) * letterBox.width() + abs(sin(at)) * letterBox.height()) / 2.0
         canvas.drawText(
-            context.getString(
-                if (latitude >= 0.0) R.string.compass_north else R.string.compass_south
-            ),
-            hx + (cos(at) * nose * 2.1f).toFloat(),
-            hy + (sin(at) * nose * 2.1f).toFloat() + ink.textSize * 0.36f,
+            letter,
+            (cx + cos(at) * out).toFloat() - letterBox.exactCenterX(),
+            (cy + sin(at) * out).toFloat() - letterBox.exactCenterY(),
             ink
         )
+        ink.textAlign = Paint.Align.CENTER
         ink.alpha = 255
         fill.alpha = 255
         line.alpha = 255
     }
+
+    private val letterBox = android.graphics.Rect()
 
     /**
      * An arrowhead pointing out from the middle along [angle], from [base]
@@ -1195,8 +1200,7 @@ class SundialView @JvmOverloads constructor(
         /**
          * The arrow's base and tip, as shares of the plate's radius: across
          * its ring, which is at 1.20, and clear of the motto, which stands
-         * to about 1.12 — and inside a screen 2.7 plates wide with the
-         * arrow at either side of it.
+         * to about 1.12.
          */
         const val ARROW_BASE = 1.17f
         const val ARROW_TIP = 1.30f
@@ -1204,6 +1208,17 @@ class SundialView @JvmOverloads constructor(
         /** Its place's, larger by a third and more round the same point of the ring. */
         const val PLACE_BASE = 1.15f
         const val PLACE_TIP = 1.33f
+
+        /** Where the arrow's letter begins: past its tip, and past its place's. */
+        const val LETTER_FROM = 1.34f
+
+        /**
+         * The plate's radius with the compass round it, as a share of the
+         * screen's width: all of that has to be on the screen with the
+         * arrow at either side of it, the letter and a little over, which
+         * is to 1.43 of the plate.
+         */
+        const val POINTED_PLATE = 0.35f
 
         /** How much of its colour the place is drawn with: enough to be seen, not enough to be taken for the arrow. */
         const val PLACE_ALPHA = 110

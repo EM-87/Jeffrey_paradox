@@ -37,7 +37,7 @@ class SundialArrowPlaceTest {
     private val h = 2673
 
     /** As the card has it: the plate's radius with the compass on, and its middle. */
-    private val r = 0.37f * w
+    private val r = SundialView.POINTED_PLATE * w
     private val cx = w / 2f
     private val cy = h / 2f
 
@@ -182,6 +182,53 @@ class SundialArrowPlaceTest {
             assertTrue("the arrow at $off° is wider than it is long: $long by $wide", long >= 0.95 * wide)
             assertTrue("the arrow at $off° does not narrow outwards: $atBase near its base, $nearTip near its tip", atBase > 3 * nearTip)
             assertTrue("the arrow at $off° runs off the screen", left > 0 && right < w - 1)
+        }
+    }
+
+    /**
+     * The letter in front of the arrow's tip — N, or S below the equator —
+     * is whole whichever way the arrow points: it was cut by the edge of
+     * the screen with the arrow within twenty degrees of either side, and at
+     * the side there was none. As large as it is at the foot of the ring,
+     * where there is all the room it wants; and next to the tip, which it
+     * does not touch.
+     */
+    @Test
+    fun `the arrow's letter is whole all the way round, and clear of its tip`() {
+        /** The letter's ink [off] degrees round: what is there past the arrow's place and is not with the arrow a quarter of the way on. */
+        fun letter(off: Int): List<Pair<Int, Int>> {
+            val map = dial(off.toDouble(), "sundial-letter-$off")
+            val other = dial(off + 90.0, "sundial-letter-other")
+            val at = Math.toRadians(off - 90.0)
+            val found = ArrayList<Pair<Int, Int>>()
+            for (y in Math.round(cy - 1.5f * r)..Math.round(cy + 1.5f * r)) for (x in 0 until w) {
+                val dx = x - cx
+                val dy = y - cy
+                val from = Math.hypot(dx.toDouble(), dy.toDouble()) / r
+                if (from < SundialView.ARROW_TIP + 0.005 || from > 1.55) continue
+                if (Math.abs(Math.atan2(dy * Math.cos(at) - dx * Math.sin(at), dx * Math.cos(at) + dy * Math.sin(at))) > Math.toRadians(12.0)) continue
+                val p = map.getPixel(x, y)
+                val q = other.getPixel(x, y)
+                val d = Math.abs((p shr 16 and 0xFF) - (q shr 16 and 0xFF)) +
+                    Math.abs((p shr 8 and 0xFF) - (q shr 8 and 0xFF)) + Math.abs((p and 0xFF) - (q and 0xFF))
+                if (d > 200) found += x to y
+            }
+            return found
+        }
+        val whole = letter(180)
+        fun wide(ink: List<Pair<Int, Int>>) = ink.maxOf { it.first } - ink.minOf { it.first } + 1
+        fun high(ink: List<Pair<Int, Int>>) = ink.maxOf { it.second } - ink.minOf { it.second } + 1
+        println("MEASURE the letter at the foot: ${wide(whole)} by ${high(whole)}, ${whole.size} pixels, the plate ${Math.round(r)}")
+        assertTrue("no letter at the foot of the ring", whole.size > 100)
+        for (off in listOf(-165, -135, -105, -95, -90, -85, -75, -60, -45, -30, 30, 45, 60, 75, 85, 90, 95, 105, 135, 165)) {
+            val ink = letter(off)
+            assertTrue("no letter at $off°", ink.isNotEmpty())
+            assertEquals("the letter at $off° is not as wide", wide(whole).toFloat(), wide(ink).toFloat(), 2f)
+            assertEquals("the letter at $off° is not as high", high(whole).toFloat(), high(ink).toFloat(), 2f)
+            assertEquals("the letter at $off° has less ink", whole.size.toFloat(), ink.size.toFloat(), whole.size * 0.15f)
+            val near = ink.minOf { (x, y) -> Math.hypot((x - cx).toDouble(), (y - cy).toDouble()) / r }
+            assertTrue("the letter at $off° is on the arrow's tip: at $near", near > SundialView.ARROW_TIP + 0.02)
+            assertTrue("the letter at $off° is out on its own: at $near", near < SundialView.ARROW_TIP + 0.09)
         }
     }
 }
