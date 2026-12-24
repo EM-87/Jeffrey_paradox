@@ -2335,7 +2335,7 @@ Lo que queda, y lo que conviene saber:
 - **El widget no se derrite**: es una imagen que se pinta una vez por minuto.
 - **La luz de las ciudades antes de 1992 es una suposición**; de ese año a 2017 está medida.
 - **En el APK de la 40.37 la explicación de las luces del globo pierde su última línea en las
-  pantallas más estrechas** (320 puntos; la de Eduardo tiene 411). Corregido en la rama, para la siguiente.
+  pantallas más estrechas** (320 puntos; la de Eduardo tiene 411). Corregido en la 40.38.
 - **Eduardo la ha probado por encima en su M31** el 24 de diciembre y no ha encontrado fallos.
 - **Esta versión se hizo dos veces**: la máquina de trabajo se reinició con todo sin guardar y
   se rehízo el mismo día. Desde entonces se guarda en la rama a cada avance, y las
@@ -2397,3 +2397,10 @@ Suite entera, en cuatro tandas: 2677 pruebas, y no falla ninguna. Lint: 0 errore
 (114 en la 40.37; el nuevo, que al tumbar el teléfono se rehacen todas las tarjetas, que es lo que
 se quiere). APK 40.38 (versión 219), 9 026 861 bytes (9748 más que la 40.37), md5
 `b1388b8208225fb1ddcce44035b28243`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **No se ha visto en ningún teléfono**: ni en el M31, ni en el emulador, que en dos intentos no
+  terminó de arrancar. El gesto de las alarmas está probado con toques sobre la ventana de la
+  app, de la pulsación larga al ✓, pasando por girar las agujas.
+- **Nubes bajas del océano Austral, de noche**: falta más de la cuarta parte.
