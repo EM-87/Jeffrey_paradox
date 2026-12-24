@@ -2313,9 +2313,9 @@ A oscuras, 0,0 lux. El salón de noche, 7 u 8. La linterna, de 200 a un palmo a 
 sensor. Con ellas la pintura luminiscente queda como estaba: un golpe de linterna encima del
 sensor la carga más que nada, y a un palmo la deja a media carga. Falta la ventana de día.
 
-Rompiendo a propósito 47 cosas de lo nuevo, las pruebas notaron 40; las 7 que se escaparon tienen ya prueba nueva. Repetidas esas y las que faltaban, notan 24 más. Sin que las note ninguna: nothing is let go of; a map for every month; the lamps of every age; the photograph's lamps in full; the season of the hour.
+Rotas a propósito 68 cosas de lo nuevo, alguna prueba nota 68; de ellas nueve, después de escribir la que faltaba.
 
-Las 258 pruebas de lo tocado pasan. Suite entera: 977 pruebas, 2 fallan: Build failed with an exception.; RowFitTest :: the lights and the clouds have room for all they say; SoftWatchTest :: a hand that jumps does not stay where it was. (1 tandas no llegaron a correr.) Lint: 0 errores y 114 avisos (114 en la 40.36). APK 40.37 (versión 218), 9 017 113 bytes (36260 más que la 40.36), md5
+Las 258 pruebas de lo tocado pasan. Suite entera, en tandas: 2649 pruebas. Fallan 1: SoftWatchTest :: a hand that jumps does not stay where it was; tandas sin correr: 0. Lint: 0 errores y 114 avisos (114 en la 40.36). APK 40.37 (versión 218), 9 017 113 bytes (36260 más que la 40.36), md5
 `f0114f89fe9368d1554fdf3a332849d8`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
 En el emulador (Android 11) se vieron la neblina y el fallo de los widgets con la 40.36, y que la nueva trae el reloj al frente; el APK final no se ha visto en él.
 
@@ -2323,6 +2323,8 @@ Lo que queda, y lo que conviene saber:
 
 - **El widget no se derrite**: es una imagen que se pinta una vez por minuto.
 - **La luz de las ciudades antes de 1992 es una suposición**; de ese año a 2017 está medida.
+- **En el APK de la 40.37 la explicación de las luces del globo pierde su última línea en las
+  pantallas más estrechas** (320 puntos; la de Eduardo tiene 411). Corregido en la rama, para la siguiente.
 - **Nada de esto se ha visto en su teléfono.**
 - **Esta versión se hizo dos veces**: la máquina de trabajo se reinició con todo sin guardar y
   se rehízo el mismo día. Desde entonces se guarda en la rama a cada avance, y las
