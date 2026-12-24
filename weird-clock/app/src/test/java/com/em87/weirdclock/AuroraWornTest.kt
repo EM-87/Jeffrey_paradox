@@ -620,6 +620,33 @@ class AuroraWornTest {
         for ((h, sum) in hours.zip(lit)) if (h >= 6.0) assertEquals("an aurora $h hours ahead of now", 0L, sum)
     }
 
+    /** Nor does the one photographed stay on it: last night's arcs go with last night's clouds. */
+    @Test
+    fun `turned ahead of now the photographed aurora goes as well`() {
+        put("gibs-lights-raw-aurora.png", "gibs-lights-clean-aurora.png", "2026-11-08", "2026-11-07")
+        val now = utc("2026-11-08", 1.5)
+        val sky = NightLightStore.skyFor(context, now, now)!!
+        assertNotNull("the photograph has no aurora on it", sky.haze)
+        fun of(haze: Boolean) = NightLightStore.Sky(
+            sky.mode, sky.clean, sky.raw, sky.residueFloor, sky.rawFloor, if (haze) sky.haze else null, sky.hazeFloor, sky.believed, sky.oval, null
+        )
+        /** What it adds to the world [hours] ahead of now, in greens. */
+        fun light(hours: Int): Long {
+            fun turned(of: NightLightStore.Sky) = shoot(globe(Hemisphere.View.NORTH, now, of).apply { windForTest(hours * hour) })
+            val with = turned(of(true))
+            val bare = turned(of(false))
+            var sum = 0L
+            for (y in 0 until 1000 step 4) for (x in 0 until 1000 step 4) sum += Math.abs(green(with, x, y) - green(bare, x, y))
+            return sum
+        }
+        val lit = listOf(0, 3, 6, 12).associateWith { light(it) }
+        println("MEASURE the photographed aurora on the north of the world, turned ahead of now by the hour: $lit")
+        assertTrue("there is none to begin with", lit[0]!! > 1_000)
+        assertTrue("half way there is not about half of it", lit[3]!! in lit[0]!! * 3 / 10..lit[0]!! * 7 / 10)
+        assertEquals("last night's aurora six hours ahead of now", 0L, lit[6])
+        assertEquals("last night's aurora tomorrow", 0L, lit[12])
+    }
+
     /** Worked out once and kept: not at every frame, and again when the world has turned a step under the sun. */
     @Test
     fun `standing still it is worked out once`() {

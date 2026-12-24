@@ -305,18 +305,36 @@ class SightingTest {
         assertTrue("the stars of another age", on.sameAs(of))
     }
 
+    /** Where the arm lies in the picture, in degrees clockwise from up: half way out on the glass its brass is what is redder than it is blue, a star or two apart. */
+    private fun armIn(on: Bitmap): Double {
+        val r = on.width * 0.37f * Nocturnal.WINDOW * 0.5f
+        val brass = (0 until 720).filter {
+            val p = on.getPixel((on.width / 2 + r * sin(Math.toRadians(it / 2.0))).toInt(), (on.height / 2 - r * cos(Math.toRadians(it / 2.0))).toInt())
+            (p shr 16 and 0xFF) - (p and 0xFF) > 30
+        }
+        fun from(at: Int) = brass.map { Math.IEEEremainder(it - at.toDouble(), 720.0) }.filter { Math.abs(it) <= 8 }
+        val about = (0 until 720).maxByOrNull { from(it).size }!!
+        assertTrue("there is no arm on the glass", from(about).size > 2)
+        return (about + from(about).average()) / 2
+    }
+
     /** Found, the hour under the arm on the glass is the hour it is by the sun, however the phone is turned: read off the picture's own angles. */
     @Test
     fun `found, it tells the time`() {
         for (roll in listOf(0.0, 30.0)) {
             val v = dial()
-            v.hold(phone(1.0, 41.0, roll), 3_000)
+            val looking = armIn(v.hold(phone(150.0, 40.0, roll), 3_000))
+            val on = v.hold(phone(1.0, 41.0, roll), 3_000)
             assertTrue(v.sightingForTest().found)
             val sky = Nocturnal.Sky(christmasEve, 40.4, -3.7)
             val stands = Nocturnal.armAngle(sky, DoubleArray(3))
             val shown = v.sightingForTest().held(phone(1.0, 41.0, roll), 1_600, stands = stands)!!
             val hours = Nocturnal.hoursAt(shown.arm - shown.ring, stands, Nocturnal.solarHours(christmasEve, -3.7), true)
             assertEquals("turned $roll", Nocturnal.solarHours(christmasEve, -3.7), hours, 0.02)
+            // And that is where it is drawn; which until there is something to read is straight down.
+            println("MEASURE turned %.0f, the arm in the picture: looking for the star at %.1f, found at %.1f, to be at %.1f".format(roll, looking, armIn(on), Math.toDegrees(shown.arm)))
+            assertEquals("the arm is not where it says, turned $roll", 0.0, Math.IEEEremainder(armIn(on) - Math.toDegrees(shown.arm), 360.0), 2.0)
+            assertEquals("the arm does not hang, turned $roll", 0.0, Math.abs(Math.IEEEremainder(looking - 180.0, 360.0)) - roll, 3.0)
         }
     }
 
@@ -334,7 +352,9 @@ class SightingTest {
         assertTrue("and goes on asking for frames", !v.sightingForTest().moving)
         v.held = true
         v.compass = false
-        val out = v.hold(up, 64)
+        // Out of the hand, however the phone is held it is as if nothing said how.
+        val out = v.hold(up, 1_500)
+        assertTrue("out of the hand it goes with the phone", out.sameAs(v.hold(null, 64)))
         v.compass = true
         assertFalse(out.sameAs(v.hold(up, 1_500)))
         v.hold(null, 64)

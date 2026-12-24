@@ -337,6 +337,51 @@ class SoftWatchTest {
         assertTrue("and it is not the firm dial again", clock.shot().sameAs(dial(soft = 0f).shot()))
     }
 
+    /**
+     * That the sheet [byItself] is made of is the one that has been drawn
+     * [whole]. The minute hand and the hour's have gone on by a fraction of
+     * a degree at the most since the last time all of it was, which is a
+     * grey or two along their edges and in their shadows: away from them
+     * there is nothing to tell the two apart. A second hand left behind, or
+     * its shadow, would be thirty or more.
+     */
+    private fun assertSameSheet(what: String, byItself: ClockView, whole: ClockView) {
+        val one = byItself.softSheetForTest()!!
+        val other = whole.softSheetForTest()!!
+        val hands = listOf(ClockView.Hand.MINUTE, ClockView.Hand.HOUR).map { byItself.handAngleForTest(it) }
+        val middle = one.width / 2
+        for (y in 0 until one.height step 2) for (x in 0 until one.width step 2) {
+            val p = one.getPixel(x, y)
+            val q = other.getPixel(x, y)
+            if (p == q) continue
+            val d = maxOf(Math.abs((p shr 16 and 0xFF) - (q shr 16 and 0xFF)), Math.abs((p ushr 24) - (q ushr 24)))
+            val here = Math.toDegrees(Math.atan2((x - middle).toDouble(), (middle - y).toDouble()))
+            val byAHand = Math.hypot((x - middle).toDouble(), (y - middle).toDouble()) < middle * 0.25 ||
+                hands.any { hand -> Math.abs(Math.IEEEremainder(here - hand, 180.0)) < 14.0 }
+            assertTrue("$what: $d of 255 at $x, $y of ${one.width}", d <= if (byAHand) 60 else 5)
+        }
+    }
+
+    /** While the dial is still running a hand that ticks is drawn by itself too, and has gone further each time than there is room for round it: it is not left where it was. */
+    @Test
+    fun `a hand that jumps does not stay where it was`() {
+        val ticker = ClockView::class.java.getDeclaredField("ticker").apply { isAccessible = true }
+        val v = dial().apply { held(0f, 1f) }
+        val from = TimeKeeper.nowMs()
+        v.run(1_500)
+        assertTrue("it is there already", v.softForTest()[0] in 0.1..0.9)
+        for (seconds in listOf(2, 4)) {
+            TimeKeeper.standingAtForTest = from + seconds * 1_000L
+            ShadowSystemClock.advanceBy(Duration.ofMillis(700))
+            (ticker.get(v) as Runnable).run()
+            v.shot()
+            val whole = dial().apply { held(0f, 1f) }
+            TimeKeeper.standingAtForTest = from + seconds * 1_000L
+            whole.run(300)
+            assertSameSheet("after $seconds seconds", v, whole)
+        }
+    }
+
     /** Between two seconds a hand that sweeps is all that is drawn again, and it is as if all of it had been. */
     @Test
     fun `a sweeping hand is drawn by itself, and leaves nothing behind`() {
@@ -362,25 +407,7 @@ class SoftWatchTest {
             val a = byItself.shot()
             val b = whole.shot()
             if (step % 11 != 0) partly++
-            val one = byItself.softSheetForTest()!!
-            val other = whole.softSheetForTest()!!
-            // The minute hand and the hour's have gone on by a tenth of a
-            // degree at the most since the last whole one, which is a grey
-            // or two along their edges and in their shadows: away from them
-            // there is nothing to tell the two apart. A second hand's own
-            // shadow, left behind, would be thirty.
-            val hands = listOf(ClockView.Hand.MINUTE, ClockView.Hand.HOUR).map { byItself.handAngleForTest(it) }
-            val middle = one.width / 2
-            for (y in 0 until one.height step 2) for (x in 0 until one.width step 2) {
-                val p = one.getPixel(x, y)
-                val q = other.getPixel(x, y)
-                if (p == q) continue
-                val d = maxOf(Math.abs((p shr 16 and 0xFF) - (q shr 16 and 0xFF)), Math.abs((p ushr 24) - (q ushr 24)))
-                val here = Math.toDegrees(Math.atan2((x - middle).toDouble(), (middle - y).toDouble()))
-                val byAHand = Math.hypot((x - middle).toDouble(), (y - middle).toDouble()) < middle * 0.25 ||
-                    hands.any { hand -> Math.abs(Math.IEEEremainder(here - hand, 180.0)) < 14.0 }
-                assertTrue("step $step: $d of 255 at $x, $y of ${one.width}", d <= if (byAHand) 60 else 5)
-            }
+            assertSameSheet("step $step", byItself, whole)
         }
         assertTrue(partly > 100)
     }
@@ -424,7 +451,14 @@ class SoftWatchTest {
             android.hardware.SensorEvent::class.java.getField("values").apply { isAccessible = true }.set(event, floatArrayOf(x, y, 0f))
             sensors.sendSensorEventToListeners(event)
         }
+        // It has come to rest, and no frame is drawn of it while it is held as it was; turned, it is woken by that.
+        val frameAsked = ClockView::class.java.getDeclaredField("frameAsked").apply { isAccessible = true }
+        idle(50)
+        assertFalse("at rest it goes on having itself drawn", frameAsked.getBoolean(v))
+        repeat(60) { reading(0f, 9.81f) }
+        assertFalse("held as it was it has itself drawn", frameAsked.getBoolean(v))
         repeat(60) { reading(9.81f, 0f) }
+        assertTrue("turned onto its side it does not wake", frameAsked.getBoolean(v))
         idle(50)
         v.run(8_000)
         assertTrue("it goes on hanging down a screen on its side: ${v.softForTest().toList()}", Math.abs(v.softForTest()[1]) > 0.95)
@@ -585,7 +619,8 @@ class SoftWatchTest {
             assertFalse(prefs.getBoolean(Prefs.SOFT_WATCH, true))
             row.performClick()
             assertTrue(prefs.getBoolean(Prefs.SOFT_WATCH, true))
-            // However long is spent in the settings after.
+            // The weather may land meanwhile, which dresses the dial where nobody sees it; and however long is spent in the settings after.
+            MainActivity::class.java.getDeclaredMethod("showWeather").apply { isAccessible = true }.invoke(c.get())
             idle(30_000)
             settings.pause()
             c.restart().start().resume()
