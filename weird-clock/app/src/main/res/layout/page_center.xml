@@ -68,6 +68,14 @@
             android:padding="8dp"
             android:visibility="gone" />
 
+        <!-- The last night of a year over the clocks that have no hands:
+             see NewYearView. Taken out of the layout on the dial, which has
+             its own. -->
+        <com.em87.weirdclock.NewYearView
+            android:id="@+id/new_year_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
         <!-- World-clock bubbles sit below the gear, which stays pressable. -->
         <FrameLayout
             android:id="@+id/bubble_layer"

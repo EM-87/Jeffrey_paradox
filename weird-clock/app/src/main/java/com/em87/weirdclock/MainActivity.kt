@@ -132,6 +132,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
     /** The clock with no hands, on the faces that have one. */
     private var digitalView: DigitalClockView? = null
+
+    /** The last night of a year over a clock that has no hands: null on the dial, that has it on itself. */
+    private var newYearView: NewYearView? = null
     private var sundialView: SundialView? = null
     private var hemisphereView: HemisphereView? = null
 
@@ -1103,7 +1106,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * reaches nothing inside it. Unlocked, it is the clock's as ever.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) exhibit.touched()
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            exhibit.touched()
+            newYearView?.touched()
+        }
         if (nightstand && ev.actionMasked == MotionEvent.ACTION_DOWN && lockedAway()) {
             if (android.os.Build.VERSION.SDK_INT >= 26) {
                 getSystemService(android.app.KeyguardManager::class.java)
@@ -2781,6 +2787,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         digitalView = root.findViewById(R.id.digital_view)
         sundialView = root.findViewById(R.id.sundial_view)
         hemisphereView = root.findViewById(R.id.hemisphere_view)
+        newYearView = root.findViewById<NewYearView>(R.id.new_year_view).also { it.since = ::sinceNewYear }
         // The world comes in over its dial each time it comes on — see
         // [HemisphereView.enter] — except beside the sky, see [ExhibitRoom].
         hemisphereView?.entersOpened = true
@@ -2869,6 +2876,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             hemisphereView = null
         } else {
             hemisphereView?.visibility = View.VISIBLE
+        }
+        if (keep == R.id.clock_view) {
+            newYearView?.let { (it.parent as? ViewGroup)?.removeView(it) }
+            newYearView = null
         }
         // The dial is the exception: the stopwatch, the calendar and the
         // sand all take their styling off it, and a detached view answers
@@ -4889,6 +4900,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         applyDigitalPreferences(cv.theme)
         applySundialPreferences(cv.theme)
         applyHemispherePreferences(cv.theme)
+        newYearView?.let {
+            it.pale = !face.alwaysNight && ClockThemes.isPaleByDay(cv.theme)
+            it.dimmed = cv.theme.dimmed
+        }
         // The sky on the calendar's card wears whatever the clock does,
         // and is told the same things about the solar system: it is the
         // same object doing the same job on a different page.
@@ -5255,6 +5270,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             if (kept) rehearse()
         }
         val since = sinceNewYear()
+        newYearView?.kept = kept && Snowfall.there(since)
+        sayTheNewYear(if (kept && current() == Card.CLOCK) since else null)
         if (yearAheadMs != 0L && (!kept || current() != Card.CLOCK || NewYear.rehearsed(since))) {
             stopRehearsing()
             return
@@ -5263,6 +5280,17 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         if (nightstand && appliedNightDim) return
         if (!Bells.mayStrike(prefs.getString(Prefs.BELL_PRIORITY, Bells.PRIORITY_ALARM), AlarmService.ringing)) return
         chimePlayer.ringInTheYear { sinceNewYear() }
+    }
+
+    private var yearSaid: NewYear.Words? = null
+
+    /** What is written on the clock that night, for whoever is having it read out: once, as it comes. */
+    private fun sayTheNewYear(since: Long?) {
+        val words = since?.let { NewYear.words(it) }
+        if (words == yearSaid) return
+        yearSaid = words
+        if (since == null || words == null) return
+        window.decorView.announceForAccessibility(NewYearArt.said(this, words, NewYear.yearOf(TimeKeeper.nowMs() + yearAheadMs - since)))
     }
 
     /**
@@ -5863,6 +5891,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         exhibit.furnish()
         // Bubbles belong to the clock, and fade with it.
         fadeCard(bubbleLayer, row == Row.MIDDLE && !setting, raise = false)
+        fadeCard(newYearView, row == Row.MIDDLE && !setting, raise = false)
         showReassembleIfNeeded()
         // The dial that is about to appear starts its hands where the one
         // leaving has them, and covers the distance itself. Seeded before

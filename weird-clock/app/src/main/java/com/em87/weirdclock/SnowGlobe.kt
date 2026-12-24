@@ -58,6 +58,9 @@ class SnowGlobe(seed: Int = 31) {
         var lying = false; internal set
         /** Seconds since it was in the air: it is not to be seen at once. */
         var age = 0.0; internal set
+
+        /** For the tests: how fast it goes down the screen. */
+        internal fun vyForTest(): Double = vy
     }
 
     private val random = Random(seed)
@@ -335,7 +338,7 @@ class SnowGlobe(seed: Int = 31) {
         val which = random.nextDouble()
         val much = random.nextDouble()
         return when {
-            which < 0.60 -> another(Kind.DOT).also { it.size = 0.006 + 0.004 * much; it.falls = 0.20 + 0.12 * much; it.sways = 0.05 }
+            which < 0.60 -> another(Kind.DOT).also { it.size = 0.006 + 0.004 * much; it.falls = SLOWEST + 0.12 * much; it.sways = 0.05 }
             which < 0.90 -> another(Kind.FLAKE).also { it.size = 0.010 + 0.006 * much; it.falls = 0.28 + 0.14 * much; it.sways = 0.08 }
             else -> another(Kind.CRYSTAL).also { it.size = 0.022 + 0.014 * much; it.falls = 0.34 + 0.12 * much; it.sways = 0.12 }
         }.also {
@@ -363,6 +366,29 @@ class SnowGlobe(seed: Int = 31) {
         bit.y = downX * s - downY * low * 0.985
         bit.vx = downX * bit.falls
         bit.vy = downY * bit.falls
+    }
+
+    /**
+     * As if it had been coming down for a long time: all there would have
+     * been in as long as the slowest take, each as far down as it would be
+     * by now, and without those that would be lying.
+     */
+    fun snowing() {
+        val long = 2.0 * halfTall / SLOWEST
+        repeat((perSecond * long).toInt()) {
+            val n = bits.size
+            fall()
+            if (bits.size == n) return
+            val bit = bits[n]
+            val t = random.nextDouble() * long
+            bit.x += downX * bit.falls * t
+            bit.y += downY * bit.falls * t
+            bit.age += t
+            if (hypot(bit.x, bit.y) < 0.98 * top[binOf(bit.x, bit.y)]) return@repeat
+            bits.removeAt(n)
+            spare.add(bit)
+            flying--
+        }
     }
 
     /** A handful of paper thrown up from the middle. */
@@ -651,6 +677,9 @@ class SnowGlobe(seed: Int = 31) {
 
         /** How many come down in a second when it snows as hard as it does, in a round case. */
         private const val PER_SECOND = 27.0
+
+        /** How far the slowest come down in a second. */
+        private const val SLOWEST = 0.20
 
         /** What a flake is of what lies; and one that has just come from above, that adds little: how much lies is told by the hour. */
         private const val FLAKE_IS = 0.00034

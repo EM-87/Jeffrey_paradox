@@ -276,6 +276,35 @@ class SnowGlobeTest {
         assertFalse(globe.moving)
     }
 
+    /** Looked into in the middle of a snowfall: as many as there would be, all the way down, and none of them out of it. */
+    @Test
+    fun `it has been snowing for a long time`() {
+        for (walls in listOf(DoubleArray(bins) { 1.0 }, screen())) {
+            fun made() = SnowGlobe().also {
+                it.shape(walls)
+                it.level = 0.5
+                it.settle()
+                it.falling = 1.0
+            }
+            val waited = made()
+            waited.seconds(40.0)
+            val at = made()
+            at.snowing()
+            println("MEASURE ${at.flying} at once, and ${waited.flying} after forty seconds")
+            assertEquals(waited.flying.toDouble(), at.flying.toDouble(), waited.flying * 0.25)
+            assertEquals(at.flying, at.bits.size)
+            val low = walls[bins / 4]
+            for (part in 0 until 4) {
+                val from = low * (part / 2.0 - 1.0)
+                assertTrue("none in the ${part}th of four", at.bits.count { it.y >= from && it.y < from + low / 2 } > at.flying / 12)
+            }
+            for (bit in at.bits) {
+                val i = Math.floorMod(Math.floor(atan2(bit.y, bit.x) / (2 * PI / bins)).toInt(), bins)
+                assertTrue(hypot(bit.x, bit.y) < at.top[i])
+            }
+        }
+    }
+
     /** Never more than there is room for, whatever is asked for. */
     @Test
     fun `there is an end to how many there are`() {
