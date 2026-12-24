@@ -118,7 +118,10 @@ clock, not a background chime service).
   want, shown as blocks sorted by time. Tap + to add one; tap a time to
   edit it — the screen jumps to the clock dial running the countdown's
   wind-to-set engine under a "Set alarm time" banner: wind the hands to
-  the alarm time (with magnets and haptics) and confirm with ✓. Also toggle each alarm on/off, set it to repeat every day, weekdays
+  the alarm time (with magnets and haptics) and confirm with ✓. With the
+  phone on its side, alarms stand beside the clock and are only switched on
+  and off: hold a card's little clock and its hour is wound on the big dial,
+  with ✓ and ✗ in its place. Also toggle each alarm on/off, set it to repeat every day, weekdays
   only (Mon–Fri) or weekends only (Sat–Sun), and pick a sound per alarm:
   *bells*, *digital beep* (classic square-wave beep-beep-beep-beep), or
   *crying baby* — a real newborn recording (CC0, by "the_yura" via
