@@ -240,10 +240,10 @@ class ShadowLengthInHandTest {
         val level = dial(0.0).shadowRay!![4]
         val plateRadius = level / ((cos(phi) + sin(phi) / tan(Math.toRadians(sun.altitudeDeg))) * Sundial.STYLE_LENGTH).toFloat()
         // On a plate that is larger on a table than in the hand, where
-        // it gives up room to the ring of the compass: 0.42 of the view
-        // against 0.37.
+        // it gives up room to the ring of the compass and its arrow: 0.42 of
+        // the view against 0.35.
         assertEquals(
-            Sundial.shadowReach(sun.altitudeDeg) * Sundial.FULL_REACH * plateRadius * 0.42f / 0.37f, table.shadowRay!![4], 2f
+            Sundial.shadowReach(sun.altitudeDeg) * Sundial.FULL_REACH * plateRadius * 0.42f / SundialView.POINTED_PLATE, table.shadowRay!![4], 2f
         )
         println("MEASURE at this noon the shadow is %.0f px on a table and %.0f in a hand held level".format(table.shadowRay!![4], level))
     }

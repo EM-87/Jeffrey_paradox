@@ -276,7 +276,7 @@ class SightingTest {
         assertTrue("Capella is not in the hole: ${light(at.getPixel(320, 320))}", light(at.getPixel(320, 320)) > 500)
         // Held level, the sky is over the middle of the window and the ground under it.
         val level = v.hold(phone(100.0, 1.0), 2_500)
-        val r = 640 * 0.37f * Nocturnal.WINDOW
+        val r = 640 * SundialView.POINTED_PLATE * Nocturnal.WINDOW
         fun mean(y0: Int, y1: Int): Double {
             var sum = 0.0
             var n = 0
@@ -307,7 +307,7 @@ class SightingTest {
 
     /** Where the arm lies in the picture, in degrees clockwise from up: half way out on the glass its brass is what is redder than it is blue, a star or two apart. */
     private fun armIn(on: Bitmap): Double {
-        val r = on.width * 0.37f * Nocturnal.WINDOW * 0.5f
+        val r = on.width * SundialView.POINTED_PLATE * Nocturnal.WINDOW * 0.5f
         val brass = (0 until 720).filter {
             val p = on.getPixel((on.width / 2 + r * sin(Math.toRadians(it / 2.0))).toInt(), (on.height / 2 - r * cos(Math.toRadians(it / 2.0))).toInt())
             (p shr 16 and 0xFF) - (p and 0xFF) > 30
@@ -410,7 +410,7 @@ class SightingTest {
             TimeKeeper.standingAtForTest = ms
             // A little to one side, clear of the instrument's own hole and arm.
             val on = v.hold(phone(az - 12.0 / cos(Math.toRadians(alt)), alt - 2.0), 2_500)
-            val size = 900 * 0.37 * Nocturnal.WINDOW * 0.034
+            val size = 900 * SundialView.POINTED_PLATE * Nocturnal.WINDOW * 0.034
             var bright = 0
             for (y in 200 until 700) for (x in 460 until 700) {
                 val p = on.getPixel(x, y)

@@ -300,6 +300,10 @@ class SetFromTheStageTest {
         app.goToForTest(Card.ALARM)
         idle()
         assertFalse("stood up again it still says so", saysHold(card(app, 1)))
+        assertFalse("stood up again a screen reader still offers to hold it", card(app, 1).isLongClickable)
+        relaid(app)
+        hold(app, dials(card(app, 1)))
+        assertFalse("stood up again it is still held to be set", app.settingForTest())
     }
 
     /** Whether a screen reader is told what holding [card] does, which is the only way to know there. */
@@ -355,7 +359,9 @@ class SetFromTheStageTest {
         fun drawn(face: ClockView): Bitmap =
             Bitmap.createBitmap(face.width, face.height, Bitmap.Config.ARGB_8888).also { face.draw(Canvas(it)) }
         val was = faces(sign).map(::drawn)
+        for (face in faces(sign)) shadowOf(face as View).clearWasInvalidated()
         val lift = wind(app, 120)
+        assertTrue("nobody asks for the little clock to be drawn again", shadowOf(faces(sign)[1] as View).wasInvalidated())
         assertEquals(13 * hour + 5 * minute, nearest(app.clockForTest().settingValueMs()))
         assertEquals("the digits wait for the finger", 13 * hour + 5 * minute, nearest(reading.frozenMs))
         val now = faces(sign).map(::drawn)
@@ -416,12 +422,17 @@ class SetFromTheStageTest {
 
     @Test
     fun `one of several hours is changed and the others are not`() = app { app ->
+        // It rings once, and has been waiting for that for five hours.
+        val since = System.currentTimeMillis() - 5 * hour
+        alarm(2).daysMask = 0
+        alarm(2).armedAt = since
         hold(app, faces(card(app, 2))[1])
         wind(app, 60)()
         app.findViewById<View>(R.id.alarm_sign_confirm).performClick()
         idle()
         assertEquals(listOf(8 to 20, 12 to 55, 18 to 5), alarm(2).allTimes())
         assertTrue(alarm(2).enabled)
+        assertTrue("it goes on from where it had got to, with an hour it did not have", alarm(2).armedAt > since)
     }
 
     @Test
