@@ -2338,3 +2338,25 @@ Lo que queda, y lo que conviene saber:
 - **Esta versión se hizo dos veces**: la máquina de trabajo se reinició con todo sin guardar y
   se rehízo el mismo día. Desde entonces se guarda en la rama a cada avance, y las
   herramientas de probar y de romper están en `weird-clock/tools`.
+
+## Curro para Navidad: la 40.38 (encargada el 24 de diciembre)
+
+Con las palabras de Eduardo:
+
+> «Poner una alarma girando las agujas en horizontal», editar, no se deberían configurar o crear
+> en horizontal, solo activar o desactivar; te pillo la idea, es buena, ya tenemos la esfera y las
+> tarjetas lado a lado, quizás una pulsación larga sobre el minireloj para que la esfera grande
+> entre en modo configuración?
+>
+> Reloj solar, Ajustes del globo y Nubes en directo, te doy libre albedrío en estos asuntos […]
+> haz lo que consideres apropiado, ya entiendes el leitmotiv de esta app.
+>
+> «Que en el planetario el día empiece al atardecer en Mesopotamia y al amanecer en Egipto». No sé
+> si te refieres a una corrección histórica, pero si es así ya sabes, fidelidad.
+
+- **Alarmas en horizontal**: ni crear ni abrir la ficha; solo encender y apagar, y una pulsación
+  larga en el minireloj para poner su hora en la esfera grande.
+- **Solar**: la N de la flecha se corta en el borde de la pantalla.
+- **Globo**: la línea cortada de los ajustes (hecha en la rama) y las nubes que faltan junto al
+  amanecer con «En directo».
+- **Planetario**: el día de la fecha en arcilla cambia al ponerse el sol y el de Egipto, al alba.
