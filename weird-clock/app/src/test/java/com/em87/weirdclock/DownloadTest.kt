@@ -30,6 +30,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class DownloadTest {
 
     private lateinit var server: ServerSocket
+    private lateinit var serving: Thread
     private val asked = CopyOnWriteArrayList<String>()
     private val told = CopyOnWriteArrayList<String>()
     private val picture = ByteArray(40_000) { (it * 31).toByte() }
@@ -40,7 +41,7 @@ class DownloadTest {
     @Before
     fun aServer() {
         server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
-        Thread {
+        serving = Thread {
             while (true) {
                 val caller = try { server.accept() } catch (e: java.io.IOException) { return@Thread }
                 caller.use {
@@ -79,7 +80,7 @@ class DownloadTest {
                     }
                 }
             }
-        }.apply { isDaemon = true }.start()
+        }.apply { isDaemon = true; start() }
     }
 
     @After
@@ -132,6 +133,8 @@ class DownloadTest {
     fun `with nobody there there is nothing`() {
         val gone = url("picture")
         server.close()
+        // Whoever is waiting at the door as it is closed can let one more in.
+        serving.join()
         assertNull(daily.get(gone))
         assertNull(LiveCloudStore.fetch.get(gone))
         assertNull(WeatherStore.fetch.get(gone))
