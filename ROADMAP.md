@@ -2453,5 +2453,29 @@ Salieron dos cosas. Una, fuera de la app: «Si nadie mira», un reloj de un solo
 
 Lo que cazaron las pruebas por el camino: con la app cerrada, despertado antes de hora, el reloj daba
 unas doce corrientes a las 23:59:29; en los relojes sin agujas la nieve no volvía a caer al minuto
-siguiente; y con un tema oscuro elegido por su nombre y el teléfono en modo claro nevaba blanco sobre
-blanco.
+siguiente; con un tema oscuro elegido por su nombre y el teléfono en modo claro nevaba blanco sobre
+blanco; y al abrir la app las horas eran números un segundo y uvas al siguiente.
+
+Rotas a propósito 182 cosas de lo nuevo, alguna prueba nota las 182; varias, después de escribir la
+que faltaba. Seis no las notaba nadie porque sobraban, y se quitaron.
+
+**La suite, pasada como si fuera 31 de diciembre.** Hay pruebas que miran la hora de verdad, así que
+se pasaron todas con el reloj de la máquina puesto en Nochevieja: una vez a las cinco de la tarde, con
+nieve, y otra desde las doce menos diez, con uvas. Salió un texto de los ajustes que hablaba de «la
+esfera» en los relojes que no la tienen, y cuatro pruebas que ese día habrían fallado porque nieva
+encima de lo que miran. Ningún choque de la nieve con lo demás.
+
+Suite entera, a día de hoy: 2760 pruebas, y no falla ninguna. Lint: 0 errores y 115 avisos, como en
+la 40.38. APK 40.39 (versión 220), 9 071 825 bytes (44 964 más que la 40.38), md5
+`5bc7e03719930519b7e7e02fe5fcb085`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **No la ha visto ningún teléfono.** Lo que se ha mirado son dibujos de la propia app en las pruebas.
+  Un fotograma de nieve cuesta aquí una décima de milisegundo; en el M31 costará varias veces más, y
+  tiene dieciséis.
+- **La tele va con segundos de retraso** (más si es por internet): con el teléfono al lado, el reloj da
+  las campanadas antes. El teléfono en hora es el que las da a su hora.
+- **En horizontal, con el calendario junto al reloj solar o con el planetario junto al globo,** la nieve
+  cae por toda la pantalla y la fila de uvas queda en medio, entre los dos: centrada en la esfera
+  taparía los números de abajo.

@@ -1,15 +1,15 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 24 de diciembre de 2026 (versión 40.38). Una fila por clave de `Prefs`:
+Generado del código el 24 de diciembre de 2026 (versión 40.39). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
-Claves: 175. Sin ninguna prueba que las nombre: 14.
+Claves: 177. Sin ninguna prueba que las nombre: 14.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
-| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 105 |
-| `pref_face_asked` | no | MainActivity | 115 |
+| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 107 |
+| `pref_face_asked` | no | MainActivity | 117 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |
 | `pref_volume_keys_known` | no | MainActivity | 1 |
@@ -31,7 +31,7 @@ Claves: 175. Sin ninguna prueba que las nombre: 14.
 | `pref_hours_custom` | sí | DialSettings, Face, SettingsActivity, WidgetRenderer | 2 |
 | `pref_numerals` | sí | DialSettings, Face, MainActivity, WidgetRenderer | 6 |
 | `pref_mirror` | sí | Face, MainActivity | 3 |
-| `pref_theme` | sí | AlarmReceiver, AlarmService, BpmActivity, CountdownService, MainActivity, WidgetRenderer | 16 |
+| `pref_theme` | sí | AlarmReceiver, AlarmService, BpmActivity, CountdownService, MainActivity, WidgetRenderer | 17 |
 | `pref_show_date` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 12 |
 | `pref_show_weekday` | sí | Face, MainActivity, SettingsActivity | 1 |
 | `pref_digital_seconds` | sí | Face, MainActivity, SettingsActivity | 4 |
@@ -109,9 +109,9 @@ Claves: 175. Sin ninguna prueba que las nombre: 14.
 | `pref_pinch_zoom` | sí | Face, MainActivity | 2 |
 | `pref_shake_drop` | sí | Face, MainActivity | 2 |
 | `pref_dial_scale` | no | MainActivity | 1 |
-| `pref_bells` | sí | BellScheduler, MainActivity, SettingsActivity | 14 |
+| `pref_bells` | sí | BellScheduler, MainActivity, SettingsActivity | 16 |
 | `pref_bell_style` | sí | Face, SettingsActivity | 5 |
-| `pref_bells_background` | sí | BellScheduler, SettingsActivity | 4 |
+| `pref_bells_background` | sí | BellScheduler, SettingsActivity | 5 |
 | `pref_bell_priority` | sí | AlarmService, BellScheduler, Face, MainActivity, SettingsActivity | 5 |
 | `pref_bells_as_alarm` | sí | BellScheduler, SettingsActivity | 2 |
 | `pref_bell_last_due` | no | BellScheduler | 1 |
@@ -130,10 +130,12 @@ Claves: 175. Sin ninguna prueba que las nombre: 14.
 | `pref_backup_folder` | sí | Backup, SettingsActivity | 2 |
 | `pref_backup_at` | no | Backup, SettingsActivity | 1 |
 | `pref_test_bells` | sí | SettingsActivity | 3 |
+| `pref_new_year` | sí | BellScheduler, MainActivity, SettingsActivity | 7 |
+| `pref_new_year_rehearse` | sí | SettingsActivity | 2 |
 | `pref_alarm_enabled` | no | Alarm | 0 |
 | `pref_alarm_time` | no | Alarm | 0 |
 | `pref_advanced` | sí | SettingsActivity | 2 |
-| `pref_time_speed` | sí | AlarmScheduler, BellScheduler, MainActivity, SettingsActivity | 2 |
+| `pref_time_speed` | sí | AlarmScheduler, BellScheduler, MainActivity, SettingsActivity | 3 |
 | `pref_solar_time` | sí | MainActivity | 3 |
 | `pref_last_longitude` | no | Ambience, DayNight, MainActivity, Whereabouts | 16 |
 | `pref_last_latitude` | no | Ambience, DayNight, Whereabouts | 16 |
@@ -175,14 +177,14 @@ Claves: 175. Sin ninguna prueba que las nombre: 14.
 | `pref_bubble_y` | no | CountdownService | 0 |
 | `pref_once_migrated` | no | MainActivity | 3 |
 | `pref_alarm_examples` | no | AlarmExamples | 3 |
-| `pref_night_dim` | sí | BellScheduler, Face, MainActivity, SettingsActivity, WidgetRenderer | 19 |
+| `pref_night_dim` | sí | BellScheduler, Face, MainActivity, SettingsActivity, WidgetRenderer | 22 |
 | `pref_lume` | sí | Face, MainActivity, SettingsActivity | 5 |
 | `pref_lume_paint` | sí | Face, MainActivity, SettingsActivity | 2 |
 | `pref_week_start_monday` | no | AlarmCards, MainActivity | 1 |
 | `pref_past_days` | sí | Face, MainActivity | 3 |
 | `pref_timer_on_dial` | no | MainActivity | 2 |
 | `pref_selected_hours` | no | MainActivity, WidgetRenderer | 1 |
-| `pref_overlay_asked` | no | Backup, MainActivity | 115 |
+| `pref_overlay_asked` | no | Backup, MainActivity | 117 |
 
 ## Sin ninguna prueba que las nombre
 
