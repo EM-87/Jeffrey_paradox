@@ -110,6 +110,21 @@ object NewYear {
     }
 
     /**
+     * How much of the snow there is to be has come down by then, nought to
+     * one: it is as deep as the last day of the year is long gone, and the
+     * second hand touches it at midnight.
+     */
+    fun lying(since: Long): Double = ((since + DAY_MS).toDouble() / DAY_MS).coerceIn(0.0, 1.0)
+
+    /**
+     * Whether it is coming down with nobody having touched anything: a
+     * little at the beginning of each minute, and all of the time from a
+     * minute before the first grape.
+     */
+    fun snows(since: Long): Boolean = air(since) == Air.SNOW &&
+        (since > FIRST_GRAPE_MS - 60_000L || Math.floorMod(since, 60_000L) < FLURRY_MS)
+
+    /**
      * Whether anything on the dial is on the move, and is to be drawn at
      * every frame and not once a second: from just before the ball is let
      * go until it is all over, and as each thing comes and goes.
@@ -124,6 +139,9 @@ object NewYear {
     fun near(since: Long): Boolean = abs(since) < HALF_A_YEAR_MS
 
     private fun share(ms: Long, of: Long): Float = (ms.toFloat() / of).coerceIn(0f, 1f)
+
+    /** How long it snows for at the beginning of a minute. */
+    private const val FLURRY_MS = 7_000L
 
     /** A dial that is drawn once a second is to be told before, and not when it begins. */
     private const val EARLY_MS = 1_100L

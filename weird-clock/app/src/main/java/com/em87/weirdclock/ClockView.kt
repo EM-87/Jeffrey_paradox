@@ -1753,7 +1753,6 @@ class ClockView @JvmOverloads constructor(
                 if (glintTurned()) invalidate()
             }
 
-            if (!shakeDropEnabled || chronoProvider != null) return
             // Nothing is a knock until the smoothing has caught up with
             // where the phone actually is.
             if (settleSamples < SETTLE_SAMPLES) return
@@ -1762,6 +1761,8 @@ class ClockView @JvmOverloads constructor(
             val devZ = az - lowPassZ
             val jolt = sqrt(devX * devX + devY * devY + devZ * devZ)
             val now = SystemClock.uptimeMillis()
+            stirSnow(jolt, now)
+            if (!shakeDropEnabled || chronoProvider != null) return
             if (jolt > SHAKE_THRESHOLD && now - lastShakeAt > 1200) {
                 lastShakeAt = now
                 onKnock(-ScreenAxes.right(rotation, devX, devY), ScreenAxes.up(rotation, devX, devY))
@@ -1860,7 +1861,7 @@ class ClockView @JvmOverloads constructor(
      * the number a poor thing to ask questions of.
      */
     internal fun wantsFastFrames(): Boolean {
-        if (isAnimating() || yearIsTurning()) return true
+        if (isAnimating() || yearIsTurning() || snowIsMoving()) return true
         // showsFastHand answers "is a tenths hand drawn", which is not the
         // same question: a paused chronograph draws one and it is frozen.
         // What earns the frames is a hand actually moving, so the time
@@ -2042,7 +2043,8 @@ class ClockView @JvmOverloads constructor(
     }
 
     /** Whether anything here goes by which way the phone is held, or by its being knocked: the hands that fall, the light in the glass, and a dial gone soft. */
-    private fun feelsTheWayDown(): Boolean = (shakeDropEnabled && chronoProvider == null) || glassGlint || softness > 0f
+    private fun feelsTheWayDown(): Boolean =
+        (shakeDropEnabled && chronoProvider == null) || glassGlint || softness > 0f || snow != null
 
     private fun stopListeningForShakes() {
         sensorManager?.unregisterListener(shakeListener)
@@ -2269,6 +2271,7 @@ class ClockView @JvmOverloads constructor(
     private fun touched(event: MotionEvent): Boolean {
         // Whoever touches the sky on its way in has taken it over.
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            if (snow != null) wakeSnow()
             calendarEntrance?.cancel()
             calendarEntrance = null
         }
@@ -6170,7 +6173,8 @@ class ClockView @JvmOverloads constructor(
             canvas.drawCircle(cx, cy, r * 0.035f, centerDotPaint)
             centerDotPaint.colorFilter = null
         }
-        if (since != null) drawBall(canvas, cx, cy, r, since)
+        if (since != null) drawBall(canvas, cx, cy, r, since, dim)
+        drawSnow(canvas, cx, cy, since, dim)
         endOrreryHandover(canvas, clockLayer)
 
         // The pieces on the floor belong to the case, not to the clock, so
@@ -7390,11 +7394,110 @@ class ClockView @JvmOverloads constructor(
     }
 
     /** The ball of the Puerta del Sol, coming down the hands, which are both on the twelve by then and are its mast. */
-    private fun drawBall(canvas: Canvas, cx: Float, cy: Float, r: Float, since: Long) {
+    private fun drawBall(canvas: Canvas, cx: Float, cy: Float, r: Float, since: Long, dim: android.graphics.ColorFilter?) {
         val seen = NewYear.ballSeen(since)
         if (seen <= 0f) return
         val up = (1f - NewYear.ballDown(since)) * BALL_TOP * apothemRadius()
+        yearArt.through = dim
         yearArt.ball(canvas, cx, cy - up, r * BALL_RADIUS * faceScale(), seen, theme.dimmed)
+        yearArt.through = null
+    }
+
+    // ----------------------------------------- and the snow of the last day
+
+    /** What there is in the case the last day of a year, and a little after: made on that day, and by then there is one. */
+    private var snow: SnowGlobe? = null
+    private val snowArt by lazy { SnowArt() }
+
+    /** How much of it is to be seen, as it comes and goes; when it was last moved on; and since when it snows for somebody looking. */
+    private var snowSeen = 0f
+    private var snowAt = NEVER
+    private var snowWokenAt = NEVER
+    private var snowStirredAt = NEVER
+    private var snowCase: DialShape? = null
+
+    /** For the tests: the snow there is on this dial, if there is any; and how much of it is seen. */
+    internal fun snowForTest(): SnowGlobe? = snow
+    internal fun snowSeenForTest(): Float = snowSeen
+
+    private fun wakeSnow() {
+        snowWokenAt = SystemClock.uptimeMillis()
+        kickTicker()
+    }
+
+    /** The case has been given a jolt: not a knock yet, that takes the hands off, but enough for snow. */
+    private fun stirSnow(jolt: Float, now: Long) {
+        val globe = snow ?: return
+        if (jolt < SNOW_STIRS || now - snowStirredAt < SNOW_STIRS_EVERY_MS) return
+        snowStirredAt = now
+        globe.stir(((jolt - SNOW_STIRS) / (SHAKE_THRESHOLD - SNOW_STIRS)).toDouble().coerceIn(0.12, 1.0))
+        wakeSnow()
+    }
+
+    /**
+     * Whether what is in the case is on the move. Only while somebody is
+     * looking: snow is moved on when it is drawn, and on a dial that is
+     * not drawn it would be asking for frames for ever.
+     */
+    private fun snowIsMoving(): Boolean {
+        val globe = snow ?: return false
+        val now = SystemClock.uptimeMillis()
+        if (now - snowAt > SNOW_LOOKED_AT_MS) return false
+        val since = sinceNewYear()
+        val air = airOf(since)
+        if (since == null || air == NewYear.Air.CLEAR) return true
+        return snowSeen < 1f || globe.moving || snowing(since, now) || (air == NewYear.Air.CONFETTI && globe.papers() == 0)
+    }
+
+    private fun airOf(since: Long?): NewYear.Air =
+        if (since == null || flow.soft > 0.0) NewYear.Air.CLEAR else NewYear.air(since)
+
+    private fun snowing(since: Long, now: Long): Boolean = NewYear.air(since) == NewYear.Air.SNOW &&
+        (now - snowWokenAt < SNOWS_FOR_MS || NewYear.snows(since))
+
+    /**
+     * The snow in the case, and then the paper: see [SnowGlobe]. As much of
+     * it lies as the day has gone by, so that at midnight it is as deep as
+     * the second hand is long; and it goes as it came, and is let go of.
+     */
+    private fun drawSnow(canvas: Canvas, cx: Float, cy: Float, since: Long?, dim: android.graphics.ColorFilter?) {
+        if (canvas === softCanvas) return
+        val air = airOf(since)
+        val now = SystemClock.uptimeMillis()
+        val globe = snow ?: if (since == null || air == NewYear.Air.CLEAR) return else SnowGlobe().also {
+            snow = it
+            snowSeen = 0f
+            snowAt = now
+            snowWokenAt = now
+            snowCase = null
+            it.deepest = 1.0 - SECOND_LEN / SNOW_WALL
+            it.lean(tiltX.toDouble(), tiltY.toDouble())
+            it.level = NewYear.lying(since)
+            listenForShakes()
+        }
+        if (snowCase != dialShape) {
+            val first = snowCase == null
+            snowCase = dialShape
+            globe.shape(DoubleArray(SnowGlobe.BINS) { boundaryRadius((it + 0.5f) * 360f / SnowGlobe.BINS + 90f).toDouble() })
+            if (first) globe.settle()
+        }
+        val gone = ((now - snowAt) / 1000f).coerceIn(0f, 1f)
+        snowAt = now
+        val there = since != null && air != NewYear.Air.CLEAR
+        snowSeen = (snowSeen + (if (there) gone else -gone) / SNOW_COMES_S).coerceIn(0f, 1f)
+        if (!there && snowSeen <= 0f) {
+            snow = null
+            if (!feelsTheWayDown()) stopListeningForShakes()
+            return
+        }
+        globe.falling = if (since != null && there && snowing(since, now)) 1.0 else 0.0
+        if (since != null && there) globe.level = NewYear.lying(since)
+        if (air == NewYear.Air.CONFETTI && globe.papers() == 0) globe.burst(PAPERS)
+        globe.lean(tiltX.toDouble(), tiltY.toDouble())
+        globe.go(gone.toDouble())
+        snowArt.through = dim
+        snowArt.draw(canvas, globe, cx, cy, apothemRadius() * SNOW_WALL, snowSeen, ClockThemes.isPaleByDay(theme), theme.dimmed)
+        snowArt.through = null
     }
 
     /** What is said of it, under the middle: nothing is there at midnight but the second hand going by. */
@@ -9893,6 +9996,23 @@ class ClockView @JvmOverloads constructor(
         private const val HOUR_LEN = 0.52f
         private const val MINUTE_LEN = 0.74f
         private const val SECOND_LEN = 0.82f
+
+        /** The snow is inside the rim, which is a hundredth of the dial inside its edge. */
+        private const val SNOW_WALL = 0.99f
+
+        /** What is jolt enough for snow, in m/s²: a phone taken up from a table is less, and what takes the hands off is five times as much. */
+        private const val SNOW_STIRS = 5f
+        private const val SNOW_STIRS_EVERY_MS = 300L
+
+        /** How long it goes on snowing for whoever opens the clock, or touches it. */
+        private const val SNOWS_FOR_MS = 90_000L
+
+        /** How long all of it takes to come or to go, in seconds; and how long after it was last drawn somebody is still looking at it. */
+        private const val SNOW_COMES_S = 1.2f
+        private const val SNOW_LOOKED_AT_MS = 1_500L
+
+        /** How many bits of paper are thrown. */
+        private const val PAPERS = 130
         private const val FAST_LEN = 0.30f
 
         /**

@@ -32,6 +32,15 @@ class NewYearArt {
     private val oval = RectF()
     private val stalk = Path()
 
+    /** What the exhibit leaves of the dial at night, on what is painted over it; or null, that is all. */
+    var through: android.graphics.ColorFilter? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            fill.colorFilter = value
+            line.colorFilter = value
+        }
+
     /** What the night leaves of a colour, on everything painted here. */
     private var night = false
     private var shades: Shades? = null
