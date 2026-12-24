@@ -2474,8 +2474,10 @@ Lo que queda, y lo que conviene saber:
 - **No la ha visto ningún teléfono.** Lo que se ha mirado son dibujos de la propia app en las pruebas.
   Un fotograma de nieve cuesta aquí una décima de milisegundo; en el M31 costará varias veces más, y
   tiene dieciséis.
-- **La tele va con segundos de retraso** (más si es por internet): con el teléfono al lado, el reloj da
-  las campanadas antes. El teléfono en hora es el que las da a su hora.
+- **La tele va con retraso**: de cuatro a siete segundos por la TDT y de quince a cuarenta, o más, por
+  internet, según [AVPasión](https://www.avpasion.com/tdt-vs-streaming-final-mundial-sin-spoilers/),
+  que lo dice sin medirlo. Con los dos al lado, el reloj da las campanadas antes, y el que va en hora
+  es él.
 - **En horizontal, con el calendario junto al reloj solar o con el planetario junto al globo,** la nieve
   cae por toda la pantalla y la fila de uvas queda en medio, entre los dos: centrada en la esfera
   taparía los números de abajo.
