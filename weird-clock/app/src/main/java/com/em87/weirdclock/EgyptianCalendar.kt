@@ -357,11 +357,39 @@ object EgyptianCalendar {
     /** Whose a day is, or null if nobody can say. */
     private fun kingOn(jdn: Int): King? = turns.lastOrNull { it.from <= jdn }?.takeIf { it.name.isNotEmpty() }
 
+    /** Memphis, and how far under its horizon the Sun is when a day begins: see [dayAt]. */
+    private const val LATITUDE = 29.85
+    private const val LONGITUDE = 31.25
+    private const val FIRST_LIGHT = -12.0
+
+    /**
+     * Which day it is there at an instant, in days since 1970 by their
+     * daylight. Theirs began at dawn, before the Sun was up, as most of
+     * those who have worked on it hold (Metropolitan Museum, *Telling Time in
+     * Ancient Egypt*); there are some for sunrise. So what is left of a night
+     * after our midnight is the day before's yet. "Que en el planetario el
+     * día empiece al amanecer en Egipto."
+     *
+     * Nobody says how much light is a dawn. Here it is when the edge of the
+     * land can be told from the sky, with the Sun twelve degrees under it: soon
+     * enough for what was looked for in the dawn to belong to the day it
+     * began — Sothis come back, see [sothicDayOfYear], and the old Moon gone,
+     * which was the first of the Moon's month. And it is Memphis's, as the
+     * star's return is.
+     */
+    fun dayAt(atMs: Long): Int {
+        val there = atMs + (LONGITUDE / 360.0 * CivilDays.DAY_MS).toLong()
+        val day = Math.floorDiv(there, CivilDays.DAY_MS).toInt()
+        val afternoon = Math.floorMod(there, CivilDays.DAY_MS) >= CivilDays.DAY_MS / 2
+        return if (afternoon || SolarTime.position(LATITUDE, LONGITUDE, atMs).altitudeDeg >= FIRST_LIGHT) day else day - 1
+    }
+
     /** Which day of the civil year a day since 1970 is, 0 being 1 Thoth. */
     fun dayOfYearOn(day: Int): Int = Math.floorMod(day + UNIX_EPOCH_JDN - NABONASSAR_JDN, YEAR_DAYS)
 
     /**
-     * The date, from an instant and the zone it is being read in.
+     * The date of a day since 1970 — which one it is there at an instant,
+     * see [dayAt].
      *
      * The whole conversion is one division, because a calendar of 365 days
      * with no exceptions has nothing else in it. The awkward part is the
@@ -370,8 +398,7 @@ object EgyptianCalendar {
      * round the wrong way at every year boundary — [Math.floorDiv] and
      * [Math.floorMod] rather than `/` and `%`.
      */
-    fun dateOf(atMs: Long, zoneOffsetMs: Int): Date {
-        val day = CivilDays.dayOf(atMs, zoneOffsetMs)
+    fun dateOf(day: Int): Date {
         val jdn = day + UNIX_EPOCH_JDN
         val dayOfYear = dayOfYearOn(day)
         val king = kingOn(jdn)

@@ -11,9 +11,11 @@ package com.em87.weirdclock
  * that are left over, a day earlier in the sky every four years; and those
  * of the Moon, for clay, which are where the Moon was.
  *
- * It is the same calendar as the date under the dial, asked the same way —
- * [AstroCalendar], [EgyptianCalendar], [UrukCalendar] — so the two of them
- * cannot disagree about what month it is.
+ * It is the same calendar as the date under the dial — [AstroCalendar],
+ * [EgyptianCalendar], [UrukCalendar] — so the two of them cannot disagree
+ * about what month a day is in. Where on the ring a day is, is where the
+ * Earth is at its midnight, ours; theirs began at the dawn after it or at the
+ * sunset before, which is a third of the way to the next mark.
  */
 object MonthRing {
 

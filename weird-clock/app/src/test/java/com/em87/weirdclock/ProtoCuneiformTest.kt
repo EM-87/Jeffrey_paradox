@@ -336,7 +336,7 @@ class ProtoCuneiformTest {
         val clock = sky()
         clock.windOrreryToYearForTest(-3200)
         val at = clock.orreryMsForTest()
-        val date = UrukCalendar.dateOf(CivilDays.dayOf(at, java.util.TimeZone.getDefault().getOffset(at)))
+        val date = UrukCalendar.dateOf(UrukCalendar.dayAt(at))
         val keep = java.util.Locale.getDefault()
         try {
             java.util.Locale.setDefault(java.util.Locale("ja", "JP", "JP"))

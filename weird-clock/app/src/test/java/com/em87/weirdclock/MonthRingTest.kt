@@ -65,7 +65,7 @@ class MonthRingTest {
     /** What month the date under the dial is in, in its own calendar, from one; nought for a day upon the year. */
     private fun monthOfTheDate(script: OrreryYear.Script, day: Int): Int = when (script) {
         OrreryYear.Script.PROTO_CUNEIFORM -> UrukCalendar.dateOf(day).month
-        OrreryYear.Script.EGYPTIAN -> EgyptianCalendar.dateOf(day * CivilDays.DAY_MS, 0).let { d -> d.season?.let { it.ordinal * 4 + d.monthOfSeason } ?: 0 }
+        OrreryYear.Script.EGYPTIAN -> EgyptianCalendar.dateOf(day).let { d -> d.season?.let { it.ordinal * 4 + d.monthOfSeason } ?: 0 }
         else -> AstroCalendar.dateOfEpochDay(day).second
     }
 

@@ -47,6 +47,44 @@ class UrukCalendarTest {
     }
 
     /**
+     * A day began when the Sun went down. The diary of the 37th year of
+     * Nebuchadnezzar puts the first of its first month from the evening of 22
+     * April to that of the 23rd; and Alexander died on an afternoon of the
+     * 29th, some hours before it was another day's.
+     */
+    @Test
+    fun `the evening is the day after's already`() {
+        fun at(year: Int, month: Int, day: Int, hour: Double): String {
+            val at = AstroCalendar.epochDayOf(year, month, day) * CivilDays.DAY_MS + ((hour - UR.second / 15.0) * 3_600_000.0).toLong()
+            return UrukCalendar.dateOf(UrukCalendar.dayAt(at)).let { "${it.month}/${it.day}" }
+        }
+        assertTrue("22 April 568 BC at noon is ${at(-567, 4, 22, 12.0)}", at(-567, 4, 22, 12.0).let { it.endsWith("/30") || it.endsWith("/29") })
+        assertEquals("that evening", "1/1", at(-567, 4, 22, 19.5))
+        assertEquals("past midnight", "1/1", at(-567, 4, 23, 0.5))
+        assertEquals("and at noon", "1/1", at(-567, 4, 23, 12.0))
+        assertEquals("the evening after", "1/2", at(-567, 4, 23, 19.5))
+        assertEquals("11 June 323 BC, in the afternoon", "2/29", at(-322, 6, 11, 16.5))
+        assertEquals("and that evening", "2/30", at(-322, 6, 11, 20.0))
+    }
+
+    /** And all the year round it is when the Sun goes down there, on the day it was at noon. */
+    @Test
+    fun `it is the next day from when the Sun goes down`() {
+        val first = AstroCalendar.epochDayOf(-3200, 1, 1)
+        val minute = 60_000L
+        for (day in first until first + 365 step 13) {
+            val noon = day * CivilDays.DAY_MS + ((12.0 - UR.second / 15.0) * 3_600_000.0).toLong()
+            assertEquals("at noon", day, UrukCalendar.dayAt(noon))
+            assertEquals("and at the next", day + 1, UrukCalendar.dayAt(noon + CivilDays.DAY_MS))
+            val turns = (0 until 1440).filter { UrukCalendar.dayAt(noon + it * minute) != UrukCalendar.dayAt(noon + (it + 1) * minute) }
+            assertEquals("it turns more than once from one noon to the next, or not at all", 1, turns.size)
+            val sun = SolarTime.position(UR.first, UR.second, noon + turns[0] * minute)
+            assertEquals("the Sun is not at the horizon", 0.0, sun.altitudeDeg, 0.4)
+            assertTrue("it is in the east", sun.azimuthDeg > 180.0)
+        }
+    }
+
+    /**
      * In the years of the clay, the first days of the months as they were
      * worked out apart from this program, with a longer Moon: of nine years
      * from one end to the other, to the day.
@@ -134,6 +172,9 @@ class UrukCalendarTest {
     }
 
     private companion object {
+        /** Where Uruk is. */
+        val UR = 31.322 to 45.636
+
         /** First days of months, days since 1970, and of the year after: by thirty-two of the Moon's wanderings and Schoch's rule. */
         val WORKED = listOf(
             intArrayOf(-1997795, -1997766, -1997736, -1997707, -1997677, -1997647, -1997618, -1997588, -1997559, -1997530, -1997500, -1997471, -1997441, -1997412),

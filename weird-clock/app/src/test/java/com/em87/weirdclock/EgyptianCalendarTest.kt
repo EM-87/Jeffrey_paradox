@@ -53,7 +53,7 @@ class EgyptianCalendarTest {
     }
 
     private fun dateOf(year: Int, month: Int, day: Int): EgyptianCalendar.Date =
-        EgyptianCalendar.dateOf(at(year, month, day), 0)
+        EgyptianCalendar.dateOf(CivilDays.dayOf(at(year, month, day), 0))
 
     // ------------------------------------------------------------ the anchor
 
@@ -77,7 +77,7 @@ class EgyptianCalendarTest {
             "the anchor is not 26 February 747 BC",
             EgyptianCalendar.NABONASSAR_JDN, jdn
         )
-        val date = EgyptianCalendar.dateOf(at(-746, 2, 26), 0)
+        val date = EgyptianCalendar.dateOf(CivilDays.dayOf(at(-746, 2, 26), 0))
         assertEquals("the anchor is not 1 Thoth", 1, date.day)
         assertEquals(EgyptianCalendar.Season.AKHET, date.season)
         assertEquals("nor month one of it", 1, date.monthOfSeason)
@@ -97,11 +97,11 @@ class EgyptianCalendarTest {
     fun `the year is three hundred and sixty five days and never three hundred and sixty six`() {
         var seen = 0
         var day = at(-1250, 1, 1)
-        val first = EgyptianCalendar.dateOf(day, 0)
+        val first = EgyptianCalendar.dateOf(CivilDays.dayOf(day, 0))
         for (step in 1..365) {
             day += CivilDays.DAY_MS
             seen++
-            val d = EgyptianCalendar.dateOf(day, 0)
+            val d = EgyptianCalendar.dateOf(CivilDays.dayOf(day, 0))
             if (step < 365) {
                 assertTrue(
                     "the date came round after only $step days",
@@ -111,7 +111,7 @@ class EgyptianCalendarTest {
                 )
             }
         }
-        val round = EgyptianCalendar.dateOf(day, 0)
+        val round = EgyptianCalendar.dateOf(CivilDays.dayOf(day, 0))
         assertEquals(365, seen)
         assertEquals("the year is not 365 days long", first.day, round.day)
         assertEquals(first.season, round.season)
@@ -129,7 +129,7 @@ class EgyptianCalendarTest {
         var over = 0
         var day = at(-1250, 1, 1)
         for (step in 0 until 365) {
-            val d = EgyptianCalendar.dateOf(day, 0)
+            val d = EgyptianCalendar.dateOf(CivilDays.dayOf(day, 0))
             if (d.epagomenal) {
                 over++
                 assertNull("a day upon the year was given a season", d.season)
@@ -158,7 +158,7 @@ class EgyptianCalendarTest {
         val seen = mutableListOf<Pair<EgyptianCalendar.Season, Int>>()
         var day = at(-746, 2, 26)
         for (step in 0 until 360) {
-            val d = EgyptianCalendar.dateOf(day, 0)
+            val d = EgyptianCalendar.dateOf(CivilDays.dayOf(day, 0))
             val key = d.season!! to d.monthOfSeason
             if (seen.lastOrNull() != key) seen.add(key)
             day += CivilDays.DAY_MS
@@ -192,7 +192,7 @@ class EgyptianCalendarTest {
         fun thothIn(year: Int): Int {
             var day = at(year, 1, 1)
             for (step in 0 until 366) {
-                val d = EgyptianCalendar.dateOf(day, 0)
+                val d = EgyptianCalendar.dateOf(CivilDays.dayOf(day, 0))
                 if (!d.epagomenal && d.season == EgyptianCalendar.Season.AKHET &&
                     d.monthOfSeason == 1 && d.day == 1
                 ) {
@@ -285,8 +285,8 @@ class EgyptianCalendarTest {
     fun `the year goes up on its own day and not on ours`() {
         fun turns(year: Int): List<String> = (0 until 365).mapNotNull { n ->
             val day = at(year, 1, 1) + n * CivilDays.DAY_MS
-            val before = EgyptianCalendar.dateOf(day - CivilDays.DAY_MS, 0)
-            val on = EgyptianCalendar.dateOf(day, 0)
+            val before = EgyptianCalendar.dateOf(CivilDays.dayOf(day - CivilDays.DAY_MS, 0))
+            val on = EgyptianCalendar.dateOf(CivilDays.dayOf(day, 0))
             if (before.regnalYear == on.regnalYear) null else "${on.regnalYear} on ${on.monthOfSeason} ${on.season} ${on.day}"
         }
         assertEquals("Ramesses II in 1250 BC", listOf("30 on 3 SHEMU 27"), turns(-1249))
@@ -305,7 +305,7 @@ class EgyptianCalendarTest {
     fun `no king has more years than he had`() {
         val longest = HashMap<String, Int>()
         for (n in 0L until 3000L * 365 step 73) {
-            val d = EgyptianCalendar.dateOf(at(-2999, 1, 1) + n * CivilDays.DAY_MS, 0)
+            val d = EgyptianCalendar.dateOf(CivilDays.dayOf(at(-2999, 1, 1) + n * CivilDays.DAY_MS, 0))
             val king = d.king?.name ?: continue
             longest[king] = maxOf(longest[king] ?: 0, d.regnalYear)
         }
@@ -441,7 +441,7 @@ class EgyptianCalendarTest {
         var risings = 0
         var day = at(-1250, 1, 1)
         for (step in 0 until 365) {
-            val d = EgyptianCalendar.dateOf(day, 0)
+            val d = EgyptianCalendar.dateOf(CivilDays.dayOf(day, 0))
             if (EgyptianCalendar.isSothicRising(d, -1250)) risings++
             day += CivilDays.DAY_MS
         }
@@ -454,7 +454,7 @@ class EgyptianCalendarTest {
         val seen = mutableSetOf<Int>()
         var day = at(-1250, 1, 1)
         for (step in 0 until 365) {
-            val n = EgyptianCalendar.dayOfYear(EgyptianCalendar.dateOf(day, 0))
+            val n = EgyptianCalendar.dayOfYear(EgyptianCalendar.dateOf(CivilDays.dayOf(day, 0)))
             assertTrue("day $n came round twice", seen.add(n))
             assertTrue("day $n is outside the year", n in 0..364)
             day += CivilDays.DAY_MS
@@ -571,6 +571,80 @@ class EgyptianCalendarTest {
         assertEquals("1700 BC", 1 + 4 + 1 + 1 + 9, signs(-1699))
         // And with one: the year, and the three tens of it, before the rest.
         assertEquals("1250 BC", 1 + 3 + 1 + 4 + 1 + 1 + 10, signs(-1249))
+    }
+
+    /**
+     * A day began at dawn: of the first of all the days this is counted from,
+     * 1 Thoth of the first year of Nabonassar, the small hours are the last of
+     * the five upon the year before, and the evening is its own.
+     */
+    @Test
+    fun `the small hours are the day before's yet`() {
+        fun at(day: Int, hour: Double) =
+            EgyptianCalendar.dateOf(EgyptianCalendar.dayAt(day * CivilDays.DAY_MS + ((hour - 31.25 / 15.0) * 3_600_000.0).toLong()))
+        val thoth = AstroCalendar.epochDayOf(-746, 2, 26)
+        val eve = at(thoth, 3.0)
+        assertTrue("at three in the morning it is $eve", eve.epagomenal && eve.day == 5)
+        for (hour in listOf(6.5, 12.0, 21.0, 27.0)) {
+            val d = at(thoth, hour)
+            assertTrue("at $hour it is $d", !d.epagomenal && d.season == EgyptianCalendar.Season.AKHET && d.monthOfSeason == 1 && d.day == 1)
+        }
+        assertEquals("and at the next dawn", 2, at(thoth, 30.5).day)
+    }
+
+    /** And all the year round it is when there is light in the east at Memphis and the Sun is not up. */
+    @Test
+    fun `it is the next day from the first light`() {
+        val first = AstroCalendar.epochDayOf(-1249, 1, 1)
+        val minute = 60_000L
+        for (day in first until first + 365 step 13) {
+            val noon = day * CivilDays.DAY_MS + ((12.0 - 31.25 / 15.0) * 3_600_000.0).toLong()
+            assertEquals("at noon", day, EgyptianCalendar.dayAt(noon))
+            assertEquals("and at the next", day + 1, EgyptianCalendar.dayAt(noon + CivilDays.DAY_MS))
+            val turns = (0 until 1440).filter { EgyptianCalendar.dayAt(noon + it * minute) != EgyptianCalendar.dayAt(noon + (it + 1) * minute) }
+            assertEquals("it turns more than once from one noon to the next, or not at all", 1, turns.size)
+            val sun = SolarTime.position(29.85, 31.25, noon + turns[0] * minute)
+            assertTrue("the Sun is at ${sun.altitudeDeg}", sun.altitudeDeg in -13.0..-11.0 && sun.azimuthDeg < 180.0)
+        }
+    }
+
+    /** What the dial writes and what it says under it turn then, and not at the phone's midnight. */
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun `on the dial it is another day at dawn in Egypt and at sunset in Uruk`() {
+        for ((year, dayAt) in listOf<Pair<Int, (Long) -> Int>>(-1249 to EgyptianCalendar::dayAt, -3200 to UrukCalendar::dayAt)) {
+            val clock = sky()
+            clock.windOrreryToYearForTest(year)
+            val zone = java.util.TimeZone.getDefault()
+            var ours = 0
+            var said = clock.orreryCaption()
+            var drawn = written(clock)
+            for (hour in 1..48) {
+                val before = clock.orreryMsForTest()
+                clock.nudgeOrreryForTest(3_600_000L)
+                val at = clock.orreryMsForTest()
+                val turned = dayAt(at) != dayAt(before)
+                if (CivilDays.dayOf(at, zone.getOffset(at)) != CivilDays.dayOf(before, zone.getOffset(before)) && !turned) ours++
+                val now = clock.orreryCaption()
+                val row = written(clock)
+                assertEquals("$year, $hour hours on: $said and then $now", turned, now != said)
+                assertEquals("$year, $hour hours on, the row", turned, !row.sameAs(drawn))
+                said = now
+                drawn = row
+            }
+            assertEquals("the phone's midnight is not another moment", 2, ours)
+        }
+    }
+
+    /** The row of signs under the dial, and nothing else of it. */
+    private fun written(clock: ClockView): android.graphics.Bitmap {
+        val at = clock.orreryMsForTest()
+        val row = android.graphics.Bitmap.createBitmap(1000, 120, android.graphics.Bitmap.Config.ARGB_8888)
+        val frame = DateScripts.Frame(android.graphics.Paint().apply { color = android.graphics.Color.WHITE }, at, 1000)
+        val canvas = android.graphics.Canvas(row)
+        val scripts = DateScripts()
+        if (SkyAge.yearOf(at) < -3000) scripts.drawProtoCuneiformDate(canvas, frame, 500f, 10f, 90f) else scripts.drawEgyptianDate(canvas, frame, 500f, 10f, 90f)
+        return row
     }
 
     /** And on the one morning of the year Egypt actually wrote about, that. */

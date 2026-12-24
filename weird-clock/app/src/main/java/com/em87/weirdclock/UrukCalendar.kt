@@ -34,6 +34,10 @@ import kotlin.math.tan
  *    eight, to keep the harvest in its own. The first that is known to have
  *    been is from Lagash in the twenty-fourth century. Here it is the
  *    thirteenth, for want of a better name.
+ *  - That a day began when the Sun went down — see [dayAt] — as a month did,
+ *    with its crescent. From the third millennium there are offerings set
+ *    down from the evening on to the morning (LMU Munich, *Mesopotamia*,
+ *    in its research magazine, 1/2026).
  *
  * It is the Babylonian calendar carried back, then, and it is held against
  * that where the days were written down: the fall of Babylon on the 16th of
@@ -46,9 +50,9 @@ import kotlin.math.tan
  * third and a fourth, which R. Englund thinks may be the years of some
  * ruler, and nobody knows of whom.
  *
- * Days are days since 1970, as [CivilDays] counts them, and the one that has
- * a number is the daylight after the evening the crescent was seen: theirs
- * began at sunset, and this dial's date does not change in the afternoon.
+ * Days are days since 1970, as [CivilDays] counts them, by their daylight:
+ * the first of a month is the one after the evening the crescent was seen,
+ * and it is that evening that it began.
  */
 object UrukCalendar {
 
@@ -64,6 +68,16 @@ object UrukCalendar {
 
     /** How far through its phases a Moon can be and its crescent still be the first: some four days and a half. */
     private const val YOUNG = 0.16
+
+    /**
+     * Which day it is there at an instant: once the Sun has gone down, the
+     * next, whose daylight is still to come. "Que en el planetario el día
+     * empiece al atardecer en Mesopotamia."
+     */
+    fun dayAt(atMs: Long): Int {
+        val day = Math.floorDiv(atMs + (LONGITUDE / 15.0 * HOUR_MS).toLong(), CivilDays.DAY_MS).toInt()
+        return if (atMs < sunset(day)) day else day + 1
+    }
 
     /** What day of what month a day is. */
     fun dateOf(day: Int): Date {

@@ -8329,8 +8329,7 @@ class ClockView @JvmOverloads constructor(
         val script = orreryScript()
         if (script == OrreryYear.Script.EGYPTIAN) return egyptianInWords()
         if (script == OrreryYear.Script.PROTO_CUNEIFORM) {
-            val at = orreryMs()
-            val date = UrukCalendar.dateOf(CivilDays.dayOf(at, TimeZone.getDefault().getOffset(at)))
+            val date = UrukCalendar.dateOf(UrukCalendar.dayAt(orreryMs()))
             return context.getString(R.string.clay_in_words, date.month, date.day)
         }
         if (script != OrreryYear.Script.ROMAN && script != OrreryYear.Script.PRINTED &&

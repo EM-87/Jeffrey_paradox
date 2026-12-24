@@ -626,7 +626,7 @@ class DateScripts {
      * of the same conversion.
      */
     fun egyptianDate(atMs: Long): EgyptianCalendar.Date =
-        EgyptianCalendar.dateOf(atMs, TimeZone.getDefault().getOffset(atMs))
+        EgyptianCalendar.dateOf(EgyptianCalendar.dayAt(atMs))
 
     /** For the tests: hieroglyphs in the last row the sky wrote. */
     internal fun egyptiansPaintedForTest(): Int = egyptiansPainted
@@ -762,7 +762,7 @@ class DateScripts {
      */
     fun drawProtoCuneiformDate(canvas: Canvas, frame: Frame, cx: Float, top: Float, digitH: Float) {
         nothingWritten()
-        val day = CivilDays.dayOf(frame.atMs, TimeZone.getDefault().getOffset(frame.atMs))
+        val day = UrukCalendar.dayAt(frame.atMs)
         val date = UrukCalendar.dateOf(day)
         val signs = AstroCalendar.dateOfEpochDay(day).first >= ProtoCuneiform.SIGNS_FROM
         freshClay()
