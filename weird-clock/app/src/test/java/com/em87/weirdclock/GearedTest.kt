@@ -386,6 +386,11 @@ class GearedTest {
             settled()
             assertEquals("left alone, it is still away", 0L, world.offNowForTest())
             assertEquals(0L, skyOff())
+            // And with nobody having touched anything since it was wound.
+            away()
+            idle(Desk.HOME_AFTER_MS + 1_000L)
+            settled()
+            assertEquals("left as it was wound, it is still away", 0L, world.offNowForTest())
             // Left for another app.
             away()
             c.pause().stop()
