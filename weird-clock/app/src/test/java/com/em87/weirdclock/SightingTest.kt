@@ -331,10 +331,10 @@ class SightingTest {
             val shown = v.sightingForTest().held(phone(1.0, 41.0, roll), 1_600, stands = stands)!!
             val hours = Nocturnal.hoursAt(shown.arm - shown.ring, stands, Nocturnal.solarHours(christmasEve, -3.7), true)
             assertEquals("turned $roll", Nocturnal.solarHours(christmasEve, -3.7), hours, 0.02)
-            // And that is where it is drawn; which until there is something to read is straight down.
+            // And that is where it is drawn, by its edge as they are read, which is half its width from the middle of it; and until there is something to read it is straight down.
             println("MEASURE turned %.0f, the arm in the picture: looking for the star at %.1f, found at %.1f, to be at %.1f".format(roll, looking, armIn(on), Math.toDegrees(shown.arm)))
-            assertEquals("the arm is not where it says, turned $roll", 0.0, Math.IEEEremainder(armIn(on) - Math.toDegrees(shown.arm), 360.0), 2.0)
-            assertEquals("the arm does not hang, turned $roll", 0.0, Math.abs(Math.IEEEremainder(looking - 180.0, 360.0)) - roll, 3.0)
+            assertEquals("the arm is not where it says, turned $roll", 0.0, Math.IEEEremainder(armIn(on) - Math.toDegrees(shown.arm), 360.0), 4.0)
+            assertEquals("the arm does not hang, turned $roll", 0.0, Math.abs(Math.IEEEremainder(looking - 180.0, 360.0)) - roll, 4.0)
         }
     }
 

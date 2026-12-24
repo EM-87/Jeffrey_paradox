@@ -2446,7 +2446,7 @@ class HemisphereView @JvmOverloads constructor(
         // in a layer of their own, and nothing else of the ground.
         // The raw night by itself is of last night whole, lamps and all, and
         // goes ahead of now with the rest of it — see [WeatherAhead].
-        lightDisc?.takeIf { lampsLit > 0f }?.let { lamps ->
+        lightDisc?.let { lamps ->
             val clouds = cloudDisc
             val own = if (clouds != null) canvas.saveLayer(dst, null) else -1
             canvas.save()

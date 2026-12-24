@@ -511,6 +511,27 @@ class GearedTest {
         assertNull(old.legendForTest())
     }
 
+    /** The years going by at ten a second, the edge of the night does not swing from pole to pole at every one of them: it stands, as the hour does. */
+    @Test
+    fun `the night does not flap through the years`() {
+        val v = HemisphereView(context).apply {
+            atMs = GregorianCalendar(TimeZone.getTimeZone("UTC")).apply { set(2026, 5, 21, 12, 0, 0) }.timeInMillis
+            val spec = View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY)
+            measure(spec, spec)
+            layout(0, 0, 200, 200)
+        }
+        val on = Canvas(Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888))
+        val seen = (0..60).map {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+            v.goAfter((it * 10 * 365.25 * day / 60).toLong(), false)
+            v.draw(on)
+            v.underSunForTest()[0]
+        }
+        val most = seen.zipWithNext { a, b -> Math.abs(a - b) }.maxOrNull()!!
+        println("MEASURE at ten years a second the sun goes up or down by %.2f degrees a frame at the most".format(most))
+        assertTrue("it flaps, by $most degrees in a frame", most < 1.0)
+    }
+
     /** And on the glass: the night side of a world five hundred years before our era is as dark as one with no lamps on its map. */
     @Test
     fun `the world of an old sky has no lamps on it`() {

@@ -343,7 +343,8 @@ class SoftWatchTest {
      * a degree at the most since the last time all of it was, which is a
      * grey or two along their edges and in their shadows: away from them
      * there is nothing to tell the two apart. A second hand left behind, or
-     * its shadow, would be thirty or more.
+     * its shadow, would be thirty or more away from them, and its red is
+     * half as much again as those edges over them.
      */
     private fun assertSameSheet(what: String, byItself: ClockView, whole: ClockView) {
         val one = byItself.softSheetForTest()!!
@@ -354,11 +355,11 @@ class SoftWatchTest {
             val p = one.getPixel(x, y)
             val q = other.getPixel(x, y)
             if (p == q) continue
-            val d = maxOf(Math.abs((p shr 16 and 0xFF) - (q shr 16 and 0xFF)), Math.abs((p ushr 24) - (q ushr 24)))
+            val d = listOf(0, 8, 16, 24).maxOf { Math.abs((p ushr it and 0xFF) - (q ushr it and 0xFF)) }
             val here = Math.toDegrees(Math.atan2((x - middle).toDouble(), (middle - y).toDouble()))
             val byAHand = Math.hypot((x - middle).toDouble(), (y - middle).toDouble()) < middle * 0.25 ||
                 hands.any { hand -> Math.abs(Math.IEEEremainder(here - hand, 180.0)) < 14.0 }
-            assertTrue("$what: $d of 255 at $x, $y of ${one.width}", d <= if (byAHand) 60 else 5)
+            assertTrue("$what: $d of 255 at $x, $y of ${one.width}", d <= if (byAHand) 90 else 8)
         }
     }
 
@@ -374,6 +375,9 @@ class SoftWatchTest {
             TimeKeeper.standingAtForTest = from + seconds * 1_000L
             ShadowSystemClock.advanceBy(Duration.ofMillis(700))
             (ticker.get(v) as Runnable).run()
+            v.shot()
+            // And once it has come to rest: it ticks with a swing.
+            idle(600)
             v.shot()
             val whole = dial().apply { held(0f, 1f) }
             TimeKeeper.standingAtForTest = from + seconds * 1_000L

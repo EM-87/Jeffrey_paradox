@@ -896,7 +896,7 @@
          Band: the clean Black Marble, two or three days behind, and the
          raw night as the sensor saw it, aurora and moonlit cloud and all. -->
     <string name="pref_hemisphere_lights_title">Night lights</string>
-    <string name="pref_hemisphere_lights_summary">What NASA\'s satellite sees by night. Clean: the cities, with the moon and the cloud taken out, two or three days behind. Raw: the night as it was, aurora, snow and fire included. Where a photograph cannot show the aurora, or on another night of the past year, it is worked out from the earth\'s magnetic activity (Kp index, from NOAA and GFZ Potsdam, CC BY 4.0). Up to 1 MB a day. Needs the weather switched on</string>
+    <string name="pref_hemisphere_lights_summary">What NASA\'s satellite sees by night. Clean: the cities, without moon or cloud, two or three days behind. Raw: the night as it was, aurora, snow and fire included. Where a photograph cannot show the aurora, or on another night of the past year, it is worked out from the earth\'s magnetic activity (Kp index, from NOAA and GFZ Potsdam, CC BY 4.0). Up to 1 MB a day. Needs the weather on</string>
     <string-array name="hemisphere_lights_entries">
         <item>None</item>
         <item>Clean (Black Marble)</item>
