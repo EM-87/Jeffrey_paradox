@@ -2388,3 +2388,12 @@ Lo hecho:
   ([Museo Metropolitano](https://www.metmuseum.org/essays/telling-time-in-ancient-egypt)). Dos cosas son
   suposición: que en el Uruk de los primeros signos ya fuera así (lo escrito es de siglos
   después) y cuánta luz es un alba, que no lo dice nadie.
+
+Rotas a propósito 55 cosas de lo nuevo, alguna prueba nota las 55; de ellas tres, después de
+escribir la que faltaba. Otra no la notaba nadie porque sobraba (la longitud de Uruk y la de
+Menfis para saber de qué día se parte), y se quitó.
+
+Suite entera, en cuatro tandas: 2677 pruebas, y no falla ninguna. Lint: 0 errores y 115 avisos
+(114 en la 40.37; el nuevo, que al tumbar el teléfono se rehacen todas las tarjetas, que es lo que
+se quiere). APK 40.38 (versión 219), 9 026 861 bytes (9748 más que la 40.37), md5
+`b1388b8208225fb1ddcce44035b28243`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
