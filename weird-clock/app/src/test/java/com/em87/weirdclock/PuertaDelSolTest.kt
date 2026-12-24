@@ -146,8 +146,11 @@ class PuertaDelSolTest {
         println("MEASURE the hammer, 6 to 9 kHz, over what comes 40 ms after it: %.1f dB; and %.1f from there to 120 ms".format(clack, db(hiss(50) / hiss(120))))
         assertTrue("the hammer is $clack dB", clack in 8.0..13.0)
         assertTrue("there is nothing up there but the hammer", db(hiss(50) / hiss(120)) < 4.0)
-        // And the end of it is silence, and not a cut.
+        // And the end of it is silence, and not a cut: it is let go of over the last of it.
         assertTrue(rms(night, 69_900 - 200, 200) < 0.0005)
+        val end = samplesIn(last + 7_000)
+        fun most(fromMs: Int, ms: Int) = (end - samplesIn(fromMs) until end - samplesIn(fromMs - ms)).maxOf { abs(night[it].toInt()) }
+        assertTrue("from ${most(400, 100)} to ${most(3, 3)}, and nothing", most(400, 100) > 100 && most(3, 3) < most(400, 100) / 20)
     }
 
     @Test

@@ -68,9 +68,8 @@ class Snowfall(private val deepest: Double) {
     ): Boolean {
         val there = there(since)
         val first = globe == null
-        val snow = globe ?: if (!there) return false else SnowGlobe().also {
+        val snow = globe ?: if (!there) return false else SnowGlobe(deepest).also {
             globe = it
-            it.deepest = deepest
             seen = 0f
             drawnAt = now
             wokenAt = now
@@ -83,10 +82,7 @@ class Snowfall(private val deepest: Double) {
         if (case != shape) {
             case = shape
             snow.shape(walls())
-            if (first) {
-                snow.settle()
-                if (falling(since!!, now)) snow.snowing()
-            }
+            if (first && falling(since!!, now)) snow.snowing()
         }
         seen = (seen + (if (there) gone else -gone) / COMES_S).coerceIn(0f, 1f)
         if (!there && seen <= 0f) {

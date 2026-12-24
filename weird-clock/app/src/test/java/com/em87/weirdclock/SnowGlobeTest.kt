@@ -90,7 +90,24 @@ class SnowGlobeTest {
             assertEquals("to one side", 0.0, x, 0.02)
             assertTrue(y > 0.8)
             assertFalse("it goes on moving", globe.moving)
+            // A drift, and not a pond: what is over the middle of it is not all as high.
+            val high = (bins / 4 - 14..bins / 4 + 14).map { globe.top[it] * globe.uy[it] }
+            println("MEASURE from its highest to its lowest ${"%.4f".format(high.max() - high.min())}")
+            assertTrue("as flat as water", high.max() - high.min() > 0.006)
         }
+    }
+
+    /** Another dial put on, or the screen turned: there is as much of it in the new case, and it lies there already. */
+    @Test
+    fun `in another case it lies as it would`() {
+        val globe = SnowGlobe()
+        globe.level = 0.5
+        globe.shape(DoubleArray(bins) { 1.0 })
+        globe.shape(screen())
+        assertEquals(0.5, globe.lying(), 0.01)
+        assertFalse("it is still coming in", globe.moving)
+        assertTrue(globe.steepest() < STANDS)
+        assertTrue(globe.middle().second > 1.9)
     }
 
     @Test
@@ -151,6 +168,8 @@ class SnowGlobeTest {
             val speeds = globe.bits.groupBy { it.kind }.mapValues { (_, all) -> all.map { it.vy }.average() }
             println("MEASURE in the air: $most at most; and down by $speeds a second")
             assertTrue("hardly any: $most", most > 60)
+            // And room left for what is shaken up from the bottom of it.
+            assertTrue("a blizzard: $most", most < SnowGlobe.MOST - 60)
             assertTrue(speeds.getValue(SnowGlobe.Kind.DOT) < speeds.getValue(SnowGlobe.Kind.CRYSTAL))
             for (v in speeds.values) assertTrue("$v", v in 0.15..0.5)
             assertEquals("the more it snows the more there is", 0.5, globe.lying(), 0.02)
@@ -185,10 +204,12 @@ class SnowGlobeTest {
         globe.level = 1.0
         globe.settle()
         globe.stir(1.0)
+        val left = globe.lying()
         globe.seconds(0.5)
         println("MEASURE shaken: ${globe.flying} up, and ${"%.2f".format(globe.lying())} left lying")
         assertTrue("hardly any of it: ${globe.flying}", globe.flying > 200)
         assertTrue(globe.lying() < 0.55)
+        assertEquals("more of it lying, and none has come down", left, globe.lying(), 0.02)
         // All over the case, and not over the heap.
         val high = globe.bits.count { it.y < 0 }
         val right = globe.bits.count { it.x > 0 }
@@ -209,6 +230,22 @@ class SnowGlobeTest {
         assertTrue("${globe.flying}", globe.flying in 10..100)
     }
 
+    /** The case is what turns: what is in the air of it stays where it was in the room, or nearly. */
+    @Test
+    fun `what is in the air does not turn with the case`() {
+        val globe = SnowGlobe()
+        globe.falling = 1.0
+        globe.seconds(6.0)
+        val were = globe.bits.map { atan2(it.y, it.x) }
+        // Down is now thirty degrees farther round the screen.
+        val a = Math.toRadians(120.0)
+        globe.lean(cos(a), sin(a))
+        for ((bit, was) in globe.bits.zip(were)) {
+            val gone = Math.toDegrees(Math.IEEEremainder(atan2(bit.y, bit.x) - was, 2 * PI))
+            assertEquals(26.0, gone, 5.0)
+        }
+    }
+
     @Test
     fun `there is more of it or less as it is told, in a few seconds`() {
         val globe = SnowGlobe()
@@ -227,7 +264,7 @@ class SnowGlobeTest {
 
     @Test
     fun `the frames have nothing to do with it`() {
-        fun after(frame: Double): SnowGlobe = SnowGlobe(7).also { globe ->
+        fun after(frame: Double): SnowGlobe = SnowGlobe(seed = 7).also { globe ->
             globe.level = 0.5
             globe.settle()
             globe.falling = 1.0
@@ -250,6 +287,7 @@ class SnowGlobeTest {
         globe.settle()
         globe.burst(130)
         assertEquals(130, globe.papers())
+        assertTrue("not from the middle", globe.bits.all { hypot(it.x, it.y) < 0.1 })
         globe.seconds(0.5)
         assertTrue("not thrown far", globe.bits.count { hypot(it.x, it.y) > 0.6 } > 25)
         var took = 0.5

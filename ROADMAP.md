@@ -2400,7 +2400,58 @@ se quiere). APK 40.38 (versión 219), 9 026 861 bytes (9748 más que la 40.37), 
 
 Lo que queda, y lo que conviene saber:
 
-- **No se ha visto en ningún teléfono**: ni en el M31, ni en el emulador, que en dos intentos no
-  terminó de arrancar. El gesto de las alarmas está probado con toques sobre la ventana de la
-  app, de la pulsación larga al ✓, pasando por girar las agujas.
+- **Eduardo la ha probado en su M31** el mismo 24 de diciembre: el cambio de hora de las alarmas en
+  horizontal, «excelente, sin bugs», y de momento no ha visto neblina. A su familia le han gustado
+  mucho la versión navideña y las campanadas horarias. Aquí no se había visto en ningún teléfono:
+  el emulador, en dos intentos, no terminó de arrancar.
 - **Nubes bajas del océano Austral, de noche**: falta más de la cuarta parte.
+
+## El regalo de Navidad: la 40.39 (24 de diciembre)
+
+Con las palabras de Eduardo:
+
+> Tenemos también una lista de cosas que hacer, pero como es Navidad la sigues si quieres, si te
+> apetece meterle nieve el día 31 o cualquier tontería que se te ocurra tienes vía libre. […] Lo que
+> quieras, no te bases en mí, haz lo que tú desees, lo que a ti te guste.
+
+Salieron dos cosas. Una, fuera de la app: «Si nadie mira», un reloj de un solo electrón (en
+[`regalos/`](regalos/README.md)). Y la Nochevieja en el reloj, que es esta versión:
+
+- **Las doce uvas.** En los últimos doce minutos del año las horas de la esfera se van volviendo
+  uvas, una por minuto, y con cada campanada se come una. En los relojes sin agujas cuelgan en un
+  racimo debajo, que se come desde la punta; con el teléfono tumbado van en fila, medio hundidas en
+  la nieve.
+- **La bola** baja por las agujas, que a esa hora están las dos en las doce y le hacen de mástil.
+- **Las campanas de la Puerta del Sol, medidas y no supuestas.** El tono salió primero de los
+  diámetros de las tres campanas y de las de la misma fundición, y daba un sol: era un **mi bemol**.
+  Todo está tomado del sonido de tres retransmisiones guardadas en el Internet Archive
+  ([2017](https://archive.org/details/campanadas-antena-3-2017-18),
+  [2020](https://archive.org/details/campanadas-antena-3-2020-21), con la plaza vacía, y
+  [2025](https://archive.org/details/campanadas-atresmedia-2025-26)): qué líneas tiene cada campana,
+  cuánto tarda en morir cada una y a qué segundo cae cada golpe. La campanilla de la bola, de −26,8 a
+  −17,8 s; los cuatro cuartos desde −15,6 s; las doce, una cada 3,12 s, y la última a los 34,3 s. Cuadra
+  con lo que cuenta su relojero, Jesús López-Terradas: que el año empieza con la primera, y que hay
+  tres segundos entre una y otra para dar tiempo a comerse la uva
+  ([Libertad Digital](https://www.libertaddigital.com/cultura/historia/2019-12-18/dos-caracteristicas-que-hacen-al-reloj-de-la-puerta-del-sol-diferente-al-resto-1276649560/),
+  [El Debate](https://www.eldebate.com/espana/madrid/20251221/interior-reloj-sol-cuando-suena-ultima-campanada-satisfaccion-total-nosotros_366191.html)).
+  Las grabaciones no están en la app ni en el repositorio: las campanas se calculan.
+- **«Los cuartos: ¡todavía no!»**, escrito mientras suenan, que media España se ha comido las uvas en
+  los cuartos algún año. Y al tragar la última, «¡Feliz 2027!». Con TalkBack se dice en voz alta.
+- **Nieve todo el 31.** Hay tanta posada como día se ha ido: a las doce, en la esfera, toca la punta
+  del segundero. Es nieve de verdad en lo que cabe: se amontona, resbala si se pone cuesta arriba, se va
+  al lado que se inclina el teléfono y se levanta si se sacude (con menos fuerza que la que suelta las
+  agujas). Cae minuto y medio cuando se abre el reloj, se toca o se agita; un poco al empezar cada
+  minuto; y sin parar desde las doce menos trece. Entre medias está quieta y no gasta.
+- **Papelillos** después de la última, hasta las doce y diez.
+- **Cuándo suena.** Con el reloj abierto, siempre, aunque las campanadas horarias estén apagadas o
+  sea hora de noche; menos en la mesilla con la noche en silencio, en una llamada o con una alarma
+  sonando. Con la app cerrada, solo si las campanadas en segundo plano están puestas, y con las mismas
+  horas de silencio de siempre: el teléfono se despierta medio minuto antes, porque los cuartos van
+  delante.
+- **«Ensayar las campanadas»**, en Ajustes avanzados, para verlo cualquier día en los cuatro relojes:
+  las agujas o las cifras se van al último medio minuto del año, pasa todo y vuelven solas.
+
+Lo que cazaron las pruebas por el camino: con la app cerrada, despertado antes de hora, el reloj daba
+unas doce corrientes a las 23:59:29; en los relojes sin agujas la nieve no volvía a caer al minuto
+siguiente; y con un tema oscuro elegido por su nombre y el teléfono en modo claro nevaba blanco sobre
+blanco.

@@ -31,7 +31,11 @@ import kotlin.random.Random
  * the wall, x to the right and y down, as on a screen; and time in
  * seconds, that go by sixtieths whatever the frames do.
  */
-class SnowGlobe(seed: Int = 31) {
+class SnowGlobe(
+    /** How deep it is when there is all there is to be, if it lay level. */
+    val deepest: Double = 0.17,
+    seed: Int = 31
+) {
 
     enum class Kind { DOT, FLAKE, CRYSTAL, PAPER }
 
@@ -94,13 +98,7 @@ class SnowGlobe(seed: Int = 31) {
     /** How much lies on each: as an area, that is what does not change when it slides. */
     private val lies = DoubleArray(BINS)
 
-    /** How deep it is when there is all there is to be, if it lay level; and how much that is, in this case. */
-    var deepest = 0.17
-        set(value) {
-            if (field == value) return
-            field = value
-            full = under(value)
-        }
+    /** How much there is to be at most, in this case: see [deepest]. */
     private var full = 0.0
     private var nearest = 1.0
 
@@ -111,17 +109,14 @@ class SnowGlobe(seed: Int = 31) {
     /**
      * The case is this one: how far its wall is at each of [BINS] ways, from
      * the right and going round by the bottom, in whatever unit — the
-     * nearest is one from here on. What lay in the old one lies in this.
+     * nearest is one from here on. What is to lie in it lies there already.
      */
     fun shape(walls: DoubleArray) {
         val least = walls.min()
         if (least <= 0.0) return
-        val before = full
         for (i in 0 until BINS) wall[i] = walls[i] / least
         measure()
-        if (before > 0.0) for (i in 0 until BINS) lies[i] *= full / before
-        heaped()
-        restless = true
+        settle()
     }
 
     private fun measure() {
@@ -220,7 +215,7 @@ class SnowGlobe(seed: Int = 31) {
     /** How much is to lie there, of all there is to be. */
     var level = 0.0
 
-    /** Everything as it would be by now if it had been so for a long time: said once, when the case is looked into. */
+    /** What lies, as it would be if it had been so for a long time. */
     fun settle() {
         // Level, or nearly: a drift is not a pond.
         val low = lowest(downX, downY)
@@ -472,22 +467,12 @@ class SnowGlobe(seed: Int = 31) {
         var wantX = downX * bit.falls - downY * sway - swirl * bit.y
         var wantY = downY * bit.falls + downX * sway + swirl * bit.x
         if (gale > 0.0) {
-            // It goes round and round and not through the wall: what it is
-            // the slope of is nothing there, whatever it is in the middle.
-            val x = bit.x / halfWide
-            val y = bit.y / halfTall
-            val room = max(0.0, 1.0 - x * x - y * y)
-            var hill = 0.0
-            var overX = 0.0
-            var overY = 0.0
+            // It goes round and round, and nowhere: along the slopes of a few waves, and not down them.
             for (k in 0 until WAVES) {
-                val at = waveX[k] * x + waveY[k] * y + waveAt[k]
-                hill += cos(at)
-                overX -= waveX[k] * sin(at)
-                overY -= waveY[k] * sin(at)
+                val slope = -sin(waveX[k] * bit.x / halfWide + waveY[k] * bit.y / halfTall + waveAt[k])
+                wantX += gale * waveY[k] * slope
+                wantY -= gale * waveX[k] * slope
             }
-            wantX += gale * (room * overY - 2.0 * y * hill)
-            wantY -= gale * (room * overX - 2.0 * x * hill)
         }
         val gives = if (bit.kind == Kind.PAPER) PAPER_GIVES else GIVES
         bit.vx += (wantX - bit.vx) * gives
@@ -507,7 +492,7 @@ class SnowGlobe(seed: Int = 31) {
                 flying--
                 return false
             }
-            lies[i] += if (bit.lifted) FLAKE_IS else FLAKE_IS * NEW_IS
+            lies[i] += FLAKE_IS
             topOf(i)
             restless = true
             return true
@@ -669,9 +654,8 @@ class SnowGlobe(seed: Int = 31) {
         /** How far the slowest come down in a second. */
         private const val SLOWEST = 0.20
 
-        /** What a flake is of what lies; and one that has just come from above, that adds little: how much lies is told by the hour. */
+        /** What a flake is of what lies. */
         private const val FLAKE_IS = 0.00034
-        private const val NEW_IS = 0.35
 
         /** The steepest that snow stands, as a rise by a run. */
         private const val STANDS = 0.30

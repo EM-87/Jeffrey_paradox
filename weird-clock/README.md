@@ -93,6 +93,14 @@ Jerrett 2016, coyotes NPS / Neal Herbert 2014, red fox NPS / Shan Burson
     the watch change, including the odd-numbered half-hour bells.
   - *Single strike* — one deep, long gong every hour.
 - **Half-hour ding** — a single higher-pitched bell at half past.
+- **New Year's Eve** — twelve grapes, eaten to the bells of Madrid's Puerta
+  del Sol: the ball, the four quarters (not yet!) and the twelve strokes, one
+  every three seconds or so, with the pitches, the timing and the way they die
+  away measured on three broadcasts and synthesised. The hours of the dial turn
+  into grapes, one a minute; the clocks with no hours hang them in a bunch.
+  It snows all the 31st, as deep as the day is long gone: tilt the phone and it
+  slides, shake it and it flies. *Rehearse the twelve strokes*, in the advanced
+  settings, plays the last half minute of the year on any day.
 - **Ticking sound** — a mechanical "tik" every second, played through a
   low-latency SoundPool and scheduled on second boundaries so it stays
   perfectly regular.

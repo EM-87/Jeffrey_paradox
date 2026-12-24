@@ -328,6 +328,12 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **Las nubes de noche «En directo»** se miden según la latitud: la cantidad se equivoca bastante menos y ya no hacen escalón con las de día. Siguen sin verse las nubes bajas del océano Austral.
 * **El día empieza cuando empezaba allí**: al ponerse el sol en Uruk y con la primera luz en Egipto.
 
+**Después de la navideña (40.39, 24 de diciembre).** El regalo de Navidad, con libertad entera:
+
+* **Nochevieja en los cuatro relojes**: doce uvas, la bola, los cuartos y las doce de la Puerta del Sol, nieve todo el 31 y papelillos después. Con interruptor («Nochevieja», encendido) y con «Ensayar las campanadas» para verlo cualquier día.
+* **Con el reloj abierto suena aunque las campanadas horarias estén apagadas**, y aunque sea hora de noche. Con la app cerrada, solo si están puestas las campanadas en segundo plano.
+* **Probado por Eduardo en su M31 (40.38):** el cambio de hora de las alarmas en horizontal, «excelente, sin bugs»; neblina, ninguna de momento.
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:
