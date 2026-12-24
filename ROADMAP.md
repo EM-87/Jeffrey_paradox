@@ -126,8 +126,8 @@ Lo que queda:
   no ve las nubes bajas. Lo que hacía escalón era otra cosa: medía el frío de
   las nubes con la misma vara en el trópico y en el mar del Norte, y daba casi
   el doble de nube en uno y la mitad en el otro. Ahora la vara va con la
-  latitud. Quedan sin ver las nubes bajas del océano Austral (un tercio de las
-  que hay) y no hay de dónde sacarlas: probadas otras dos fuentes, no ayudan.
+  latitud. Quedan sin ver las nubes bajas del océano Austral (más de la cuarta
+  parte de la nube que hay) y no hay de dónde sacarlas: probadas otras dos fuentes, no ayudan.
 - ~~**Suelo frío como nube**, también en el infrarrojo~~: hecho en la 40.30.
 - ~~**Sin polos en directo**. El mosaico acaba a 72,7° de latitud y el
   servicio solo responde de él hasta 60°~~: desde la 40.30, más allá hay la

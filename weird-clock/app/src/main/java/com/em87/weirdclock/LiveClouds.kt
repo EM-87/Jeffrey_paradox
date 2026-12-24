@@ -208,8 +208,8 @@ object LiveClouds {
      * it is thin and how much thick comes to within 10 of 255 of what is
      * seen then, and by the one number it was within 17; place by place it
      * agrees at 0.62, for 0.56. On each of the four with the numbers that
-     * the other three would have, 11, 12, 10 and 8, for 19, 16, 16 and 17.
-     * By day, in the same hour and over the sea, it agrees at 0.65, for 0.56.
+     * the other three would have, 9, 12, 9 and 9, for 18, 16, 16 and 17.
+     * By day, in the same hour and over the sea, it agrees at 0.68, for 0.60.
      * And to the daily photograph of a fifth, 24 November, over the strips it
      * was taken of within the hour of a frame: at 0.58, for 0.56, up to
      * forty-five degrees, with 22 of cloud to its 31, for it is half past ten
