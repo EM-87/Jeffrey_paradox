@@ -279,8 +279,11 @@ object ClockThemes {
     fun isPaleFace(theme: ClockTheme): Boolean = lightness(theme.face) > PALE
 
     /** And whether it is by day: turned down for the night — see [dim] — a pale face is a grey one, and what stands on it is ink all the same. */
-    fun isPaleByDay(theme: ClockTheme): Boolean =
-        lightness(theme.face) > PALE * (if (theme.dimmed) NIGHT_SHARE.toFloat() else 1f)
+    fun isPaleByDay(theme: ClockTheme): Boolean = isPaleByDay(theme.face, theme.dimmed)
+
+    /** The same of any [ground], turned down for the night or not. */
+    fun isPaleByDay(ground: Int, dimmed: Boolean): Boolean =
+        lightness(ground) > PALE * (if (dimmed) NIGHT_SHARE.toFloat() else 1f)
 
     private fun lightness(c: Int): Float =
         0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)

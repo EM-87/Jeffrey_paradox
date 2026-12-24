@@ -383,7 +383,6 @@ class SnowGlobe(seed: Int = 31) {
             val t = random.nextDouble() * long
             bit.x += downX * bit.falls * t
             bit.y += downY * bit.falls * t
-            bit.age += t
             if (hypot(bit.x, bit.y) < 0.98 * top[binOf(bit.x, bit.y)]) return@repeat
             bits.removeAt(n)
             spare.add(bit)
@@ -413,17 +412,6 @@ class SnowGlobe(seed: Int = 31) {
 
     /** How many bits of paper there are, up or down. */
     fun papers(): Int = bits.count { it.kind == Kind.PAPER }
-
-    fun clear() {
-        spare.addAll(bits)
-        bits.clear()
-        flying = 0
-        lies.fill(0.0)
-        gale = 0.0
-        swirl = 0.0
-        heaped()
-        restless = false
-    }
 
     // ------------------------------------------------------------- as it goes
 

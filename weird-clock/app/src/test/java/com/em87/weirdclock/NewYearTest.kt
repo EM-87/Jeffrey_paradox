@@ -17,6 +17,34 @@ import java.util.TimeZone
  */
 class NewYearTest {
 
+    /** To a little before there is anything of the next one, whatever day it is asked for; and by whole seconds. */
+    @Test
+    fun `it is rehearsed from a little before the ball until there is nothing to hear`() {
+        val zone = TimeZone.getTimeZone("Europe/Madrid")
+        fun at(year: Int, month: Int, day: Int, ms: Long) =
+            GregorianCalendar(zone).run { clear(); set(year, month, day); timeInMillis } + ms
+        for ((now, year) in listOf(
+            at(2026, 11, 24, 63_612_345L) to 2027, at(2026, 11, 31, 86_000_001L) to 2027,
+            at(2027, 0, 1, 5_000L) to 2028, at(2027, 5, 30, 0L) to 2028, at(2027, 6, 2, 999L) to 2028
+        )) {
+            val ahead = NewYear.ahead(now, zone)
+            assertEquals("not by whole seconds", 0L, ahead % 1_000L)
+            val midnight = NewYear.midnightNear(now + ahead, zone)
+            assertEquals(year, NewYear.yearOf(midnight, zone))
+            val since = now + ahead - midnight
+            assertTrue("to $since", since in -35_000L..-34_000L)
+            assertFalse("over before it begins", NewYear.rehearsed(since))
+            assertFalse(NewYear.rings(since))
+        }
+        assertFalse(NewYear.rehearsed(PuertaDelSol.ENDS_MS))
+        assertTrue("for ever", NewYear.rehearsed(PuertaDelSol.ENDS_MS + 2_000L))
+        // Hands wound back, or the clock of the phone put right in the middle of it.
+        assertTrue(NewYear.rehearsed(-60_000L))
+        assertTrue("not cast in time", NewYear.rings(PuertaDelSol.STARTS_MS - 1_000L))
+        assertFalse("from much before", NewYear.rings(PuertaDelSol.STARTS_MS - 2_000L))
+        assertFalse("nothing but the last of them dying away", NewYear.rings(PuertaDelSol.LAST_STROKE_MS + 100L))
+    }
+
     /** Kept for a clock that asks at every frame, and asked again when it is another year's, or another place's. */
     @Test
     fun `the midnight kept is the nearest one, wherever the clock is`() {

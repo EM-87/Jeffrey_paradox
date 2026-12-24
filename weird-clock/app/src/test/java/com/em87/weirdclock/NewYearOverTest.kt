@@ -218,10 +218,38 @@ class NewYearOverTest {
                 assertTrue("$deep deep", deep in 10.0..28.0)
                 assertFalse("it keeps the touches for itself", view.dispatchTouchEvent(MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 200f, 200f, 0)))
             }
-            up(face, -2 * 86_400_000L) { app -> assertNull("$face on the thirtieth", over(app).snowForTest()) }
+            up(face, -2 * 86_400_000L) { app ->
+                assertNull("$face on the thirtieth", over(app).snowForTest())
+                assertEquals("looked at on a day with nothing to see", 0, over(app).looksForTest)
+            }
         }
         prefs.edit().putBoolean(Prefs.NEW_YEAR, false).commit()
         up(Face.DIGITAL, at(18, 0)) { app -> assertNull("switched off", over(app).snowForTest()) }
+    }
+
+    /** What it is laid over: the page's own ground, or the night there is behind the world whatever the page is. */
+    @Test
+    fun `it is seen on what it is laid over`() {
+        // The phone by day and by night, and a theme chosen by name on each: neon is dark, and ivory is not.
+        for ((night, face, theme, pale) in listOf(
+            listOf(false, Face.DIGITAL, "neon", true), listOf(false, Face.SUNDIAL, "daylight", true),
+            listOf(false, Face.HEMISPHERE, "daylight", false),
+            listOf(true, Face.SUNDIAL, "ivory", false), listOf(true, Face.DIGITAL, "midnight", false)
+        )) {
+            org.robolectric.RuntimeEnvironment.setQualifiers(if (night == true) "+night" else "+notnight")
+            prefs.edit().putString(Prefs.THEME, theme as String).commit()
+            up(face as Face, at(18, 0)) { app ->
+                assertEquals("$face, $theme, night: $night", pale, over(app).pale)
+                assertFalse(over(app).dimmed)
+            }
+        }
+        // Turned down with the clock and the page, and the ink of a pale page all the same.
+        org.robolectric.RuntimeEnvironment.setQualifiers("+notnight")
+        prefs.edit().putString(Prefs.THEME, "daylight").putBoolean(Prefs.NIGHT_DIM, true).commit()
+        up(Face.SUNDIAL, at(23, 50)) { app ->
+            assertTrue("as bright at night", over(app).dimmed)
+            assertTrue(over(app).pale)
+        }
     }
 
     @Test

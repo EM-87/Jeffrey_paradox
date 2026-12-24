@@ -2517,6 +2517,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             appliedNightLook -> ClockThemes.dimColour(ContextCompat.getColor(this, R.color.app_background))
             else -> ContextCompat.getColor(this, R.color.app_background)
         }
+        // What is laid over the clock is seen against this, and not against
+        // the theme: a dark one chosen by name is on a white page by day.
+        newYearView?.pale = ClockThemes.isPaleByDay(ground, appliedNightLook)
         for (page in pages) {
             page.setBackgroundColor(ground)
             page.findViewById<View>(R.id.alarms_container)?.setBackgroundColor(ground)
@@ -4900,10 +4903,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         applyDigitalPreferences(cv.theme)
         applySundialPreferences(cv.theme)
         applyHemispherePreferences(cv.theme)
-        newYearView?.let {
-            it.pale = !face.alwaysNight && ClockThemes.isPaleByDay(cv.theme)
-            it.dimmed = cv.theme.dimmed
-        }
+        newYearView?.dimmed = cv.theme.dimmed
         // The sky on the calendar's card wears whatever the clock does,
         // and is told the same things about the solar system: it is the
         // same object doing the same job on a different page.

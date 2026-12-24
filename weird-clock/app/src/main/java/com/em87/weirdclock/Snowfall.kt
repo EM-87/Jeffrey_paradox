@@ -52,8 +52,7 @@ class Snowfall(private val deepest: Double) {
     fun moving(since: Long?, now: Long): Boolean {
         val snow = globe ?: return false
         if (now - drawnAt > LOOKED_AT_MS) return false
-        if (!there(since)) return true
-        return seen < 1f || snow.moving || falling(since!!, now) || paperDue(snow, since)
+        return !there(since) || seen < 1f || snow.moving
     }
 
     /**

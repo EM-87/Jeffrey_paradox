@@ -256,9 +256,40 @@ class NewYearSnowTest {
         val globe = square.globe()
         assertEquals("the foot of it", 1.0, globe.wall[60], 0.01)
         assertEquals("its corner", 1.414, globe.wall[30], 0.03)
+        // The way up it is: a triangle is as deep again over the middle as under it.
+        val triangle = dial(-5 * hour) { dialShape = ClockView.DialShape.TRIANGLE }
+        triangle.play(0.1, 50L)
+        assertEquals("not standing on its foot", 1.0, triangle.globe().wall[60], 0.02)
+        assertTrue("its top is ${triangle.globe().wall[180]}", triangle.globe().wall[180] > 1.5)
         square.dialShape = ClockView.DialShape.CIRCLE
         square.play(0.1, 50L)
         assertEquals("it goes on in the old case", 1.0, globe.wall[30], 1e-6)
+    }
+
+    /** Away for a moment, as on a dial that begins to go soft and thinks better of it: what is left of it comes back, frame by frame. */
+    @Test
+    fun `half gone, it comes back`() {
+        val fall = Snowfall(0.17)
+        val on = Canvas(Bitmap.createBitmap(50, 50, Bitmap.Config.ARGB_8888))
+        val from = -9 * hour + 20_000L
+        var now = 0L
+        fun look(seconds: Double, there: Boolean = true) = repeat((seconds * 20).toInt()) {
+            now += 50L
+            fall.draw(
+                on, 25f, 25f, 20f, if (there) from + now else null, now,
+                0, { DoubleArray(SnowGlobe.BINS) { 1.0 } }, 0f, 1f, pale = false, dimmed = false
+            )
+        }
+        look(140.0)
+        assertFalse(fall.moving(from + now, now))
+        look(0.6, there = false)
+        assertEquals(0.5f, fall.seen, 0.01f)
+        assertTrue(fall.moving(null, now))
+        look(0.1)
+        assertTrue("half there for ever", fall.moving(from + now, now))
+        look(1.0)
+        assertEquals(1f, fall.seen, 0f)
+        assertFalse(fall.moving(from + now, now))
     }
 
     // ---------------------------------------------------------- in the hand
@@ -289,13 +320,20 @@ class NewYearSnowTest {
         repeat(60) { reading(sensors, 0f, 9.81f, 0f) }
         reading(sensors, 0f, 9.81f, 3.5f)
         assertEquals("at a tremble", 0, view.globe().flying)
+        val kicks = view.tickerKicks
         reading(sensors, 8f, 9.81f, 6f)
         val some = view.globe().flying
         assertTrue("at a shake: $some", some in 5..150)
+        assertTrue("and seen to be a second later", view.tickerKicks > kicks)
+        reading(sensors, 8f, 9.81f, 6f)
+        assertEquals("the same shake, twice", some, view.globe().flying)
         assertFalse("the hands have come off for the snow", view.isDisarranged())
         view.play(0.4, 50L)
         reading(sensors, -20f, 9.81f, 20f)
         assertTrue("no more at a hard one", view.globe().flying > some + 60)
+        // And it goes on coming down for whoever has shaken it: what was up is down by then.
+        view.play(20.0, 64L)
+        assertTrue("nothing more for a shake", view.globe().flying > 20)
         // On its side, the left of it down.
         repeat(120) { reading(sensors, 9.81f, 0f, 0f) }
         view.play(9.0, 64L)
@@ -306,8 +344,11 @@ class NewYearSnowTest {
         for (i in 0 until SnowGlobe.BINS) all += globe.wall[i] - globe.top[i]
         assertTrue("it lies at ${x / all}", x / all < -0.75)
         // When there is no more of it nobody goes on asking.
+        view.play(110.0, 64L)
         view.newYear = false
-        view.play(1.5, 50L)
+        view.play(0.2, 50L)
+        assertTrue("it goes in steps of a second", view.wantsFastFrames())
+        view.play(1.3, 50L)
         assertNull(view.snowForTest())
         assertEquals("still asking which way is down", none, sensors.listeners.size)
     }

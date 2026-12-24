@@ -271,9 +271,6 @@ class SnowGlobeTest {
         assertTrue(globe.bits.none { it.lying })
         globe.seconds(20.0)
         assertTrue(globe.bits.filter { it.kind == SnowGlobe.Kind.PAPER }.all { it.lying && it.y < -0.65 })
-        globe.clear()
-        assertEquals(0, globe.bits.size)
-        assertFalse(globe.moving)
     }
 
     /** Looked into in the middle of a snowfall: as many as there would be, all the way down, and none of them out of it. */

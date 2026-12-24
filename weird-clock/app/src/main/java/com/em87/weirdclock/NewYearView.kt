@@ -218,7 +218,7 @@ class NewYearView @JvmOverloads constructor(
     // -------------------------------------------------------- which is down
 
     private var sensors: SensorManager? = null
-    private var heard = 0
+    private var heard = false
     private var lowX = 0f
     private var lowY = 0f
     private var lowZ = 0f
@@ -228,20 +228,19 @@ class NewYearView @JvmOverloads constructor(
     private val listener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
             val (x, y, z) = event.values
-            if (heard == 0) {
+            // From how it is held when it begins to be asked, and not from nothing.
+            if (!heard) {
                 lowX = x
                 lowY = y
                 lowZ = z
+                heard = true
             }
-            heard++
             lowX = lowX * 0.92f + x * 0.08f
             lowY = lowY * 0.92f + y * 0.08f
             lowZ = lowZ * 0.92f + z * 0.08f
             val turned = ScreenAxes.rotationOf(this@NewYearView)
             tiltX = -ScreenAxes.right(turned, lowX, lowY) / SensorManager.GRAVITY_EARTH
             tiltY = ScreenAxes.up(turned, lowX, lowY) / SensorManager.GRAVITY_EARTH
-            // Not until the smoothing has caught up with how the phone is held.
-            if (heard < SETTLES) return
             val jolt = sqrt((x - lowX) * (x - lowX) + (y - lowY) * (y - lowY) + (z - lowZ) * (z - lowZ))
             if (snow?.jolted(jolt, SystemClock.uptimeMillis()) == true) look()
         }
@@ -253,7 +252,7 @@ class NewYearView @JvmOverloads constructor(
         if (sensors != null) return
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
         val accelerometer = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
-        heard = 0
+        heard = false
         if (manager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_GAME)) sensors = manager
     }
 
@@ -276,8 +275,6 @@ class NewYearView @JvmOverloads constructor(
 
         /** And how far down they are on a phone on its side, where there is nothing over the clock. */
         private const val OVER_DP = 28f
-
-        private const val SETTLES = 8
 
         /** The twelve of them, from the end of the bunch up: two, three, four, and three at the shoulders. In grapes, from the middle of the uppermost. */
         private val PLACES: List<Pair<Float, Float>> = buildList {
