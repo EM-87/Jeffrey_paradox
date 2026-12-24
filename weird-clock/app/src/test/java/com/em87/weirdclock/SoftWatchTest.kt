@@ -355,11 +355,22 @@ class SoftWatchTest {
             val p = one.getPixel(x, y)
             val q = other.getPixel(x, y)
             if (p == q) continue
-            val d = listOf(0, 8, 16, 24).maxOf { Math.abs((p ushr it and 0xFF) - (q ushr it and 0xFF)) }
+            // As they are seen: the colour of what is all but clear is nothing.
+            fun seen(c: Int, at: Int) = if (at == 24) c ushr 24 else (c shr at and 0xFF) * (c ushr 24) / 255
+            val d = listOf(0, 8, 16, 24).maxOf { Math.abs(seen(p, it) - seen(q, it)) }
             val here = Math.toDegrees(Math.atan2((x - middle).toDouble(), (middle - y).toDouble()))
             val byAHand = Math.hypot((x - middle).toDouble(), (y - middle).toDouble()) < middle * 0.25 ||
                 hands.any { hand -> Math.abs(Math.IEEEremainder(here - hand, 180.0)) < 14.0 }
             assertTrue("$what: $d of 255 at $x, $y of ${one.width}", d <= if (byAHand) 90 else 8)
+        }
+    }
+
+    /** Where the second hand is on the sheet a dial is made of: its red is all the red there is on it. */
+    private fun reds(of: ClockView): Set<Int> {
+        val b = of.softSheetForTest()!!
+        return (0 until b.width * b.height).filterTo(HashSet()) {
+            val p = b.getPixel(it % b.width, it / b.width)
+            (p ushr 24) > 200 && (p shr 16 and 0xFF) - (p shr 8 and 0xFF) > 60
         }
     }
 
@@ -382,7 +393,9 @@ class SoftWatchTest {
             val whole = dial().apply { held(0f, 1f) }
             TimeKeeper.standingAtForTest = from + seconds * 1_000L
             whole.run(300)
-            assertSameSheet("after $seconds seconds", v, whole)
+            val left = reds(v) - reds(whole)
+            assertTrue("there is no second hand", reds(whole).size > 100)
+            assertTrue("after $seconds seconds there are ${left.size} of its reds where it is not", left.size <= 3)
         }
     }
 

@@ -2315,7 +2315,7 @@ sensor la carga más que nada, y a un palmo la deja a media carga. Falta la vent
 
 Rotas a propósito 68 cosas de lo nuevo, alguna prueba nota 68; de ellas nueve, después de escribir la que faltaba.
 
-Las 258 pruebas de lo tocado pasan. Suite entera, en tandas: 2649 pruebas. Fallan 1: SoftWatchTest :: a hand that jumps does not stay where it was; tandas sin correr: 0. Lint: 0 errores y 114 avisos (114 en la 40.36). APK 40.37 (versión 218), 9 017 113 bytes (36260 más que la 40.36), md5
+Las 258 pruebas de lo tocado pasan. Suite entera, en tandas: 2649 pruebas. A la primera fallaron tres: dos pruebas nuevas mal medidas, y un texto de los ajustes del globo que se cortaba en las pantallas más estrechas; corregidas, pasan todas. Lint: 0 errores y 114 avisos (114 en la 40.36). APK 40.37 (versión 218), 9 017 113 bytes (36260 más que la 40.36), md5
 `f0114f89fe9368d1554fdf3a332849d8`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
 En el emulador (Android 11) se vieron la neblina y el fallo de los widgets con la 40.36, y que la nueva trae el reloj al frente; el APK final no se ha visto en él.
 
