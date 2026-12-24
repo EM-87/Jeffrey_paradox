@@ -44,9 +44,9 @@ import java.util.TimeZone
  * seen more nearly along the ground, and stop. They are taken as far as
  * they go.
  *
- * Both rules were set and held against the photograph, on the one
- * morning all three could be had of the same places within the hour:
- * see [LOW] and [SEEN_LOW], which have the numbers.
+ * Both rules are held against the photograph too, on the one morning
+ * all three could be had of the same places within the hour: see [LOW]
+ * and [SEEN_LOW], which have the numbers.
  */
 object LiveClouds {
 
@@ -190,41 +190,49 @@ object LiveClouds {
 
     /**
      * How much whiter than its clear sky a place is before it is any cloud
-     * at all, and before it is the thickest there is.
+     * at all, and before it is the thickest there is: that is [HIGH] at the
+     * equator, and [HIGH_FALLS] less for every degree from it — see [high].
      *
-     * By day both pictures can be had of a place, so these are the pair at
-     * which the infrared finds what the visible does: over two hundred and
-     * ninety thousand places of seven hours of 22 December 2026, with the
-     * sun more than twenty degrees up, as much cloud on the whole — 31 of
-     * 255 by both — and as much thin and thick of it, its quantiles within
-     * 3.6 of the visible's by root mean square. And of the pairs that do
-     * that, at the middle of what is seen: ten greys colder than its clear
-     * sky a place has 13 of cloud in the visible picture, twenty colder 26,
-     * and by fifty, seventy and a hundred, 63, 96 and 130. Held to the
-     * daily photograph of another day, 24 November, over the strips it was
-     * taken of within the hour of a frame: 30 against its 31, and in
-     * agreement with it at 0.56.
+     * What is white here is cold, and how cold the top of a cloud can be is
+     * how high the air there goes: sixteen kilometres at the equator, and
+     * half of that towards the poles. So the same white is a thin veil over
+     * the Congo and a day of rain on the North Sea. With one number for all
+     * of them, 120, which is right at forty degrees, there was by night
+     * nearly twice the cloud there is in the tropics, and half of it in the
+     * southern ocean: a step along the edge of the morning, where the
+     * visible picture takes over.
      *
-     * They were 25 and 90, set by that photograph with every row's warmest
-     * tenth for the ground of all of it, which made a cloud of the cold
-     * ground and then had to leave the thin cloud out: and of what it did
-     * find it made twice too much, so that by night, when it is the infrared
-     * that is seen, there was 64 of cloud on the whole to the day's 23.
+     * Held to the visible picture on four days of 2026, one in each season,
+     * every three hours of them, wherever it was night and three hours later
+     * there was sun: 240 000 places. By belts of eight degrees, how much of
+     * it is thin and how much thick comes to within 10 of 255 of what is
+     * seen then, and by the one number it was within 17; place by place it
+     * agrees at 0.62, for 0.56. On each of the four with the numbers that
+     * the other three would have, 11, 12, 10 and 8, for 19, 16, 16 and 17.
+     * By day, in the same hour and over the sea, it agrees at 0.65, for 0.56.
+     * And to the daily photograph of a fifth, 24 November, over the strips it
+     * was taken of within the hour of a frame: at 0.58, for 0.56, up to
+     * forty-five degrees, with 22 of cloud to its 31, for it is half past ten
+     * in the morning there and there is low cloud; and from there to
+     * sixty-five south 48 to its 90, for 30.
      *
-     * As much, and not the same: place by place it agrees with the visible
-     * as two different instruments do, at 0.66. What this finds and the
-     * visible does not is high thin cloud; what the visible finds and this
-     * does not is low cloud.
+     * As much, and not the same: what this finds and the visible does not
+     * is high thin cloud; what the visible finds and this does not is low
+     * cloud, and that is the visible picture's to find.
      *
-     * A fixed step above the clear sky, and not a share of how far the
-     * row's greys run. That was tried, for the sake of the southern ocean,
-     * where this finds a fifth of the photograph's cloud: it found as much
-     * as the photograph there and in the wrong places, agreeing at 0.04
-     * where this agrees at 0.10. More cloud and no more truth; the low cloud
-     * is the visible picture's to find.
+     * Two other things were tried on it, on the same days, and are no help.
+     * The service's third picture, of the shortwave infrared, in which low
+     * cloud can be told from the sea at night, says no more than the
+     * latitude does: it agrees at 0.66 with both, and with the latitude
+     * alone. And what was seen at a place by the last of the sun there is
+     * thirteen hours old at dawn, and like what there is by then at 0.36.
      */
     const val LOW = 10
-    const val HIGH = 120
+    const val HIGH = 200
+    const val HIGH_FALLS = 2.0
+
+    /** How much whiter than its clear sky the thickest cloud is at a latitude, in degrees. */
+    fun high(latitude: Double): Double = HIGH - HIGH_FALLS * Math.abs(latitude)
 
     /**
      * Over how many degrees of arc the hour's cloud is handed over to the
@@ -298,17 +306,17 @@ object LiveClouds {
     }
 
     /**
-     * How much cloud is over a pixel of this [grey] at a place whose clear
-     * sky is [clear], out of 255: none up to [LOW] above it, the
-     * thickest the daily veil ever is from [HIGH] above it, and a curve
-     * with no corner in it between.
+     * How much cloud is over a pixel of this [grey] at a [latitude] and a
+     * place whose clear sky is [clear], out of 255: none up to [LOW] above
+     * it, the thickest the daily veil ever is from [high] above it, and a
+     * curve with no corner in it between.
      */
-    fun cover(grey: Int, clear: Float): Int {
+    fun cover(grey: Int, clear: Float, latitude: Double): Int {
         if (grey >= NO_DATA) return 0
         // A row with no clear sky to measure from is not a number, and
         // not a number goes through all of this to no cloud.
-        val t = ((grey - clear - LOW) / (HIGH - LOW)).coerceIn(0f, 1f)
-        return (t * t * (3f - 2f * t) * SatelliteClouds.THICKEST).toInt()
+        val t = ((grey - clear - LOW) / (high(latitude) - LOW)).coerceIn(0.0, 1.0)
+        return (t * t * (3.0 - 2.0 * t) * SatelliteClouds.THICKEST).toInt()
     }
 
     /**
@@ -916,8 +924,9 @@ object LiveClouds {
         for (i in raw.indices) {
             if (none[i]) continue
             val row = clear[i / width]
+            val latitude = 90.0 - (i / width + 0.5) * 180.0 / height
             // White that is not nothing is the coldest cloud there is.
-            raw[i] = cover(minOf(grey(infrared[i]), NO_DATA - 1), if (ground == null) row else maxOf(row, ground[i])).toFloat()
+            raw[i] = cover(minOf(grey(infrared[i]), NO_DATA - 1), if (ground == null) row else maxOf(row, ground[i]), latitude).toFloat()
         }
         return raw
     }

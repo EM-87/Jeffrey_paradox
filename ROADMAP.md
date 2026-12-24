@@ -48,8 +48,9 @@ fuentes y no corregido:
   numerales. "Ampliamente adoptados a mediados del siglo XVI" (Wikipedia) y
   "en gran parte sustituidos hacia el siglo XVII" (Britannica); las portadas
   de los libros siguieron dando el año en romanos hasta el XVIII.
-- **El día empieza a medianoche en todos los siglos**, la del teléfono. En
-  Mesopotamia empezaba al ponerse el sol y en Egipto al amanecer.
+- ~~**El día empieza a medianoche en todos los siglos**, la del teléfono. En
+  Mesopotamia empezaba al ponerse el sol y en Egipto al amanecer~~: hecho en la
+  40.38. En Roma empezaba a medianoche, y ahí sigue la del teléfono.
 
 ## Para después de la 40.35: el reloj analógico que se derrite
 
@@ -120,12 +121,13 @@ Hecho en la 40.19:
 Lo que queda:
 
 - ~~**Nubes de noche**~~: hechas en la 40.24, apagando las ciudades de debajo.
-- **El borde de la mañana, en directo**. Donde el sol aún no había salido
-  cuando se compuso el fotograma solo hay infrarrojo, que no ve las nubes
-  bajas: una franja junto al terminador de la mañana, tanto más ancha
-  cuanto más viejo es el fotograma (15° por hora), con menos nube de la que
-  hay. En el océano Austral el infrarrojo solo encuentra una quinta parte
-  de la nube de la foto, y no en los mismos sitios (correlación 0,10).
+- **El borde de la mañana, en directo**: a medias desde la 40.38. Donde el sol
+  aún no había salido cuando se compuso el fotograma solo hay infrarrojo, que
+  no ve las nubes bajas. Lo que hacía escalón era otra cosa: medía el frío de
+  las nubes con la misma vara en el trópico y en el mar del Norte, y daba casi
+  el doble de nube en uno y la mitad en el otro. Ahora la vara va con la
+  latitud. Quedan sin ver las nubes bajas del océano Austral (un tercio de las
+  que hay) y no hay de dónde sacarlas: probadas otras dos fuentes, no ayudan.
 - ~~**Suelo frío como nube**, también en el infrarrojo~~: hecho en la 40.30.
 - ~~**Sin polos en directo**. El mosaico acaba a 72,7° de latitud y el
   servicio solo responde de él hasta 60°~~: desde la 40.30, más allá hay la
@@ -2217,8 +2219,8 @@ eso solo lo han visto las pruebas.
 
 Lo que queda, y lo que conviene saber:
 
-- **El día cambia a medianoche**, la del teléfono. En Mesopotamia empezaba al ponerse el
-  sol y en Egipto al amanecer.
+- ~~**El día cambia a medianoche**, la del teléfono. En Mesopotamia empezaba al ponerse el
+  sol y en Egipto al amanecer~~: desde la 40.38 cambia cuando cambiaba allí.
 - **La luna puede bailar un día.** Hace cinco mil años la Tierra giraba algo más deprisa, y
   no se sabe cuánto al minuto.
 - **«Mes 13» es nuestro nombre** para el añadido; cómo lo llamarían, no se sabe.
@@ -2354,9 +2356,35 @@ Con las palabras de Eduardo:
 > «Que en el planetario el día empiece al atardecer en Mesopotamia y al amanecer en Egipto». No sé
 > si te refieres a una corrección histórica, pero si es así ya sabes, fidelidad.
 
-- **Alarmas en horizontal**: ni crear ni abrir la ficha; solo encender y apagar, y una pulsación
-  larga en el minireloj para poner su hora en la esfera grande.
-- **Solar**: la N de la flecha se corta en el borde de la pantalla.
-- **Globo**: la línea cortada de los ajustes (hecha en la rama) y las nubes que faltan junto al
-  amanecer con «En directo».
-- **Planetario**: el día de la fecha en arcilla cambia al ponerse el sol y el de Egipto, al alba.
+Lo hecho:
+
+- **Alarmas en horizontal**: ni crear ni abrir la ficha; solo encender y apagar. Con una
+  pulsación larga en el minireloj de una tarjeta, la esfera grande entra en modo de poner la
+  hora y al lado, en el sitio de la lista, sale su tarjeta con el minireloj girando a la vez, la
+  hora en cifras y el ✓ y la ✗, siempre en el mismo sitio. En una alarma con varias horas se
+  cambia la que se mantiene pulsada. Al aceptar se guarda sin más preguntas, y la alarma se
+  queda encendida o apagada como estaba. Si el teléfono estaba en otro reparto (el mes, o la
+  esfera sola) la esfera va a su sitio y vuelve. También en digital, donde la hora se toca en
+  las cifras. De paso: al tumbar el teléfono desde la página de alarmas, las tarjetas en
+  pantalla se quedaban como en vertical.
+- **Solar**: la N de la flecha se cortaba en el borde de la pantalla y a los lados quedaba fuera.
+  Va pegada a la punta, igual de cerca por todos los rumbos, y la placa es una vigésima parte
+  más pequeña mientras la brújula está puesta.
+- **Globo, los ajustes**: la línea que se cortaba, más corta.
+- **Globo, «En directo»**: la nube de noche se lee por el frío de su cima, y una nube gorda está
+  mucho más fría en el ecuador, donde el aire sube dieciséis kilómetros, que cerca de los polos,
+  donde sube la mitad. Con una sola vara salía casi el doble de nube en el trópico y la mitad en
+  el océano Austral, y se notaba en la raya del amanecer, donde toma el relevo la foto con luz.
+  Medido en cuatro días de las cuatro estaciones contra lo que se ve allí tres horas después, ya
+  con sol (240 000 sitios): el error de cantidad baja de 17 a 10 sobre 255 y el acierto en el
+  sitio sube de 0,56 a 0,62. Sin bajar nada más. Se probaron y se dejaron otras dos ideas: una
+  tercera imagen del servicio (infrarrojo de onda corta) no dice más que la latitud, y lo último
+  que se vio allí con sol ya no vale trece horas después.
+- **Planetario**: la fecha en arcilla cambia al ponerse el sol en Uruk, y la de los jeroglíficos,
+  con la primera luz en Menfis (el sol doce grados por debajo del horizonte). Es corrección
+  histórica: en Mesopotamia el día empezaba con la tarde, como el mes con su creciente
+  ([LMU de Múnich](https://www.lmu.de/en/about-lmu/structure/central-university-administration/media-relations-and-communications/research-magazine/rhythm-01-2026/mesopotamia/)),
+  y en Egipto al alba, antes de salir el sol, según la mayoría
+  ([Museo Metropolitano](https://www.metmuseum.org/essays/telling-time-in-ancient-egypt)). Dos cosas son
+  suposición: que en el Uruk de los primeros signos ya fuera así (lo escrito es de siglos
+  después) y cuánta luz es un alba, que no lo dice nadie.

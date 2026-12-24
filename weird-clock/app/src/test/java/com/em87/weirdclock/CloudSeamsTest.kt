@@ -198,7 +198,7 @@ class CloudSeamsTest {
         var bled = 0
         for (i in infrared.indices) {
             if (reach[i] == 0f || reach[i] > LiveClouds.EDGE_DEG) continue
-            if (LiveClouds.cover(LiveClouds.grey(infrared[i]), clear[i / w]) >= 120) bled++
+            if (LiveClouds.cover(LiveClouds.grey(infrared[i]), clear[i / w], latitudeOf(i / w, h)) >= 120) bled++
         }
         val field = LiveClouds.field(infrared, null, w, h, 0.0, 0.0)
         var said = 0
@@ -240,7 +240,8 @@ class CloudSeamsTest {
         for (dy in -2..2) for (dx in -2..2) storm[middle + dy * w + dx] = grey(250)
         assertTrue("a storm taken for nothing", !LiveClouds.nothing(storm, w, h)[middle])
         assertEquals("a hole round a storm", 255, LiveClouds.kept(storm, w, h)[middle].toInt() and 0xFF)
-        assertEquals("a white storm read as no cloud", SatelliteClouds.THICKEST, LiveClouds.field(storm, null, w, h, 0.0, 0.0)[middle].toInt() and 0xFF)
+        val read = LiveClouds.field(storm, null, w, h, 0.0, 0.0)[middle].toInt() and 0xFF
+        assertTrue("a white storm read as $read of cloud", read > 0.9 * SatelliteClouds.THICKEST)
     }
 
     /**
@@ -317,7 +318,7 @@ class CloudSeamsTest {
      * not a seam: a band of thick cloud forty pixels wide running down
      * both pictures at forty-five degrees through the seam at 22.75 east,
      * on clear sea, with the sun overhead there — every row of it as much
-     * cloud after as the band is, and none taken off at the seam. Taken
+     * cloud after as before, and none taken off at the seam. Taken
      * row by row, the rows where the band's edge crossed the seam would
      * have been brought down; the middle of the rows' steps is the band's
      * nothing.
@@ -334,14 +335,16 @@ class CloudSeamsTest {
             if (y in 60 until 300 && across in -20 until 20) grey(LiveClouds.WHITE) else grey(60 + (x % 3))
         }
         val field = LiveClouds.field(picture, picture, w, h, 0.0, 22.75)
+        val before = LiveClouds.infraredCloud(picture, w, h).also { LiveClouds.daylit(it, picture, w, h, 0.0, 22.75) }
         var short = 0
         for (y in 80 until 280) {
             for (k in -16 until 16) {
-                val x = seam + (y - h / 2) + k
-                if ((field[y * w + Math.floorMod(x, w)].toInt() and 0xFF) < SatelliteClouds.THICKEST) short++
+                val i = y * w + Math.floorMod(seam + (y - h / 2) + k, w)
+                assertTrue("no band of cloud at row $y: ${before[i]}", before[i] > 130f)
+                if ((field[i].toInt() and 0xFF) < before[i].toInt()) short++
             }
         }
-        println("MEASURE a band of cloud slanting through a seam: $short of its pixels short of the thickest")
+        println("MEASURE a band of cloud slanting through a seam: $short of its pixels short of what they were")
         assertEquals("a cloud's edge taken for a seam", 0, short)
     }
 
@@ -416,7 +419,7 @@ class CloudSeamsTest {
             val y = i / w
             val x = i % w
             val share = (kept[i].toInt() and 0xFF) / 255f
-            var cloud = LiveClouds.cover(LiveClouds.grey(infrared[i]), clear[y]).toFloat()
+            var cloud = LiveClouds.cover(LiveClouds.grey(infrared[i]), clear[y], latitudeOf(y, h)).toFloat()
             val g = LiveClouds.grey(visible[i])
             if (g < LiveClouds.NO_DATA) {
                 val la = Math.toRadians(latitudeOf(y, h))

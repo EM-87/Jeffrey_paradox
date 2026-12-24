@@ -295,7 +295,7 @@ class CloudsByNightTest {
         val clouded = night.map { (x, y) -> light(on.getPixel(x, y)) }.average()
         val bare = night.map { (x, y) -> light(off.getPixel(x, y)) }.average()
         println("MEASURE the Americas and the Atlantic by the full moon of 24 Nov, %d pixels: %.0f with the hour's cloud, %.0f bare".format(night.size, clouded, bare))
-        assertTrue("the night has no cloud in it: $clouded against $bare", clouded > bare + 15)
+        assertTrue("the night has no cloud in it: $clouded against $bare", clouded > bare + 8)
     }
 
     /**

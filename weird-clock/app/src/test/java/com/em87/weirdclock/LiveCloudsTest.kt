@@ -131,37 +131,134 @@ class LiveCloudsTest {
     @Test
     fun `cloud is how much colder than the clear sky of its own row`() {
         val clear = 60f
-        assertEquals(0, LiveClouds.cover(60, clear))
-        assertEquals(0, LiveClouds.cover(60 + LiveClouds.LOW, clear))
-        assertTrue(LiveClouds.cover(60 + LiveClouds.LOW + 8, clear) > 0)
-        assertEquals(SatelliteClouds.THICKEST, LiveClouds.cover(60 + LiveClouds.HIGH, clear))
-        assertEquals(SatelliteClouds.THICKEST, LiveClouds.cover(239, clear))
+        // Forty degrees from the equator, where the thickest is 120 over it.
+        val here = 40.0
+        val high = 120
+        assertEquals(high.toDouble(), LiveClouds.high(here), 1e-9)
+        assertEquals(0, LiveClouds.cover(60, clear, here))
+        assertEquals(0, LiveClouds.cover(60 + LiveClouds.LOW, clear, here))
+        assertTrue(LiveClouds.cover(60 + LiveClouds.LOW + 8, clear, here) > 0)
+        assertEquals(SatelliteClouds.THICKEST, LiveClouds.cover(60 + high, clear, here))
+        assertEquals(SatelliteClouds.THICKEST, LiveClouds.cover(239, clear, here))
         // Half way between the marks is half the thickest.
-        val half = LiveClouds.cover(60 + (LiveClouds.LOW + LiveClouds.HIGH) / 2, clear)
+        val half = LiveClouds.cover(60 + (LiveClouds.LOW + high) / 2, clear, here)
         assertTrue("half way is $half", Math.abs(half - SatelliteClouds.THICKEST / 2) <= 3)
         // And no corner at either mark: thin cloud stays thin and thick
         // cloud is thick before the mark, which a straight line between
         // them would not have — a quarter of the way is under a fifth of
         // the thickest, three quarters is over four fifths.
-        val span = LiveClouds.HIGH - LiveClouds.LOW
-        val quarter = LiveClouds.cover(60 + LiveClouds.LOW + span / 4, clear)
-        val threeQuarters = LiveClouds.cover(60 + LiveClouds.LOW + 3 * span / 4, clear)
+        val span = high - LiveClouds.LOW
+        val quarter = LiveClouds.cover(60 + LiveClouds.LOW + span / 4, clear, here)
+        val threeQuarters = LiveClouds.cover(60 + LiveClouds.LOW + 3 * span / 4, clear, here)
         assertTrue("a quarter of the way is $quarter", quarter < SatelliteClouds.THICKEST / 5)
         assertTrue("three quarters of the way is $threeQuarters", threeQuarters > SatelliteClouds.THICKEST * 4 / 5)
         var last = 0
         for (g in 0 until LiveClouds.NO_DATA) {
-            val c = LiveClouds.cover(g, clear)
+            val c = LiveClouds.cover(g, clear, here)
             assertTrue("cloud thinned as it got colder at $g", c >= last)
             assertTrue("a step of ${c - last} at $g", c - last <= 6)
             last = c
         }
         // The same grey is cloud over the tropics and clear sky by the pole.
-        assertTrue(LiveClouds.cover(134, 60f) > 120)
-        assertEquals(0, LiveClouds.cover(134, 126f))
+        assertTrue(LiveClouds.cover(134, 60f, here) > 120)
+        assertEquals(0, LiveClouds.cover(134, 126f, here))
         // A place the mosaic has nothing for is not the coldest cloud there is.
-        assertEquals(0, LiveClouds.cover(LiveClouds.NO_DATA, clear))
-        assertEquals(0, LiveClouds.cover(255, clear))
-        assertEquals(0, LiveClouds.cover(200, Float.NaN))
+        assertEquals(0, LiveClouds.cover(LiveClouds.NO_DATA, clear, here))
+        assertEquals(0, LiveClouds.cover(255, clear, here))
+        assertEquals(0, LiveClouds.cover(200, Float.NaN, here))
+    }
+
+    /**
+     * The same cold is more of a cloud the further from the equator, for the
+     * air goes up less there and the thickest cloud is less cold; as far
+     * north as south. And so it is in a picture, row by row.
+     */
+    @Test
+    fun `the same cold is more cloud the further from the equator it is`() {
+        fun at(latitude: Double) = LiveClouds.cover(60 + 80, 60f, latitude)
+        val belts = listOf(0.0, 15.0, 30.0, 45.0, 60.0).map(::at)
+        for ((nearer, further) in belts.zipWithNext()) assertTrue("$belts", further >= nearer + 12)
+        for (latitude in listOf(15.0, 37.5, 60.0)) assertEquals(at(latitude), at(-latitude))
+        assertEquals("at sixty degrees that is the thickest there is", SatelliteClouds.THICKEST, at(60.0))
+        // As far as the mosaic goes there is thin cloud and thick all the same.
+        assertTrue("${LiveClouds.high(73.0)}", LiveClouds.high(73.0) - LiveClouds.LOW > 40)
+
+        // A band of one cold down the whole of a world of one clear sky.
+        val w = 72
+        val h = 36
+        val grey = 0xFF000000.toInt()
+        val world = IntArray(w * h) { i -> (if (i % w in 30..33) 140 else 60).let { grey or (it shl 16) or (it shl 8) or it } }
+        val cloud = LiveClouds.infraredCloud(world, w, h)
+        for (y in 0 until h) assertEquals("row $y", at(90 - (y + 0.5) * 5).toFloat(), cloud[y * w + 31], 0f)
+    }
+
+    /**
+     * And it is about as much as there is seen to be when the sun comes up:
+     * the infrared of one o'clock and of two wherever it was night then,
+     * against the visible picture of three hours later wherever there was
+     * sun by then. By one rule for every latitude there was four times the
+     * cloud in the tropics and a fifth of it in the southern ocean; these
+     * two mornings had no part in the numbers of the one there is.
+     */
+    @Test
+    fun `the cloud of the night is the cloud of the morning after, in the tropics and out of them`() {
+        class Belt(val from: Double, val until: Double) {
+            var seen = 0.0
+            var one = 0.0
+            var now = 0.0
+            var n = 0
+        }
+        val tropics = Belt(-20.0, 20.0)
+        val ocean = Belt(-62.0, -45.0)
+        val seen = ArrayList<Int>()
+        val one = ArrayList<Int>()
+        val now = ArrayList<Int>()
+        for (hour in 1..2) {
+            val (w, h, infrared) = frame(hour)
+            val visible = seen(hour + 3).third
+            val clear = LiveClouds.clearSky(infrared, w, h)
+            val then = Hemisphere.subsolar(at(hour))
+            val later = Hemisphere.subsolar(at(hour + 3))
+            for (y in 0 until h) {
+                val latitude = 90.0 - (y + 0.5) * 180.0 / h
+                if (Math.abs(latitude) > 62.0 || clear[y].isNaN()) continue
+                for (x in 0 until w) {
+                    val i = y * w + x
+                    val longitude = -180.0 + (x + 0.5) * 360.0 / w
+                    fun sun(over: DoubleArray): Double {
+                        val a = Math.toRadians(latitude)
+                        val b = Math.toRadians(over[0])
+                        return Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.cos(b) * Math.cos(Math.toRadians(longitude - over[1]))
+                    }
+                    val high = sun(later)
+                    if (sun(then) > -0.05 || high < 0.27) continue
+                    val g = LiveClouds.grey(infrared[i])
+                    val v = LiveClouds.grey(visible[i])
+                    if (g >= LiveClouds.NO_DATA || v >= LiveClouds.NO_DATA) continue
+                    seen += LiveClouds.seen(v, high)
+                    // What there was of it by one rule for all of them is the one at forty degrees.
+                    one += LiveClouds.cover(g, clear[y], 40.0)
+                    now += LiveClouds.cover(g, clear[y], latitude)
+                    for (belt in listOf(tropics, ocean)) if (latitude >= belt.from && latitude < belt.until) {
+                        belt.seen += seen.last()
+                        belt.one += one.last()
+                        belt.now += now.last()
+                        belt.n++
+                    }
+                }
+            }
+        }
+        val before = correlation(one, seen)
+        val after = correlation(now, seen)
+        println("MEASURE the night against the morning, 24 Nov 2026, ${seen.size} places: r %.3f by one rule and %.3f by latitude; ".format(before, after) +
+            listOf("tropics" to tropics, "southern ocean" to ocean).joinToString { (name, b) -> "%s %.1f and %.1f of %.1f in %d".format(name, b.one / b.n, b.now / b.n, b.seen / b.n, b.n) })
+        assertTrue("only ${tropics.n} and ${ocean.n} places", tropics.n > 6_000 && ocean.n > 900)
+        assertTrue("it agrees no better: $before and then $after", after > before + 0.03)
+        for (belt in listOf(tropics, ocean)) {
+            val off = Math.abs(belt.now - belt.seen)
+            assertTrue("${belt.from}: ${belt.one / belt.n} and ${belt.now / belt.n} of ${belt.seen / belt.n}", off < 0.9 * Math.abs(belt.one - belt.seen))
+        }
+        assertTrue("there is twice the cloud in the tropics yet", tropics.now < 0.6 * tropics.one)
     }
 
     /**
@@ -337,9 +434,11 @@ class LiveCloudsTest {
     }
 
     /**
-     * The two marks held to the photograph, which had no part in setting
-     * them: they are the visible picture's of 22 December — see
-     * [LiveClouds.LOW] — and this is the 24th of November.
+     * The marks held to the photograph, which had no part in setting them:
+     * they are the visible picture's of four days of the year's four
+     * seasons — see [LiveClouds.LOW] — and this is the 24th of November.
+     * They are for the night, when it is the infrared that is seen, and at
+     * half past ten in the morning they find a little less than there is.
      *
      * The satellite that takes the photograph crosses the equator at
      * half past ten of the morning below it, so at any hour UTC there is
@@ -395,8 +494,8 @@ class LiveCloudsTest {
         println("MEASURE infrared against photograph, 24 Nov 2026: " + lines.joinToString(" | "))
         println("MEASURE all five strips, ${allLive.size} pixels: r %.2f, mean cloud %.1f by infrared against %.1f by photograph".format(r, mine, theirs))
         assertTrue("over the five strips the two agree at $r", r > 0.45)
-        // As much cloud as the photograph's rule finds, to within a fifth of it.
-        assertTrue("$mine by infrared against $theirs by photograph", Math.abs(mine - theirs) < theirs * 0.2)
+        // As much cloud as the photograph's rule finds, to within a third of it.
+        assertTrue("$mine by infrared against $theirs by photograph", Math.abs(mine - theirs) < theirs / 3)
     }
 
     // ------------------------------------------------------ the visible one
@@ -752,20 +851,22 @@ class LiveCloudsTest {
         val field = LiveClouds.field(infrared, dark, w, h, 0.0, 90.0)
         val alone = LiveClouds.field(infrared, null, w, h, 0.0, 90.0)
         fun at(latitude: Double, longitude: Double) = field[index(latitude, longitude)].toInt() and 0xFF
-        assertEquals("the infrared alone is thick cloud", SatelliteClouds.THICKEST, alone[index(0.5, 1.5)].toInt() and 0xFF)
+        val thick = LiveClouds.cover(210, 59f, 0.5)
+        assertTrue("$thick", thick > 150)
+        assertEquals("the infrared alone is thick cloud", thick, alone[index(0.5, 1.5)].toInt() and 0xFF)
         // Under the sun, and anywhere it is fifteen degrees up: the visible picture's none.
         assertEquals(0, at(0.5, 90.5))
         assertEquals(0, at(40.5, 120.5))
         assertEquals(0, at(0.5, 155.5))
         // On the far side, and anywhere it is under six degrees up: the infrared's all.
-        assertEquals(SatelliteClouds.THICKEST, at(0.5, -89.5))
-        assertEquals(SatelliteClouds.THICKEST, at(0.5, -30.5))
-        assertEquals(SatelliteClouds.THICKEST, at(0.5, 175.5))
+        assertEquals(thick, at(0.5, -89.5))
+        assertEquals(thick, at(0.5, -30.5))
+        assertEquals(thick, at(0.5, 175.5))
         // Between, a share: ten and a half degrees up, a little more than half of it the visible picture's.
         val between = at(0.5, 169.5)
         val share = LiveClouds.daylight(Math.cos(Math.toRadians(0.5)) * Math.cos(Math.toRadians(79.5)))
         assertEquals(0.57f, share, 0.01f)
-        assertEquals("a share is $between", SatelliteClouds.THICKEST * (1 - share), between.toFloat(), 1.5f)
+        assertEquals("a share is $between", thick * (1 - share), between.toFloat(), 1.5f)
         // The other way about: the infrared's none, the visible picture's all.
         val clear = IntArray(w * h) { grey(59 + (it % w) % 3) }
         val bright = IntArray(w * h) { grey(LiveClouds.WHITE + 5) }
@@ -776,7 +877,7 @@ class LiveCloudsTest {
         val hole = index(0.5, 90.5)
         val holed = dark.copyOf().also { for (k in -10 until 10) it[hole + k] = grey(255) }
         val patched = LiveClouds.field(infrared, holed, w, h, 0.0, 90.0)
-        assertEquals(SatelliteClouds.THICKEST, patched[hole].toInt() and 0xFF)
+        assertEquals(thick, patched[hole].toInt() and 0xFF)
         assertEquals(0, patched[hole + w].toInt() and 0xFF)
         // A visible picture of another size is not this hour's.
         assertTrue(LiveClouds.field(infrared, IntArray(w * h / 4), w, h, 0.0, 90.0).contentEquals(alone))
@@ -784,9 +885,9 @@ class LiveCloudsTest {
         // answers change places — forty degrees north of it, where the sea
         // there, beside GOES-East's own place, throws no glitter at it.
         val turned = LiveClouds.field(infrared, dark, w, h, 0.0, -90.0)
-        assertEquals(SatelliteClouds.THICKEST, turned[index(0.5, 90.5)].toInt() and 0xFF)
+        assertEquals(thick, turned[index(0.5, 90.5)].toInt() and 0xFF)
         assertEquals(0, turned[index(40.5, -89.5)].toInt() and 0xFF)
-        assertEquals("the sea under the turned sun glitters for GOES-East", SatelliteClouds.THICKEST, turned[index(0.5, -89.5)].toInt() and 0xFF)
+        assertEquals("the sea under the turned sun glitters for GOES-East", thick, turned[index(0.5, -89.5)].toInt() and 0xFF)
         // At midsummer the pole is in daylight and at midwinter it is not.
         val summer = LiveClouds.field(infrared, dark, w, h, 23.4, 90.0)
         val winter = LiveClouds.field(infrared, dark, w, h, -23.4, 90.0)
@@ -797,7 +898,7 @@ class LiveCloudsTest {
         // not believed, and the infrared answers; forty degrees off, the
         // visible picture again.
         val glare = LiveClouds.field(infrared, dark, w, h, 0.0, 140.7)
-        assertEquals("glitter believed as the sea", SatelliteClouds.THICKEST, glare[index(0.5, 140.5)].toInt() and 0xFF)
+        assertEquals("glitter believed as the sea", thick, glare[index(0.5, 140.5)].toInt() and 0xFF)
         assertEquals(0, glare[index(40.5, 100.5)].toInt() and 0xFF)
     }
 
@@ -824,7 +925,7 @@ class LiveCloudsTest {
             assertTrue("$name: ${at(21)}, ${at(22)}, ${at(23)}", at(22) > at(21) && at(23) > at(22))
             assertTrue(at(23) < SatelliteClouds.THICKEST)
             assertEquals(name, SatelliteClouds.THICKEST, at(24))
-            assertEquals(name, SatelliteClouds.THICKEST, at(100))
+            assertEquals(name, SatelliteClouds.THICKEST, at(45))
         }
     }
 
@@ -885,12 +986,12 @@ class LiveCloudsTest {
         val mine = middle.seen.average()
         val theirs = middle.photo.average()
         assertTrue("$mine by daylight against $theirs by photograph", Math.abs(mine - theirs) < theirs * 0.2)
-        // And where the infrared has next to nothing to say.
+        // And where the infrared has little to say.
         assertTrue(correlation(storm.seen, storm.photo) > 0.55)
         assertTrue(correlation(storm.seen, storm.photo) > correlation(storm.cold, storm.photo) + 0.1)
         assertTrue(correlation(far.seen, far.photo) > 0.4)
         assertTrue(correlation(far.cold, far.photo) < 0.2)
-        assertTrue("the southern ocean is still nearly clear: ${far.seen.average()}", far.seen.average() > far.cold.average() * 3)
+        assertTrue("the southern ocean is still nearly clear: ${far.seen.average()}", far.seen.average() > far.cold.average() * 2)
     }
 
     /** On the real frame: the night side is the infrared's to the pixel, and the day side is not. */
