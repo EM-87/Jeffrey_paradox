@@ -397,11 +397,12 @@ class BellService : Service() {
         var lasts = 20_000L
         if (!quietHours && !giveWay && !OnTheLine.now(this)) {
             // The twelve of a new year, by the clock they are always eaten
-            // to — unless the phone has been so long about it that they are
-            // over, and then they are twelve like any other.
+            // to: from now, with the seconds there are to go before they
+            // begin — unless the phone has been so long about it that they
+            // are over, and then they are twelve like any other.
             val since = System.currentTimeMillis() - year
             chimePlayer.hushed = { OnTheLine.now(this) }
-            val rung = year > 0L && NewYear.rings(since) &&
+            val rung = year > 0L && since < PuertaDelSol.LAST_STROKE_MS &&
                 chimePlayer.ringInTheYear { System.currentTimeMillis() - year }
             if (rung) {
                 lasts = PuertaDelSol.ENDS_MS - since + 2_000L
