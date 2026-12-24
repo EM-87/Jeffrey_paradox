@@ -7351,14 +7351,15 @@ class ClockView @JvmOverloads constructor(
             invalidate()
         }
 
-    /** The beginning of a year this dial's time is nearest to: worked out again when there is another nearer, and by the dial's own zone. */
+    /** The beginning of a year this dial's time is nearest to, by the dial's own zone. */
+    private val midnights = NewYear.Nearest()
     private var midnightMs = NEVER
 
     /** How long since then, by what the dial is showing, hands wound and all; or null if it does not keep it, or is not telling the time. */
     private fun sinceNewYear(): Long? {
         if (!newYear || !runs()) return null
         val shown = shownWallMs()
-        if (midnightMs == NEVER || !NewYear.near(shown - midnightMs)) midnightMs = NewYear.midnightNear(shown, cal.timeZone)
+        midnightMs = midnights.to(shown, cal.timeZone)
         return shown - midnightMs
     }
 

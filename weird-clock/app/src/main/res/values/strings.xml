@@ -66,9 +66,10 @@
     <string name="pref_test_bells_title">Test the bells</string>
     <string name="pref_test_bells_summary">Hear the style above</string>
     <string name="pref_new_year_title">New Year\'s Eve</string>
-    <string name="pref_new_year_summary">Snow all the 31st and, at midnight, the bells of Madrid\'s Puerta del Sol. On the dial, the twelve hours turn into twelve grapes and there is one less at each stroke. With the clock open it rings even if the hourly bells are off or it is night; as a bedside clock, only if the night is not kept quiet</string>
+    <string name="pref_new_year_summary">Snow all the 31st and, at midnight, the bells of Madrid\'s Puerta del Sol. Twelve grapes, in the dial\'s twelve hours or in a bunch under the clocks that have none, and one less at each stroke. With the clock open it rings even if the hourly bells are off or it is night; as a bedside clock, only if the night is not kept quiet</string>
     <string name="pref_new_year_rehearse_title">Rehearse the twelve strokes</string>
-    <string name="pref_new_year_rehearse_summary">The dial goes on to the last half minute of the year, and comes back by itself</string>
+    <string name="pref_new_year_rehearse_summary">The clock goes on to the last half minute of the year, and comes back by itself</string>
+    <string name="new_year_at_its_pace" formatted="false">Time is not running at 100%, and there are no bells for that night: put it back and try again</string>
     <string name="new_year_quarters">The quarters: not yet!</string>
     <string name="new_year_happy">Happy %1$s!</string>
 

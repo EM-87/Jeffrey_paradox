@@ -2787,7 +2787,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         digitalView = root.findViewById(R.id.digital_view)
         sundialView = root.findViewById(R.id.sundial_view)
         hemisphereView = root.findViewById(R.id.hemisphere_view)
-        newYearView = root.findViewById<NewYearView>(R.id.new_year_view).also { it.since = ::sinceNewYear }
+        newYearView = root.findViewById<NewYearView>(R.id.new_year_view).also { it.shownMs = { TimeKeeper.nowMs() + yearAheadMs } }
         // The world comes in over its dial each time it comes on — see
         // [HemisphereView.enter] — except beside the sky, see [ExhibitRoom].
         hemisphereView?.entersOpened = true
@@ -5294,17 +5294,20 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     }
 
     /**
-     * Has the dial go on to the last half minute of the year there is to
+     * Has the clock go on to the last half minute of the year there is to
      * come, and all of it happen there as it will: the same grapes, by the
-     * same bells. What there is to see is on the dial's own card, which is
+     * same bells. What there is to see is on the clock's own card, which is
      * where it goes; and it comes back by itself when it is over, or when
-     * somebody looks at something else.
+     * somebody looks at something else. The hands and the digits go there;
+     * the sun and the world stay where they are, that tell nobody the
+     * second.
      */
     private fun rehearse() {
         if (dialJob != null) return
         if (current() != Card.CLOCK) goTo(Card.CLOCK)
         yearAheadMs = NewYear.ahead(TimeKeeper.nowMs())
         clockView?.goAhead(yearAheadMs)
+        digitalView?.aheadMs = yearAheadMs
     }
 
     private fun stopRehearsing() {
@@ -5312,6 +5315,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         yearAheadMs = 0L
         if (ChimePlayer.ringingTheYear()) ChimePlayer.silencePeal()
         clockView?.goAhead(0L)
+        digitalView?.aheadMs = 0L
     }
 
     /** For the tests: how far ahead of the time the clock has gone to rehearse. */

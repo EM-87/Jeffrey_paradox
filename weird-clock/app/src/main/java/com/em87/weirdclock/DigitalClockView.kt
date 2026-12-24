@@ -668,7 +668,20 @@ class DigitalClockView @JvmOverloads constructor(
             invalidate()
         }
 
-    private fun nowMs(): Long = atMs ?: TimeKeeper.nowMs()
+    /**
+     * How far ahead of the time the digits are, to show what there is to
+     * be: the last half minute of a year, rehearsed — see
+     * [ClockView.goAhead], which is this for the hands. In whole seconds,
+     * or the digits would change between two of their frames.
+     */
+    var aheadMs = 0L
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    private fun nowMs(): Long = atMs ?: (TimeKeeper.nowMs() + aheadMs)
 
     /** A calendar in this readout's own zone, at the time it is showing. */
     private fun calendar(): java.util.Calendar =

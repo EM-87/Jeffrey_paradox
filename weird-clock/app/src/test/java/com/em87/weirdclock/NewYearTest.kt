@@ -17,6 +17,21 @@ import java.util.TimeZone
  */
 class NewYearTest {
 
+    /** Kept for a clock that asks at every frame, and asked again when it is another year's, or another place's. */
+    @Test
+    fun `the midnight kept is the nearest one, wherever the clock is`() {
+        val madrid = TimeZone.getTimeZone("Europe/Madrid")
+        val canaries = TimeZone.getTimeZone("Atlantic/Canary")
+        val kept = NewYear.Nearest()
+        fun at(year: Int, month: Int, day: Int) = GregorianCalendar(madrid).run { clear(); set(year, month, day); timeInMillis }
+        for ((year, month, day) in listOf(Triple(2026, 11, 31), Triple(2027, 0, 1), Triple(2027, 4, 2), Triple(2027, 9, 4), Triple(2026, 11, 31))) {
+            val now = at(year, month, day)
+            assertEquals("$year $month $day", NewYear.midnightNear(now, madrid), kept.to(now, madrid))
+        }
+        val eve = at(2026, 11, 31)
+        assertEquals("the midnight of where it was", kept.to(eve, madrid) + 3_600_000L, kept.to(eve, canaries))
+    }
+
     private val madrid = TimeZone.getTimeZone("Europe/Madrid")
 
     private fun ms(zone: TimeZone, y: Int, mo: Int, d: Int, h: Int = 0, mi: Int = 0, s: Int = 0): Long =

@@ -285,7 +285,7 @@ class NewYearClockTest {
     // --------------------------------------------------------- its rows
 
     @Test
-    fun `the row that asks for it is the dial's, under its switch, and goes to the clock`() {
+    fun `the row that asks for it is under its switch, and goes to the clock`() {
         for (face in Face.entries) {
             prefs.edit().putString(Prefs.FACE, face.key).commit()
             Robolectric.buildActivity(SettingsActivity::class.java).use { c ->
@@ -297,12 +297,18 @@ class NewYearClockTest {
                 assertNotNull("no night on the $face", night)
                 assertTrue(night!!.isChecked)
                 assertFalse("faded with the bells, which it does not go by", screen.waitingForTest(Prefs.NEW_YEAR))
-                val row = screen.findPreference<Preference>(Prefs.NEW_YEAR_REHEARSE)
-                if (face != Face.ANALOG) {
-                    assertNull("grapes on the $face", row)
-                    return@use
-                }
-                assertTrue(row!!.isVisible)
+                val row = screen.findPreference<Preference>(Prefs.NEW_YEAR_REHEARSE)!!
+                assertTrue("not on the $face", row.isVisible)
+                // One whose time runs faster has none, says so, and stays where it is.
+                MainActivity.rehearsalAsked = false
+                prefs.edit().putInt(Prefs.TIME_SPEED, 200).commit()
+                assertTrue(screen.waitingForTest(Prefs.NEW_YEAR) && screen.waitingForTest(Prefs.NEW_YEAR_REHEARSE))
+                assertTrue(screen.onPreferenceTreeClick(row))
+                assertFalse("asked of a clock that cannot", MainActivity.rehearsalAsked)
+                assertNull(shadowOf(c.get()).nextStartedActivity)
+                assertEquals(context.getString(R.string.new_year_at_its_pace), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+                prefs.edit().remove(Prefs.TIME_SPEED).commit()
+                assertFalse(screen.waitingForTest(Prefs.NEW_YEAR_REHEARSE))
                 assertTrue(screen.onPreferenceTreeClick(row))
                 assertTrue(MainActivity.rehearsalAsked)
                 val to = shadowOf(c.get()).nextStartedActivity

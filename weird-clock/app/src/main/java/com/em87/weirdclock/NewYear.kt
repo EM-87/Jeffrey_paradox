@@ -61,6 +61,20 @@ object NewYear {
         timeInMillis
     }
 
+    /** The same for a clock that asks at every frame: worked out again when there is another nearer, or its midnight is another place's. */
+    class Nearest {
+        private var ms = 0L
+        private var zone: TimeZone? = null
+
+        fun to(shown: Long, zone: TimeZone): Long {
+            if (this.zone != zone || !near(shown - ms)) {
+                this.zone = zone
+                ms = midnightNear(shown, zone)
+            }
+            return ms
+        }
+    }
+
     /** The year that begins at [midnightMs], or a little after. */
     fun yearOf(midnightMs: Long, zone: TimeZone = TimeZone.getDefault()): Int =
         GregorianCalendar(zone).run { timeInMillis = midnightMs; get(Calendar.YEAR) }
@@ -70,13 +84,14 @@ object NewYear {
 
     /**
      * How far ahead a clock that shows [ms] is to go to have it rehearsed:
-     * to a little before the ball of the next year there is to come. And
+     * to a little before the ball of the next year there is to come, and by
+     * whole seconds, so that nothing that ticks changes its step. And
      * whether, [since] it began, there is nothing more of it to rehearse.
      */
     fun ahead(ms: Long, zone: TimeZone = TimeZone.getDefault()): Long {
         var next = midnightNear(ms, zone)
         if (next <= ms) next = midnightNear(ms + HALF_A_YEAR_MS + 10 * DAY_MS, zone)
-        return next - REHEARSED_BEFORE_MS - ms
+        return Math.floorDiv(next - REHEARSED_BEFORE_MS - ms, 1_000L) * 1_000L
     }
 
     fun rehearsed(since: Long): Boolean = since > PuertaDelSol.ENDS_MS + 1_000L || since < -REHEARSED_BEFORE_MS - 1_000L

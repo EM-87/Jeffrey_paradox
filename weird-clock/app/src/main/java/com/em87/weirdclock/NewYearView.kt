@@ -21,8 +21,10 @@ import kotlin.math.sqrt
  * It snows over the whole of the screen, and what comes down lies along
  * the foot of it. And there being no hours to turn into grapes, the twelve
  * of them hang under the clock in a bunch, one more every minute, and one
- * less at every stroke, from the bottom of it up; with what is said on the
- * dial, over them.
+ * less at every stroke, from the bottom of it up. On a phone on its side
+ * there is no room under the clock, and they stand in the snow in a row,
+ * and go from the first to the last. What is said on the dial is said over
+ * them.
  *
  * It is laid over the clock and lets every touch through. On a dial there
  * is none of this: the dial does it itself, see [ClockView.newYear].
@@ -32,14 +34,14 @@ class NewYearView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
-    /** Whether the night is kept; and how long ago the year nearest to now began, as the clock tells it. */
+    /** Whether the night is kept; and what time it is, as the clock tells it. */
     var kept = false
         set(value) {
             if (field == value) return
             field = value
             look()
         }
-    var since: () -> Long = { TimeKeeper.nowMs().let { it - NewYear.midnightNear(it) } }
+    var shownMs: () -> Long = { TimeKeeper.nowMs() }
 
     /** What it is laid over: a pale thing or a dark one, and whether it is turned down for the night. */
     var pale = false
@@ -58,14 +60,14 @@ class NewYearView @JvmOverloads constructor(
     private var snow: Snowfall? = null
     private val art by lazy { NewYearArt() }
 
-    /** For the tests: the snow there is over this clock, if there is any; how many times it has been looked at; and where a grape is. */
+    /** For the tests: the snow there is over this clock, if there is any; how many times it has been looked at; what was last said; and where a grape is. */
     internal fun snowForTest(): Snowfall? = snow
+    internal var saidForTest: String? = null
+        private set
     internal var looksForTest = 0
         private set
 
-    internal fun placeForTest(n: Int): Pair<Float, Float> = PLACES[n].let { (x, y) ->
-        width / 2f + x * GRAPE_DP * density() to height * BUNCH_AT + y * GRAPE_DP * density()
-    }
+    internal fun placeForTest(n: Int): Pair<Float, Float> = placeOf(n).let { grapeX to grapeY }
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -97,7 +99,7 @@ class NewYearView @JvmOverloads constructor(
         override fun run() {
             looksForTest++
             invalidate()
-            if (seen && (kept || snow != null)) postDelayed(this, 1_000L - Math.floorMod(since(), 1_000L))
+            if (seen && (kept || snow != null)) postDelayed(this, 1_000L - Math.floorMod(shownMs(), 1_000L))
         }
     }
 
@@ -112,7 +114,16 @@ class NewYearView @JvmOverloads constructor(
         return snow?.moving(shown, SystemClock.uptimeMillis()) == true || (shown != null && NewYear.moving(shown))
     }
 
-    private fun shown(): Long? = if (kept) since() else null
+    private val midnights = NewYear.Nearest()
+    private var midnightMs = 0L
+
+    /** How long ago the year nearest to what the clock shows began, or null if it is not kept. */
+    private fun shown(): Long? {
+        if (!kept) return null
+        val now = shownMs()
+        midnightMs = midnights.to(now, java.util.TimeZone.getDefault())
+        return now - midnightMs
+    }
 
     /** The touch that goes to the clock under it: it snows for whoever is there. */
     fun touched() {
@@ -123,8 +134,11 @@ class NewYearView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val shown = shown()
+        val room = max(width, height) >= ROOM_DP * density()
+        // They stand in the snow, and it falls in front of them.
+        if (shown != null && room) drawGrapes(canvas, shown)
         drawSnow(canvas, shown)
-        if (shown != null && height > width && height >= ROOM_DP * density()) drawNight(canvas, shown)
+        if (shown != null && room) drawWords(canvas, shown)
         if (seen && moving()) {
             removeCallbacks(again)
             postOnAnimation(again)
@@ -155,23 +169,49 @@ class NewYearView @JvmOverloads constructor(
         min(width / 2.0 / max(1e-9, abs(Math.cos(a))), height / 2.0 / max(1e-9, abs(Math.sin(a))))
     }
 
-    /** The bunch, and what is said over it. */
-    private fun drawNight(canvas: Canvas, shown: Long) {
+    private fun upright(): Boolean = height > width
+
+    private var grapeX = 0f
+    private var grapeY = 0f
+
+    /** Where the [n]th to be eaten is, counted from nought. */
+    private fun placeOf(n: Int) {
         val r = GRAPE_DP * density()
-        val cx = width / 2f
-        val top = height * BUNCH_AT
-        for (n in PLACES.indices.reversed()) {
-            // The last to come is at the end of the bunch, and is the first to be eaten.
-            val left = if (shown < 0) NewYear.grape(PuertaDelSol.STROKES - n, shown) else NewYear.grape(n + 1, shown)
-            val (x, y) = PLACES[n]
-            art.grape(canvas, cx + x * r, top + y * r, r, -x * 14f, left, dimmed)
+        if (upright()) {
+            grapeX = width / 2f + PLACES[n].first * r
+            grapeY = height * BUNCH_AT + PLACES[n].second * r
+        } else {
+            grapeX = width / 2f + (n - (PuertaDelSol.STROKES - 1) / 2f) * 2.05f * r
+            grapeY = height - DEEP_DP * density() - 0.55f * r
         }
+    }
+
+    private fun drawGrapes(canvas: Canvas, shown: Long) {
+        val r = GRAPE_DP * density()
+        // From behind: those of a bunch that are over others hang behind them.
+        for (n in PuertaDelSol.STROKES - 1 downTo 0) {
+            // A row is filled as it is read, and eaten so. The last to come to a bunch is at the end of it, and is the first to go.
+            val came = if (upright()) PuertaDelSol.STROKES - n else n + 1
+            val left = NewYear.grape(if (shown < 0) came else n + 1, shown)
+            placeOf(n)
+            art.grape(canvas, grapeX, grapeY, r, if (upright()) -PLACES[n].first * 14f else 0f, left, dimmed)
+        }
+    }
+
+    /** What is said: over the bunch, and where it was when there is none left of it; or in a row's case over everything. */
+    private fun drawWords(canvas: Canvas, shown: Long) {
         val words = NewYear.words(shown) ?: return
+        val text = NewYearArt.said(context, words, NewYear.yearOf(midnightMs))
+        saidForTest = text
         val happy = words == NewYear.Words.HAPPY
-        val size = (if (happy) 30f else 17f) * density()
+        val y = when {
+            !upright() -> OVER_DP * density()
+            happy -> height * BUNCH_AT + 2.4f * GRAPE_DP * density()
+            else -> height * WORDS_AT
+        }
         art.say(
-            canvas, NewYearArt.said(context, words, NewYear.yearOf(TimeKeeper.nowMs() - shown)), cx,
-            if (happy) top + 2.4f * r else height * WORDS_AT, size, width * 0.9f, NewYear.wordsSeen(shown), pale, dimmed
+            canvas, text, width / 2f, y,
+            (if (happy) 30f else 17f) * density(), width * 0.9f, NewYear.wordsSeen(shown), pale, dimmed
         )
     }
 
@@ -226,13 +266,16 @@ class NewYearView @JvmOverloads constructor(
         /** How deep it lies along the foot of the screen at midnight: up to under the doors to the other cards. */
         private const val DEEP_DP = 24f
 
-        /** How tall a screen is to be for there to be room under the clock. */
+        /** How long a screen is to be for there to be room for them under the clock, or at the foot of it. */
         private const val ROOM_DP = 560f
         private const val GRAPE_DP = 13.5f
 
         /** Where the words are, and the top of the bunch under them, as parts of the screen's height. */
         private const val WORDS_AT = 0.722f
         private const val BUNCH_AT = 0.775f
+
+        /** And how far down they are on a phone on its side, where there is nothing over the clock. */
+        private const val OVER_DP = 28f
 
         private const val SETTLES = 8
 

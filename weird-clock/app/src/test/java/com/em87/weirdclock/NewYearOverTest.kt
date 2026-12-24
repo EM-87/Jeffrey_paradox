@@ -113,6 +113,59 @@ class NewYearOverTest {
         File(dir, "nochevieja-otras.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** On its side, as a clock that is put up to be looked at. */
+    @Test
+    @Config(qualifiers = "es-w891dp-h411dp-land-mdpi")
+    fun `a sheet of them on their side`() {
+        val whens = listOf(at(23, 55, 10), PuertaDelSol.strokeMs(5) - 6_000L, at(0, 0, 41))
+        val sheet = Bitmap.createBitmap(891, 411 * without.size * whens.size, Bitmap.Config.ARGB_8888)
+        val on = Canvas(sheet)
+        for ((j, face) in without.withIndex()) for ((i, since) in whens.withIndex()) up(face, since) { app ->
+            on.drawBitmap(go(app, 3.0), 0f, (j * whens.size + i) * 411f, null)
+        }
+        val dir = File("build/screenshots").apply { mkdirs() }
+        File(dir, "nochevieja-tumbados.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** There they stand in a row, that is filled and eaten as it is read. */
+    @Test
+    @Config(qualifiers = "es-w891dp-h411dp-land-mdpi")
+    fun `on their side the twelve are in a row, and go from the first to the last`() {
+        for (face in without) {
+            up(face, at(23, 55, 10)) { app -> assertEquals("$face", (0..7).toList(), bunch(app, go(app, 0.2))) }
+            up(face, at(23, 59, 40)) { app -> assertEquals("$face", (0..11).toList(), bunch(app, go(app, 0.2))) }
+            up(face, PuertaDelSol.strokeMs(5) - 1_600L) { app ->
+                assertEquals("$face", (4..11).toList(), bunch(app, go(app, 0.05)))
+                assertEquals("$face", (5..11).toList(), bunch(app, go(app, 0.5)))
+            }
+        }
+    }
+
+    /** What is rehearsed is on every face; and the digits, that tell the second, go there and come back. */
+    @Test
+    fun `it is rehearsed on all of them`() {
+        for (face in without) {
+            MainActivity.rehearsalAsked = true
+            up(face, -9 * 86_400_000L + 512L) { app ->
+                assertTrue("$face", app.yearAheadForTest() > 0L)
+                assertEquals("not by whole seconds", 0L, app.yearAheadForTest() % 1_000L)
+                assertTrue(over(app).kept)
+                app.digitalForTest()?.let { assertEquals(app.yearAheadForTest(), it.aheadMs) }
+                go(app, 10.0, 100L)
+                assertTrue("in silence on the $face", ChimePlayer.ringingTheYear())
+                assertEquals("$face", (0..11).toList(), bunch(app, go(app, 0.2)))
+                go(app, 9.0, 250L)
+                assertEquals("Los cuartos: ¡todavía no!", over(app).saidForTest)
+                go(app, 60.0, 250L)
+                assertEquals("the year it is, and not the one that comes", "¡Feliz 2027!", over(app).saidForTest)
+                assertEquals("$face", 0L, app.yearAheadForTest())
+                app.digitalForTest()?.let { assertEquals(0L, it.aheadMs) }
+                go(app, 3.0)
+                assertNull("snow on the $face after it", over(app).snowForTest())
+            }
+        }
+    }
+
     private fun over(app: MainActivity): NewYearView = app.findViewById(R.id.new_year_view)
 
     private val without = listOf(Face.DIGITAL, Face.SUNDIAL, Face.HEMISPHERE)
@@ -123,8 +176,11 @@ class NewYearOverTest {
         val at = IntArray(2).also { view.getLocationInWindow(it) }
         return (0 until 12).filter { n ->
             val (x, y) = view.placeForTest(n)
-            val c = shot.getPixel((x + at[0]).toInt(), (y + at[1] + 5f).toInt())
-            Color.green(c) > 110 && Color.green(c) > Color.blue(c) + 40 && Color.green(c) >= Color.red(c)
+            // More of it than what a flake in front of it hides, or the snow it stands in.
+            (0 until 49).count { k ->
+                val c = shot.getPixel((x + at[0]).toInt() + 2 * (k % 7 - 3), (y + at[1]).toInt() + 2 * (k / 7 - 3))
+                Color.green(c) > 110 && Color.green(c) > Color.blue(c) + 40 && Color.green(c) >= Color.red(c)
+            } >= 20
         }
     }
 
@@ -153,7 +209,7 @@ class NewYearOverTest {
             up(face, at(18, 0)) { app ->
                 val view = over(app)
                 val snow = view.snowForTest()!!
-                go(app, 0.5)
+                go(app, 1.0)
                 assertEquals("$face", 1f, snow.seen, 0f)
                 assertEquals("$face", 0.75, snow.globe!!.lying(), 0.03)
                 // The whole of the screen, and no more than the foot of it: under the doors.

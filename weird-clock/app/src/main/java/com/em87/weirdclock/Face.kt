@@ -311,8 +311,6 @@ object FaceOptions {
         Prefs.HAND_SHADOWS,
         Prefs.GLASS_GLINT,
         Prefs.SOFT_WATCH,
-        // What is rehearsed is twelve grapes and two hands.
-        Prefs.NEW_YEAR_REHEARSE,
         Prefs.LIGHT_SENSOR,
         Prefs.SHADOW_SURFACE,
         Prefs.MINUTE_HAND,

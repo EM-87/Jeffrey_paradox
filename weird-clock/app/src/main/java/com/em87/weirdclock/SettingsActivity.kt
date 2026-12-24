@@ -330,6 +330,10 @@ class SettingsActivity : AppCompatActivity() {
         }
 
 
+        /** Whether the clock's time goes by as everybody's does, and not faster or slower. */
+        protected fun timeAtItsPace(): Boolean =
+            preferenceManager.sharedPreferences?.getInt(Prefs.TIME_SPEED, 100) == 100
+
         /** Which faded rows are called what, and what each is waiting on. */
         private fun dimmedTitles(): Map<String, () -> Boolean> =
             dimmedBy.mapNotNull { (key, bright) ->
@@ -459,8 +463,15 @@ class SettingsActivity : AppCompatActivity() {
                 playTestBells()
                 return true
             }
-            // To the clock, which does it as soon as it is looked at.
+            // To the clock, which does it as soon as it is looked at. One
+            // whose time runs at its own pace has none of it to rehearse.
             if (preference.key == Prefs.NEW_YEAR_REHEARSE) {
+                if (!timeAtItsPace()) {
+                    android.widget.Toast.makeText(
+                        requireContext(), R.string.new_year_at_its_pace, android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    return true
+                }
                 MainActivity.rehearsalAsked = true
                 startActivity(MainActivity.door(requireContext()))
                 return true
@@ -1124,8 +1135,11 @@ class SettingsActivity : AppCompatActivity() {
                 Prefs.BELL_MARKS, Prefs.BELL_STYLE, Prefs.BELL_STYLE_SUNDIAL, Prefs.BELLS_BACKGROUND,
                 Prefs.BELLS_AS_ALARM, Prefs.BELL_PRIORITY, Prefs.TEST_BELLS
             )
-            // Not faded with them: that night is rung whether they are or not.
+            // Not faded with them: that night is rung whether they are or
+            // not, and only if a second is a second.
             follows(Prefs.NEW_YEAR, Prefs.NEW_YEAR_REHEARSE)
+            dimmedUnless(Prefs.NEW_YEAR, ::timeAtItsPace)
+            dimmedUnless(Prefs.NEW_YEAR_REHEARSE, ::timeAtItsPace)
             // What the row does, how late the phone has been about it, and
             // anything on the phone standing in its way — see the scheduler.
             findPreference<Preference>(Prefs.BELLS_BACKGROUND)?.summary =
