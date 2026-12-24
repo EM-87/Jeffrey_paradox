@@ -378,9 +378,9 @@ object EgyptianCalendar {
      * star's return is.
      */
     fun dayAt(atMs: Long): Int {
-        val there = atMs + (LONGITUDE / 360.0 * CivilDays.DAY_MS).toLong()
-        val day = Math.floorDiv(there, CivilDays.DAY_MS).toInt()
-        val afternoon = Math.floorMod(there, CivilDays.DAY_MS) >= CivilDays.DAY_MS / 2
+        // Greenwich's day, for the light comes there at some three in its morning.
+        val day = CivilDays.dayOf(atMs, 0)
+        val afternoon = Math.floorMod(atMs, CivilDays.DAY_MS) >= CivilDays.DAY_MS / 2
         return if (afternoon || SolarTime.position(LATITUDE, LONGITUDE, atMs).altitudeDeg >= FIRST_LIGHT) day else day - 1
     }
 

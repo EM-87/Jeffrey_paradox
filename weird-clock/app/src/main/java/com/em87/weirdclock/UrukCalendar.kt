@@ -75,7 +75,8 @@ object UrukCalendar {
      * empiece al atardecer en Mesopotamia."
      */
     fun dayAt(atMs: Long): Int {
-        val day = Math.floorDiv(atMs + (LONGITUDE / 15.0 * HOUR_MS).toLong(), CivilDays.DAY_MS).toInt()
+        // Greenwich's day, for the Sun goes down there at some three in its afternoon.
+        val day = CivilDays.dayOf(atMs, 0)
         return if (atMs < sunset(day)) day else day + 1
     }
 
