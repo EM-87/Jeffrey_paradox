@@ -304,7 +304,7 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 
 * **El globo, nítido en cuanto se para**: mapas de 2048×1024, los de los meses y uno propio para las luces de las ciudades, pintados aparte a la resolución del cristal. Mientras se gira, el rápido de siempre. +1,46 MB de APK y unos 45 MB de memoria con el globo en pantalla, solo en teléfonos que dan 192 MB o más a cada app.
 * **Egipto, repasado** contra fechas grabadas en piedra: la lista de reyes entera, el año del rey que cambia el día que cambiaba, y la vuelta de Sirio en su día. Los nombres, en español.
-* **Siguen pendientes**, para cuando Eduardo pueda, las cuatro lecturas del sensor de luz apuntadas en la 40.31.
+* ~~**Siguen pendientes**, para cuando Eduardo pueda, las cuatro lecturas del sensor de luz apuntadas en la 40.31~~: recibidas el 24 de diciembre, ver 40.37.
 * **Lo siguiente, ya apuntado en `ROADMAP.md`**: el reloj analógico que se derrite (23 de enero, y con más de 30 °C en la calle).
 
 **Después de la navideña (40.36, 23 de diciembre).** La corona de meses y la fecha en arcilla:
@@ -320,6 +320,13 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **De lado, el planetario y el globo van juntos**: Luna, estación y hora.
 * **Decidido por Eduardo:** un widget abre su esfera y no cambia el reloj elegido, ni sus campanadas.
 * **Lecturas del sensor de luz (de la 40.31): recibidas las cuatro**: 0,0 a oscuras; 7-8 lux el salón de noche; de 200 a 10 000 la linterna; de día, 100 de espaldas a la ventana y de 500 a 1500 hacia ella, que da al norte. Confirman los valores que había: no se toca nada.
+
+**Después de la navideña (40.38, 24 de diciembre).** El curro de Navidad:
+
+* **Decidido por Eduardo:** en horizontal las alarmas no se crean ni se abren, solo se encienden y se apagan; y con una pulsación larga en el minireloj de una tarjeta, su hora se pone en la esfera grande.
+* **La N del reloj solar** ya no se corta en el borde de la pantalla.
+* **Las nubes de noche «En directo»** se miden según la latitud: la cantidad se equivoca bastante menos y ya no hacen escalón con las de día. Siguen sin verse las nubes bajas del océano Austral.
+* **El día empieza cuando empezaba allí**: al ponerse el sol en Uruk y con la primera luz en Egipto.
 
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 

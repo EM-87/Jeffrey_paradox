@@ -1,6 +1,6 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 24 de diciembre de 2026 (versión 40.37). Una fila por clave de `Prefs`:
+Generado del código el 24 de diciembre de 2026 (versión 40.38). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
@@ -8,8 +8,8 @@ Claves: 175. Sin ninguna prueba que las nombre: 14.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
-| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 104 |
-| `pref_face_asked` | no | MainActivity | 114 |
+| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 105 |
+| `pref_face_asked` | no | MainActivity | 115 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |
 | `pref_volume_keys_known` | no | MainActivity | 1 |
@@ -19,9 +19,9 @@ Claves: 175. Sin ninguna prueba que las nombre: 14.
 | `pref_bedside_zoom` | no | MainActivity | 1 |
 | `pref_desk_zoom` | no | Desk | 1 |
 | `pref_desk_share` | no | Desk, ExhibitRoom | 1 |
-| `pref_exhibit_stand` | no | ExhibitRoom | 5 |
+| `pref_exhibit_stand` | no | ExhibitRoom | 6 |
 | `pref_digit_script` | no | DigitalReadout | 2 |
-| `pref_hour_24` | sí | AlarmCards, Face, HourText, MainActivity, SettingsActivity, WidgetRenderer | 6 |
+| `pref_hour_24` | sí | AlarmCards, Face, HourText, MainActivity, SettingSign, SettingsActivity, WidgetRenderer | 6 |
 | `pref_leading_zero` | sí | Face, MainActivity, WidgetRenderer | 2 |
 | `pref_blink_colon` | sí | Face, MainActivity, SettingsActivity | 5 |
 | `pref_segment_weight` | sí | Face, MainActivity, WidgetRenderer | 1 |
@@ -151,8 +151,8 @@ Claves: 175. Sin ninguna prueba que las nombre: 14.
 | `pref_alarm_ramp` | sí | AlarmService, Face | 4 |
 | `pref_gentle_flash` | sí | AlarmScheduler, Face | 5 |
 | `pref_ring_timeout` | sí | AlarmService, Face | 4 |
-| `pref_night_from` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 14 |
-| `pref_night_to` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 14 |
+| `pref_night_from` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 15 |
+| `pref_night_to` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 15 |
 | `pref_night_window` | sí | SettingsActivity | 3 |
 | `pref_nag_at` | no | Backup, Nag | 1 |
 | `pref_nag_rounds` | no | Backup, Nag | 0 |
@@ -162,7 +162,7 @@ Claves: 175. Sin ninguna prueba que las nombre: 14.
 | `pref_world_tz` | no | WorldClocks | 1 |
 | `pref_world_tzs` | no | SettingsActivity, WorldClocks | 9 |
 | `pref_dial_shape` | sí | DialSettings, Face, WidgetRenderer | 3 |
-| `pref_alarm_style` | sí | AlarmCards, Face | 3 |
+| `pref_alarm_style` | sí | AlarmCards, Face | 4 |
 | `pref_bell_style_sundial` | sí | Face, SettingsActivity | 2 |
 | `pref_countdown_result` | no | Backup, CountdownService, MainActivity | 1 |
 | `pref_countdown_ends_at` | no | Backup, CountdownService | 0 |
@@ -175,14 +175,14 @@ Claves: 175. Sin ninguna prueba que las nombre: 14.
 | `pref_bubble_y` | no | CountdownService | 0 |
 | `pref_once_migrated` | no | MainActivity | 3 |
 | `pref_alarm_examples` | no | AlarmExamples | 3 |
-| `pref_night_dim` | sí | BellScheduler, Face, MainActivity, SettingsActivity, WidgetRenderer | 18 |
+| `pref_night_dim` | sí | BellScheduler, Face, MainActivity, SettingsActivity, WidgetRenderer | 19 |
 | `pref_lume` | sí | Face, MainActivity, SettingsActivity | 5 |
 | `pref_lume_paint` | sí | Face, MainActivity, SettingsActivity | 2 |
 | `pref_week_start_monday` | no | AlarmCards, MainActivity | 1 |
 | `pref_past_days` | sí | Face, MainActivity | 3 |
 | `pref_timer_on_dial` | no | MainActivity | 2 |
 | `pref_selected_hours` | no | MainActivity, WidgetRenderer | 1 |
-| `pref_overlay_asked` | no | Backup, MainActivity | 114 |
+| `pref_overlay_asked` | no | Backup, MainActivity | 115 |
 
 ## Sin ninguna prueba que las nombre
 
