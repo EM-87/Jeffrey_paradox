@@ -941,7 +941,7 @@ class ClockView @JvmOverloads constructor(
             invalidate()
         }
     var timeZone: TimeZone = TimeZone.getDefault()
-        set(value) { field = value; cal.timeZone = value; invalidate() }
+        set(value) { field = value; cal.timeZone = value; midnightMs = NEVER; invalidate() }
 
     /**
      * When true (countdown being set), winding a hand commits the new value
@@ -1836,12 +1836,12 @@ class ClockView @JvmOverloads constructor(
         // A calibre's hand moves on its beats, eight a second, and needs a
         // frame on each of them and none between.
         if (secondMotion == SecondMotion.CALIBRE && showSecondHand) {
-            return BEAT_MS - Math.floorMod(TimeKeeper.nowMs(), BEAT_MS)
+            return BEAT_MS - Math.floorMod(nowMs(), BEAT_MS)
         }
         // Otherwise on the second, so the second hand steps when the second
         // does rather than a fraction of a second after it; or sooner, for
         // the paint just after a strong light, which fades faster than that.
-        return minOf(1000L - (TimeKeeper.nowMs() % 1000L).coerceIn(0L, 999L), lumeStepMs())
+        return minOf(1000L - (nowMs() % 1000L).coerceIn(0L, 999L), lumeStepMs())
     }
 
     /** How long until the paint looks a step brighter or dimmer than it does, by how fast it is changing now. */
@@ -1860,7 +1860,7 @@ class ClockView @JvmOverloads constructor(
      * the number a poor thing to ask questions of.
      */
     internal fun wantsFastFrames(): Boolean {
-        if (isAnimating()) return true
+        if (isAnimating() || yearIsTurning()) return true
         // showsFastHand answers "is a tenths hand drawn", which is not the
         // same question: a paused chronograph draws one and it is frozen.
         // What earns the frames is a hand actually moving, so the time
@@ -1891,7 +1891,7 @@ class ClockView @JvmOverloads constructor(
         override fun run() {
             // With nothing but the time gone by, the second hand is all
             // there is new on the dial — see [drawSoft].
-            beat = !isAnimating() && !showsFastHand()
+            beat = !isAnimating() && !showsFastHand() && !yearIsTurning()
             invalidate()
             beat = false
             val delay = tickDelayMs()
@@ -3520,7 +3520,7 @@ class ClockView @JvmOverloads constructor(
             frozenDisplayMs?.let { frozen ->
                 frozenDisplayMs = null
                 val displayMs = frozen + (visualOffsetSeconds * 1000.0).toLong()
-                visualOffsetSeconds = (displayMs - TimeKeeper.nowMs()) / 1000.0
+                visualOffsetSeconds = (displayMs - nowMs()) / 1000.0
             }
         }
         if (visualOffsetSeconds == 0.0) {
@@ -3530,13 +3530,13 @@ class ClockView @JvmOverloads constructor(
         startSpringBack()
     }
 
-    private fun startSpringBack() {
+    private fun startSpringBack(stiffness: Float = 38f, damping: Float = 0.30f) {
         val holder = FloatValueHolder(visualOffsetSeconds.toFloat())
         spring = SpringAnimation(holder).apply {
             setSpring(
                 SpringForce(0f)
-                    .setStiffness(38f)
-                    .setDampingRatio(0.30f)
+                    .setStiffness(stiffness)
+                    .setDampingRatio(damping)
             )
             minimumVisibleChange = 0.02f
             addUpdateListener { _, value, _ -> setOffset(value.toDouble()) }
@@ -3553,7 +3553,7 @@ class ClockView @JvmOverloads constructor(
     /** Applies a new offset and fires winding sounds for boundaries crossed. */
     private fun setOffset(newOffset: Double) {
         val chronoBaseMs = chronoProvider?.let { chronoFrozenMs ?: it.invoke() }
-        val base = (chronoBaseMs ?: (frozenDisplayMs ?: TimeKeeper.nowMs())) / 1000.0
+        val base = (chronoBaseMs ?: (frozenDisplayMs ?: nowMs())) / 1000.0
         val before = base + visualOffsetSeconds
         val after = base + newOffset
         visualOffsetSeconds = newOffset
@@ -4143,7 +4143,7 @@ class ClockView @JvmOverloads constructor(
             if (field == value) return
             // Pivot on the current displayed time so the hands don't jump.
             scaleAnchorDisplayMs = displayNowMs()
-            scaleAnchorRealMs = TimeKeeper.nowMs()
+            scaleAnchorRealMs = nowMs()
             field = value
             invalidate()
         }
@@ -4163,9 +4163,42 @@ class ClockView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** How far ahead of the time this dial is — see [goAhead]. */
+    private var aheadMs = 0L
+
+    /** The time there is, for this dial: everything on it that goes by the time asks here. */
+    private fun nowMs(): Long = TimeKeeper.nowMs() + aheadMs
+
+    /**
+     * Goes on from now by [ms] as if it were the time — on to the last
+     * minute of a year, to have it rehearsed — or, by nought, comes back.
+     * The hands go there by themselves, and by the shortest way that does
+     * not go past it, since what is on the dial by then would have come and
+     * gone and come again: forward to go there, by less than a turn of the
+     * hour hand whatever the day is, and by whichever way is nearer to come
+     * back.
+     */
+    fun goAhead(ms: Long) {
+        if (ms == aheadMs) return
+        val shown = shownWallMs()
+        // Out of whatever hand is winding it.
+        spring?.cancel()
+        draggedHand = null
+        activeSoundHand = null
+        frozenDisplayMs = null
+        aheadMs = ms
+        val off = Math.floorMod(shown - displayNowMs(), HALF_DAY_MS)
+        visualOffsetSeconds = (if (ms != 0L || off > HALF_DAY_MS / 2) off - HALF_DAY_MS else off) / 1000.0
+        startSpringBack(FLIES, 1f)
+        kickTicker()
+    }
+
+    /** For the tests: how far ahead of the time this dial has gone. */
+    internal fun aheadForTest(): Long = aheadMs
+
     private fun displayNowMs(): Long {
         frozenDisplayMs?.let { return it }
-        val now = TimeKeeper.nowMs()
+        val now = nowMs()
         if (timeScale == 1f) return now
         return scaleAnchorDisplayMs + ((now - scaleAnchorRealMs) * timeScale).toLong()
     }
@@ -4662,7 +4695,7 @@ class ClockView @JvmOverloads constructor(
         val secondAngle: Float
         val looseFastMs: Int
         if (loose) {
-            secondCal.timeInMillis = TimeKeeper.nowMs()
+            secondCal.timeInMillis = nowMs()
             // Its own tick, not the dial's: `useMs` is true whenever
             // anything on the face is animating, and a hand being dragged
             // is animating — so a second hand that had come loose to keep
@@ -6045,6 +6078,8 @@ class ClockView @JvmOverloads constructor(
             drawTicks(canvas, cx, cy, r)
             drawNumerals(canvas, cx, cy, r)
         }
+        val since = sinceNewYear()
+        if (since != null) drawGrapes(canvas, cx, cy, r, since)
         val glow = lumeGlow()
         // In the exhibit at night the paint keeps its own light and goes on
         // top of the dial as it goes down: drawn after the dial is.
@@ -6069,6 +6104,7 @@ class ClockView @JvmOverloads constructor(
         // still moving reads as two events rather than one. And the
         // outgoing dial's, going the other way.
         drawFading(canvas, Furniture.FACE, cx, cy, r)
+        if (since != null) drawYearWords(canvas, cx, cy, r, since)
 
         val a = currentAngles()
 
@@ -6134,6 +6170,7 @@ class ClockView @JvmOverloads constructor(
             canvas.drawCircle(cx, cy, r * 0.035f, centerDotPaint)
             centerDotPaint.colorFilter = null
         }
+        if (since != null) drawBall(canvas, cx, cy, r, since)
         endOrreryHandover(canvas, clockLayer)
 
         // The pieces on the floor belong to the case, not to the clock, so
@@ -6362,13 +6399,13 @@ class ClockView @JvmOverloads constructor(
                 dialStale = true
             }
         val now = SystemClock.uptimeMillis()
-        val wait = if (dialStale && !isAnimating()) sheetWholeAt + SHEET_EVERY_MS - now else 0L
+        val wait = if (dialStale && !isAnimating() && !yearIsTurning()) sheetWholeAt + SHEET_EVERY_MS - now else 0L
         if (wait > 0L && !sheetAsked) {
             sheetAsked = true
             postDelayed(sheetDue, wait)
         }
         if (handStale || (dialStale && wait <= 0L)) {
-            val second = Math.floorDiv(TimeKeeper.nowMs(), 1000L)
+            val second = Math.floorDiv(nowMs(), 1000L)
             val hand = currentAngles().second
             val whole = wait <= 0L && (
                 dialStale || !handIsOn(Hand.SECOND) ||
@@ -7274,8 +7311,11 @@ class ClockView @JvmOverloads constructor(
     private fun drawNumerals(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         if (numeralStyle == NumeralStyle.NONE) return
         numeralPaint.textSize = numeralTextSize(r)
+        val since = sinceNewYear()
         for (hour in visibleNumeralHours()) {
             if (isNumeralFallen(hour)) continue
+            val left = if (since == null) 1f else 1f - grapeOver(hour, since)
+            if (left <= 0f) continue
             val pos = numeralPosition(hour, cx, cy, r)
             val defaultColor = numeralPaint.color
             // Only on a clock. Tapping a numeral to mark it is already
@@ -7286,10 +7326,86 @@ class ClockView @JvmOverloads constructor(
             if (chronoProvider == null && selectedHours.contains(hour)) {
                 numeralPaint.color = selectedColor
             }
+            if (left < 1f) numeralPaint.alpha = (numeralPaint.alpha * left).toInt()
             val baseline = pos.y - (numeralPaint.ascent() + numeralPaint.descent()) / 2f
             canvas.drawText(numeralLabel(hour), pos.x, baseline, numeralPaint)
             numeralPaint.color = defaultColor
         }
+    }
+
+    // -------------------------------------------- the last night of a year
+
+    /** Whether this dial keeps the last night of the year — see [NewYear]. */
+    var newYear = false
+        set(value) {
+            if (field == value) return
+            field = value
+            kickTicker()
+            invalidate()
+        }
+
+    /** The beginning of a year this dial's time is nearest to: worked out again when there is another nearer, and by the dial's own zone. */
+    private var midnightMs = NEVER
+
+    /** How long since then, by what the dial is showing, hands wound and all; or null if it does not keep it, or is not telling the time. */
+    private fun sinceNewYear(): Long? {
+        if (!newYear || !runs()) return null
+        val shown = shownWallMs()
+        if (midnightMs == NEVER || !NewYear.near(shown - midnightMs)) midnightMs = NewYear.midnightNear(shown, cal.timeZone)
+        return shown - midnightMs
+    }
+
+    /** For the tests: how long since the year began, by what this dial shows. */
+    internal fun sinceNewYearForTest(): Long? = sinceNewYear()
+
+    private fun yearIsTurning(): Boolean = sinceNewYear()?.let { NewYear.moving(it) } == true
+
+    /** Made when there is a grape to paint: on three hundred and sixty-four days there is none. */
+    private val yearArt by lazy { NewYearArt() }
+
+    private fun grapeRadius(r: Float): Float = r * faceScale() * if (hoursOnDial == 12) 0.088f else 0.072f
+
+    /**
+     * How much of a grape there is where the numeral of [hour] is: the
+     * grapes are twelve and go every thirty degrees whatever the hours of
+     * the dial are, and one takes the place of whatever numeral it is on.
+     */
+    private fun grapeOver(hour: Int, since: Long): Float {
+        val at = hour * 12f / hoursOnDial
+        val k = Math.round(at)
+        val apart = Math.toRadians(Math.abs(at - k) * 30.0) * apothemRadius() * numeralRadiusFactor()
+        val r = dialRadius()
+        if (apart > grapeRadius(r) + numeralTextSize(r) / 2f) return 0f
+        return NewYear.grape((k + 11) % 12 + 1, since)
+    }
+
+    /** The hours that are grapes by now, and are still to be eaten. */
+    private fun drawGrapes(canvas: Canvas, cx: Float, cy: Float, r: Float, since: Long) {
+        for (k in 1..PuertaDelSol.STROKES) {
+            val seen = NewYear.grape(k, since)
+            if (seen <= 0f) continue
+            val at = pointAt(cx, cy, k * 30f, apothemRadius() * numeralRadiusFactor())
+            yearArt.grape(canvas, at.x, at.y, grapeRadius(r), if (mirrored) -k * 30f else k * 30f, seen, theme.dimmed)
+        }
+    }
+
+    /** The ball of the Puerta del Sol, coming down the hands, which are both on the twelve by then and are its mast. */
+    private fun drawBall(canvas: Canvas, cx: Float, cy: Float, r: Float, since: Long) {
+        val seen = NewYear.ballSeen(since)
+        if (seen <= 0f) return
+        val up = (1f - NewYear.ballDown(since)) * BALL_TOP * apothemRadius()
+        yearArt.ball(canvas, cx, cy - up, r * BALL_RADIUS * faceScale(), seen, theme.dimmed)
+    }
+
+    /** What is said of it, under the middle: nothing is there at midnight but the second hand going by. */
+    private fun drawYearWords(canvas: Canvas, cx: Float, cy: Float, r: Float, since: Long) {
+        val words = NewYear.words(since) ?: return
+        val happy = words == NewYear.Words.HAPPY
+        yearArt.say(
+            canvas, NewYearArt.said(context, words, NewYear.yearOf(midnightMs, cal.timeZone)), cx, cy + apothemRadius() * WORDS_AT,
+            r * faceScale() * if (happy) 0.15f else 0.085f, apothemRadius() * WORDS_MOST,
+            NewYear.wordsSeen(since), ClockThemes.isPaleByDay(theme), theme.dimmed
+        )
     }
 
     /**
@@ -9270,7 +9386,7 @@ class ClockView @JvmOverloads constructor(
         if (chrono == null || !chronoWrapsDay) {
             return displayNowMs() + (visualOffsetSeconds * 1000.0).toLong()
         }
-        cal.timeInMillis = TimeKeeper.nowMs()
+        cal.timeInMillis = nowMs()
         cal.set(Calendar.HOUR_OF_DAY, 0)
         cal.set(Calendar.MINUTE, 0)
         cal.set(Calendar.SECOND, 0)
@@ -9604,6 +9720,16 @@ class ClockView @JvmOverloads constructor(
         private const val LUME_DOT_AT = 0.72f
         private const val LUME_DOT = 2.2f
         private const val LUME_HOURS_AT = 0.93f
+
+        /** Of the last night of a year, out of the dial's own room: how far up its mast the ball starts, and how big it is; and how far down what is said is, and how wide at most. */
+        private const val BALL_TOP = 0.60f
+        private const val BALL_RADIUS = 0.055f
+        private const val WORDS_AT = 0.24f
+        private const val WORDS_MOST = 1.14f
+
+        /** How fast hands go that go by themselves to another time and back — see [goAhead]: there in some three seconds from the other side of the dial. */
+        private const val FLIES = 30f
+        private const val HALF_DAY_MS = 43_200_000L
         private const val LUME_HOUR = 0.02f
         private const val LUME_HALO = 0.05
 

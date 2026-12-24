@@ -65,6 +65,12 @@
     <string name="pref_ticking_summary">A mechanical tick every second</string>
     <string name="pref_test_bells_title">Test the bells</string>
     <string name="pref_test_bells_summary">Hear the style above</string>
+    <string name="pref_new_year_title">New Year\'s Eve</string>
+    <string name="pref_new_year_summary">Snow all the 31st and, at midnight, the bells of Madrid\'s Puerta del Sol. On the dial, the twelve hours turn into twelve grapes and there is one less at each stroke. With the clock open it rings even if the hourly bells are off or it is night; as a bedside clock, only if the night is not kept quiet</string>
+    <string name="pref_new_year_rehearse_title">Rehearse the twelve strokes</string>
+    <string name="pref_new_year_rehearse_summary">The dial goes on to the last half minute of the year, and comes back by itself</string>
+    <string name="new_year_quarters">The quarters: not yet!</string>
+    <string name="new_year_happy">Happy %1$s!</string>
 
     <string name="pref_shadow_surface_title">Where the shadow falls</string>
     <string name="pref_dial_marks_title">Marks on the dial</string>

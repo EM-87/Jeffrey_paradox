@@ -58,6 +58,12 @@
     <string name="pref_ticking_summary">Un tic mecánico cada segundo</string>
     <string name="pref_test_bells_title">Probar las campanas</string>
     <string name="pref_test_bells_summary">Oye el estilo de arriba</string>
+    <string name="pref_new_year_title">Nochevieja</string>
+    <string name="pref_new_year_summary">Nieve todo el día 31 y, a medianoche, las campanas de la Puerta del Sol. En la esfera, las doce horas se vuelven doce uvas y hay una menos a cada campanada. Con el reloj abierto suena aunque las campanas horarias estén apagadas o sea de noche; como reloj de mesilla, solo si la noche no se guarda en silencio</string>
+    <string name="pref_new_year_rehearse_title">Ensayar las campanadas</string>
+    <string name="pref_new_year_rehearse_summary">La esfera se adelanta al último medio minuto del año y vuelve sola</string>
+    <string name="new_year_quarters">Los cuartos: ¡todavía no!</string>
+    <string name="new_year_happy">¡Feliz %1$s!</string>
 
     <string name="category_time">El tiempo mismo</string>
     <string name="pref_time_speed_title" formatted="false">Velocidad del tiempo (%)</string>

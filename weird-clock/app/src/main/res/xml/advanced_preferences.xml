@@ -551,6 +551,21 @@
             android:summary="@string/pref_test_bells_summary"
             android:title="@string/pref_test_bells_title" />
 
+        <!-- The one night the bells are another clock's: see NewYear. On
+             from the start, as the soft dial is: whoever has it in front
+             of them on the day did not come here first. And the way to
+             see it on any other. -->
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pref_new_year"
+            android:summary="@string/pref_new_year_summary"
+            android:title="@string/pref_new_year_title" />
+
+        <Preference
+            android:key="pref_new_year_rehearse"
+            android:summary="@string/pref_new_year_rehearse_summary"
+            android:title="@string/pref_new_year_rehearse_title" />
+
     </PreferenceCategory>
 
     <!--

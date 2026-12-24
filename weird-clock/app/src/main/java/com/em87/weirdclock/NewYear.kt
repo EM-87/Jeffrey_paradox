@@ -65,6 +65,22 @@ object NewYear {
     fun yearOf(midnightMs: Long, zone: TimeZone = TimeZone.getDefault()): Int =
         GregorianCalendar(zone).run { timeInMillis = midnightMs; get(Calendar.YEAR) }
 
+    /** Whether its bells are to be ringing, or about to: whoever opens the clock in the middle of them hears the rest. */
+    fun rings(since: Long): Boolean = since > PuertaDelSol.STARTS_MS - READY_MS && since < PuertaDelSol.LAST_STROKE_MS
+
+    /**
+     * How far ahead a clock that shows [ms] is to go to have it rehearsed:
+     * to a little before the ball of the next year there is to come. And
+     * whether, [since] it began, there is nothing more of it to rehearse.
+     */
+    fun ahead(ms: Long, zone: TimeZone = TimeZone.getDefault()): Long {
+        var next = midnightNear(ms, zone)
+        if (next <= ms) next = midnightNear(ms + HALF_A_YEAR_MS + 10 * DAY_MS, zone)
+        return next - REHEARSED_BEFORE_MS - ms
+    }
+
+    fun rehearsed(since: Long): Boolean = since > PuertaDelSol.ENDS_MS + 1_000L || since < -REHEARSED_BEFORE_MS - 1_000L
+
     /** How much of the grape of the hour [k] there is, nought to one, [since] the new year began. */
     fun grape(k: Int, since: Long): Float {
         val came = since - (FIRST_GRAPE_MS + (k - 1) * 60_000L)
@@ -111,6 +127,12 @@ object NewYear {
 
     /** A dial that is drawn once a second is to be told before, and not when it begins. */
     private const val EARLY_MS = 1_100L
+
+    /** And who rings it, a little before that: the bells are to be cast, and there is time to. */
+    private const val READY_MS = 1_500L
+
+    /** The hands take three seconds to go there, and there are to be a few more before anything happens. */
+    private const val REHEARSED_BEFORE_MS = 34_000L
     private const val DAY_MS = 86_400_000L
     private const val HALF_A_YEAR_MS = 180 * DAY_MS
 }

@@ -69,6 +69,15 @@ object BellScheduler {
     const val EXTRA_ARMED_FOR = "extra_armed_for"
 
     /**
+     * The midnight the strike is the beginning of a year at, or nothing on
+     * any other — see [NewYear]. That one is rung from half a minute before
+     * it, so this alarm is not armed for the slot but for a little before
+     * the first of what there is to ring.
+     */
+    const val EXTRA_NEW_YEAR = "extra_new_year"
+    private const val WAKES_MS = 4_000L
+
+    /**
      * The next minute past the hour that wants marking, given the minute
      * it is now and the [slots] that are wanted.
      *
@@ -80,7 +89,37 @@ object BellScheduler {
     internal fun nextSlot(minuteNow: Int, slots: Set<Int>): Int =
         slots.filter { it > minuteNow }.minOrNull() ?: 60
 
-    fun update(context: Context) {
+    /** The first of [slots] after [ms]. */
+    private fun slotAfter(ms: Long, slots: Set<Int>): Long = Calendar.getInstance().run {
+        timeInMillis = ms
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+        val ahead = nextSlot(get(Calendar.MINUTE), slots)
+        set(Calendar.MINUTE, ahead % 60)
+        if (ahead >= 60) add(Calendar.HOUR_OF_DAY, 1)
+        timeInMillis
+    }
+
+    /** What is armed: the slot it is for, when it goes off, and whether that slot is the beginning of a year. */
+    internal data class Next(val slotMs: Long, val atMs: Long, val year: Boolean)
+
+    /**
+     * What to arm at [now]. The beginning of a year — if it is kept, see
+     * [NewYear] — goes off before its slot, so for half a minute the next
+     * slot is one that has gone off already: that is so if it is [begun],
+     * or [ringing]; and if it is neither, whoever asks has closed the clock
+     * on it before it began, and it is armed for now.
+     */
+    internal fun next(now: Long, slots: Set<Int>, newYear: Boolean, begun: Boolean, ringing: Boolean): Next {
+        val slot = slotAfter(now, slots)
+        if (!newYear || NewYear.midnightNear(slot) != slot) return Next(slot, slot, false)
+        val begins = slot + PuertaDelSol.STARTS_MS - WAKES_MS
+        if (begins <= now && (begun || ringing)) return slotAfter(slot, slots).let { Next(it, it, false) }
+        return Next(slot, maxOf(begins, now), true)
+    }
+
+    /** Arms the next strike. [yearBegun] is said by the one that has just been delivered for the beginning of a year. */
+    fun update(context: Context, yearBegun: Boolean = false) {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         val on = prefs.getBoolean(Prefs.BELLS, false) &&
             prefs.getBoolean(Prefs.BELLS_BACKGROUND, false) &&
@@ -102,14 +141,10 @@ object BellScheduler {
             } else {
                 emptySet()
             }
-        val slot = Calendar.getInstance().apply {
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            val ahead = nextSlot(get(Calendar.MINUTE), slots)
-            set(Calendar.MINUTE, ahead % 60)
-            if (ahead >= 60) add(Calendar.HOUR_OF_DAY, 1)
-        }
-        val next = slot.timeInMillis
+        val (slotMs, next, year) = next(
+            System.currentTimeMillis(), slots, prefs.getBoolean(Prefs.NEW_YEAR, true), yearBegun, ChimePlayer.ringingTheYear()
+        )
+        val slot = Calendar.getInstance().apply { timeInMillis = slotMs }
         // The strike is told which slot it belongs to. Working it out from
         // the clock when it fires was fine while alarms were punctual, but a
         // deferred one read the wrong minute and rang the half-hour bell on
@@ -118,7 +153,8 @@ object BellScheduler {
             context,
             slot.get(Calendar.MINUTE),
             slot.get(Calendar.HOUR_OF_DAY),
-            next
+            next,
+            if (year) slotMs else 0L
         )
         // The receiver's own entry, from a build before this one, would
         // otherwise go on ringing beside the new one across the update.
@@ -152,36 +188,39 @@ object BellScheduler {
         context: Context,
         minute: Int = 0,
         hour: Int = 0,
-        armedFor: Long = 0L
+        armedFor: Long = 0L,
+        year: Long = 0L
     ): PendingIntent =
         if (Build.VERSION.SDK_INT >= 26) {
             PendingIntent.getForegroundService(
                 context,
                 REQUEST_CODE,
-                Intent(context, BellService::class.java).carrying(minute, hour, armedFor),
+                Intent(context, BellService::class.java).carrying(minute, hour, armedFor, year),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         } else {
-            receiverIntent(context, minute, hour, armedFor)
+            receiverIntent(context, minute, hour, armedFor, year)
         }
 
     private fun receiverIntent(
         context: Context,
         minute: Int = 0,
         hour: Int = 0,
-        armedFor: Long = 0L
+        armedFor: Long = 0L,
+        year: Long = 0L
     ): PendingIntent = PendingIntent.getBroadcast(
         context,
         REQUEST_CODE,
-        Intent(context, BellReceiver::class.java).carrying(minute, hour, armedFor),
+        Intent(context, BellReceiver::class.java).carrying(minute, hour, armedFor, year),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-    private fun Intent.carrying(minute: Int, hour: Int, armedFor: Long): Intent = this
+    private fun Intent.carrying(minute: Int, hour: Int, armedFor: Long, year: Long): Intent = this
         .putExtra(EXTRA_MINUTE, minute)
         .putExtra(EXTRA_ON_THE_HOUR, minute == 0)
         .putExtra(EXTRA_HOUR, hour)
         .putExtra(EXTRA_ARMED_FOR, armedFor)
+        .putExtra(EXTRA_NEW_YEAR, year)
 
     private fun showIntent(context: Context): PendingIntent = PendingIntent.getActivity(
         context,
@@ -269,13 +308,17 @@ class BellReceiver : BroadcastReceiver() {
                         BellScheduler.EXTRA_ARMED_FOR,
                         intent.getLongExtra(BellScheduler.EXTRA_ARMED_FOR, 0L)
                     )
+                    .putExtra(
+                        BellScheduler.EXTRA_NEW_YEAR,
+                        intent.getLongExtra(BellScheduler.EXTRA_NEW_YEAR, 0L)
+                    )
             )
         } catch (e: Exception) {
             // Android only lets a background app start a foreground service
             // in certain windows, and an inexact fallback alarm is not one of
             // them. A missed chime is not worth crashing the clock over.
         }
-        BellScheduler.update(context)
+        BellScheduler.update(context, yearBegun = intent.getLongExtra(BellScheduler.EXTRA_NEW_YEAR, 0L) > 0L)
     }
 }
 
@@ -316,7 +359,8 @@ class BellService : Service() {
         // And the next one armed before anything else, so the chain
         // survives whatever the strike itself runs into. The receiver used
         // to do this; the alarm comes straight here now.
-        BellScheduler.update(this)
+        val year = intent?.getLongExtra(BellScheduler.EXTRA_NEW_YEAR, 0L) ?: 0L
+        BellScheduler.update(this, yearBegun = year > 0L)
         // The app open on the hour strikes it itself, from its own loop,
         // and the chain underneath is still armed — it is re-armed every
         // time the app is left — so this service arrives on the same
@@ -350,20 +394,32 @@ class BellService : Service() {
             AlarmService.ringing
         )
         // And nothing strikes into somebody's call — see [OnTheLine].
+        var lasts = 20_000L
         if (!quietHours && !giveWay && !OnTheLine.now(this)) {
-            // The same rule the app uses while it is open. It used to be a
-            // second copy of it, living here.
-            Bells.peal(
-                Prefs.bellStyle(prefs),
-                hour,
-                minute,
-                Bells.marksFrom(
-                    prefs.getString(Prefs.BELL_MARKS, null),
-                    prefs.getBoolean(Prefs.HALF_HOUR, false)
-                )
-            )?.let { chimePlayer.play(it) }
+            // The twelve of a new year, by the clock they are always eaten
+            // to — unless the phone has been so long about it that they are
+            // over, and then they are twelve like any other.
+            val since = System.currentTimeMillis() - year
+            chimePlayer.hushed = { OnTheLine.now(this) }
+            val rung = year > 0L && NewYear.rings(since) &&
+                chimePlayer.ringInTheYear { System.currentTimeMillis() - year }
+            if (rung) {
+                lasts = PuertaDelSol.ENDS_MS - since + 2_000L
+            } else {
+                // The same rule the app uses while it is open. It used to be
+                // a second copy of it, living here.
+                Bells.peal(
+                    Prefs.bellStyle(prefs),
+                    hour,
+                    minute,
+                    Bells.marksFrom(
+                        prefs.getString(Prefs.BELL_MARKS, null),
+                        prefs.getBoolean(Prefs.HALF_HOUR, false)
+                    )
+                )?.let { chimePlayer.play(it) }
+            }
         }
-        handler.postDelayed({ stopSelf() }, 20_000L)
+        handler.postDelayed({ stopSelf() }, lasts)
         return START_NOT_STICKY
     }
 

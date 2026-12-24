@@ -459,6 +459,12 @@ class SettingsActivity : AppCompatActivity() {
                 playTestBells()
                 return true
             }
+            // To the clock, which does it as soon as it is looked at.
+            if (preference.key == Prefs.NEW_YEAR_REHEARSE) {
+                MainActivity.rehearsalAsked = true
+                startActivity(MainActivity.door(requireContext()))
+                return true
+            }
             return super.onPreferenceTreeClick(preference)
         }
 
@@ -1118,6 +1124,8 @@ class SettingsActivity : AppCompatActivity() {
                 Prefs.BELL_MARKS, Prefs.BELL_STYLE, Prefs.BELL_STYLE_SUNDIAL, Prefs.BELLS_BACKGROUND,
                 Prefs.BELLS_AS_ALARM, Prefs.BELL_PRIORITY, Prefs.TEST_BELLS
             )
+            // Not faded with them: that night is rung whether they are or not.
+            follows(Prefs.NEW_YEAR, Prefs.NEW_YEAR_REHEARSE)
             // What the row does, how late the phone has been about it, and
             // anything on the phone standing in its way — see the scheduler.
             findPreference<Preference>(Prefs.BELLS_BACKGROUND)?.summary =

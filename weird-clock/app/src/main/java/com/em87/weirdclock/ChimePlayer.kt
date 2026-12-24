@@ -147,9 +147,20 @@ class ChimePlayer {
          */
         fun silencePeal() {
             pealing?.stopPealTrack()
+            pealing?.stopTheYear()
             pealing = null
             Bells.soundingUntil = 0L
         }
+
+        /** Whether the last half minute of a year is being rung, by whichever player — see [ringInTheYear]. */
+        fun ringingTheYear(): Boolean = pealing?.yearBells != null
+
+        /** The year's bells go to the loudspeaker a quarter of a second at a time, with this much of them in hand. */
+        private const val YEAR_PIECE = SAMPLE_RATE / 4
+        private const val YEAR_IN_HAND_MS = 1_000L
+
+        /** And are heard this long after they are handed over, near enough: what a phone takes. */
+        private const val HEARD_AFTER_MS = 100L
     }
 
     /** Master volume for bell buffers; ramped by the alarm service. */
@@ -455,6 +466,8 @@ class ChimePlayer {
 
     /** Rings whatever [Bells] decided on, on whichever voice it chose. */
     fun play(peal: Bells.Peal) {
+        // The twelve of the last day of a year are struck by another clock.
+        if (ringingTheYear()) return
         if (hush()) return
         // Written down before a note of it is made, because the thing that
         // reads it is an alarm in another service deciding whether to wait,
@@ -1104,7 +1117,84 @@ class ChimePlayer {
         }
     }
 
+    /** What is ringing the year in on this player, while it is, and what it is ringing it on. */
+    @Volatile
+    private var yearBells: Thread? = null
+
+    @Volatile
+    private var yearTrack: AudioTrack? = null
+
+    /**
+     * Rings a year in: the ball, the quarters and the twelve of the Puerta
+     * del Sol — see [PuertaDelSol] — from wherever [since] says the clock
+     * is, in thousandths of a second from the first of the twelve. It is
+     * asked again at every step and not counted from the start, so a phone
+     * that dozes off in the middle of it goes on from where the clock is
+     * when it wakes, and not from where it was. Says whether there was
+     * anything left to ring, and nobody on the phone; and whoever picks it
+     * up in the middle ends it — see [hushed].
+     */
+    fun ringInTheYear(since: () -> Long): Boolean {
+        val left = PuertaDelSol.ENDS_MS - since()
+        if (left <= 0L || hush()) return false
+        silencePeal()
+        Bells.soundingUntil = SystemClock.elapsedRealtime() + left
+        val ringer = thread(start = false, name = "year-bells") { ringThrough(since) }
+        yearBells = ringer
+        pealing = this
+        ringer.start()
+        return true
+    }
+
+    private fun ringThrough(since: () -> Long) {
+        val me = Thread.currentThread()
+        var track: AudioTrack? = null
+        try {
+            val bells = PuertaDelSol.Carillon(SAMPLE_RATE)
+            val piece = ShortArray(YEAR_PIECE)
+            val handed = java.nio.ByteBuffer.allocateDirect(YEAR_PIECE * 2).order(java.nio.ByteOrder.nativeOrder())
+            track = buildStreamTrack((YEAR_IN_HAND_MS * SAMPLE_RATE / 1000).toInt() * 2)
+            yearTrack = track
+            track.setVolume(volume.coerceIn(0f, 1f))
+            track.play()
+            // To the end of them, and what is in hand after it, which is silence.
+            val end = (PuertaDelSol.ENDS_MS + YEAR_IN_HAND_MS) * SAMPLE_RATE / 1000
+            var at = Long.MIN_VALUE
+            while (yearBells === me && !hush()) {
+                at = maxOf(at, (since() + HEARD_AFTER_MS) * SAMPLE_RATE / 1000)
+                if (at >= end) break
+                bells.fill(piece, at)
+                handed.clear()
+                handed.asShortBuffer().put(piece)
+                if (track.write(handed, YEAR_PIECE * 2, AudioTrack.WRITE_BLOCKING) <= 0) break
+                at += YEAR_PIECE
+            }
+        } catch (e: RuntimeException) {
+            // A phone with no track to give, or one let go of from outside.
+            // A year begun in silence, and not with a clock that has closed.
+        } finally {
+            track?.release()
+            if (yearBells === me) {
+                yearBells = null
+                yearTrack = null
+            }
+        }
+    }
+
+    /** Stops the year's bells, if this player is ringing them. See [silencePeal]. */
+    private fun stopTheYear() {
+        yearBells = null
+        try {
+            yearTrack?.pause()
+            yearTrack?.flush()
+        } catch (e: IllegalStateException) {
+            // Let go of by whoever was ringing on it.
+        }
+        yearTrack = null
+    }
+
     fun release() {
+        stopTheYear()
         synchronized(lock) {
             bellTrack?.release()
             bellTrack = null
@@ -1206,7 +1296,22 @@ class ChimePlayer {
     }
 
     private fun buildStaticTrack(pcm: ShortArray): AudioTrack {
-        val track = AudioTrack.Builder()
+        val track = trackOf(AudioTrack.MODE_STATIC, pcm.size * 2)
+        track.write(pcm, 0, pcm.size)
+        return track
+    }
+
+    /** A track that is fed as it goes, with room for [bytes]; or for what the phone will not do with less of. */
+    private fun buildStreamTrack(bytes: Int): AudioTrack = trackOf(
+        AudioTrack.MODE_STREAM,
+        maxOf(
+            bytes,
+            AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        )
+    )
+
+    private fun trackOf(mode: Int, bytes: Int): AudioTrack =
+        AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -1220,10 +1325,7 @@ class ChimePlayer {
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                     .build()
             )
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .setBufferSizeInBytes(pcm.size * 2)
+            .setTransferMode(mode)
+            .setBufferSizeInBytes(bytes)
             .build()
-        track.write(pcm, 0, pcm.size)
-        return track
-    }
 }

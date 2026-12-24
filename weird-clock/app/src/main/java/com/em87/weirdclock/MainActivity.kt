@@ -861,6 +861,10 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 }
             }
 
+            // Before the hour is struck: the twelve of one night of the year
+            // are not the clock's own.
+            keepTheNewYear()
+
             val minute = TimeKeeper.nowMs() / 60000L
             if (minute != lastHandledMinute) {
                 lastHandledMinute = minute
@@ -2302,6 +2306,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         saveStopwatch()
         saveCountdown()
         handler.removeCallbacks(soundLoop)
+        stopRehearsing()
         bubblesAllowed = false
         bubblesRunning = false
         handler.removeCallbacks(bubblePhysics)
@@ -5218,6 +5223,72 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         }
     }
 
+    // ------------------------------------------- the last night of a year
+
+    /** How far ahead of the time the clock is, while the last half minute of a year is being rehearsed; or nought. Asked by whoever rings it, too, on a thread of its own. */
+    @Volatile
+    private var yearAheadMs = 0L
+
+    /** How long since the year nearest to it began, by the time the clock shows: less than nothing before it does. */
+    private fun sinceNewYear(): Long {
+        val shown = TimeKeeper.nowMs() + yearAheadMs
+        return shown - NewYear.midnightNear(shown)
+    }
+
+    /**
+     * The last night of the year — see [NewYear] — kept to, once a second:
+     * the dial told whether it has it, and its bells begun half a minute
+     * before midnight, or in the middle of them if that is when the clock
+     * is opened, or the phone is hung up, or the alarm put out.
+     *
+     * With the clock open they are rung whatever the bells of the hours are
+     * set to, and at an hour that is night whoever set it: nobody has it in
+     * front of them at that minute to be left in peace. Whoever has is on
+     * the bedside table, and that one keeps the quiet it has been asked for.
+     */
+    private fun keepTheNewYear() {
+        val kept = prefs.getBoolean(Prefs.NEW_YEAR, true) && TimeKeeper.speedPercent == 100
+        clockView?.newYear = kept
+        // From when it is looked at, and not from the settings.
+        if (rehearsalAsked && resumed) {
+            rehearsalAsked = false
+            if (kept) rehearse()
+        }
+        val since = sinceNewYear()
+        if (yearAheadMs != 0L && (!kept || current() != Card.CLOCK || NewYear.rehearsed(since))) {
+            stopRehearsing()
+            return
+        }
+        if (!kept || !NewYear.rings(since) || ChimePlayer.ringingTheYear()) return
+        if (nightstand && appliedNightDim) return
+        if (!Bells.mayStrike(prefs.getString(Prefs.BELL_PRIORITY, Bells.PRIORITY_ALARM), AlarmService.ringing)) return
+        chimePlayer.ringInTheYear { sinceNewYear() }
+    }
+
+    /**
+     * Has the dial go on to the last half minute of the year there is to
+     * come, and all of it happen there as it will: the same grapes, by the
+     * same bells. What there is to see is on the dial's own card, which is
+     * where it goes; and it comes back by itself when it is over, or when
+     * somebody looks at something else.
+     */
+    private fun rehearse() {
+        if (dialJob != null) return
+        if (current() != Card.CLOCK) goTo(Card.CLOCK)
+        yearAheadMs = NewYear.ahead(TimeKeeper.nowMs())
+        clockView?.goAhead(yearAheadMs)
+    }
+
+    private fun stopRehearsing() {
+        if (yearAheadMs == 0L) return
+        yearAheadMs = 0L
+        if (ChimePlayer.ringingTheYear()) ChimePlayer.silencePeal()
+        clockView?.goAhead(0L)
+    }
+
+    /** For the tests: how far ahead of the time the clock has gone to rehearse. */
+    internal fun yearAheadForTest(): Long = yearAheadMs
+
     /**
      * Everything on screen that shows the weather, from what is written
      * down: the marks round the dial's token, the two brass instruments
@@ -6546,6 +6617,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
         /** Whether the soft dial has just been switched on in the settings, and has not been shown for it yet — see [softenTheDial]. */
         internal var softPutOn = false
+
+        /** Whether the last half minute of the year has just been asked for in the settings, and has not been rehearsed yet — see [rehearse]. */
+        internal var rehearsalAsked = false
 
         /** How long the dial is soft for someone who has just asked for it on a day with nothing to melt it: to run, be looked at, and turned about. */
         private const val SOFT_SHOWN_MS = 14_000L

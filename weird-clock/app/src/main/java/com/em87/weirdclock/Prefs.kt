@@ -834,6 +834,10 @@ object Prefs {
     /** When the last restore point was written. */
     const val BACKUP_AT = "pref_backup_at"
     const val TEST_BELLS = "pref_test_bells"
+
+    /** The last night of the year: snow, grapes and the bells of the Puerta del Sol — see [NewYear]. On by default. And the row that has it rehearsed; nothing is kept under it. */
+    const val NEW_YEAR = "pref_new_year"
+    const val NEW_YEAR_REHEARSE = "pref_new_year_rehearse"
     // Legacy single-alarm keys, kept only for migration to AlarmStore.
     const val ALARM_ENABLED = "pref_alarm_enabled"
     const val ALARM_TIME = "pref_alarm_time"
