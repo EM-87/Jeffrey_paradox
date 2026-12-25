@@ -238,6 +238,14 @@ class SkyHeardTest : SkyStage() {
             prefs.edit().putInt(Prefs.SKY_SONG_VOLUME, 40).commit()
             app.applyPreferencesForTest()
             assertEquals(Ticker.volume(40, night = false), planets.volume, 0f)
+            // Night falls, by itself, and they go down with everything else.
+            prefs.edit().putBoolean(Prefs.NIGHT_DIM, true).putInt(Prefs.NIGHT_FROM, 22).putInt(Prefs.NIGHT_TO, 7).commit()
+            idle(1_100)
+            assertEquals("quieter at noon", Ticker.volume(40, night = false), planets.volume, 0f)
+            TimeKeeper.standingAtForTest = now + 11 * 3_600_000L
+            idle(1_100)
+            assertEquals("as loud at eleven at night", Ticker.volume(40, night = true), planets.volume, 0f)
+            assertTrue(planets.volume < 0.4f * Ticker.volume(40, night = false))
             prefs.edit().putBoolean(Prefs.SKY_SONG, false).commit()
             app.applyPreferencesForTest()
             assertNull(sky.singers)

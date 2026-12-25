@@ -27,7 +27,8 @@ import kotlin.concurrent.thread
  */
 class SkySinger(
     private val hushed: () -> Boolean = { false },
-    private val playingElsewhere: () -> Boolean = { false }
+    private val playingElsewhere: () -> Boolean = { false },
+    private val trackOf: (rate: Int) -> AudioTrack = ::trackFor
 ) : SkySong.Singers {
 
     /** How loud, out of one: what the slider comes to, and the night — see [Ticker.volume]. */
@@ -43,6 +44,9 @@ class SkySinger(
     private var askedAt = Long.MIN_VALUE
     private var elsewhere = false
 
+    /** When the phone last had nothing for it to be heard on. */
+    private var failedAt = Long.MIN_VALUE
+
     override fun ready() = practise()
 
     /** What is to be sung from now on. */
@@ -52,11 +56,15 @@ class SkySinger(
                 it.sing(part)
                 return
             }
-            if (somethingElseIsHeard()) return
+            if (somethingElseIsHeard() || nothingToBeHeardOn()) return
             val made = SkyChoir(rateOfThePhone())
             made.sing(part)
             choir = made
-            performer = thread(start = false, name = "planets") { perform(made) }.also { it.start() }
+            // Written down before it starts: one that looks before it is known
+            // to be the one takes itself for somebody who has been let go of.
+            val one = thread(start = false, name = "planets") { perform(made) }
+            performer = one
+            one.start()
         }
     }
 
@@ -73,6 +81,10 @@ class SkySinger(
         }
         return elsewhere
     }
+
+    /** A phone that had no track to give a moment ago is not asked for another at every frame. */
+    private fun nothingToBeHeardOn(): Boolean =
+        failedAt != Long.MIN_VALUE && SystemClock.elapsedRealtime() - failedAt in 0 until TRIES_AGAIN_MS
 
     /** The sky has come to rest: what is being sung stays for [holdMs], and dies away. */
     override fun rest(holdMs: Long) {
@@ -107,10 +119,11 @@ class SkySinger(
     private fun perform(choir: SkyChoir) {
         val me = Thread.currentThread()
         var track: AudioTrack? = null
+        var failed = false
         try {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
             val rate = rateOfThePhone()
-            track = trackFor(rate)
+            track = trackOf(rate)
             track.play()
             val piece = ShortArray(2 * PIECE_FRAMES)
             val handed = ByteBuffer.allocateDirect(PIECE_FRAMES * BYTES_A_FRAME).order(ByteOrder.nativeOrder())
@@ -124,7 +137,10 @@ class SkySinger(
                 inHand.clear()
                 inHand.put(piece)
                 handed.clear()
-                if (track.write(handed, handed.capacity(), AudioTrack.WRITE_BLOCKING) <= 0) break
+                if (track.write(handed, handed.capacity(), AudioTrack.WRITE_BLOCKING) <= 0) {
+                    failed = true
+                    break
+                }
                 // Caught with nothing to play: keep a little more in hand.
                 val times = track.underrunCount
                 if (times > late) {
@@ -136,9 +152,11 @@ class SkySinger(
         } catch (e: RuntimeException) {
             // A phone with no track to give, or one let go of from outside:
             // a sky that turns in silence, and not a clock that has closed.
+            failed = true
         } finally {
             track?.release()
             synchronized(lock) {
+                if (failed) failedAt = SystemClock.elapsedRealtime()
                 if (performer === me) performer = null
                 if (this.choir === choir) this.choir = null
             }
@@ -163,35 +181,6 @@ class SkySinger(
         true
     }
 
-    /**
-     * A track with a twentieth of a second in hand, or as little as the phone
-     * will do with, and room for more: what is in hand is how long after the
-     * finger the note comes.
-     */
-    private fun trackFor(rate: Int): AudioTrack {
-        val least = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(rate)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                    .build()
-            )
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(maxOf(least, rate / 5 * BYTES_A_FRAME))
-            .apply { if (Build.VERSION.SDK_INT >= 26) setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) }
-            .build()
-        track.setBufferSizeInFrames(rate / 20)
-        return track
-    }
-
     companion object {
 
         /** How much is worked out at a time: a two-hundredth of a second, more or less. */
@@ -202,7 +191,39 @@ class SkySinger(
         /** How often it is asked whether something else is to be heard, before it begins. */
         private const val ASKS_EVERY_MS = 100L
 
+        /** And how long a phone that could not give a track is left alone. */
+        private const val TRIES_AGAIN_MS = 1_000L
+
         private const val SAMPLE_MS = 900L
+
+        /**
+         * A track with a twentieth of a second in hand, or as little as the phone
+         * will do with, and room for more: what is in hand is how long after the
+         * finger the note comes.
+         */
+        private fun trackFor(rate: Int): AudioTrack {
+            val least = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(rate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                        .build()
+                )
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setBufferSizeInBytes(maxOf(least, rate / 5 * BYTES_A_FRAME))
+                .apply { if (Build.VERSION.SDK_INT >= 26) setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) }
+                .build()
+            track.setBufferSizeInFrames(rate / 20)
+            return track
+        }
 
         @Volatile
         private var practised = false

@@ -529,8 +529,8 @@ class SoftWatchTest {
         val r = v.dialRadiusForTest()
         val x = v.width / 2 + r * 0.3f
         val y = v.height / 2 + r * 0.8f
-        ClockView::class.java.getDeclaredMethod("showMarkBubble", String::class.java, Float::class.java, Float::class.java, Boolean::class.java)
-            .apply { isAccessible = true }.invoke(v, "Una cita", x, y, false)
+        ClockView::class.java.getDeclaredMethod("showMarkBubble", String::class.java, Float::class.java, Float::class.java, Boolean::class.java, Boolean::class.java)
+            .apply { isAccessible = true }.invoke(v, "Una cita", x, y, false, false)
         ShadowSystemClock.advanceBy(Duration.ofMillis(200))
         v.shot()
         val box = ClockView::class.java.getDeclaredField("bubbleBox").apply { isAccessible = true }.get(v) as android.graphics.RectF

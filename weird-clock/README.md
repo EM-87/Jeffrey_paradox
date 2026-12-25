@@ -101,6 +101,13 @@ Jerrett 2016, coyotes NPS / Neal Herbert 2014, red fox NPS / Shan Burson
   It snows all the 31st, as deep as the day is long gone: tilt the phone and it
   slides, shake it and it flies. *Rehearse the twelve strokes*, in the advanced
   settings, plays the last half minute of the year on any day.
+- **Planets that sing** — on the turning world's clock, a planet carried
+  round sings the part Kepler wrote for it in 1619: its speed as seen from
+  the Sun, low when it is far and slow and high when it is near and quick.
+  Six voices, on an organ that is worked out as it plays; the Moon apart,
+  over the Earth. The rings of those in tune light up, and a finger held on
+  the Sun goes to the next time all six are in one chord: twenty times in
+  seven thousand years, the next on 12 September 2075.
 - **Ticking sound** — a mechanical "tik" every second, played through a
   low-latency SoundPool and scheduled on second boundaries so it stays
   perfectly regular.
@@ -343,6 +350,11 @@ a newer one, so always install the latest build.
 - `ClockTheme.kt` — the color presets.
 - `ChimePlayer.kt` — synthesizes bell strikes from four exponentially
   decaying inharmonic partials and plays them through a static `AudioTrack`.
+- `KeplerVoices.kt` / `KeplerTables.kt` / `KeplerOrgan.kt` — the note of each
+  planet on any day of seven thousand years, held against JPL's orbits, and
+  the organ it is played on, filled a few milliseconds at a time. Plain
+  Kotlin with nothing of Android or of this app in it, to be used elsewhere;
+  `SkySong.kt`, `SkyChoir.kt` and `SkySinger.kt` are who sings when.
 - `MainActivity.kt` — hosts the clock, keeps the screen on, and runs a small
   scheduler that fires the chimes on minute boundaries.
 - `SettingsActivity.kt` — a standard `PreferenceFragmentCompat` screen backed

@@ -145,6 +145,24 @@ class SkySingerTest {
         singer.release()
     }
 
+    /** A phone with no track to give is asked for one now and then, and not at every frame of a planet being turned. */
+    @Test
+    fun `with nothing to sing on it does not go on trying`() {
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        val singer = SkySinger(trackOf = {
+            asked.incrementAndGet()
+            throw UnsupportedOperationException("Cannot create AudioTrack")
+        })
+        repeat(150) {
+            singer.sing(part)
+            ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+            Thread.sleep(4)
+        }
+        until("it stays") { !singer.performingForTest() }
+        println("MEASURE tracks asked for in 2.4 s by a phone with none: ${asked.get()}")
+        assertTrue("asked for ${asked.get()} times", asked.get() in 2..4)
+    }
+
     @Test
     fun `let go of for good, it stops`() {
         val singer = SkySinger()

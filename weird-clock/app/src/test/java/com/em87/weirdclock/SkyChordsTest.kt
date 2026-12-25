@@ -2,6 +2,8 @@ package com.em87.weirdclock
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -108,6 +111,40 @@ class SkyChordsTest : SkyStage() {
         }
         println("MEASURE the nineteen, over the sky in brackets: " + said.entries.joinToString("; ") { "${it.key} ${it.value}" })
         assertEquals("not the first again", 2075, sky.apply { goToNextChord() }.let { AstroCalendar.dateAt(it.orreryTargetForTest(), 0).year })
+    }
+
+    /** Nobody has to press the Sun for one: a planet carried to the day comes into it under the finger, which feels it and can stop. */
+    @Test
+    fun `a planet carried to the day finds the chord`() = onTheSky { sky, _, _ ->
+        val chord = KeplerVoices.CHORDS.first { it.day > SkySong.dayOf(now) }
+        sky.nudgeOrreryForTest(SkySong.msOf(chord.day) - now - 2 * 86_400_000L)
+        idle(32, sky)
+        sky.touch(MotionEvent.ACTION_DOWN, sky.placeOf(Orrery.Body.MERCURY))
+        assertEquals(Orrery.Body.MERCURY, sky.orreryGrabbedForTest())
+        idle(48, sky)
+        assertTrue("nothing is in tune two days before", sky.ringLightForTest().any { it > 0f })
+        assertEquals("two days before is the day", 0f, sky.ringLightForTest()[6], 0f)
+        var frames = 0
+        while (sky.ringLightForTest()[6] == 0f && frames < 400) {
+            // Something else to have been felt last, whatever a finger as slow as this one has had of its own.
+            sky.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            sky.touch(MotionEvent.ACTION_MOVE, sky.onFrom(Orrery.Body.MERCURY, 0.1))
+            idle(16, sky)
+            frames++
+        }
+        val off = SkySong.dayOf(sky.orreryMsForTest()) - chord.day
+        val round = Math.hypot((sky.placeOf(Orrery.Body.MERCURY).first - sky.width / 2f).toDouble(), (sky.placeOf(Orrery.Body.MERCURY).second - sky.height / 2f).toDouble())
+        println("MEASURE Mercury carried two days in $frames frames came into the chord %.2f days from the best of it; a day of it is %.1f px under the finger".format(off, round * Math.toRadians(360 / 87.97)))
+        assertTrue("$off days from it", kotlin.math.abs(off) < 0.32)
+        assertEquals("not felt", HapticFeedbackConstants.VIRTUAL_KEY, shadowOf(sky).lastHapticFeedbackPerformed())
+        // Held there, still: it is all lit, and said, with the finger on it.
+        idle(1_200, sky)
+        assertEquals(List(7) { 1f }, sky.ringLightForTest().toList())
+        assertEquals("All six planets in one chord: E\u00A0minor", sky.orreryCaption())
+        shoot(sky, "sky-chord-by-hand")
+        sky.touch(MotionEvent.ACTION_UP, sky.placeOf(Orrery.Body.MERCURY))
+        idle(1_000, sky, every = 48)
+        assertEquals("let go of, it goes out", List(7) { 1f }, sky.ringLightForTest().toList())
     }
 
     /** On a phone on its side there is no date under the sky, and it is told over it; and the world beside goes there with it. */
