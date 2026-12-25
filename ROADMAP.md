@@ -2526,7 +2526,7 @@ Con las palabras de Eduardo, después de oír la página de Kepler:
   planetarum, generis mollis». Donde la fecha va en signos y no queda sitio, lo dice sobre el cielo.
 - **Cuándo calla**: en una llamada, mientras dan las campanadas, con una alarma sonando y si hay música
   puesta. No suena al mirar, ni al volver el planetario solo a hoy. De noche, más bajo, como lo demás.
-- **Ajustes avanzados del globo**: «Planetas que cantan» y su volumen, que se oye al moverlo.
+- **En Opciones avanzadas, «Sistema solar»**: «Planetas que cantan» y su volumen, que se oye al moverlo.
 
 Las notas son las de la página ([`regalos/pregunta-de-kepler`](regalos/README.md)), comprobadas contra las
 órbitas del JPL en cuatrocientos días al azar: ninguna se va más de un cuarto de centésima de semitono. El
