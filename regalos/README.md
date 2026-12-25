@@ -18,3 +18,18 @@ dibujo es en cuántos sitios está. Al tocar el reloj se mide el electrón y se 
 
 `node si-nadie-mira/comprobar.js` lo comprueba con el código de la propia página: los tamaños contra las constantes, la onda
 contra una suma hecha vuelta a vuelta, los sitios de cada segundo contra la aritmética y el azar de cada mirada.
+
+## La pregunta de Kepler (27 de diciembre de 2026)
+
+Kepler escribió en 1619 que los seis planetas cantan, cada uno según lo que corre visto desde el Sol, y se preguntó si podían
+dar un acorde todos juntos más de una vez en la historia del mundo. Se abre `pregunta-de-kepler/index.html`: un reloj de seis
+agujas que señalan y cantan esa nota, y que da la hora cuando hay acorde.
+
+Son veinte veces entre el 24 de julio del 3993 a. C., que es cuando él ponía la Creación, y el año 3000. La más pura, el 21 de
+octubre del 120 a. C.; la próxima, la noche del 11 al 12 de septiembre de 2075. Cuenta como acorde el que afina mejor que un
+piano: ninguna voz a más de 7,82 centésimas de semitono de la tríada pura.
+
+- `buscar.py` los busca en las órbitas del JPL (hay que bajar `de406.bsp`, 300 MB). `acordes.json` es lo que encontró, hasta 10
+  centésimas; `referencia.json`, 400 momentos al azar para comparar.
+- `node pregunta-de-kepler/comprobar.js` comprueba la página con su propio código: las notas contra el JPL, los acordes, las
+  fechas, la tabla de Kepler, las partituras y las cifras del texto.
