@@ -39,6 +39,10 @@ class SkyWinding(
     private var toMs = 0L
     private var startedAt = never
 
+    /** How long the journey under way is, and the road it goes by, if it is not the usual one — see [goBy]. */
+    private var lastsMs = travelMs
+    private var road: ((ranMs: Long) -> Double)? = null
+
     /** How fast it runs, while it runs — see [run] — how far at the most, and when that began and was last looked at. */
     private var pace: ((ranMs: Long, offsetMs: Long) -> Double)? = null
     private var ranTo = 0L
@@ -67,12 +71,15 @@ class SkyWinding(
             return offsetMs
         }
         if (startedAt == never) return offsetMs
-        val t = ((clock() - startedAt) / travelMs).coerceIn(0f, 1f)
+        val ran = clock() - startedAt
+        val t = (ran / lastsMs).coerceIn(0f, 1f)
         if (t >= 1f) {
             offsetMs = toMs
             startedAt = never
+            road = null
             return offsetMs
         }
+        road?.let { return it(ran).toLong() }
         val eased = easing.getInterpolation(t)
         // In floating point: the two ends can be centuries apart in
         // milliseconds, and a long multiplied by an eased fraction the
@@ -90,11 +97,29 @@ class SkyWinding(
         val from = windBack()
         pace = null
         if (from == offset) return false
-        fromMs = from
-        toMs = offset
-        offsetMs = from
-        startedAt = clock()
+        setOff(from, offset, travelMs, null)
         return true
+    }
+
+    /**
+     * Sets off for [offset] by a road of its own: [road] says how far the sky
+     * is wound so many milliseconds after leaving, and it is there in
+     * [lastsMs]. Like the other journeys in everything else: whoever asks
+     * where it is going is told where it ends, and a hand stops it.
+     */
+    fun goBy(offset: Long, lastsMs: Long, road: (ranMs: Long) -> Double) {
+        val from = windBack()
+        pace = null
+        setOff(from, offset, lastsMs.toFloat(), road)
+    }
+
+    private fun setOff(from: Long, to: Long, lasts: Float, by: ((ranMs: Long) -> Double)?) {
+        fromMs = from
+        toMs = to
+        offsetMs = from
+        lastsMs = lasts
+        road = by
+        startedAt = clock()
     }
 
     /**
@@ -106,6 +131,7 @@ class SkyWinding(
     fun run(end: Long, pace: (ranMs: Long, offsetMs: Long) -> Double) {
         offsetMs = windBack()
         startedAt = never
+        road = null
         this.pace = pace
         ranTo = end
         ranFrom = clock()
@@ -132,6 +158,7 @@ class SkyWinding(
     fun stopHere() {
         offsetMs = windBack()
         startedAt = never
+        road = null
         pace = null
     }
 
@@ -139,6 +166,7 @@ class SkyWinding(
     fun reset() {
         offsetMs = 0L
         startedAt = never
+        road = null
         pace = null
     }
 
@@ -158,7 +186,7 @@ class SkyWinding(
      */
     fun settleForTest() {
         if (startedAt == never) return
-        startedAt -= (travelMs.toLong() + 1L)
+        startedAt -= (lastsMs.toLong() + 1L)
         windBack()
     }
 

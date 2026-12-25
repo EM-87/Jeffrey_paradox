@@ -565,6 +565,14 @@ object Prefs {
     const val ZODIAC = "pref_zodiac"
 
     /**
+     * Whether the planets sing while they are turned — see [SkySong] — and
+     * how loud. On until it is switched off, as the cards are: it is only
+     * heard under a finger, and nobody finds a thing that is off.
+     */
+    const val SKY_SONG = "pref_sky_song"
+    const val SKY_SONG_VOLUME = "pref_sky_song_volume"
+
+    /**
      * The imagined future past the year three thousand — see [Future]. On
      * unless turned off: the game only starts for somebody who winds the
      * sky that far, and whoever does is looking for something.

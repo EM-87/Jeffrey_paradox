@@ -951,7 +951,7 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
      * but beside it stands the clock, which goes with it, and a clock left
      * at the year 3000 is a clock that is not telling the time.
      */
-    private val bringThemHome = Runnable { if (up) sky?.glideOrreryHome() }
+    private val bringThemHome = Runnable { if (up) sky?.glideOrreryHome(byItself = true) }
 
     /** Somebody has touched the screen: whatever comes home by itself waits from now. */
     fun touched() {

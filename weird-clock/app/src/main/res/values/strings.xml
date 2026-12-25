@@ -461,6 +461,25 @@
     <string name="sky_new_moon">New moon</string>
     <string name="sky_opposition">%1$s at its brightest</string>
     <string name="orrery_aligned">%1$s in line</string>
+    <!-- The six planets Kepler knew, all on notes of one chord: "All six planets in one chord: E minor". -->
+    <string name="orrery_chord">All six planets in one chord: %1$s</string>
+    <string name="chord_major">%1$s major</string>
+    <string name="chord_minor">%1$s minor</string>
+    <!-- The twelve notes, from C. -->
+    <string-array name="chord_notes">
+        <item>C</item>
+        <item>C♯</item>
+        <item>D</item>
+        <item>E♭</item>
+        <item>E</item>
+        <item>F</item>
+        <item>F♯</item>
+        <item>G</item>
+        <item>G♯</item>
+        <item>A</item>
+        <item>B♭</item>
+        <item>B</item>
+    </string-array>
     <!-- Under the sky's date, when it is written in the Julian calendar:
          day, short month, year (or "3000 BC"). -->
     <string name="orrery_julian_date">%1$d %2$s %3$s, Julian</string>
@@ -583,6 +602,9 @@
     <string name="lat_neptune" translatable="false">Neptunus</string>
     <string name="lat_moon" translatable="false">Luna</string>
     <string name="lat_aligned" translatable="false">%1$s in ordine</string>
+    <!-- Kepler's own words for them: "harmoniae universales sex planetarum", "generis duri" and "generis mollis". -->
+    <string name="lat_chord_major" translatable="false">Harmonia sex planetarum, generis duri</string>
+    <string name="lat_chord_minor" translatable="false">Harmonia sex planetarum, generis mollis</string>
     <string name="lat_full_moon" translatable="false">Luna plena</string>
     <string name="lat_new_moon" translatable="false">Luna nova</string>
     <string name="lat_solar_total" translatable="false">Defectio solis tota</string>
@@ -1077,6 +1099,9 @@
     <string name="future_works_told">%1$d of %2$d seen</string>
     <string name="future_works_page">What people have worked out that could be built, and have published. Past the year 3000 the sky fills with them, one a century, and each is told here once you have come across it: %1$s.</string>
     <string name="future_works_unseen" translatable="false">\???</string>
+    <string name="pref_sky_song_title">Planets that sing</string>
+    <string name="pref_sky_song_summary">Turn a planet and the six that Kepler knew are heard, each in the voice he gave it in 1619: the faster it goes, the higher. Hold a finger on the Sun to go to the next time all six are in one chord</string>
+    <string name="pref_sky_song_volume_title">Loudness of the planets</string>
     <string name="pref_orrery_future_title">Imagined future</string>
     <string name="pref_orrery_future_summary">Past the year 3000 the sky fills with what people have imagined building there, a work a century, each with who imagined it. The arrows beside the sky\'s date go by centuries: tap for one, hold to run through them</string>
     <!-- Why the app last went down: see LastFall. -->

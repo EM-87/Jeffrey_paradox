@@ -25,7 +25,10 @@ import kotlin.concurrent.thread
  * What is asked of it is asked from the drawing thread, and nothing there
  * ever waits for a sound.
  */
-class SkySinger(private val hushed: () -> Boolean = { false }, private val playingElsewhere: () -> Boolean = { false }) {
+class SkySinger(
+    private val hushed: () -> Boolean = { false },
+    private val playingElsewhere: () -> Boolean = { false }
+) : SkySong.Singers {
 
     /** How loud, out of one: what the slider comes to, and the night — see [Ticker.volume]. */
     @Volatile
@@ -40,8 +43,10 @@ class SkySinger(private val hushed: () -> Boolean = { false }, private val playi
     private var askedAt = Long.MIN_VALUE
     private var elsewhere = false
 
+    override fun ready() = practise()
+
     /** What is to be sung from now on. */
-    fun sing(part: SkySong.Part) {
+    override fun sing(part: SkySong.Part) {
         synchronized(lock) {
             choir?.let {
                 it.sing(part)
@@ -70,12 +75,18 @@ class SkySinger(private val hushed: () -> Boolean = { false }, private val playi
     }
 
     /** The sky has come to rest: what is being sung stays for [holdMs], and dies away. */
-    fun rest(holdMs: Long) {
+    override fun rest(holdMs: Long) {
         synchronized(lock) { choir?.rest(holdMs) }
     }
 
+    /** The best in tune of the twenty chords, for a moment, for whoever is choosing how loud. */
+    fun sample() {
+        sing(SkySong().still(KeplerVoices.CHORDS.minBy { it.off }.day, SkySong.NOBODY))
+        rest(SAMPLE_MS)
+    }
+
     /** Nobody is there to hear it any more. */
-    fun hush() {
+    override fun hush() {
         synchronized(lock) { choir?.hush() }
     }
 
@@ -179,6 +190,8 @@ class SkySinger(private val hushed: () -> Boolean = { false }, private val playi
 
         /** How often it is asked whether something else is to be heard, before it begins. */
         private const val ASKS_EVERY_MS = 100L
+
+        private const val SAMPLE_MS = 900L
 
         @Volatile
         private var practised = false

@@ -384,6 +384,9 @@ object OrreryDial {
      *
      * [sweptMs] is how much of the sky's time went by since the frame
      * before, for what goes too fast to be seen as a dot — see [paceOf].
+     *
+     * [lit] is how brightly the rings are lit, and the Sun, of planets that
+     * are in tune with one another — see [RingLight].
      */
     fun draw(
         canvas: Canvas,
@@ -408,7 +411,8 @@ object OrreryDial {
         future: Boolean = false,
         unseen: Int = 0,
         restedMs: Long = 0L,
-        sweptMs: Long = 0L
+        sweptMs: Long = 0L,
+        lit: FloatArray? = null
     ) {
         if (alpha <= 0.01f) return
         val a = alpha.coerceIn(0f, 1f)
@@ -445,11 +449,11 @@ object OrreryDial {
             canvas.clipPath(clip)
         }
 
-        drawRings(canvas, cx, cy, r, theme, a, zoom, unknown, atMs, future)
+        drawRings(canvas, cx, cy, r, theme, a, zoom, unknown, atMs, future, lit)
         if (comets) drawComets(canvas, cx, cy, r, theme, atMs, a, zoom, sweptMs)
         if (aligned.size >= 3) drawAlignment(canvas, cx, cy, r, theme, atMs, aligned, a, zoom)
         if (future) FutureDial.drawUnder(canvas, cx, cy, r, theme, atMs, a, zoom)
-        if (!sunIsDown) drawSun(canvas, cx, cy, r, theme, a, atMs, future)
+        if (!sunIsDown) drawSun(canvas, cx, cy, r, theme, a, atMs, future, lit?.last() ?: 0f)
 
         for (body in Orrery.planets) {
             // A planet that has been knocked off its orbit is lying in the
@@ -1022,10 +1026,9 @@ object OrreryDial {
         theme: ClockTheme, a: Float, zoom: Float,
         unknown: Set<Orrery.Body> = emptySet(),
         atMs: Long = 0L,
-        future: Boolean = false
+        future: Boolean = false,
+        lit: FloatArray? = null
     ) {
-        stroke.color = theme.minorTick
-        stroke.strokeWidth = r * 0.004f
         // Stronger on a daylit sky. A thin grey circle that reads against
         // black disappears against pale blue, and the orbits are the thing
         // that makes this a solar system rather than nine dots. And on the
@@ -1045,6 +1048,8 @@ object OrreryDial {
             // Mercury's fading as Mercury is taken apart — see [Future].
             val left = if (body == Orrery.Body.MERCURY && future) FutureDial.mercuryRing(atMs) else 1f
             if (left <= 0f) continue
+            stroke.color = theme.minorTick
+            stroke.strokeWidth = r * 0.004f
             stroke.alpha = ((90 - 40 * depth) * a * lift * left).toInt().coerceAtMost(255)
             val radius = ringRadius(body, r, zoom, atMs, future)
             // A ring wider than the face has no part of it inside the face,
@@ -1055,8 +1060,21 @@ object OrreryDial {
             // always missing.
             if (radius > r * 1.45f) continue
             canvas.drawCircle(cx, cy, radius, stroke)
+            // In tune with others: a string that sounds, in its planet's own
+            // colour, and what light there is round one.
+            val glow = lit?.getOrNull(SkySong.voiceOf(body)) ?: 0f
+            if (glow <= 0f) continue
+            stroke.color = colourOf(body, theme)
+            for ((wide, strong) in LIT_RING) {
+                stroke.strokeWidth = r * wide
+                stroke.alpha = (strong * glow * a * left).toInt()
+                canvas.drawCircle(cx, cy, radius, stroke)
+            }
         }
     }
+
+    /** How a lit ring is drawn: how wide, of the face, and how strong, from its light in to itself. */
+    private val LIT_RING = listOf(0.034f to 26f, 0.018f to 58f, 0.0065f to 225f)
 
     /**
      * The visitors' orbits, and the visitors on them.
@@ -1185,13 +1203,23 @@ object OrreryDial {
     /** The Sun's colour, night included — the case needs it when it falls. */
     internal fun sunColour(theme: ClockTheme): Int = byNight(SUN, theme)
 
-    private fun drawSun(canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, a: Float, atMs: Long = 0L, future: Boolean = false) {
+    private fun drawSun(
+        canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, a: Float,
+        atMs: Long = 0L, future: Boolean = false, lit: Float = 0f
+    ) {
         // Past the year three thousand it is lightened, and covered by the
         // swarm as far as the swarm is built — see [FutureDial.sunShows].
         val shows = if (future) FutureDial.sunShows(atMs) else 1f
         val sr = r * SUN_SIZE * (if (future) FutureDial.sunSize(atMs) else 1f)
         val colour = if (future) FutureDial.sunColour(theme, atMs) else sunColour(theme)
         fill.color = if (future) FutureDial.haloColour(theme, atMs) else colour
+        // With the six in one chord, a wider light: it is from there that
+        // they are heard as one.
+        if (lit > 0f) {
+            fill.alpha = (34 * a * lit).toInt()
+            canvas.drawCircle(cx, cy, sr * (1.75f + 1.5f * lit), fill)
+            canvas.drawCircle(cx, cy, sr * (1.75f + 0.75f * lit), fill)
+        }
         fill.alpha = (60 * a).toInt()
         canvas.drawCircle(cx, cy, sr * 1.75f, fill)
         fill.color = colour
@@ -1337,6 +1365,9 @@ object OrreryDial {
         comets: Boolean = false,
         latin: Boolean = false
     ): String? {
+        // Rarer than anything else that can be said of a day: the six in
+        // one chord, twenty times in six thousand years.
+        KeplerVoices.chordOn(SkySong.dayOf(atMs))?.let { return chordName(resources, it, latin) }
         // Before the sky events, because a comet at its closest is rarer
         // than anything on that list — which includes the full moon, and
         // a full moon would shut the comet up one time in four.
@@ -1361,6 +1392,15 @@ object OrreryDial {
             )
         }
         return null
+    }
+
+    /** What a chord of the six is called: by its note, or in Latin by its kind, as Kepler has them. */
+    fun chordName(resources: android.content.res.Resources, chord: KeplerVoices.Chord, latin: Boolean = false): String {
+        if (latin) return resources.getString(if (chord.minor) R.string.lat_chord_minor else R.string.lat_chord_major)
+        val note = resources.getStringArray(R.array.chord_notes)[chord.note]
+        return resources.getString(
+            R.string.orrery_chord, resources.getString(if (chord.minor) R.string.chord_minor else R.string.chord_major, note)
+        )
     }
 
     /** What one event is called. */

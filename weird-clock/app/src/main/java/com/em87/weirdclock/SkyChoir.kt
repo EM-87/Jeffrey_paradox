@@ -74,9 +74,10 @@ class SkyChoir(private val rate: Int) {
 
     companion object {
 
-        /** How long a chord that has been let go of stays, and how long the one at the end of a journey does. */
+        /** How long what has been let go of stays, how long what a journey comes to does, and how long one of the twenty chords. */
         const val LET_GO_MS = 700L
         const val ARRIVED_MS = 1_600L
+        const val CHORD_MS = 9_000L
 
         /** How it comes and how it goes, in seconds for a step of e: as fast as a hand, and as slowly as in a church. */
         private const val COMES_S = 0.06

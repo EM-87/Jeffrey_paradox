@@ -304,7 +304,11 @@ object KeplerVoices {
     const val DO = 628.0
 
     /** The day the six come nearest to a chord, how near — the worst voice, in cents — and whether it is a minor one. */
-    class Chord(val day: Double, val off: Double, val minor: Boolean)
+    class Chord(val day: Double, val off: Double, val minor: Boolean) {
+
+        /** Which of the twelve notes it stands on, from do: see [Tuning.name]. */
+        val note: Int by lazy { Tuning().to(cents(day)).name }
+    }
 
     /**
      * Every time the six are in one chord, as well in tune as a piano's or
@@ -324,6 +328,81 @@ object KeplerVoices {
 
     /** The first of them after [day], or null past the last. */
     fun nextChord(day: Double): Chord? = CHORDS.firstOrNull { it.day > day }
+
+    /**
+     * How many of six voices are in tune together, whichever they are, for
+     * somebody who turns them to see how they come: Kepler has three of them
+     * meeting often enough, four now and then in a century, five in tens of
+     * thousands of years, and the six he could not say that they had twice.
+     *
+     * Written over at each [to], as [Tuning] is.
+     */
+    class Company {
+
+        /** How well each voice is in it, from nought, for not at all, to one. */
+        val share = FloatArray(SIX)
+
+        /** How many there are: fewer than three is nobody. */
+        var many = 0
+            private set
+
+        private val roots = DoubleArray(3 * SIX)
+
+        /** Among [notes], of those [heard]: a bit for each. */
+        fun to(notes: DoubleArray, heard: Int): Company {
+            many = 0
+            var narrow = 0.0
+            var root = 0.0
+            var minor = false
+            for (tones in arrayOf(MAJOR, MINOR)) {
+                for (i in 0 until SIX) for (t in 0 until 3) roots[3 * i + t] = octave(notes[i] - tones[t])
+                for (k in roots.indices) {
+                    if (heard and (1 shl k / 3) == 0) continue
+                    val from = roots[k]
+                    // Everybody with a tone from here to as far as it may be.
+                    var with = 0
+                    var far = 0.0
+                    for (i in 0 until SIX) {
+                        if (heard and (1 shl i) == 0) continue
+                        val nearest = minOf(octave(roots[3 * i] - from), octave(roots[3 * i + 1] - from), octave(roots[3 * i + 2] - from))
+                        if (nearest > 2 * LOOSE) continue
+                        with++
+                        if (nearest > far) far = nearest
+                    }
+                    if (with > many || with == many && far < narrow) {
+                        many = with
+                        narrow = far
+                        root = octave(from + far / 2)
+                        minor = tones === MINOR
+                    }
+                }
+            }
+            share.fill(0f)
+            if (many < 3) {
+                many = 0
+                return this
+            }
+            val tones = if (minor) MINOR else MAJOR
+            for (i in 0 until SIX) {
+                if (heard and (1 shl i) == 0) continue
+                val off = tones.minOf { tone -> octave(notes[i] - root - tone).let { minOf(it, 1200 - it) } }
+                val x = ((LOOSE - off) / (LOOSE - PIANO)).coerceIn(0.0, 1.0)
+                share[i] = (x * x * (3 - 2 * x)).toFloat()
+            }
+            return this
+        }
+
+        private companion object {
+
+            /** How far off a voice may be to have anything to do with it: half as much again as a piano's worst. */
+            const val LOOSE = 12.0
+        }
+    }
+
+    /** The one of them the six are in on [day], or null: each lasts half a day, more or less. */
+    fun chordOn(day: Double): Chord? = CHORDS.firstOrNull { abs(it.day - day) < LASTS / 2 }
+
+    private const val LASTS = 0.6
 
     // ----------------------------------------------------------- the tables
 

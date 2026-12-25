@@ -1936,6 +1936,10 @@ class ClockView @JvmOverloads constructor(
         val now = SystemClock.uptimeMillis()
         if (orreryChangedAt != NEVER && now - orreryChangedAt < ORRERY_FADE_MS) return true
         if (winding.travelling()) return true
+        // A planet held still is being listened to: whoever slows a finger
+        // down has the notes come to life under it, and the rings with
+        // them, which takes frames to follow.
+        if (singing || ringLight.settling) return true
         if (chronoGlideAt != NEVER) return true
         return now - moonRejoinAt < MOON_REJOIN_MS
     }
@@ -2022,6 +2026,7 @@ class ClockView @JvmOverloads constructor(
             stopListeningForLight()
             // And the sky that moves the clock beside it is not left moved.
             if (onWound != null) backToNow()
+            hushThePlanets()
         }
     }
 
@@ -2745,6 +2750,7 @@ class ClockView @JvmOverloads constructor(
         // Its own now: a finger that wanders is still holding it.
         parent?.requestDisallowInterceptTouchEvent(true)
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        byItself = false
         seeItWhole()
         val future = futureShown()
         val unwound = orreryMs() - winding.windBack()
@@ -7745,6 +7751,7 @@ class ClockView @JvmOverloads constructor(
             calendarEntrance = null
             forgetTheZoom()
             restedAt = 0L
+            if (!value) hushThePlanets()
             if (value) {
                 // Evenly as a ratio, and without a jerk at either end — see
                 // [Entrance]; the globe's entrance comes in the same.
@@ -7883,6 +7890,7 @@ class ClockView @JvmOverloads constructor(
         grabbedBody = null
         letTheRowGo()
         winding.reset()
+        hushThePlanets()
         tellWound()
         invalidate()
     }
@@ -7899,14 +7907,20 @@ class ClockView @JvmOverloads constructor(
      */
     internal fun glideOrreryTo(offsetMs: Long): Boolean {
         if (!winding.glideTo(offsetMs)) return false
+        byItself = false
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         kickTicker()
         return true
     }
 
-    /** Sends the sky back to today, travelling rather than cutting, and to the zoom it stands at there. */
-    internal fun glideOrreryHome(): Boolean {
+    /**
+     * Sends the sky back to today, travelling rather than cutting, and to
+     * the zoom it stands at there: [byItself] if it is nobody's hand that
+     * does, for nothing to be sung then to an empty room.
+     */
+    internal fun glideOrreryHome(byItself: Boolean = false): Boolean {
         if (!glideOrreryTo(0L)) return false
+        this.byItself = byItself
         zoomAtHome?.let { zoomOver(it, GLIDE_HOME_MS.toLong()) }
         zoomAtHome = null
         return true
@@ -7919,8 +7933,9 @@ class ClockView @JvmOverloads constructor(
      * A finger held still on the open sky.
      *
      * On a planet it is asking what that is; on empty sky it is asking
-     * where the next alignment is. One gesture, and which of the two it
-     * means depends only on what is under it.
+     * where the next alignment is; and on the Sun, which is where the
+     * planets are heard from, when all six are next in one chord. One
+     * gesture, and which of them it means depends only on what is under it.
      *
      * Out of the gesture listener so it can be asked directly: a long press
      * delivered through a detector is a thing that either happens or
@@ -7932,7 +7947,7 @@ class ClockView @JvmOverloads constructor(
         val held = grabbedBody
         if (held != null) {
             showMarkBubble(bodyName(held), x, y)
-        } else {
+        } else if (!(sunAt(x, y) && goToNextChord())) {
             leapToNextAlignment()
         }
     }
@@ -7992,6 +8007,7 @@ class ClockView @JvmOverloads constructor(
         orreryChangedAt = SystemClock.uptimeMillis()
         grabbedBody = null
         winding.reset()
+        hushThePlanets()
         letTheRowGo()
         toldOf = null
         forgetTheZoom()
@@ -8292,6 +8308,10 @@ class ClockView @JvmOverloads constructor(
             orreryMoonLongitude(), orreryZoom, fallenPlanets, futureShown()
         ) ?: return false
         grabbedBody = body
+        byItself = false
+        // It sings from the first frame it is held in, and that one is now
+        // and not when the second hand next has something to do.
+        if (singers != null) kickTicker()
         // A hand on a planet ends the journey home wherever it has got to.
         winding.stopHere()
         // From whatever that body actually goes round — which for the Moon
@@ -8733,12 +8753,13 @@ class ClockView @JvmOverloads constructor(
         val now = SystemClock.uptimeMillis()
         if (moving || breathing == 0) restedAt = 0L else if (restedAt == 0L) restedAt = now
         val restedMs = if (restedAt == 0L) 0L else now - restedAt
+        singThePlanets(at, moving)
         OrreryDial.draw(
             canvas, cx, cy, r, skyTheme(), at, fade,
             orreryMoonLongitude(), inLine(), orreryMoonDetached(), grabbedBody,
             orreryZoom, orreryBusyDays.keys, fallenPlanets, sunFallen, cometsEnabled,
             facePath, zodiacShown, resources,
-            future, breathing, restedMs, sweptMs
+            future, breathing, restedMs, sweptMs, if (ringLight.on) ringLight.lit else null
         )
         // A work not told of breathes, which takes frames, for a while.
         if (restedAt != 0L && FutureDial.breathes(restedMs)) postInvalidateOnAnimation()
@@ -8749,7 +8770,10 @@ class ClockView @JvmOverloads constructor(
             centuryFelt = century
         }
         // And come to rest it says what it has got to — see [tellTheFuture].
-        if (wasMoving && !moving) tellTheFuture()
+        if (wasMoving && !moving) {
+            tellTheFuture()
+            tellTheChord()
+        }
         wasMoving = moving
         // The row under it, as much of it as is asked for — see
         // [dateShare] — faded as one, whatever script it is written in.
@@ -8763,6 +8787,123 @@ class ClockView @JvmOverloads constructor(
             noRow()
         }
     }
+
+    // ------------------------------------------------------ the planets' song
+
+    /**
+     * Whoever sings while the planets are turned, or nobody: "si no podriamos
+     * integrar este motor en el orrery para darle sonido mientras rotas los
+     * planetas". What there is to sing is [SkySong]'s business and how it is
+     * heard [SkySinger]'s; what this knows is when: while a planet is held or
+     * the sky is on its way somewhere it has been sent, and a moment after. A
+     * sky only looked at is as quiet as it always was.
+     */
+    var singers: SkySong.Singers? = null
+        set(value) {
+            if (field === value) return
+            hushThePlanets()
+            field = value
+        }
+
+    private val song = SkySong()
+
+    /** The singers told that there is a sky in front of somebody. */
+    private var told: SkySong.Singers? = null
+
+    /** Whether they are singing, and have anything left to be told to leave off, and which of them is in front. */
+    private var singing = false
+    private var heard = false
+    private var foremost = SkySong.NOBODY
+
+    /** Whether the journey under way is one the sky has set out on by itself. */
+    private var byItself = false
+
+    /** The light on the rings of those in tune, and until when the ones the sky has come to rest on keep it. */
+    private val ringLight = RingLight()
+    private var litUntil = NEVER
+
+    private fun singThePlanets(at: Long, moving: Boolean) {
+        val singers = singers
+        if (singers !== told) {
+            told = singers
+            singers?.ready()
+        }
+        val now = if (frameAt == NEVER) SystemClock.uptimeMillis() else frameAt
+        if (singers != null && moving && !byItself) {
+            if (!singing) song.begin()
+            singing = true
+            heard = true
+            foremost = SkySong.voiceOf(grabbedBody)
+            val wasIn = song.chord
+            singers.sing(song.at(SkySong.dayOf(at), now, foremost, voicesThere(at)))
+            // One of the twenty, under a finger: felt, or it is gone by
+            // before whoever turns the planet can have stopped.
+            if (song.chord != null && wasIn == null && grabbedBody != null) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        } else if (singers != null && singing) {
+            // Come to rest: everybody's own note, whoever was in front still
+            // there, for a moment; and for longer if it is a chord.
+            singing = false
+            singers.sing(song.still(SkySong.dayOf(at), foremost, voicesThere(at)))
+            val stays = when {
+                song.chord != null -> SkyChoir.CHORD_MS
+                foremost != SkySong.NOBODY -> SkyChoir.LET_GO_MS
+                else -> SkyChoir.ARRIVED_MS
+            }
+            singers.rest(stays)
+            // The rings of a chord are lit for as long as the sky stands on it.
+            litUntil = if (song.chord != null) Long.MAX_VALUE else now + stays
+        }
+        val lit = singing || now < litUntil
+        if (lit || ringLight.on) ringLight.step(now, if (lit) song.company else null, song.chord != null)
+    }
+
+    /** Which of the six are in the sky at [at] to be heard: not before they were known, nor taken apart, nor lying in the case. */
+    private fun voicesThere(at: Long): Int {
+        val unknown = SkyAge.unknownAt(at)
+        val gone = OrreryDial.goneAt(at, futureShown())
+        return SkySong.there { it in unknown || it in gone || it in fallenPlanets }
+    }
+
+    /** Nobody is looking at the planets any more: not another note, and no light left on. */
+    private fun hushThePlanets() {
+        if (heard) singers?.hush()
+        singing = false
+        heard = false
+        litUntil = NEVER
+        ringLight.out()
+    }
+
+    /**
+     * To the next time the six are in one chord — see [ChordRoad] — and
+     * round again to the first of them after the last; and whether that is
+     * where it is going, which it is not without anybody to sing it, nor
+     * with one of the six on the floor.
+     */
+    internal fun goToNextChord(): Boolean {
+        if (singers == null || fallenPlanets.isNotEmpty()) return false
+        val from = orreryTargetMs()
+        val to = SkySong.msOf(SkySong.chordAfter(from).day)
+        // From where it is, which is not where it was going if it is on its way.
+        val road = ChordRoad(orreryMs(), to)
+        val unwound = orreryMs() - winding.windBack()
+        seeItWhole()
+        byItself = false
+        winding.goBy(to - unwound, ChordRoad.LASTS_MS) { ranMs -> road.at(ranMs) - unwound }
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        kickTicker()
+        return true
+    }
+
+    /** Come to rest on a chord, it says which, over the sky: where the line under the date does not, being taken up with the date itself. */
+    private fun tellTheChord() {
+        val chord = song.chord ?: return
+        val under = OrreryDial.chordName(resources, chord, latin = orreryScript() == OrreryYear.Script.ROMAN)
+        if (writesDate && dateShare > 0.5f && orreryCaption() == under) return
+        showMarkBubble(OrreryDial.chordName(resources, chord), width / 2f, height / 2f - dialRadius() * 0.7f)
+    }
+
+    /** For the tests: how brightly the rings are lit, and the Sun. */
+    internal fun ringLightForTest(): FloatArray = ringLight.lit.copyOf()
 
     /** How much of the sky's time went by between the last two frames, while it moves, and what the last was of. */
     private var sweptMs = 0L

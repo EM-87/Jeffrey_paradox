@@ -798,6 +798,32 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         chimePlayer.playFlips(turns, Ticker.volume(flipPosition, appliedNightDim))
     }
 
+    /** The planets that sing as they are turned — see [SkySinger] — from the first time there is a sky to turn. */
+    private var planets: SkySinger? = null
+
+    /**
+     * Those, as loud as they have been set, or nobody if they have been
+     * switched off. They give way to a voice on the phone and to the bells,
+     * an alarm's among them, and do not begin over somebody's music.
+     */
+    private fun planetsSinging(): SkySinger? {
+        if (!prefs.getBoolean(Prefs.SKY_SONG, true)) {
+            planets?.hush()
+            return null
+        }
+        val singing = planets ?: SkySinger(
+            hushed = {
+                OnTheLine.now(this) || AlarmService.ringing || SystemClock.elapsedRealtime() < Bells.soundingUntil
+            },
+            playingElsewhere = { OnTheLine.music(this) }
+        ).also { planets = it }
+        singing.volume = Ticker.volume(prefs.getInt(Prefs.SKY_SONG_VOLUME, Ticker.SONG_DEFAULT), appliedNightDim)
+        return singing
+    }
+
+    /** For the tests: whoever is singing. */
+    internal fun planetsForTest(): SkySinger? = planets
+
     /** For the tests: how many times the cards have been played, and how loud the last time. */
     internal fun flipsAskedForTest(): Int = chimePlayer.flipsAsked
 
@@ -2302,6 +2328,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             return
         }
         inFront = false
+        planets?.hush()
         // A dialog outlives the window it was shown in unless it is told
         // otherwise, and the system says so out loud in the log.
         nagDialog?.dismiss()
@@ -2363,6 +2390,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         handler.removeCallbacks(up)
         handler.removeCallbacks(buildTheRest)
         chimePlayer.release()
+        planets?.release()
         unplugged?.let {
             try {
                 unregisterReceiver(it)
@@ -4917,6 +4945,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             sky.cometsEnabled = cv.cometsEnabled
             sky.zodiacShown = cv.zodiacShown
             sky.orreryBusyDays = cv.orreryBusyDays
+            sky.singers = planetsSinging()
         }
 
         // The other cities. On the dial they are bubbles to be thrown

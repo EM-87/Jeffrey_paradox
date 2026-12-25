@@ -444,6 +444,23 @@
     <string name="sky_new_moon">Luna nueva</string>
     <string name="sky_opposition">%1$s en su punto más brillante</string>
     <string name="orrery_aligned">%1$s alineados</string>
+    <string name="orrery_chord">Los seis planetas en un acorde: %1$s</string>
+    <string name="chord_major">%1$s mayor</string>
+    <string name="chord_minor">%1$s menor</string>
+    <string-array name="chord_notes">
+        <item>do</item>
+        <item>do♯</item>
+        <item>re</item>
+        <item>mi♭</item>
+        <item>mi</item>
+        <item>fa</item>
+        <item>fa♯</item>
+        <item>sol</item>
+        <item>sol♯</item>
+        <item>la</item>
+        <item>si♭</item>
+        <item>si</item>
+    </string-array>
     <string name="orrery_julian_date">%1$d %2$s %3$s, juliano</string>
     <string name="orrery_gregorian_date">%1$d %2$s %3$s, gregoriano</string>
     <string name="orrery_plain_date">%1$d %2$s %3$s</string>
@@ -845,6 +862,9 @@
     <string name="future_works_title">Obras del futuro</string>
     <string name="future_works_told">%1$d de %2$d vistas</string>
     <string name="future_works_page">Lo que alguien ha calculado que se podría construir, y ha publicado. Pasado el año 3000 el cielo se va llenando de ellas, una por siglo, y cada una se cuenta aquí cuando la has encontrado: %1$s.</string>
+    <string name="pref_sky_song_title">Planetas que cantan</string>
+    <string name="pref_sky_song_summary">Al girar un planeta se oye a los seis que conocía Kepler, cada uno con la voz que él le dio en 1619: cuanto más deprisa va, más aguda. Mantén el dedo en el Sol para ir a la próxima vez que los seis forman un acorde</string>
+    <string name="pref_sky_song_volume_title">Volumen de los planetas</string>
     <string name="pref_orrery_future_title">Futuro imaginado</string>
     <string name="pref_orrery_future_summary">Pasado el año 3000, el cielo se llena de lo que se ha imaginado construir, una obra por siglo, cada una con quien la imaginó. Las flechas junto a la fecha del cielo van por siglos: un toque, uno; si las mantienes, pasan sin parar</string>
     <!-- Why the app last went down: see LastFall. -->

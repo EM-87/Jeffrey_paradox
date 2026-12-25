@@ -426,6 +426,8 @@ object FaceOptions {
     private val needsTheSky = setOf(
         Prefs.COMETS,
         Prefs.ZODIAC,
+        Prefs.SKY_SONG,
+        Prefs.SKY_SONG_VOLUME,
         Prefs.ORRERY_FUTURE,
         Prefs.FUTURE_WORKS
     )

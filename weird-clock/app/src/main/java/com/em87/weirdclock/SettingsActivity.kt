@@ -520,8 +520,22 @@ class SettingsActivity : AppCompatActivity() {
         override fun onDestroy() {
             sounder?.release()
             sounder = null
+            planets?.release()
+            planets = null
             super.onDestroy()
         }
+
+        /** And the planets, for their own slider: they are not a sound of the clock's player's. */
+        private var planets: SkySinger? = null
+
+        protected fun planetsHeard(level: Float) {
+            val heard = planets ?: SkySinger({ OnTheLine.now(requireContext()) }).also { planets = it }
+            heard.volume = level
+            heard.sample()
+        }
+
+        /** For the tests: those. */
+        internal fun planetsForTest(): SkySinger? = planets
 
         /** For the tests: paints one row as the list would when it arrives. */
         internal fun paintRowForTest(view: android.view.View) = paintFaded(view)
@@ -1102,6 +1116,10 @@ class SettingsActivity : AppCompatActivity() {
             // standing decides what the sun does to it: across the face,
             // or at it.
             follows(Prefs.HAND_SHADOWS, Prefs.SHADOW_SURFACE)
+
+            // The planets' loudness, under them and heard as it is moved.
+            follows(Prefs.SKY_SONG, Prefs.SKY_SONG_VOLUME)
+            heardWhenMoved(Prefs.SKY_SONG_VOLUME) { _, level -> planetsHeard(level) }
 
             // The works of the future, all together, and how many have been
             // come across: there for as long as there is a future.
