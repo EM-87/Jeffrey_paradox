@@ -26,6 +26,10 @@ say(places.every((n, s) => (n === 30) === (s === 1 || s === 49 || primes.include
 let last = 0; for (let n = 2; n <= 5000; n++) { let liars = 0; for (let k = 2; k < n && liars < 2; k++) if (gcd(k, n) === 1 && !prime(k)) liars++; if (liars < 2) last = n; } say(last === 60, `el último número con menos de dos impostores compuestos, hasta 5000: ${last}`);
 function prime(k) { for (let d = 2; d * d <= k; d++) if (k % d === 0) return false; return true; }
 
+// 3b. The hands of the waves: their drawing repeats every so many as there are places; and when it comes back upside down, none of them is its own mark
+const { repeats } = new Function(cut('const HANDS', 'const ink') + ';return { repeats }')(), still = new Ring(1024, 60e3, 0); still.put(0, 0, 0);
+say(places.every((n, s) => { const { d, over } = repeats(s), home = still.places(s * 1e3).some(p => near((p.at + .5) % 1, .5, .004)); return d === n && home === !over; }), 'las manecillas repiten su dibujo cada tantas como sitios hay, y del revés si ninguno es el suyo');
+
 // 4. A look: harmless on the dot, and otherwise one place with the odds of the wave
 const looks = (t, many) => Array.from({ length: many }, () => { const q = new Ring(1024, 60e3, 1 / 60); q.put(0, 0, 0); return q.look(t); });
 say(looks(60e3 * 9, 300).every(p => near(p * 60, 9, 1)), 'mirado en punto sigue en su minuto');
