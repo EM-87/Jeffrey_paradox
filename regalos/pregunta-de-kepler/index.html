@@ -47,9 +47,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 #tale{margin-block:4px 0;line-height:1.35;min-height:1.35em;font-style:italic}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .tools .row{justify-content:center;flex-wrap:nowrap}.tools .row button{padding-inline:clamp(10px,3vw,22px)}
-.drag{position:relative;margin-top:18px;height:58px}
+.drag{position:relative;margin-top:18px;height:58px;cursor:ew-resize;touch-action:pan-y;user-select:none}
 .drag svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.drag input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.drag input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 .drag:focus-within{outline:3px solid var(--mark);outline-offset:6px}
 .ends{display:flex;justify-content:space-between;font-size:16px;color:var(--soft);margin-top:4px}
 .cap{font-size:16px;line-height:1.4;color:var(--soft);margin:4px 0 0;max-width:none}
@@ -344,8 +344,14 @@ function frame(t) {
   sound.sing(notes(now.jd + d)); $('days').value = d; draw(now.jd + d, false); requestAnimationFrame(frame);
 }
 for (const id of ['play', 'dial']) $(id).addEventListener('click', () => run && run.song == null ? stop(true) : listen());
-$('days').addEventListener('input', () => { draw(now.jd + +$('days').value, false); if (run && run.song == null) { run.held = true; run.began = performance.now(); sound.level(LOUD, .1); } });
-$('days').addEventListener('change', () => draw(now.jd + +$('days').value, true));
+let rest = 0; const words = () => { if (!run || run.held) draw(now.jd + +$('days').value, true); };
+$('days').addEventListener('input', () => { draw(now.jd + +$('days').value, false); if (run && run.song == null) { run.held = true; run.began = performance.now(); sound.level(LOUD, .1); } clearTimeout(rest); rest = setTimeout(words, 150); });
+{ // the finger on the days: a tap or a move sideways takes them; one going up or down is somebody passing by
+  const strip = $('days').parentElement; let grip = null; const take = e => { const b = strip.getBoundingClientRect(); $('days').value = ((e.clientX - b.left) / b.width - .5) * 90; $('days').dispatchEvent(new Event('input')); };
+  strip.addEventListener('pointerdown', e => { if (e.button > 0) return; grip = { x: e.clientX, y: e.clientY, on: e.pointerType === 'mouse' }; strip.setPointerCapture(e.pointerId); if (grip.on) take(e); });
+  strip.addEventListener('pointermove', e => { if (!grip) return; const x = Math.abs(e.clientX - grip.x); if (x > 6 && x > Math.abs(e.clientY - grip.y)) grip.on = true; if (grip.on) take(e); });
+  strip.addEventListener('pointerup', e => { if (grip) take(e); grip = null; }); strip.addEventListener('pointercancel', () => { grip = null; });
+}
 const step = by => { const i = now.index >= 0 ? now.index + by : by > 0 ? TWENTY.findIndex(c => c[0] > now.jd) : TWENTY.findLastIndex(c => c[0] < now.jd), again = run && run.song == null; stop(); nearest(i < 0 && by > 0 ? 0 : (i + TWENTY.length) % TWENTY.length); if (again) listen(); };
 $('prev').addEventListener('click', () => step(-1)); $('next').addEventListener('click', () => step(1));
 $('ages').addEventListener('click', e => { const x = e.clientX - $('ages').getBoundingClientRect().left, again = run && run.song == null; let best = 0; TWENTY.forEach((c, i) => { if (Math.abs(ageX(c[0]) - x) < Math.abs(ageX(TWENTY[best][0]) - x)) best = i; }); stop(); nearest(best); if (again) listen(); });
