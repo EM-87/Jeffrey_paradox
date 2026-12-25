@@ -147,6 +147,11 @@ class KeplerVoicesTest {
         }
         assertEquals(20, count)
         assertNull(KeplerVoices.nextChord(2811990.7882))
+        // And the one it is in: for seven hours either way, and no more.
+        for (c in KeplerVoices.CHORDS) {
+            for (off in listOf(-0.29, 0.0, 0.29)) assertTrue(KeplerVoices.chordOn(c.day + off) === c)
+            for (off in listOf(-0.31, 0.31)) assertNull(KeplerVoices.chordOn(c.day + off))
+        }
     }
 
     /**
@@ -162,6 +167,7 @@ class KeplerVoicesTest {
             val across = step(end)
             val beside = (step(end - 0.03) + step(end + 0.03)) / 2
             assertEquals("${names[voice]} at $end", beside, across, 0.02)
+            assertEquals("${names[voice]} goes on at another pace past $end", step(end - 0.03), step(end + 0.03), 0.02)
         }
         for (year in -4712..9999 step 7) {
             val day = 2451545.0 + (year - 2000) * 365.25

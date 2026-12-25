@@ -2,9 +2,12 @@ package com.em87.weirdclock
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 
 /**
  * "Darle sonido mientras rotas los planetas." Who sings what at each pace
@@ -121,6 +124,50 @@ class SkySongTest {
         }
     }
 
+    /**
+     * A finger is not looked at when the glass is: now and then a frame has
+     * none of its going and the next has it twice. How much each sings of
+     * its song does not go up and down with that.
+     */
+    @Test
+    fun `by fits and starts they are followed all the same`() {
+        for (days in listOf(20.0, 60.0, 150.0, 400.0)) {
+            val song = SkySong()
+            var day = today
+            val much = ArrayList<Double>()
+            for (k in 0..240) {
+                if (k % 3 != 1) day = today + days * k / 60
+                song.at(day, 1000L + k * 50L / 3, KeplerVoices.MERCURY)
+                if (k > 30) much += song.followed(KeplerVoices.MERCURY, day)
+            }
+            val steps = much.zipWithNext { a, b -> abs(b - a) }.max()
+            println("MEASURE %.0f days a second by fits and starts: Mercury sings from %.2f to %.2f of its song, %.2f from a frame to the next".format(days, much.min(), much.max(), steps))
+            assertTrue("$days days a second: $steps", steps < 0.25)
+        }
+    }
+
+    /**
+     * Nor as a journey sets off or ends, by the road a sky takes, a month
+     * away or a thousand years: whoever is too fast to be followed has gone
+     * to the middle of its song, in one step and not in a shriek.
+     */
+    @Test
+    fun `nobody howls on the way`() {
+        for (days in listOf(30.0, 365.25, 3652.5, 36525.0, 365250.0)) {
+            val song = SkySong()
+            var last: DoubleArray? = null
+            val slides = ArrayList<Double>()
+            for (k in 0..84) {
+                val p = song.at(today + days * (1 - cos(PI * k / 84)) / 2, 1000L + k * 50L / 3, SkySong.NOBODY)
+                last?.let { l -> slides += (0 until 6).maxOf { abs(p.cents[it] - l[it]) } * 60 }
+                last = p.cents
+            }
+            val fast = slides.count { it > 5000 }
+            println("MEASURE %.0f days in a second and a half: the most is %.0f cents a second; over five thousand, %d frames of %d".format(days, slides.max(), fast, slides.size))
+            assertTrue("$days days: ${slides.map { it.toInt() }}", fast <= 6)
+        }
+    }
+
     /** Carried round by a finger, a turn in three seconds, a planet's own song is sung whole. */
     @Test
     fun `whoever is carried sings all of its song`() {
@@ -157,6 +204,31 @@ class SkySongTest {
         } while (frames < 200 && (0 until 6).any { abs(p.cents[it] - notes[it]) > 5 })
         println("MEASURE on their own notes $frames frames after stopping")
         assertTrue("$frames", frames < 50)
+        // And told that it has stopped, at once.
+        turned(song, today, 110000.0, 1.0)
+        assertArrayEquals(notes, song.still(at, SkySong.NOBODY).cents.copyOf(6), 0.0)
+    }
+
+    /** A chord gone by in a rush is none, for nobody is singing it: it is neither lit nor felt. */
+    @Test
+    fun `gone by in a rush there is no chord`() {
+        fun through(days: Double): Pair<SkySong, SkySong.Part> {
+            val song = SkySong()
+            var part = song.still(best, SkySong.NOBODY)
+            song.begin()
+            // The last frame of them is on the very day.
+            for (k in 0..60) part = song.at(best - (60 - k) * days / 60, 1000L + Math.round(k * 1000 / 60.0), SkySong.NOBODY)
+            return song to part
+        }
+        through(3.0).let { (song, part) ->
+            assertTrue(song.off < 3 && song.chord != null)
+            assertTrue(part.bright > 0.9f)
+        }
+        through(100.0).let { (song, part) ->
+            assertEquals(SkySong.FAR, song.off, 0.0)
+            assertNull(song.chord)
+            assertTrue("${part.bright}", part.bright <= 0f)
+        }
     }
 
     @Test
@@ -238,7 +310,7 @@ class SkySongTest {
         assertTrue(light.lit.all { it > 0.2f && it < 0.6f })
         go(4.0, null)
         assertTrue(light.lit.all { it == 0f } && !light.on && !light.settling)
-        go(1.0, company)
+        go(1.0, company, chord = true)
         light.out()
         assertTrue(light.lit.all { it == 0f } && !light.on)
     }

@@ -178,6 +178,8 @@ class SkySingerTest {
 
     @Test
     fun `let go of for good, it stops`() {
+        // A minute and a half is what it would sing for if nobody told it anything.
+        inItsOwnTime = true
         val singer = SkySinger()
         singer.sing(part)
         until("nothing is heard") { sounds() }

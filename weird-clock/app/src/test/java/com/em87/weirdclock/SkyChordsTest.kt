@@ -47,8 +47,14 @@ class SkyChordsTest : SkyStage() {
             idle(16, sky)
             ms += 16
             lit += sky.ringLightForTest().take(6).count { it > 0.5f }
-            if (ms == 9_008L) shoot(sky, "sky-chord-nearly")
+            if (ms == 9_008L) {
+                // By a road that slows for them to be heard coming, and not in one leap.
+                val off = kotlin.math.abs(SkySong.dayOf(sky.orreryMsForTest()) - SkySong.dayOf(sky.orreryTargetForTest()))
+                assertTrue("five seconds before, $off days from it", off in 1.0..20.0)
+                shoot(sky, "sky-chord-nearly")
+            }
         }
+        assertTrue("it has leapt there, in $ms ms", ms in 12_000..15_000)
         assertEquals("sing", choir.told.last { it != "rest ${SkyChoir.CHORD_MS}" })
         idle(1_000, sky)
         assertEquals("rest ${SkyChoir.CHORD_MS}", choir.told.last())

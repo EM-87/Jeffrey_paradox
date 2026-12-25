@@ -134,7 +134,6 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
     }
 
     private val at = IntArray(PIPES)
-    private val step = IntArray(PIPES)
     private val asked = DoubleArray(PIPES)
     private val chasing = DoubleArray(PIPES)
     private val note = DoubleArray(PIPES)
@@ -187,7 +186,6 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
             if (silent || open[i] < 0.001f) {
                 chasing[i] = cents[i]
                 note[i] = cents[i]
-                step[i] = stepOf(i)
             }
             if (silent) open[i] = wideOpen[i]
         }
@@ -210,8 +208,6 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
     fun stop() {
         if (!silent) staying = 0f
     }
-
-    private fun stepOf(i: Int): Int = (hertz(i, note[i]) / rate * 4294967296.0).toLong().toInt()
 
     /**
      * The next [frames] of it into [out], left and right by turns, [volume]
@@ -239,30 +235,31 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
             open[i] += (wide[i] - opened) * opening
             chasing[i] += (asked[i] - chasing[i]) * glide
             note[i] += (chasing[i] - note[i]) * glide
-            val was = step[i]
-            step[i] = stepOf(i)
             if (opened < 1e-4f && wide[i] <= 0f) {
                 open[i] = 0f
                 continue
             }
-            pipe(RANK[i], i, was, step[i] - was, opened, open[i])
+            pipe(RANK[i], i, opened, open[i])
         }
         lamp += (lampAsked - lamp) * lighting
         light(DARK_HZ * (LIT_HZ / DARK_HZ).pow(lamp))
-        val loudness = level
         level += (levelAsked - level) * levelShare
-        out(out, from, volume, loudness, level)
+        out(out, from, volume)
         // What is left of it, once it has been told to stop.
         if (levelAsked == 0f && level < 1e-4f) level = 0f
     }
 
-    /** One pipe's share of a block: from one pitch to the next and from one loudness to the next, evenly. */
-    private fun pipe(p: Pipe, i: Int, was: Int, by: Int, opened: Float, opens: Float) {
+    /**
+     * One pipe's share of a block: from one loudness to the next, evenly,
+     * and all of it on one pitch. There are fourteen hundred blocks to a
+     * second, and the next is a fiftieth of a semitone off in the fastest
+     * slide there is.
+     */
+    private fun pipe(p: Pipe, i: Int, opened: Float, opens: Float) {
         val wave = p.wave
-        val faster = by / BLOCK
+        val pace = (hertz(i, note[i]) / rate * 4294967296.0).toLong().toInt()
         val louder = (opens - opened) * p.loud / BLOCK
         var place = at[i]
-        var pace = was
         var high = opened * p.loud
         for (k in 0 until BLOCK) {
             val j = place ushr TO_PLACE
@@ -271,7 +268,6 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
             left[k] += v * p.left
             right[k] += v * p.right
             place += pace
-            pace += faster
             high += louder
         }
         at[i] = place
@@ -290,18 +286,15 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
         filter[4] = (1 - a) / whole
     }
 
-    private fun out(out: ShortArray, from: Int, volume: Float, loudness: Float, louder: Float) {
+    private fun out(out: ShortArray, from: Int, volume: Float) {
         val b0 = filter[0]
         val b1 = filter[1]
         val a1 = filter[3]
         val a2 = filter[4]
-        val rise = (louder - loudness) / BLOCK
-        var loud = loudness
         var top = 0f
         for (k in 0 until BLOCK) {
-            val x = (left[k] * loud).toDouble()
-            val y = (right[k] * loud).toDouble()
-            loud += rise
+            val x = (left[k] * level).toDouble()
+            val y = (right[k] * level).toDouble()
             val l = b0 * x + l1
             l1 = b1 * x - a1 * l + l2
             l2 = b0 * x - a2 * l

@@ -7,6 +7,7 @@ import org.junit.Test
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.log10
@@ -14,6 +15,7 @@ import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tan
 
 /**
  * What the planets' organ sounds like, measured, since nobody here can
@@ -100,38 +102,52 @@ class KeplerOrganTest {
 
     /**
      * Each pipe alone and out of the church: the note is the planet's to a
-     * tenth of a cent, in the octave a choir would sing it in, and the
-     * overtones are the ones it was given, through the lamp.
+     * tenth of a cent, in the octave a choir would sing it in, the overtones
+     * are the ones it was given, through the lamp — lit, out, and further out
+     * than that, for far off — and it comes from where it stands. And its
+     * wave stands no more than twice as tall as it is loud.
      */
     @Test
     fun `each pipe is on its note and has its overtones`() {
         val notes = notes(best)
         val fall = doubleArrayOf(.72, .8, 1.0, 1.25, 1.5, 1.7, 1.5)
         val many = intArrayOf(18, 16, 12, 9, 7, 5, 7)
+        val stands = doubleArrayOf(-.5, .45, -.25, .2, -.1, .1, .0)
         for (pipe in 0 until KeplerOrgan.PIPES) {
-            val organ = KeplerOrgan(rate, echo = 0f)
-            organ.sing(notes, only(pipe), 1f)
-            organ.swell(0.5f, 0.01)
-            val s = heard(3.0, organ)[0]
+            fun alone(bright: Float): Array<DoubleArray> {
+                val organ = KeplerOrgan(rate, echo = 0f)
+                organ.sing(notes, only(pipe), bright)
+                organ.swell(2f, 0.01)
+                return heard(3.0, organ)
+            }
+            val (s, right) = alone(1f)
             val hz = KeplerOrgan.hertz(pipe, notes[pipe])
             // Off by how much: by how far on the line turns from one second to the next.
             val sharp = (-60..60).maxByOrNull { line(s, hz * 2.0.pow(it / 30.0 / 1200), 0.5, 2.5) }!! / 30.0
             assertTrue("pipe $pipe is $sharp cents out", abs(sharp) < 0.1)
             val first = line(s, hz, 0.5, 2.5)
-            // The filter as it is drawn in the books, at 7500 Hz.
-            fun lamp(f: Double): Double {
-                val x = f / 7500
+            assertEquals("pipe $pipe is elsewhere", stands[pipe], atan2(line(right, hz, 0.5, 2.5), first) * 4 / PI - 1, 0.005)
+            // The filter as it is drawn in the books, open to so many hertz: as it comes out when it is told in samples.
+            fun lamp(f: Double, open: Double): Double {
+                val x = tan(PI * f / rate) / tan(PI * open / rate)
                 return 1 / sqrt((1 - x * x) * (1 - x * x) + x * x / (1.047 * 1.047))
             }
-            var worst = 0.0
-            for (k in 2..many[pipe]) {
-                val said = k.toDouble().pow(-fall[pipe]) * lamp(k * hz) / lamp(hz)
-                worst = maxOf(worst, abs(db(line(s, k * hz, 0.5, 2.5) / first / said)))
+            val worst = doubleArrayOf(0.0, 0.0, 0.0)
+            for ((i, open) in doubleArrayOf(7500.0, 2600.0, 2600 * 2600 / 7500.0).withIndex()) {
+                val said = if (i == 0) s else alone(1f - i)[0]
+                val low = line(said, hz, 0.5, 2.5)
+                for (k in 2..many[pipe]) {
+                    val high = k.toDouble().pow(-fall[pipe]) * lamp(k * hz, open) / lamp(hz, open)
+                    // What stands no higher than the last steps of sixteen bits is not measured by them.
+                    if (high * low > 3e-4) worst[i] = maxOf(worst[i], abs(db(line(said, k * hz, 0.5, 2.5) / low / high)))
+                }
             }
             val beyond = db(line(s, (many[pipe] + 1) * hz, 0.5, 2.5) / first)
-            println("MEASURE pipe %d on %.1f Hz: overtones within %.2f dB of theirs, and past the last %.0f dB".format(pipe, hz, worst, beyond))
-            assertTrue("pipe $pipe: $worst dB", worst < 0.5)
+            val tall = s.maxOf { abs(it) } / rms(s, 0.5, 2.5)
+            println("MEASURE pipe %d on %.1f Hz: overtones within %.2f dB of theirs lit, %.2f out and %.2f far off, and past the last %.0f dB; %.2f times as tall as loud".format(pipe, hz, worst[0], worst[1], worst[2], beyond, tall))
+            assertTrue("pipe $pipe: ${worst.toList()} dB", worst.all { it < 0.25 })
             assertTrue("pipe $pipe: $beyond dB past the last", beyond < -60)
+            assertTrue("pipe $pipe is $tall times as tall as it is loud", tall < 2.0)
         }
         // The six between the lowest and the highest a choir reaches.
         for (day in listOf(800000.0, 2451545.0)) for (pipe in 0 until KeplerVoices.SIX) {
@@ -323,6 +339,75 @@ class KeplerOrganTest {
             pair[1].fill(low, 512, 0.1f)
             for (i in piece.indices) assertEquals(piece[i] / 10.0, low[i].toDouble(), 1.0)
         }
+    }
+
+    /**
+     * Told to be gone, with somebody on the phone, it is, the church with it:
+     * not with a knock, and with nothing kept to be said the next time.
+     */
+    @Test
+    fun `it is gone when it has to be`() {
+        val organ = KeplerOrgan(rate)
+        organ.sing(notes(best), six(), 1f)
+        organ.swell(1f, 0.01)
+        var told = false
+        val s = heard(3.0, organ, every = 64) {
+            if (it >= 2.0 && !told) {
+                organ.stop()
+                told = true
+            }
+        }
+        val click = db(maxOf(sharpest(s[0], 1.99, 2.5), sharpest(s[1], 1.99, 2.5)))
+        val after = db(both(s, 2.2, 2.25) / both(s, 1.0, 2.0))
+        println("MEASURE told to be gone: %.0f dB above 9 kHz, and %.0f dB under itself a fifth of a second later".format(click, after))
+        assertTrue("it goes with a knock, $click dB", click < -58)
+        assertTrue("$after dB", after < -30)
+        assertTrue(organ.silent)
+        assertEquals(0.0, both(s, 2.6, 2.9), 0.0)
+        // Opened again with every pipe shut there is nothing to hear, nor in the church.
+        organ.sing(notes(best), FloatArray(KeplerOrgan.PIPES), 1f)
+        organ.swell(1f, 0.01)
+        assertFalse(organ.silent)
+        assertEquals("the church goes on with what it was saying", 0.0, both(heard(0.5, organ), 0.0, 0.4), 0.0)
+    }
+
+    /** A pipe opens as one does, and shuts: not at once, and not for long. The lamp takes longer about it, being one. */
+    @Test
+    fun `a pipe takes its time to open`() {
+        val organ = KeplerOrgan(rate, echo = 0f)
+        val shut = FloatArray(KeplerOrgan.PIPES)
+        val asks = listOf<Pair<Double, () -> Unit>>(
+            0.0 to { organ.sing(notes(best), shut, 0f); organ.swell(1f, 0.01) },
+            0.5 to { organ.sing(notes(best), only(KeplerVoices.MERCURY), 0f) },
+            1.5 to { organ.sing(notes(best), only(KeplerVoices.MERCURY), 1f) },
+            3.5 to { organ.sing(notes(best), shut, 1f) }
+        )
+        var done = 0
+        val s = heard(4.5, organ, every = 32) { t -> while (done < asks.size && asks[done].first <= t) asks[done++].second() }[0]
+        assertEquals("shut, and heard", 0.0, rms(s, 0.0, 0.5), 0.0)
+        val open = rms(s, 1.0, 1.4)
+        val opening = doubleArrayOf(rms(s, 0.5, 0.51), rms(s, 0.75, 0.8)).map { it / open }
+        val shutting = doubleArrayOf(rms(s, 3.5, 3.51), rms(s, 3.75, 3.8)).map { it / rms(s, 3.0, 3.4) }
+        // An overtone the lamp keeps in, a tenth of a second after it is lit and two seconds after.
+        val high = 4 * KeplerOrgan.hertz(KeplerVoices.MERCURY, notes(best)[KeplerVoices.MERCURY])
+        val top = doubleArrayOf(line(s, high, 1.2, 1.5), line(s, high, 1.55, 1.65), line(s, high, 2.8, 3.4)).map { db(it) }
+        println("MEASURE opening %.2f, %.2f; shutting %.2f, %.2f; the fourth overtone out %.1f dB, coming %.1f, lit %.1f".format(opening[0], opening[1], shutting[0], shutting[1], top[0], top[1], top[2]))
+        assertTrue("$opening", opening[0] < 0.2 && opening[1] > 0.9)
+        assertTrue("$shutting", shutting[0] > 0.8 && shutting[1] < 0.1)
+        assertTrue("$top", top[1] - top[0] > 1.5 && top[2] - top[1] > 1.5)
+    }
+
+    /** Asked for three times what there is room for it is held back, and not cut off at the top. */
+    @Test
+    fun `there is a ceiling`() {
+        val organ = KeplerOrgan(rate)
+        organ.sing(notes(best), FloatArray(KeplerOrgan.PIPES) { 3f }, 1f)
+        organ.swell(1f, 0.01)
+        val s = heard(3.0, organ)
+        val top = maxOf(s[0].maxOf { abs(it) }, s[1].maxOf { abs(it) })
+        val rough = db(maxOf(sharpest(s[0], 1.0, 2.9), sharpest(s[1], 1.0, 2.9)))
+        println("MEASURE three times too much: peak %.2f, rms %.1f dB, above 9 kHz %.0f dB".format(top, db(both(s, 1.0, 2.9)), rough))
+        assertTrue("$top", top in 0.7..0.801)
     }
 
     /** What it costs: a second of all seven pipes and the church, on whatever this runs on. */

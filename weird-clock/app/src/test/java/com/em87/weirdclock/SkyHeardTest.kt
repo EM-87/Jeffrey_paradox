@@ -3,6 +3,7 @@ package com.em87.weirdclock
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.view.MotionEvent
+import android.view.View
 import androidx.preference.SeekBarPreference
 import androidx.preference.SwitchPreferenceCompat
 import org.junit.Assert.assertArrayEquals
@@ -40,8 +41,10 @@ class SkyHeardTest : SkyStage() {
         assertFalse(sky.isAnimatingForTest())
         // Held, and not moved.
         val from = sky.placeOf(Orrery.Body.MERCURY)
+        val kicks = sky.tickerKicks
         sky.touch(MotionEvent.ACTION_DOWN, from)
         assertEquals(Orrery.Body.MERCURY, sky.orreryGrabbedForTest())
+        assertTrue("its frames wait for the next second", sky.tickerKicks > kicks)
         idle(48, sky)
         assertTrue("nothing asks for the frames to hear it with", sky.isAnimatingForTest())
         assertEquals(listOf("ready", "sing"), choir.told)
@@ -153,6 +156,19 @@ class SkyHeardTest : SkyStage() {
             c.stop()
             idle(100)
             assertEquals("the app is not in front, and still singing: ${choir.told}", "hush", choir.told.last())
+        }
+        // The screen put out with the sky on its way: lit again, it does not then say where it got to.
+        onTheSky { sky, choir, c ->
+            sky.glideOrreryTo(50 * Centuries.YEAR_MS)
+            idle(200, sky)
+            val window = c.get().window.decorView
+            window.dispatchWindowVisibilityChanged(View.GONE)
+            assertEquals("the screen is out, and still singing: ${choir.told}", "hush", choir.told.last())
+            idle(3_000)
+            choir.forget()
+            window.dispatchWindowVisibilityChanged(View.VISIBLE)
+            idle(500, sky)
+            assertEquals("it sings to whoever only lit the screen", emptyList<String>(), choir.told)
         }
         onTheSky { sky, choir, _ ->
             sky.touch(MotionEvent.ACTION_DOWN, sky.placeOf(Orrery.Body.VENUS))

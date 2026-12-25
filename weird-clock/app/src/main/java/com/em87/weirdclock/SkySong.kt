@@ -94,9 +94,8 @@ class SkySong {
         if (!lastDay.isNaN() && nowMs > lastMs) {
             val s = (nowMs - lastMs) / 1000.0
             val now = abs(day - lastDay) / s
-            // Quick to see that it has sped up, or the first of a journey
-            // would be a shriek, and slower to be sure that it has stopped.
-            pace += (now - pace) * (1 - exp(-s / (if (now > pace) SPEEDS_S else SLOWS_S)))
+            // Over a few frames, for a finger goes by fits and starts.
+            pace += (now - pace) * (1 - exp(-s / LATELY_S))
             frameS += (s.coerceAtMost(LATE_S) - frameS) * 0.2
         }
         if (lastDay.isNaN() || nowMs > lastMs) {
@@ -197,8 +196,7 @@ class SkySong {
 
         private const val FRAME_S = 1 / 60.0
         private const val LATE_S = 0.1
-        private const val SPEEDS_S = 0.02
-        private const val SLOWS_S = 0.08
+        private const val LATELY_S = 0.08
 
         /** Whose part a planet's is, or [NOBODY]'s. */
         fun voiceOf(body: Orrery.Body?): Int = when (body) {

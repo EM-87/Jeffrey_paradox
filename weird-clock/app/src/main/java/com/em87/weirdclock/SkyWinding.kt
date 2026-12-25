@@ -76,7 +76,6 @@ class SkyWinding(
         if (t >= 1f) {
             offsetMs = toMs
             startedAt = never
-            road = null
             return offsetMs
         }
         road?.let { return it(ran).toLong() }
@@ -131,7 +130,6 @@ class SkyWinding(
     fun run(end: Long, pace: (ranMs: Long, offsetMs: Long) -> Double) {
         offsetMs = windBack()
         startedAt = never
-        road = null
         this.pace = pace
         ranTo = end
         ranFrom = clock()
@@ -158,7 +156,6 @@ class SkyWinding(
     fun stopHere() {
         offsetMs = windBack()
         startedAt = never
-        road = null
         pace = null
     }
 
@@ -166,7 +163,6 @@ class SkyWinding(
     fun reset() {
         offsetMs = 0L
         startedAt = never
-        road = null
         pace = null
     }
 
