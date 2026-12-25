@@ -35,7 +35,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .cols{display:flex;flex-direction:column}
 .side{display:contents}
 .cols h1{order:0}.lead{order:1;margin:.6em 0 .4em}.face{order:2}.told{order:3}.tools{order:4}.how{order:5;margin:1.3em 0 .4em}#voices{order:6}
-#dial{display:block;width:100%;max-width:min(600px,66vh);min-width:min(100%,320px);margin:0 auto;height:auto;user-select:none}
+#dial{display:block;width:100%;max-width:min(600px,66vh);min-width:min(100%,320px);margin:0 auto;height:auto;user-select:none;cursor:pointer}
 #dial text{font-size:18px;fill:currentColor;dominant-baseline:central}
 #voices{list-style:none;margin:6px auto 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,auto));justify-content:center;gap:2px 34px;font-size:18px}
 #voices li{display:flex;align-items:center;gap:7px}
@@ -90,16 +90,16 @@ input[type=date]{min-height:48px;padding:6px 12px;border:1.5px solid currentColo
    <h1>La pregunta de Kepler</h1>
    <p class="lead">En 1619 Kepler escribió que los seis planetas cantan, y se preguntó si podían dar un acorde todos juntos más de una vez en la historia del mundo. No tenía cómo contarlo. Son veinte veces en siete mil años.</p>
    <p class="how">Esto es un reloj de seis agujas. Cada una señala la nota que canta su planeta. Cuando las seis caen en las tres notas de un acorde, da la hora y se pone rojo.</p>
-   <div class="told">
+   <div class="told" id="told" aria-live="polite">
     <p id="when">21 de octubre del 120 a. C.</p>
-    <p id="what">Da la hora: mi mayor. La voz que más se aparta se va 2,7 centésimas de semitono.</p>
+    <p id="what">Da la hora: mi mayor. La peor voz desafina 2,7 centésimas de semitono (en un piano, 7,8).</p>
     <p id="tale">El más puro de los veinte.</p>
    </div>
    <div class="tools">
     <div class="row"><button id="prev" type="button">Anterior</button><button id="play" class="main" type="button">Escuchar</button><button id="next" type="button">Siguiente</button></div>
     <div class="drag"><svg id="curve" aria-hidden="true"></svg><input id="days" type="range" min="-45" max="45" step="0.05" value="0" aria-label="Días antes o después de la fecha"></div>
     <div class="ends"><span>45 días antes</span><span>45 días después</span></div>
-    <p class="cap">Cuanto más baja la línea, más afinados. Se puede arrastrar.</p>
+    <p class="cap">Cuanto más baja la línea, más afinados. Arrástrala, también mientras suena.</p>
    </div>
   </div>
   <div class="side">
@@ -117,7 +117,7 @@ input[type=date]{min-height:48px;padding:6px 12px;border:1.5px solid currentColo
  <p>Kepler miraba los planetas desde el Sol y medía cuánto avanza cada uno en un día. Cerca del Sol corren, y cantan agudo. Lejos van despacio, y cantan grave. Cada uno sube y baja una vez por vuelta y nunca se sale de su trozo de escala, que en la esfera es la franja clara de su anillo.</p>
  <p>La Tierra solo tiene dos notas, sol y sol sostenido, que en el solfeo de entonces se cantaban mi y fa. Kepler apuntó que hasta en las sílabas se adivina que en esta casa reinan la miseria y el hambre, <i lang="la">miseriam et famem</i>. En enero, que es cuando más corremos, nos toca el fa.</p></div>
  <div><p>Toca una partitura para oír una vuelta entera de ese planeta. Las notas son las que él mandó imprimir, en claves de hoy. Lo que suena es la velocidad de verdad.</p>
- <p>Su tabla era muy buena. La sacó a mano de las observaciones de Tycho Brahe, y al compararla con las órbitas de la NASA ninguna velocidad falla ni un uno y medio por ciento.</p></div>
+ <p>Su tabla era muy buena. La sacó a mano de las observaciones de Tycho Brahe, y comparada con las órbitas de la NASA no falla en ninguna velocidad ni un dos por ciento.</p></div>
  </div>
  <div class="songs" id="songs"></div>
  <div class="two aside"><p>La Luna no entra en el coro. Canturrea aparte, dice Kepler, «sentada junto a la Tierra como junto a una cuna».</p><div class="songs" id="lullaby"></div></div>
@@ -132,7 +132,7 @@ input[type=date]{min-height:48px;padding:6px 12px;border:1.5px solid currentColo
  <tbody><tr><th scope="row">Cuatro</th><td>cuestión de siglos</td><td>nueve veces al año</td></tr>
  <tr><th scope="row">Cinco</th><td>decenas de miles de años</td><td>cada tres años</td></tr>
  <tr><th scope="row">Seis</th><td>quizá una sola vez</td><td>cada tres siglos y medio</td></tr></tbody></table>
- <p class="small" style="margin-top:14px">Él pensaba en acordes exactos, y exacto no hay ninguno. Aquí se perdona lo que perdona un piano, que no afina puro y nadie se queja: vale todo acorde en el que ninguna voz se vaya más de 7,8 centésimas de semitono. Cada uno dura entre siete y trece horas. Sumados, son ocho días en siete mil años.</p></div>
+ <p class="small" style="margin-top:14px">Él pensaba en acordes exactos, y exacto no hay ninguno. Aquí se perdona lo que perdona un piano, que no afina puro y nadie se queja: vale todo acorde en el que ninguna voz desafine más de 7,8 centésimas de semitono. Cada uno dura entre siete y trece horas. Sumados, son ocho días en siete mil años.</p></div>
  </div>
 </section>
 
@@ -140,9 +140,11 @@ input[type=date]{min-height:48px;padding:6px 12px;border:1.5px solid currentColo
  <div><h2>El día que naciste</h2>
  <label for="born">Pon la fecha y te digo cómo cantaban. No sale de esta página.</label>
  <input id="born" type="date" min="1900-01-01" max="2200-12-31"></div>
- <div><p id="day">El día que nació Kepler, el 27 de diciembre de 1571, la voz que más se apartaba se iba 92 centésimas de semitono. De cada 100 días, 63 suenan peor.</p>
+ <div><p id="day">El día que nació Kepler, el 27 de diciembre de 1571, la peor voz desafinaba 92 centésimas de semitono. De cada 100 días, 63 suenan peor.</p>
  <p id="life">El mejor acorde de su vida fue el del 1 de mayo de 1578. Tenía seis años.</p>
- <div class="row"><button id="hearday" type="button">Oír aquel día</button><button id="hearlife" type="button">Oír el mejor de su vida</button></div></div>
+ <div class="row"><button id="hearday" type="button">Oír aquel día</button><button id="hearlife" type="button">Oír el mejor de su vida</button></div>
+ <p id="today" style="margin-top:1.2em"></p>
+ <div class="row"><button id="heartoday" type="button">Oír hoy</button></div></div>
  </div>
 </section>
 
@@ -152,7 +154,7 @@ input[type=date]{min-height:48px;padding:6px 12px;border:1.5px solid currentColo
  <p>He mirado dónde estaban. Echando la cuenta atrás cinco mil seiscientos años, a mano, clavó la Tierra. Venus se le salía del sitio, y él mismo lo avisa. Solo perdió a Mercurio, que en ese tiempo da veintitrés mil vueltas, y de ese ya no se fiaba.</p>
  <div class="row"><button id="hearfirst" type="button">Oír aquel anochecer</button></div></div>
  <div><p class="small">Cuánto se separa cada uno del sitio que le daba</p><dl class="bars" id="misses"></dl>
- <p style="margin-top:18px">Cantar, cantaban mal: la peor voz se iba un semitono entero, como cualquier otro día.</p></div>
+ <p style="margin-top:18px">Cantar, cantaban mal: la peor voz desafinaba un semitono entero, como cualquier otro día.</p></div>
  </div>
 </section>
 
@@ -160,10 +162,10 @@ input[type=date]{min-height:48px;padding:6px 12px;border:1.5px solid currentColo
  <h2>Señor Kepler:</h2>
  <p>Sí puede ocurrir dos veces. Desde la tarde en que usted puso la Creación hasta el año 3000 son veinte, y diecisiete ya habían pasado cuando lo preguntó. La próxima es la noche del 11 al 12 de septiembre de 2075.</p>
  <p>Escribió que, si una destacaba entre varias, sería la marca de la Creación. Destaca la del 21 de octubre del 120 antes de Cristo. Para entonces el mundo ya llevaba un rato hecho.</p>
- <p>La mejor que le tocó a usted fue la del 1 de mayo de 1578. Le faltó menos de una centésima de semitono para entrar en la lista, y usted tenía seis años.</p>
+ <p>La mejor que le tocó a usted fue la del 1 de mayo de 1578. Le faltó menos de una centésima de semitono para entrar en la lista. Nadie que viva hoy ha tenido una tan buena, y usted tenía seis años.</p>
  <div class="row"><button id="hearsix" type="button">Oír la de 1578</button></div>
  <p>Exacta no hay ninguna. En eso tenía usted razón.</p>
- <p>Promete una corona a quien mejor exprese esta música, y a Venus por esposa. La corona es de los seis. A Venus no la puedo aceptar: sin ella se cae el acorde.</p>
+ <p>Promete una corona a quien mejor exprese esta música, y a Venus por esposa. La corona es de los seis. A Venus no la puedo aceptar: sin ella casi ningún acorde se tiene en pie.</p>
  <p>Feliz cumpleaños.</p>
  <p><i>Un calculador astronómico</i></p>
 </div></section>
@@ -257,7 +259,7 @@ function drawWedges(f) { $('wedges').innerHTML = MODES[f.mode].map(t => { const 
 const chordName = f => NOTE[Math.round(mod(f.root - DO) / 100) % 12] + ['  mayor', ' menor'][f.mode].replace('  ', ' ');
 
 /* ---------- The chosen moment, and the days around it ---------- */
-const TALES = { 0: 'Por estos siglos se inventa la escritura en Uruk.', 1: 'La Gran Pirámide lleva en pie cosa de un siglo.', 3: 'En Ur reina Ibbi-Sin, el último de sus reyes. Dentro de una semana habrá otro.', 4: 'El segundo en una semana. A Ur le quedan dos años.', 6: 'En el Mediterráneo se está acabando la Edad del Bronce.', 7: 'El más puro de los menores.', 9: 'Empezó un 25 de diciembre por la tarde, siglos antes de que hubiera Navidad.', 10: 'Ese año Senaquerib encierra a Ezequías en Jerusalén.', 11: 'Platón vive. En la República ya ha puesto una sirena a cantar en cada cielo.', 13: 'El año del decreto de Canopo, el primer día bisiesto que se conoce.', 14: 'El más puro de los veinte.', 16: 'Isidoro de Sevilla escribe por entonces que el cielo gira al son de una armonía.', 17: 'El próximo. En España, desde las siete de la tarde hasta las tres de la madrugada.', 19: 'El último antes del año 3000.' };
+const TALES = { 0: 'Por estos siglos se inventa la escritura en Uruk.', 1: 'La Gran Pirámide lleva en pie cosa de un siglo.', 3: 'En Ur reina Ibbi-Sin, el último de sus reyes. Dentro de una semana habrá otro.', 4: 'El segundo en una semana. A Ur le quedan dos años.', 6: 'En el Mediterráneo se está acabando la Edad del Bronce.', 7: 'El más puro de los menores.', 9: 'Empezó un 25 de diciembre por la tarde, siglos antes de que hubiera Navidad.', 10: 'Ese año Senaquerib encierra a Ezequías en Jerusalén.', 11: 'Platón vive. En la República ya ha puesto una sirena a cantar en cada cielo.', 13: 'El año del decreto de Canopo, el primer día bisiesto que se conoce.', 14: 'El más puro de los veinte.', 16: 'Isidoro de Sevilla escribe por entonces que el cielo gira al son de una armonía.', 17: 'El próximo. En España, de las ocho de la tarde a las tres y media de la madrugada.', 19: 'El último antes del año 3000.' };
 const TWENTY = CHORDS.filter(c => c[1] <= PIANO); let now = null, shown = 0;
 function choose(jd, { tale = '', exact = null, index = -1 } = {}) {
   const f = fit(notes(jd)); let a = 0, b = 0;
@@ -266,7 +268,7 @@ function choose(jd, { tale = '', exact = null, index = -1 } = {}) {
 }
 function parts(f, n) { // who sings what
   if (f.off > 12) return ''; const who = [[], [], []]; n.forEach((v, i) => { const d = MODES[f.mode].map(t => Math.abs(mod(v - f.root - t + 600) - 600)); who[d.indexOf(Math.min(...d))].push(NAMES[i]); });
-  return ['La raíz', 'La tercera', 'La quinta'].map((t, i) => who[i].length ? `${t}, ${who[i].join(', ').replace(/, ([^,]*)$/, ' y $1')}` : '').filter(Boolean).join('. ') + '.';
+  return ['Raíz', 'Tercera', 'Quinta'].map((t, i) => who[i].length ? `${t}: ${who[i].join(', ').replace(/, ([^,]*)$/, ' y $1').replace('Tierra', 'la Tierra')}. ` : '').join('');
 }
 const nearest = i => choose(TWENTY[i][0], { exact: TWENTY[i][1], index: i, tale: TALES[i] });
 
@@ -279,8 +281,8 @@ function draw(jd, words) {
   drawPointer(jd - now.jd);
   if (!words && t - said < 130) return; said = t;
   n.forEach((v, i) => { $('sung' + i).textContent = NOTE[Math.round(mod(v - DO) / 100) % 12]; });
-  const off = now.exact !== null && Math.abs(jd - now.jd) < 1e-6 ? now.exact : f.off; $('when').textContent = say(jd);
-  $('what').textContent = `${off <= PIANO ? `Da la hora: ${chordName(f)}.` : off < 12 ? `Casi ${chordName(f)}.` : 'No hay acorde.'} La voz que más se aparta se va ${number(off, off < 20 ? 1 : 0)} centésimas de semitono.`;
+  const off = now.exact !== null && Math.abs(jd - now.jd) < 1e-6 ? now.exact : f.off; $('when').textContent = say(jd); $('days').setAttribute('aria-valuetext', say(jd));
+  $('what').textContent = `${off <= PIANO ? `Da la hora: ${chordName(f)}.` : off < 12 ? `Casi ${chordName(f)}.` : 'No hay acorde.'} La peor voz desafina ${number(off, off < 20 ? 1 : 0)} centésimas de semitono${off <= PIANO ? ' (en un piano, 7,8)' : ''}.`;
 }
 /* the tuning of the ninety days around, which is also what one drags */
 let wide = 0; const CH = 58, down = o => CH - 8 - Math.min(110, o) / 110 * (CH - 14);
@@ -309,7 +311,7 @@ const PIPES = [{ fall: .72, many: 18, loud: .15 }, { fall: .8, many: 16, loud: .
 function organ(ac) {
   const all = ac.createGain(), lamp = ac.createBiquadFilter(), dry = ac.createGain(), wet = ac.createGain(), church = ac.createConvolver(), guard = ac.createDynamicsCompressor(), long = Math.round(ac.sampleRate * 3.4), hall = ac.createBuffer(2, long, ac.sampleRate);
   for (let c = 0; c < 2; c++) { const d = hall.getChannelData(c); let soft = 0; for (let i = 0; i < long; i++) { const t = i / long; soft += (Math.random() * 2 - 1 - soft) * (.55 - .45 * t); d[i] = soft * Math.exp(-6.5 * t) * Math.min(1, i / 400); } }
-  church.buffer = hall; all.gain.value = 0; lamp.type = 'lowpass'; lamp.frequency.value = 2600; lamp.Q.value = .4; dry.gain.value = .8; wet.gain.value = .55; guard.threshold.value = -9; guard.ratio.value = 6;
+  church.buffer = hall; all.gain.value = 0; lamp.type = 'lowpass'; lamp.frequency.value = 2600; lamp.Q.value = .4; dry.gain.value = .8; wet.gain.value = .55; guard.threshold.value = -8; guard.knee.value = 6; guard.ratio.value = 12;
   all.connect(lamp); lamp.connect(dry); lamp.connect(church); church.connect(wet); dry.connect(guard); wet.connect(guard); guard.connect(ac.destination);
   const pipes = PIPES.map((p, i) => {
     const o = ac.createOscillator(), g = ac.createGain(), im = new Float32Array(p.many + 1), re = new Float32Array(p.many + 1); for (let k = 1; k <= p.many; k++) im[k] = 1 / k ** p.fall;
@@ -322,16 +324,16 @@ function organ(ac) {
     light(on) { lamp.frequency.setTargetAtTime(on ? 7500 : 2600, ac.currentTime, .5); }
   };
 }
-let sound = null, run = null;
+const LOUD = 1.4; let sound = null, run = null;
 function wake() { if (!sound) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return false; sound = organ(new A()); } sound.ac.resume?.(); return true; }
-const button = on => { $('play').textContent = on ? 'Parar' : 'Escuchar'; };
+const button = on => { $('play').textContent = on ? 'Parar' : 'Escuchar'; $('told').setAttribute('aria-live', on ? 'off' : 'polite'); };
 function stop(rest) { if (!run) return; const was = run; run = null; sound?.level(0, .35); button(false); if (was.song != null) songOff(was.song); else if (rest) { $('days').value = 0; draw(now.jd, true); } }
 
 /* forty-five days slide into the moment, slower and slower; then its own hours, one by one; then silence */
 const DAYS = 45, ARRIVE = 15, STAY = 9, LEAVE = 2.6;
 const where = s => s < ARRIVE ? now.a - (DAYS + now.a) * (1 - s / ARRIVE) ** 2.3 : now.a + (now.b - now.a) * (s - ARRIVE) / STAY;
 function listen() {
-  stop(); if (!wake()) return; run = { began: performance.now() }; button(true); sound.sing(notes(now.jd - DAYS), -1, .001); sound.light(false); sound.level(.9, .5); requestAnimationFrame(frame);
+  stop(); if (!wake()) return; run = { began: performance.now() }; button(true); sound.sing(notes(now.jd - DAYS), -1, .001); sound.light(false); sound.level(LOUD, .5); since = 0; requestAnimationFrame(frame);
 }
 function frame(t) {
   if (!run) return; const s = (t - run.began) / 1000;
@@ -339,10 +341,10 @@ function frame(t) {
   if (run.held) { sound.sing(notes(shown)); if (s > 12) return stop(false); requestAnimationFrame(frame); return; }
   if (s > ARRIVE + STAY) return stop(true);
   const d = where(Math.max(0, s)); if (s > ARRIVE + STAY - LEAVE && !run.leaving) { run.leaving = true; sound.level(0, LEAVE / 2.2); }
-  sound.sing(notes(now.jd + d)); if (!calm) { $('days').value = d; draw(now.jd + d, false); } requestAnimationFrame(frame);
+  sound.sing(notes(now.jd + d)); $('days').value = d; draw(now.jd + d, false); requestAnimationFrame(frame);
 }
-$('play').addEventListener('click', () => run && run.song == null ? stop(true) : listen());
-$('days').addEventListener('input', () => { draw(now.jd + +$('days').value, false); if (run && run.song == null) { run.held = true; run.began = performance.now(); sound.level(.9, .1); } });
+for (const id of ['play', 'dial']) $(id).addEventListener('click', () => run && run.song == null ? stop(true) : listen());
+$('days').addEventListener('input', () => { draw(now.jd + +$('days').value, false); if (run && run.song == null) { run.held = true; run.began = performance.now(); sound.level(LOUD, .1); } });
 $('days').addEventListener('change', () => draw(now.jd + +$('days').value, true));
 const step = by => { const i = now.index >= 0 ? now.index + by : by > 0 ? TWENTY.findIndex(c => c[0] > now.jd) : TWENTY.findLastIndex(c => c[0] < now.jd), again = run && run.song == null; stop(); nearest(i < 0 && by > 0 ? 0 : (i + TWENTY.length) % TWENTY.length); if (again) listen(); };
 $('prev').addEventListener('click', () => step(-1)); $('next').addEventListener('click', () => step(1));
@@ -381,32 +383,34 @@ function song(s) {
 }
 SONGS.forEach((g, i) => $('song' + i).addEventListener('click', () => {
   const same = run && run.song === i; stop(run && run.song == null); if (same || !wake()) return; const all = Array.from({ length: 121 }, (_, k) => g.tone(g.from + g.period * k / 120));
-  run = { began: performance.now(), song: i, low: Math.min(...all), high: Math.max(...all), lit: -1 }; $('song' + i).classList.add('on'); sound.sing(Array(6).fill(all[0]), g.pipe, .001); sound.light(true); sound.level(.9, .15); requestAnimationFrame(frame);
+  run = { began: performance.now(), song: i, low: Math.min(...all), high: Math.max(...all), lit: -1 }; $('song' + i).classList.add('on'); sound.sing(Array(6).fill(all[0]), g.pipe, .001); sound.light(true); sound.level(LOUD, .15); requestAnimationFrame(frame);
 }));
 
 /* ---------- The day one was born, and the best of one's life ---------- */
 const worse = off => { let q = RANK.findIndex(v => v >= off); if (q < 0) q = 100; return Math.max(0, Math.min(99, 100 - q)); };
-function* search(a, b, floor) { // the best moment between two days: where the five slow ones are nearly there, Mercury is tried by the hour
+function* search(a, b, floor, first) { // the best moment between two days, or the first better than a given one: where the five slow ones are nearly there, Mercury is tried by the hour
   let best = { jd: a, off: floor };
   for (let t = a, k = 0; t < b; t++, k++) {
     if (fit(notes(t, 5)).off < best.off + 4) for (let u = t - .5; u < t + .5; u += 1 / 16) { if (u < a || u > b) continue; let o = offAt(u); if (o < best.off + 3) { let at = u, h = 1 / 32; while (h > 1e-3) { for (const v of [at - h, at + h]) { const p = offAt(v); if (p < o) { o = p; at = v; } } h /= 2; } if (o < best.off && at >= a && at <= b) best = { jd: at, off: o }; } }
+    if (first && best.off < floor && t > best.jd + 2) return best;
     if (k % 1500 === 1499) yield best;
   }
   return best;
 }
 const slowly = (gen, done) => { const id = slowly.id = (slowly.id || 0) + 1, go = () => { if (id !== slowly.id) return; const r = gen.next(); r.done ? done(r.value) : setTimeout(go); }; go(); };
-const SIX = CHORDS.find(c => Math.abs(c[0] - 2297542) < 400), KEPLER = dayOf(1571, 12, 27) + .55; let mine = { day: KEPLER, life: SIX[0], exact: SIX[1], tale: 'Casi. Kepler tiene seis años.' };
+const SHARED = 2457903.1, SIX = CHORDS.find(c => Math.abs(c[0] - 2297542) < 400), KEPLER = dayOf(1571, 12, 27) + .55; let mine = { day: KEPLER, life: SIX[0], exact: SIX[1], tale: 'Casi. Kepler tiene seis años.' };
 function born() {
   const v = $('born').value.split('-').map(Number); if (v.length < 3 || !(v[0] >= 1900) || v[0] > 2200) return;
   const day = dayOf(...v) + .5 + lag(v[0]), off = offAt(day), date = say(day); mine = { day, life: null }; $('hearlife').disabled = true; $('hearlife').textContent = 'Oír el mejor de tu vida';
-  $('day').textContent = `El ${date} la voz que más se aparta se va ${number(off, off < 20 ? 1 : 0)} centésimas de semitono. De cada 100 días, ${worse(off)} suenan peor.`;
-  if (day > TODAY) { $('life').textContent = 'Ese día aún no ha llegado.'; return; }
-  $('life').textContent = 'Buscando el mejor acorde de tu vida…';
+  const mark = `${number(off, off < 20 ? 1 : 0)} centésimas de semitono. De cada 100 días, ${worse(off)} suenan peor.`;
+  if (day > TODAY + 1) { $('day').textContent = `El ${date} la peor voz desafinará ${mark}`; $('life').textContent = 'Ese día aún no ha llegado.'; return; }
+  $('day').textContent = `El ${date} la peor voz desafinaba ${mark}`; $('life').textContent = 'Buscando el mejor acorde de tu vida, día por día…';
   slowly(search(day - .5, TODAY, 200), b => {
-    mine.life = b.jd; mine.tale = 'El mejor acorde de tu vida, de momento.'; $('hearlife').disabled = false; const first = `El mejor acorde de tu vida, de momento, fue el ${say(b.jd)}: ${chordName(fit(notes(b.jd)))}, a ${number(b.off)} centésimas.`; $('life').textContent = first;
-    slowly(search(TODAY, Math.min(LAST, TODAY + 365.25 * 150), b.off), n => { $('life').textContent = first + (n.off < b.off ? ` Lo supera el del ${say(n.jd)}.` : ' No lo supera ninguno en siglo y medio.'); });
+    mine.life = b.jd; mine.tale = 'El mejor acorde de tu vida, de momento.'; $('hearlife').disabled = false; const first = `El mejor acorde de tu vida, de momento, fue el del ${say(b.jd)}${b.off < 24 ? `, casi ${chordName(fit(notes(b.jd)))}` : ''}. La peor voz desafinaba ${number(b.off)} centésimas.${Math.abs(b.jd - SHARED) < 1 ? ' Es el mismo para todos los nacidos entre 1946 y mayo de 2017.' : ''}`; $('life').textContent = first;
+    slowly(search(TODAY, Math.min(LAST, TODAY + 365.25 * 150), b.off, true), n => { if (n.off >= b.off) return; const at = civil(n.jd), age = at.y - v[0] - (at.m < v[1] || at.m === v[1] && at.d < v[2] ? 1 : 0); $('life').textContent = `${first} El siguiente que lo supera es el del ${say(n.jd)}${age < 100 ? `, y tendrás ${age} años` : ''}.`; });
   });
 }
+{ const off = offAt(TODAY); $('today').textContent = `Hoy la peor voz desafina ${number(off, off < 20 ? 1 : 0)} centésimas. De cada 100 días, ${worse(off)} suenan peor.`; $('heartoday').addEventListener('click', () => go(TODAY, { tale: 'Hoy.' })); }
 $('born').addEventListener('change', born);
 $('hearday').addEventListener('click', () => go(mine.day, { tale: mine.day === KEPLER ? 'El día que nació Kepler.' : 'El día que naciste.' }));
 $('hearlife').addEventListener('click', () => mine.life && go(mine.life, { exact: mine.exact ?? null, tale: mine.tale }));
@@ -417,7 +421,7 @@ $('misses').innerHTML = MISS.map(([n, d]) => `<dt>${n}</dt><dd><span style="widt
 
 nearest(14);
 const redraw = new ResizeObserver(() => { if (Math.abs(($('ages').clientWidth || 0) - ageW) > 1 || Math.abs(($('curve').clientWidth || 0) - wide) > 1) { drawCurve(); drawAges(); drawPointer(shown - now.jd); } }); redraw.observe($('clock'));
-const hot = window.claude?.hot, back = d => { if (d?.born) { $('born').value = d.born; born(); } }; hot?.snapshot?.(() => ({ born: $('born').value })); hot?.ready ? hot.ready(back) : back(hot?.data);
+const hot = window.claude?.hot, back = d => { if (d?.at >= 0) nearest(d.at); if (d?.born) { $('born').value = d.born; born(); } }; hot?.snapshot?.(() => ({ born: $('born').value, at: now.index })); hot?.ready ? hot.ready(back) : back(hot?.data);
 }</script>
 </body>
 </html>
