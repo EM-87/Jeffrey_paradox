@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La pregunta de Kepler</title>
+<meta name="claude:search" content="Un reloj de seis agujas que suena: cada planeta canta la nota de su velocidad, y se oye cuándo dan un acorde los seis. Se recorren los veinte acordes de siete mil años en una línea del tiempo, se mueven los días con el dedo y, al poner un cumpleaños, dice cómo cantaban aquel día. Blanco y negro de imprenta antigua que se vuelve rojo cuando hay acorde. Armonía de las esferas, música de los planetas, Harmonices Mundi.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
+<style>
+:root{color-scheme:light;--paper:#fff;--ink:#15110e;--soft:#675d55;--hair:#15110e33;--mark:#c42314;--red:#b81f11}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#14110f;--ink:#f6f1eb;--soft:#b6aca2;--hair:#f6f1eb3d;--mark:#ff6a55}}
+:root[data-theme=dark]{color-scheme:dark;--paper:#14110f;--ink:#f6f1eb;--soft:#b6aca2;--hair:#f6f1eb3d;--mark:#ff6a55}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:19px/1.5 "EB Garamond",Garamond,"Times New Roman",serif;font-variant-numeric:lining-nums;overflow-x:clip}
+.band{background:var(--paper);color:var(--ink);padding:clamp(28px,5vw,64px) max(16px,5vw)}
+.band>*{max-width:1160px;margin-inline:auto}
+main .band+.band:not(.red){border-top:1px solid var(--hair)}
+.red,.struck{--paper:var(--red);--ink:#fff;--soft:#ffdcd6;--hair:#ffffff59;--mark:#fff}
+h1,h2{font-weight:500;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(37px,4.4vw,60px);letter-spacing:-.012em}
+h2{font-size:clamp(29px,3.6vw,38px);margin-bottom:.5em}
+p{margin:0 0 .8em;max-width:62ch;text-wrap:pretty}
+a{color:inherit;text-underline-offset:3px}
+q,blockquote,i{font-style:italic}
+.small{font-size:16px;line-height:1.45;color:var(--soft)}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:6px 18px;border:1.5px solid currentColor;border-radius:0;background:none;cursor:pointer}
+button.main{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:500;padding-inline:26px}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--mark);outline-offset:3px}
+.two{display:grid;gap:22px 56px}
+/* the clock */
+#clock{padding-block:clamp(20px,3.4vw,42px);transition:background-color .7s,color .7s}
+#clock svg *{transition:stroke .7s,fill .7s}
+.cols{display:flex;flex-direction:column}
+.side{display:contents}
+.cols h1{order:0}.lead{order:1;margin:.6em 0 .4em}.face{order:2}.told{order:3}.tools{order:4}.how{order:5;margin:1.3em 0 .4em}#voices{order:6}
+#dial{display:block;width:100%;max-width:min(600px,66vh);min-width:min(100%,320px);margin:0 auto;height:auto;user-select:none}
+#dial text{font-size:18px;fill:currentColor;dominant-baseline:central}
+#voices{list-style:none;margin:6px auto 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,auto));justify-content:center;gap:2px 34px;font-size:18px}
+#voices li{display:flex;align-items:center;gap:7px}
+#voices svg{width:22px;height:22px;flex:none}
+#voices b{font-weight:500;min-width:2.4em}
+.told{text-align:center;margin-top:8px}.told p{margin-inline:auto}
+#when{font-size:clamp(27px,3.4vw,36px);line-height:1.1;font-weight:500;margin-bottom:.12em}
+#what{margin-bottom:0;line-height:1.35;min-height:2.7em}
+#tale{margin-block:4px 0;line-height:1.35;min-height:1.35em;font-style:italic}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.tools .row{justify-content:center;flex-wrap:nowrap}.tools .row button{padding-inline:clamp(10px,3vw,22px)}
+.drag{position:relative;margin-top:18px;height:58px}
+.drag svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.drag input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.drag:focus-within{outline:3px solid var(--mark);outline-offset:6px}
+.ends{display:flex;justify-content:space-between;font-size:16px;color:var(--soft);margin-top:4px}
+.cap{font-size:16px;line-height:1.4;color:var(--soft);margin:4px 0 0;max-width:none}
+#ages{display:block;width:100%;height:112px;margin-top:22px;cursor:pointer;overflow:visible}
+#ages text{font-size:16px;fill:currentColor}
+@media(min-width:900px){
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:0 56px;align-items:center}
+.side{display:flex;flex-direction:column}.how{order:2;margin:0 0 1.1em}
+.told{text-align:left;margin-top:0}.told p{margin-inline:0}.tools .row{justify-content:flex-start}
+.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+body{font-size:20px}.small{font-size:17px}}
+/* what each one sings */
+.songs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}#songs{margin:18px auto 26px}.aside{align-items:center}
+.songs button{text-align:left;padding:12px 14px;border:1px solid var(--hair);line-height:1.25}
+.songs button:hover,.songs .on{border-color:currentColor}
+.songs b{font-weight:600}
+.songs svg{display:block;width:100%;height:auto;margin-top:6px}
+.songs text{font-style:italic;font-weight:600;font-size:25px;fill:currentColor}
+.songs .n{fill:var(--paper);stroke:currentColor;stroke-width:1.7;transform-box:fill-box;transform-origin:center}.songs .lit{fill:var(--mark);stroke:var(--mark);transform:scale(1.6)}
+table{border-collapse:collapse;width:100%;font-size:inherit;margin:4px 0 0}
+th,td{text-align:left;font-weight:400;vertical-align:top;padding:9px 12px 9px 0;border-top:1px solid var(--hair)}
+thead th{border:0;color:var(--soft);font-size:16px;padding-bottom:2px}
+tbody th{font-weight:600}
+label{display:block}
+input[type=date]{min-height:48px;padding:6px 12px;border:1.5px solid currentColor;background:transparent;border-radius:0;font-size:19px;margin-top:6px;max-width:100%}
+.bars{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px 14px;align-items:center;margin:0}
+.bars dt{font-weight:600}.bars dd{margin:0}.bars span{display:block;height:15px;background:var(--mark)}
+.letter{font-size:clamp(21px,2.3vw,26px);line-height:1.45}
+.letter p{max-width:36em}.letter .row{margin:.2em 0 1em}
+.letter p:last-child{margin-bottom:0}
+@media(prefers-reduced-motion:reduce){*,#clock,#clock svg *{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band struck" id="clock">
+ <div class="cols">
+  <div class="side">
+   <h1>La pregunta de Kepler</h1>
+   <p class="lead">En 1619 Kepler escribió que los seis planetas cantan, y se preguntó si podían dar un acorde todos juntos más de una vez en la historia del mundo. No tenía cómo contarlo. Son veinte veces en siete mil años.</p>
+   <p class="how">Esto es un reloj de seis agujas. Cada una señala la nota que canta su planeta. Cuando las seis caen en las tres notas de un acorde, da la hora y se pone rojo.</p>
+   <div class="told">
+    <p id="when">21 de octubre del 120 a. C.</p>
+    <p id="what">Da la hora: mi mayor. La voz que más se aparta se va 2,7 centésimas de semitono.</p>
+    <p id="tale">El más puro de los veinte.</p>
+   </div>
+   <div class="tools">
+    <div class="row"><button id="prev" type="button">Anterior</button><button id="play" class="main" type="button">Escuchar</button><button id="next" type="button">Siguiente</button></div>
+    <div class="drag"><svg id="curve" aria-hidden="true"></svg><input id="days" type="range" min="-45" max="45" step="0.05" value="0" aria-label="Días antes o después de la fecha"></div>
+    <div class="ends"><span>45 días antes</span><span>45 días después</span></div>
+    <p class="cap">Cuanto más baja la línea, más afinados. Se puede arrastrar.</p>
+   </div>
+  </div>
+  <div class="side">
+   <div class="face"><svg id="dial" viewBox="-14 6 428 388" role="img" aria-label="Esfera con las doce notas de la octava y seis agujas, una por planeta"></svg></div>
+   <ul id="voices"></ul>
+  </div>
+ </div>
+ <svg id="ages" role="img" aria-label="Los veinte acordes entre el 3993 antes de Cristo y el año 3000"></svg>
+ <p class="cap">Los veinte acordes. Cuanto más alta la raya, más puro. Toca una.</p>
+</header>
+
+<main>
+<section class="band"><div class="two">
+ <div><h2>Qué canta un planeta</h2>
+ <p>Kepler miraba los planetas desde el Sol y medía cuánto avanza cada uno en un día. Cerca del Sol corren, y cantan agudo. Lejos van despacio, y cantan grave. Cada uno sube y baja una vez por vuelta y nunca se sale de su trozo de escala, que en la esfera es la franja clara de su anillo.</p>
+ <p>La Tierra solo tiene dos notas, sol y sol sostenido, que en el solfeo de entonces se cantaban mi y fa. Kepler apuntó que hasta en las sílabas se adivina que en esta casa reinan la miseria y el hambre, <i lang="la">miseriam et famem</i>. En enero, que es cuando más corremos, nos toca el fa.</p></div>
+ <div><p>Toca una partitura para oír una vuelta entera de ese planeta. Las notas son las que él mandó imprimir, en claves de hoy. Lo que suena es la velocidad de verdad.</p>
+ <p>Su tabla era muy buena. La sacó a mano de las observaciones de Tycho Brahe, y al compararla con las órbitas de la NASA ninguna velocidad falla ni un uno y medio por ciento.</p></div>
+ </div>
+ <div class="songs" id="songs"></div>
+ <div class="two aside"><p>La Luna no entra en el coro. Canturrea aparte, dice Kepler, «sentada junto a la Tierra como junto a una cuna».</p><div class="songs" id="lullaby"></div></div>
+</section>
+
+<section class="band"><div class="two">
+ <div><h2>Por qué tarda tres siglos y medio</h2>
+ <p>La Tierra y Venus apenas se mueven de su nota, y entre las dos solo pueden dar dos consonancias. Kepler empezó por ahí, y es el buen camino: si ellas no están en su sitio, da igual lo que hagan los demás. Y cuando lo están, hay que esperar a Marte, a Júpiter y a Saturno, que tarda casi treinta años en dar una vuelta.</p>
+ <p>Mirar siete mil años día a día son dos millones y medio de días. A uno por minuto, sin dormir, habría tardado casi cinco años. Yo he tardado 26 segundos.</p></div>
+ <div><table>
+ <thead><tr><th>Voces de acuerdo</th><th>Creía Kepler</th><th>He contado</th></tr></thead>
+ <tbody><tr><th scope="row">Cuatro</th><td>cuestión de siglos</td><td>nueve veces al año</td></tr>
+ <tr><th scope="row">Cinco</th><td>decenas de miles de años</td><td>cada tres años</td></tr>
+ <tr><th scope="row">Seis</th><td>quizá una sola vez</td><td>cada tres siglos y medio</td></tr></tbody></table>
+ <p class="small" style="margin-top:14px">Él pensaba en acordes exactos, y exacto no hay ninguno. Aquí se perdona lo que perdona un piano, que no afina puro y nadie se queja: vale todo acorde en el que ninguna voz se vaya más de 7,8 centésimas de semitono. Cada uno dura entre siete y trece horas. Sumados, son ocho días en siete mil años.</p></div>
+ </div>
+</section>
+
+<section class="band"><div class="two">
+ <div><h2>El día que naciste</h2>
+ <label for="born">Pon la fecha y te digo cómo cantaban. No sale de esta página.</label>
+ <input id="born" type="date" min="1900-01-01" max="2200-12-31"></div>
+ <div><p id="day">El día que nació Kepler, el 27 de diciembre de 1571, la voz que más se apartaba se iba 92 centésimas de semitono. De cada 100 días, 63 suenan peor.</p>
+ <p id="life">El mejor acorde de su vida fue el del 1 de mayo de 1578. Tenía seis años.</p>
+ <div class="row"><button id="hearday" type="button">Oír aquel día</button><button id="hearlife" type="button">Oír el mejor de su vida</button></div></div>
+ </div>
+</section>
+
+<section class="band"><div class="two">
+ <div><h2>El día que empezó el mundo</h2>
+ <p>En 1621 dejó otro ejercicio, «propuesto a todos los calculadores astronómicos»: averiguar cómo estaban los planetas al empezar el tiempo. Él proponía el anochecer del 24 de julio del 3993 a. C. en Caldea, con todos en las esquinas del cielo, en cruz, vistos desde el Sol.</p>
+ <p>He mirado dónde estaban. Echando la cuenta atrás cinco mil seiscientos años, a mano, clavó la Tierra. Venus se le salía del sitio, y él mismo lo avisa. Solo perdió a Mercurio, que en ese tiempo da veintitrés mil vueltas, y de ese ya no se fiaba.</p>
+ <div class="row"><button id="hearfirst" type="button">Oír aquel anochecer</button></div></div>
+ <div><p class="small">Cuánto se separa cada uno del sitio que le daba</p><dl class="bars" id="misses"></dl>
+ <p style="margin-top:18px">Cantar, cantaban mal: la peor voz se iba un semitono entero, como cualquier otro día.</p></div>
+ </div>
+</section>
+
+<section class="band red"><div class="letter">
+ <h2>Señor Kepler:</h2>
+ <p>Sí puede ocurrir dos veces. Desde la tarde en que usted puso la Creación hasta el año 3000 son veinte, y diecisiete ya habían pasado cuando lo preguntó. La próxima es la noche del 11 al 12 de septiembre de 2075.</p>
+ <p>Escribió que, si una destacaba entre varias, sería la marca de la Creación. Destaca la del 21 de octubre del 120 antes de Cristo. Para entonces el mundo ya llevaba un rato hecho.</p>
+ <p>La mejor que le tocó a usted fue la del 1 de mayo de 1578. Le faltó menos de una centésima de semitono para entrar en la lista, y usted tenía seis años.</p>
+ <div class="row"><button id="hearsix" type="button">Oír la de 1578</button></div>
+ <p>Exacta no hay ninguna. En eso tenía usted razón.</p>
+ <p>Promete una corona a quien mejor exprese esta música, y a Venus por esposa. La corona es de los seis. A Venus no la puedo aceptar: sin ella se cae el acorde.</p>
+ <p>Feliz cumpleaños.</p>
+ <p><i>Un calculador astronómico</i></p>
+</div></section>
+
+<section class="band"><div class="two small">
+ <div><h2 style="color:var(--ink)">Qué hay de verdad</h2>
+ <p>En el espacio no suena nada, y Kepler lo sabía: «en el cielo no hay voces ni sonidos». La nota de verdad de la Tierra es una vuelta al año, treinta y tres octavas y media por debajo de la que oyes. Para que quepan en un coro, Saturno va tres octavas más arriba que ella, Júpiter dos y Mercurio una más abajo. Las octavas no cambian el acorde.</p>
+ <p>Urano y Neptuno no están porque en 1619 nadie los conocía.</p>
+ <p>La página calcula las notas con la ecuación de Kepler y unas pocas correcciones, porque los planetas se estorban. En sesenta mil fechas al azar se separa de las órbitas del JPL de la NASA (DE441 y DE406) menos de tres milésimas de semitono.</p>
+ <p>El número veinte depende de la vara. Con la del piano, el del año 784 se queda en la raya. Perdonando una décima de semitono serían sesenta y cuatro, que son las rayitas cortas de la línea.</p></div>
+ <div><p>Las fechas anteriores a 1582 van en el calendario juliano. La Tierra ha ido frenando y nadie sabe a qué hora exacta fue algo hace tanto: doy el día, y en los más antiguos puede bailar uno.</p>
+ <p>En 1979 Willie Ruff y John Rodgers ya hicieron sonar <a href="https://yahootuninggroupsultimatebackup.github.io/tuning/topicId_33947.html">264 años de esta música</a>, desde el día en que nació Kepler. No he encontrado a nadie que haya publicado las fechas de los acordes, aunque no lo he buscado a fondo.</p>
+ <p>Las citas son del latín, y la traducción es mía: <i>Harmonices mundi</i>, libro V, en las <a href="https://archive.org/details/joanniskeplerias05kepl">obras completas, tomo V</a>, páginas 287 a 300, y las notas al <i>Mysterium cosmographicum</i>, en el <a href="https://archive.org/details/joanniskeplerias01kepl">tomo I</a>, página 186. Las órbitas, del <a href="https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/">JPL</a>.</p>
+ <p>Hecho en la Navidad de 2026, para el 27 de diciembre, que Kepler cumple 455 años. En el calendario de ahora nació el día de Reyes.</p></div>
+</div></section>
+</main>
+
+<script>{
+'use strict';
+const $ = id => document.getElementById(id), TAU = 2 * Math.PI, mod = (a, b = 1200) => ((a % b) + b) % b, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- The six notes. A planet's is how fast it goes round as seen from the Sun, in hundredths of a semitone.
+   Kepler's equation on an ellipse that changes slowly; for Mars and the Earth a few pulls; for Saturn and Jupiter a table of what they do to each other ---------- */
+const MODEL = [
+  {"M":[5.535163718695,213.1939718819,-0.01033086838127,-0.003629454161808,-0.0003716514286053],"e":[0.0555688178,-0.00379837167,-0.000454414284,-0.000121356641,-1.20405881e-05],"c":[-12890.1287,0.0519595876,0.00991679363],"t0":262500.0,"step":400,
+   "table":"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"},
+  {"M":[0.3494004848408,529.6530253765,-0.001241269579698,0.000238803357865,1.872618547556e-05],"e":[0.0484830985,0.00169091349,4.25519243e-05,3.11560691e-05,3.62531429e-06],"c":[-11315.4272,-0.0102147466,-0.00209929948],"t0":262500.0,"step":400,
+   "table":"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"},
+  {"M":[0.3381730722043,3340.53494187,0.0001399762602459,-0.0001204319930643,-2.542257078257e-05,-1.96312862162e-06],"e":[0.0934019044,0.000905687144,-8.09088667e-06,-4.73516713e-07,-1.23646211e-08],"c":[-8127.15529,-0.000171400646,-6.4235004e-06],"pulls":[[0.215,0.205,5621.843],[0.179,-2.291,2810.921],[0.104,-0.424,2281.23],[0.065,-2.918,2942.463]]},
+  {"M":[6.240047819684,6283.019681326,-0.0002942623024093,-0.0001125417704444,-3.794141776663e-05,-3.377623900625e-06],"e":[0.0167073086,-0.000415701173,-9.58298894e-06,8.60706291e-07,5.36401062e-08],"c":[-7033.524,-0.00468843885,-0.000946717622],"pulls":[[0.672,0.433,77713.765],[0.058,1.271,7860.419]]},
+  {"M":[0.880003782071,10213.28463395,0.002334557972323,7.211253594279e-05,3.221394971301e-07,-3.77662843019e-08],"e":[0.00677189178,-0.000477828123,9.76716712e-06,4.97752129e-07,1.95469347e-08],"c":[-6192.43816,0.000410084494,0.00010507282],"pulls":[]},
+  {"M":[3.050747209225,26087.87541658,9.969973752327e-06,-4.68447206726e-06,-1.146874493716e-06,-6.702166331218e-08],"e":[0.205632042,0.000204130328,-2.84848803e-06,-1.76194393e-07,4.55657666e-09],"c":[-4568.9174,-7.14958812e-05,-1.99125881e-05],"pulls":[]}
+];
+const CHORDS = [[365151.8164,8.1,0],[539770.5459,9.43,1],[543259.604,6.24,0],[694382.2585,9.83,1],[741748.566,7.91,0],[755259.0314,8.28,0],[755264.5348,9.05,0],[820793.9967,6.26,0],[820802.9742,8.65,0],[880829.5999,8.27,1],[880836.5207,8.21,1],[898678.8152,7.4,0],[945567.3789,8.05,0],[988720.3665,8.67,0],[988943.8727,6.21,1],[988950.9834,6.04,1],[1010934.8432,9.18,0],[1054096.2323,7.73,0],[1075634.3519,8.83,0],[1283553.1853,6.64,1],[1300612.1605,9.42,0],[1305113.4418,8.26,1],[1361725.233,3.55,1],[1387525.8917,8.03,0],[1387531.4788,6.61,0],[1414364.3288,9.97,0],[1430693.2773,9.19,0],[1444192.8258,6.8,0],[1465730.4288,4.1,0],[1465736.2846,9.29,0],[1500926.5959,9.18,0],[1500934.0826,8.78,0],[1591319.3404,8.66,0],[1591325.1791,4.06,0],[1613167.22,5.31,1],[1613174.109,8.52,1],[1634726.9483,5.11,1],[1638733.609,9.84,1],[1677881.2031,8.54,0],[1677887.001,2.71,0],[1699424.8909,9.29,0],[1725287.9162,9.25,1],[1868190.4226,9.57,0],[1868195.817,9.5,0],[1929328.823,7.18,1],[1929335.9891,9.83,1],[1946633.3096,5.35,1],[1950888.8861,9.43,1],[2007501.0976,7.85,1],[2007508.0406,8.38,1],[2016025.8827,9.86,1],[2102587.5327,9.07,1],[2297542.8421,8.55,1],[2344952.5668,9.99,0],[2392630.8536,8.08,1],[2405419.1515,8.71,1],[2479192.5428,7.09,1],[2544465.4999,8.99,1],[2553119.6672,8.55,0],[2631020.055,6.21,1],[2631027.1887,9.48,1],[2652586.9015,8.24,1],[2739439.5086,9.63,0],[2811990.7882,5.05,1]];
+const RANK = [0,37.0,43.9,48.4,52.1,55.3,58.2,61.0,63.5,65.8,67.7,69.4,71.0,72.5,73.9,75.2,76.4,77.6,78.6,79.6,80.5,81.5,82.3,83.1,83.9,84.7,85.4,86.2,86.9,87.5,88.2,88.9,89.5,90.1,90.8,91.4,92.0,92.6,93.2,93.8,94.4,95.0,95.6,96.2,96.9,97.5,98.0,98.6,99.2,99.8,100.4,101.0,101.6,102.2,102.7,103.2,103.9,104.4,105.0,105.6,106.2,106.8,107.4,107.9,108.5,109.1,109.7,110.2,110.8,111.4,112.0,112.6,113.2,113.8,114.4,115.0,115.7,116.3,117.0,117.6,118.2,118.9,119.6,120.2,121.0,121.7,122.5,123.2,124.0,124.8,125.7,126.6,127.6,128.6,129.7,131.0,132.3,134.1,136.2,139.2,154];
+const NAMES = ['Saturno', 'Júpiter', 'Marte', 'Tierra', 'Venus', 'Mercurio'], poly = (a, x) => a.reduceRight((s, c) => s * x + c, 0);
+for (const m of MODEL) if (m.table) { const b = atob(m.table), v = new DataView(new ArrayBuffer(b.length)); for (let i = 0; i < b.length; i++) v.setUint8(i, b.charCodeAt(i)); m.rest = Float64Array.from({ length: b.length / 2 }, (_, i) => v.getInt16(2 * i, true) * .02); }
+function note(i, jd) {
+  const m = MODEL[i], x = (jd - 2451545) / 365250, M = poly(m.M, x), e = poly(m.e, x); let E = M + e * Math.sin(M);
+  for (let k = 0; k < 5; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  let c = 1200 * Math.log2(Math.sqrt(1 - e * e) / (1 - e * Math.cos(E)) ** 2) + poly(m.c, x);
+  if (m.pulls) for (const [a, f, w] of m.pulls) c += a * Math.sin(w * x + f);
+  if (m.rest) { const t = m.rest, u = (jd - m.t0) / m.step, j = Math.min(t.length - 3, Math.max(1, Math.floor(u))), f = u - j; c += -f * (f - 1) * (f - 2) / 6 * t[j - 1] + (f + 1) * (f - 1) * (f - 2) / 2 * t[j] - (f + 1) * f * (f - 2) / 2 * t[j + 1] + (f + 1) * f * (f - 1) / 6 * t[j + 2]; }
+  return c;
+}
+const notes = (jd, many = 6) => Array.from({ length: many }, (_, i) => note(i, jd));
+const FIFTH = 1200 * Math.log2(3 / 2), MODES = [[0, 1200 * Math.log2(5 / 4), FIFTH], [0, 1200 * Math.log2(6 / 5), FIFTH]], PIANO = (400 - MODES[0][1] + FIFTH - 700) / 2;
+function fit(n) { // the pure triad nearest to these notes, and how far off the worst of them is
+  let off = 1e9, root = 0, mode = 0;
+  MODES.forEach((tones, m) => {
+    const roots = n.map(v => tones.map(t => mod(v - t)));
+    for (const own of roots) for (const from of own) { // the shortest arc that begins here and holds a root of every voice
+      let far = 0; for (const r of roots) { far = Math.max(far, Math.min(mod(r[0] - from), mod(r[1] - from), mod(r[2] - from))); if (far >= 2 * off) break; }
+      if (far < 2 * off) { off = far / 2; root = mod(from + off); mode = m; }
+    }
+  });
+  return { off, root, mode };
+}
+const offAt = jd => fit(notes(jd)).off;
+
+/* ---------- Dates: Julian before October 1582. The clocks of long ago ran ahead, because the Earth turned faster ---------- */
+const MONTHS = 'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ');
+const lag = year => (32 * ((year - 1820) / 100) ** 2 - 20) / 86400;
+function dayOf(y, m, d) { if (m < 3) { y--; m += 12; } const a = Math.floor(y / 100), greg = y > 1582 || y === 1582 && (m > 10 || m === 10 && d >= 15); return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + (greg ? 2 - a + Math.floor(a / 4) : 0) - 1524.5; }
+function civil(jd) {
+  jd -= lag(2000 + (jd - 2451545) / 365.25); const z = Math.floor(jd + .5), q = Math.floor((z - 1867216.25) / 36524.25), a = z < 2299161 ? z : z + 1 + q - Math.floor(q / 4), b = a + 1524, c = Math.floor((b - 122.1) / 365.25), d = Math.floor(365.25 * c), e = Math.floor((b - d) / 30.6001), m = e < 14 ? e - 1 : e - 13;
+  return { y: m > 2 ? c - 4716 : c - 4715, m, d: b - d - Math.floor(30.6001 * e) };
+}
+const say = jd => { const { y, m, d } = civil(jd); return `${d} de ${MONTHS[m - 1]} ${y < 1 ? `del ${1 - y} a. C.` : y < 1000 ? `del año ${y}` : `de ${y}`}`; };
+const TODAY = Date.now() / 864e5 + 2440587.5, number = (v, n = 1) => v.toFixed(n).replace('.', ',');
+
+/* ---------- The clock's face: the twelve notes of the octave, with Venus on mi ---------- */
+const DO = 628, NOTE = 'do do♯ re mi♭ mi fa fa♯ sol sol♯ la si♭ si'.split(' '), RING = [48, 70, 92, 114, 136, 158], place = (r, c) => { const a = TAU * c / 1200; return [200 + r * Math.sin(a), 200 - r * Math.cos(a)]; }, xy = (r, c) => place(r, c).map(v => v.toFixed(2)).join(' ');
+const SIGN = ['M-2.5-8.5V4M-5.5-5.5H1.5M-2.5-1C-.5-4 4.5-3.4 4 1 3.6 4 1.6 5 2.6 7.2 3.3 8.6 4.8 8.2 5.6 6.8', 'M-6-4.5C-4.5-8.6 1.2-8 .8-3.4.5 0-2.6 2.6-6 3.4H6.5M3.2-7.5V8.5', 'M2.6 2.2A4.7 4.7 0 1 1-6.8 2.2 4.7 4.7 0 1 1 2.6 2.2M1.3-1.2 6.6-6.5M2.4-6.7H6.8V-2.3', 'M6.4 0A6.4 6.4 0 1 1-6.4 0 6.4 6.4 0 1 1 6.4 0M-6.4 0H6.4M0-6.4V6.4', 'M4.4-3.6A4.4 4.4 0 1 1-4.4-3.6 4.4 4.4 0 1 1 4.4-3.6M0 .8V8.6M-3.4 5H3.4', 'M3.9-1A3.9 3.9 0 1 1-3.9-1 3.9 3.9 0 1 1 3.9-1M-4-9C-3.6-3.7 3.6-3.7 4-9M0 2.9V9M-3 6.2H3'];
+const range = (i, jd) => { const m = MODEL[i], x = (jd - 2451545) / 365250, e = poly(m.e, x), c = poly(m.c, x), k = Math.sqrt(1 - e * e); return [c + 1200 * Math.log2(k / (1 + e) ** 2), c + 1200 * Math.log2(k / (1 - e) ** 2)]; };
+{
+  let s = '<g id="wedges" fill="currentColor" fill-opacity=".2"></g><g id="lanes" fill="none" stroke="currentColor" stroke-opacity=".13" stroke-width="15"></g><g fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width=".8">' + RING.map(r => `<circle cx="200" cy="200" r="${r}"/>`).join('') + '</g><g stroke="currentColor" stroke-width="1"><circle cx="200" cy="200" r="172" fill="none" stroke-width="1.6"/>';
+  for (let i = 0; i < 120; i++) s += `<path d="M${xy(172, i * 10)}L${xy(i % 10 ? 169 : 164, i * 10)}" stroke-width="${i % 10 ? .7 : 2}"/>`;
+  for (let i = 0; i < 16; i++) s += `<path d="M${xy(9.5, i * 75)}L${xy(i % 2 ? 13 : 16, i * 75)}" stroke-width="1.4"/>`;
+  s += '<circle cx="200" cy="200" r="7" fill="currentColor"/></g>' + NOTE.map((n, i) => { const [x, y] = place(i % 6 ? 179 : 185, i * 100); return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${i % 6 ? i < 6 ? 'start' : 'end' : 'middle'}">${n}</text>`; }).join('');
+  s += RING.map((_, i) => `<path id="hand${i}" stroke="currentColor" stroke-width="1.7"/>`).join('') + RING.map((_, i) => `<g id="bead${i}"><circle r="10.4" fill="currentColor"/><path d="${SIGN[i]}" transform="scale(.8)" fill="none" stroke="var(--paper)" stroke-width="1.8" stroke-linecap="round"/></g>`).join('');
+  $('dial').innerHTML = s;
+  $('voices').innerHTML = NAMES.map((n, i) => `<li><svg viewBox="-11 -11 22 22" aria-hidden="true"><path d="${SIGN[i]}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>${n} <b id="sung${i}"></b></li>`).join('');
+}
+let lanes = NaN;
+function drawLanes(jd) { // where each hand can reach
+  if (Math.abs(jd - lanes) < 9000) return; lanes = jd;
+  $('lanes').innerHTML = RING.map((r, i) => { const [a, b] = range(i, jd).map(v => v - DO); return b - a > 1190 ? `<circle cx="200" cy="200" r="${r}"/>` : `<path d="M${xy(r, a - 14)}A${r} ${r} 0 ${b - a + 28 > 600 ? 1 : 0} 1 ${xy(r, b + 14)}"/>`; }).join('');
+}
+function drawWedges(f) { $('wedges').innerHTML = MODES[f.mode].map(t => { const c = f.root - DO + t; return `<path d="M${xy(17, c - PIANO)}L${xy(172, c - PIANO)}A172 172 0 0 1 ${xy(172, c + PIANO)}L${xy(17, c + PIANO)}Z"/>`; }).join(''); }
+const chordName = f => NOTE[Math.round(mod(f.root - DO) / 100) % 12] + ['  mayor', ' menor'][f.mode].replace('  ', ' ');
+
+/* ---------- The chosen moment, and the days around it ---------- */
+const TALES = { 0: 'Por estos siglos se inventa la escritura en Uruk.', 1: 'La Gran Pirámide lleva en pie cosa de un siglo.', 3: 'En Ur reina Ibbi-Sin, el último de sus reyes. Dentro de una semana habrá otro.', 4: 'El segundo en una semana. A Ur le quedan dos años.', 6: 'En el Mediterráneo se está acabando la Edad del Bronce.', 7: 'El más puro de los menores.', 9: 'Empezó un 25 de diciembre por la tarde, siglos antes de que hubiera Navidad.', 10: 'Ese año Senaquerib encierra a Ezequías en Jerusalén.', 11: 'Platón vive. En la República ya ha puesto una sirena a cantar en cada cielo.', 13: 'El año del decreto de Canopo, el primer día bisiesto que se conoce.', 14: 'El más puro de los veinte.', 16: 'Isidoro de Sevilla escribe por entonces que el cielo gira al son de una armonía.', 17: 'El próximo. En España, desde las siete de la tarde hasta las tres de la madrugada.', 19: 'El último antes del año 3000.' };
+const TWENTY = CHORDS.filter(c => c[1] <= PIANO); let now = null, shown = 0;
+function choose(jd, { tale = '', exact = null, index = -1 } = {}) {
+  const f = fit(notes(jd)); let a = 0, b = 0;
+  if (f.off <= PIANO) { while (a > -1 && offAt(jd + a - .01) <= PIANO) a -= .01; while (b < 1 && offAt(jd + b + .01) <= PIANO) b += .01; } else { a = -.2; b = .2; }
+  now = { jd, f, a, b, tale, exact, index }; drawWedges(f); drawLanes(jd); drawCurve(); drawAges(); $('tale').textContent = tale || parts(f, notes(jd)); $('days').value = 0; draw(jd, true);
+}
+function parts(f, n) { // who sings what
+  if (f.off > 12) return ''; const who = [[], [], []]; n.forEach((v, i) => { const d = MODES[f.mode].map(t => Math.abs(mod(v - f.root - t + 600) - 600)); who[d.indexOf(Math.min(...d))].push(NAMES[i]); });
+  return ['La raíz', 'La tercera', 'La quinta'].map((t, i) => who[i].length ? `${t}, ${who[i].join(', ').replace(/, ([^,]*)$/, ' y $1')}` : '').filter(Boolean).join('. ') + '.';
+}
+const nearest = i => choose(TWENTY[i][0], { exact: TWENTY[i][1], index: i, tale: TALES[i] });
+
+/* ---------- Drawing one moment ---------- */
+let struck = true, since = 0, said = 0;
+function draw(jd, words) {
+  const n = notes(jd), f = fit(n), t = performance.now(), ring = f.off <= PIANO + (struck ? .4 : 0) || Math.abs(jd - now.jd) < 1e-6 && now.exact !== null && now.exact <= PIANO; shown = jd;
+  n.forEach((v, i) => { const c = v - DO; $('hand' + i).setAttribute('d', `M${xy(17, c)}L${xy(RING[i] - 9, c)}`); $('bead' + i).setAttribute('transform', `translate(${xy(RING[i], c)})`); });
+  if (ring !== struck && (t - since > 900 || words)) { struck = ring; since = t; $('clock').classList.toggle('struck', ring); if (sound) sound.light(ring); }
+  drawPointer(jd - now.jd);
+  if (!words && t - said < 130) return; said = t;
+  n.forEach((v, i) => { $('sung' + i).textContent = NOTE[Math.round(mod(v - DO) / 100) % 12]; });
+  const off = now.exact !== null && Math.abs(jd - now.jd) < 1e-6 ? now.exact : f.off; $('when').textContent = say(jd);
+  $('what').textContent = `${off <= PIANO ? `Da la hora: ${chordName(f)}.` : off < 12 ? `Casi ${chordName(f)}.` : 'No hay acorde.'} La voz que más se aparta se va ${number(off, off < 20 ? 1 : 0)} centésimas de semitono.`;
+}
+/* the tuning of the ninety days around, which is also what one drags */
+let wide = 0; const CH = 58, down = o => CH - 8 - Math.min(110, o) / 110 * (CH - 14);
+function drawCurve() {
+  const w = wide = $('curve').clientWidth || 340, seen = new Set(); let d = '';
+  for (let x = 0; x <= w; x += 2) seen.add(x); seen.add(w / 2); for (const x of [...seen].sort((a, b) => a - b)) d += `${d ? 'L' : 'M'}${x.toFixed(1)} ${down(offAt(now.jd + (x / w - .5) * 90)).toFixed(1)}`;
+  $('curve').setAttribute('viewBox', `0 0 ${w} ${CH}`); $('curve').innerHTML = `<path d="${d}L${w} ${CH}L0 ${CH}Z" fill="currentColor" fill-opacity=".14"/><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6"/><g id="pointer"><path d="M0-4V${CH}" stroke="currentColor" stroke-width="2.4"/><circle cy="-4" r="7" fill="currentColor"/></g>`;
+}
+function drawPointer(d) { $('pointer')?.setAttribute('transform', `translate(${((d / 90 + .5) * wide).toFixed(1)})`); }
+/* seven thousand years */
+const FIRST = 263185, LAST = 2816788; let ageW = 0; const ageX = jd => 1 + (jd - FIRST) / (LAST - FIRST) * (ageW - 2);
+function drawAges() {
+  const w = ageW = $('ages').clientWidth || 360, base = 80, year = y => ageX(dayOf(y, 7, 1)); let s = `<path d="M0 ${base}H${w}" stroke="currentColor" stroke-width="1.6"/>`;
+  for (let y = -3899; y < 3000; y += 100) s += `<path d="M${year(y).toFixed(1)} ${base}v${(y + 4999) % 1000 === 0 || y === 1 ? 10 : 5}" stroke="currentColor" stroke-width=".9"/>`;
+  for (const [y, t, a] of w > 620 ? [[-3992, '3993 a. C.', 'start'], [-1999, '2000 a. C.', 'middle'], [1, '1', 'middle'], [2000, '2000', 'middle'], [3000, '3000', 'end']] : [[-3992, '3993 a. C.', 'start'], [1, 'año 1', 'middle'], [3000, '3000', 'end']]) s += `<text x="${year(y).toFixed(1)}" y="${base + 26}" text-anchor="${a}">${t}</text>`;
+  for (const [jd, off] of CHORDS) if (off > PIANO) s += `<path d="M${ageX(jd).toFixed(1)} ${base}v-9" stroke="currentColor" stroke-opacity=".55" stroke-width="1"/>`;
+  TWENTY.forEach(([jd, off], i) => { const x = ageX(jd).toFixed(1); s += `<path d="M${x} ${base}V${(base - 22 - (PIANO - off) * 5).toFixed(1)}" stroke="var(--mark)" stroke-width="${i === now.index ? 5 : 2.4}"/>`; });
+  const x = year(1619); s += `<path d="M${x.toFixed(1)} ${base}V22" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3"/><text x="${x.toFixed(1)}" y="14" text-anchor="${w - x < 90 ? 'end' : 'middle'}">1619, lo pregunta</text>`;
+  if (now.index < 0 && now.jd > FIRST - 40 && now.jd < LAST) s += `<path d="M${ageX(now.jd).toFixed(1)} ${base - 2}l-6 -11h12z" fill="currentColor"/>`;
+  $('ages').setAttribute('viewBox', `0 0 ${w} 112`); $('ages').innerHTML = s;
+}
+
+/* ---------- The organ: six pipes, a church, and no vibrato, so that one hears when they lock ---------- */
+const HIGHER = [3, 2, 0, 0, 0, -1], hertz = (i, n) => 261.6256 * 2 ** ((n - DO + 8400) / 1200 + HIGHER[i]);
+const PIPES = [{ fall: .72, many: 18, loud: .15 }, { fall: .8, many: 16, loud: .14 }, { fall: 1, many: 12, loud: .15 }, { fall: 1.25, many: 9, loud: .16 }, { fall: 1.5, many: 7, loud: .12 }, { fall: 1.7, many: 5, loud: .085 }];
+function organ(ac) {
+  const all = ac.createGain(), lamp = ac.createBiquadFilter(), dry = ac.createGain(), wet = ac.createGain(), church = ac.createConvolver(), guard = ac.createDynamicsCompressor(), long = Math.round(ac.sampleRate * 3.4), hall = ac.createBuffer(2, long, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = hall.getChannelData(c); let soft = 0; for (let i = 0; i < long; i++) { const t = i / long; soft += (Math.random() * 2 - 1 - soft) * (.55 - .45 * t); d[i] = soft * Math.exp(-6.5 * t) * Math.min(1, i / 400); } }
+  church.buffer = hall; all.gain.value = 0; lamp.type = 'lowpass'; lamp.frequency.value = 2600; lamp.Q.value = .4; dry.gain.value = .8; wet.gain.value = .55; guard.threshold.value = -9; guard.ratio.value = 6;
+  all.connect(lamp); lamp.connect(dry); lamp.connect(church); church.connect(wet); dry.connect(guard); wet.connect(guard); guard.connect(ac.destination);
+  const pipes = PIPES.map((p, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(), im = new Float32Array(p.many + 1), re = new Float32Array(p.many + 1); for (let k = 1; k <= p.many; k++) im[k] = 1 / k ** p.fall;
+    o.setPeriodicWave(ac.createPeriodicWave(re, im)); g.gain.value = 0; o.connect(g); if (ac.createStereoPanner) { const s = ac.createStereoPanner(); s.pan.value = [-.5, .45, -.25, .2, -.1, .1][i]; g.connect(s); s.connect(all); } else g.connect(all); o.start(); return { o, g };
+  });
+  return {
+    ac, all,
+    sing(n, only = -1, soon = .02) { const t = ac.currentTime; pipes.forEach((p, i) => { p.o.frequency.setTargetAtTime(hertz(i, n[i]), t, soon); p.g.gain.setTargetAtTime(only < 0 || only === i ? PIPES[i].loud * (only === i ? 1.7 : 1) : 0, t, .08); }); },
+    level(v, slow) { all.gain.cancelScheduledValues(ac.currentTime); all.gain.setTargetAtTime(v, ac.currentTime, slow); },
+    light(on) { lamp.frequency.setTargetAtTime(on ? 7500 : 2600, ac.currentTime, .5); }
+  };
+}
+let sound = null, run = null;
+function wake() { if (!sound) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return false; sound = organ(new A()); } sound.ac.resume?.(); return true; }
+const button = on => { $('play').textContent = on ? 'Parar' : 'Escuchar'; };
+function stop(rest) { if (!run) return; const was = run; run = null; sound?.level(0, .35); button(false); if (was.song != null) songOff(was.song); else if (rest) { $('days').value = 0; draw(now.jd, true); } }
+
+/* forty-five days slide into the moment, slower and slower; then its own hours, one by one; then silence */
+const DAYS = 45, ARRIVE = 15, STAY = 9, LEAVE = 2.6;
+const where = s => s < ARRIVE ? now.a - (DAYS + now.a) * (1 - s / ARRIVE) ** 2.3 : now.a + (now.b - now.a) * (s - ARRIVE) / STAY;
+function listen() {
+  stop(); if (!wake()) return; run = { began: performance.now() }; button(true); sound.sing(notes(now.jd - DAYS), -1, .001); sound.light(false); sound.level(.9, .5); requestAnimationFrame(frame);
+}
+function frame(t) {
+  if (!run) return; const s = (t - run.began) / 1000;
+  if (run.song != null) { song(s); return; }
+  if (run.held) { sound.sing(notes(shown)); if (s > 12) return stop(false); requestAnimationFrame(frame); return; }
+  if (s > ARRIVE + STAY) return stop(true);
+  const d = where(Math.max(0, s)); if (s > ARRIVE + STAY - LEAVE && !run.leaving) { run.leaving = true; sound.level(0, LEAVE / 2.2); }
+  sound.sing(notes(now.jd + d)); if (!calm) { $('days').value = d; draw(now.jd + d, false); } requestAnimationFrame(frame);
+}
+$('play').addEventListener('click', () => run && run.song == null ? stop(true) : listen());
+$('days').addEventListener('input', () => { draw(now.jd + +$('days').value, false); if (run && run.song == null) { run.held = true; run.began = performance.now(); sound.level(.9, .1); } });
+$('days').addEventListener('change', () => draw(now.jd + +$('days').value, true));
+const step = by => { const i = now.index >= 0 ? now.index + by : by > 0 ? TWENTY.findIndex(c => c[0] > now.jd) : TWENTY.findLastIndex(c => c[0] < now.jd), again = run && run.song == null; stop(); nearest(i < 0 && by > 0 ? 0 : (i + TWENTY.length) % TWENTY.length); if (again) listen(); };
+$('prev').addEventListener('click', () => step(-1)); $('next').addEventListener('click', () => step(1));
+$('ages').addEventListener('click', e => { const x = e.clientX - $('ages').getBoundingClientRect().left, again = run && run.song == null; let best = 0; TWENTY.forEach((c, i) => { if (Math.abs(ageX(c[0]) - x) < Math.abs(ageX(TWENTY[best][0]) - x)) best = i; }); stop(); nearest(best); if (again) listen(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(true); });
+const go = (jd, about) => { stop(); choose(jd, about); $('clock').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); listen(); };
+
+/* ---------- What each one sings, with the notes he had printed: from its slowest to its fastest and down again. The Moon goes round the Earth, apart ---------- */
+const SONGS = [ // steps on the staff from its lowest line, semitones from the first note, clef and the step it sits on
+  { clef: 'F', line: 6, at: [0, 1, 2, 1, 0], up: [0, 2, 4, 2, 0], says: 'una tercera mayor', takes: 'veintinueve años y medio' }, { clef: 'F', line: 6, at: [0, 1, 2, 1, 0], up: [0, 2, 3, 2, 0], flat: [2], says: 'una tercera menor', takes: 'doce años' },
+  { clef: 'G', line: 2, at: [1, 2, 3, 4, 5, 4, 3, 2, 1], up: [0, 2, 4, 5, 7, 5, 4, 2, 0], flat: [3, 5], says: 'casi una quinta', takes: 'casi dos años' }, { clef: 'G', line: 2, at: [2, 3, 2], up: [0, 1, 0], flat: [1], says: 'un semitono', takes: 'un año' },
+  { clef: 'G', line: 2, at: [7, 7, 7], up: [0, 0, 0], says: 'siempre la misma', takes: 'siete meses y medio' }, { clef: 'G', line: 2, at: [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 5, 2, 0, -2], up: [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 12, 7, 4, 0], says: 'una octava y una tercera', takes: 'tres meses' },
+  { clef: 'G', line: 2, at: [2, 3, 4, 5, 4, 3, 2], up: [0, 2, 4, 5, 4, 2, 0], says: 'una cuarta', takes: 'veintisiete días' }];
+function moon(jd) { // how fast it goes: the rate of the first terms of its longitude, in the same measure as the planets and three octaves down
+  const r = Math.PI / 180, t = jd - 2451545, D = 12.190749, A = 13.064993, S = .9856, d = (297.85 + D * t) * r, a = (134.963 + A * t) * r, s = (357.529 + S * t) * r;
+  return 1200 * Math.log2(r * (13.176396 + r * (6.288774 * A * Math.cos(a) + 1.274027 * (2 * D - A) * Math.cos(2 * d - a) + .658314 * 2 * D * Math.cos(2 * d) + .213618 * 2 * A * Math.cos(2 * a) - .185116 * S * Math.cos(s)))) - 3600;
+}
+SONGS.forEach((g, i) => { // the last whole turn, from its slowest
+  if (i === 6) { const A = 13.064993; Object.assign(g, { name: 'La Luna', pipe: 4, tone: moon, period: 360 / A, from: TODAY - 360 / A - mod(134.963 - 180 + A * (TODAY - 2451545), 360) / A }); }
+  else { const m = MODEL[i], x = (TODAY - 2451545) / 365250, h = 1e-4, rate = (poly(m.M, x + h) - poly(m.M, x)) / h / 365250, period = TAU / rate; Object.assign(g, { name: NAMES[i], pipe: i, tone: jd => note(i, jd), period, from: TODAY - period - mod(poly(m.M, x) - Math.PI, TAU) / rate }); }
+});
+function card(g, i) {
+  const y = p => 58 - p * 5, gap = Math.min(50, 216 / (g.at.length - 1)), x = k => 66 + k * gap; let s = '';
+  for (let p = 0; p < 10; p += 2) s += `<path d="M4 ${y(p)}H296" stroke="currentColor" stroke-width=".9"/>`;
+  s += `<text x="12" y="${y(g.line) + 8}">${g.clef}</text>`;
+  g.at.forEach((p, k) => { if (p === -2) s += `<path d="M${x(k) - 9} ${y(-2)}h18" stroke="currentColor" stroke-width=".9"/>`; if (g.flat?.includes(k)) s += `<path d="M${x(k) - 15} ${y(p) - 13}v17c4-1.500 6.500-4.500 6-7-.500-2-3.500-2-6 .5" fill="none" stroke="currentColor" stroke-width="1.400"/>`; s += `<path class="n" d="M${x(k)} ${y(p) - 6}l5.6 6-5.6 6-5.6-6z"/>`; });
+  return `<button type="button" id="song${i}" aria-label="Oír a ${g.name}"><b>${g.name}</b>, ${g.says}<br><span class="small">Una vuelta, ${g.takes}</span><svg viewBox="0 0 300 78" aria-hidden="true">${s}</svg></button>`;
+}
+$('songs').innerHTML = SONGS.slice(0, 6).map(card).join(''); $('lullaby').innerHTML = card(SONGS[6], 6);
+const light = (i, lit) => $('song' + i).querySelectorAll('.n').forEach((p, k) => p.classList.toggle('lit', k === lit)), songOff = i => { $('song' + i).classList.remove('on'); light(i, -1); }, LASTS = 7;
+function song(s) {
+  const i = run.song, g = SONGS[i], v = g.tone(g.from + g.period * Math.min(1, s / LASTS)); if (s > LASTS) return stop(); if (s > LASTS - .8 && !run.leaving) { run.leaving = true; sound.level(0, .3); }
+  sound.sing(Array(6).fill(v), g.pipe); const f = (v - run.low) / (run.high - run.low), high = Math.max(...g.up), top = g.up.indexOf(high), n = g.up.length, rising = s < LASTS / 2; let best = 0, near = 9;
+  if (high) g.up.forEach((u, k) => { const d = Math.abs(u / high - f); if ((rising ? k <= top : k >= top) && d < near) { near = d; best = k; } }); else best = Math.min(n - 1, Math.floor(s / LASTS * n));
+  if (best !== run.lit) light(i, run.lit = best); requestAnimationFrame(frame);
+}
+SONGS.forEach((g, i) => $('song' + i).addEventListener('click', () => {
+  const same = run && run.song === i; stop(run && run.song == null); if (same || !wake()) return; const all = Array.from({ length: 121 }, (_, k) => g.tone(g.from + g.period * k / 120));
+  run = { began: performance.now(), song: i, low: Math.min(...all), high: Math.max(...all), lit: -1 }; $('song' + i).classList.add('on'); sound.sing(Array(6).fill(all[0]), g.pipe, .001); sound.light(true); sound.level(.9, .15); requestAnimationFrame(frame);
+}));
+
+/* ---------- The day one was born, and the best of one's life ---------- */
+const worse = off => { let q = RANK.findIndex(v => v >= off); if (q < 0) q = 100; return Math.max(0, Math.min(99, 100 - q)); };
+function* search(a, b, floor) { // the best moment between two days: where the five slow ones are nearly there, Mercury is tried by the hour
+  let best = { jd: a, off: floor };
+  for (let t = a, k = 0; t < b; t++, k++) {
+    if (fit(notes(t, 5)).off < best.off + 4) for (let u = t - .5; u < t + .5; u += 1 / 16) { if (u < a || u > b) continue; let o = offAt(u); if (o < best.off + 3) { let at = u, h = 1 / 32; while (h > 1e-3) { for (const v of [at - h, at + h]) { const p = offAt(v); if (p < o) { o = p; at = v; } } h /= 2; } if (o < best.off && at >= a && at <= b) best = { jd: at, off: o }; } }
+    if (k % 1500 === 1499) yield best;
+  }
+  return best;
+}
+const slowly = (gen, done) => { const id = slowly.id = (slowly.id || 0) + 1, go = () => { if (id !== slowly.id) return; const r = gen.next(); r.done ? done(r.value) : setTimeout(go); }; go(); };
+const SIX = CHORDS.find(c => Math.abs(c[0] - 2297542) < 400), KEPLER = dayOf(1571, 12, 27) + .55; let mine = { day: KEPLER, life: SIX[0], exact: SIX[1], tale: 'Casi. Kepler tiene seis años.' };
+function born() {
+  const v = $('born').value.split('-').map(Number); if (v.length < 3 || !(v[0] >= 1900) || v[0] > 2200) return;
+  const day = dayOf(...v) + .5 + lag(v[0]), off = offAt(day), date = say(day); mine = { day, life: null }; $('hearlife').disabled = true; $('hearlife').textContent = 'Oír el mejor de tu vida';
+  $('day').textContent = `El ${date} la voz que más se aparta se va ${number(off, off < 20 ? 1 : 0)} centésimas de semitono. De cada 100 días, ${worse(off)} suenan peor.`;
+  if (day > TODAY) { $('life').textContent = 'Ese día aún no ha llegado.'; return; }
+  $('life').textContent = 'Buscando el mejor acorde de tu vida…';
+  slowly(search(day - .5, TODAY, 200), b => {
+    mine.life = b.jd; mine.tale = 'El mejor acorde de tu vida, de momento.'; $('hearlife').disabled = false; const first = `El mejor acorde de tu vida, de momento, fue el ${say(b.jd)}: ${chordName(fit(notes(b.jd)))}, a ${number(b.off)} centésimas.`; $('life').textContent = first;
+    slowly(search(TODAY, Math.min(LAST, TODAY + 365.25 * 150), b.off), n => { $('life').textContent = first + (n.off < b.off ? ` Lo supera el del ${say(n.jd)}.` : ' No lo supera ninguno en siglo y medio.'); });
+  });
+}
+$('born').addEventListener('change', born);
+$('hearday').addEventListener('click', () => go(mine.day, { tale: mine.day === KEPLER ? 'El día que nació Kepler.' : 'El día que naciste.' }));
+$('hearlife').addEventListener('click', () => mine.life && go(mine.life, { exact: mine.exact ?? null, tale: mine.tale }));
+$('hearsix').addEventListener('click', () => go(SIX[0], { exact: SIX[1], tale: 'Casi. Kepler tiene seis años.' }));
+$('hearfirst').addEventListener('click', () => go(dayOf(-3992, 7, 24) + 15.7 / 24 + lag(-3992), { tale: 'El anochecer en que Kepler ponía la Creación.' }));
+const MISS = [['Tierra', .5], ['Saturno', 2.4], ['Marte', 3.4], ['Júpiter', 8.1], ['Venus', 14.4], ['Mercurio', 137]];
+$('misses').innerHTML = MISS.map(([n, d]) => `<dt>${n}</dt><dd><span style="width:${Math.max(.6, d / 1.37)}%"></span></dd><dd>${d < 1 ? 'medio grado' : number(Math.round(d), 0) + ' grados'}</dd>`).join('');
+
+nearest(14);
+const redraw = new ResizeObserver(() => { if (Math.abs(($('ages').clientWidth || 0) - ageW) > 1 || Math.abs(($('curve').clientWidth || 0) - wide) > 1) { drawCurve(); drawAges(); drawPointer(shown - now.jd); } }); redraw.observe($('clock'));
+const hot = window.claude?.hot, back = d => { if (d?.born) { $('born').value = d.born; born(); } }; hot?.snapshot?.(() => ({ born: $('born').value })); hot?.ready ? hot.ready(back) : back(hot?.data);
+}</script>
+</body>
+</html>
