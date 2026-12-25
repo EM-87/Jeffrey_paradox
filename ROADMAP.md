@@ -2498,3 +2498,67 @@ Lo que queda, y lo que conviene saber:
 - **En horizontal, con el calendario junto al reloj solar o con el planetario junto al globo,** la nieve
   cae por toda la pantalla y la fila de uvas queda en medio, entre los dos: centrada en la esfera
   taparía los números de abajo.
+
+## El planetario canta: la 40.40 (25 de diciembre)
+
+Con las palabras de Eduardo, después de oír la página de Kepler:
+
+> Lo que me ha dado pie a si no podríamos integrar este motor en el orrery para darle sonido
+> mientras rotas los planetas. […] Pues sí, claro, prueba a ver.
+
+- **Un planeta cogido canta su canción.** Kepler dio a cada uno una voz en 1619: lo deprisa que va
+  visto desde el Sol, más aguda cuanto más corre. Al llevar a Mercurio alrededor sube y baja más de una
+  octava; Venus casi no se mueve de su nota. El que se lleva suena delante y los otros cinco detrás. Al
+  soltarlo, el acorde se queda un momento y se apaga. La Luna canta aparte, con la Tierra debajo, como en
+  la nota al pie de Kepler: «Luna seorsim suam monodiam cantillat, Terris ut cunis assidens». Urano y
+  Neptuno no tienen voz: no se conocían.
+- **En los viajes también**: con las flechas, la fecha o el Sol. A trescientos años por segundo nadie puede
+  seguir una canción, así que los que van demasiado deprisa tararean cerca de su nota media y vuelven a la
+  suya según frena, los lentos primero.
+- **Los anillos de los que están afinados entre sí se encienden**, cada uno con el color de su planeta, de
+  tres en adelante. Con los seis se enciende el Sol y se nota en el dedo, así que un acorde se
+  puede encontrar a mano: con Mercurio cogido, un día es un milímetro de anillo.
+- **El dedo mantenido en el Sol** lleva a la próxima vez que los seis hacen un acorde: deprisa hasta mes y
+  medio antes, y luego cada vez más despacio, para oír cómo se van afinando. La primera es la noche del 11 al
+  12 de septiembre de 2075. El planetario enseña diecinueve de las veinte, porque antes del 3000 a. C. no
+  tiene planetas; pasada la del 2986 vuelve a la primera, en el 2466 a. C. Debajo de la fecha dice qué
+  acorde es; las del 570 y el 617, que llevan la fecha a la romana, con las palabras de Kepler: «Harmonia sex
+  planetarum, generis mollis». Donde la fecha va en signos y no queda sitio, lo dice sobre el cielo.
+- **Cuándo calla**: en una llamada, mientras dan las campanadas, con una alarma sonando y si hay música
+  puesta. No suena al mirar, ni al volver el planetario solo a hoy. De noche, más bajo, como lo demás.
+- **Ajustes avanzados del globo**: «Planetas que cantan» y su volumen, que se oye al moverlo.
+
+Las notas son las de la página ([`regalos/pregunta-de-kepler`](regalos/README.md)), comprobadas contra las
+órbitas del JPL en cuatrocientos días al azar: ninguna se va más de un cuarto de centésima de semitono. El
+sonido se calcula en el teléfono mientras suena: seis tubos de órgano y la iglesia en la que están.
+
+Lo que cazaron las pruebas por el camino:
+
+- Una llamada con el dedo en un planeta: el coro callaba y volvía a empezar cada quinto de segundo.
+- Las luces de un acorde se quedaban encendidas cuando el planetario se iba solo a casa, o pasado el día.
+- El eco de la iglesia seguía sonando después de mandarla callar.
+- El hilo que canta podía arrancar antes de estar apuntado como el que canta, y marcharse en silencio. Salió
+  una vez, con la máquina muy cargada.
+- Un teléfono que no pudiera dar una pista de audio la habría pedido sesenta veces por segundo. Ahora, una.
+
+Rotas a propósito 109 cosas de lo nuevo, veintidós no las notaba ninguna prueba. Dieciocho tienen ya la
+suya: que un acorde que pasa a toda prisa no cuente, que al encender la pantalla no canten solos, la lámpara y el
+tope de volumen del órgano… Las otras cuatro no las notaba nadie porque no se notan, medido, y se quitaron.
+
+Suite entera, a día de hoy: 2820 pruebas. En la última pasada falló una, de las nubes del widget, y era la
+prueba la que se adelantaba a sí misma, no el reloj: corregida, y no falla ninguna. Lint: 0 errores y 115
+avisos, como en la 40.39. APK 40.40 (versión 221), 9 127 165 bytes (55 340 más que la 40.39), md5
+`9467063df0e053b6e4d7482bc556f178`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+
+Y en un Android 11 emulado, con el APK que se entrega: mirando el planetario no hay ninguna pista de audio
+abierta; al coger a Mercurio y llevarlo un mes, el sistema da una y el coro canta; al soltarlo, se van los
+dos. Ningún error. Ahí un segundo de sonido cuesta cuatro de procesador, contra seis milésimas en esta
+máquina, así que no sirve para juzgar si suena sin cortes: eso está medido fuera, y falta oírlo en el M31.
+
+Lo que queda, y lo que conviene saber:
+
+- **No la he oído.** Aquí no hay altavoz: está medido (el tono de cada voz, el volumen contra el de las
+  campanas, que no haya cortes ni golpes), pero cómo suena en el altavoz de un M31 lo tiene que decir él. Si
+  hay que elegir una cosa para mirar, es el retraso entre el dedo y la nota: el sonido lleva 50 ms por
+  delante, y los que ponga el teléfono.
+- **El volumen es el multimedia**, como el del tic-tac: con el teléfono en silencio también se oye.
