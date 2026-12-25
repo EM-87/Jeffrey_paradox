@@ -2545,6 +2545,7 @@ class ClockView @JvmOverloads constructor(
         bubbleX = at.x
         bubbleY = at.y
         bubbleOfWorks = false
+        bubbleWide = false
         bubbleSince = android.os.SystemClock.uptimeMillis()
         invalidate()
     }
@@ -2616,15 +2617,18 @@ class ClockView @JvmOverloads constructor(
     private var bubbleY = 0f
     private var bubbleSince = 0L
 
-    /** Whether it is of the future's works, which are more to read than a mark's name: longer up, wider, and as many lines as it takes. */
+    /** Whether it is of the future's works, which are more to read than a mark's name: as many lines as it takes, and there is more behind it. */
     private var bubbleOfWorks = false
+
+    /** Whether it is a sentence and not a name, as those are: longer up, and wider. */
+    private var bubbleWide = false
 
     /** Where it was last drawn. */
     private val bubbleBox = RectF()
 
     /** For the tests: that. */
     internal fun bubbleBoxForTest(): RectF = RectF(bubbleBox)
-    private val bubbleLife: Long get() = if (bubbleOfWorks) FUTURE_BUBBLE_MS else BUBBLE_MS
+    private val bubbleLife: Long get() = if (bubbleWide) FUTURE_BUBBLE_MS else BUBBLE_MS
 
     /** For the tests: what the bubble says now, and for how long. */
     internal fun bubbleForTest(): Pair<String?, Long> = bubbleText to bubbleLife
@@ -2857,8 +2861,9 @@ class ClockView @JvmOverloads constructor(
         return null
     }
 
-    private fun showMarkBubble(label: String, x: Float, y: Float, ofWorks: Boolean = false) {
+    private fun showMarkBubble(label: String, x: Float, y: Float, ofWorks: Boolean = false, wide: Boolean = ofWorks) {
         bubbleText = label
+        bubbleWide = wide
         bubbleX = x
         bubbleY = y
         bubbleOfWorks = ofWorks
@@ -2898,7 +2903,8 @@ class ClockView @JvmOverloads constructor(
         // a note is where the address and the room number go and neither
         // fits on one line beside a name.
         // One of the works says too that there is more to be read of it.
-        val lines = if (bubbleOfWorks) wrapBubble("$text\u00A0›", r * 1.05f, Int.MAX_VALUE) else wrapBubble(text, r * 0.62f)
+        val across = r * if (bubbleWide) 1.05f else 0.62f
+        val lines = if (bubbleOfWorks) wrapBubble("$text\u00A0›", across, Int.MAX_VALUE) else wrapBubble(text, across)
         bubbleLines = lines
         val lineH = bubbleTextPaint.descent() - bubbleTextPaint.ascent()
         val padX = r * 0.05f
@@ -8818,9 +8824,10 @@ class ClockView @JvmOverloads constructor(
     /** Whether the journey under way is one the sky has set out on by itself. */
     private var byItself = false
 
-    /** The light on the rings of those in tune, and until when the ones the sky has come to rest on keep it. */
+    /** The light on the rings of those in tune; until when they keep it once the sky has come to rest; and the chord it rests on, if it is one, for as long as it does. */
     private val ringLight = RingLight()
     private var litUntil = NEVER
+    private var restsOn: KeplerVoices.Chord? = null
 
     private fun singThePlanets(at: Long, moving: Boolean) {
         val singers = singers
@@ -8850,10 +8857,14 @@ class ClockView @JvmOverloads constructor(
                 else -> SkyChoir.ARRIVED_MS
             }
             singers.rest(stays)
-            // The rings of a chord are lit for as long as the sky stands on it.
-            litUntil = if (song.chord != null) Long.MAX_VALUE else now + stays
+            litUntil = now + stays
+            restsOn = song.chord
         }
-        val lit = singing || now < litUntil
+        // The rings of a chord are lit for as long as the sky stands on it,
+        // which may be left standing until the day has gone by, or go home
+        // by itself.
+        if (restsOn != null && KeplerVoices.chordOn(SkySong.dayOf(at)) !== restsOn) restsOn = null
+        val lit = singing || !moving && (restsOn != null || now < litUntil)
         if (lit || ringLight.on) ringLight.step(now, if (lit) song.company else null, song.chord != null)
     }
 
@@ -8870,6 +8881,7 @@ class ClockView @JvmOverloads constructor(
         singing = false
         heard = false
         litUntil = NEVER
+        restsOn = null
         ringLight.out()
     }
 
@@ -8899,7 +8911,7 @@ class ClockView @JvmOverloads constructor(
         val chord = song.chord ?: return
         val under = OrreryDial.chordName(resources, chord, latin = orreryScript() == OrreryYear.Script.ROMAN)
         if (writesDate && dateShare > 0.5f && orreryCaption() == under) return
-        showMarkBubble(OrreryDial.chordName(resources, chord), width / 2f, height / 2f - dialRadius() * 0.7f)
+        showMarkBubble(OrreryDial.chordName(resources, chord), width / 2f, height / 2f - dialRadius() * 0.7f, wide = true)
     }
 
     /** For the tests: how brightly the rings are lit, and the Sun. */

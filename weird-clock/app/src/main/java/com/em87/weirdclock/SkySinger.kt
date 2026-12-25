@@ -119,7 +119,7 @@ class SkySinger(
             var pieces = 0
             var late = 0
             while (performer === me) {
-                if (++pieces % listensEvery == 0 && hushed()) choir.hush()
+                if (++pieces % listensEvery == 0 && hushed()) giveWay(choir)
                 choir.fill(piece, PIECE_FRAMES, volume)
                 inHand.clear()
                 inHand.put(piece)
@@ -143,6 +143,17 @@ class SkySinger(
                 if (this.choir === choir) this.choir = null
             }
         }
+    }
+
+    /**
+     * Stops, and is not to be asked for more: a hand that goes on turning a
+     * planet through a call asks sixty times a second, and each time would
+     * have it begin again until it next heard there was one. Whoever comes
+     * after it asks first, as everybody does — see [sing].
+     */
+    private fun giveWay(choir: SkyChoir) {
+        synchronized(lock) { if (this.choir === choir) this.choir = null }
+        choir.hush()
     }
 
     /** Leaves, unless it has been asked for something this very moment. */

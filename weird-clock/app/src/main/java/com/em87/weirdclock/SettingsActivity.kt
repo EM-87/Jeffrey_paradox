@@ -529,7 +529,9 @@ class SettingsActivity : AppCompatActivity() {
         private var planets: SkySinger? = null
 
         protected fun planetsHeard(level: Float) {
-            val heard = planets ?: SkySinger({ OnTheLine.now(requireContext()) }).also { planets = it }
+            // Asked from the thread that sings, which may outlast this screen.
+            val phone = requireContext().applicationContext
+            val heard = planets ?: SkySinger({ OnTheLine.now(phone) }).also { planets = it }
             heard.volume = level
             heard.sample()
         }

@@ -463,8 +463,8 @@
     <string name="orrery_aligned">%1$s in line</string>
     <!-- The six planets Kepler knew, all on notes of one chord: "All six planets in one chord: E minor". -->
     <string name="orrery_chord">All six planets in one chord: %1$s</string>
-    <string name="chord_major">%1$s major</string>
-    <string name="chord_minor">%1$s minor</string>
+    <string name="chord_major">%1$s\u00A0major</string>
+    <string name="chord_minor">%1$s\u00A0minor</string>
     <!-- The twelve notes, from C. -->
     <string-array name="chord_notes">
         <item>C</item>

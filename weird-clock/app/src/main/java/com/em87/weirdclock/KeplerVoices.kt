@@ -331,9 +331,11 @@ object KeplerVoices {
 
     /**
      * How many of six voices are in tune together, whichever they are, for
-     * somebody who turns them to see how they come: Kepler has three of them
-     * meeting often enough, four now and then in a century, five in tens of
-     * thousands of years, and the six he could not say that they had twice.
+     * somebody who turns them to see how they come. Kepler has threes often
+     * enough, fours "scattered over centuries, and fives over tens of
+     * thousands of years", and did not know whether the six could ever do
+     * it twice. This lets more pass than he did, for it to be seen coming:
+     * it has a four one day in sixteen.
      *
      * Written over at each [to], as [Tuning] is.
      */

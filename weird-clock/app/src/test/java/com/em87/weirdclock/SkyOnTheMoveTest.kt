@@ -90,6 +90,53 @@ class SkyOnTheMoveTest {
         assertEquals("closed, it ran on", 0L, winding.windBack())
     }
 
+    /**
+     * By a road of its own: where that says, frame by frame, and there when
+     * it is due; told where it ends to whoever asks; stopped by a hand, and
+     * left for anywhere else, for good.
+     */
+    @Test
+    fun `it goes by the road it is given`() {
+        winding.nudge(100L)
+        winding.goBy(5_000L, 400L) { ranMs -> 100.0 + ranMs * 2 }
+        assertTrue(winding.travelling() && !winding.running())
+        assertEquals("where it is going", 5_000L, winding.targetOffsetMs())
+        clock += 100
+        assertEquals(300L, winding.windBack())
+        assertEquals("one frame is two places", 300L, winding.windBack())
+        clock += 299
+        assertEquals(898L, winding.windBack())
+        clock += 1
+        assertEquals("not there when it is due", 5_000L, winding.windBack())
+        assertTrue(!winding.travelling())
+        // Stopped, it stays; and the next journey is an ordinary one.
+        winding.goBy(9_000L, 400L) { ranMs -> 5_000.0 + ranMs }
+        clock += 50
+        winding.stopHere()
+        assertEquals(5_050L, winding.windBack())
+        clock += 1_000
+        assertEquals(5_050L, winding.windBack())
+        winding.goBy(9_000L, 400L) { ranMs -> 5_050.0 + ranMs }
+        clock += 50
+        winding.glideTo(6_100L)
+        clock += 500
+        assertEquals("still on the road it had left", 5_600L, winding.windBack())
+        clock += 500
+        assertEquals(6_100L, winding.windBack())
+        winding.goBy(9_000L, 400L) { ranMs -> 6_100.0 + ranMs }
+        clock += 16
+        winding.run(1_000_000L) { _, _ -> 10.0 }
+        clock += 10
+        assertEquals(6_116L + 100L, winding.windBack())
+        winding.stopHere()
+        winding.goBy(9_000L, 60_000L) { 1.0 }
+        winding.settleForTest()
+        assertEquals("not settled", 9_000L, winding.windBack())
+        winding.goBy(1L, 60_000L) { 1.0 }
+        winding.reset()
+        assertEquals(0L, winding.windBack())
+    }
+
     // ------------------------------------------------------------ the drawing
 
     private val r = 460f

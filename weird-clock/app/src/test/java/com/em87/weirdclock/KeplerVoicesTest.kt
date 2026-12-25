@@ -232,4 +232,54 @@ class KeplerVoicesTest {
         }
         assertTrue(kept > 0)
     }
+
+    /**
+     * Who is in tune with whom, against the long way of finding it: every
+     * voice on every tone of a chord, and how many of the rest are within
+     * twelve cents of either side of it. And how often: Kepler has three of
+     * them meeting often, four scattered over the centuries, and five over
+     * tens of thousands of years.
+     */
+    @Test
+    fun `those in tune with one another`() {
+        val company = KeplerVoices.Company()
+        val all = (1 shl KeplerVoices.SIX) - 1
+        for (c in KeplerVoices.CHORDS) {
+            company.to(KeplerVoices.cents(c.day), all)
+            assertEquals(6, company.many)
+            assertTrue("${company.share.toList()}", company.share.all { it > 0.99f })
+        }
+        val notes = DoubleArray(6)
+        val fifth = 1200 * Math.log(1.5) / Math.log(2.0)
+        val thirds = listOf(1200 * Math.log(1.25) / Math.log(2.0), 1200 * Math.log(1.2) / Math.log(2.0))
+        fun off(cents: Double) = (cents % 1200 + 1200) % 1200
+        fun round(cents: Double) = off(cents).let { minOf(it, 1200 - it) }
+        val times = IntArray(7)
+        val random = java.util.Random(1619)
+        val days = 20_000
+        for (k in 0 until days) {
+            val day = 1_200_000 + random.nextDouble() * 1_600_000
+            KeplerVoices.cents(day, notes)
+            company.to(notes, all)
+            times[company.many]++
+            if (k >= 1_500) continue
+            var most = 0
+            for (third in thirds) for (i in 0 until 6) for (tone in listOf(0.0, third, fifth)) {
+                // The chord with that voice at the low edge of what is let pass.
+                val root = notes[i] - tone + 12.0
+                most = maxOf(most, notes.count { n -> listOf(0.0, third, fifth).any { t -> round(n - root - t) <= 12.0 + 1e-9 } })
+            }
+            assertEquals("day $day", if (most < 3) 0 else most, company.many)
+            assertEquals(company.many >= 3, company.share.any { it > 0f })
+        }
+        println("MEASURE of $days days: ${times[0]} with fewer than three in tune, ${times[3]} with three, ${times[4]} with four, ${times[5]} with five, ${times[6]} with six")
+        assertTrue(times[3] > times[4] && times[4] > times[5] && times[5] > times[6])
+        // Whoever is not singing their own note is not asked.
+        company.to(KeplerVoices.cents(KeplerVoices.CHORDS[14].day), all and 0b000111)
+        assertEquals(3, company.many)
+        assertEquals(listOf(0, 1, 2), company.share.indices.filter { company.share[it] > 0 })
+        company.to(notes, 0)
+        assertEquals(0, company.many)
+        assertTrue(company.share.all { it == 0f })
+    }
 }

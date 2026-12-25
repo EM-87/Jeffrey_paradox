@@ -26,7 +26,12 @@ import java.time.Duration
 class SkySingerTest {
 
     private val heard = ArrayList<Short>()
+
+    /** Whether what is written is waited for, as a loudspeaker has it: otherwise a minute of sound goes by in the blink of an eye. */
+    @Volatile
+    private var inItsOwnTime = false
     private val listener = ShadowAudioTrack.OnAudioDataWrittenListener { _, bytes, _ ->
+        if (inItsOwnTime) Thread.sleep(bytes.size / 4 * 1000L / 48_000)
         val samples = ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder()).asShortBuffer()
         synchronized(heard) { while (samples.hasRemaining()) heard.add(samples.get()) }
     }
@@ -112,6 +117,32 @@ class SkySingerTest {
         assertTrue(singer.performingForTest())
         busy = true
         until("a call comes and it goes on singing") { !singer.performingForTest() }
+    }
+
+    /** Nor does a hand that goes on turning start it again every time it has been stopped: a planet carried through a call is carried in silence. */
+    @Test
+    fun `a call comes with a hand on a planet`() {
+        inItsOwnTime = true
+        val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+        val singer = SkySinger({ busy.get() })
+        fun turning(ms: Int) = repeat(ms / 16) {
+            singer.sing(part)
+            ShadowSystemClock.advanceBy(Duration.ofMillis(16))
+            Thread.sleep(16)
+        }
+        turning(320)
+        until("nothing is heard") { sounds() }
+        busy.set(true)
+        turning(640)
+        synchronized(heard) { heard.clear() }
+        turning(1_600)
+        assertFalse("it stutters through the call", sounds())
+        assertFalse("and there is a thread at it", singer.performingForTest())
+        // And the call over, with the hand still there, it is heard again.
+        busy.set(false)
+        turning(320)
+        until("the call is over and it does not sing") { sounds() }
+        singer.release()
     }
 
     @Test

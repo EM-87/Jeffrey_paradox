@@ -445,8 +445,8 @@
     <string name="sky_opposition">%1$s en su punto más brillante</string>
     <string name="orrery_aligned">%1$s alineados</string>
     <string name="orrery_chord">Los seis planetas en un acorde: %1$s</string>
-    <string name="chord_major">%1$s mayor</string>
-    <string name="chord_minor">%1$s menor</string>
+    <string name="chord_major">%1$s\u00A0mayor</string>
+    <string name="chord_minor">%1$s\u00A0menor</string>
     <string-array name="chord_notes">
         <item>do</item>
         <item>do♯</item>

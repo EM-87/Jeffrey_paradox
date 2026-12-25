@@ -166,4 +166,80 @@ class SkySongTest {
         val d = AstroCalendar.dateAt(SkySong.msOf(KeplerVoices.nextChord(today)!!.day))
         assertEquals(listOf(2075, 9, 12), listOf(d.year, d.month, d.day))
     }
+
+    /**
+     * The way to every chord the sky can show, from the one before it and
+     * from a day's walk: always on, never a leap, there on time; and the
+     * last of it slow enough for the six to be heard coming in.
+     */
+    @Test
+    fun `the road to a chord ends in it, slowly`() {
+        val seen = KeplerVoices.CHORDS.filter { SkyAge.yearOf(SkySong.msOf(it.day)) >= SkyAge.NAKED_EYE_FROM }
+        assertEquals(19, seen.size)
+        for ((k, chord) in seen.withIndex()) {
+            val to = SkySong.msOf(chord.day)
+            for (from in listOf(SkySong.msOf(seen[(k + seen.size - 1) % seen.size].day), to - 3 * CivilDays.DAY_MS, to + 400 * CivilDays.DAY_MS)) {
+                val road = ChordRoad(from, to)
+                assertEquals(from.toDouble(), road.at(0L), 1.0)
+                assertEquals(to.toDouble(), road.at(ChordRoad.LASTS_MS), 1.0)
+                assertEquals(to.toDouble(), road.at(ChordRoad.LASTS_MS + 5_000), 1.0)
+                val song = SkySong()
+                var near = -1L
+                var tuned = -1L
+                var was = from.toDouble()
+                for (ms in 0..ChordRoad.LASTS_MS step 16) {
+                    val at = road.at(ms)
+                    if (from < to) assertTrue("back at $ms ms", at >= was - 1)
+                    was = at
+                    song.at(SkySong.dayOf(at.toLong()), 5_000 + ms, SkySong.NOBODY)
+                    // All six in tune with one another, if not yet as a piano is.
+                    if (song.company.many < 6) near = -1 else if (near < 0) near = ms
+                    // It sets out from another of them, for the most part.
+                    if (song.chord === chord) {
+                        if (tuned < 0) tuned = ms
+                    } else {
+                        assertTrue("in the chord and out of it again: ${chord.day}", tuned < 0)
+                    }
+                }
+                val held = (ChordRoad.LASTS_MS - tuned) / 1000.0
+                val coming = (ChordRoad.LASTS_MS - near) / 1000.0
+                println("MEASURE the chord of %.0f from %.0f days off: together %.1f s before the end, and in it %.1f s".format(chord.day, (to - from) / 86_400_000.0, coming, held))
+                assertTrue("into it $held s before the end", tuned >= 0 && held > 0.2)
+                assertTrue("together $coming s before the end", near >= 0 && coming in 1.0..8.0)
+            }
+        }
+        // The next, from inside one, is the one after it; and from past the last the first.
+        assertEquals(seen[1].day, SkySong.chordAfter(SkySong.msOf(seen[0].day)).day, 0.0)
+        assertEquals(seen[0].day, SkySong.chordAfter(SkySong.msOf(seen.last().day)).day, 0.0)
+        assertEquals(seen[0].day, SkySong.chordAfter(SkySong.msOf(KeplerVoices.CHORDS[0].day)).day, 0.0)
+    }
+
+    /** The light: up in the blink of an eye, down as an ember, and settled when there is nothing more to it. */
+    @Test
+    fun `a ring is lit and goes out`() {
+        val light = RingLight()
+        val company = KeplerVoices.Company().to(KeplerVoices.cents(best), SkySong.ALL)
+        var ms = 10_000L
+        fun go(s: Double, with: KeplerVoices.Company?, chord: Boolean = false) {
+            repeat((s * 60).toInt()) {
+                ms += 17
+                light.step(ms, with, chord)
+            }
+        }
+        go(0.2, null)
+        assertTrue(!light.on && !light.settling)
+        go(0.2, company)
+        assertTrue(light.on && light.settling)
+        assertTrue("${light.lit.toList()}", light.lit.take(6).all { it > 0.6f } && light.lit[6] == 0f)
+        go(1.5, company, chord = true)
+        assertEquals(List(7) { 1f }, light.lit.toList())
+        assertTrue("it goes on for ever", light.on && !light.settling)
+        go(0.6, null)
+        assertTrue(light.lit.all { it > 0.2f && it < 0.6f })
+        go(4.0, null)
+        assertTrue(light.lit.all { it == 0f } && !light.on && !light.settling)
+        go(1.0, company)
+        light.out()
+        assertTrue(light.lit.all { it == 0f } && !light.on)
+    }
 }
