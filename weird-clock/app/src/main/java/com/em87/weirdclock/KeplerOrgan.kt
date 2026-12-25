@@ -126,6 +126,9 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
         private const val CEILING = 0.8f
         private const val LETS_GO_S = 0.25
 
+        /** And for all there is of it, the church as well, to be gone when it has to be. */
+        private const val GONE_S = 0.04
+
         /** What nobody hears: a sixteen-bit sound's own last step but one. */
         private const val NOTHING = 6e-5f
     }
@@ -153,6 +156,8 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
     private var r2 = 0.0
     private val church = Church(rate)
     private var held = 0f
+    private var there = 1f
+    private var staying = 1f
 
     /** Whether there is anything to be heard: nobody has asked for anything, or it has died away. */
     var silent = true
@@ -166,6 +171,7 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
     private val opening = share(OPEN_S).toFloat()
     private val lighting = share(LAMP_S)
     private val lettingGo = (1 - exp(-1 / (rate * LETS_GO_S))).toFloat()
+    private val leaving = (1 - exp(-1 / (rate * GONE_S))).toFloat()
 
     /**
      * Asks a note of each pipe, in cents, and how far open each is to be,
@@ -196,7 +202,13 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
         if (to > 0f) {
             silent = false
             quiet = 0
+            staying = 1f
         }
+    }
+
+    /** All of it to be gone, and what the church is still saying with it, as fast as it can be without a knock. */
+    fun stop() {
+        if (!silent) staying = 0f
     }
 
     private fun stepOf(i: Int): Int = (hertz(i, note[i]) / rate * 4294967296.0).toLong().toInt()
@@ -307,12 +319,15 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
                 u *= less
                 v *= less
             }
-            if (high > top) top = high
+            there += (staying - there) * leaving
+            u *= there
+            v *= there
+            if (high * there > top) top = high * there
             out[from + 2 * k] = (u * volume * 32767f).toInt().coerceIn(-32768, 32767).toShort()
             out[from + 2 * k + 1] = (v * volume * 32767f).toInt().coerceIn(-32768, 32767).toShort()
         }
         // A tenth of a second of next to nothing, with nothing asked for, is the end of it.
-        quiet = if (top < NOTHING && levelAsked == 0f) quiet + BLOCK else 0
+        quiet = if (top < NOTHING && (levelAsked == 0f || staying == 0f)) quiet + BLOCK else 0
         if (quiet > rate / 10) rest()
     }
 
@@ -323,6 +338,8 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
         level = 0f
         levelAsked = 0f
         held = 0f
+        there = 1f
+        staying = 1f
         l1 = 0.0
         l2 = 0.0
         r1 = 0.0
