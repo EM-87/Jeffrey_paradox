@@ -312,12 +312,15 @@ class WidgetCloudsTest {
         val there = CountDownLatch(1)
         val gate = CountDownLatch(1)
         CloudStore.fetch = CloudStore.Fetch { url ->
-            there.countDown()
+            // The clouds' own errand, and not the polar night's, which sets off with it and may get there first.
+            if (PolarNight.LAYER !in url) there.countDown()
             gate.await(60, TimeUnit.SECONDS)
             answer(url)
         }
-        CloudStore.refreshInBackground(context)
-        assertTrue(there.await(60, TimeUnit.SECONDS))
+        // Again until it is away: an errand left by another test may still be on the road, and there is only ever one.
+        val away = System.nanoTime() + 60_000_000_000L
+        do CloudStore.refreshInBackground(context) while (!there.await(50, TimeUnit.MILLISECONDS) && System.nanoTime() < away)
+        assertEquals("the app never went for them", 0L, there.count)
         val before = asked.size
         CloudStore.fetch = CloudStore.Fetch { answer(it) }
         assertFalse(CloudStore.refreshToday(context, noon))
