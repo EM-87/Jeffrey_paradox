@@ -282,7 +282,8 @@ class NightBarTest {
                 // them the face has: the moon on the dial's token, or
                 // what is drawn in the solar system.
                 "cat_sky",
-                "pref_moon_phase", "pref_comets", "pref_zodiac", "pref_orrery_future", "pref_future_works",
+                "pref_moon_phase", "pref_comets", "pref_zodiac", "pref_sky_song", "pref_sky_song_volume",
+                "pref_orrery_future", "pref_future_works",
                 // The month page, which writes its days in its own numerals.
                 "pref_calendar_numerals", "pref_calendar_numerals_digital",
                 "pref_calendar_numerals_sundial", "pref_past_days",

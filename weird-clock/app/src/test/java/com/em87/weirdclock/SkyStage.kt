@@ -148,11 +148,13 @@ abstract class SkyStage {
 
     protected fun ClockView.notes(): DoubleArray = KeplerVoices.cents(SkySong.dayOf(orreryMs()))
 
-    /** A finger held on the Sun for as long as it takes. */
-    protected fun ClockView.pressTheSun() {
-        val sun = width / 2f to height / 2f
-        touch(MotionEvent.ACTION_DOWN, sun)
+    /** A finger held there for as long as it takes. */
+    protected fun ClockView.press(at: Pair<Float, Float>) {
+        touch(MotionEvent.ACTION_DOWN, at)
         idle(700, this)
-        touch(MotionEvent.ACTION_UP, sun)
+        touch(MotionEvent.ACTION_UP, at)
     }
+
+    /** And on the Sun. */
+    protected fun ClockView.pressTheSun() = press(width / 2f to height / 2f)
 }

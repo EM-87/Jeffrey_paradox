@@ -29,6 +29,8 @@ Son veinte veces entre el 24 de julio del 3993 a. C., que es cuando él ponía l
 octubre del 120 a. C.; la próxima, la noche del 11 al 12 de septiembre de 2075. Cuenta como acorde el que afina mejor que un
 piano: ninguna voz a más de 7,82 centésimas de semitono de la tríada pura.
 
+- `partituras.pdf` es una hoja para imprimir: las siete partituras en claves de hoy y dos de los acordes, el más puro y el
+  próximo, con la nota de cada planeta. Sale de `partituras.html`.
 - `buscar.py` los busca en las órbitas del JPL (hay que bajar `de406.bsp`, 300 MB). `acordes.json` es lo que encontró, hasta 10
   centésimas; `referencia.json`, 400 momentos al azar para comparar.
 - `node pregunta-de-kepler/comprobar.js` comprueba la página con su propio código: las notas contra el JPL, los acordes, las

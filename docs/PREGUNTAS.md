@@ -334,6 +334,13 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **Con el reloj abierto suena aunque las campanadas horarias estén apagadas**, y aunque sea hora de noche. Con la app cerrada, solo si están puestas las campanadas en segundo plano.
 * **Probado por Eduardo en su M31 (40.38):** el cambio de hora de las alarmas en horizontal, «excelente, sin bugs»; neblina, ninguna de momento.
 
+**El planetario canta (40.40, 25 de diciembre).** Pedido por Eduardo después de oír la página de Kepler: «si no podríamos integrar este motor en el orrery para darle sonido mientras rotas los planetas».
+
+* **Encendido de fábrica**, con interruptor («Planetas que cantan») y volumen en los ajustes avanzados del globo. Solo suena mientras se mueven: mirarlos no hace ruido.
+* **Va por el volumen multimedia**, como el tic-tac: con el teléfono en silencio también se oye.
+* **Calla** en una llamada, con las campanadas, con una alarma y si hay música puesta.
+* **Idea de Eduardo para otra app:** los planetas del día de tu cumpleaños, y cómo sonaban. Está en el ROADMAP con lo que se puede llevar de aquí.
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Las voces de los planetas</title>
+<meta name="viewport" content="width=device-width">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Music&display=swap">
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box;margin:0}
+body{font:11.2pt/1.36 'EB Garamond',Garamond,serif;color:#1c1815;background:#fff;width:210mm;min-height:296mm;margin:0 auto;padding:15mm 18mm 10mm;display:flex;flex-direction:column}
+h1{font-size:29pt;font-weight:500;line-height:1.05;letter-spacing:-.01em}
+.from{color:#6d635a;margin:1mm 0 4mm}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 9mm}
+p{text-wrap:pretty}
+.songs{margin-top:3.6mm;gap:3mm 9mm}
+.song b,h2{font-weight:600}
+.song small{display:block;color:#6d635a;font-size:9.6pt;line-height:1.25}
+svg{display:block;width:100%;overflow:visible}
+svg text{font-family:'Noto Music';fill:currentColor}
+svg .name{font-family:'EB Garamond',Garamond,serif;font-size:9.6px;paint-order:stroke;stroke:#fff;stroke-width:3.4px;stroke-linejoin:round}
+h2{font-size:14.5pt;font-weight:500;margin:4mm 0 .6mm;padding-top:3mm;border-top:.25mm solid #1c181544}
+.chords{margin-top:2mm}
+.moon{align-self:center;font-style:italic;font-size:12.4pt;line-height:1.4;padding-top:3mm}
+footer{margin-top:auto;padding-top:3mm;color:#6d635a;font-size:8.7pt;line-height:1.3}
+i{font-style:italic}
+</style>
+<h1>Las voces de los planetas</h1>
+<p class="from">Johannes Kepler, <i>Harmonices mundi</i>, libro quinto, capítulo sexto. Linz, 1619</p>
+<div class="two">
+<p>Visto desde el Sol, un planeta corre más cuanto más cerca le pasa. Kepler puso nota a esa velocidad: la más grave, en el punto más lejano; la más aguda, en el más cercano. Una vuelta es subir y bajar una vez.</p>
+<p>Avisa de que suben y bajan sin saltos, «en una tensión continua», y de que las notas de en medio están solo porque «no lo pude expresar de otra manera». Venus, dice, «casi se queda en el unísono».</p>
+</div>
+<div class="two songs" id="songs"></div>
+<h2>Los seis a la vez</h2>
+<p>Se preguntó si podían dar un acorde todos juntos más de una vez en la historia del mundo. Entre el 3993 a. C. y el 3000 lo dan veinte veces. Este es el más puro, y este el próximo:</p>
+<div class="two chords" id="chords"></div>
+<footer>Las partituras, según las <i>Opera omnia</i> de Kepler que editó Christian Frisch (tomo V, 1864, página 294), en claves de hoy. Los acordes están calculados con las órbitas del JPL de la NASA y escritos como suenan en «La pregunta de Kepler», con cada voz en su octava de coro: de verdad van más de treinta octavas por debajo de lo que se oye.</footer>
+<script>
+/* The same notes as in index.html: steps on the staff from its lowest line, clef, and the step it sits on. */
+const SONGS = [
+  ['Saturno', 'una tercera mayor', 'Una vuelta, veintinueve años y medio', 'F', [0, 1, 2, 1, 0], []],
+  ['Júpiter', 'una tercera menor', 'Una vuelta, doce años', 'F', [0, 1, 2, 1, 0], [2]],
+  ['Marte', 'casi una quinta', 'Una vuelta, casi dos años', 'G', [1, 2, 3, 4, 5, 4, 3, 2, 1], [3, 5]],
+  ['Tierra', 'un semitono', 'Una vuelta, un año. Mi, fa, mi: «miseria y hambre»', 'G', [2, 3, 2], [1]],
+  ['Venus', 'siempre la misma', 'Una vuelta, siete meses y medio', 'G', [7, 7, 7], []],
+  ['Mercurio', 'una octava y una tercera', 'Una vuelta, tres meses', 'G', [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 5, 2, 0, -2], []],
+  ['La Luna', 'una cuarta', 'Una vuelta, veintisiete días', 'G', [2, 3, 4, 5, 4, 3, 2], []]
+];
+const line = (x, y, to) => `<path d="M${x} ${y}H${to}" stroke="currentColor" stroke-width=".7"/>`;
+const note = (x, y) => `<path d="M${x} ${y - 5.2}l5 5.200-5 5.200-5-5.200z" fill="#fff" stroke="currentColor" stroke-width="1.700"/>`;
+const flat = (x, y) => `<path d="M${x} ${y - 13}v17c4-1.500 6.500-4.500 6-7-.500-2-3.500-2-6 .5" fill="none" stroke="currentColor" stroke-width="1.200"/>`;
+const clef = (kind, x, bottom) => kind === 'G' ? `<text x="${x}" y="${bottom - 4}" font-size="40">𝄞</text>` : `<text x="${x}" y="${bottom - 3}" font-size="40">𝄢</text>`;
+document.getElementById('songs').innerHTML = SONGS.map(([name, says, takes, kind, at, flats]) => {
+  const y = p => 62 - p * 5, gap = Math.min(46, 218 / (at.length - 1)), x = k => 64 + k * gap;
+  let s = ''; for (let p = 0; p < 10; p += 2) s += line(2, y(p), 298);
+  s += clef(kind, 6, y(0));
+  at.forEach((p, k) => { if (p === -2) s += line(x(k) - 9, y(p), x(k) + 9); if (flats.includes(k)) s += flat(x(k) - 14, y(p)); s += note(x(k), y(p)); });
+  return `<div class="song"><b>${name}</b>, ${says}<small>${takes}</small><svg viewBox="0 7 300 69">${s}</svg></div>`;
+}).join('') + '<p class="moon">«La Luna canturrea aparte su monodia, sentada junto a la Tierra como junto a una cuna.»</p>';
+/* The purest of the twenty and the next: each voice's step from the lowest line of its staff, bass for three and treble for three. */
+const CHORDS = [
+  ['21 de octubre del 120 a. C.', 'Mi mayor', [['Saturno', 'F', 2, 'si'], ['Júpiter', 'F', 2, 'si'], ['Marte', 'F', 9, 'si'], ['Tierra', 'G', 2, 'sol♯'], ['Venus', 'G', 7, 'mi'], ['Mercurio', 'G', 11, 'si']]],
+  ['Noche del 11 al 12 de septiembre de 2075', 'Mi menor', [['Saturno', 'F', 0, 'sol'], ['Júpiter', 'F', 2, 'si'], ['Marte', 'F', 7, 'sol'], ['Tierra', 'G', 2, 'sol'], ['Venus', 'G', 7, 'mi'], ['Mercurio', 'G', 9, 'sol']]]
+];
+document.getElementById('chords').innerHTML = CHORDS.map(([day, kind, voices]) => {
+  const low = { G: 62, F: 134 }, y = (k, p) => low[k] - p * 5;
+  let s = ''; for (const k of ['G', 'F']) { for (let p = 0; p < 10; p += 2) s += line(10, y(k, p), 298); s += clef(k, 15, low[k]); }
+  s += `<path d="M10 ${y('G', 8)}V${low.F}M298 ${y('G', 8)}V${low.F}" stroke="currentColor" stroke-width=".9"/><path d="M6 ${y('G', 8)}c-7 14 3 40-5 ${(low.F - y('G', 8)) / 2}c8 16-2 42 5 ${(low.F - y('G', 8)) / 2}" fill="none" stroke="currentColor" stroke-width="2"/>`;
+  const seen = {};
+  for (const [name, k, p, says] of voices) {
+    const twice = seen[k + p]; seen[k + p] = true;
+    if (!twice) { if (p > 9) s += line(121, y(k, 10), 139); s += note(130, y(k, p)); if (says.endsWith('♯')) s += `<text x="112" y="${y(k, p) + 5}" font-size="17">♯</text>`; }
+    if (!twice) s += `<text class="name" x="146" y="${y(k, p) + 3}">${voices.filter(v => v[1] === k && v[2] === p).map(v => v[0]).join(' y ')}, ${says}</text>`;
+  }
+  return `<div><b style="font-weight:600">${kind}</b><small style="display:block;color:#6d635a;font-size:9.6pt;line-height:1.25">${day}</small><svg viewBox="0 2 300 138">${s}</svg></div>`;
+}).join('');
+</script>
+</html>

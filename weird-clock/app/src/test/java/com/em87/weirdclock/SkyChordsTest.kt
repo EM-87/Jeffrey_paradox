@@ -219,6 +219,23 @@ class SkyChordsTest : SkyStage() {
         assertEquals(emptyList<String>(), choir.told)
     }
 
+    /** It is the Sun that has to be held: anywhere else on the open sky asks what it always has, when some of them are next in line. */
+    @Test
+    fun `a finger held beside the Sun asks for the next alignment`() = onTheSky { sky, _, _ ->
+        val r = sky.dialRadiusForTest()
+        val planets = Orrery.planets.map { sky.placeOf(it) }
+        // As near the Sun as is not the Sun, and as far as can be from any planet.
+        val beside = (0 until 72).map { Math.toRadians(5.0 * it) }
+            .map { (sky.width / 2f + 0.2f * r * Math.cos(it).toFloat()) to (sky.height / 2f + 0.2f * r * Math.sin(it).toFloat()) }
+            .maxBy { at -> planets.minOf { Math.hypot((it.first - at.first).toDouble(), (it.second - at.second).toDouble()) } }
+        assertFalse("that is the Sun", sky.sunAt(beside.first, beside.second))
+        sky.press(beside)
+        assertTrue("it asked for nothing", sky.orreryTravellingForTest())
+        assertTrue("it asked for the chord", AstroCalendar.dateAt(sky.orreryTargetForTest(), 0).year < 2075)
+        idle(1_700, sky)
+        assertTrue("not an alignment", Orrery.aligned(sky.orreryMsForTest(), 12.0).size >= 3)
+    }
+
     /** With nobody to sing it, or a planet on the floor, the Sun is as much of the sky as the rest of it: the next alignment. */
     @Test
     fun `without a choir a finger on the Sun is one on the open sky`() = onTheSky { sky, _, _ ->

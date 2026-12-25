@@ -300,14 +300,14 @@ class MenuIndentTest {
 
         val dial = advancedScreen()
         assertEquals("the moon's row is faded", 1f, rowAlpha(dial, Prefs.MOON_PHASE), 0.001f)
-        for (key in listOf(Prefs.COMETS, Prefs.ZODIAC, Prefs.ORRERY)) {
+        for (key in listOf(Prefs.COMETS, Prefs.ZODIAC, Prefs.SKY_SONG, Prefs.ORRERY)) {
             assertTrue("$key is on the dial's page", dial.findPreference<Preference>(key) == null)
         }
         assertEquals(context.getString(R.string.category_sky), heading(dial))
 
         prefs.edit().putString(Prefs.FACE, Face.HEMISPHERE.key).commit()
         val world = advancedScreen()
-        for (key in listOf(Prefs.COMETS, Prefs.ZODIAC)) {
+        for (key in listOf(Prefs.COMETS, Prefs.ZODIAC, Prefs.SKY_SONG)) {
             assertTrue(
                 "$key is not on the page of the face that draws it",
                 world.findPreference<Preference>(key)?.isVisible == true
@@ -322,7 +322,7 @@ class MenuIndentTest {
         for (face in listOf(Face.DIGITAL, Face.SUNDIAL)) {
             prefs.edit().putString(Prefs.FACE, face.key).commit()
             val other = advancedScreen()
-            for (key in listOf(Prefs.MOON_PHASE, Prefs.COMETS, Prefs.ZODIAC, FaceOptions.CAT_SKY)) {
+            for (key in listOf(Prefs.MOON_PHASE, Prefs.COMETS, Prefs.ZODIAC, Prefs.SKY_SONG, FaceOptions.CAT_SKY)) {
                 assertTrue("$key is on $face's page", other.findPreference<Preference>(key) == null)
             }
         }

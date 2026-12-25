@@ -1,15 +1,15 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 24 de diciembre de 2026 (versión 40.39). Una fila por clave de `Prefs`:
+Generado del código el 25 de diciembre de 2026 (versión 40.40). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
-Claves: 177. Sin ninguna prueba que las nombre: 14.
+Claves: 179. Sin ninguna prueba que las nombre: 14.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
-| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 107 |
-| `pref_face_asked` | no | MainActivity | 117 |
+| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 108 |
+| `pref_face_asked` | no | MainActivity | 118 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |
 | `pref_volume_keys_known` | no | MainActivity | 1 |
@@ -84,6 +84,8 @@ Claves: 177. Sin ninguna prueba que las nombre: 14.
 | `pref_moon_phase` | sí | DialSettings, Face | 21 |
 | `pref_orrery` | no | — | 19 |
 | `pref_zodiac` | sí | Face, MainActivity | 6 |
+| `pref_sky_song` | sí | Face, MainActivity, SettingsActivity | 1 |
+| `pref_sky_song_volume` | sí | Face, MainActivity, SettingsActivity | 1 |
 | `pref_orrery_future` | sí | Face, FutureLog, SettingsActivity | 4 |
 | `pref_future_seen` | no | FutureLog | 2 |
 | `pref_future_works` | sí | Face, SettingsActivity | 2 |
@@ -130,7 +132,7 @@ Claves: 177. Sin ninguna prueba que las nombre: 14.
 | `pref_backup_folder` | sí | Backup, SettingsActivity | 2 |
 | `pref_backup_at` | no | Backup, SettingsActivity | 1 |
 | `pref_test_bells` | sí | SettingsActivity | 3 |
-| `pref_new_year` | sí | BellScheduler, MainActivity, SettingsActivity | 7 |
+| `pref_new_year` | sí | BellScheduler, MainActivity, SettingsActivity | 8 |
 | `pref_new_year_rehearse` | sí | SettingsActivity | 2 |
 | `pref_alarm_enabled` | no | Alarm | 0 |
 | `pref_alarm_time` | no | Alarm | 0 |
@@ -153,8 +155,8 @@ Claves: 177. Sin ninguna prueba que las nombre: 14.
 | `pref_alarm_ramp` | sí | AlarmService, Face | 4 |
 | `pref_gentle_flash` | sí | AlarmScheduler, Face | 5 |
 | `pref_ring_timeout` | sí | AlarmService, Face | 4 |
-| `pref_night_from` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 15 |
-| `pref_night_to` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 15 |
+| `pref_night_from` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 16 |
+| `pref_night_to` | no | BellScheduler, MainActivity, NightBar, Nightstand, WidgetRenderer | 16 |
 | `pref_night_window` | sí | SettingsActivity | 3 |
 | `pref_nag_at` | no | Backup, Nag | 1 |
 | `pref_nag_rounds` | no | Backup, Nag | 0 |
@@ -177,14 +179,14 @@ Claves: 177. Sin ninguna prueba que las nombre: 14.
 | `pref_bubble_y` | no | CountdownService | 0 |
 | `pref_once_migrated` | no | MainActivity | 3 |
 | `pref_alarm_examples` | no | AlarmExamples | 3 |
-| `pref_night_dim` | sí | BellScheduler, Face, MainActivity, SettingsActivity, WidgetRenderer | 22 |
+| `pref_night_dim` | sí | BellScheduler, Face, MainActivity, SettingsActivity, WidgetRenderer | 23 |
 | `pref_lume` | sí | Face, MainActivity, SettingsActivity | 5 |
 | `pref_lume_paint` | sí | Face, MainActivity, SettingsActivity | 2 |
 | `pref_week_start_monday` | no | AlarmCards, MainActivity | 1 |
 | `pref_past_days` | sí | Face, MainActivity | 3 |
 | `pref_timer_on_dial` | no | MainActivity | 2 |
 | `pref_selected_hours` | no | MainActivity, WidgetRenderer | 1 |
-| `pref_overlay_asked` | no | Backup, MainActivity | 117 |
+| `pref_overlay_asked` | no | Backup, MainActivity | 118 |
 
 ## Sin ninguna prueba que las nombre
 

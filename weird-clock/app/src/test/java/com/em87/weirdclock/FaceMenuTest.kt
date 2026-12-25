@@ -98,7 +98,7 @@ class FaceMenuTest {
             Prefs.HAND_SHADOWS, Prefs.SHADOW_SURFACE,
             Prefs.MINUTE_HAND, Prefs.SECOND_MOTION, Prefs.FAST_HAND,
             Prefs.TOUCH_HANDS, Prefs.PINCH_ZOOM, Prefs.SHAKE_DROP,
-            Prefs.ORRERY, Prefs.MOON_PHASE, Prefs.COMETS, Prefs.ZODIAC,
+            Prefs.ORRERY, Prefs.MOON_PHASE, Prefs.COMETS, Prefs.ZODIAC, Prefs.SKY_SONG, Prefs.SKY_SONG_VOLUME,
             Prefs.ALARM_MARKERS, Prefs.MARK_COLORS, Prefs.ALARM_STYLE,
             // Little dials floating over a screenful of digits, until the
             // digital face has bubbles of its own.

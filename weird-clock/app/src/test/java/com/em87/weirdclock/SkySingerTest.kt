@@ -1,7 +1,6 @@
 package com.em87.weirdclock
 
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -33,12 +32,23 @@ class SkySingerTest {
     private val listener = ShadowAudioTrack.OnAudioDataWrittenListener { _, bytes, _ ->
         if (inItsOwnTime) Thread.sleep(bytes.size / 4 * 1000L / 48_000)
         val samples = ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder()).asShortBuffer()
-        synchronized(heard) { while (samples.hasRemaining()) heard.add(samples.get()) }
+        // Two minutes and no more: one that never went home filled the
+        // memory until its thread fell down dead, and was taken to have gone.
+        synchronized(heard) { if (heard.size < 2 * 48_000 * 120) while (samples.hasRemaining()) heard.add(samples.get()) }
     }
     private val part = SkySong().still(2461400.5, KeplerVoices.MARS)
 
+    private var others = emptySet<Thread>()
+
+    /** Whether any thread of this test's is singing still: not who is to be sung with, but who is there. */
+    private fun somebodyThere(): Boolean =
+        Thread.getAllStackTraces().keys.any { it.name == "planets" && it.isAlive && it !in others }
+
     @Before
-    fun listen() = ShadowAudioTrack.addAudioDataListener(listener)
+    fun listen() {
+        others = Thread.getAllStackTraces().keys.filter { it.name == "planets" }.toSet()
+        ShadowAudioTrack.addAudioDataListener(listener)
+    }
 
     @After
     fun stop() = ShadowAudioTrack.removeAudioDataListener(listener)
@@ -65,15 +75,17 @@ class SkySingerTest {
         until("nothing is heard") { sounds() }
         singer.rest(SkyChoir.LET_GO_MS)
         until("it never goes home") { !singer.performingForTest() }
+        until("its thread is there still") { !somebodyThere() }
         // In a phone that takes it as fast as it is given, all of it: it dies away, and eight seconds of waiting.
         val all = synchronized(heard) { heard.toShortArray() }
         assertTrue("${all.size}", all.takeLast(2 * 48000 * 7).all { it == 0.toShort() })
+        assertTrue("it stayed for ${all.size / 96_000} s", all.size < 2 * 48_000 * 20)
         // And comes back when it is asked.
         synchronized(heard) { heard.clear() }
         singer.sing(part)
         until("nothing is heard the second time") { sounds() }
         singer.hush()
-        until("it stays when it is told to go") { !singer.performingForTest() }
+        until("it stays when it is told to go") { !singer.performingForTest() && !somebodyThere() }
         assertTrue("it is cut off", synchronized(heard) { heard.takeLast(2 * 4000).all { it in -2..2 } })
     }
 
@@ -125,23 +137,24 @@ class SkySingerTest {
         inItsOwnTime = true
         val busy = java.util.concurrent.atomic.AtomicBoolean(false)
         val singer = SkySinger({ busy.get() })
-        fun turning(ms: Int) = repeat(ms / 16) {
+        // The hand goes on turning all the while, a frame at a time.
+        fun turning() {
             singer.sing(part)
             ShadowSystemClock.advanceBy(Duration.ofMillis(16))
             Thread.sleep(16)
         }
-        turning(320)
-        until("nothing is heard") { sounds() }
+        until("nothing is heard") { turning(); sounds() }
         busy.set(true)
-        turning(640)
+        until("it goes on through the call") { turning(); !singer.performingForTest() && !somebodyThere() }
         synchronized(heard) { heard.clear() }
-        turning(1_600)
-        assertFalse("it stutters through the call", sounds())
-        assertFalse("and there is a thread at it", singer.performingForTest())
+        repeat(100) {
+            turning()
+            assertFalse("it stutters through the call", singer.performingForTest() || somebodyThere())
+        }
+        assertFalse(sounds())
         // And the call over, with the hand still there, it is heard again.
         busy.set(false)
-        turning(320)
-        until("the call is over and it does not sing") { sounds() }
+        until("the call is over and it does not sing") { turning(); sounds() }
         singer.release()
     }
 
@@ -170,9 +183,6 @@ class SkySingerTest {
         until("nothing is heard") { sounds() }
         singer.release()
         assertFalse(singer.performingForTest())
-        Thread.sleep(100)
-        val size = synchronized(heard) { heard.size }
-        Thread.sleep(200)
-        assertEquals("it goes on filling", size, synchronized(heard) { heard.size })
+        until("it goes on filling") { !somebodyThere() }
     }
 }

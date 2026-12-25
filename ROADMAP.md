@@ -73,6 +73,23 @@ Encargo de Eduardo del 23 de diciembre de 2026, hecho en la 40.37. Con sus palab
   eso queda solo el 23 de enero, y los ajustes tienen que decirlo.
 - **Un interruptor** en los ajustes del reloj analógico.
 
+## Para la próxima app: los planetas de tu cumpleaños
+
+Idea de Eduardo del 25 de diciembre de 2026. Con sus palabras:
+
+> Una app para ver los planetas en la fecha de tu cumpleaños y también ver cómo sonaban (quizás para la
+> próxima app que hagamos, podríamos reutilizar código).
+
+Lo que ya está hecho y se puede llevar tal cual, porque no tiene nada de Android ni de esta app:
+
+- `KeplerVoices.kt` y `KeplerTables.kt`: la nota de cada planeta cualquier día entre el 3993 a. C. y el 3000,
+  y si están en un acorde.
+- `KeplerOrgan.kt`: el órgano que las toca.
+- La página `regalos/pregunta-de-kepler` hace lo mismo en un navegador, con la partitura de cada planeta.
+
+Para el sonido basta con la fecha, sin la hora: en un día entero la nota de Mercurio cambia como mucho 55
+centésimas de semitono, y las de los otros cinco, 3 o menos.
+
 ## v41 (congelado hasta enero)
 
 Ideas apuntadas durante el pulido de la 40.6. No se tocan hasta enero.
