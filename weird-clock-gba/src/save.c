@@ -35,6 +35,7 @@ void save_defaults(SaveData *d)
     d->digital_style = 0;
     d->place = PLACE_HOME;
     d->sun_civil = 0;
+    d->hemi_view = 0;
 }
 
 #define LABEL_BYTES (LABEL_LEN * 2 + 1)
@@ -92,6 +93,7 @@ int save_pack(const SaveData *d, u8 *buf)
     p = put8(p, d->digital_style);
     p = put8(p, d->place);
     p = put8(p, d->sun_civil);
+    p = put8(p, d->hemi_view);
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
@@ -145,6 +147,9 @@ int save_unpack(SaveData *d, const u8 *buf)
     if (version >= 4) {
         p = get8(p, &v); t.place = (u8)(v < (u32)PLACE_COUNT ? v : PLACE_HOME);
         p = get8(p, &v); t.sun_civil = (u8)(v ? 1 : 0);
+    }
+    if (version >= 5) {
+        p = get8(p, &v); t.hemi_view = (u8)(v < 3 ? v : 0);
     }
     int n = (int)(p - buf);
     p = get16(p, &v);

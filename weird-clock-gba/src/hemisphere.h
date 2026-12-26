@@ -1,0 +1,79 @@
+/* hemisphere.h — the earth as the clock: Android's Hemisphere.
+ *
+ * No dial and no hands. The sun is nailed to the right of the face and the
+ * world turns under it, and the red dot where you are goes round once a
+ * day: reading it is reading your own longitude against the sun, which is
+ * what noon means. Seen from over the north pole the earth turns
+ * anticlockwise, so the dot runs backwards round the face; from under the
+ * south one, the other way.
+ *
+ * Three views, as Android: down on the north pole, up at the south one
+ * (both orthographic, a hemisphere each, with the ring of the sun's hours
+ * round them), and the globe, tipped 24° towards you. The maps are NASA's
+ * Blue Marble of the month and the earth at night with its lamps, lit by
+ * where the sun is overhead, with Android's twilight (from the sun 0.03
+ * over the horizon, in cosine, to 0.10 under it). The moon on the rim,
+ * with its phase; you, with the red beads to your hour and the blue to
+ * your clock's.
+ *
+ * Cut from Android: the zoom, turning the world by hand, the clouds and
+ * the satellite's photograph, the aurora, the moonlight, the air's glow,
+ * the glint of the sun in the sea, the view from over you, the world
+ * clock's cities and the ping round the dot.
+ */
+#ifndef HEMISPHERE_H
+#define HEMISPHERE_H
+
+#include "render.h"
+#include "place.h"
+#include "sun.h"
+
+enum { HEMI_NORTH, HEMI_SOUTH, HEMI_GLOBE, HEMI_VIEWS };
+
+typedef struct {
+    int view;
+    double lat, lon;           /* you, degrees */
+    double sub_lat, sub_lon;   /* where the sun is overhead */
+    double moon_east;          /* how far east of the sun the moon is, degrees */
+    u16 moon_phase;            /* Q16, 0 new */
+    double zone_lon;           /* the meridian your clock keeps */
+    int month;                 /* 1..12, for the map */
+} Earth;
+
+/* What the panel shows. */
+typedef struct {
+    const char *name;
+    short lat, lon;            /* hundredths of a degree */
+    int clock;                 /* the clock's time, seconds of the day */
+    int solar;                 /* the sun's, minutes of the day, where you are */
+    int view;
+} EarthPanel;
+
+/* The face's rectangle (the world and its ring) and the panel's. */
+Rect hemi_rect(void);
+Rect hemi_panel_rect(int level);
+
+/* The earth for a place at a local time (the RTC's), and the panel. */
+void hemi_sky(const Place *p, u32 local, SunDay sun, int view, Earth *e, EarthPanel *pn);
+
+/* Where a place lands, in units of the world's radius from its middle (y
+ * down), and a third number positive on the near side
+ * (Hemisphere.project, the sun on the right). */
+void hemi_project(int view, double lat, double lon_from_sun, double out[3]);
+/* The bearing on the face of a time of the sun's, in hours: degrees
+ * anticlockwise from the right (Hemisphere.bearingOfTime). */
+double hemi_bearing(int view, double hours);
+/* Whether the sun is up, as the cosine of its angle from straight up. */
+double hemi_cos_zenith(double lat, double lon_from_sun, double sub_lat);
+
+/* The face in two layers. What stands still for a view (space, the sun
+ * and the ring of hours) into still, once; then each minute that and the
+ * world over it, the moon and you, into fb. */
+void hemi_draw_still(u16 *still, int view);
+void hemi_draw(u16 *fb, const u16 *still, const Earth *e);
+/* The panel, at a level as the sundial's: SP_ALL, SP_TIME, SP_SECONDS;
+ * or HP_MINUTE, the time and the sun's time, which change each minute. */
+enum { HP_MINUTE = 3 };
+void hemi_draw_panel(u16 *fb, const EarthPanel *p, int level);
+
+#endif

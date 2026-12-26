@@ -15,8 +15,9 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -Wno-missing-field-initializers -O1 -g
 SAN     := -fsanitize=address,undefined -fno-sanitize-recover=all
 BUILD   := build
-CORE    := src/render.c src/font.c src/civil.c src/setclock.c src/screens.c src/wind.c src/chrono.c src/alarm.c src/save.c src/alarmui.c src/reminder.c src/calendar.c src/keyboard.c src/remindui.c src/digital.c src/place.c src/sun.c src/sundial.c src/nocturnal.c
-HDRS    := $(wildcard src/*.h) src/mechtab.h src/startab.h
+CORE    := src/render.c src/font.c src/civil.c src/setclock.c src/screens.c src/wind.c src/chrono.c src/alarm.c src/save.c src/alarmui.c src/reminder.c src/calendar.c src/keyboard.c src/remindui.c src/digital.c src/place.c src/sun.c src/sundial.c src/nocturnal.c src/hemisphere.c
+EARTH   := $(BUILD)/earth.S
+HDRS    := $(wildcard src/*.h) src/mechtab.h src/startab.h src/earthtab.h
 
 .PHONY: all test gba shots clean FORCE
 all: test $(BUILD)/png/reloj_rtc.png
@@ -30,17 +31,22 @@ src/sintab.h: tools/gen_sintab.py
 src/startab.h: tools/gen_stars.py tools/stars.txt
 	python3 tools/gen_stars.py $@
 
+# The earth's maps, a megabyte and a half, into the build and from there
+# into the ROM by .incbin; the small header with them is kept in git.
+$(EARTH): tools/gen_earth.py $(wildcard assets/earth/*.webp) | $(BUILD)
+	python3 tools/gen_earth.py src/earthtab.h $@ $(BUILD)/earth.bin
+
 src/mechtab.h: tools/gen_mech.py
 	python3 tools/gen_mech.py $@
 
-$(BUILD)/test_core: $(CORE) $(HDRS) tests/test_core.c | $(BUILD)
-	$(CC) $(CFLAGS) $(SAN) $(CORE) tests/test_core.c -o $@ -lm
+$(BUILD)/test_core: $(CORE) $(HDRS) $(EARTH) tests/test_core.c | $(BUILD)
+	$(CC) $(CFLAGS) $(SAN) $(CORE) $(EARTH) tests/test_core.c -o $@ -lm
 
 test: $(BUILD)/test_core
 	./$(BUILD)/test_core
 
-$(BUILD)/weirdclock_host: $(CORE) $(HDRS) host/main.c | $(BUILD)
-	$(CC) $(CFLAGS) $(SAN) $(CORE) host/main.c -o $@ -lm
+$(BUILD)/weirdclock_host: $(CORE) $(HDRS) $(EARTH) host/main.c | $(BUILD)
+	$(CC) $(CFLAGS) $(SAN) $(CORE) $(EARTH) host/main.c -o $@ -lm
 
 $(BUILD)/png/reloj_rtc.png: $(BUILD)/weirdclock_host
 	./$(BUILD)/weirdclock_host $(BUILD)
@@ -65,8 +71,8 @@ $(GBAFIX): tools/gbafix/gbafix.c | $(BUILD)
 
 # The build's date goes into the ROM (gba/main.c: where a clock with no RTC
 # starts), so it is linked again every time.
-$(BUILD)/weirdclock.elf: $(CORE) $(HDRS) $(GBASRC) gba/rtc.h gba/sound.h gba/sram.h gba/gba.ld FORCE | $(BUILD)
-	$(ARMCC) $(ARMFLAGS) $(ARMLD) $(GBASRC) $(CORE) -o $@ -lm
+$(BUILD)/weirdclock.elf: $(CORE) $(HDRS) $(EARTH) $(GBASRC) gba/rtc.h gba/sound.h gba/sram.h gba/gba.ld FORCE | $(BUILD)
+	$(ARMCC) $(ARMFLAGS) $(ARMLD) $(GBASRC) $(CORE) $(EARTH) -o $@ -lm
 
 $(ROM): $(BUILD)/weirdclock.elf $(GBAFIX)
 	$(ARMCOPY) -O binary $< $@

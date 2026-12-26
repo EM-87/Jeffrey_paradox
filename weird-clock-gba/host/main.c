@@ -11,6 +11,7 @@
 #include "../src/remindui.h"
 #include "../src/digital.h"
 #include "../src/sundial.h"
+#include "../src/hemisphere.h"
 #include "../src/reminder.h"
 #include "../src/keys.h"
 
@@ -217,6 +218,33 @@ static int render_sundial(const char *out)
     return 0;
 }
 
+/* The hemisphere: Madrid at night from over the north pole, in June;
+ * Sydney from under the south; the globe at Madrid's morning. */
+static int render_hemisphere(const char *out)
+{
+    static const struct { int place, month, h, m, view; const char *name; } SHOT[] = {
+        {0, 12, 22, 14, HEMI_NORTH, "hemi_norte"}, {0, 6, 22, 14, HEMI_NORTH, "hemi_norte_junio"},
+        {56, 12, 21, 0, HEMI_SOUTH, "hemi_sur"}, {0, 12, 10, 5, HEMI_GLOBE, "hemi_globo"},
+        {0, 3, 19, 0, HEMI_GLOBE, "hemi_globo_marzo"},
+    };
+    for (unsigned i = 0; i < sizeof SHOT / sizeof SHOT[0]; i++) {
+        const Place *p = &PLACES[SHOT[i].place];
+        DateTime t = {2026, SHOT[i].month, 26, SHOT[i].h, SHOT[i].m, 25, 0};
+        u32 local = civil_to_secs(&t);
+        SunDay sun = sun_at(place_to_utc(p, local));
+        Earth e;
+        EarthPanel pn;
+        hemi_sky(p, local, sun, SHOT[i].view, &e, &pn);
+        fill_rect(fb, (Rect){0, 0, SCR_W, SCR_H}, PAGE_BG);
+        static u16 still[SCR_W * SCR_H];
+        hemi_draw_still(still, SHOT[i].view);
+        hemi_draw(fb, still, &e);
+        hemi_draw_panel(fb, &pn, SP_ALL);
+        if (save(out, SHOT[i].name)) return 1;
+    }
+    return 0;
+}
+
 static void label(char *dst, const char *src) { while ((*dst++ = *src++) != 0) {} }
 
 static int render_calendar(const char *out)
@@ -300,5 +328,5 @@ int main(int argc, char **argv)
            render(out, "poner_en_hora", MODE_SET, SOURCE_RTC, now - now % 60) ||
            render_stopwatch(out) || render_countdown(out, 0) || render_countdown(out, 1) ||
            render_alarms(out, now) || render_calendar(out) || render_digital(out) ||
-           render_sundial(out);
+           render_sundial(out) || render_hemisphere(out);
 }

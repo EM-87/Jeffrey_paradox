@@ -16,10 +16,12 @@
 #include "../src/place.h"
 #include "../src/sun.h"
 #include "../src/nocturnal.h"
+#include "../src/hemisphere.h"
 #include <math.h>
 #include "../src/keys.h"
 #include "../src/render.h"
 #include <string.h>
+#include <stdlib.h>
 #include <math.h>
 
 static int failures, checks;
@@ -590,6 +592,10 @@ static void test_save(void)
     d.face = 2; d.place = 56; d.sun_civil = 1;
     n = save_pack(&d, buf);
     CHECK(save_unpack(&e, buf) && e.face == 2 && e.place == 56 && e.sun_civil == 1);
+    CHECK(e.hemi_view == 0);
+    d.face = 3; d.hemi_view = 2;
+    n = save_pack(&d, buf);
+    CHECK(save_unpack(&e, buf) && e.face == 3 && e.hemi_view == 2);
     /* A version 1 save, as the SP has: the alarms, no labels, no reminders. */
     {
         static u8 v1[SAVE_BYTES];
@@ -1004,11 +1010,49 @@ static void test_nocturnal(void)
     CHECK(a > 60.0 && a < 120.0);
 }
 
+static void test_hemisphere(void)
+{
+    /* The hours round the rim: noon under the sun, on the right; six in
+     * the evening a quarter turn anticlockwise from over the north pole,
+     * clockwise from under the south. */
+    CHECK(fabs(hemi_bearing(HEMI_NORTH, 12.0)) < 1e-9);
+    CHECK(fabs(hemi_bearing(HEMI_NORTH, 18.0) - 90.0) < 1e-9);
+    CHECK(fabs(hemi_bearing(HEMI_SOUTH, 18.0) + 90.0) < 1e-9);
+    CHECK(fabs(fabs(hemi_bearing(HEMI_NORTH, 0.0)) - 180.0) < 1e-9);
+    double o[3];
+    hemi_project(HEMI_NORTH, 90.0, 0.0, o);                  /* the pole, the middle */
+    CHECK(fabs(o[0]) < 1e-9 && fabs(o[1]) < 1e-9 && o[2] > 0.99);
+    hemi_project(HEMI_NORTH, 0.0, 90.0, o);                  /* east of the sun: up */
+    CHECK(fabs(o[0]) < 1e-9 && fabs(o[1] + 1.0) < 1e-9);
+    hemi_project(HEMI_SOUTH, 0.0, 90.0, o);                  /* and from under, down */
+    CHECK(fabs(o[1] - 1.0) < 1e-9);
+    hemi_project(HEMI_SOUTH, 40.0, 0.0, o);                  /* the north round the back */
+    CHECK(o[2] < 0);
+    hemi_project(HEMI_GLOBE, 0.0, 0.0, o);                   /* under the sun: the right edge */
+    CHECK(fabs(o[0] - 1.0) < 1e-9 && fabs(o[2]) < 1e-9);
+    hemi_project(HEMI_GLOBE, 0.0, -90.0, o);                 /* six in the morning faces you */
+    CHECK(o[2] > 0.9);
+    CHECK(fabs(hemi_cos_zenith(-23.4, 0.0, -23.4) - 1.0) < 1e-9);
+    CHECK(fabs(hemi_cos_zenith(0.0, 90.0, 0.0)) < 1e-9);
+    /* Madrid at one in the afternoon, the 26th of December: noon in
+     * Greenwich, the sun over the meridian near it and over the tropic of
+     * Capricorn; in Madrid it is a quarter of an hour before its noon. */
+    DateTime t = {2026, 12, 26, 13, 0, 0, 6};
+    Earth e;
+    EarthPanel pn;
+    hemi_sky(&PLACES[0], civil_to_secs(&t), sun_at(civil_days(2026, 12, 26) * 86400LL + 43200), HEMI_NORTH, &e, &pn);
+    CHECK(fabs(e.sub_lon) < 1.0 && fabs(e.sub_lat + 23.4) < 0.3);
+    CHECK(abs(pn.solar - (12 * 60 - 15)) <= 2);
+    CHECK(pn.clock == 13 * 3600 && e.month == 12);
+    CHECK(fabs(e.zone_lon - 15.0) < 1e-9);
+}
+
 int main(void)
 {
     test_place();
     test_sun();
     test_nocturnal();
+    test_hemisphere();
     test_digital();
     test_reminders();
     test_alarmui();

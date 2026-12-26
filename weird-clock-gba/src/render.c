@@ -1,5 +1,6 @@
 /* render.c — see render.h. */
 #include "render.h"
+#include <string.h>
 #include "sintab.h"
 
 /* The Android app's themes (ClockTheme.kt), turned to 15-bit colour. The
@@ -66,8 +67,9 @@ HOT void fill_rect(u16 *fb, Rect r, u16 c)
 
 void copy_rect(u16 *dst, const u16 *src, Rect r)
 {
+    if (rect_empty(r)) return;
     for (int y = r.y0; y < r.y1; y++)
-        for (int x = r.x0; x < r.x1; x++) dst[y * SCR_W + x] = src[y * SCR_W + x];
+        memcpy(dst + y * SCR_W + r.x0, src + y * SCR_W + r.x0, (size_t)(r.x1 - r.x0) * 2);
 }
 
 /* How much of a pixel a band of half-width hw covers when its centre line
@@ -281,6 +283,7 @@ void draw_moon(u16 *fb, Rect clip, int cx, int cy, int r, u16 phase, u16 lit, u1
             if (px < clip.x0 || px >= clip.x1 || !cov_all[i]) continue;
             u16 *p = fb + py * SCR_W + px;
             int all = cov_all[i] >> 2, l = cov_lit[i] >> 2;  /* 0..256 */
+            if (!all) continue;                          /* a sliver under a 256th */
             /* The disc's own colour here, lit and dark mixed, then laid
              * over what is under it as far as the disc covers the pixel. */
             u16 c = blend(dark, lit, l * 256 / all);

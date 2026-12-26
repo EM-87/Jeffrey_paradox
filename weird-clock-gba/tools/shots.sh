@@ -8,7 +8,8 @@
 # Return = START, BackSpace = SELECT.
 # SCENE=alarmas runs the alarms' scenario instead of the clock's and the
 # chronographs'; SCENE=calendario the calendar's and the reminders';
-# SCENE=digital the digital face's mechanisms; SCENE=sol the sundial.
+# SCENE=digital the digital face's mechanisms; SCENE=sol the sundial;
+# SCENE=hemi the earth.
 set -e
 ROM=$1
 OUT=$2
@@ -108,6 +109,24 @@ if [ "$SCENE" = digital ]; then
     sleep 1; kill $MPID; sleep 1; start; sleep 1.5
     shot d7_guardado
     key a; sleep 1; shot d8_agujas
+    exit 0
+fi
+
+if [ "$SCENE" = hemi ]; then
+    # The earth, the fourth face: R three times from the hands.
+    xdotool keydown BackSpace; sleep 0.2; key Return; xdotool keyup BackSpace; sleep 0.5
+    sleep 1; key s; sleep 1.5; key s; sleep 2.5; key s; sleep 2.5; shot h1_norte
+    while [ "$(date +%-S)" -ne 59 ]; do sleep 0.2; done
+    sleep 0.6
+    i=0; while [ $i -lt 5 ]; do shot h1_minuto_$i; sleep 0.5; i=$((i+1)); done
+    key x; sleep 2; shot h2_sur
+    key x; sleep 2; shot h3_globo
+    key Up; sleep 2; shot h4_mcmurdo
+    # Saved: the emulator again.
+    sleep 1; kill $MPID; sleep 1; start; sleep 2
+    shot h5_guardado
+    key x Down; sleep 1.5; shot h6_norte
+    key s; sleep 1.5; shot h7_agujas
     exit 0
 fi
 

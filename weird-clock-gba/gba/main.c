@@ -46,6 +46,7 @@
 #include "../src/calendar.h"
 #include "../src/digital.h"
 #include "../src/sundial.h"
+#include "../src/hemisphere.h"
 #include "../src/save.h"
 #include "rtc.h"
 #include "sound.h"
@@ -58,6 +59,7 @@
 #define BLDCNT    REG16(0x04000050)
 #define BLDY      REG16(0x04000054)
 #define KEYINPUT  REG16(0x04000130)
+#define WAITCNT   REG16(0x04000204)
 #define DMA3SAD   REG32(0x040000D4)
 #define DMA3DAD   REG32(0x040000D8)
 #define DMA3CNT   REG32(0x040000DC)
@@ -278,7 +280,11 @@ static void recompute_next(void)
 }
 
 /* The clock card's face: the hands, digits, or the sundial. */
-static int face_mode(void) { return sd.face == 2 ? MODE_SUNDIAL : sd.face ? MODE_DIGITAL : MODE_CLOCK; }
+static int face_mode(void)
+{
+    static const u8 MODE[FACES] = {MODE_CLOCK, MODE_DIGITAL, MODE_SUNDIAL, MODE_HEMI};
+    return MODE[sd.face % FACES];
+}
 
 static Digital dg;
 static char dg_note[24];
@@ -584,6 +590,35 @@ static void sundial_full(void)
     dma_copy16(back, cache, SCR_W * SCR_H);
 }
 
+/* The hemisphere: the world once a minute, with the sun's day; the
+ * clock's seconds in the panel. */
+static u32 hemi_minute = 0xFFFFFFFF;
+static EarthPanel hemi_shown;
+static u32 hemi_still = 0xFFFFFFFF;  /* the view plain holds */
+
+static void hemi_full(int all)
+{
+    const Place *p = &PLACES[sd.place];
+    hemi_minute = disp_secs / 60;
+    SunDay sun = sun_at(place_to_utc(p, hemi_minute * 60));
+    Earth e;
+    hemi_sky(p, disp_secs, sun, sd.hemi_view, &e, &hemi_shown);
+    /* Space, the sun and the ring in plain, again only for another view
+     * or after another face has used it. */
+    if (sd.hemi_view != hemi_still) {
+        hemi_draw_still(plain, sd.hemi_view);
+        hemi_still = sd.hemi_view;
+    }
+    hemi_draw(cache, plain, &e);
+    hemi_draw_panel(cache, &hemi_shown, all ? SP_ALL : HP_MINUTE);
+    if (all) {
+        dma_copy16(back, cache, SCR_W * SCR_H);
+    } else {
+        dma_rect(back, cache, hemi_rect());
+        dma_rect(back, cache, hemi_panel_rect(HP_MINUTE));
+    }
+}
+
 /* Everything again: on entering a card. */
 static void load_screen(int mode, int frac, ms_t now)
 {
@@ -606,6 +641,15 @@ static void load_screen(int mode, int frac, ms_t now)
         clock_note(dg_note);
         dg_day = t.day;
         digital_open(&dg, sd.digital_style, hms, date, dg_note, cache, back);
+        draw_overlay();
+        npending = 0;
+        mark(all);
+        return;
+    }
+    if (mode == MODE_HEMI) {
+        main_card = mode;
+        hemi_still = 0xFFFFFFFF;       /* the other faces use plain too */
+        hemi_full(1);
         draw_overlay();
         npending = 0;
         mark(all);
@@ -808,6 +852,25 @@ static void update(ms_t now)
         }
         return;
     }
+    if (scr.mode == MODE_HEMI) {
+        /* The world turns a quarter of a degree a minute: drawn again then. */
+        if (disp_secs / 60 != hemi_minute) {
+            hemi_full(0);
+            draw_overlay();
+            mark(hemi_rect());
+            mark(hemi_panel_rect(HP_MINUTE));
+            return;
+        }
+        int clock = (int)(disp_secs % 86400);
+        if (clock != hemi_shown.clock) {
+            hemi_shown.clock = clock;
+            hemi_draw_panel(cache, &hemi_shown, SP_SECONDS);
+            Rect r = hemi_panel_rect(SP_SECONDS);
+            dma_rect(back, cache, r);
+            mark(r);
+        }
+        return;
+    }
     if (scr.mode == MODE_SUNDIAL) {
         /* The plate once a minute: the shadow moves a quarter of a degree
          * in that time. The sun's time every second. */
@@ -970,6 +1033,11 @@ static int fade = 16;
 
 int main(void)
 {
+    /* The cartridge's wait states as the commercial games set them: SRAM
+     * 8 cycles, ROM 3 the first and 1 each next, with the prefetch. Left
+     * at the reset's 4 and 2 with no prefetch, everything that runs or is
+     * read from the cartridge (Thumb code, the earth's maps) is slower. */
+    WAITCNT = 0x4317;
     mask_clear(&to_screen);
     TM2CNT = 0; TM3CNT = 0;
     TM2D = 0; TM3D = 0;
@@ -1154,6 +1222,7 @@ int main(void)
         }
         if ((released & K_SELECT) && select_alone &&
             (scr.mode == MODE_CLOCK || scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL ||
+             scr.mode == MODE_HEMI ||
              scr.mode == MODE_ALARMS ||
              scr.mode == MODE_CALENDAR ||
              IS_CHRONO(scr.mode))) {
@@ -1165,7 +1234,8 @@ int main(void)
 
         if (scr.mode == MODE_RING) {
             /* nothing else while it rings */
-        } else if (scr.mode == MODE_CLOCK || scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL) {
+        } else if (scr.mode == MODE_CLOCK || scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL ||
+                   scr.mode == MODE_HEMI) {
             /* L and R the face: the hands, digits, the sundial. */
             if (hit & (K_L | K_R)) {
                 sd.face = (u8)((sd.face + ((hit & K_R) ? 1 : FACES - 1)) % FACES);
@@ -1205,6 +1275,21 @@ int main(void)
                     continue;
                 }
             }
+            if (scr.mode == MODE_HEMI) {
+                /* Up and down the place, the sundial's; A the view. */
+                if (hit & (K_UP | K_DOWN)) {
+                    sd.place = (u8)((sd.place + ((hit & K_UP) ? PLACE_COUNT - 1 : 1)) % PLACE_COUNT);
+                    save_now();
+                    load_screen(MODE_HEMI, frac, now);
+                    continue;
+                }
+                if (hit & K_A) {
+                    sd.hemi_view = (u8)((sd.hemi_view + 1) % HEMI_VIEWS);
+                    save_now();
+                    load_screen(MODE_HEMI, frac, now);
+                    continue;
+                }
+            }
             /* The calendar to the left, the alarms to the right. */
             if (hit & K_RIGHT) {
                 load_screen(MODE_ALARMS, frac, now);
@@ -1221,7 +1306,7 @@ int main(void)
                 load_screen(MODE_SET, frac, now);
                 continue;
             }
-            if (scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL) goto drawn;
+            if (scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL || scr.mode == MODE_HEMI) goto drawn;
             /* Once for every frame that went by: when drawing takes longer
              * than a frame (the hour hand wound fast), the hands still
              * turn, and the spring still swings, at their own speed. */

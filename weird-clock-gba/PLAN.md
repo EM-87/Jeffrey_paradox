@@ -197,7 +197,7 @@ pantallas pensadas para el dedo que hay que rediseñar:
    ver abajo).
 5. Digital, reloj de sol y nocturnal. **Hecha** (26-12-2026, ver abajo).
    El reloj de un electrón queda fuera; las burbujas, aparcadas.
-6. Hemisferio y orrery.
+6. Hemisferio y orrery. **Hemisferio hecho** (26-12-2026, ver abajo).
 
 **Coste, por analogía:** el port del Tetris fueron unas 25.000 líneas de C en
 unos 17 días y 66 commits.
@@ -522,6 +522,33 @@ No es un desglose.
     van en IWRAM, en ARM;
   - sin doubles ni divisiones por píxel: hay tablas de recíprocos y de
     tamaños de estrella, y los ángulos del anillo usan la tabla de senos.
+
+**La fase 6, el hemisferio:**
+- **Lo que se porta de `Hemisphere` y `HemisphereView`:**
+  - las vistas norte, sur y globo, con las proyecciones de Android;
+  - el sol clavado a la derecha, el mundo girando debajo, el punto rojo y
+    sus cuentas, y las cuentas azules del meridiano de tu huso;
+  - el Blue Marble de cada mes y la Tierra de noche con sus luces, bajo
+    la cortina de Android (deja 0x75 de 0xFF), con su crepúsculo: de
+    0,03 sobre el horizonte a 0,10 bajo él, en coseno;
+  - el anillo de 24 horas, la luna con su fase en él y el borde.
+- **Cómo se dibuja.** Para cada vista, `tools/gen_earth.py` calcula en el
+  PC, píxel a píxel, la fila del mapa y el ángulo desde el sol (en la
+  ROM, unos 100 KB). Así, que el mundo gire es solo sumar una columna, y
+  la luz es una multiplicación por fila y un coseno de tabla. Los mapas
+  van a 512×256 y 256 colores; las paletas se copian a IWRAM.
+- **Recortes:**
+  - el zoom y girar el mundo con el dedo (y la luna, y el sol);
+  - las nubes y la foto del satélite, la aurora, la luz de la luna, el
+    resplandor del aire y el brillo del sol en el mar;
+  - la vista desde encima de ti;
+  - las ciudades del reloj mundial (van con las burbujas, aparcadas);
+  - el pulso de radar alrededor del punto.
+- **Medido en mGBA:** el cambio de minuto, unos 9 fotogramas. Entrar en la
+  esfera o cambiar de vista, unos 12.
+- **Encontrado por el camino:**
+  - la ROM no ponía WAITCNT: ahora 0x4317, como los juegos comerciales;
+  - un borde de círculo con raíz en double tardaba 4,7 s: ahora enteros.
 
 ## La maqueta gráfica
 

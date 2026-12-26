@@ -245,6 +245,35 @@ se mueve. Los bucles por píxel van en IWRAM, en ARM y con enteros.
 Fuera de la fase 5 quedan el reloj de un electrón y, de momento, las
 burbujas del reloj mundial.
 
+**Fase 6, primera parte: el hemisferio.**
+
+La cuarta esfera: la Tierra como reloj. No hay manecillas. El sol está
+clavado a la derecha y el mundo gira debajo; el punto rojo, donde estás,
+da una vuelta al día. Visto desde el polo norte gira al revés que un
+reloj, y desde el sur, como uno.
+
+- **Tres vistas, con A:** sobre el polo norte, bajo el polo sur (cada una
+  un hemisferio, con el anillo de las 24 horas del sol alrededor) y el
+  globo, inclinado 24°.
+- **Los mapas de la NASA:** el Blue Marble del mes, con su nieve, y la
+  Tierra de noche con sus luces. Se iluminan por donde está el sol en lo
+  alto, con el crepúsculo de Android.
+- **La luna** en el anillo, a la hora de su meridiano y con su fase.
+- **Tú**, con cuentas rojas hasta tu hora de sol y azules hasta la hora
+  de tu reloj. La distancia entre las dos es tu huso.
+- **↑ ↓ el lugar**, el mismo que el del reloj de sol.
+- **El panel:** la hora del reloj, el lugar, la hora del sol allí y la
+  vista.
+- **Guardado, versión 5:** la vista.
+
+El mundo se redibuja cada minuto (gira un cuarto de grado) en unos 9
+fotogramas. El anillo y el sol se dibujan una vez por vista. Los mapas,
+512×256 a 256 colores, ocupan 1,7 MB de la ROM, que pasa a pesar 1,9 MB.
+
+La ROM pone ahora los estados de espera del cartucho que usan los juegos
+comerciales (WAITCNT 0x4317: ROM 3/1 con prefetch). Antes se quedaban en
+los del arranque, más lentos.
+
 ## Compilar
 
 ```bash
@@ -295,6 +324,13 @@ El del reloj de sol: Madrid, el cambio de minuto (de noche, con el
 nocturnal), McMurdo con su sol de medianoche, la sombra azul, el
 redibujado del minuto y el emulador reiniciado.
 
+```bash
+SCENE=hemi ./tools/shots.sh build/weirdclock.gba build/shots_h
+```
+
+El del hemisferio: las tres vistas, el cambio de minuto, McMurdo y el
+emulador reiniciado.
+
 El del calendario: cambia de mes, crea un recordatorio con nombre para
 dentro de dos o tres minutos y otro que solo marca, reinicia el emulador,
 espera a que suene, lo apaga y lo borra (unos tres minutos).
@@ -340,6 +376,9 @@ irá al cartucho.
   - `sun.c`: dónde está el sol; `sundial.c`, el reloj de sol;
     `nocturnal.c`, el nocturnal (estrellas en `startab.h`, de
     `tools/gen_stars.py`).
+  - `hemisphere.c`: la Tierra como reloj; sus mapas y proyecciones salen
+    de `assets/earth/` con `tools/gen_earth.py` (la cabecera
+    `earthtab.h` va en git; el binario se genera al compilar).
   - `save.c`: lo guardado, empaquetado con suma de control.
   - `screens.c`: lo que hay en cada pantalla.
 - `gba/`: la consola.
