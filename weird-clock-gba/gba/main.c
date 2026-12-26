@@ -627,6 +627,7 @@ static long orr_days;                /* days from today; not saved */
 static u32 orr_minute = 0xFFFFFFFF;
 static long orr_drawn_days;
 static int orr_still;                /* plain holds the rings */
+static u32 zone_minute = 0xFFFFFFFF;  /* the minute the summer time was last looked at */
 static int orr_held;                 /* passes ↑ or ↓ has been held */
 static int orr_home;                 /* passes since A, on the way back to today; 0 if not */
 static OrreryPanel orr_shown;
@@ -641,7 +642,7 @@ static void orr_full(int all)
     orr_drawn_days = orr_days;
     long today = (long)(disp_secs / 86400);
     long day = today + orr_days;
-    long long utc = place_to_utc(&PLACES[PLACE_HOME], disp_secs) + (long long)orr_days * 86400;
+    long long utc = place_to_utc(&PLACES[sd.place], disp_secs) + (long long)orr_days * 86400;
     OrrerySky sky;
     orrery_sky(utc, &sky);
     if (!orr_still) {
@@ -1211,6 +1212,12 @@ int main(void)
     ms_cyc = cycles();
     ms_t now = clock_ms();
     int frac = tick();
+    /* A save from before the summer time was kept: the clock is taken to be
+     * right, in whatever offset its place is in now. */
+    if (sd.rtc_zone == ZONE_UNKNOWN && source == SOURCE_RTC) {
+        sd.rtc_zone = (short)place_zone_of(&PLACES[sd.place], now_secs);
+        save_now();
+    }
     recompute_next();
     /* A clock that does not know the time opens on the screen that sets it. */
     if (source == SOURCE_RTC) load_screen(face_mode(), frac, now);
@@ -1243,6 +1250,24 @@ int main(void)
         prev = held;
         frac = tick();
         now = clock_ms();
+
+        /* Summer time, once a minute: the clock moved by an hour the minute
+         * its place changes, as a phone's would (place.h). Not while it is
+         * being set, nor before it knows what time it is. */
+        if (now_secs / 60 != zone_minute && scr.mode != MODE_SET && sd.rtc_zone != ZONE_UNKNOWN) {
+            zone_minute = now_secs / 60;
+            int want, by = place_zone_fix(&PLACES[sd.place], now_secs, sd.rtc_zone, &want);
+            if (by) {
+                set_time(now_secs + by * 60);
+                sd.rtc_zone = (short)want;
+                save_now();
+                recompute_next();
+                frac = tick();
+                zone_minute = now_secs / 60;
+                int col, row;
+                if (card_at(scr.mode, &col, &row)) { load_screen(scr.mode, frac, now); continue; }
+            }
+        }
 
         /* The countdown ran out: beep, wherever we are, and show it. Any
          * button stops it, and does nothing else. */
@@ -1415,6 +1440,8 @@ int main(void)
                 /* Up and down the place; A the official hour's shadow. */
                 if (hit & (K_UP | K_DOWN)) {
                     sd.place = (u8)((sd.place + ((hit & K_UP) ? PLACE_COUNT - 1 : 1)) % PLACE_COUNT);
+                    /* The clock is taken to show the new place's time. */
+                    sd.rtc_zone = (short)place_zone_of(&PLACES[sd.place], now_secs);
                     save_now();
                     load_screen(MODE_SUNDIAL, frac, now);
                     continue;
@@ -1430,6 +1457,8 @@ int main(void)
                 /* Up and down the place, the sundial's; A the view. */
                 if (hit & (K_UP | K_DOWN)) {
                     sd.place = (u8)((sd.place + ((hit & K_UP) ? PLACE_COUNT - 1 : 1)) % PLACE_COUNT);
+                    /* The clock is taken to show the new place's time. */
+                    sd.rtc_zone = (short)place_zone_of(&PLACES[sd.place], now_secs);
                     save_now();
                     load_screen(MODE_HEMI, frac, now);
                     continue;
@@ -1501,6 +1530,7 @@ int main(void)
             int res = setclock_step(&editor, held, hit);
             if (res == SC_SAVE) {
                 set_time(editor.secs);
+                sd.rtc_zone = (short)place_zone_of(&PLACES[sd.place], editor.secs);
                 snooze_at = NEVER;
                 recompute_next();
                 save_now();

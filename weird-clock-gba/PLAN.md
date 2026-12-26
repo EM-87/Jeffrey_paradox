@@ -727,7 +727,8 @@ la imagen original.
    la consola los otros temas, el 3×5 (escenas 2 y 4) y el segundero
    continuo: todo funciona y no se ve ningún fallo. **La maqueta queda
    validada en hardware.**
-4. RTC en UTC o en hora local.
+4. ~~RTC en UTC o en hora local~~: local, con el desfase guardado, y el
+   cambio de hora lo hace el reloj solo (26-12-2026).
 5. Tipo de guardado del cartucho definitivo.
 6. Rendimiento con todo a la vez: arena, sombras de manecillas, burbujas.
    Aparte, el globo inclinado.

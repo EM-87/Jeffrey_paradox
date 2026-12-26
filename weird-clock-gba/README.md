@@ -332,6 +332,14 @@ RELOJ DE ARENA  CRONÓMETRO    CUENTA ATRÁS
 - **L R** siguen cambiando de esfera en la tarjeta del medio, y los
   editores no cambian: B sale, START guarda.
 
+**El horario de verano**, por fin: el RTC guarda la hora local y no sabe
+de veranos, así que el reloj recuerda en qué desfase está esa hora
+(guardado, versión 6) y, el minuto en que su lugar cambia de hora, se
+adelanta o se atrasa una hora él solo, con las reglas de `place.c` (UE,
+EE. UU., Australia, Nueva Zelanda, Chile, Egipto). Al poner en hora, o al
+cambiar de lugar en el reloj de sol o el hemisferio, toma el desfase de
+ese lugar en ese momento. El orrery usa ya tu lugar, no Madrid.
+
 Cada paso de la cuerda se dibuja en unos 2 fotogramas. Las efemérides
 van en enteros: ángulos en vueltas de 32 bits, senos de tabla
 interpolados, arcotangentes por CORDIC y las longitudes medias en 64

@@ -1028,6 +1028,34 @@ static double orr_apart(double a, double b)
     return d < 0 ? -d : d;
 }
 
+/* The summer time kept: Madrid's clock goes on at 02:00 on the last
+ * Sunday of March and back at 03:00 on the last of October, once. */
+static void test_zone(void)
+{
+    const Place *m = &PLACES[PLACE_HOME];
+    DateTime a = {2027, 3, 28, 1, 59, 0, 0}, b = {2027, 3, 28, 2, 0, 0, 0};
+    DateTime c = {2027, 10, 31, 2, 59, 0, 0}, d = {2027, 10, 31, 3, 0, 0, 0};
+    int want;
+    CHECK(place_zone_fix(m, civil_to_secs(&a), 60, &want) == 0 && want == 60);
+    CHECK(place_zone_fix(m, civil_to_secs(&b), 60, &want) == 60 && want == 120);
+    CHECK(place_zone_fix(m, civil_to_secs(&b) + 3600, 120, &want) == 0);
+    CHECK(place_zone_fix(m, civil_to_secs(&c), 120, &want) == 0);
+    CHECK(place_zone_fix(m, civil_to_secs(&d), 120, &want) == -60 && want == 60);
+    /* Moved back to 02:00, in winter now: not again. */
+    CHECK(place_zone_fix(m, civil_to_secs(&d) - 3600, 60, &want) == 0);
+    CHECK(place_zone_fix(m, civil_to_secs(&d) - 3600 + 59 * 60, 60, &want) == 0);
+    CHECK(place_zone_of(m, civil_to_secs(&a)) == 60);
+    CHECK(place_zone_of(m, civil_to_secs(&b) + 3600) == 120);
+    /* The save keeps it. */
+    static SaveData s1, s2;
+    static u8 buf[SAVE_BYTES];
+    save_defaults(&s1);
+    CHECK(s1.rtc_zone == ZONE_UNKNOWN);
+    s1.rtc_zone = -300;
+    save_pack(&s1, buf);
+    CHECK(save_unpack(&s2, buf) && s2.rtc_zone == -300);
+}
+
 static void test_orrery(void)
 {
     /* The Earth at J2000, opposite the Sun's 280.46°. */
@@ -1099,6 +1127,7 @@ int main(void)
     test_nocturnal();
     test_hemisphere();
     test_orrery();
+    test_zone();
     test_digital();
     test_reminders();
     test_alarmui();

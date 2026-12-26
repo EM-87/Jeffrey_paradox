@@ -134,6 +134,18 @@ long long place_to_utc(const Place *p, u32 local)
     return guess + 3600;
 }
 
+int place_zone_fix(const Place *p, u32 local, int zone, int *want)
+{
+    long long utc = (long long)local - (long long)zone * 60;
+    *want = place_offset_utc(p, utc);
+    return *want - zone;
+}
+
+int place_zone_of(const Place *p, u32 local)
+{
+    return place_offset_utc(p, place_to_utc(p, local));
+}
+
 static void fmt_coord(char *buf, int v, char pos, char neg)
 {
     char c = v < 0 ? neg : pos;

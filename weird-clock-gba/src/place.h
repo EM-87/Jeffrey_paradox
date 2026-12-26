@@ -41,6 +41,15 @@ int place_offset_utc(const Place *p, long long utc);
 /* The universal time of a local one. In the hour that a clock going back
  * shows twice, the first; in the one it skips, as if it had not. */
 long long place_to_utc(const Place *p, u32 local);
+/* The summer time, kept. The RTC holds a local time and knows nothing of
+ * summer, so the clock remembers which offset that local time is in (zone,
+ * minutes east of UTC). With it the instant is known, and the offset the
+ * place should be in then: the minutes to move the clock by, 0 most of the
+ * time, ±60 the minute after a change. *want gets the offset to keep. */
+int place_zone_fix(const Place *p, u32 local, int zone, int *want);
+/* The offset a place's local time is in, for a clock just set to it. */
+int place_zone_of(const Place *p, u32 local);
+
 /* "40°25'N  3°42'O": a coordinate, whole degrees and minutes. */
 void place_fmt_lat(char *buf, int lat);
 void place_fmt_lon(char *buf, int lon);
