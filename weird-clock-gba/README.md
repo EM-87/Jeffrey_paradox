@@ -353,7 +353,7 @@ puesto, así que cada cambio se ve en el acto.
 | Tema | Medianoche, marfil, neón, terminal, atardecer, día |
 | Forma | Redonda, cuadrada, hexágono, octógono, dodecágono |
 | Horas | 12 o 24 |
-| Números | Arábigos, romanos (en 24 horas, cada tres), ninguno |
+| Números | Arábigos (en 24 horas, en letra pequeña), romanos (en 24 horas, cada tres), ninguno |
 
 ↑↓ eligen fila; B o START vuelven a la esfera. Todo se guarda al cambiar
 (versión 7). El tema y la forma los llevan todas las esferas de agujas;

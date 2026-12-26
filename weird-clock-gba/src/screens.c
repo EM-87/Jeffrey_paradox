@@ -69,6 +69,9 @@ void screen_init(Screen *s, int mode, int source, const Theme *theme)
     if (!IS_CHRONO(mode)) {
         d.hours = look_hours;
         d.numerals = look_numerals;
+        /* Twenty-four numerals in the big font crowd each other and the
+         * date: the small one, nearer the edge. */
+        if (look_hours == 24 && look_numerals == NUM_ARABIC) d.font = FONT_3X5;
     }
     s->dial = d;
 }

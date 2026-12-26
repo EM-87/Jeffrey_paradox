@@ -489,7 +489,7 @@ static int boundary(const Dial *d, u16 a)
  * edge's direction at every pixel, and a hexagon took six seconds. */
 typedef struct {
     int r, lo2, hi2, ap, sides;
-    int nx[8], ny[8];
+    int nx[12], ny[12];
 } Edge;
 
 static void edge_setup(Edge *e, const Dial *d)
@@ -500,7 +500,7 @@ static void edge_setup(Edge *e, const Dial *d)
     e->lo2 = lo > 0 ? lo * lo : 0;       /* Q16: fits, a radius is < 32768 */
     e->hi2 = hi * hi;
     e->ap = apothem(d);
-    for (int k = 0; k < d->sides && k < 8; k++) {
+    for (int k = 0; k < d->sides && k < 12; k++) {
         u16 a = (u16)(k * 65536 / d->sides);
         /* Normal of edge k, measured clockwise from 12 o'clock. */
         e->nx[k] = isin(a);
@@ -599,7 +599,7 @@ void dial_prerender(u16 *fb, const Dial *d)
              * on a polygon they stay clear of the ticks in the corners; and
              * a wide numeral at three or nine is moved in by half its
              * width, which a Roman VIII at 120 pixels needs. */
-            int rad = boundary(d, a) - d->r * (d->hours == 12 ? 24 : 32) / 100;
+            int rad = boundary(d, a) - d->r * (d->hours == 12 ? 24 : d->font == FONT_3X5 ? 17 : 32) / 100;
             rad -= (w * 128) * absi(isin(a)) >> 14;
             int x, y;
             polar(d, a, rad, &x, &y);

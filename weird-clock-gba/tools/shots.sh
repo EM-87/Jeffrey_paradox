@@ -119,6 +119,8 @@ if [ "$SCENE" = ajustes ]; then
     # The theme ivory, the shape an octagon, 24 hours, roman numerals.
     key Down Down Right; sleep 0.8; shot j2_marfil
     key Down Right Right Right; sleep 0.8; shot j3_octogono
+    key Right; sleep 0.8; shot j3b_dodecagono
+    key Left; sleep 0.5
     key Down Right; sleep 0.8; key Down Right; sleep 0.8; shot j4_24h_romanos
     key z; sleep 1; shot j5_reloj
     # Kept: the emulator again.

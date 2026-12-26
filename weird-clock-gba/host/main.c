@@ -255,6 +255,7 @@ static int render_settings(const char *out)
         {ST_TIME, 0, 0, 0, 0, "ajustes"}, {ST_THEME, 1, 3, 0, 1, "ajustes_marfil_octogono"},
         {ST_HOURS, 3, 0, 1, 0, "ajustes_terminal_24h"}, {ST_SHAPE, 4, 2, 0, 2, "ajustes_atardecer_hexagono"},
         {ST_NUMERALS, 1, 3, 1, 1, "ajustes_romanos_24h"},
+        {ST_SHAPE, 5, 4, 0, 0, "ajustes_dia_dodecagono"}, {ST_HOURS, 5, 0, 1, 0, "ajustes_dia_24h"},
     };
     Rect all = {0, 0, SCR_W, SCR_H};
     for (unsigned i = 0; i < sizeof SHOT / sizeof SHOT[0]; i++) {
