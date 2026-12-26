@@ -340,6 +340,27 @@ EE. UU., Australia, Nueva Zelanda, Chile, Egipto). Al poner en hora, o al
 cambiar de lugar en el reloj de sol o el hemisferio, toma el desfase de
 ese lugar en ese momento. El orrery usa ya tu lugar, no Madrid.
 
+**Fase 8: los ajustes.**
+
+START, en la tarjeta de la esfera, abre los ajustes (suben desde abajo).
+A la izquierda, la lista; a la derecha, el reloj en marcha con lo elegido
+puesto, así que cada cambio se ve en el acto.
+
+| Fila | ← → |
+|---|---|
+| Hora | A: poner en hora, y de vuelta a los ajustes |
+| Lugar | Las 59 ciudades (el mismo del reloj de sol y el hemisferio) |
+| Tema | Medianoche, marfil, neón, terminal, atardecer, día |
+| Forma | Redonda, cuadrada, hexágono, octógono, dodecágono |
+| Horas | 12 o 24 |
+| Números | Arábigos, romanos (en 24 horas, cada tres), ninguno |
+
+↑↓ eligen fila; B o START vuelven a la esfera. Todo se guarda al cambiar
+(versión 7). El tema y la forma los llevan todas las esferas de agujas;
+las horas y los números, las que dan la hora (no los cronómetros, que
+cuentan minutos). Las marcas de alarmas y recordatorios siguen a las 24
+horas.
+
 Cada paso de la cuerda se dibuja en unos 2 fotogramas. Las efemérides
 van en enteros: ángulos en vueltas de 32 bits, senos de tabla
 interpolados, arcotangentes por CORDIC y las longitudes medias en 64

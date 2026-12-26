@@ -37,6 +37,7 @@ void save_defaults(SaveData *d)
     d->sun_civil = 0;
     d->hemi_view = 0;
     d->rtc_zone = ZONE_UNKNOWN;
+    d->theme = d->shape = d->hours24 = d->numerals = 0;
 }
 
 #define LABEL_BYTES (LABEL_LEN * 2 + 1)
@@ -96,6 +97,10 @@ int save_pack(const SaveData *d, u8 *buf)
     p = put8(p, d->sun_civil);
     p = put8(p, d->hemi_view);
     p = put16(p, (u16)d->rtc_zone);
+    p = put8(p, d->theme);
+    p = put8(p, d->shape);
+    p = put8(p, d->hours24);
+    p = put8(p, d->numerals);
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
@@ -156,6 +161,12 @@ int save_unpack(SaveData *d, const u8 *buf)
     if (version >= 6) {
         p = get16(p, &v); t.rtc_zone = (short)(u16)v;
         if (t.rtc_zone != ZONE_UNKNOWN && (t.rtc_zone < -840 || t.rtc_zone > 840)) t.rtc_zone = ZONE_UNKNOWN;
+    }
+    if (version >= 7) {
+        p = get8(p, &v); t.theme = (u8)(v < 6 ? v : 0);
+        p = get8(p, &v); t.shape = (u8)(v < 5 ? v : 0);
+        p = get8(p, &v); t.hours24 = (u8)(v ? 1 : 0);
+        p = get8(p, &v); t.numerals = (u8)(v < 3 ? v : 0);
     }
     int n = (int)(p - buf);
     p = get16(p, &v);

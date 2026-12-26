@@ -176,6 +176,7 @@ Medido en la maqueta (ver más abajo):
 pantallas pensadas para el dedo que hay que rediseñar:
 - **Los ajustes:** el XML avanzado son 30 KB de opciones. Es el trabajo de
   interfaz más grande del port.
+  Primera tanda hecha en la fase 8: lo que la esfera ya sabía dibujar.
 - **Los editores:** alarmas, recordatorios, teclado y ciudades.
 - **Las cadenas:** unos 60 KB por idioma, con muchas explicaciones de ajustes
   que acortar, y una fuente con tildes, ñ, ¿ y ¡.
@@ -215,6 +216,8 @@ pantallas pensadas para el dedo que hay que rediseñar:
    El reloj de un electrón queda fuera; las burbujas, aparcadas.
 6. Hemisferio y orrery. **Hechos** (26-12-2026, ver abajo).
 7. La navegación, como una rejilla. **Hecha** (26-12-2026, ver «Navegación»).
+8. Los ajustes: lugar, tema, forma, horas y números. **Hecha** (26-12-2026).
+   El horario de verano, solo.
 
 **Coste, por analogía:** el port del Tetris fueron unas 25.000 líneas de C en
 unos 17 días y 66 commits.

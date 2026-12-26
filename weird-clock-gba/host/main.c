@@ -13,6 +13,7 @@
 #include "../src/sundial.h"
 #include "../src/hemisphere.h"
 #include "../src/orrery.h"
+#include "../src/settings.h"
 #include "../src/civil.h"
 #include "../src/reminder.h"
 #include "../src/keys.h"
@@ -247,6 +248,39 @@ static int render_hemisphere(const char *out)
     return 0;
 }
 
+/* The settings, wearing four of their looks. */
+static int render_settings(const char *out)
+{
+    static const struct { int row, theme, shape, h24, num; const char *name; } SHOT[] = {
+        {ST_TIME, 0, 0, 0, 0, "ajustes"}, {ST_THEME, 1, 3, 0, 1, "ajustes_marfil_octogono"},
+        {ST_HOURS, 3, 0, 1, 0, "ajustes_terminal_24h"}, {ST_SHAPE, 4, 2, 0, 2, "ajustes_atardecer_hexagono"},
+        {ST_NUMERALS, 1, 3, 1, 1, "ajustes_romanos_24h"},
+    };
+    Rect all = {0, 0, SCR_W, SCR_H};
+    for (unsigned i = 0; i < sizeof SHOT / sizeof SHOT[0]; i++) {
+        SaveData d;
+        save_defaults(&d);
+        d.theme = (u8)SHOT[i].theme; d.shape = (u8)SHOT[i].shape;
+        d.hours24 = (u8)SHOT[i].h24; d.numerals = (u8)SHOT[i].num;
+        screen_look(settings_sides(&d), settings_hours(&d), settings_numerals(&d));
+        Screen s;
+        screen_init(&s, MODE_SETTINGS, SOURCE_RTC, &THEMES[d.theme]);
+        DateTime t = {2026, 12, 26, 22, 14, 25, 6};
+        screen_set_label(&s, &t);
+        screen_prerender(fb, &s);
+        dial_angles(&s.dial, (22 * 60 + 14) * 60 + 25, 0, 0, s.dial.ang);
+        s.dial.ang[HAND_FAST] = 0;
+        dial_draw_hands(fb, all, &s.dial, s.dial.ang);
+        SettingsUI u;
+        settings_open(&u);
+        u.row = SHOT[i].row;
+        settings_draw(fb, &u, &d);
+        if (save(out, SHOT[i].name)) return 1;
+    }
+    screen_look(0, 12, NUM_ARABIC);
+    return 0;
+}
+
 /* The orrery: today; Mars at opposition; and centuries either way. */
 static int render_orrery(const char *out)
 {
@@ -358,5 +392,5 @@ int main(int argc, char **argv)
            render(out, "poner_en_hora", MODE_SET, SOURCE_RTC, now - now % 60) ||
            render_stopwatch(out) || render_countdown(out, 0) || render_countdown(out, 1) ||
            render_alarms(out, now) || render_calendar(out) || render_digital(out) ||
-           render_sundial(out) || render_hemisphere(out) || render_orrery(out);
+           render_sundial(out) || render_hemisphere(out) || render_orrery(out) || render_settings(out);
 }

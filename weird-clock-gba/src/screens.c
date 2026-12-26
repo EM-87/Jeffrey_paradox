@@ -40,6 +40,16 @@ static void fmt_year(char *buf, int y)
 /* A reminder's mark: the calendar's morning dot. */
 #define REMIND_MARK HEX(0xFFC857)
 
+/* The dial's shape, hours and numerals, as the settings have them. */
+static int look_sides, look_hours = 12, look_numerals = NUM_ARABIC;
+
+void screen_look(int sides, int hours, int numerals)
+{
+    look_sides = sides;
+    look_hours = hours;
+    look_numerals = numerals;
+}
+
 void screen_init(Screen *s, int mode, int source, const Theme *theme)
 {
     s->mode = mode;
@@ -53,6 +63,13 @@ void screen_init(Screen *s, int mode, int source, const Theme *theme)
     Dial d = {160, 80, 736 * 256 / 10, 0, 12, NUM_ARABIC, FONT_5X7, theme,
               -1, IS_CHRONO(mode) || mode == MODE_ALARM_EDIT ? 0 : s->label, 0, NO_SECONDS(mode),
               mode == MODE_STOPWATCH || mode == MODE_COUNTDOWN};
+    /* The shape on every dial; the hours and numerals on those that tell
+     * the time, not on the chronographs', which count minutes. */
+    d.sides = look_sides;
+    if (!IS_CHRONO(mode)) {
+        d.hours = look_hours;
+        d.numerals = look_numerals;
+    }
     s->dial = d;
 }
 
@@ -222,7 +239,7 @@ void screen_prerender(u16 *fb, const Screen *s)
             draw_text(fb, SCREEN, 6, 126, "SIN RTC", FONT_5X7, ACCENT);
             break;
         }
-        draw_text(fb, SCREEN, 6, 144, "START: HORA", FONT_5X7, TEXT_2);
+        draw_text(fb, SCREEN, 6, 144, "START: AJUSTES", FONT_5X7, TEXT_2);
     } else if (s->mode == MODE_SET) {
         draw_text(fb, SCREEN, 4, 6, "PONER EN HORA", FONT_5X7, ACCENT);
         for (unsigned i = 0; i < sizeof HELP / sizeof *HELP; i++)

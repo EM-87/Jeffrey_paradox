@@ -48,6 +48,7 @@
 #include "../src/sundial.h"
 #include "../src/hemisphere.h"
 #include "../src/orrery.h"
+#include "../src/settings.h"
 #include "../src/save.h"
 #include "rtc.h"
 #include "sound.h"
@@ -336,17 +337,24 @@ static int shoulder_wait;        /* frames left to see if the other shoulder com
 #define RING_MS (3 * 60000)
 
 /* The clock card's marks: what rings while the hour hand goes round once. */
+/* Where a time of day sits on the dial: twelve hours a turn, or 24. */
+static u16 mark_angle(u32 secs)
+{
+    u32 turn = (u32)scr.dial.hours * 3600u;
+    return (u16)((unsigned long long)(secs % turn) * 65536u / turn);
+}
+
 static int clock_marks(u16 *out, u32 *key, int *rem_from)
 {
     u32 r[MAX_MARKS];
     int n = alarms_rings_between(&alarms, now_secs, 43200 - 60, now_secs, r, MAX_MARKS);
     u32 k = (u32)n;
     for (int i = 0; i < n; i++) {
-        if (out) out[i] = (u16)((r[i] % 43200u) * 65536u / 43200u);
+        if (out) out[i] = mark_angle(r[i]);
         k = k * 31 + r[i];
     }
     if (snooze_at != NEVER && n < MAX_MARKS) {
-        if (out) out[n] = (u16)((snooze_at % 43200u) * 65536u / 43200u);
+        if (out) out[n] = mark_angle(snooze_at);
         n++;
         k = k * 31 + snooze_at;
     }
@@ -354,7 +362,7 @@ static int clock_marks(u16 *out, u32 *key, int *rem_from)
     if (rem_from) *rem_from = n;
     int m = rems_rings_between(&reminders, now_secs, 43200 - 60, r, MAX_MARKS - n);
     for (int i = 0; i < m; i++) {
-        if (out) out[n + i] = (u16)((r[i] % 43200u) * 65536u / 43200u);
+        if (out) out[n + i] = mark_angle(r[i]);
         k = k * 37 + r[i];
     }
     n += m;
@@ -627,6 +635,14 @@ static long orr_days;                /* days from today; not saved */
 static u32 orr_minute = 0xFFFFFFFF;
 static long orr_drawn_days;
 static int orr_still;                /* plain holds the rings */
+static SettingsUI setui;
+static int set_from_settings;        /* the clock being set came from the settings */
+
+static void apply_look(void)
+{
+    screen_look(settings_sides(&sd), settings_hours(&sd), settings_numerals(&sd));
+}
+
 static u32 zone_minute = 0xFFFFFFFF;  /* the minute the summer time was last looked at */
 static int orr_held;                 /* passes ↑ or ↓ has been held */
 static int orr_home;                 /* passes since A, on the way back to today; 0 if not */
@@ -671,7 +687,7 @@ static void orr_full(int all)
 /* Everything again: on entering a card. */
 static void load_screen(int mode, int frac, ms_t now)
 {
-    screen_init(&scr, mode, source, &THEMES[0]);
+    screen_init(&scr, mode, source, &THEMES[sd.theme % THEME_COUNT]);
     wind_reset(&wind);
     live_prev = IS_CHRONO(mode) ? chrono_truth(now) * 256 / 1000 : live_q8(frac);
     frames_gone();
@@ -771,7 +787,7 @@ static void load_screen(int mode, int frac, ms_t now)
             fmt_day(scr.label, dl.y, dl.m, dl.d, 0);
             int idx[MAX_MARKS], n = rems_on_day(&reminders, dl.y, dl.m, dl.d, idx, MAX_MARKS);
             for (int i = 0; i < n; i++)
-                scr.marks[i] = (u16)((reminders.r[idx[i]].minute % 720u) * 65536u / 720u);
+                scr.marks[i] = mark_angle((u32)reminders.r[idx[i]].minute * 60);
             scr.nmarks = n;
             scr.rem_from = 0;
         } else if (mode == MODE_REM_EDIT) fmt_day(scr.label, re.w.year, re.w.month, re.w.day, 0);
@@ -973,7 +989,7 @@ static void update(ms_t now)
         return;
     }
     if (scr.mode == MODE_ALARMS || scr.mode == MODE_ALARM_EDIT || scr.mode == MODE_RING ||
-        scr.mode == MODE_DAY || scr.mode == MODE_REM_EDIT) {
+        scr.mode == MODE_DAY || scr.mode == MODE_REM_EDIT || scr.mode == MODE_SETTINGS) {
         /* The window: when the selected alarm rings; the date, ringing,
          * and the reminder's. */
         int changed = 0;
@@ -989,7 +1005,7 @@ static void update(ms_t now)
                 for (k = 0; (scr.label[k] = buf[k]) != 0; k++) {}
                 changed = 1;
             }
-        } else if (scr.mode == MODE_RING) {
+        } else if (scr.mode == MODE_RING || scr.mode == MODE_SETTINGS) {
             civil_from_secs(now_secs, &t);
             changed = screen_set_label(&scr, &t);
         }
@@ -997,6 +1013,11 @@ static void update(ms_t now)
         update_hands();
         if (panel_dirty) {
             panel_dirty = 0;
+            if (scr.mode == MODE_SETTINGS) {
+                settings_draw(back, &setui, &sd);
+                mark(settings_panel());
+                return;
+            }
             if (scr.mode == MODE_ALARMS) alarmui_draw_list(back, &alarms, &list, now_secs);
             else if (scr.mode == MODE_ALARM_EDIT) alarmui_draw_edit(back, &ed);
             else if (scr.mode == MODE_DAY) day_draw(back, &dl, &reminders);
@@ -1211,6 +1232,7 @@ int main(void)
     }
     ms_cyc = cycles();
     ms_t now = clock_ms();
+    apply_look();
     int frac = tick();
     /* A save from before the summer time was kept: the clock is taken to be
      * right, in whatever offset its place is in now. */
@@ -1512,8 +1534,10 @@ int main(void)
                 continue;
             }
             if (hit & K_START) {
-                setclock_open(&editor, now_secs);
-                load_screen(MODE_SET, frac, now);
+                /* The settings: behind a door, under the clock. */
+                settings_open(&setui);
+                load_screen(MODE_SETTINGS, frac, now);
+                slide(2);
                 continue;
             }
             if (scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL || scr.mode == MODE_HEMI ||
@@ -1537,9 +1561,35 @@ int main(void)
             }
             if (res != SC_EDITING) {
                 frac = tick();
-                load_screen(face_mode(), frac, now);
+                load_screen(set_from_settings ? MODE_SETTINGS : face_mode(), frac, now);
+                set_from_settings = 0;
                 continue;
             }
+        } else if (scr.mode == MODE_SETTINGS) {
+            int res = settings_step(&setui, held, hit, &sd);
+            if (res == SET_BACK) {
+                load_screen(face_mode(), frac, now);
+                slide(-2);
+                continue;
+            }
+            if (res == SET_CLOCK) {
+                set_from_settings = 1;
+                setclock_open(&editor, now_secs);
+                load_screen(MODE_SET, frac, now);
+                continue;
+            }
+            if (res == SET_PLACE) {
+                /* The clock is taken to show the new place's time. */
+                sd.rtc_zone = (short)place_zone_of(&PLACES[sd.place], now_secs);
+                save_now();
+            }
+            if (res == SET_LOOK) {
+                save_now();
+                apply_look();
+                load_screen(MODE_SETTINGS, frac, now);
+                continue;
+            }
+            if (res != SET_NONE) panel_dirty = 1;
         } else if (scr.mode == MODE_ALARMS) {
             if (hit & K_LEFT) {
                 go_card(1, 0, -1, frac, now);

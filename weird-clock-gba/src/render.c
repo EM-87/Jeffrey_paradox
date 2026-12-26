@@ -580,7 +580,13 @@ void dial_prerender(u16 *fb, const Dial *d)
         for (int h = 0; h < d->hours; h++) {
             char buf[8];
             const char *s = buf;
-            if (d->numerals == NUM_ROMAN) s = ROMAN[h % 12];
+            if (d->numerals == NUM_ROMAN && d->hours == 24) {
+                /* Twenty-four Roman numerals do not fit round a dial of
+                 * 150 pixels (XVIII is five letters): every third hour. */
+                static const char *const ROMAN24[8] = {"XXIV", "III", "VI", "IX", "XII", "XV", "XVIII", "XXI"};
+                if (h % 3) continue;
+                s = ROMAN24[h / 3];
+            } else if (d->numerals == NUM_ROMAN) s = ROMAN[h % 12];
             else {
                 int v = d->hours == 12 ? (h ? h : 12) : h;
                 if (v >= 10) { buf[0] = (char)('0' + v / 10); buf[1] = (char)('0' + v % 10); buf[2] = 0; }

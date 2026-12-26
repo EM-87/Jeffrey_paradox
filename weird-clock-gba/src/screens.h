@@ -18,7 +18,7 @@
 /* The clock card, the screen that sets the time, and the chronographs'
  * row (SELECT): the stopwatch, the countdown and the hourglass. */
 enum { MODE_CLOCK, MODE_SET, MODE_ALARMS, MODE_ALARM_EDIT, MODE_RING,
-       MODE_CALENDAR, MODE_DAY, MODE_REM_EDIT, MODE_DIGITAL, MODE_SUNDIAL, MODE_HEMI, MODE_ORRERY,
+       MODE_CALENDAR, MODE_DAY, MODE_REM_EDIT, MODE_DIGITAL, MODE_SUNDIAL, MODE_HEMI, MODE_ORRERY, MODE_SETTINGS,
        MODE_STOPWATCH, MODE_COUNTDOWN, MODE_HOURGLASS };
 /* The ones whose dial has no second hand: the time on them is being set. */
 #define NO_SECONDS(m) ((m) == MODE_SET || (m) == MODE_ALARMS || (m) == MODE_ALARM_EDIT || \
@@ -41,6 +41,8 @@ typedef struct {
     int rem_from;            /* marks from here on are reminders' */
 } Screen;
 
+/* The dial every card is to wear from now on (settings.h). */
+void screen_look(int sides, int hours, int numerals);
 void screen_init(Screen *s, int mode, int source, const Theme *theme);
 
 /* The date window's text for this date: "SAB 26". Returns whether it

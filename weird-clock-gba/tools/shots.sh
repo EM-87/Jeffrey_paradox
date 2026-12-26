@@ -9,7 +9,8 @@
 # SCENE=alarmas runs the alarms' scenario instead of the clock's and the
 # chronographs'; SCENE=calendario the calendar's and the reminders';
 # SCENE=digital the digital face's mechanisms; SCENE=sol the sundial;
-# SCENE=hemi the earth; SCENE=orrery the solar system.
+# SCENE=hemi the earth; SCENE=orrery the solar system; SCENE=ajustes the
+# settings.
 set -e
 ROM=$1
 OUT=$2
@@ -109,6 +110,28 @@ if [ "$SCENE" = digital ]; then
     sleep 1; kill $MPID; sleep 1; start; sleep 1.5
     shot d7_guardado
     key a; sleep 1; shot d8_agujas
+    exit 0
+fi
+
+if [ "$SCENE" = ajustes ]; then
+    xdotool keydown BackSpace; sleep 0.2; key Return; xdotool keyup BackSpace; sleep 0.5
+    sleep 1; key Return; sleep 1; shot j1_ajustes
+    # The theme ivory, the shape an octagon, 24 hours, roman numerals.
+    key Down Down Right; sleep 0.8; shot j2_marfil
+    key Down Right Right Right; sleep 0.8; shot j3_octogono
+    key Down Right; sleep 0.8; key Down Right; sleep 0.8; shot j4_24h_romanos
+    key z; sleep 1; shot j5_reloj
+    # Kept: the emulator again.
+    sleep 1; kill $MPID; sleep 1; start; sleep 2
+    shot j6_guardado
+    # The time, from the settings and back to them; then the alarms wear it.
+    key Return; sleep 1; key x; sleep 1; shot j7_poner_en_hora
+    key z; sleep 1; shot j8_vuelta
+    key z; sleep 1; key Right; sleep 1; shot j9_alarmas
+    # And back as it was.
+    key Left; sleep 1; key Return; sleep 1
+    key Down Down Left; sleep 0.5; key Down Left Left Left; sleep 0.5; key Down Left; sleep 0.5; key Down Left; sleep 0.5
+    key z; sleep 1; shot j10_como_antes
     exit 0
 fi
 
