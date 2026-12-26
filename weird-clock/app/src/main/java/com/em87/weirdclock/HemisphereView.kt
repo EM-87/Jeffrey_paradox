@@ -130,13 +130,13 @@ class HemisphereView @JvmOverloads constructor(
         }
 
     /**
-     * Yesterday's clouds, photographed from orbit.
+     * The clouds, seen from orbit.
      *
-     * How much cloud there is over each place of the whole earth, handed
-     * in the same way as everything else this view draws from — see
-     * [CloudStore], which fetches the photograph and makes this of it,
-     * and [SatelliteClouds], which is the rule that turns a photograph
-     * into a veil.
+     * How much cloud there is over each place of the whole earth at the
+     * instant it shows — see [Sky] — handed in the same way as everything
+     * else this view draws from: see [CloudLayers], which puts it together
+     * of what the satellites saw, and [SatelliteClouds], which is the rule
+     * that turns a photograph into a veil.
      *
      * Null is the ordinary state: nobody has switched the weather on, or
      * the picture has not arrived yet, and the globe is the globe it has
@@ -152,9 +152,9 @@ class HemisphereView @JvmOverloads constructor(
         }
 
     /**
-     * The day's photograph, laid over the month's map where it has
-     * anything to lay — see [SatellitePhoto] — or null, which is the
-     * map by itself. Not a layer drawn over the globe, as the clouds
+     * The day's photograph, or one day's after another's — see [PhotoDays]
+     * — laid over the month's map where it has anything to lay — see
+     * [SatellitePhoto] — or null, which is the map by itself. Not a layer drawn over the globe, as the clouds
      * are: it is the ground the globe is made of, so everything that is
      * done to the map is done to it — the turning, the night, the limb.
      */
@@ -165,7 +165,7 @@ class HemisphereView @JvmOverloads constructor(
             invalidate()
         }
 
-    /** And where to ask for the photograph of the day the world is wound to — see [cloudsOn]. */
+    /** And where to ask for the photographs of the days about the instant the world is wound to — see [cloudsOn]. */
     var photoOn: ((Long) -> SatellitePhoto.Ground?)? = null
         set(value) {
             field = value
