@@ -9,6 +9,7 @@
 #include "../src/alarmui.h"
 #include "../src/calendar.h"
 #include "../src/remindui.h"
+#include "../src/digital.h"
 #include "../src/reminder.h"
 #include "../src/keys.h"
 
@@ -158,6 +159,35 @@ static int render_alarms(const char *out, u32 now)
     return 0;
 }
 
+static u16 dnow[SCR_W * SCR_H], dwas[SCR_W * SCR_H];
+
+/* The digital face in each of its mechanisms, at 23:59:58 going to 00:00,
+ * and a frame part of the way through the change. */
+static int render_digital(const char *out)
+{
+    static const char *const NAME[DSTYLES] = {"digital_segmentos", "digital_imprenta",
+        "digital_paletas", "digital_rodillos", "digital_lumitime"};
+    digital_init();
+    for (int st = 0; st < DSTYLES; st++) {
+        Digital d;
+        digital_open(&d, st, "235958", "SÁB 26 DIC", "ALARMA JUE 07:30", dnow, fb);
+        Rect dirty[DCELLS + 1];
+        digital_step(&d, "235958", 0, 123456, dnow, dwas, fb, dirty);
+        if (save(out, NAME[st])) return 1;
+        if (st >= DS_CARD) {
+            /* to midnight, and a third of the way */
+            int of = st == DS_CARD ? 640 : st == DS_ROLLER ? 520 : 540;
+            digital_step(&d, "000000", 1000, 124456, dnow, dwas, fb, dirty);
+            digital_step(&d, "000000", 1000 + of * (st == DS_CARD ? 45 : st == DS_ROLLER ? 18 : 35) / 100, 124700, dnow, dwas, fb, dirty);
+            char nm[40], *p = nm; const char *q = NAME[st];
+            while (*q) *p++ = *q++;
+            q = "_cambio"; while ((*p++ = *q++) != 0) {}
+            if (save(out, nm)) return 1;
+        }
+    }
+    return 0;
+}
+
 static void label(char *dst, const char *src) { while ((*dst++ = *src++) != 0) {} }
 
 static int render_calendar(const char *out)
@@ -240,5 +270,5 @@ int main(int argc, char **argv)
            render(out, "reloj_rtc_sin_poner", MODE_CLOCK, SOURCE_RTC_LOST, 0) ||
            render(out, "poner_en_hora", MODE_SET, SOURCE_RTC, now - now % 60) ||
            render_stopwatch(out) || render_countdown(out, 0) || render_countdown(out, 1) ||
-           render_alarms(out, now) || render_calendar(out);
+           render_alarms(out, now) || render_calendar(out) || render_digital(out);
 }

@@ -18,7 +18,7 @@
 /* The clock card, the screen that sets the time, and the chronographs'
  * row (SELECT): the stopwatch, the countdown and the hourglass. */
 enum { MODE_CLOCK, MODE_SET, MODE_ALARMS, MODE_ALARM_EDIT, MODE_RING,
-       MODE_CALENDAR, MODE_DAY, MODE_REM_EDIT,
+       MODE_CALENDAR, MODE_DAY, MODE_REM_EDIT, MODE_DIGITAL,
        MODE_STOPWATCH, MODE_COUNTDOWN, MODE_HOURGLASS };
 /* The ones whose dial has no second hand: the time on them is being set. */
 #define NO_SECONDS(m) ((m) == MODE_SET || (m) == MODE_ALARMS || (m) == MODE_ALARM_EDIT || \

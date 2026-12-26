@@ -176,7 +176,27 @@ las alarmas.
   nombres. Una partida de la versión 1 se lee y se reescribe en la nueva sin
   perder las alarmas. Los de una vez se borran solos a los 366 días.
 
-Siguiente: la fase 5 (digital, reloj de sol y nocturnal, reloj de un
+**Fase 5, primera parte: la esfera digital.**
+
+La tarjeta del reloj tiene ahora dos esferas, las agujas y la digital:
+**L o R** pasa de una a otra. Las dos se guardan, con el mecanismo elegido.
+
+- **La esfera digital:** la hora grande, los segundos pequeños, la fecha y
+  la siguiente alarma. **↑ ↓** cambia el mecanismo:
+
+  | Mecanismo | Cómo cambia un número |
+  |---|---|
+  | Segmentos | Barras encendidas, con las apagadas tenues detrás |
+  | Imprenta | Cifras de trazo, sin mecanismo |
+  | Paletas | La hoja de arriba cae sobre su bisagra y rebota (640 ms) |
+  | Rodillos | El tambor gira con un muelle que se pasa un poco (520 ms) |
+  | Lumitime | Neón tras un obturador que barre la cifra (540 ms); los segundos son la estrella de los dos discos |
+
+  ← → siguen llevando al calendario y a las alarmas, y START a poner en
+  hora.
+- **Guardado, versión 3:** la esfera y el mecanismo.
+
+Siguiente: el resto de la fase 5 (reloj de sol y nocturnal, reloj de un
 electrón, burbujas).
 
 ## Compilar
@@ -213,6 +233,13 @@ reinicia el emulador para comprobar el guardado, y espera a que suenen
 ```bash
 SCENE=calendario ./tools/shots.sh build/weirdclock.gba build/shots_c
 ```
+
+```bash
+SCENE=digital ./tools/shots.sh build/weirdclock.gba build/shots_d
+```
+
+El de la esfera digital: los cinco mecanismos con las medidas en pantalla,
+el cambio de minuto en las paletas, y el emulador reiniciado (se guarda).
 
 El del calendario: cambia de mes, crea un recordatorio con nombre para
 dentro de dos o tres minutos y otro que solo marca, reinicia el emulador,
@@ -253,6 +280,8 @@ irá al cartucho.
   - `reminder.c`: los recordatorios y cuándo caen; `remindui.c`, el día y
     su editor; `calendar.c`, el mes con sus lunas; `keyboard.c`, el
     teclado.
+  - `digital.c`: la esfera digital y sus mecanismos; `mechtab.h`, cómo se
+    mueven (`tools/gen_mech.py`).
   - `save.c`: lo guardado, empaquetado con suma de control.
   - `screens.c`: lo que hay en cada pantalla.
 - `gba/`: la consola.

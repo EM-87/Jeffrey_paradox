@@ -196,6 +196,7 @@ pantallas pensadas para el dedo que hay que rediseñar:
 4. Alarmas, recordatorios y calendario, con guardado. **Hecha** (26-12-2026,
    ver abajo).
 5. Digital, reloj de sol y nocturnal, reloj de un electrón, burbujas.
+   **Digital hecha** (26-12-2026, ver abajo).
 6. Hemisferio y orrery.
 
 **Coste, por analogía:** el port del Tetris fueron unas 25.000 líneas de C en
@@ -402,6 +403,56 @@ No es un desglose.
   teclado y otro que solo marca, el emulador cerrado y abierto (siguen, con
   su punto en el mes y su marca en la esfera), el aviso sonando y apagado
   con L, y el borrado desde su día.
+
+**La fase 5, la esfera digital:**
+- **Lo que se porta de `DigitalClockView` y `DigitalReadout`:**
+  - cinco mecanismos (segmentos, imprenta, paletas, rodillos, Lumitime);
+  - la hora siempre en 24 horas y con cero delante;
+  - los segundos, pequeños, o la estrella en el Lumitime;
+  - debajo, la fecha y la siguiente alarma.
+- **Los movimientos son los de Android, en tablas** (`tools/gen_mech.py`):
+  - la hoja cae como una placa sobre un pivote, aterriza al 64 % y rebota
+    dos veces;
+  - el tambor sigue la respuesta de un muelle amortiguado, y se pasa un 6–7 %;
+  - el obturador acelera y frena.
+- **Cómo se dibuja:**
+  - la caché tiene la esfera como va a quedar y `plain` las celdas que
+    cambian como eran (en la esfera digital no hay esfera de agujas que
+    guardar);
+  - cada fotograma compone desde las dos: por filas en las paletas y los
+    rodillos, con la curva del tambor y su luz en tablas, y por un mapa de
+    ángulos en el obturador.
+- **La estrella del Lumitime** (`NeonStar`): un disco de 16 lágrimas que da
+  la vuelta en 8 minutos sobre una placa de 14, y un anillo de 40 agujeros
+  sobre los 12 de las horas. La luz pasa donde coinciden, y el lado
+  brillante da la vuelta una vez por minuto.
+  - La placa no se mueve y se calcula una vez; del disco, los anchos por
+    radio van en tablas, y un fotograma no divide.
+  - Se redibuja cada 100 ms.
+  - Sin el gancho de las lágrimas largas.
+- **Las cifras de imprenta son trazos** (rectas y arcos de elipse con
+  antialias), porque no hay tipo grande en la consola. Un arco es una
+  cuerda cada 24°: a un cuarto de píxel de la curva y la mitad de coste que
+  cada 12°.
+- **Medido en mGBA** (dibujo, el peor fotograma de cada segundo):
+
+  | Mecanismo | Dibujo |
+  |---|---|
+  | Segmentos | 31 % |
+  | Imprenta | 47 % |
+  | Paletas | 70–104 % (al cambiar el minuto) |
+  | Rodillos | 45 % |
+  | Lumitime | 49 % (la primera estrella costaba un 1331 %) |
+- **Recortes:**
+  - el panel del cometa (sus nueve barras curvas y las fechas romanas);
+  - el zoom de mesita y las ciudades;
+  - quemar barras;
+  - poner en hora girando los tambores;
+  - los dos puntos que parpadean o respiran;
+  - las 12 horas.
+- **Navegación decidida:** L y R cambian de esfera en la tarjeta del reloj,
+  donde estaban libres; ↑ ↓ el mecanismo, porque en la digital no hay
+  manecillas a las que dar cuerda.
 
 ## La maqueta gráfica
 

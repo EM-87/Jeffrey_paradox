@@ -12,6 +12,7 @@
 #include "../src/save.h"
 #include "../src/alarmui.h"
 #include "../src/reminder.h"
+#include "../src/digital.h"
 #include "../src/keys.h"
 #include "../src/render.h"
 #include <string.h>
@@ -578,6 +579,9 @@ static void test_save(void)
     CHECK(e.reminders.r[5].year == 2027 && e.reminders.r[5].month == 2 && e.reminders.r[5].day == 28);
     CHECK(e.reminders.r[5].minute == 600 && e.reminders.r[5].lead == 1440 && e.reminders.r[5].repeat == REPEAT_YEARLY);
     CHECK(!strcmp(e.reminders.r[5].label, "DENTISTA ÑU") && e.reminders.r[5].id == 3);
+    d.face = 1; d.digital_style = 4;
+    n = save_pack(&d, buf);
+    CHECK(save_unpack(&e, buf) && e.face == 1 && e.digital_style == 4);
     /* A version 1 save, as the SP has: the alarms, no labels, no reminders. */
     {
         static u8 v1[SAVE_BYTES];
@@ -816,9 +820,48 @@ static void test_reminders(void)
     CHECK(rems_purge(&l, at(2027, 12, 28, 0, 0)) && !l.r[4].used && l.r[2].used);
 }
 
+/* ---- the digital face's mechanisms -------------------------------------- */
+
+static void test_digital(void)
+{
+    /* A leaf: upright, then over, landing at 0.64 and coming up off it
+     * twice, lower each time, never past its stop. */
+    CHECK(digital_leaf_angle(0, 640) == 0 && digital_leaf_angle(640, 640) == 180 * 256);
+    int top = 0, ok = 1;
+    for (int t = 0; t <= 640; t += 5) {
+        int a = digital_leaf_angle(t, 640);
+        if (a > 180 * 256) ok = 0;
+        if (t < 400 && a < top) ok = 0;            /* falling, it only falls */
+        if (a > top) top = a;
+    }
+    CHECK(ok);
+    CHECK(digital_leaf_angle(410, 640) > 179 * 256);           /* landed */
+    int least = 180 * 256;
+    for (int t = 420; t <= 640; t += 2) if (digital_leaf_angle(t, 640) < least) least = digital_leaf_angle(t, 640);
+    CHECK(least < 175 * 256 && least > 160 * 256);             /* and up off it, a little */
+    /* A drum goes six or seven per cent past and comes back. */
+    int most = 0;
+    for (int t = 0; t <= 520; t += 4) if (digital_drum_turn(t, 520) > most) most = digital_drum_turn(t, 520);
+    CHECK(most >= 256 * 105 / 100 && most <= 256 * 108 / 100);
+    CHECK(digital_drum_turn(0, 520) == 0 && digital_drum_turn(520, 520) == 256);
+    /* The shutter only goes forward, slow at both ends. */
+    ok = 1;
+    for (int t = 1; t <= 540; t++) if (digital_sweep(t, 540) < digital_sweep(t - 1, 540)) ok = 0;
+    CHECK(ok && digital_sweep(0, 540) == 0 && digital_sweep(540, 540) == 65536);
+    CHECK(digital_sweep(54, 540) < 65536 / 20 && digital_sweep(270, 540) == 32768);
+    /* The cells sit in a row, the seconds small at the end, inside the screen. */
+    for (int i = 0; i < DCELLS; i++) {
+        Rect c = digital_cell(i);
+        CHECK(c.x0 >= 0 && c.x1 <= SCR_W && c.y0 >= 0);
+        if (i) CHECK(c.x0 > digital_cell(i - 1).x1);
+    }
+    CHECK(digital_cell(4).y1 == digital_cell(0).y1);
+}
+
 #undef at
 int main(void)
 {
+    test_digital();
     test_reminders();
     test_alarmui();
     test_save();

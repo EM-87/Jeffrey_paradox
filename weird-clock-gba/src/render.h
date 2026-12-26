@@ -92,6 +92,17 @@ extern const int THEME_COUNT;
 /* Pixels and rectangles. */
 HOT void fill_rect(u16 *fb, Rect r, u16 c);
 /* a and b mixed: t of 256 of b. */
+/* always_inline: the stroke loop runs from IWRAM, and a blend left behind
+ * on the cartridge was a long call out of it for every antialiased pixel. */
+static inline __attribute__((always_inline)) u16 blend(u16 dst, u16 src, int a) /* a: 0..256 */
+{
+    if (a >= 256) return src;
+    if (a <= 0) return dst;
+    int r = (dst & 31) + ((((src & 31) - (dst & 31)) * a) >> 8);
+    int g = ((dst >> 5) & 31) + (((((src >> 5) & 31) - ((dst >> 5) & 31)) * a) >> 8);
+    int b = ((dst >> 10) & 31) + (((((src >> 10) & 31) - ((dst >> 10) & 31)) * a) >> 8);
+    return (u16)(r | (g << 5) | (b << 10));
+}
 u16 mix(u16 a, u16 b, int t);
 /* The moon's age as a fraction of the month, Q16 (0 new, 32768 full). */
 u16 moon_phase(u32 secs);

@@ -44,6 +44,7 @@
 #include "../src/alarmui.h"
 #include "../src/remindui.h"
 #include "../src/calendar.h"
+#include "../src/digital.h"
 #include "../src/save.h"
 #include "rtc.h"
 #include "sound.h"
@@ -273,6 +274,32 @@ static void recompute_next(void)
     if (changed) save_now();
     next_idx = alarms_next(&alarms, now_secs, &next_at);
     rem_idx = rems_next_ring(&reminders, now_secs, &rem_at);
+}
+
+/* The clock card's face: the hands, or digits. */
+static int face_mode(void) { return sd.face ? MODE_DIGITAL : MODE_CLOCK; }
+static Digital dg;
+static char dg_note[24];
+static int dg_day;
+
+/* "ALARMA JUE 07:30", or the one put off. */
+static void clock_note(char *out)
+{
+    char *p = out;
+    const char *q = snooze_at != NEVER ? "POSPUESTA " : "ALARMA ";
+    while (*q) *p++ = *q++;
+    if (snooze_at != NEVER) {
+        DateTime t;
+        civil_from_secs(snooze_at, &t);
+        fmt_hhmm(p, t.hour, t.min);
+    } else alarm_note(p, &alarms, now_secs);
+}
+
+static void hhmmss(char *out, u32 secs)
+{
+    u32 s = secs % 86400u;
+    int v[3] = {(int)(s / 3600), (int)(s / 60 % 60), (int)(s % 60)};
+    for (int i = 0; i < 3; i++) { out[2 * i] = (char)('0' + v[i] / 10); out[2 * i + 1] = (char)('0' + v[i] % 10); }
 }
 
 /* The calendar: the month shown, and the day the cursor is on. */
@@ -537,6 +564,23 @@ static void load_screen(int mode, int frac, ms_t now)
     frame_acc = 0;
     compute_display(frac, now);
     Rect all = {0, 0, SCR_W, SCR_H};
+    if (mode == MODE_DIGITAL) {
+        /* No dial: the digits, into the cache as they are to be and into
+         * the frame (digital.h). */
+        main_card = mode;
+        DateTime t;
+        civil_from_secs(now_secs, &t);
+        char hms[DCELLS], date[16];
+        hhmmss(hms, now_secs);
+        fmt_day(date, t.year, t.month, t.day, 1);
+        clock_note(dg_note);
+        dg_day = t.day;
+        digital_open(&dg, sd.digital_style, hms, date, dg_note, cache, back);
+        draw_overlay();
+        npending = 0;
+        mark(all);
+        return;
+    }
     if (mode == MODE_CALENDAR) {
         /* The whole screen, no dial: the month into the cache, the cursor
          * over it in the frame. */
@@ -704,6 +748,27 @@ static void update(ms_t now)
 
     DateTime t;
     civil_from_secs(disp_secs, &t);
+    if (scr.mode == MODE_DIGITAL) {
+        char hms[DCELLS];
+        hhmmss(hms, disp_secs);
+        int sec_ms = (int)(disp_secs % 60) * 1000 + (disp_frac * 1000 >> 16);
+        int star_ms = (int)(disp_secs / 60 % 8) * 60000 + sec_ms;
+        Rect dirty[DCELLS + 1];
+        int n = digital_step(&dg, hms, (int)now, star_ms, cache, plain, back, dirty);
+        for (int i = 0; i < n; i++) mark(dirty[i]);
+        if (disp_secs % 60 == 0 || n) {
+            char note[24];
+            clock_note(note);
+            int k = 0;
+            while (note[k] && note[k] == dg_note[k]) k++;
+            if (note[k] != dg_note[k]) {
+                for (k = 0; (dg_note[k] = note[k]) != 0; k++) {}
+                digital_draw_note(cache, back, dg_note);
+                mark(digital_note_rect());
+            }
+        }
+        return;
+    }
     if (scr.mode == MODE_CALENDAR) {
         if (cal_d != cal_shown_d) {
             Rect a = cal_cell(cal_y, cal_m, cal_shown_d), b = cal_cell(cal_y, cal_m, cal_d);
@@ -852,6 +917,7 @@ int main(void)
     BLDCNT = 0x00C4;                     /* BG2 darkened by BLDY */
     BLDY = 16;
     sound_init();
+    digital_init();
     load_save();
     stopwatch_init(&sw);
     /* A new countdown starts with five minutes on it, as on the phone, or
@@ -869,7 +935,7 @@ int main(void)
     int frac = tick();
     recompute_next();
     /* A clock that does not know the time opens on the screen that sets it. */
-    if (source == SOURCE_RTC) load_screen(MODE_CLOCK, frac, now);
+    if (source == SOURCE_RTC) load_screen(face_mode(), frac, now);
     else {
         setclock_open(&editor, source == SOURCE_SOFT ? now_secs : build_time());
         load_screen(MODE_SET, frac, now);
@@ -979,7 +1045,7 @@ int main(void)
             if (scr.mode == MODE_CLOCK && now_secs % 60 == 0 && !wind_busy(&wind)) {
                 u32 key;
                 clock_marks(0, &key, 0);
-                if (key != marks_key) { load_screen(MODE_CLOCK, frac, now); continue; }
+                if (key != marks_key) { load_screen(face_mode(), frac, now); continue; }
             }
         }
 
@@ -1025,7 +1091,8 @@ int main(void)
             hit &= ~K_START;
         }
         if ((released & K_SELECT) && select_alone &&
-            (scr.mode == MODE_CLOCK || scr.mode == MODE_ALARMS || scr.mode == MODE_CALENDAR ||
+            (scr.mode == MODE_CLOCK || scr.mode == MODE_DIGITAL || scr.mode == MODE_ALARMS ||
+             scr.mode == MODE_CALENDAR ||
              IS_CHRONO(scr.mode))) {
             select_alone = 0;
             load_screen(IS_CHRONO(scr.mode) ? main_card : chrono_card, frac, now);
@@ -1035,7 +1102,31 @@ int main(void)
 
         if (scr.mode == MODE_RING) {
             /* nothing else while it rings */
-        } else if (scr.mode == MODE_CLOCK) {
+        } else if (scr.mode == MODE_CLOCK || scr.mode == MODE_DIGITAL) {
+            /* L and R the face: the hands or digits. */
+            if (hit & (K_L | K_R)) {
+                sd.face = (u8)((sd.face + 1) % FACES);
+                save_now();
+                load_screen(face_mode(), frac, now);
+                continue;
+            }
+            if (scr.mode == MODE_DIGITAL) {
+                /* Up and down its mechanism; a new day, its date. */
+                if (hit & (K_UP | K_DOWN)) {
+                    sd.digital_style = (u8)((sd.digital_style + ((hit & K_UP) ? DSTYLES - 1 : 1)) % DSTYLES);
+                    save_now();
+                    load_screen(MODE_DIGITAL, frac, now);
+                    continue;
+                }
+                DateTime t;
+                civil_from_secs(now_secs, &t);
+                int still = 1;
+                for (int i = 0; i < DCELLS; i++) if (dg.t0[i] >= 0) still = 0;
+                if (t.day != dg_day && still) {
+                    load_screen(MODE_DIGITAL, frac, now);
+                    continue;
+                }
+            }
             /* The calendar to the left, the alarms to the right. */
             if (hit & K_RIGHT) {
                 load_screen(MODE_ALARMS, frac, now);
@@ -1052,6 +1143,7 @@ int main(void)
                 load_screen(MODE_SET, frac, now);
                 continue;
             }
+            if (scr.mode == MODE_DIGITAL) goto drawn;
             /* Once for every frame that went by: when drawing takes longer
              * than a frame (the hour hand wound fast), the hands still
              * turn, and the spring still swings, at their own speed. */
@@ -1070,12 +1162,12 @@ int main(void)
             }
             if (res != SC_EDITING) {
                 frac = tick();
-                load_screen(MODE_CLOCK, frac, now);
+                load_screen(face_mode(), frac, now);
                 continue;
             }
         } else if (scr.mode == MODE_ALARMS) {
             if (hit & (K_LEFT | K_RIGHT)) {
-                load_screen(MODE_CLOCK, frac, now);
+                load_screen(face_mode(), frac, now);
                 continue;
             }
             int slot = -1;
@@ -1097,7 +1189,7 @@ int main(void)
             if (res != LIST_NONE || hit) panel_dirty = 1;
         } else if (scr.mode == MODE_CALENDAR) {
             if (hit & K_B) {
-                load_screen(MODE_CLOCK, frac, now);
+                load_screen(face_mode(), frac, now);
                 continue;
             }
             if (hit & K_A) {
@@ -1199,6 +1291,7 @@ int main(void)
             chrono_buttons(held, hit, released, now);
         }
 
+    drawn:
         compute_display(frac, now);
         t0 = cycles();
         update(now);

@@ -15,8 +15,8 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -Wno-missing-field-initializers -O1 -g
 SAN     := -fsanitize=address,undefined -fno-sanitize-recover=all
 BUILD   := build
-CORE    := src/render.c src/font.c src/civil.c src/setclock.c src/screens.c src/wind.c src/chrono.c src/alarm.c src/save.c src/alarmui.c src/reminder.c src/calendar.c src/keyboard.c src/remindui.c
-HDRS    := $(wildcard src/*.h)
+CORE    := src/render.c src/font.c src/civil.c src/setclock.c src/screens.c src/wind.c src/chrono.c src/alarm.c src/save.c src/alarmui.c src/reminder.c src/calendar.c src/keyboard.c src/remindui.c src/digital.c
+HDRS    := $(wildcard src/*.h) src/mechtab.h
 
 .PHONY: all test gba shots clean FORCE
 all: test $(BUILD)/png/reloj_rtc.png
@@ -26,6 +26,9 @@ $(BUILD):
 
 src/sintab.h: tools/gen_sintab.py
 	python3 tools/gen_sintab.py $@
+
+src/mechtab.h: tools/gen_mech.py
+	python3 tools/gen_mech.py $@
 
 $(BUILD)/test_core: $(CORE) $(HDRS) tests/test_core.c | $(BUILD)
 	$(CC) $(CFLAGS) $(SAN) $(CORE) tests/test_core.c -o $@ -lm

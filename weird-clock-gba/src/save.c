@@ -30,6 +30,8 @@ void save_defaults(SaveData *d)
     d->countdown_ms = 5 * 60000;
     for (int i = 0; i < MAX_ALARMS; i++) d->alarms.a[i].used = 0;
     for (int i = 0; i < MAX_REMINDERS; i++) d->reminders.r[i].used = 0;
+    d->face = 0;
+    d->digital_style = 0;
 }
 
 #define LABEL_BYTES (LABEL_LEN * 2 + 1)
@@ -83,6 +85,8 @@ int save_pack(const SaveData *d, u8 *buf)
         p = put16(p, r->id);
         p = put_label(p, r->label);
     }
+    p = put8(p, d->face);
+    p = put8(p, d->digital_style);
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
@@ -129,6 +133,10 @@ int save_unpack(SaveData *d, const u8 *buf)
             p = get16(p, &v); r->id = (u16)v;
             p = get_label(p, r->label);
         }
+    if (version >= 3) {
+        p = get8(p, &v); t.face = (u8)(v < FACES ? v : 0);
+        p = get8(p, &v); t.digital_style = (u8)(v < 16 ? v : 0);
+    }
     int n = (int)(p - buf);
     p = get16(p, &v);
     if (v != checksum(buf, n)) return 0;

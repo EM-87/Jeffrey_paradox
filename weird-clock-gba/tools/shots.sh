@@ -7,7 +7,8 @@
 # Keys are mGBA's defaults: arrows = D-pad, X = A, Z = B, A = L, S = R,
 # Return = START, BackSpace = SELECT.
 # SCENE=alarmas runs the alarms' scenario instead of the clock's and the
-# chronographs'; SCENE=calendario the calendar's and the reminders'.
+# chronographs'; SCENE=calendario the calendar's and the reminders';
+# SCENE=digital the digital face's mechanisms.
 set -e
 ROM=$1
 OUT=$2
@@ -85,6 +86,28 @@ if [ "$SCENE" = alarmas ]; then
     # Delete the second: A, L to the last field, A.
     key Down x; sleep 0.4; key a; sleep 0.3; shot a15_borrar
     key x; sleep 0.5; shot a16_borrada
+    exit 0
+fi
+
+if [ "$SCENE" = digital ]; then
+    # The measurements on from the start: each mechanism's cost.
+    xdotool keydown BackSpace; sleep 0.2; key Return; xdotool keyup BackSpace; sleep 0.5
+    sleep 1; key s; sleep 2.2; shot d1_segmentos
+    key Down; sleep 2.2; shot d2_imprenta
+    key Down; sleep 1.2
+    i=0; while [ $i -lt 6 ]; do shot d3_paletas_$i; sleep 0.13; i=$((i+1)); done
+    # The minute turning over, the heaviest change: the measurement just after.
+    while [ "$(date +%-S)" -ne 59 ]; do sleep 0.2; done
+    sleep 1.4; shot d3_paletas_minuto
+    key Down; sleep 1.2
+    i=0; while [ $i -lt 6 ]; do shot d4_rodillos_$i; sleep 0.13; i=$((i+1)); done
+    key Down; sleep 1.2
+    i=0; while [ $i -lt 6 ]; do shot d5_lumitime_$i; sleep 0.13; i=$((i+1)); done
+    sleep 2; shot d6_medidas
+    # Saved: the emulator again.
+    sleep 1; kill $MPID; sleep 1; start; sleep 1.5
+    shot d7_guardado
+    key a; sleep 1; shot d8_agujas
     exit 0
 fi
 

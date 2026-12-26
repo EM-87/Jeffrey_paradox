@@ -10,9 +10,11 @@
 #include "alarm.h"
 #include "reminder.h"
 
-/* 1: the alarms without labels. 2: labels, and the reminders. A save of
- * an older version is read, and written back as the new one. */
-#define SAVE_VERSION 2
+/* 1: the alarms without labels. 2: labels, and the reminders. 3: which
+ * face the clock card wears, and the digital one's mechanism. A save of an
+ * older version is read, and written back as the new one. */
+#define SAVE_VERSION 3
+#define FACES 2
 #define SAVE_BYTES 2560
 
 typedef struct {
@@ -20,6 +22,8 @@ typedef struct {
     u32 countdown_ms;        /* the countdown's last length chosen */
     Alarms alarms;
     Reminders reminders;
+    u8 face;                 /* 0 the hands, 1 digital */
+    u8 digital_style;        /* DS_* (digital.h) */
 } SaveData;
 
 void save_defaults(SaveData *d);

@@ -41,18 +41,6 @@ static inline __attribute__((always_inline)) int clampi(int v, int lo, int hi) {
 static inline __attribute__((always_inline)) int absi(int v) { return v < 0 ? -v : v; }
 /* ---- pixels ----------------------------------------------------------- */
 
-/* always_inline: the stroke loop runs from IWRAM, and a blend left behind
- * on the cartridge was a long call out of it for every antialiased pixel. */
-static inline __attribute__((always_inline)) u16 blend(u16 dst, u16 src, int a) /* a: 0..256 */
-{
-    if (a >= 256) return src;
-    if (a <= 0) return dst;
-    int r = (dst & 31) + ((((src & 31) - (dst & 31)) * a) >> 8);
-    int g = ((dst >> 5) & 31) + (((((src >> 5) & 31) - ((dst >> 5) & 31)) * a) >> 8);
-    int b = ((dst >> 10) & 31) + (((((src >> 10) & 31) - ((dst >> 10) & 31)) * a) >> 8);
-    return (u16)(r | (g << 5) | (b << 10));
-}
-
 Rect rect_union(Rect a, Rect b)
 {
     if (rect_empty(a)) return b;
