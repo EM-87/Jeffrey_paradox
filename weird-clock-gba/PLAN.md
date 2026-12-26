@@ -264,13 +264,25 @@ la imagen original.
   Falta verlos en una pantalla de GBA de verdad.
 - **Los romanos a 120 px** caben justos.
 - **El segundero de la subesfera de 80** es una línea de un píxel.
-- **En una GBA SP AGS-101 se ve bien** (tema Medianoche, a simple vista).
-  En la foto los oscuros salen gris azulado y la esfera apenas se distingue
-  de la página, pero eso es sobre todo la cámara. Se lee todo, el rojo del
-  segundero y el cian destacan, y el antialias se ve suave. Para separar
-  cámara y pantalla, la ROM tiene una carta de color (R) y tres curvas de
-  corrección (L). Si alguna mejora en la consola, se aplica a los temas al
-  compilar y no cuesta nada en tiempo de ejecución.
+- **En una GBA SP AGS-101 se ve bien** (tema Medianoche, a simple vista). Se
+  lee todo, el rojo del segundero y el cian destacan, y el antialias se ve
+  suave.
+- **La carta de color** se fotografió en los cuatro modos con tres luces
+  (brillo bajo a oscuras, brillo alto a oscuras, brillo alto con la
+  habitación iluminada). Conclusiones:
+  - El negro de la pantalla no es negro: el nivel 0 es un gris azulado, y
+    los primeros escalones de la rampa (hasta el nivel 4–5 de 31,
+    aproximadamente, según las fotos) no se distinguen de él.
+  - **La corrección de gamma no lo arregla, lo empeora.** No puede bajar de
+    ese negro: lo único que hace es llevar más niveles oscuros a él. Con
+    gamma 1,6 y 2,0, la esfera de Medianoche (nivel 3–5) y la página (2–3)
+    se vuelven el mismo color, el aro casi desaparece, y lo mismo pasa con la
+    esfera de Sunset y los colores oscuros de Ivory y Daylight.
+  - **Decisión: sin corrección.** En cambio, cada tema necesita una revisión
+    para la GBA: que nada que deba distinguirse dependa de diferencias por
+    debajo del nivel 5 aproximadamente (esfera frente a página, aro, marcas
+    menores, dígitos apagados). Se hace al compilar y no cuesta nada.
+  - Los colores claros y saturados se ven bien en las tres luces.
 
 **Rendimiento:**
 - **Un reloj que marca segundos a saltos cabe:** un fotograma pesado por
@@ -300,8 +312,10 @@ la imagen original.
    definitivo en una ROM casera.
 3. La maqueta en una GBA de verdad. **Arranca en el EZ-Flash IV** y mide lo
    mismo que mGBA. Hecho: escena 1, tema Medianoche (ver Conclusiones).
-   Consola: GBA SP AGS-101. Falta: los otros temas, el 3×5 (escenas 2 y 4),
-   el segundero continuo, y la carta de color con y sin corrección.
+   Consola: GBA SP AGS-101. Hecha también la carta de color (ver
+   Conclusiones). Falta: los otros temas, el 3×5 (escenas 2 y 4), el
+   segundero continuo, y saber a ojo desde qué nivel se distingue un gris
+   del negro.
 4. RTC en UTC o en hora local.
 5. Tipo de guardado del cartucho definitivo.
 6. Rendimiento con todo a la vez: arena, sombras de manecillas, burbujas.
