@@ -9,7 +9,7 @@ conversación de diciembre de 2026 y lo que midió la maqueta gráfica
 ## Qué se porta
 
 Weird Clock tal como está en la rama `claude/analog-clock-android-fhmquw` (la
-40.27, 17 de diciembre de 2026): unas 68.000 líneas de Kotlin, cuatro esferas
+40.27 del 17 de diciembre al evaluar; la 40.42 el 26 de diciembre): unas 68.000 líneas de Kotlin, cuatro esferas
 (agujas, digital, reloj de sol, hemisferio) y siete tarjetas. `main` es de
 octubre y no la tiene.
 
