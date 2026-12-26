@@ -1105,7 +1105,7 @@
     <string name="future_works_page">What people have worked out that could be built, and have published. Past the year 3000 the sky fills with them, one a century, and each is told here once you have come across it: %1$s.</string>
     <string name="future_works_unseen" translatable="false">\???</string>
     <string name="pref_sky_song_title">Planets that sing</string>
-    <string name="pref_sky_song_summary">Turn a planet and the six that Kepler knew are heard, each in the voice he gave it in 1619: the faster it goes, the higher. Hold a finger on the Sun to go to the next time all six are in one chord</string>
+    <string name="pref_sky_song_summary">As you turn them, the six that Kepler knew, each in the voice he gave it in 1619. A finger held on the Sun goes to their next chord</string>
     <string name="pref_sky_song_volume_title">Loudness of the planets</string>
     <string name="pref_orrery_future_title">Imagined future</string>
     <string name="pref_orrery_future_summary">Past the year 3000 the sky fills with what people have imagined building there, a work a century, each with who imagined it. The arrows beside the sky\'s date go by centuries: tap for one, hold to run through them</string>

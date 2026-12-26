@@ -69,6 +69,14 @@ class SkyThrownTest : SkyStage() {
         idle(48, sky)
         assertEquals("rest ${SkyChoir.LET_GO_MS}", choir.told.last())
         assertTrue("another is in front as it leaves off", choir.parts.last().open[KeplerVoices.EARTH] > 1.5f)
+        // It is as loud as it goes round: at a turn in three seconds and more, all of it, and from there it dies away as the Earth slows.
+        val loud = choir.parts.map { it.loud }
+        println("MEASURE and heard of it: " + loud.chunked(30).joinToString { "%.2f".format(it.average()) })
+        assertTrue(choir.parts.all { it.hand })
+        assertEquals(loud.max(), loud.first(), 0.01f)
+        assertTrue("louder as it slows", loud.zipWithNext().all { (a, b) -> b <= a + 0.02f })
+        assertTrue("it stops short: ${loud.takeLast(4)}", loud[loud.size - 4] < 0.3f)
+        assertEquals(0f, loud.last(), 0f)
         val stands = sky.orreryMs()
         idle(3_000, sky)
         assertEquals("it creeps", stands, sky.orreryMs())

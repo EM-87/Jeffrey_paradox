@@ -31,11 +31,22 @@ import kotlin.math.pow
  * of its song and keeps nearer and nearer the middle of it — see [followed]
  * — until it hums: and as the sky slows, one after another they come to
  * life, the slow ones first.
+ *
+ * Sent somewhere, the sky is sung as loud as it goes, in a church. In a hand
+ * it is not: "La idea es darle cuerpo con el sonido, no ser extremadamente
+ * realistas o persuasivo". There what is heard is the hand, as a finger is
+ * on the rim of a glass: soft while it goes slowly, fuller as it goes
+ * faster, nothing when it stops, and close by — see [stirred].
  */
 class SkySong {
 
-    /** What is to be sung: the note of each pipe, how far open it is, and how bright they all are. Never changed once made, to be handed from one thread to another. */
-    class Part(val cents: DoubleArray, val open: FloatArray, val bright: Float)
+    /**
+     * What is to be sung: the note of each pipe, how far open it is, and how
+     * bright they all are; whether it is by a [hand], close by and not in a
+     * church, and how [loud] all of it is, out of one. Never changed once
+     * made, to be handed from one thread to another.
+     */
+    class Part(val cents: DoubleArray, val open: FloatArray, val bright: Float, val hand: Boolean = false, val loud: Float = 1f)
 
     /** Whoever sings it: the phone — see [SkySinger] — or a test. */
     interface Singers {
@@ -88,9 +99,10 @@ class SkySong {
      * What is sung with the sky on [day] — a Julian Day in the time of the
      * orbits — in the frame at [nowMs], with a finger on the voice [held],
      * or on [NOBODY], and only by those [there]: a bit for each, from Saturn's
-     * up.
+     * up. With a hand turning it, [turnDays] is how long whatever the hand is
+     * on takes to go round once, which may be something with no voice.
      */
-    fun at(day: Double, nowMs: Long, held: Int, there: Int = ALL): Part {
+    fun at(day: Double, nowMs: Long, held: Int, there: Int = ALL, turnDays: Double? = null): Part {
         if (!lastDay.isNaN() && nowMs > lastMs) {
             val s = (nowMs - lastMs) / 1000.0
             val now = abs(day - lastDay) / s
@@ -102,16 +114,21 @@ class SkySong {
             lastDay = day
             lastMs = nowMs
         }
-        return part(day, held, there)
+        return part(day, held, there, turnDays)
     }
 
-    /** And with the sky come to rest there: everybody's own note, as it is. */
-    fun still(day: Double, held: Int, there: Int = ALL): Part {
+    /**
+     * And with the sky come to rest there: everybody's own note, as it is. In
+     * the [hand] that is nothing to be heard, unless it has come to rest on a
+     * chord; that is for the church.
+     */
+    fun still(day: Double, held: Int, there: Int = ALL, hand: Boolean = false): Part {
         begin()
-        return part(day, held, there)
+        val part = part(day, held, there, null)
+        return if (hand && chord == null) Part(part.cents, part.open, mellow(part.bright), hand = true, loud = 0f) else part
     }
 
-    private fun part(day: Double, held: Int, there: Int): Part {
+    private fun part(day: Double, held: Int, there: Int, turnDays: Double?): Part {
         val cents = DoubleArray(KeplerOrgan.PIPES)
         val open = FloatArray(KeplerOrgan.PIPES)
         var least = 1.0
@@ -143,7 +160,25 @@ class SkySong {
         // The lamp comes up as they come into tune, and goes down as they go
         // too far off to be told apart.
         val lit = eased((NEAR - off) / (NEAR - KeplerVoices.PIANO))
-        return Part(cents, open, (lit - (1 - sung / KeplerVoices.SIX) * DIMS).toFloat())
+        val bright = (lit - (1 - sung / KeplerVoices.SIX) * DIMS).toFloat()
+        if (turnDays == null) return Part(cents, open, bright)
+        return Part(cents, open, mellow(bright), hand = true, loud = stirred(turnDays))
+    }
+
+    /** The lamp in a hand: never far up, for by a finger what is high is shrill. */
+    private fun mellow(bright: Float): Float = bright * MELLOW_LIT - MELLOW
+
+    /**
+     * How loud a hand has it that takes round something that goes round in
+     * [turnDays]: as fast as it goes, as a finger on a glass — twice as fast
+     * is a couple of decibels — up to a turn in three seconds; and nothing
+     * when it stops. But the six in one chord are heard with the hand still,
+     * for finding that is what it may have been going about for.
+     */
+    internal fun stirred(turnDays: Double): Float {
+        val turns = pace / turnDays
+        val goes = if (turns < STILL) 0.0 else (turns / BRISK).coerceAtMost(1.0).pow(BY_PACE)
+        return (IN_HAND * maxOf(goes, if (chord != null) 1.0 else 0.0)).toFloat()
     }
 
     /**
@@ -189,6 +224,15 @@ class SkySong {
 
         /** How far off the chords of the list may come out here: those were found in JPL's orbits, and these are a tenth of a cent from them. */
         private val IN_TUNE = KeplerVoices.PIANO + 0.2
+
+        /** How loud a hand has it at the most, from how many turns a second, and how fast that goes with the pace; and what is no movement: half a degree a second. */
+        private const val IN_HAND = 0.75
+        private const val BRISK = 0.35
+        private const val BY_PACE = 0.4
+        private const val STILL = 0.5 / 360
+
+        private const val MELLOW = 0.7f
+        private const val MELLOW_LIT = 0.6f
 
         private const val SLIDE_MOST = 2600.0
         private const val SEEN_WELL = 0.08

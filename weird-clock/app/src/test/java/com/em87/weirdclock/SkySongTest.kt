@@ -2,6 +2,7 @@ package com.em87.weirdclock
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,6 +62,51 @@ class SkySongTest {
         // And whose part is whose: nobody ever wrote one for the last two.
         assertEquals(listOf(5, 4, 3, 2, 1, 0, -1, -1, 6), Orrery.Body.entries.map { SkySong.voiceOf(it) })
         assertEquals(SkySong.NOBODY, SkySong.voiceOf(null))
+    }
+
+    /**
+     * In a hand it is as loud as the hand goes, whoever it is on, even
+     * those nobody wrote a part for; nothing when it stands, but for a
+     * chord, which is what it may have been looking for; and duller, for
+     * by a finger what is high is shrill. A sky that has been sent
+     * somewhere is as loud as it goes, whatever pace that is.
+     */
+    @Test
+    fun `in a hand it is as loud as the hand goes`() {
+        for (body in listOf(Orrery.Body.MERCURY, Orrery.Body.EARTH, Orrery.Body.NEPTUNE, Orrery.Body.MOON)) {
+            val turn = Orrery.periodDays(body)
+            val voice = SkySong.voiceOf(body)
+            var last = 0f
+            for (degrees in listOf(1, 4, 20, 90, 180, 720)) {
+                val song = SkySong()
+                var part = song.at(today, 1_000L, voice, turnDays = turn)
+                assertEquals("$body is heard before it moves", 0f, part.loud, 0f)
+                for (k in 1..60) part = song.at(today + turn * degrees / 360 * k / 60, 1_000L + k * 50L / 3, voice, turnDays = turn)
+                assertTrue(part.hand)
+                assertTrue("$body at $degrees degrees a second: ${part.loud} after $last", if (degrees > 180) part.loud >= last else part.loud > last)
+                assertTrue("${part.loud}", part.loud > 0.05f && part.loud < 0.8f)
+                last = part.loud
+                val sent = SkySong().let { s ->
+                    var p = s.at(today, 1_000L, voice)
+                    for (k in 1..60) p = s.at(today + turn * degrees / 360 * k / 60, 1_000L + k * 50L / 3, voice)
+                    p
+                }
+                assertEquals(1f, sent.loud, 0f)
+                assertFalse(sent.hand)
+                assertTrue("as bright in a hand", part.bright < sent.bright - 0.3f)
+                // And the hand stops.
+                for (k in 1..60) part = song.at(today + turn * degrees / 360, 2_000L + k * 50L / 3, voice, turnDays = turn)
+                assertEquals("$body is heard with the hand still", 0f, part.loud, 0f)
+            }
+        }
+        // Let go of, no more; and on a chord, all of it, as if it had been sent there.
+        SkySong().still(today, KeplerVoices.MARS, hand = true).let { assertEquals(0f, it.loud, 0f); assertTrue(it.hand) }
+        SkySong().still(best, KeplerVoices.MARS, hand = true).let { assertEquals(1f, it.loud, 0f); assertFalse(it.hand) }
+        // With the finger still on it there, it is heard as well.
+        val song = SkySong()
+        var part = song.at(best, 1_000L, KeplerVoices.MARS, turnDays = 687.0)
+        for (k in 1..60) part = song.at(best, 1_000L + k * 50L / 3, KeplerVoices.MARS, turnDays = 687.0)
+        assertTrue("a chord under the finger is not heard: ${part.loud}", part.loud > 0.6f && part.hand)
     }
 
     @Test

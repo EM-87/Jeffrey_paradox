@@ -573,7 +573,25 @@ object Prefs {
      * heard under a finger, and nobody finds a thing that is off.
      */
     const val SKY_SONG = "pref_sky_song"
-    const val SKY_SONG_VOLUME = "pref_sky_song_volume"
+    const val SKY_SONG_VOLUME = "pref_planets_volume"
+
+    /** What that was called while it started twenty higher, and where. */
+    const val SKY_SONG_VOLUME_WAS = "pref_sky_song_volume"
+    private const val SKY_SONG_STARTED_AT = 85
+
+    /**
+     * "Me lo bajas un poco, que es un sonido algo estridente": it starts
+     * lower than it did. A slider writes down where it is as soon as it is
+     * looked at, so where it used to start is nobody's choice and is left
+     * behind; anywhere else is where somebody put it, and it stays there.
+     */
+    fun songVolumeCarriedOver(prefs: android.content.SharedPreferences) {
+        if (!prefs.contains(SKY_SONG_VOLUME_WAS)) return
+        val was = prefs.getInt(SKY_SONG_VOLUME_WAS, SKY_SONG_STARTED_AT)
+        val next = prefs.edit().remove(SKY_SONG_VOLUME_WAS)
+        if (was != SKY_SONG_STARTED_AT && !prefs.contains(SKY_SONG_VOLUME)) next.putInt(SKY_SONG_VOLUME, was)
+        next.apply()
+    }
 
     /**
      * The imagined future past the year three thousand — see [Future]. On

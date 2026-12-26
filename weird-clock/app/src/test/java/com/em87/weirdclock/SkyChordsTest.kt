@@ -121,7 +121,7 @@ class SkyChordsTest : SkyStage() {
 
     /** Nobody has to press the Sun for one: a planet carried to the day comes into it under the finger, which feels it and can stop. */
     @Test
-    fun `a planet carried to the day finds the chord`() = onTheSky { sky, _, _ ->
+    fun `a planet carried to the day finds the chord`() = onTheSky { sky, choir, _ ->
         val chord = KeplerVoices.CHORDS.first { it.day > SkySong.dayOf(now) }
         sky.nudgeOrreryForTest(SkySong.msOf(chord.day) - now - 2 * 86_400_000L)
         idle(32, sky)
@@ -151,6 +151,10 @@ class SkyChordsTest : SkyStage() {
         sky.touch(MotionEvent.ACTION_UP, sky.placeOf(Orrery.Body.MERCURY))
         idle(1_000, sky, every = 48)
         assertEquals("let go of, it goes out", List(7) { 1f }, sky.ringLightForTest().toList())
+        // And heard, under the finger though it did not move, and let go of as if the sky had been sent there.
+        assertTrue("a chord held is not heard", choir.parts[choir.parts.size - 2].let { it.hand && it.loud > 0.6f })
+        assertTrue(choir.parts.last().let { !it.hand && it.loud == 1f })
+        assertEquals("rest ${SkyChoir.CHORD_MS}", choir.told.last())
     }
 
     /** On a phone on its side there is no date under the sky, and it is told over it; and the world beside goes there with it. */

@@ -307,7 +307,7 @@ class MenuIndentTest {
 
         prefs.edit().putString(Prefs.FACE, Face.HEMISPHERE.key).commit()
         val world = advancedScreen()
-        for (key in listOf(Prefs.COMETS, Prefs.ZODIAC, Prefs.SKY_SONG)) {
+        for (key in listOf(Prefs.COMETS, Prefs.ZODIAC)) {
             assertTrue(
                 "$key is not on the page of the face that draws it",
                 world.findPreference<Preference>(key)?.isVisible == true
@@ -316,6 +316,14 @@ class MenuIndentTest {
         }
         assertTrue(world.findPreference<Preference>(Prefs.MOON_PHASE) == null)
         assertEquals(context.getString(R.string.category_orrery), heading(world))
+        // And whether it sings, and how loud, on the first of that face's
+        // pages, with nothing to look for it under.
+        val first = rootScreen()
+        for (key in listOf(Prefs.SKY_SONG, Prefs.SKY_SONG_VOLUME)) {
+            assertTrue("$key is not on the first page", first.findPreference<Preference>(key)?.isVisible == true)
+            assertEquals("$key is faded", 1f, rowAlpha(first, key), 0.001f)
+            assertEquals(context.getString(R.string.category_orrery), first.findPreference<Preference>(key)!!.parent!!.title.toString())
+        }
 
         // And the faces with neither have neither, and no heading over
         // the hole.

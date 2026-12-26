@@ -600,24 +600,6 @@
             android:summary="@string/pref_zodiac_summary"
             android:title="@string/pref_zodiac_title" />
 
-        <!-- The six that Kepler knew, singing while they are turned, and
-             how loud: under it and heard as it is moved. -->
-        <SwitchPreferenceCompat
-            android:defaultValue="true"
-            android:key="pref_sky_song"
-            android:summary="@string/pref_sky_song_summary"
-            android:title="@string/pref_sky_song_title" />
-
-        <SeekBarPreference
-            android:defaultValue="85"
-            android:key="pref_sky_song_volume"
-            android:max="100"
-            android:summary="@string/pref_sound_volume_summary"
-            android:title="@string/pref_sky_song_volume_title"
-            app:min="0"
-            app:seekBarIncrement="1"
-            app:showSeekBarValue="false" />
-
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="pref_orrery_future"

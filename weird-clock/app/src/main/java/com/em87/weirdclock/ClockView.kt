@@ -8919,6 +8919,9 @@ class ClockView @JvmOverloads constructor(
     private var heard = false
     private var foremost = SkySong.NOBODY
 
+    /** And whether it is by a hand, on a planet or having thrown one, and not on a journey: it is as quiet as the hand then, and stops with it. */
+    private var byHand = false
+
     /** Whether the journey under way is one the sky has set out on by itself. */
     private var byItself = false
 
@@ -8938,9 +8941,11 @@ class ClockView @JvmOverloads constructor(
             if (!singing) song.begin()
             singing = true
             heard = true
-            foremost = SkySong.voiceOf(turning)
+            val turned = turning
+            foremost = SkySong.voiceOf(turned)
+            byHand = turned != null
             val wasIn = song.chord
-            singers.sing(song.at(SkySong.dayOf(at), now, foremost, voicesThere(at)))
+            singers.sing(song.at(SkySong.dayOf(at), now, foremost, voicesThere(at), turned?.let { Orrery.periodDays(it) }))
             // One of the twenty, under a finger: felt, or it is gone by
             // before whoever turns the planet can have stopped.
             if (song.chord != null && wasIn == null && grabbedBody != null) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -8949,14 +8954,14 @@ class ClockView @JvmOverloads constructor(
             // there, for a moment, and for longer if it is a chord; or, let
             // go of by a hand, no more.
             singing = false
-            singers.sing(song.still(SkySong.dayOf(at), foremost, voicesThere(at)))
+            singers.sing(song.still(SkySong.dayOf(at), foremost, voicesThere(at), byHand))
             val stays = when {
                 song.chord != null -> SkyChoir.CHORD_MS
-                foremost != SkySong.NOBODY -> SkyChoir.LET_GO_MS
+                byHand -> SkyChoir.LET_GO_MS
                 else -> SkyChoir.ARRIVED_MS
             }
             singers.rest(stays)
-            litUntil = now + stays
+            litUntil = now + maxOf(stays, LIGHT_STAYS_MS)
             restsOn = song.chord
         }
         // The rings of a chord are lit for as long as the sky stands on it,
@@ -10127,6 +10132,9 @@ class ClockView @JvmOverloads constructor(
 
         /** How far out of the middle the date's arrows are, as a share of its row, and how much of the row is the date's. */
         private const val ARROW_OUT = 0.44f
+
+        /** How long the rings of those in tune keep their light once the sky has come to rest, whatever is heard. */
+        private const val LIGHT_STAYS_MS = 700L
         private const val DATE_ROOM = 0.88f
 
         /** And how long the chronograph hands take to run back to zero. */

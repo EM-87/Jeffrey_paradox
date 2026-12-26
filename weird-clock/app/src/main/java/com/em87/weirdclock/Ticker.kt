@@ -168,11 +168,12 @@ object Ticker {
     const val FLIP_DEFAULT = 61
 
     /**
-     * And the planets' organ: six decibels under what it can do, which is
-     * five under the clock's bells where they are loudest. A bell is gone
-     * in a second and a chord is held.
+     * And the planets' organ: fourteen decibels under what it can do. It
+     * was six, five under the clock's bells where they are loudest, and
+     * that was too much: "sirve para dar cuerpo pero no es buena idea que
+     * tenga demasiada presencia, por si es molesto".
      */
-    const val SONG_DEFAULT = 85
+    const val SONG_DEFAULT = 65
 
     /**
      * What the beat has been doing, kept so somebody can be told.

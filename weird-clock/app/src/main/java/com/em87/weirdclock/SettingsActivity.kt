@@ -736,6 +736,9 @@ class SettingsActivity : AppCompatActivity() {
                     DigitLook.printed(DigitStyle.of(it))
                 } ?: true
             }
+            // The planets' loudness, under them and heard as it is moved.
+            follows(Prefs.SKY_SONG, Prefs.SKY_SONG_VOLUME)
+            heardWhenMoved(Prefs.SKY_SONG_VOLUME) { _, level -> planetsHeard(level) }
             // The paint is a question while there is any, and what each
             // one does, which is all there is to choose by, is said under
             // the row for the one chosen.
@@ -1118,10 +1121,6 @@ class SettingsActivity : AppCompatActivity() {
             // standing decides what the sun does to it: across the face,
             // or at it.
             follows(Prefs.HAND_SHADOWS, Prefs.SHADOW_SURFACE)
-
-            // The planets' loudness, under them and heard as it is moved.
-            follows(Prefs.SKY_SONG, Prefs.SKY_SONG_VOLUME)
-            heardWhenMoved(Prefs.SKY_SONG_VOLUME) { _, level -> planetsHeard(level) }
 
             // The works of the future, all together, and how many have been
             // come across: there for as long as there is a future.

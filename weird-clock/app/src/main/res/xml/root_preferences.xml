@@ -51,6 +51,30 @@
         android:title="@string/pref_hemisphere_view_title"
         app:useSimpleSummaryProvider="true" />
 
+    <!-- The six that Kepler knew, singing while they are turned, and how
+         loud: under it and heard as it is moved. "Añade opción con slider
+         para determinar el volumen de canto", he who asked for it wrote,
+         with the slider two taps in on the advanced page: so it is here. -->
+    <PreferenceCategory android:title="@string/category_orrery">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pref_sky_song"
+            android:summary="@string/pref_sky_song_summary"
+            android:title="@string/pref_sky_song_title" />
+
+        <SeekBarPreference
+            android:defaultValue="65"
+            android:key="pref_planets_volume"
+            android:max="100"
+            android:summary="@string/pref_sound_volume_summary"
+            android:title="@string/pref_sky_song_volume_title"
+            app:min="0"
+            app:seekBarIncrement="1"
+            app:showSeekBarValue="false" />
+
+    </PreferenceCategory>
+
     <!-- What the display is, which on a digital clock is the whole of
          what makes it that clock rather than another one. It was on the
          advanced screen, two taps in, with the pen weights and the unlit

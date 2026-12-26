@@ -118,9 +118,11 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
         private const val DARK_HZ = 2600.0
         private const val LIT_HZ = 7500.0
 
-        /** What goes straight out, and what comes back from the church. */
+        /** What goes straight out, and what comes back from the church; and close by, how much of that, and how long it takes to be the one or the other. */
         private const val DRY = 0.8f
         private const val WET = 1.08f
+        private const val CLOSE = 0.33f
+        private const val COMES_CLOSE_S = 0.12
 
         /** Where it starts to hold back, and how long it takes to let go again. */
         private const val CEILING = 0.8f
@@ -154,6 +156,8 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
     private var r1 = 0.0
     private var r2 = 0.0
     private val church = Church(rate)
+    private var nearAsked = 0f
+    private var near = 0f
     private var held = 0f
     private var there = 1f
     private var staying = 1f
@@ -169,6 +173,7 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
     private val glide = share(GLIDE_S)
     private val opening = share(OPEN_S).toFloat()
     private val lighting = share(LAMP_S)
+    private val comingClose = share(COMES_CLOSE_S).toFloat()
     private val lettingGo = (1 - exp(-1 / (rate * LETS_GO_S))).toFloat()
     private val leaving = (1 - exp(-1 / (rate * GONE_S))).toFloat()
 
@@ -191,6 +196,12 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
         }
         lampAsked = bright.toDouble()
         if (silent) lamp = lampAsked
+    }
+
+    /** Whether it is to sound [by] whoever listens, in a room, or at the far end of a church, which is where it begins. */
+    fun closeBy(by: Boolean) {
+        nearAsked = if (by) 1f else 0f
+        if (silent) near = nearAsked
     }
 
     /** Asks for the whole of it to come to [to], one for all it has, with [seconds] for a step of e. */
@@ -244,6 +255,8 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
         lamp += (lampAsked - lamp) * lighting
         light(DARK_HZ * (LIT_HZ / DARK_HZ).pow(lamp))
         level += (levelAsked - level) * levelShare
+        if (near != nearAsked) near = if (abs(nearAsked - near) < 1e-3f) nearAsked else near + (nearAsked - near) * comingClose
+        church.size(near)
         out(out, from, volume)
         // What is left of it, once it has been told to stop.
         if (levelAsked == 0f && level < 1e-4f) level = 0f
@@ -291,6 +304,7 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
         val b1 = filter[1]
         val a1 = filter[3]
         val a2 = filter[4]
+        val echo = echo * (1 + (CLOSE - 1) * near)
         var top = 0f
         for (k in 0 until BLOCK) {
             val x = (left[k] * level).toDouble()
@@ -345,7 +359,8 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
      * The church: sixteen echoes, between a twenty-ninth and an eighth of a
      * second long and no two a multiple of a third, each of which hears what
      * the sixteen say, mixed. What goes in comes back for three seconds, the
-     * high of it for half as long, as it does off stone and people.
+     * high of it for half as long, as it does off stone and people; or, made
+     * a room of, for less than one.
      */
     private class Church(rate: Int) {
 
@@ -358,6 +373,10 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
             /** How long it takes to go down sixty decibels: the low of it, and what is over a few thousand hertz. */
             const val LOW_S = 3.2
             const val HIGH_S = 1.5
+
+            /** And in the room. */
+            const val ROOM_LOW_S = 0.8
+            const val ROOM_HIGH_S = 0.45
         }
 
         private val long = IntArray(ECHOES) { (LONG[it].toLong() * rate / 44100).toInt() }
@@ -365,6 +384,9 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
         private val at = IntArray(ECHOES)
         private val keeps = FloatArray(ECHOES)
         private val dulls = FloatArray(ECHOES)
+        private val far = List(ECHOES) { losses(it, rate, LOW_S, HIGH_S) }
+        private val close = List(ECHOES) { losses(it, rate, ROOM_LOW_S, ROOM_HIGH_S) }
+        private var sized = Float.NaN
         private val dull = FloatArray(ECHOES)
         private val now = FloatArray(ECHOES)
 
@@ -374,15 +396,28 @@ class KeplerOrgan(private val rate: Int, private val echo: Float = WET) {
             private set
 
         init {
+            size(0f)
+        }
+
+        /**
+         * What is left of the [i]th echo after one time round, for sixty
+         * decibels to take [lowS] seconds low down and [highS] high up: the
+         * first is the whole of it, and the second what the filter leaves
+         * of the top of what there is.
+         */
+        private fun losses(i: Int, rate: Int, lowS: Double, highS: Double): Pair<Float, Float> {
+            val low = 10.0.pow(-3.0 * long[i] / (rate * lowS))
+            val high = 10.0.pow(-3.0 * long[i] / (rate * highS))
+            return low.toFloat() to dulling(high / low, 2 * PI * 4000.0 / rate).toFloat()
+        }
+
+        /** From the church, at nought, to the room, at one. */
+        fun size(near: Float) {
+            if (near == sized) return
+            sized = near
             for (i in 0 until ECHOES) {
-                // What is left of it after one time round, low and high: the
-                // first is the whole of it, and the second what the filter
-                // leaves of the top of what there is.
-                val low = 10.0.pow(-3.0 * long[i] / (rate * LOW_S))
-                val high = 10.0.pow(-3.0 * long[i] / (rate * HIGH_S))
-                val less = high / low
-                keeps[i] = low.toFloat()
-                dulls[i] = dulling(less, 2 * PI * 4000.0 / rate).toFloat()
+                keeps[i] = far[i].first + (close[i].first - far[i].first) * near
+                dulls[i] = far[i].second + (close[i].second - far[i].second) * near
             }
         }
 

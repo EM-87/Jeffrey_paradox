@@ -33,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SkyHeardTest : SkyStage() {
 
-    /** A planet taken hold of is in front of the others, on its own note; carried, its song; let go of, it stays a moment. */
+    /** A planet taken hold of is in front of the others, on its own note, and nothing is heard of it yet; carried, its song; let go of, no more. */
     @Test
     fun `a planet is heard for as long as it is held`() = onTheSky { sky, choir, _ ->
         idle(2_000, sky)
@@ -53,6 +53,8 @@ class SkyHeardTest : SkyStage() {
             assertArrayEquals(sky.notes(), it.cents.copyOf(6), 1e-9)
             assertEquals(listOf(0, 1, 2, 3, 4, 5), it.heard())
             assertTrue(it.open[KeplerVoices.MERCURY] > 3 * it.open[KeplerVoices.VENUS])
+            assertTrue("a journey's voice for a hand", it.hand)
+            assertEquals("heard before it is moved", 0f, it.loud, 0f)
         }
         // Carried a third of the way round in a second and a half.
         val before = sky.orreryMs()
@@ -71,12 +73,14 @@ class SkyHeardTest : SkyStage() {
         assertTrue("$days days", days in 15.0..45.0)
         assertTrue("it is not its song", sung.all { Math.abs(it.first - it.second) < 40 })
         assertEquals("a part to a frame", 90, choir.parts.size)
-        // Let go of, everybody is on the note of where they are, it still in front, and leaves off a moment later.
+        assertTrue("a turn in four seconds and a half is not heard", choir.parts.drop(12).all { it.hand && it.loud > 0.5f })
+        // Let go of, everybody is on the note of where they are, it still in front, and leaves off.
         sky.touch(MotionEvent.ACTION_UP, way.last())
         idle(16, sky)
         assertEquals(listOf("ready", "sing", "rest ${SkyChoir.LET_GO_MS}"), choir.told)
         assertArrayEquals(sky.notes(), choir.parts.last().cents.copyOf(6), 1e-3)
         assertTrue(choir.parts.last().open[KeplerVoices.MERCURY] > 1.5f)
+        assertEquals("it stays when it is let go of", 0f, choir.parts.last().loud, 0f)
         val said = choir.parts.size
         idle(4_000, sky)
         assertEquals("it goes on being asked of", said, choir.parts.size)
@@ -106,6 +110,7 @@ class SkyHeardTest : SkyStage() {
         idle(700, sky)
         choir.parts.last().let { p ->
             assertTrue("they sing at a century a second", (KeplerVoices.MARS..KeplerVoices.MERCURY).all { p.open[it] < 0.6f })
+            assertTrue("a hand's voice for a journey", !p.hand && p.loud == 1f)
             assertTrue(p.bright < 0f)
         }
         idle(900, sky)
@@ -113,6 +118,7 @@ class SkyHeardTest : SkyStage() {
         assertEquals(listOf("ready", "sing", "rest ${SkyChoir.ARRIVED_MS}"), choir.told)
         assertArrayEquals(sky.notes(), choir.parts.last().cents.copyOf(6), 1e-9)
         assertTrue(choir.parts.last().open.take(6).all { it == 1f })
+        assertTrue(choir.parts.all { !it.hand && it.loud == 1f })
         // And home, with a tap on the Sun.
         choir.forget()
         val sun = sky.width / 2f to sky.height / 2f
@@ -276,8 +282,8 @@ class SkyHeardTest : SkyStage() {
         }
         Robolectric.buildActivity(SettingsActivity::class.java).use { c ->
             c.setup()
-            val screen = SettingsActivity.AdvancedSettingsFragment()
-            c.get().supportFragmentManager.beginTransaction().replace(R.id.settings_container, screen).commitNow()
+            // The first of its pages, where somebody looks.
+            val screen = c.get().supportFragmentManager.fragments.first() as SettingsActivity.RootSettingsFragment
             val switch = screen.findPreference<SwitchPreferenceCompat>(Prefs.SKY_SONG)!!
             val slider = screen.findPreference<SeekBarPreference>(Prefs.SKY_SONG_VOLUME)!!
             assertTrue(switch.isChecked)
@@ -288,6 +294,27 @@ class SkyHeardTest : SkyStage() {
             assertNotNull(screen.planetsForTest())
             assertEquals(Ticker.volume(50, night = false), screen.planetsForTest()!!.volume, 0f)
             assertTrue(screen.planetsForTest()!!.performingForTest())
+        }
+    }
+
+    /** "Me lo bajas un poco": lower than it was, for whoever never touched the slider, though the settings had written down where it stood; and where somebody put it, there it stays. */
+    @Test
+    fun `it starts lower than it did, but where somebody had put it`() {
+        assertTrue("no lower", Ticker.volume(Ticker.SONG_DEFAULT, night = false) < 0.5f * Ticker.volume(85, night = false))
+        for ((was, now) in listOf(85 to null, 100 to 100, 40 to 40, 0 to 0)) {
+            prefs.edit().remove(Prefs.SKY_SONG_VOLUME).putInt(Prefs.SKY_SONG_VOLUME_WAS, was).commit()
+            Prefs.songVolumeCarriedOver(prefs)
+            assertFalse(prefs.contains(Prefs.SKY_SONG_VOLUME_WAS))
+            assertEquals("it stood at $was", now, if (prefs.contains(Prefs.SKY_SONG_VOLUME)) prefs.getInt(Prefs.SKY_SONG_VOLUME, -1) else null)
+        }
+        // Once: what is set after that is nobody's but theirs who set it.
+        prefs.edit().putInt(Prefs.SKY_SONG_VOLUME, 85).commit()
+        Prefs.songVolumeCarriedOver(prefs)
+        assertEquals(85, prefs.getInt(Prefs.SKY_SONG_VOLUME, -1))
+        Robolectric.buildActivity(MainActivity::class.java).use { c ->
+            prefs.edit().remove(Prefs.SKY_SONG_VOLUME).putInt(Prefs.SKY_SONG_VOLUME_WAS, 85).commit()
+            c.setup()
+            assertFalse("the clock opens without looking", prefs.contains(Prefs.SKY_SONG_VOLUME_WAS))
         }
     }
 }

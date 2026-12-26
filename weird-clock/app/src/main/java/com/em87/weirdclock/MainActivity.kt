@@ -1376,6 +1376,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // The sweep was a switch and is one of three ways for the second
         // hand to go now: whoever had it on keeps it.
         Prefs.secondMotionCarriedOver(prefs)
+        // And the planets sing lower than they did, but for whoever has
+        // said how loud.
+        Prefs.songVolumeCarriedOver(prefs)
         // An alarm with no days set now means "once", and retires itself
         // after ringing. Before this it meant "every day" — so any alarm
         // already stored that way is written out explicitly, once, rather
