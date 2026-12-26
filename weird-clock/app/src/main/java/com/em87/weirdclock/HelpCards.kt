@@ -66,7 +66,8 @@ internal class HelpCards(context: Context, internal val face: Face) : View(conte
     private fun firstPair(): Int = if (pairs.size > 1) OnItsSide.stand(face, null, Stage.DIAL) else 0
 
     /** Where among them the phone is: on its way to [pair] from the one before. */
-    private var atPair = 0f
+    internal var atPair = 0f
+        private set
 
     private val density = resources.displayMetrics.density
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }

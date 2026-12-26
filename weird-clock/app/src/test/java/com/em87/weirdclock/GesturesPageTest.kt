@@ -2,6 +2,7 @@ package com.em87.weirdclock
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.SystemClock
@@ -193,9 +194,13 @@ class GesturesPageTest {
         a.findViewById<RecyclerView>(R.id.gesture_list).findViewHolderForAdapterPosition(1)!!.itemView.performClick()
         idle(100)
         org.robolectric.RuntimeEnvironment.setQualifiers("+land")
-        c.configurationChange()
+        // Said to have changed: by now the page under test has the new size too, and nothing would seem to have.
+        val turned = a.resources
+        c.configurationChange(turned.configuration, turned.displayMetrics, ActivityInfo.CONFIG_ORIENTATION or ActivityInfo.CONFIG_SCREEN_SIZE)
+        c.visible()
         idle(400)
         val b = c.get()
+        assertFalse("not turned", a === b)
         assertTrue("another clock", stage(b).thing is HemisphereView)
         assertTrue("another gesture", b.findViewById<RecyclerView>(R.id.gesture_list).findViewHolderForAdapterPosition(1)!!.itemView.isSelected)
         assertEquals(context.getString(R.string.title_gestures), b.supportActionBar?.title)
@@ -203,6 +208,11 @@ class GesturesPageTest {
         val glass = b.resources.displayMetrics
         val words = b.findViewById<View>(R.id.gesture_list)
         println("MEASURE on its side: a glass of ${glass.widthPixels} by ${glass.heightPixels}, the clock ${stage(b).width} by ${stage(b).height}, the words ${words.width} by ${words.height}")
+        val on = IntArray(2)
+        words.getLocationInWindow(on)
+        val (left, _) = on
+        stage(b).getLocationInWindow(on)
+        assertTrue("the words are not beside the clock", left >= on[0] + stage(b).width)
         assertTrue("no room for the clock on its side", stage(b).height > 0.5f * glass.heightPixels)
         assertTrue("no room for the words", words.width > 0.3f * glass.widthPixels)
     }

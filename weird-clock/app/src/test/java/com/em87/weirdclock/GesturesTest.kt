@@ -146,6 +146,7 @@ class GesturesTest {
         var least = whole
         make("size") { least = minOf(least, dial.currentDialRadius()) }
         assertTrue("$least of $whole", least < 0.75f * whole)
+        assertEquals("the fingers go on with nothing following them", GestureHelp.near(dial) / GestureHelp.far(dial), least / whole, 0.1f)
         assertEquals("two taps do not put it back", whole, dial.currentDialRadius(), 1f)
 
         val fell = HashSet<ClockView.Hand>()
@@ -168,6 +169,32 @@ class GesturesTest {
         assertTrue("it is not thrown: ${fast[1]}", fast[1] > 400f)
         assertTrue("it is not struck: ${fast[0]}", fast[0] > 200f)
         assertTrue(table.shownForTest())
+    }
+
+    /** Another is asked for with one half done: what that one had done is not there for the next. */
+    @Test
+    fun `one cut short leaves nothing behind it`() = on(GestureHelp.Part.DIAL, all = false) {
+        val table = stand.view as HelpCities
+        val dial = table.dial
+        val whole = dial.currentDialRadius()
+        fun begin(key: String, until: () -> Boolean) {
+            val gesture = stand.gestures.single { it.key == key }
+            stage.play({ stand.ready(gesture) }) { GestureScript(gesture.script) }
+            repeat(400) { if (!until()) idle(16) }
+            assertTrue("$key gets nowhere", until())
+        }
+        begin("numeral") { dial.selectedHoursForTest().size == 2 }
+        begin("hand") { true }
+        assertEquals("the hours are still marked", emptySet<Int>(), dial.selectedHoursForTest())
+        begin("cities") { table.shownForTest() && table.speedsForTest()[1] > 100f }
+        assertTrue("the dial makes them no room", dial.currentDialRadius() < 0.7f * whole)
+        begin("hand") { true }
+        assertFalse("the cities stay", table.shownForTest())
+        assertEquals("the dial stays small", whole, dial.currentDialRadius(), 1f)
+        begin("knock") { ClockView.Hand.entries.all { dial.isFallenForTest(it) } }
+        begin("hand") { true }
+        idle(400)
+        assertEquals("the hands stay fallen", emptyList<ClockView.Hand>(), ClockView.Hand.entries.filter { dial.isFallenForTest(it) })
     }
 
     /** What is only drawn is not felt in the hand; and a hand on it feels what it does. */
@@ -332,8 +359,13 @@ class GesturesTest {
         assertEquals("it is not put back", 0L, watches.runMs)
 
         val laps = LinkedHashSet<Pair<Int, Boolean>>()
-        make("lap") { laps.add(watches.shown.lapsForTest()) }
-        println("MEASURE laps, and unfolded: $laps")
+        var rungs = 0
+        make("lap") {
+            laps.add(watches.shown.lapsForTest())
+            rungs = maxOf(rungs, watches.shown.rungsForTest())
+        }
+        println("MEASURE laps, and unfolded: $laps, with room for $rungs under the reading")
+        assertEquals("no room for them under the reading", 3, rungs)
         assertTrue("$laps", (3 to true) in laps)
         assertTrue("the last of them is off the top of the stage", watches.shown.top + watches.shown.lapListTop() > 0)
         assertEquals("they are not folded again", 3 to false, watches.shown.lapsForTest())
@@ -451,6 +483,39 @@ class GesturesTest {
             assertTrue("it is not turned", over > 10)
             assertEquals("not all of them", map.pairs.indices.toSet(), pairs)
             assertFalse("it is not stood up again", map.onItsSide)
+        }
+    }
+
+    /** By a finger, on its side: the dial's three stop at either end as they do on the clock, and the digits' two go round. */
+    @Test
+    fun `past the last of them there is nothing, and round the digits' two there is no last`() {
+        for (face in listOf(Face.ANALOG, Face.DIGITAL)) {
+            prefs.edit().putString(Prefs.FACE, face.key).commit()
+            on(GestureHelp.Part.CARDS, all = false) {
+                val map = stand.view as HelpCards
+                map.turn(true)
+                idle(800)
+                fun swipe(way: Int): Int {
+                    val down = SystemClock.uptimeMillis()
+                    for ((action, x) in listOf(0 to 0f, 2 to 60f, 2 to 160f, 1 to 160f)) {
+                        val e = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, SIDE / 2f + way * x, SIDE / 2f, 0)
+                        map.onTouchEvent(e)
+                        e.recycle()
+                    }
+                    var far = map.atPair
+                    repeat(30) {
+                        idle(16)
+                        if (abs(map.atPair - 0.5f) > abs(far - 0.5f)) far = map.atPair
+                    }
+                    if (!com.em87.weirdclock.Stage.loops(face)) assertTrue("$face goes to $far", far in 0f..map.pairs.size - 1f)
+                    return map.pair
+                }
+                val left = List(4) { swipe(-1) }
+                val right = List(4) { swipe(1) }
+                println("MEASURE $face on its side: to the left $left, to the right $right")
+                if (face == Face.DIGITAL) assertEquals(listOf(1, 0, 1, 0, 1, 0, 1, 0), left + right)
+                else assertEquals(listOf(2, 2, 2, 2, 1, 0, 0, 0), left + right)
+            }
         }
     }
 

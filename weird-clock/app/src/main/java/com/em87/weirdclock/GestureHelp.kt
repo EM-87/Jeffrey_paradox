@@ -168,7 +168,7 @@ internal object GestureHelp {
             )
         ) {
             table.go()
-            dial.dialScale = 1f
+            // Its size with it.
             dial.reassembleAll()
             dial.setSelectedHours(emptySet())
         }
@@ -518,11 +518,11 @@ internal object GestureHelp {
      * no nearer than Android still takes for a pinch, which is a thing of the
      * hand and is said in millimetres.
      */
-    private fun near(view: View): Float =
+    internal fun near(view: View): Float =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_MM, 27f, view.resources.displayMetrics) * 1.06f
 
     /** And how far when they are parted, on the slant they are held at: just inside the glass. */
-    private fun far(view: View): Float =
+    internal fun far(view: View): Float =
         maxOf(0.9f * min(view.width / GestureScript.SLANT_X, view.height / GestureScript.SLANT_Y), near(view) * 1.5f)
 
     /** The world let go of is back where it was in this. */

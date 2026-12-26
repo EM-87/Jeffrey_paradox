@@ -1041,6 +1041,10 @@ class ClockView @JvmOverloads constructor(
     /** For the tests: how many laps there are, and whether they are unfolded. */
     internal fun lapsForTest(): Pair<Int, Boolean> = laps.size to lapsExpanded
 
+    /** For the tests: how many of them there was room for under the reading, the last time it was drawn. */
+    internal fun rungsForTest(): Int = rungs
+    private var rungs = 0
+
     // The unfolded lap list: opened by a tap on the ladder, scrolled by
     // dragging, closed by another tap.
     private var lapsExpanded = false
@@ -6855,6 +6859,7 @@ class ClockView @JvmOverloads constructor(
 
             // Ghost copies of the recent laps, stacked under the readout —
             // as many as the space below the dial can hold.
+            rungs = 0
             if (chronoProvider != null && laps.isNotEmpty()) {
                 // Newest lap first and largest, each older one a step
                 // smaller and fainter — a receding stack, which also means
@@ -6883,6 +6888,7 @@ class ClockView @JvmOverloads constructor(
                     ghostY += ghostH * 1.35f
                     ghostH *= 0.88f
                 }
+                rungs = shown
                 digitalPaint.alpha = 255
             }
         }
