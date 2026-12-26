@@ -11,7 +11,9 @@ import android.util.AttributeSet
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.core.view.children
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
@@ -95,7 +97,7 @@ internal class GestureStage @JvmOverloads constructor(context: Context, attrs: A
         val make = script ?: return
         if (!isAttachedToWindow) return
         // A finger that is only drawn is not felt.
-        thing?.isHapticFeedbackEnabled = false
+        felt(thing, false)
         putBack?.invoke()
         playing = make()
         beganAt = SystemClock.uptimeMillis()
@@ -103,6 +105,12 @@ internal class GestureStage @JvmOverloads constructor(context: Context, attrs: A
         acted = 0
         removeCallbacks(frame)
         postOnAnimation(frame)
+    }
+
+    /** Whether what answers a finger on [who], or on anything in it, answers it in the hand as well. */
+    private fun felt(who: View?, so: Boolean) {
+        who?.isHapticFeedbackEnabled = so
+        (who as? ViewGroup)?.children?.forEach { felt(it, so) }
     }
 
     override fun onAttachedToWindow() {
@@ -247,7 +255,7 @@ internal class GestureStage @JvmOverloads constructor(context: Context, attrs: A
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             stop()
             taken = true
-            thing?.isHapticFeedbackEnabled = true
+            felt(thing, true)
         }
         parent?.requestDisallowInterceptTouchEvent(true)
         super.dispatchTouchEvent(event)

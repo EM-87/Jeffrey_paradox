@@ -457,6 +457,11 @@ class ClockView @JvmOverloads constructor(
     /** How much of the foot of the view is the row of buttons under it, which its laps stop short of: none of it where there is no row. */
     internal var footDp = BUTTON_RESERVE_DP
         set(value) { field = value; invalidate() }
+
+    /** How much of the top of the view is off the glass it is on: none, but in the help — see [HelpWatches]. */
+    internal var overTop = 0
+        set(value) { field = value; invalidate() }
+
     var shakeDropEnabled = true
         set(value) {
             if (field == value) return
@@ -1647,6 +1652,9 @@ class ClockView @JvmOverloads constructor(
     private val numeralToggleTimes = HashMap<Int, ArrayDeque<Long>>()
     private var tapCandidate = false
 
+    /** Whether the finger came down where a hand takes it, which is not yet to have moved it. */
+    private var cameDownOnHand = false
+
     // ----------------------------------------------------- fallen-body state
 
     /**
@@ -2201,7 +2209,14 @@ class ClockView @JvmOverloads constructor(
                 // particular is nothing: on its side the dial is put up to
                 // be looked at, and its buttons do not come back for one —
                 // see [Exhibit].
-                if (tapCandidate) handleNumeralTap(e.x, e.y)
+                //
+                // With a hand over it too. A hand takes a finger from the
+                // width of one either side of it, and there are three of
+                // them: at any moment a third of the numerals had one near
+                // enough, and a tap on those was a hand taken hold of and
+                // let go, and nothing marked. A finger that lifts where it
+                // came down has wound nothing.
+                if (tapCandidate || cameDownOnHand) handleNumeralTap(e.x, e.y)
                 return true
             }
 
@@ -2351,6 +2366,7 @@ class ClockView @JvmOverloads constructor(
                 if (pusher != 0) {
                     pressedPusher = pusher
                     tapCandidate = false
+                    cameDownOnHand = false
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                     parent?.requestDisallowInterceptTouchEvent(true)
                     invalidate()
@@ -2382,6 +2398,7 @@ class ClockView @JvmOverloads constructor(
                     grabHandNear(event.x, event.y)
                 }
                 tapCandidate = !grabbedDebris && !grabbedPlanet && draggedHand == null
+                cameDownOnHand = draggedHand != null
                 tapDownX = event.x
                 tapDownY = event.y
                 // Own the gesture while manipulating the mechanism, so a
@@ -6346,13 +6363,14 @@ class ClockView @JvmOverloads constructor(
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrimPaint)
             val rowDigitH = r * 0.105f
             val rowH = rowDigitH * 1.9f
-            val topMargin = height * 0.07f
+            val topMargin = lapListTop()
             val keepColor = digitalPaint.color
             canvas.save()
-            canvas.clipRect(0f, topMargin * 0.5f, width.toFloat(), height - topMargin * 0.5f)
+            val clear = height * LAP_LIST_MARGIN / 2f
+            canvas.clipRect(0f, overTop + clear, width.toFloat(), height - clear)
             var y = topMargin - lapListScroll
             for (i in laps.indices.reversed()) {
-                if (y + rowDigitH > topMargin * 0.5f && y < height) {
+                if (y + rowDigitH > overTop + clear && y < height) {
                     val lap = laps[i]
                     digitalPaint.color = if (lap.fake) theme.secondHand else keepColor
                     drawSevenSegment(
@@ -6911,8 +6929,11 @@ class ClockView @JvmOverloads constructor(
     private fun maxLapScroll(): Float {
         val r = dialRadius()
         val rowH = r * 0.105f * 1.9f
-        return (laps.size * rowH - height * 0.86f).coerceAtLeast(0f)
+        return (laps.size * rowH - (height - overTop) + 2f * LAP_LIST_MARGIN * height).coerceAtLeast(0f)
     }
+
+    /** Where the first row of the unfolded list is, when nobody has scrolled it. */
+    internal fun lapListTop(): Float = overTop + height * LAP_LIST_MARGIN
 
     /**
      * MM:SS:CC with live centiseconds under an hour; from the hour mark on
@@ -10187,6 +10208,9 @@ class ClockView @JvmOverloads constructor(
 
         /** How much of half the shorter side a dial at full size takes. */
         const val DIAL_FILL = 0.92f
+
+        /** How much of the height is left clear over the unfolded laps, and under them. */
+        private const val LAP_LIST_MARGIN = 0.07f
 
         /** A fade that has not started. See the field that holds it. */
         private const val NEVER = Long.MIN_VALUE

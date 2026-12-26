@@ -116,13 +116,14 @@ internal object GestureHelp {
         val dial = dressed(context, prefs)
         // A gesture on the numerals wants numerals.
         if (dial.numeralStyle == ClockView.NumeralStyle.NONE) dial.numeralStyle = ClockView.NumeralStyle.ARABIC
+        val table = HelpCities(context, prefs, dial)
         val dentist = mark(context, R.string.help_example_dentist, 16, 30, once = true)
         dial.alarmMarkers = listOf(mark(context, R.string.help_example_wake, 7, 30, once = false), dentist)
         fun home(hand: ClockView.Hand): () -> (Float) -> Spot = {
             GestureScript.along(dial.spotOfFallen(hand) ?: dial.middle(), dial.middle())
         }
         return Stand(
-            dial,
+            table,
             listOf(
                 Gesture("hand", R.string.help_hand, R.string.help_hand_words) {
                     drag(1900) { GestureScript.round(dial.middle(), dial.spotOn(dial.handAcross(), 0.68f), 130f) }
@@ -153,9 +154,21 @@ internal object GestureHelp {
                     rest(2300)
                     for (hand in ClockView.Hand.entries) drag(900, home(hand))
                     rest(1200)
+                },
+                Gesture("cities", R.string.help_cities, R.string.help_cities_words, before = table::come) {
+                    // One of them carried to where it is wanted, beside the clock; and the other thrown along over it, that runs into it.
+                    drag(1300) { GestureScript.along(table.spotOf(0), Spot(table.width * 0.16f, table.height * 0.43f)) }
+                    rest(700)
+                    drag(280) {
+                        val at = table.spotOf(1)
+                        GestureScript.thrown(at, Spot(at.x - table.width * 0.24f, at.y))
+                    }
+                    rest(3200)
                 }
             )
         ) {
+            table.go()
+            dial.dialScale = 1f
             dial.reassembleAll()
             dial.setSelectedHours(emptySet())
         }

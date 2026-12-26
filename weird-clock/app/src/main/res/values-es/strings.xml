@@ -985,6 +985,8 @@
     <string name="help_size_words">Cambia el tamaño del reloj. Dos toques lo devuelven al suyo.</string>
     <string name="help_knock">Dar un golpe al teléfono</string>
     <string name="help_knock_words">Se caen las agujas, y con más golpes lo demás. Llévalas una a una a su eje, o toca la caja de herramientas.</string>
+    <string name="help_cities">Lanzar una ciudad</string>
+    <string name="help_cities_words">Los relojes de otras ciudades van sueltos: arrástralos adonde quieras, o lánzalos y chocan entre ellos, con el reloj y con sus agujas.</string>
 
     <string name="help_roll">Rodar una cifra</string>
     <string name="help_roll_words">Al poner una hora cada cifra es un rodillo. Arrástrala, o lánzala y se parará sola.</string>

@@ -32,14 +32,19 @@ import kotlin.math.hypot
 class WorldBubbles(
     private val host: Context,
     private val prefs: SharedPreferences,
-    private val chimePlayer: ChimePlayer,
+    /** What they are heard by; nobody in the help, where a finger that is only drawn throws them. */
+    private val chimePlayer: ChimePlayer?,
     private val mainDial: () -> ClockView?,
     private val dialIsObstacle: () -> Boolean,
     private val gravityX: () -> Float,
     private val gravityY: () -> Float,
     private val wake: () -> Unit = {},
     /** Two bubbles knocking together, as hard as they met, nought to one — see [Knock]. */
-    private val buzz: (Float) -> Unit = {}
+    private val buzz: (Float) -> Unit = {},
+    /** Which there are: those chosen, on the face that has hands — see [rebuild]. */
+    private val cities: () -> List<String> = {
+        if (Face.of(prefs).hands) WorldClocks.chosen(prefs).map { it.tzId } else emptyList()
+    }
 ) {
 
     /** Set once the home page has been bound; null before that. */
@@ -319,9 +324,7 @@ class WorldBubbles(
      */
     fun rebuild() {
         val layer = this.layer ?: return
-        val tzs =
-            if (Face.of(prefs).hands) WorldClocks.chosen(prefs).map { it.tzId }
-            else emptyList()
+        val tzs = cities()
         if (tzs == tzsApplied) return
         tzsApplied = tzs
         layer.removeAllViews()
@@ -649,7 +652,7 @@ class WorldBubbles(
                 if (!b.moving) b.moving = true
                 bruise(b, armed)
                 if (allowCollisionSound()) {
-                    chimePlayer.playClack((armed / 1400f).coerceIn(0.08f, 1f))
+                    chimePlayer?.playClack((armed / 1400f).coerceIn(0.08f, 1f))
                 }
             }
         }
@@ -699,7 +702,7 @@ class WorldBubbles(
 
     private fun cushion(v: Float) {
         if (abs(v) > 150f && allowCollisionSound()) {
-            chimePlayer.playCushion((abs(v) / 1400f).coerceIn(0.08f, 1f))
+            chimePlayer?.playCushion((abs(v) / 1400f).coerceIn(0.08f, 1f))
         }
     }
 
@@ -835,7 +838,7 @@ class WorldBubbles(
                     val vn = b.vx * nx + b.vy * ny
                     if (vn < 0f) {
                         if (-vn > 220f && allowCollisionSound()) {
-                            chimePlayer.playBellSequence(
+                            chimePlayer?.playBellSequence(
                                 1, false, ChimePlayer.DAY_CHIME_HZ, 0.5, 0.1
                             )
                         }
@@ -884,7 +887,7 @@ class WorldBubbles(
                         // Billiard clack, loud and bright in proportion to
                         // how hard the two balls met.
                         if (relVn > 90f && allowCollisionSound()) {
-                            chimePlayer.playClack((relVn / 1400f).coerceIn(0.08f, 1f))
+                            chimePlayer?.playClack((relVn / 1400f).coerceIn(0.08f, 1f))
                         }
                         // And felt, as hard as it is heard.
                         if (relVn > 90f) knock(relVn)

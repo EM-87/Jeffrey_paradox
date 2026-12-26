@@ -2,9 +2,12 @@ package com.em87.weirdclock
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import android.widget.TextView
 import androidx.core.view.children
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
@@ -30,6 +33,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowLooper
+import java.io.File
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
@@ -41,6 +45,7 @@ class GesturesPageTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(context)
+    private val outDir = File("build/screenshots").apply { mkdirs() }
 
     @Before
     fun frames() {
@@ -144,7 +149,7 @@ class GesturesPageTest {
     fun `what is tapped in the list is what is done on the clock, and it is done again and again`() = help { c ->
         val a = c.get()
         val stage = stage(a)
-        assertTrue(stage.thing is ClockView)
+        assertTrue(stage.thing is HelpCities)
         val first = stage.playingForTest()
         assertNotNull("nothing is being shown", first)
         val list = a.findViewById<RecyclerView>(R.id.gesture_list)
@@ -156,7 +161,7 @@ class GesturesPageTest {
         assertFalse("two of them marked", list.findViewHolderForAdapterPosition(0)!!.itemView.isSelected)
         val second = stage.playingForTest()!!
         assertNotSame(first, second)
-        val dial = stage.thing as ClockView
+        val dial = (stage.thing as HelpCities).dial
         var said = 0
         repeat(((second.lastsMs + 200) / 40).toInt()) {
             idle(40)
@@ -205,7 +210,7 @@ class GesturesPageTest {
     @Test
     fun `a hand on the stage has it, and it is shown again when the hand has gone`() = help { c ->
         val stage = stage(c.get())
-        val dial = stage.thing as ClockView
+        val dial = (stage.thing as HelpCities).dial
         idle(900)
         assertTrue("no finger on it yet", stage.fingerDownForTest())
         val down = SystemClock.uptimeMillis()
@@ -247,6 +252,38 @@ class GesturesPageTest {
         idle(100)
         assertNotNull("it does not go on when it is looked at", stage.playingForTest())
     }
+
+    /** Each part of it as it is on a phone, for the eye; and that every word of it can be read to its end. */
+    private fun pictures(name: String) = help { c ->
+        val a = c.get()
+        val whole = a.window.decorView
+        val picture = Bitmap.createBitmap(whole.width, whole.height, Bitmap.Config.ARGB_8888)
+        for (part in GestureHelp.Part.entries) {
+            a.findViewById<ChipGroup>(R.id.gesture_parts).check(part.ordinal + 1)
+            idle(1500)
+            picture.eraseColor(0)
+            whole.draw(Canvas(picture))
+            File(outDir, "gestures-page-$name-${part.name.lowercase()}.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val list = a.findViewById<RecyclerView>(R.id.gesture_list)
+            for (row in list.children) for (words in arrayOf(R.id.gesture_name, R.id.gesture_words)) {
+                val line = row.findViewById<TextView>(words).layout ?: continue
+                for (i in 0 until line.lineCount) assertEquals("$part: cut short: ${line.text}", 0, line.getEllipsisCount(i))
+            }
+            assertTrue("$part: the clock has ${stage(a).height} of ${whole.height}", stage(a).height > 0.3f * whole.height)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "es-w411dp-h891dp-xhdpi")
+    fun `as it is seen`() = pictures("day")
+
+    @Test
+    @Config(qualifiers = "es-w411dp-h891dp-night-xhdpi")
+    fun `as it is seen by night`() = pictures("night")
+
+    @Test
+    @Config(qualifiers = "es-w891dp-h411dp-land-night-xhdpi")
+    fun `as it is seen on its side`() = pictures("side")
 
     @Test
     fun `it leaves nothing written down but what the clock had`() {

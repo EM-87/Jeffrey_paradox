@@ -1217,6 +1217,8 @@
     <string name="help_size_words">Changes the size of the clock. Two taps put it back.</string>
     <string name="help_knock">Knock the phone</string>
     <string name="help_knock_words">The hands fall off, and with more knocks so does the rest. Carry them back to the middle one by one, or tap the toolbox.</string>
+    <string name="help_cities">Throw a city</string>
+    <string name="help_cities_words">The clocks of other cities are loose: drag one where you want it, or throw it and it knocks into the others, the clock and its hands.</string>
 
     <string name="help_roll">Roll a digit</string>
     <string name="help_roll_words">While a time is being set every digit is a drum. Drag it, or throw it and it stops by itself.</string>

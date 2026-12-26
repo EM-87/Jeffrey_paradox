@@ -86,6 +86,7 @@ internal class HelpWatches(context: Context, private val prefs: SharedPreference
         for (one in arrayOf(stopwatch, timer)) {
             val left = (width - one.measuredWidth) / 2
             one.layout(left, height - one.measuredHeight, left + one.measuredWidth, height)
+            one.overTop = one.measuredHeight - height
         }
     }
 

@@ -55,7 +55,7 @@ class TapOnTheGlassTest {
     @Test
     fun `a tap on nothing marks nothing, and a tap on a numeral is the numeral's`() {
         // Eight minutes past ten and thirty-seven seconds: no hand anywhere
-        // near the three, which a finger on the three would take hold of.
+        // near the three. With one over it, see [NumeralTapTest].
         TimeKeeper.standingAtForTest = java.util.Calendar.getInstance().apply {
             set(2026, java.util.Calendar.AUGUST, 27, 10, 8, 37)
             set(java.util.Calendar.MILLISECOND, 0)

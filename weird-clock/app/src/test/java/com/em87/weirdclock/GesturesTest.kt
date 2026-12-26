@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.view.View
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.children
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
@@ -109,13 +110,13 @@ class GesturesTest {
         fun done() = assertEquals("not looked at", stand.gestures.map { it.key }, made)
     }
 
-    private fun on(part: GestureHelp.Part, look: Stage.() -> Unit) = Robolectric.buildActivity(AppCompatActivity::class.java).use { c ->
+    private fun on(part: GestureHelp.Part, all: Boolean = true, look: Stage.() -> Unit) = Robolectric.buildActivity(AppCompatActivity::class.java).use { c ->
         c.get().setTheme(R.style.Theme_WeirdClock)
         c.setup()
         val began = System.currentTimeMillis()
         Stage(part, c.get()).run {
             look()
-            done()
+            if (all) done()
             stage.stop()
         }
         println("MEASURE $part took ${(System.currentTimeMillis() - began) / 1000} s")
@@ -123,9 +124,11 @@ class GesturesTest {
 
     @Test
     fun `the dial does what is said of it`() = on(GestureHelp.Part.DIAL) {
-        val dial = stand.view as ClockView
+        val table = stand.view as HelpCities
+        val dial = table.dial
         var wound = 0.0
         make("hand") { wound = maxOf(wound, abs(dial.handWindForTest())) }
+        assertFalse("the cities are there before they are told of", table.shownForTest())
         println("MEASURE the hand was wound ${wound / 60} minutes")
         assertTrue("it is not wound: $wound", wound > 15 * 60)
         assertEquals("it does not spring back", 0.0, dial.handWindForTest(), 30.0)
@@ -149,6 +152,33 @@ class GesturesTest {
         make("knock") { fell.addAll(ClockView.Hand.entries.filter { dial.isFallenForTest(it) }) }
         assertEquals("they do not all fall", ClockView.Hand.entries.toSet(), fell)
         assertEquals("they are not all carried home", emptyList<ClockView.Hand>(), ClockView.Hand.entries.filter { dial.isFallenForTest(it) })
+
+        // One carried and left where it was put; and then it is struck by the other, that nobody holds any more.
+        val fast = floatArrayOf(0f, 0f)
+        var put: Spot? = null
+        make("cities") {
+            if (put == null && !stage.fingerDownForTest() && table.spotOf(0).y > 0.4f * SIDE) {
+                put = table.spotOf(0)
+                assertTrue("it goes on by itself: ${table.speedsForTest()}", table.speedsForTest()[0] < 1f)
+            }
+            if (!stage.fingerDownForTest()) table.speedsForTest().forEachIndexed { i, v -> fast[i] = maxOf(fast[i], v) }
+        }
+        println("MEASURE the cities: put at $put, struck at ${fast[0]} by one thrown at ${fast[1]}")
+        assertNotNull("it is not carried", put)
+        assertTrue("it is not thrown: ${fast[1]}", fast[1] > 400f)
+        assertTrue("it is not struck: ${fast[0]}", fast[0] > 200f)
+        assertTrue(table.shownForTest())
+    }
+
+    /** What is only drawn is not felt in the hand; and a hand on it feels what it does. */
+    @Test
+    fun `a finger that is only drawn is not felt`() = on(GestureHelp.Part.MONTH, all = false) {
+        fun felt(v: View): List<View> = listOfNotNull(v.takeIf { it.isHapticFeedbackEnabled }) + ((v as? android.view.ViewGroup)?.children?.flatMap { felt(it) }?.toList() ?: emptyList())
+        make("page") {}
+        assertEquals("felt", emptyList<View>(), felt(stand.view))
+        val e = android.view.MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_DOWN, 5f, 5f, 0)
+        stage.dispatchTouchEvent(e)
+        assertTrue("a hand does not feel it", felt(stand.view).size > 1)
     }
 
     @Test
@@ -305,6 +335,7 @@ class GesturesTest {
         make("lap") { laps.add(watches.shown.lapsForTest()) }
         println("MEASURE laps, and unfolded: $laps")
         assertTrue("$laps", (3 to true) in laps)
+        assertTrue("the last of them is off the top of the stage", watches.shown.top + watches.shown.lapListTop() > 0)
         assertEquals("they are not folded again", 3 to false, watches.shown.lapsForTest())
 
         val read = LinkedHashSet<Long>()
