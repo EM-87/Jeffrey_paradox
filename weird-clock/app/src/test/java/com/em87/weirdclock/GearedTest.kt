@@ -71,36 +71,43 @@ class GearedTest {
         return now
     }
 
-    /** Taken along at a pace it can be seen to go at, the world is where the sky is, at every frame. */
+    /** Taken along at a pace it can be seen to go at, the world goes with the sky: a moment late to start, as a thing with a weight is, and from then on where the sky is. */
     @Test
     fun `at a pace that can be followed the world is at the sky's instant`() {
         val geared = Geared()
         var now = 1_000L
         geared.follow(0L, now)
+        var late = 0L
         for (i in 1..600) {
             now += 16L
-            // A day of the sky to a second.
-            val off = i * 16L * 86_400L
+            // A quarter of a day of the sky to a second.
+            val off = i * 16L * 21_600L
             geared.follow(off, now)
-            assertEquals(off, geared.earthAt)
-            assertEquals(off, geared.moonAt)
-            assertEquals(off, geared.sunAt)
+            for (at in listOf(geared.earthAt, geared.moonAt, geared.sunAt)) {
+                assertTrue("it goes before the sky", at <= off + 60_000L)
+                late = maxOf(late, off - at)
+                if (i > 120) assertEquals("after two seconds it is not with it", off.toDouble(), at.toDouble(), 60_000.0)
+            }
         }
+        println("MEASURE the sky set off at a quarter of a day a second: the world is at most %.0f minutes behind it, which is %.1f degrees".format(late / 60_000.0, late / 240_000.0))
+        assertTrue("it is left behind: $late", late < hour)
     }
 
-    /** Faster than that each is let go of on its own: the earth past a day and a half a second, the moon past a month and a half, the edge of the night past a year and a half. */
+    /** Faster than that each is let go of on its own: the earth past ten hours a second, the moon past a month and a half, the edge of the night past a year and a half; and comes to a stand in less than a second. */
     @Test
     fun `each lets go when it would only flicker, and stands as it stood`() {
         fun stood(perSecond: Double): Triple<Boolean, Boolean, Boolean> {
             val geared = Geared()
             var now = run(geared, 1_000L, 3) { 0L }
             var off = 0.0
-            val was = Triple(geared.earthAt, geared.moonAt, geared.sunAt)
-            for (i in 0 until 200) {
+            fun frames(n: Int) = repeat(n) {
                 now += 16L
                 off += perSecond * 0.016 * day
                 geared.follow(off.toLong(), now)
             }
+            frames(75)
+            val was = Triple(geared.earthAt, geared.moonAt, geared.sunAt)
+            frames(200)
             /** Whether a wheel is where it was in its round, as far as can be seen. */
             fun same(at: Long, before: Long, round: Double): Boolean {
                 val turns = (at - before) / (round * day)
@@ -110,7 +117,8 @@ class GearedTest {
                 same(geared.earthAt, was.first, 1.0), same(geared.moonAt, was.second, 29.530589), same(geared.sunAt, was.third, 365.2422)
             )
         }
-        assertEquals("a day and a quarter a second", Triple(false, false, false), stood(1.27))
+        assertEquals("a third of a day a second", Triple(false, false, false), stood(0.31))
+        assertEquals("a day and a quarter a second", Triple(true, false, false), stood(1.27))
         assertEquals("ten days a second", Triple(true, false, false), stood(10.3))
         assertEquals("sixty days a second", Triple(true, true, false), stood(61.0))
         assertEquals("two years a second", Triple(true, true, true), stood(777.0))
@@ -133,7 +141,7 @@ class GearedTest {
         }
     }
 
-    /** Taken up again, each comes round by the short way, without a jump and without going past; and is there in a second and a half. */
+    /** Taken up again, each comes round by the short way, without a jump and without going past; and is there in under three seconds, and to the eye a second sooner. */
     @Test
     fun `when the sky stands the world comes round to it`() {
         val geared = Geared()
@@ -148,6 +156,7 @@ class GearedTest {
         var last = Math.abs(geared.earthAt - leap)
         assertTrue("the hour came along with the centuries", last > hour)
         var frame = 0
+        var near = 0
         while (geared.follow(leap, now + 16L)) {
             now += 16L
             frame++
@@ -155,10 +164,12 @@ class GearedTest {
             assertTrue("it went away from its place at frame $frame", gap <= last)
             assertTrue("it jumped ${(last - gap) / 60_000} minutes at frame $frame", last - gap < hour)
             last = gap
-            assertTrue("it never gets there", frame < 150)
+            if (gap > hour / 15) near = frame
+            assertTrue("it never gets there", frame < 200)
         }
-        println("MEASURE the world is at the sky's hour ${frame * 16} ms after the sky stands")
-        assertTrue("in ${frame * 16} ms", frame * 16 in 300..1_800)
+        println("MEASURE the world is at the sky's hour ${frame * 16} ms after the sky stands, and within a degree of it in ${near * 16}")
+        assertTrue("in ${frame * 16} ms", frame * 16 in 300..2_900)
+        assertTrue("near in ${near * 16} ms", near * 16 in 300..1_800)
         assertEquals(leap, geared.earthAt)
         assertEquals(leap, geared.moonAt)
         assertEquals(leap, geared.sunAt)
@@ -188,10 +199,11 @@ class GearedTest {
             now += 16L
             geared.follow(i * day / 10, now, moonHeld = true)
             assertEquals("the moon went on", 0L, geared.moonAt)
-            assertEquals("and the season did not", i * day / 10, geared.sunAt)
+            assertEquals("and the season did not", (i * day / 10).toDouble(), geared.sunAt.toDouble(), 2.0 * day)
         }
         now = run(geared, now, 200) { 10 * day }
         assertEquals(10 * day, geared.moonAt)
+        assertEquals(10 * day, geared.sunAt)
     }
 
     // --------------------------------------------------------- the one moon
@@ -241,7 +253,7 @@ class GearedTest {
         screen.draw(Canvas(map))
     }
 
-    private fun Two.settled() = repeat(60) { frame() }
+    private fun Two.settled() = repeat(90) { frame() }
 
     private fun Two.skyOff(): Long = sky.orreryMsForTest() - TimeKeeper.nowMs()
 
@@ -363,6 +375,71 @@ class GearedTest {
             touch(sky, MotionEvent.ACTION_UP, at.x, at.y, down)
             settled()
             assertEquals(Hemisphere.moonBearing(world.view, TimeKeeper.nowMs() + skyOff()), world.moonBearingForTest(), 1e-6)
+        }
+    }
+
+    /**
+     * "Al ajustar la posición de la luna desde el orrery el globo pendula
+     * como un loco tratando de encontrar su posición." The moon goes round
+     * the earth of that sky at a finger's breadth from it, and the world goes
+     * round once for each day of hers: what a finger moves in a frame, by
+     * whole points of the glass and not keeping still, is a third of a turn
+     * of the world, and then nothing, and then a third of a turn back.
+     */
+    @Test
+    fun `the world does not swing about while the moon is put in her place`() = opened { two, _ ->
+        with(two) {
+            settled()
+            fun spot(body: Orrery.Body) =
+                OrreryDial.positionOf(body, sky.width / 2f, sky.height / 2f, sky.dialRadiusForTest(), sky.orreryMsForTest(), sky.orreryMoonLongitude(), sky.orreryZoomForTest(), false)
+            val earth = spot(Orrery.Body.EARTH)
+            val moon = spot(Orrery.Body.MOON)
+            val r = Math.hypot((moon.x - earth.x).toDouble(), (moon.y - earth.y).toDouble())
+            val from = Math.atan2((moon.y - earth.y).toDouble(), (moon.x - earth.x).toDouble())
+            val shake = java.util.Random(3)
+            val down = android.os.SystemClock.uptimeMillis()
+            touch(sky, MotionEvent.ACTION_DOWN, moon.x, moon.y, down)
+            // Round a quarter of her way in a second and a half, a second of trying to hold her still, a little back, and still again.
+            val turned = ArrayList<Double>()
+            var was = world.underSunForTest()[1]
+            var all = 0.0
+            fun hand(turns: Double, still: Double) {
+                val a = from - turns * 2 * Math.PI
+                val x = Math.rint(earth.x + r * Math.cos(a) + shake.nextGaussian() * still).toFloat()
+                val y = Math.rint(earth.y + r * Math.sin(a) + shake.nextGaussian() * still).toFloat()
+                touch(sky, MotionEvent.ACTION_MOVE, x, y, down)
+                frame(16L)
+                val now = world.underSunForTest()[1]
+                all += Hemisphere.wrap(now - was)
+                was = now
+                turned += all
+            }
+            for (i in 1..90) hand(i / 90.0 / 4, 0.5)
+            for (i in 1..60) hand(0.25, 0.5)
+            for (i in 1..30) hand(0.25 - i / 30.0 / 20, 0.5)
+            repeat(90) { hand(0.2, 0.0) }
+            val at = TimeKeeper.nowMs() + skyOff()
+            touch(sky, MotionEvent.ACTION_UP, moon.x, moon.y, down)
+            settled()
+            // How it went: how often it turned the other way, of any turn the eye would call one, and how fast at the most.
+            var ways = 0
+            var way = 0.0
+            var stood = turned.first()
+            for (now in turned) if (Math.abs(now - stood) > 3) {
+                if (way != 0.0 && Math.signum(now - stood) != way) ways++
+                way = Math.signum(now - stood)
+                stood = now
+            }
+            val steps = turned.zipWithNext { a, b -> b - a }
+            val jerk = steps.zipWithNext { a, b -> Math.abs(b - a) }.maxOrNull()!!
+            println(
+                "MEASURE the moon %.0f points from the earth, carried %.1f days: the world turned %.0f degrees to end up %.0f from where it was, %d times the other way, at most %.1f in a frame, and %.1f more or less than in the one before".format(
+                    r, skyOff().toDouble() / day, steps.sumOf { Math.abs(it) }, turned.last() - turned.first(), ways, steps.maxOf { Math.abs(it) }, jerk
+                )
+            )
+            assertTrue("it swings about: $ways times the other way", ways <= 2)
+            assertTrue("it is knocked about: $jerk degrees more in a frame than in the one before", jerk < 1.5)
+            assertEquals("and does not end up at the sky's hour", 0.0, Hemisphere.wrap(Hemisphere.subsolar(at)[1] - world.underSunForTest()[1]), 0.1)
         }
     }
 

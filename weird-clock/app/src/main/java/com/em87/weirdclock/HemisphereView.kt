@@ -566,11 +566,12 @@ class HemisphereView @JvmOverloads constructor(
     /** The instant whose moon is shown at [ms], the same way. */
     private fun moonMs(ms: Long): Long = geared?.let { ms - it.offMs + it.moonAt } ?: ms
 
-    /** For the tests: how far the world has been turned off now by itself; how far off now it is; and where the sun is overhead on it and the moon's mark stands. */
+    /** For the tests: how far the world has been turned off now by itself; how far off now it is; and where the sun is overhead on it and the moon's mark stands, as it was last drawn — the sky beside it, which is drawn after it, may have gone on since. */
     internal fun woundForTest(): Long = wound
     internal fun offNowForTest(): Long = offNow()
-    internal fun underSunForTest(): DoubleArray = underSun(nowMs())
-    internal fun moonBearingForTest(): Double = Hemisphere.moonBearing(view, moonMs(nowMs()))
+    internal fun underSunForTest(): DoubleArray = underSun(drawnMs())
+    internal fun moonBearingForTest(): Double = Hemisphere.moonBearing(view, moonMs(drawnMs()))
+    private fun drawnMs(): Long = nowMs() - skyMs + (geared?.offMs ?: 0L)
 
     /** For the tests: turned this far off now, without a finger to do it. */
     internal fun windForTest(ms: Long) {
