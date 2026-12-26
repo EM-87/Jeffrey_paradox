@@ -308,7 +308,11 @@ object SatelliteClouds {
      * the day before's photograph to fill this one's gaps from — see
      * [fill] — and the globe has not. Read by [cloudAt].
      */
-    class Field(val width: Int, val height: Int, val cover: ByteArray, val kept: ByteArray? = null)
+    class Field(val width: Int, val height: Int, val cover: ByteArray, val kept: ByteArray? = null) : Sky, Sky.Reading {
+        override val moves get() = false
+        override fun at(ms: Long): Sky.Reading = this
+        override fun over(u: Double, v: Double): Int = cloudAt(cover, width, height, u, v)
+    }
 
     /**
      * The hour's clouds, and the day's photograph's where the hour's stop.
