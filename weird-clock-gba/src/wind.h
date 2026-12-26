@@ -26,6 +26,8 @@ typedef struct {
     int winding;     /* a direction is held */
     int hand, dir;   /* what is being wound, and which way (+1 forward) */
     int held;        /* frames the same hand has been wound the same way */
+    int turns;       /* turns of the hand held since it was taken, Q16, + forward */
+    int grabbed;     /* set when a hand is taken hold of; the caller clears it */
 } Wind;
 
 void wind_reset(Wind *w);

@@ -192,7 +192,7 @@ pantallas pensadas para el dedo que hay que rediseñar:
 **Fases** (cada una acaba en una ROM que arranca en mGBA):
 1. Pincho del RTC y esfera básica. **Hecha** (26-12-2026, ver abajo).
 2. Cuerda y muelle. **Hecha** (26-12-2026, ver abajo).
-3. Cronómetro, cuenta atrás y reloj de arena.
+3. Cronómetro, cuenta atrás y reloj de arena. **Hecha** (26-12-2026, ver abajo).
 4. Alarmas, recordatorios y calendario, con guardado.
 5. Digital, reloj de sol y nocturnal, reloj de un electrón, burbujas.
 6. Hemisferio y orrery.
@@ -266,6 +266,55 @@ No es un desglose.
 
   Queda caro preparar cada trazo antialiasado: unos 8.000 ciclos por trazo.
   Es lo siguiente que mirar si hace falta.
+
+**La fase 3, en detalle:**
+- **El modelo es el de la 40.40, copiado** (`Chronograph`, `Countdown`,
+  `Laps`, `Hourglass`, `CountdownMagnets`) en `src/chrono.c`, con sus pruebas.
+  Vueltas falsas a más de 400 ms de la verdad, CHEATER 10 minutos, fundido
+  de 0,1 por vuelta, cuerda de una vuelta entera hacia delante en marcha,
+  imanes, tope de un día, la raíz de la arena.
+- **Navegación:** SELECT cambia entre el reloj y la fila de cronómetros
+  (actúa al soltarse, y START con ella es la de las medidas); ← → dentro de
+  la fila. R y L son los pulsadores de arriba y abajo del móvil (subir y
+  bajar volumen). B pulsada y soltada sola es la corona; si se usa como
+  modificador de ↑↓, no cuenta.
+- **La cuenta atrás se pone con imanes, no con cuerda:** en el móvil se
+  arrastra la manecilla y se pega a los imanes; aquí cada pulsación salta al
+  siguiente, con la repetición de poner en hora.
+- **El tiempo de los cronómetros** son milisegundos sacados de los ciclos,
+  que solo avanzan. Ni el RTC ni ponerlo en hora los tocan.
+- **Recortes:**
+  - **Fantasmas:** las últimas 7 vueltas, no las 40: son tres trazos cada una.
+  - **El sello CHEATER** va en la esfera, debajo de las manecillas; en el
+    móvil va encima de todo. Así no hay que redibujarlo con ellas.
+  - **La alarma** pita con el canal cuadrado; las campanas muestreadas
+    vendrán con las alarmas (fase 4).
+  - **La escalera de vueltas** tiene 6 peldaños y en texto de 5×7.
+- **Memoria:** una tercera pantalla en EWRAM, `plain`: la esfera del
+  cronómetro sin fantasmas ni sello. Con `cache`, `back` y los dígitos, 247 KB de 256.
+- **Rendimiento,** medido en mGBA (dibujar + copiar):
+
+  | Situación | Coste |
+  |---|---|
+  | Cuenta atrás o cronómetro en marcha | 84 % + 13 % |
+  | Reloj de arena en marcha | 60–68 % + 22–27 % |
+  | Al marcar una vuelta | 360 % (una vez) |
+  | Al estampar CHEATER | 530 % (una vez) |
+
+  Una vuelta recompone la esfera: copiar `plain`, los fantasmas (unos
+  145.000 ciclos cada uno, en EWRAM), el sello (470.000) y las manecillas.
+  Con siete fantasmas y el sello son unos siete fotogramas, una vez; las
+  manecillas se paran ese rato y luego se ponen al día, porque el tiempo
+  sale de los ciclos, no de los fotogramas.
+
+  Lo que lo bajó:
+  - **El sello girado** recorría un cuadro de 101×101 px con dos divisiones
+    por muestra (4.700 %). Ahora avanza por pasos, cada fila solo donde cae
+    el texto, y va en la RAM interna.
+  - **El reloj de arena** hacía una división de 64 bits por fila (115 %).
+  - **La lectura del panel** se calcula en 32 bits.
+- **Probado solo en mGBA.** Falta la SP: el pitido, el destello y el tirón
+  al marcar vueltas.
 
 ## La maqueta gráfica
 

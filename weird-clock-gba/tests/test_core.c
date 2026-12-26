@@ -7,6 +7,9 @@
 #include "../src/setclock.h"
 #include "../src/keys.h"
 #include "../src/wind.h"
+#include "../src/chrono.h"
+#include "../src/render.h"
+#include <string.h>
 #include <math.h>
 
 static int failures, checks;
@@ -247,8 +250,160 @@ static void test_wind(void)
     CHECK(w.x == -WIND_MAX_Q8);
 }
 
+/* ChronographTest.kt, case by case, and the rest of chrono.h. */
+static void test_stopwatch(void)
+{
+    Stopwatch w;
+    u16 ang[3] = {0, 0, 0};
+    stopwatch_init(&w);
+    CHECK(stopwatch_elapsed(&w, 5000) == 0 && !w.running);
+    /* A running one counts, and a stopped one holds. */
+    CHECK(stopwatch_start_stop(&w, 1000));
+    CHECK(stopwatch_elapsed(&w, 4000) == 3000);
+    CHECK(!stopwatch_start_stop(&w, 4000));
+    CHECK(stopwatch_elapsed(&w, 9000) == 3000);
+    /* A second run adds to the first. */
+    stopwatch_start_stop(&w, 10000);
+    stopwatch_start_stop(&w, 11500);
+    CHECK(stopwatch_elapsed(&w, 20000) == 4500);
+    /* The lower pusher, stopped: back to nothing, and remembered. */
+    CHECK(stopwatch_lap_or_reset(&w, 20000, 0, ang) == 0);
+    CHECK(stopwatch_elapsed(&w, 20000) == 0 && w.last_run == 4500);
+    /* Resetting twice keeps the last race. */
+    stopwatch_lap_or_reset(&w, 20000, 0, ang);
+    CHECK(w.last_run == 4500);
+    /* The crown, at zero: the last race back. */
+    CHECK(stopwatch_crown(&w, 20000));
+    CHECK(stopwatch_elapsed(&w, 20000) == 4500);
+
+    /* Laps: honest within 400 ms, fake beyond, and the stamp. */
+    stopwatch_init(&w);
+    stopwatch_start_stop(&w, 0);
+    CHECK(stopwatch_lap_or_reset(&w, 10000, 10300, ang) == 1);
+    CHECK(w.nlaps == 1 && !w.laps[0].fake && stopwatch_stamp(&w, 10000) == 0);
+    stopwatch_lap_or_reset(&w, 20000, 25000, ang);
+    CHECK(w.nlaps == 2 && w.laps[1].fake && w.laps[1].ms == 25000);
+    /* The fake lap itself counts as the first tenth washed off. */
+    CHECK(w.cheater_fade == 1 && stopwatch_stamp(&w, 20000) == 230);
+    for (int i = 0; i < 8; i++) stopwatch_lap_or_reset(&w, 21000 + i, 21000 + i, ang);
+    CHECK(stopwatch_stamp(&w, 30000) > 0);
+    stopwatch_lap_or_reset(&w, 30000, 30000, ang);
+    CHECK(w.cheater_fade == 10 && stopwatch_stamp(&w, 30000) == 0);
+    /* And ten minutes put it away too. */
+    stopwatch_lap_or_reset(&w, 40000, 99000, ang);
+    CHECK(w.cheater_fade == 1 && stopwatch_stamp(&w, 40000) > 0);
+    CHECK(stopwatch_stamp(&w, 40000 + CHEATER_MS) == 0);
+    /* Forty laps kept, the oldest dropped. */
+    for (int i = 0; i < 50; i++) stopwatch_lap_or_reset(&w, 50000 + i, 50000 + i, ang);
+    CHECK(w.nlaps == MAX_LAPS && w.laps[MAX_LAPS - 1].ms == 50049);
+    /* The crown takes the fakes and the stamp away. */
+    stopwatch_lap_or_reset(&w, 60000, 1, ang);
+    CHECK(w.laps[w.nlaps - 1].fake);
+    CHECK(stopwatch_crown(&w, 60000));
+    CHECK(!w.laps[w.nlaps - 1].fake && stopwatch_stamp(&w, 60000) == 0);
+
+    /* Winding a running one a full turn forward is cheating; once a grab. */
+    stopwatch_init(&w);
+    stopwatch_grab(&w);
+    CHECK(!stopwatch_wound(&w, 0, 70000));            /* stopped: nothing to cheat */
+    stopwatch_start_stop(&w, 0);
+    CHECK(!stopwatch_wound(&w, 100, 65535));
+    CHECK(stopwatch_wound(&w, 100, 65536));
+    CHECK(stopwatch_stamp(&w, 200) == 256);
+    CHECK(!stopwatch_wound(&w, 300, 200000));
+    stopwatch_grab(&w);
+    CHECK(stopwatch_wound(&w, 400, 200000));
+}
+
+static void test_countdown(void)
+{
+    Countdown c;
+    countdown_init(&c, 10000);
+    CHECK(countdown_start_stop(&c, 0));
+    CHECK(countdown_remaining(&c, 4000) == 6000);
+    CHECK(countdown_remaining(&c, 99000) == 0);
+    CHECK(countdown_done(&c, 99000) && !countdown_done(&c, 4000));
+    /* Pausing holds what was left; starting again resumes from there. */
+    countdown_init(&c, 10000);
+    countdown_start_stop(&c, 0);
+    countdown_start_stop(&c, 4000);
+    CHECK(countdown_remaining(&c, 9000) == 6000);
+    countdown_start_stop(&c, 9000);
+    CHECK(countdown_remaining(&c, 11000) == 4000);
+    /* Nothing left: it will not start. */
+    countdown_reset(&c);
+    CHECK(!countdown_start_stop(&c, 0) && !c.running);
+    /* Winding sets the length it is drawn against, never zero to it. */
+    countdown_set(&c, 45000);
+    CHECK(c.remaining == 45000 && c.total == 45000);
+    countdown_set(&c, 0);
+    CHECK(c.total > 0);
+    countdown_set(&c, 3 * A_DAY_MS);
+    CHECK(c.remaining == A_DAY_MS);
+    /* The crown: from zero, the last length set. */
+    countdown_set(&c, 180000);
+    countdown_reset(&c);
+    CHECK(countdown_crown(&c) && c.remaining == 180000);
+    CHECK(!countdown_crown(&c));                 /* not over something */
+
+    /* The magnets. The minute hand: minutes up to five... */
+    CHECK(countdown_step(0, HAND_MINUTE, 1) == 60000);
+    CHECK(countdown_step(240000, HAND_MINUTE, 1) == 300000);
+    /* ...fives up to half an hour, quarters up to two hours, then hours. */
+    CHECK(countdown_step(300000, HAND_MINUTE, 1) == 600000);
+    CHECK(countdown_step(1800000, HAND_MINUTE, 1) == 2700000);
+    CHECK(countdown_step(7200000, HAND_MINUTE, 1) == 10800000);
+    /* Down, onto the grid of where it lands. */
+    CHECK(countdown_step(300000, HAND_MINUTE, -1) == 240000);
+    CHECK(countdown_step(1800000, HAND_MINUTE, -1) == 1500000);
+    CHECK(countdown_step(90000, HAND_MINUTE, -1) == 60000);
+    CHECK(countdown_step(0, HAND_MINUTE, -1) == 0);
+    /* Off the grid, the next mark, not a whole step. */
+    CHECK(countdown_step(61000, HAND_MINUTE, 1) == 120000);
+    CHECK(countdown_step(61000, HAND_MINUTE, -1) == 60000);
+    /* The hour hand: hours. The second hand: its marks in the minute. */
+    CHECK(countdown_step(61000, HAND_HOUR, 1) == 3600000);
+    CHECK(countdown_step(25000, HAND_SECOND, 1) == 30000);
+    CHECK(countdown_step(30000, HAND_SECOND, 1) == 45000);
+    CHECK(countdown_step(45000, HAND_SECOND, 1) == 60000);
+    CHECK(countdown_step(60000, HAND_SECOND, -1) == 45000);
+    CHECK(countdown_step(65000, HAND_SECOND, -1) == 60000);
+    CHECK(countdown_step(0, HAND_SECOND, -1) == 0);
+    /* A day at most. */
+    CHECK(countdown_step(A_DAY_MS, HAND_HOUR, 1) == A_DAY_MS);
+
+    /* Turned while it runs: a third gone of three minutes, two thirds
+     * left become a third; stopped, nothing happens. */
+    countdown_init(&c, 180000);
+    countdown_start_stop(&c, 0);
+    CHECK(countdown_turn(&c, 60000) && countdown_remaining(&c, 60000) == 60000);
+    CHECK(c.total == 180000);
+    countdown_start_stop(&c, 60000);
+    CHECK(!countdown_turn(&c, 70000) && countdown_remaining(&c, 70000) == 60000);
+
+    /* The hourglass: turned, what had run through is left. */
+    CHECK(hourglass_turned(180000, 60000) == 120000);
+    CHECK(hourglass_turned(180000, 180000) == 0);
+    CHECK(hourglass_turned(180000, 999999) == 0);
+    CHECK(hourglass_turned(180000, -5) == 180000);
+    /* The level is the root of the fraction: a quarter left, half high. */
+    CHECK(hourglass_level(400, 100, 40) == 20 * 256);
+    CHECK(hourglass_level(400, 400, 40) == 40 * 256);
+    CHECK(hourglass_level(400, 0, 40) == 0);
+
+    char b[12];
+    fmt_duration(b, 83456);
+    CHECK(!strcmp(b, "01:23:45"));
+    fmt_duration(b, 3723000);
+    CHECK(!strcmp(b, "01:02:03"));
+    fmt_duration(b, -1500);
+    CHECK(!strcmp(b, "-00:01:50"));
+}
+
 int main(void)
 {
+    test_stopwatch();
+    test_countdown();
     test_civil();
     test_setclock();
     test_spring();

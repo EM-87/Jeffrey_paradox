@@ -34,6 +34,11 @@ typedef struct {
 enum { SC_EDITING, SC_SAVE, SC_CANCEL };
 
 /* Opens on the time it is now, seconds dropped. */
+/* Whether a direction held for this many frames fires this frame: on the
+ * press, then after 0.4 s, then ever faster. Every held button that steps
+ * something uses it. */
+int key_repeat(int held);
+
 void setclock_open(SetClock *s, u32 now);
 /* One frame: the buttons held and the ones just pressed. Returns
  * SC_SAVE (s->secs is the time to keep), SC_CANCEL or SC_EDITING. */

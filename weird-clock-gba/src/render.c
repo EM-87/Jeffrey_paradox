@@ -6,17 +6,17 @@
  * last field is the alarm mark (sunMark there). */
 const Theme THEMES[] = {
     {"MIDNIGHT", HEX(0x1B1E28), HEX(0x4A5163), HEX(0xE8E8E8), HEX(0x6B7284), HEX(0xE8E8E8),
-     HEX(0xF5F5F5), HEX(0xD8DCE8), HEX(0xFF5252), HEX(0xF5F5F5), HEX(0xFFC93C)},
+     HEX(0xF5F5F5), HEX(0xD8DCE8), HEX(0xFF5252), HEX(0xF5F5F5), HEX(0xFFC93C), HEX(0x00E5FF)},
     {"IVORY", HEX(0xF5EFE0), HEX(0x8A7B5C), HEX(0x3A3226), HEX(0xB0A488), HEX(0x3A3226),
-     HEX(0x2A2318), HEX(0x4A4030), HEX(0xB03A2E), HEX(0x2A2318), HEX(0xC08400)},
+     HEX(0x2A2318), HEX(0x4A4030), HEX(0xB03A2E), HEX(0x2A2318), HEX(0xC08400), HEX(0x1F6FB2)},
     {"NEON", HEX(0x0D0221), HEX(0xFF00E5), HEX(0x00FFC8), HEX(0x4D2B7A), HEX(0x00FFC8),
-     HEX(0xFF00E5), HEX(0x00FFC8), HEX(0xFFEB3B), HEX(0xFFFFFF), HEX(0xFFC93C)},
+     HEX(0xFF00E5), HEX(0x00FFC8), HEX(0xFFEB3B), HEX(0xFFFFFF), HEX(0xFFC93C), HEX(0x00B0FF)},
     {"TERMINAL", HEX(0x041204), HEX(0x1F7A1F), HEX(0x33FF33), HEX(0x146114), HEX(0x33FF33),
-     HEX(0x33FF33), HEX(0x66FF66), HEX(0xCCFF00), HEX(0x33FF33), HEX(0xFFC93C)},
+     HEX(0x33FF33), HEX(0x66FF66), HEX(0xCCFF00), HEX(0x33FF33), HEX(0xFFC93C), HEX(0x00FFAA)},
     {"SUNSET", HEX(0x2B1B3D), HEX(0xFF8C42), HEX(0xFFD8A8), HEX(0x6E4A7E), HEX(0xFFD8A8),
-     HEX(0xFFEAD0), HEX(0xFFC58F), HEX(0xFF5E5B), HEX(0xFFEAD0), HEX(0xFFC93C)},
+     HEX(0xFFEAD0), HEX(0xFFC58F), HEX(0xFF5E5B), HEX(0xFFEAD0), HEX(0xFFC93C), HEX(0x7FDBDA)},
     {"DAYLIGHT", HEX(0xFFFFFF), HEX(0x9AA2B4), HEX(0x1B1E28), HEX(0x8A93A8), HEX(0x1B1E28),
-     HEX(0x10121A), HEX(0x2E3444), HEX(0xD32F2F), HEX(0x10121A), HEX(0xD09000)},
+     HEX(0x10121A), HEX(0x2E3444), HEX(0xD32F2F), HEX(0x10121A), HEX(0xD09000), HEX(0x00796B)},
 };
 const int THEME_COUNT = sizeof THEMES / sizeof *THEMES;
 
@@ -103,7 +103,7 @@ static inline __attribute__((always_inline)) int band_cover(int dist, int hw)
  * drawn; with `out`, nothing is drawn and the pixels it would touch are
  * added to that mask instead. */
 HOT static void stroke(u16 *fb, Rect clip, const Mask *in, Mask *out,
-                       int ax, int ay, int bx, int by, int hw, int round, u16 c)
+                       int ax, int ay, int bx, int by, int hw, int round, u16 c, int alpha)
 {
     int dx = bx - ax, dy = by - ay;
     int len = (int)isqrt((u32)(dx * dx + dy * dy));
@@ -205,6 +205,7 @@ HOT static void stroke(u16 *fb, Rect clip, const Mask *in, Mask *out,
                 if (e < cov) cov = e;
                 if (f < cov) cov = f;
             }
+            if (alpha < 256) cov = cov * alpha >> 8;
             if (cov) row[px] = blend(row[px], c, cov);
         }
     }
@@ -213,7 +214,7 @@ HOT static void stroke(u16 *fb, Rect clip, const Mask *in, Mask *out,
 HOT void draw_stroke(u16 *fb, Rect clip, int ax, int ay, int bx, int by, int hw,
                      int round, u16 c)
 {
-    stroke(fb, clip, 0, 0, ax, ay, bx, by, hw, round, c);
+    stroke(fb, clip, 0, 0, ax, ay, bx, by, hw, round, c, 256);
 }
 
 void mask_clear(Mask *m)
@@ -245,6 +246,80 @@ Rect mask_box(const Mask *m)
     return b;
 }
 
+u16 mix(u16 a, u16 b, int t) { return blend(a, b, t); }
+
+/* ---- turned text ------------------------------------------------------ */
+
+HOT void draw_text_turned(u16 *fb, Rect clip, int cx, int cy, const char *s, int scale,
+                          u16 ang, u16 c, int alpha)
+{
+    /* The glyphs, side by side, in a small bitmap of the text's cells. */
+    enum { MAXC = 16 };
+    const unsigned char *rows[MAXC];
+    int n = 0;
+    while (*s && n < MAXC) rows[n++] = font_rows_5x7(&s);
+    int tw = n * 6 - 1, th = 7;
+    /* The text's own cells, flat: one bit a cell, so a sample is a shift.
+     * Rows of up to 16 glyphs of 6 columns: 96 bits, three words. */
+    u32 bits[7][3];
+    for (int y = 0; y < th; y++) {
+        bits[y][0] = bits[y][1] = bits[y][2] = 0;
+        for (int k = 0; k < n; k++)
+            for (int col = 0; col < 5; col++)
+                if (rows[k][y] & (16 >> col)) {
+                    int gx = k * 6 + col;
+                    bits[y][gx >> 5] |= 1u << (gx & 31);
+                }
+    }
+    /* Every pixel of the turned box, back into the text's own axes, four
+     * samples a pixel. The text's coordinates are a linear function of the
+     * screen's, so they are stepped, never divided: Q16, a pixel of the
+     * screen being (cos, sin) / scale of the text's. */
+    int co = icos(ang) * 4 / scale, si = isin(ang) * 4 / scale;
+    int half = (tw * scale / 2 + th * scale / 2 + 2);
+    Rect box = rect_clip((Rect){cx - half, cy - half, cx + half + 1, cy + half + 1}, clip);
+    if (rect_empty(box)) return;
+    int ox = tw << 15, oy = th << 15;                  /* the text's centre, Q16 */
+    int hco = co / 2, hsi = si / 2;                    /* half a pixel's step */
+    /* At the box's first pixel's first sample, a quarter in. */
+    int dx0 = box.x0 - cx, dy0 = box.y0 - cy;
+    int u_row = dx0 * co + dy0 * si + (co + si) / 4 + ox;
+    int v_row = -dx0 * si + dy0 * co + (co - si) / 4 + oy;
+    int umax = tw << 16, vmax = th << 16;
+    for (int py = box.y0; py < box.y1; py++, u_row += si, v_row += co) {
+        /* Only the pixels whose samples can land on the text: where u and
+         * v, linear along the row, are within it, a pixel to spare. Two
+         * divisions a row, instead of four samples of every pixel of the
+         * box, most of it empty. */
+        int a = 0, b = box.x1 - box.x0;
+        int lim[2][3] = {{u_row, co, umax}, {v_row, -si, vmax}};
+        for (int k = 0; k < 2; k++) {
+            int s0 = lim[k][0], st = lim[k][1], lo = -65536, hi = lim[k][2] + 65536;
+            if (st == 0) { if (s0 < lo || s0 > hi) a = b; continue; }
+            /* s0 + i * st within [lo, hi]. */
+            int i0 = (lo - s0) / st, i1 = (hi - s0) / st;
+            if (i0 > i1) { int t = i0; i0 = i1; i1 = t; }
+            if (i0 - 1 > a) a = i0 - 1;
+            if (i1 + 2 < b) b = i1 + 2;
+        }
+        if (a < 0) a = 0;
+        if (a >= b) continue;
+        int u = u_row + a * co, v = v_row - a * si;
+        u16 *p = fb + py * SCR_W + box.x0 + a;
+        for (int px = a; px < b; px++, p++, u += co, v -= si) {
+            int lit = 0;
+            for (int sy = 0; sy < 2; sy++)
+                for (int sx = 0; sx < 2; sx++) {
+                    int su = u + sx * hco + sy * hsi, sv = v - sx * hsi + sy * hco;
+                    if ((unsigned)su >= (unsigned)umax || (unsigned)sv >= (unsigned)vmax) continue;
+                    int gx = su >> 16;
+                    lit += bits[sv >> 16][gx >> 5] >> (gx & 31) & 1;
+                }
+            if (lit) *p = blend(*p, c, lit * alpha >> 2);
+        }
+    }
+}
+
 /* ---- seven segments --------------------------------------------------- */
 
 /* Segments a..g of each digit, as bits g f e d c b a. */
@@ -274,7 +349,7 @@ void draw_segments(u16 *fb, Rect clip, int x, int y, int h, const char *s,
             x += h / 4 + gap;
             continue;
         }
-        int bits = (*s >= '0' && *s <= '9') ? SEG[*s - '0'] : 0;
+        int bits = (*s >= '0' && *s <= '9') ? SEG[*s - '0'] : *s == '-' ? 0x40 : 0;
         int xl = X + hw, xr = X + W - hw, yt = Y + hw, yb = Y + H - hw;
         int seg[7][4] = {
             {xl + in, yt, xr - in, yt},   /* a */
@@ -297,14 +372,14 @@ void draw_segments(u16 *fb, Rect clip, int x, int y, int h, const char *s,
  * the left so the antialiasing on that side is kept. */
 static int seg_cell(int h) { return h * 6 / 11 + h / 6 + 1; }
 
-int segments_strip_width(int h) { return 11 * seg_cell(h); }
+int segments_strip_width(int h) { return 12 * seg_cell(h); }
 
 void segments_cache(u16 *strip, int row, int h, u16 lit, u16 unlit, u16 bg)
 {
     Rect all = {0, row, segments_strip_width(h), row + h};
     fill_rect(strip, all, bg);
-    static const char G[] = "0123456789:";
-    for (int i = 0; i < 11; i++) {
+    static const char G[] = "0123456789:-";
+    for (int i = 0; i < 12; i++) {
         char one[2] = {G[i], 0};
         Rect cell = {i * seg_cell(h), row, (i + 1) * seg_cell(h), row + h};
         draw_segments(strip, cell, cell.x0 + 1, row, h, one, lit, unlit);
@@ -317,7 +392,7 @@ HOT void segments_blit(u16 *fb, Rect clip, int x, int y, int h, const char *s,
     int w = h * 6 / 11, gap = h / 6 + 1, cell = seg_cell(h);
     for (; *s; s++) {
         int colon = *s == ':';
-        int i = colon ? 10 : (*s >= '0' && *s <= '9') ? *s - '0' : -1;
+        int i = colon ? 10 : *s == '-' ? 11 : (*s >= '0' && *s <= '9') ? *s - '0' : -1;
         int adv = colon ? h / 4 + gap : w + gap;
         if (i >= 0) {
             /* The glyph sits a pixel in, so its cell starts a pixel left. */
@@ -518,7 +593,8 @@ void dial_angles(const Dial *d, int sec_of_day, int frac_q16, int sweep, u16 out
 
 /* The Android proportions (ClockView: *_LEN, tailOf, widthOf). The width
  * there is a stroke of twice the number, so it is the half-width here. */
-static const int LEN[3] = {520, 740, 820}, TAIL[3] = {100, 120, 180}, HALF[3] = {45, 30, 12};
+static const int LEN[HANDS] = {520, 740, 820, 300}, TAIL[HANDS] = {100, 120, 180, 50},
+                 HALF[HANDS] = {45, 30, 12, 8};
 
 static void hand_ends(const Dial *d, int hand, u16 ang, int *x0, int *y0, int *x1, int *y1, int *hw)
 {
@@ -540,26 +616,68 @@ Rect hand_box(const Dial *d, int hand, u16 ang)
     return rect_clip(b, screen);
 }
 
-static void draw_hands(u16 *fb, Rect clip, const Mask *in, const Dial *d, const u16 ang[3])
+int dial_has_hand(const Dial *d, int h)
+{
+    if (h == HAND_SECOND) return !d->no_seconds;
+    if (h == HAND_FAST) return d->fast && !d->no_seconds;
+    return 1;
+}
+
+static u16 hand_colour(const Theme *t, int h)
+{
+    return h == HAND_HOUR ? t->hour : h == HAND_MINUTE ? t->minute :
+           h == HAND_SECOND ? t->second : t->decimal;
+}
+
+static void draw_hands(u16 *fb, Rect clip, const Mask *in, const Dial *d, const u16 ang[HANDS])
 {
     const Theme *t = d->theme;
-    const u16 col[3] = {t->hour, t->minute, t->second};
-    for (int h = 0; h < (d->no_seconds ? 2 : 3); h++) {
+    /* The tenths hand first, under the others, at the alpha Android gives
+     * it (200), as it is drawn before them there. */
+    static const int ORDER[HANDS] = {HAND_FAST, HAND_HOUR, HAND_MINUTE, HAND_SECOND};
+    for (int i = 0; i < HANDS; i++) {
+        int h = ORDER[i];
+        if (!dial_has_hand(d, h)) continue;
         int x0, y0, x1, y1, hw;
         hand_ends(d, h, ang[h], &x0, &y0, &x1, &y1, &hw);
-        stroke(fb, clip, in, 0, x0, y0, x1, y1, hw, 1, col[h]);
+        stroke(fb, clip, in, 0, x0, y0, x1, y1, hw, 1, hand_colour(t, h), h == HAND_FAST ? 200 : 256);
     }
     int c = apothem(d) * 35 / 1000;
     if (c < 192) c = 192;
-    stroke(fb, clip, in, 0, d->cx * 256, d->cy * 256, d->cx * 256, d->cy * 256, c, 1, t->center);
+    stroke(fb, clip, in, 0, d->cx * 256, d->cy * 256, d->cx * 256, d->cy * 256, c, 1, t->center, 256);
 }
 
-void dial_draw_hands(u16 *fb, Rect clip, const Dial *d, const u16 ang[3])
+void dial_draw_ghost(u16 *fb, const Dial *d, const u16 ang[3], int alpha)
+{
+    Rect screen = {0, 0, SCR_W, SCR_H};
+    for (int h = 0; h < 3; h++) {
+        if (!dial_has_hand(d, h)) continue;
+        int x0, y0, x1, y1, hw;
+        hand_ends(d, h, ang[h], &x0, &y0, &x1, &y1, &hw);
+        stroke(fb, screen, 0, 0, x0, y0, x1, y1, hw, 1, hand_colour(d->theme, h), alpha);
+    }
+}
+
+void dial_draw_fast_scale(u16 *fb, const Dial *d)
+{
+    Rect screen = {0, 0, SCR_W, SCR_H};
+    int r = apothem(d), hw = r * 12 / 1000 / 2;
+    if (hw < 96) hw = 96;
+    for (int i = 0; i < 10; i++) {
+        u16 a = (u16)(i * 65536 / 10);
+        int x0, y0, x1, y1;
+        polar(d, a, r * 30 / 100, &x0, &y0);
+        polar(d, a, r * 36 / 100, &x1, &y1);
+        stroke(fb, screen, 0, 0, x0, y0, x1, y1, hw, 0, d->theme->decimal, 140);
+    }
+}
+
+void dial_draw_hands(u16 *fb, Rect clip, const Dial *d, const u16 ang[HANDS])
 {
     draw_hands(fb, clip, 0, d, ang);
 }
 
-void dial_draw_hands_masked(u16 *fb, const Mask *m, const Dial *d, const u16 ang[3])
+void dial_draw_hands_masked(u16 *fb, const Mask *m, const Dial *d, const u16 ang[HANDS])
 {
     Rect box = mask_box(m);
     if (!rect_empty(box)) draw_hands(fb, box, m, d, ang);
@@ -570,5 +688,5 @@ void hand_mask(const Dial *d, int hand, u16 ang, Mask *out)
     int x0, y0, x1, y1, hw;
     hand_ends(d, hand, ang, &x0, &y0, &x1, &y1, &hw);
     Rect screen = {0, 0, SCR_W, SCR_H};
-    stroke(0, screen, 0, out, x0, y0, x1, y1, hw, 1, 0);
+    stroke(0, screen, 0, out, x0, y0, x1, y1, hw, 1, 0, 256);
 }

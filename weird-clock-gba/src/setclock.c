@@ -11,7 +11,7 @@ void setclock_open(SetClock *s, u32 now)
 
 /* Whether a direction held for this many frames fires this frame: on the
  * press, then after a pause, then ever faster. At 60 frames a second. */
-static int fires(int held)
+int key_repeat(int held)
 {
     if (held == 0) return 1;
     if (held < 24) return 0;
@@ -48,7 +48,7 @@ int setclock_step(SetClock *s, unsigned held, unsigned hit)
     dir |= held & K_A;
     if (dir != s->dir) { s->dir = dir; s->held = 0; }
     else s->held++;
-    if (!fires(s->held)) return SC_EDITING;
+    if (!key_repeat(s->held)) return SC_EDITING;
 
     int mod = (dir & K_A) != 0;
     switch (dir & ~(unsigned)K_A) {

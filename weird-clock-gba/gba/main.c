@@ -1,31 +1,48 @@
-/* gba/main.c — Weird Clock on the console. Phase 1 (PLAN.md): the time from
- * the cartridge's RTC on the clock card, and the screen that sets it.
+/* gba/main.c — Weird Clock on the console (PLAN.md).
+ *
+ * Phase 1: the time from the cartridge's RTC on the clock card, and the
+ * screen that sets it. Phase 2: winding the hands, and the spring. Phase 3:
+ * the chronographs' row: the stopwatch, the countdown and the hourglass.
  *
  * Drawing is the mockup's, measured there and on a GBA SP: mode 3, the
  * screen with no hands on it in `cache`, the frame composed in `back`, and
- * only the rectangles that changed copied to the screen at the vertical
- * blank.
+ * only what changed copied to the screen at the vertical blank. The
+ * stopwatch's dial is composed: `plain` keeps it bare, and `cache` is that
+ * with the laps' ghosts and the CHEATER stamp, put together again only when
+ * they change.
  *
  * Time: with an RTC, the chip is read every frame, which is how the second
  * hand knows the instant the second changes; the fraction of a second is
- * the console's cycles since then. Without one (the EZ-Flash IV), the
- * console counts its own cycles from a time set by hand, and loses it when
- * switched off.
+ * the console's cycles since then. Without one, the console counts its own
+ * cycles from a time set by hand. The chronographs run on the cycles
+ * alone, in milliseconds: a clock that only goes forward.
  *
- * Buttons, so far:
- *   up/down  wind the second hand; with A the minute hand, with B the hour
- *            hand. Let go and the spring brings them back (src/wind.h)
- *   START    set the time (PLAN.md: START is settings; for now that is all
- *            they hold)
- *   SELECT   the measurements on / off (for development; SELECT is the
- *            chronographs, later)
- * and, setting the time, the ones in src/setclock.h.
+ * Buttons:
+ *   SELECT          the clock, or the chronographs' row
+ *   left/right      the next card in the row (stopwatch, countdown, glass)
+ *   START           set the time (on the clock card)
+ *   START+SELECT    the measurements on / off (for development)
+ * on the clock card, up/down wind the second hand, with A the minute hand,
+ * with B the hour hand (src/wind.h); on the chronographs, the pushers:
+ *   R               start / stop
+ *   L               lap, and reset when stopped (the stopwatch); reset (the
+ *                   countdown and the glass)
+ *   B               the crown (pressed and let go alone): the last race or
+ *                   length back from zero, and the faked laps and the stamp
+ *                   gone
+ *   up/down         the stopwatch: winding, as on the clock. The countdown,
+ *                   stopped: set it, to the magnets (src/chrono.h): alone
+ *                   the second hand's, with A the minute hand's, with B the
+ *                   hour's. The glass, running: turned over.
+ * and setting the time, the ones in src/setclock.h.
  */
 #include "../src/screens.h"
 #include "../src/setclock.h"
 #include "../src/keys.h"
 #include "../src/wind.h"
+#include "../src/chrono.h"
 #include "rtc.h"
+#include "sound.h"
 
 #define REG16(a) (*(volatile unsigned short *)(a))
 #define REG32(a) (*(volatile unsigned int *)(a))
@@ -177,13 +194,38 @@ static void set_time(u32 secs)
     }
 }
 
+/* ---- the chronographs' clock: milliseconds from the cycles -------------- */
+
+/* The cycles are 2^24 a second, so a millisecond is a thousandth of that:
+ * kept as a remainder in cycles times a thousand, shifted rather than
+ * divided. Called every frame, well inside the 256 s the counter takes to
+ * come round. */
+static ms_t ms_now;
+static u32 ms_cyc;
+static unsigned long long ms_rem;
+
+static ms_t clock_ms(void)
+{
+    u32 c = cycles();
+    ms_rem += (unsigned long long)(c - ms_cyc) * 1000;
+    ms_cyc = c;
+    ms_now += (ms_t)(ms_rem >> 24);
+    ms_rem &= 0xFFFFFF;
+    return ms_now;
+}
+
 /* ---- the screen ---------------------------------------------------------- */
+
+static u16 plain[SCR_W * SCR_H] EWRAM_BSS;
 
 static Screen scr;
 static SetClock editor;
+static Stopwatch sw;
+static Countdown cd;
+static int chrono_card = MODE_STOPWATCH;   /* where SELECT goes back to */
 static int overlay;
 static u32 draw_max, draw_max_shown, copy_max, copy_max_shown;
-static DateTime shown;           /* what the panel and the dial show */
+static DateTime shown;           /* what the clock card's panel shows */
 
 #define OVERLAY_Y 152
 
@@ -232,20 +274,35 @@ static int frames_gone(void)
     return n ? n : 1;
 }
 
-/* ---- what is shown: the time, plus whatever the hands were wound by ----- */
+/* ---- what is shown ---------------------------------------------------------
+ * On the clock card the time, plus whatever the hands were wound by; on
+ * the stopwatch its reading, plus the same; on the countdown and the glass
+ * what is left. */
 
 static Wind wind;
-static long long live_prev;      /* the real time at the last frame, s Q8 */
-static u32 disp_secs;            /* the time shown, whole seconds */
+static long long live_prev;      /* the real time (or the reading) at the last frame, s Q8 */
+static u32 disp_secs;            /* the clock card's time shown, whole seconds */
 static int disp_frac;            /* and the fraction, Q16 */
+static ms_t disp_ms;             /* a chronograph's reading shown */
 
 static long long live_q8(int frac) { return (long long)now_secs * 256 + (frac >> 8); }
 
-static void compute_display(int frac)
+/* A chronograph's reading as the real thing has it, unwound. */
+static ms_t chrono_truth(ms_t now)
+{
+    return scr.mode == MODE_STOPWATCH ? stopwatch_elapsed(&sw, now) : countdown_remaining(&cd, now);
+}
+
+static void compute_display(int frac, ms_t now)
 {
     if (scr.mode == MODE_SET) {
         disp_secs = editor.secs;
         disp_frac = 0;
+        return;
+    }
+    if (IS_CHRONO(scr.mode)) {
+        /* The wind is seconds Q8; the reading milliseconds. */
+        disp_ms = chrono_truth(now) + (ms_t)(wind.x * 1000 / 256);
         return;
     }
     long long t = live_q8(frac) + wind.x;
@@ -254,70 +311,159 @@ static void compute_display(int frac)
     disp_frac = (int)(t & 255) << 8;
 }
 
-static u32 shown_secs(void) { return disp_secs; }
-
-/* The second hand ticks, but glides while it is being wound or sprung. */
-static void hands_now(u16 ang[3])
+/* The hands. On the clock the second hand ticks, but glides while it is
+ * being wound or sprung; on a chronograph it glides, with tenths. */
+static void hands_now(u16 ang[HANDS])
 {
-    int sod = (int)(shown_secs() % 86400u);
+    if (IS_CHRONO(scr.mode)) { chrono_angles(&scr.dial, disp_ms, ang); return; }
+    int sod = (int)(disp_secs % 86400u);
     dial_angles(&scr.dial, sod, disp_frac, wind_busy(&wind), ang);
-}
-
-/* Everything again: on entering a mode, or when the source changes. */
-static void load_screen(int mode, int frac)
-{
-    screen_init(&scr, mode, source, &THEMES[0]);
-    wind_reset(&wind);
-    live_prev = live_q8(frac);
-    frames_gone();
-    frame_acc = 0;
-    compute_display(frac);
-    civil_from_secs(shown_secs(), &shown);
-    screen_set_label(&scr, &shown);
-    screen_prerender(cache, &scr);
-    dma_copy16(back, cache, SCR_W * SCR_H);
-    Rect all = {0, 0, SCR_W, SCR_H};
-    Dial *d = &scr.dial;
-    hands_now(d->ang);
-    for (int h = 0; h < 3; h++) d->box[h] = hand_box(d, h, d->ang[h]);
-    dial_draw_hands(back, all, d, d->ang);
-    screen_draw_panel(back, &scr, &shown, PANEL_ALL);
-    draw_overlay();
-    npending = 0;
-    mark(all);
+    ang[HAND_FAST] = 0;
 }
 
 static Mask hands;               /* this frame's: where the hands were and are */
 static Mask to_screen;           /* rows waiting for the copy to the screen */
 
-/* What changed since the last frame, drawn. */
-static void update(void)
+/* The dial's rectangle: what a recomposed cache brings back to the screen. */
+static Rect dial_rect(void)
+{
+    const Dial *d = &scr.dial;
+    int r = (d->r >> 8) + 2;
+    Rect b = {d->cx - r, d->cy - r, d->cx + r + 1, d->cy + r + 1};
+    return b;
+}
+
+/* The stopwatch's dial, put together again: bare, then the ghosts and the
+ * stamp; and on the screen, with the hands. Measured in mGBA, in thousands
+ * of cycles: the two copies of the dial 138 each (EWRAM to EWRAM), a
+ * ghost's three strokes about 145 (into EWRAM), the stamp about 470, the
+ * hands 150. With seven ghosts and the stamp, some 1,900: seven frames,
+ * once, when a lap is taken; the hands stop for them and catch up, the
+ * time being the cycles' and not the frames'. */
+static int stamp_shown;
+static int laps_dirty;           /* a lap, a reset or the crown: ladder and ghosts again */
+static ms_t readout_shown;
+static void compose_stopwatch(ms_t now)
+{
+    Rect r = dial_rect();
+    dma_rect(cache, plain, r);
+    screen_draw_ghosts(cache, &scr, &sw, now);
+    stamp_shown = stopwatch_stamp(&sw, now);
+    dma_rect(back, cache, r);
+    dial_draw_hands(back, r, &scr.dial, scr.dial.ang);
+    mark(r);
+}
+
+static int running_shown;        /* what the pushers' help says */
+static ms_t under_shown;         /* what the countdown's second line says */
+static ms_t sand_left_shown;     /* where the glass's sand was drawn */
+static int sand_phase_shown;
+
+static int card_running(void)
+{
+    return scr.mode == MODE_STOPWATCH ? sw.running : cd.running;
+}
+
+static void draw_under(ms_t now)
+{
+    char buf[16];
+    ms_t run = cd.running ? cd.total - countdown_remaining(&cd, now) : 0;
+    if (run) fmt_duration(buf, run);
+    else buf[0] = 0;
+    screen_draw_under(back, &scr, buf);
+    Rect r = {0, 68, 86, 78};
+    mark(r);
+    under_shown = run;
+}
+
+/* The glass's sand: redrawn when its level moves a pixel's worth, or the
+ * stream flickers (every quarter of a second, as HourglassView). */
+static int sand_phase(ms_t now)
+{
+    if (!cd.running || countdown_remaining(&cd, now) == 0) return 0;
+    return (int)(now / 250 % 2) + 1;
+}
+
+static void draw_sand(ms_t now)
+{
+    ms_t left = countdown_remaining(&cd, now);
+    int phase = sand_phase(now);
+    Rect r = screen_draw_sand(back, &scr, cd.total, left, phase);
+    mark(r);
+    sand_left_shown = left;
+    sand_phase_shown = phase;
+}
+
+static int sand_moved(ms_t now)
+{
+    ms_t left = countdown_remaining(&cd, now);
+    if (sand_phase(now) != sand_phase_shown) return 1;
+    int bulb = 62;
+    int a = hourglass_level(cd.total, left, bulb), b = hourglass_level(cd.total, sand_left_shown, bulb);
+    return (a >> 6) != (b >> 6);               /* a quarter of a pixel */
+}
+
+/* Everything again: on entering a card. */
+static void load_screen(int mode, int frac, ms_t now)
+{
+    screen_init(&scr, mode, source, &THEMES[0]);
+    wind_reset(&wind);
+    live_prev = IS_CHRONO(mode) ? chrono_truth(now) * 256 / 1000 : live_q8(frac);
+    frames_gone();
+    frame_acc = 0;
+    compute_display(frac, now);
+    Rect all = {0, 0, SCR_W, SCR_H};
+    if (IS_CHRONO(mode)) {
+        chrono_card = mode;
+        screen_prerender(plain, &scr);
+        dma_copy16(cache, plain, SCR_W * SCR_H);
+        if (mode == MODE_STOPWATCH) {
+            screen_draw_ghosts(cache, &scr, &sw, now);
+            stamp_shown = stopwatch_stamp(&sw, now);
+            laps_dirty = 0;
+        }
+    } else {
+        civil_from_secs(disp_secs, &shown);
+        screen_set_label(&scr, &shown);
+        screen_prerender(cache, &scr);
+    }
+    dma_copy16(back, cache, SCR_W * SCR_H);
+    Dial *d = &scr.dial;
+    hands_now(d->ang);
+    for (int h = 0; h < HANDS; h++) d->box[h] = hand_box(d, h, d->ang[h]);
+    if (IS_CHRONO(mode)) {
+        if (mode == MODE_HOURGLASS) draw_sand(now);
+        else dial_draw_hands(back, all, d, d->ang);
+        screen_draw_readout(back, &scr, disp_ms, PANEL_TIME);
+        readout_shown = disp_ms;
+        if (mode == MODE_STOPWATCH) screen_draw_laps(back, &scr, &sw);
+        else draw_under(now);
+        running_shown = card_running();
+        screen_draw_help(back, &scr, running_shown);
+    } else {
+        dial_draw_hands(back, all, d, d->ang);
+        screen_draw_panel(back, &scr, &shown, PANEL_ALL);
+    }
+    draw_overlay();
+    npending = 0;
+    mark(all);
+}
+
+/* The hands that moved: restored and drawn again where they were and are. */
+static void update_hands(void)
 {
     Dial *d = &scr.dial;
-    DateTime t;
-    civil_from_secs(shown_secs(), &t);
-
-    /* The date window, into the cache, under the hands. */
-    if (screen_set_label(&scr, &t)) {
-        dial_draw_label(cache, d);
-        Rect r = dial_label_rect(d);
-        dma_rect(back, cache, r);
-        dial_draw_hands(back, r, d, d->ang);
-        mark(r);
-    }
-
     /* Each hand that moved leaves the pixels where it was and where it is
      * now (render.h, Mask): the face is restored there from the cache, all
      * the hands are drawn again there and nowhere else, and only those
      * rows go to the screen. Winding, all three hands move every frame and
      * the minute and second hands sweep most of the dial between two
      * frames: their rectangles were the whole dial, three times. */
-    u16 now[3];
+    u16 now[HANDS];
     hands_now(now);
-    int nh = d->no_seconds ? 2 : 3;
     mask_clear(&hands);
-    for (int h = 0; h < nh; h++) {
-        if (now[h] == d->ang[h]) continue;
+    for (int h = 0; h < HANDS; h++) {
+        if (!dial_has_hand(d, h) || now[h] == d->ang[h]) continue;
         /* A small move (the tick of the second hand) is cheaper as its
          * rectangle than worked out row by row: a hand's rows cost about
          * 8,000 cycles to find, and a pixel restored and copied about 10. */
@@ -343,7 +489,53 @@ static void update(void)
         if (hands.y1 > to_screen.y1) to_screen.y1 = hands.y1;
         dial_draw_hands_masked(back, &hands, d, d->ang);
     }
+}
 
+/* What changed since the last frame, drawn. */
+static void update(ms_t now)
+{
+    Dial *d = &scr.dial;
+    if (IS_CHRONO(scr.mode)) {
+        if (scr.mode == MODE_STOPWATCH) {
+            if (laps_dirty) {
+                screen_draw_laps(back, &scr, &sw);
+                mark(screen_laps_rect());
+            }
+            if (laps_dirty || stopwatch_stamp(&sw, now) != stamp_shown) compose_stopwatch(now);
+            laps_dirty = 0;
+        }
+        if (scr.mode == MODE_HOURGLASS) {
+            if (sand_moved(now)) draw_sand(now);
+        } else update_hands();
+        int level = screen_readout_level(readout_shown, disp_ms);
+        if (level >= 0) {
+            screen_draw_readout(back, &scr, disp_ms, level);
+            mark(screen_panel_rect(&scr, level));
+            readout_shown = disp_ms;
+        }
+        if (scr.mode != MODE_STOPWATCH) {
+            ms_t run = cd.running ? cd.total - countdown_remaining(&cd, now) : 0;
+            if (run / 10 != under_shown / 10) draw_under(now);
+        }
+        if (card_running() != running_shown) {
+            running_shown = card_running();
+            screen_draw_help(back, &scr, running_shown);
+            mark(screen_help_rect());
+        }
+        return;
+    }
+
+    DateTime t;
+    civil_from_secs(disp_secs, &t);
+    /* The date window, into the cache, under the hands. */
+    if (screen_set_label(&scr, &t)) {
+        dial_draw_label(cache, d);
+        Rect r = dial_label_rect(d);
+        dma_rect(back, cache, r);
+        dial_draw_hands(back, r, d, d->ang);
+        mark(r);
+    }
+    update_hands();
     int level = -1;
     if (t.day != shown.day || t.month != shown.month || t.year != shown.year) level = PANEL_ALL;
     else if (t.min != shown.min || t.hour != shown.hour) level = PANEL_TIME;
@@ -352,6 +544,72 @@ static void update(void)
         screen_draw_panel(back, &scr, &t, level);
         mark(screen_panel_rect(&scr, level));
         shown = t;
+    }
+}
+
+/* ---- the buttons on the chronographs -------------------------------------- */
+
+static int crown_armed;          /* B down, and nothing else yet */
+static unsigned set_dir;         /* the countdown's setting: the direction held */
+static int set_held;
+
+/* The countdown, stopped: stepped to the magnets, held to repeat. */
+static void set_countdown(unsigned held)
+{
+    unsigned dir = held & (K_UP | K_DOWN);
+    if (!dir || (dir == (K_UP | K_DOWN))) { set_dir = 0; set_held = 0; return; }
+    unsigned key = dir | (held & (K_A | K_B));
+    if (key != set_dir) { set_dir = key; set_held = 0; }
+    else set_held++;
+    if (!key_repeat(set_held)) return;
+    int hand = (held & K_B) ? HAND_HOUR : (held & K_A) ? HAND_MINUTE : HAND_SECOND;
+    countdown_set(&cd, countdown_step(cd.remaining, hand, dir == K_UP ? 1 : -1));
+}
+
+static void chrono_buttons(unsigned held, unsigned hit, unsigned released, ms_t now)
+{
+    int mode = scr.mode;
+    if (hit & K_B) crown_armed = 1;
+    if (held & (K_UP | K_DOWN | K_A | K_L | K_R)) crown_armed = 0;
+    if ((released & K_B) && crown_armed) {
+        crown_armed = 0;
+        if (mode == MODE_STOPWATCH) laps_dirty |= stopwatch_crown(&sw, now);
+        else countdown_crown(&cd);
+    }
+
+    if (hit & K_R) {
+        if (mode == MODE_STOPWATCH) {
+            wind_reset(&wind);
+            stopwatch_start_stop(&sw, now);
+        } else countdown_start_stop(&cd, now);
+    }
+    if (hit & K_L) {
+        if (mode == MODE_STOPWATCH) {
+            u16 a[HANDS];
+            chrono_angles(&scr.dial, disp_ms, a);
+            stopwatch_lap_or_reset(&sw, now, disp_ms, a);
+            laps_dirty = 1;
+            if (!sw.running) wind_reset(&wind);
+        } else {
+            countdown_reset(&cd);
+            alarm_stop();
+        }
+    }
+
+    if (mode == MODE_STOPWATCH) {
+        /* Winding, with the spring, as on the clock; and a full turn
+         * forward on a running watch is cheating. */
+        long long live = stopwatch_elapsed(&sw, now) * 256 / 1000;
+        int n = frames_gone();
+        for (int i = 0; i < n; i++)
+            wind_step(&wind, held, i ? 0 : (int)(live - live_prev), scr.dial.hours);
+        live_prev = live;
+        if (wind.grabbed) { wind.grabbed = 0; stopwatch_grab(&sw); }
+        if (wind.winding) stopwatch_wound(&sw, now, wind.turns);
+    } else if (mode == MODE_COUNTDOWN) {
+        if (!cd.running) set_countdown(held);
+    } else if (mode == MODE_HOURGLASS) {
+        if (hit & (K_UP | K_DOWN)) countdown_turn(&cd, now);
     }
 }
 
@@ -368,6 +626,10 @@ int main(void)
     DISPCNT = 0x0080;                    /* forced blank while the first screen is drawn */
     BLDCNT = 0x00C4;                     /* BG2 darkened by BLDY */
     BLDY = 16;
+    sound_init();
+    stopwatch_init(&sw);
+    /* A new countdown starts with five minutes on it, as on the phone. */
+    countdown_init(&cd, 5 * 60000);
 
     int r = rtc_init();
     source = r == RTC_OK ? SOURCE_RTC : r == RTC_LOST ? SOURCE_RTC_LOST : SOURCE_SOFT;
@@ -375,15 +637,19 @@ int main(void)
         now_secs = build_time();
         soft_last = cycles();
     }
+    ms_cyc = cycles();
+    ms_t now = clock_ms();
     int frac = tick();
     /* A clock that does not know the time opens on the screen that sets it. */
-    if (source == SOURCE_RTC) load_screen(MODE_CLOCK, frac);
+    if (source == SOURCE_RTC) load_screen(MODE_CLOCK, frac, now);
     else {
         setclock_open(&editor, source == SOURCE_SOFT ? now_secs : build_time());
-        load_screen(MODE_SET, frac);
+        load_screen(MODE_SET, frac, now);
     }
 
     unsigned prev = 0, frames = 0;
+    int select_alone = 0, alarming = 0;
+    ms_t alarm_at = 0;
     for (;;) {
         wait_vblank();
         DISPCNT = 0x0403;                /* mode 3, BG2 on */
@@ -400,15 +666,60 @@ int main(void)
         u32 copied = cycles() - t0;
         if (copied > copy_max) copy_max = copied;
 
-        unsigned held = ~KEYINPUT & 0x3FF, hit = held & ~prev;
+        unsigned held = ~KEYINPUT & 0x3FF, hit = held & ~prev, released = prev & ~held;
         prev = held;
         frac = tick();
+        now = clock_ms();
 
-        if (hit & K_SELECT) { overlay = !overlay; draw_overlay(); }
+        /* The countdown ran out: beep, wherever we are, and show it. Any
+         * button stops it, and does nothing else. */
+        if (countdown_done(&cd, now) && !alarming) {
+            alarming = 1;
+            alarm_at = now;
+            alarm_start(now);
+            if (scr.mode != MODE_COUNTDOWN && scr.mode != MODE_HOURGLASS && scr.mode != MODE_SET) {
+                load_screen(MODE_COUNTDOWN, frac, now);
+                continue;
+            }
+        }
+        if (alarming) {
+            int sounding = alarm_update(now);
+            /* And it flashes with the beeps: the whole screen lightened by
+             * the blending unit, half of each quarter second. Nothing redrawn. */
+            if (!fade) {
+                BLDCNT = 0x0084;                 /* BG2 lightened by BLDY */
+                BLDY = (unsigned short)((now - alarm_at) % 1000 < 500 && (now - alarm_at) % 250 < 125 ? 7 : 0);
+            }
+            if (hit || !sounding) {
+                alarm_stop();
+                BLDY = 0;
+                alarming = 0;
+                countdown_start_stop(&cd, now);       /* stopped, at nothing */
+                hit = 0;
+                prev = held;
+            }
+        }
+
+        /* SELECT alone, on its release: START pressed with it makes it the
+         * measurements instead. */
+        if (hit & K_SELECT) select_alone = 1;
+        if ((held & K_SELECT) && (hit & K_START)) {
+            select_alone = 0;
+            overlay = !overlay;
+            draw_overlay();
+            hit &= ~K_START;
+        }
+        if ((released & K_SELECT) && select_alone && scr.mode != MODE_SET) {
+            select_alone = 0;
+            load_screen(scr.mode == MODE_CLOCK ? chrono_card : MODE_CLOCK, frac, now);
+            continue;
+        }
+        if (held & K_SELECT) hit &= ~K_START;
+
         if (scr.mode == MODE_CLOCK) {
             if (hit & K_START) {
                 setclock_open(&editor, now_secs);
-                load_screen(MODE_SET, frac);
+                load_screen(MODE_SET, frac, now);
                 continue;
             }
             /* Once for every frame that went by: when drawing takes longer
@@ -419,19 +730,27 @@ int main(void)
             for (int i = 0; i < n; i++)
                 wind_step(&wind, held, i ? 0 : (int)(live - live_prev), scr.dial.hours);
             live_prev = live;
-        } else {
+        } else if (scr.mode == MODE_SET) {
             int res = setclock_step(&editor, held, hit);
             if (res == SC_SAVE) set_time(editor.secs);
             if (res != SC_EDITING) {
                 frac = tick();
-                load_screen(MODE_CLOCK, frac);
+                load_screen(MODE_CLOCK, frac, now);
                 continue;
             }
+        } else {
+            if (hit & (K_LEFT | K_RIGHT)) {
+                int n = MODE_HOURGLASS - MODE_STOPWATCH + 1;
+                int i = scr.mode - MODE_STOPWATCH + ((hit & K_RIGHT) ? 1 : n - 1);
+                load_screen(MODE_STOPWATCH + i % n, frac, now);
+                continue;
+            }
+            chrono_buttons(held, hit, released, now);
         }
 
-        compute_display(frac);
+        compute_display(frac, now);
         t0 = cycles();
-        update();
+        update(now);
         u32 drawn = cycles() - t0;
         if (drawn > draw_max) draw_max = drawn;
 

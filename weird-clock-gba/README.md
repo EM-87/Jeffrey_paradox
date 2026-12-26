@@ -34,7 +34,8 @@ porta, como cualquier detalle que solo tenga sentido en el móvil.
   | B | Sale sin guardar |
 
   Mantener una dirección la repite, cada vez más rápido.
-- **SELECT** enseña las medidas (de desarrollo):
+- **START + SELECT** enseña las medidas (de desarrollo; en la fase 1 era
+  SELECT sola, que ahora lleva a los cronómetros):
   - `DIB`: lo que cuesta dibujar;
   - `COP`: lo que cuesta copiar a pantalla;
   - `RTC`: los ciclos de una lectura del chip;
@@ -58,7 +59,40 @@ porta, como cualquier detalle que solo tenga sentido en el móvil.
   3 s llega a dos vueltas por segundo. Como mucho se aleja tres días.
 - El panel, la fecha y la ventana de la esfera siguen a las manecillas.
 
-Siguiente: la fase 3 (cronómetro, cuenta atrás y reloj de arena).
+**Fase 3 hecha: cronómetro, cuenta atrás y reloj de arena.**
+
+SELECT pasa de la tarjeta del reloj a la fila de los cronómetros y vuelve;
+dentro de la fila, ← → pasan de una tarjeta a otra, y SELECT recuerda la
+última. Los pulsadores son los hombros, como los del reloj de pulsera:
+
+| Botón | Cronómetro | Cuenta atrás | Reloj de arena |
+|---|---|---|---|
+| R | Marcha / para | Marcha / para | Marcha / para |
+| L | Vuelta en marcha; a cero parado | A cero | A cero |
+| B (pulsar y soltar) | Corona | Corona | Corona |
+| ↑ ↓ | Cuerda (A minutero, B horaria) | Parada: la pone | En marcha: le da la vuelta |
+
+- **Cronómetro:** segundero que se desliza, aguja de décimas (una vuelta por
+  segundo) con su escala, y los fantasmas de las últimas 7 vueltas en la
+  esfera. En el panel, la lectura y la escalera de vueltas.
+- **Hacer trampa:** dar más de una vuelta de cuerda hacia delante con el
+  cronómetro en marcha, o marcar una vuelta que se aleje más de 0,4 s de la
+  real, estampa CHEATER (girado, en rojo) durante 10 minutos; cada vuelta lo
+  desvanece un 10 %, y las vueltas falsas salen en rojo. La corona quita las
+  falsas y el sello. Con el cronómetro a cero, devuelve la última carrera.
+- **Cuenta atrás:** empieza en 5 minutos. Parada, ↑↓ la pone con los imanes
+  del segundero (0, 5, 10, 15, 20, 25, 30 y 45 s), A + ↑↓ con los del minutero
+  (de 1 en 1 hasta 5 min, de 5 hasta 30, de 15 hasta 2 h, luego horas) y
+  B + ↑↓ por horas; mantener repite. Como mucho, un día. A cero, la corona
+  devuelve la última duración puesta.
+- **Reloj de arena:** la misma cuenta atrás, en un reloj de arena. La arena
+  de arriba es la raíz de la fracción que queda (dos conos). En marcha, ↑↓
+  le dan la vuelta: lo que había caído pasa a ser lo que queda.
+- **Al acabar** pita (canal cuadrado, cuatro pitidos por segundo durante un
+  minuto) y la pantalla destella; desde otra tarjeta se salta a la cuenta
+  atrás. Cualquier botón lo calla.
+
+Siguiente: la fase 4 (alarmas, recordatorios y calendario, con guardado).
 
 ## Compilar
 
@@ -111,10 +145,13 @@ irá al cartucho.
   - `civil.c`: fechas.
   - `setclock.c`: la lógica de poner en hora.
   - `wind.c`, `spring.h`: la cuerda y el muelle.
+  - `chrono.c`: cronómetro, vueltas y trampas, cuenta atrás, imanes y reloj
+    de arena, en milisegundos y sin dibujo.
   - `screens.c`: lo que hay en cada pantalla.
 - `gba/`: la consola.
   - `main.c`: el bucle, la hora y el dibujo por rectángulos.
   - `rtc.c`: el chip S-3511.
+  - `sound.c`: el pitido de la alarma.
   - `crt0.s`, `gba.ld`: del Tetris, con un hueco en 0x0C0–0x0CF para el
     puerto del RTC.
 - `host/`: las pantallas a PNG en el PC.

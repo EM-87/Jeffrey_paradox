@@ -10,6 +10,8 @@ void wind_reset(Wind *w)
     w->hand = WIND_SECOND;
     w->dir = 0;
     w->held = 0;
+    w->turns = 0;
+    w->grabbed = 0;
 }
 
 /* Slow for half a second, so a tap moves the hand a little; then faster
@@ -51,6 +53,7 @@ void wind_step(Wind *w, unsigned keys, int live_q8, int hours)
         return;
     }
     int hand = (keys & K_B) ? WIND_HOUR : (keys & K_A) ? WIND_MINUTE : WIND_SECOND;
+    if (!w->winding) { w->grabbed = 1; w->turns = 0; }
     if (!w->winding || hand != w->hand || dir != w->dir) w->held = 0;
     w->winding = 1;
     w->hand = hand;
@@ -60,6 +63,7 @@ void wind_step(Wind *w, unsigned keys, int live_q8, int hours)
     long long turn = hand == WIND_SECOND ? 60 : hand == WIND_MINUTE ? 3600 : (long long)hours * 3600;
     w->x -= live_q8;
     w->x += dir * ((turn * 256 * wind_rate(w->held)) >> 16);
+    w->turns += dir * wind_rate(w->held);
     if (w->x > WIND_MAX_Q8) w->x = WIND_MAX_Q8;
     if (w->x < -WIND_MAX_Q8) w->x = -WIND_MAX_Q8;
     w->held++;

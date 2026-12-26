@@ -44,6 +44,9 @@
 
 typedef struct { int x0, y0, x1, y1; } Rect;  /* pixels, half-open */
 
+/* Hour, minute, second, and the chronograph's tenths. */
+enum { HAND_HOUR, HAND_MINUTE, HAND_SECOND, HAND_FAST, HANDS };
+
 /* A region made of one run of pixels per row, lo..hi inclusive (lo > hi:
  * none), between rows y0 and y1. What the hands cover: winding, all three
  * move every frame across most of the dial, and their bounding rectangle
@@ -54,6 +57,7 @@ typedef struct { short lo[SCR_H], hi[SCR_H]; int y0, y1; } Mask;
 typedef struct {
     const char *name;
     u16 face, rim, tick, minor, numeral, hour, minute, second, center, mark;
+    u16 decimal;         /* the chronograph's tenths hand and its scale */
 } Theme;
 
 enum { NUM_NONE, NUM_ARABIC, NUM_ROMAN };
@@ -70,9 +74,10 @@ typedef struct {
     const char *label;   /* printed on the dial (the date window), or 0 */
     int offset_min;      /* world clock: minutes added to the scene's time */
     int no_seconds;      /* hour and minute hands only (setting the time) */
+    int fast;            /* the tenths hand too (the stopwatch) */
     /* Kept by the renderer between frames. */
-    u16 ang[3];          /* hour, minute, second: one turn = 65536 */
-    Rect box[3];
+    u16 ang[HANDS];      /* hour, minute, second, tenths: one turn = 65536 */
+    Rect box[HANDS];
 } Dial;
 
 /* The page and the UI text, as on the Android app (values-night). */
@@ -86,6 +91,8 @@ extern const int THEME_COUNT;
 
 /* Pixels and rectangles. */
 HOT void fill_rect(u16 *fb, Rect r, u16 c);
+/* a and b mixed: t of 256 of b. */
+u16 mix(u16 a, u16 b, int t);
 void copy_rect(u16 *dst, const u16 *src, Rect r);
 Rect rect_union(Rect a, Rect b);
 /* Inline, because the stroke loop calls them and it may be running from a
@@ -102,9 +109,12 @@ static inline Rect rect_clip(Rect a, Rect b)
 HOT void draw_stroke(u16 *fb, Rect clip, int ax, int ay, int bx, int by, int hw,
                      int round, u16 c);
 /* Text in the pixel fonts, top-left at (x, y) in pixels. UTF-8: of what is
- * not ASCII, the 5x7 font has Ñ, Í and the four arrows ←↑→↓. */
+ * not ASCII, the 5x7 font has Ñ, Í, Ó, Á and the four arrows ←↑→↓. */
 void draw_text(u16 *fb, Rect clip, int x, int y, const char *s, int font, u16 c);
 int text_width(const char *s, int font);
+/* The next character's seven rows in the 5x7 font (bit 4 the left
+ * column); advances *s past it. */
+const unsigned char *font_rows_5x7(const char **s);
 /* A seven-segment number: digits and ':' only. Height h pixels. */
 void draw_segments(u16 *fb, Rect clip, int x, int y, int h, const char *s,
                    u16 lit, u16 unlit);
@@ -112,7 +122,7 @@ int segments_width(const char *s, int h);
 /* The same digits, drawn once and then copied: a digit is fourteen strokes
  * (lit and unlit), and the panel's clock, redrawn every frame while the
  * hands are wound, cost more than a frame in strokes. The strip is a
- * screen-wide buffer (stride SCR_W); a height's eleven glyphs (0-9 and ':')
+ * screen-wide buffer (stride SCR_W); a height's twelve glyphs (0-9, ':', '-')
  * take its rows row .. row + h - 1 and segments_strip_width(h) columns.
  * The result is what draw_segments gives over a background of bg. */
 int segments_strip_width(int h);
@@ -132,9 +142,21 @@ Rect hand_box(const Dial *d, int hand, u16 ang);
 Rect dial_label_rect(const Dial *d);
 void dial_draw_label(u16 *fb, const Dial *d);
 /* All three hands and the centre boss, clipped to clip. */
-void dial_draw_hands(u16 *fb, Rect clip, const Dial *d, const u16 ang[3]);
+void dial_draw_hands(u16 *fb, Rect clip, const Dial *d, const u16 ang[HANDS]);
 /* The same, drawing only inside the mask. */
-void dial_draw_hands_masked(u16 *fb, const Mask *m, const Dial *d, const u16 ang[3]);
+void dial_draw_hands_masked(u16 *fb, const Mask *m, const Dial *d, const u16 ang[HANDS]);
+/* Which hands a dial has: whether hand h is drawn. */
+int dial_has_hand(const Dial *d, int h);
+/* A lap's ghost: the three hands where they were, at alpha (of 256), as
+ * Android draws them (ClockView.drawLapGhosts). No boss. */
+void dial_draw_ghost(u16 *fb, const Dial *d, const u16 ang[3], int alpha);
+/* The ten divisions the tenths hand runs against (drawFastScale). */
+void dial_draw_fast_scale(u16 *fb, const Dial *d);
+/* Text in the 5x7 font, scale times its size, centred on (cx, cy) and
+ * turned by ang (65536 a turn, clockwise), antialiased, at alpha. The
+ * CHEATER stamp. */
+void draw_text_turned(u16 *fb, Rect clip, int cx, int cy, const char *s, int scale,
+                      u16 ang, u16 c, int alpha);
 /* Adds to the mask every pixel the hand at that angle can touch: what it
  * draws there is exactly what dial_draw_hands draws. */
 void hand_mask(const Dial *d, int hand, u16 ang, Mask *out);

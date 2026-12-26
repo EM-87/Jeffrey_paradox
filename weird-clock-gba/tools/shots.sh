@@ -43,24 +43,37 @@ key() { for k in "$@"; do xdotool keydown "$k"; sleep 0.35; xdotool keyup "$k"; 
 # The clock card as it comes up, then a second later (the hands moving).
 sleep 1; shot 1_reloj
 sleep 1.5; shot 2_reloj_mas_tarde
-# SELECT: the measurements, on from here.
-key BackSpace
-# Winding (phase 2): the second hand held forward, then let go, and the
-# spring on its way back; then the minute hand (A) and the hour hand (B).
+# START+SELECT: the measurements, on from here.
+xdotool keydown BackSpace; sleep 0.2; key Return; xdotool keyup BackSpace; sleep 0.3
+# Winding (phase 2): the second hand held forward, let go, the spring; the
+# minute hand (A) and the hour hand (B).
 xdotool keydown Up; sleep 2; shot 3_cuerda_segundero
 xdotool keyup Up; sleep 0.25; shot 4_muelle
-sleep 0.25; shot 5_muelle_mas
 sleep 3
-xdotool keydown x; xdotool keydown Up; sleep 2; shot 6_cuerda_minutero
-xdotool keyup Up; xdotool keyup x; sleep 0.3; shot 7_muelle_minutero
-sleep 4
-xdotool keydown z; xdotool keydown Down; sleep 2; shot 8_cuerda_horaria
-xdotool keyup Down; xdotool keyup z; sleep 0.3; shot 9_muelle_horaria
-sleep 8; shot 10_en_reposo
-# START: setting the time. Up once, A+up once, right once, then held up.
-key Return; sleep 0.6; shot 11_poner_en_hora
-key Up; xdotool keydown x; sleep 0.1; key Up; xdotool keyup x; key Right
-sleep 0.4; shot 12_movido
-xdotool keydown Up; sleep 3; xdotool keyup Up; sleep 0.3; shot 13_mantenido
-# START keeps it: the clock card again, on the new time.
-key Return; sleep 1.5; shot 14_guardado
+xdotool keydown x; xdotool keydown Up; sleep 2; shot 5_cuerda_minutero
+xdotool keyup Up; xdotool keyup x; sleep 4
+xdotool keydown z; xdotool keydown Down; sleep 2; shot 6_cuerda_horaria
+xdotool keyup Down; xdotool keyup z; sleep 9
+# SELECT: the chronographs (phase 3). The stopwatch: R starts it, L laps.
+key BackSpace; sleep 0.5; shot 7_cronometro
+key s; sleep 1.5; key a; sleep 1.2; key a; sleep 0.8; shot 8_vueltas
+# Wound forward more than a turn while it runs: CHEATER, and a lap then is
+# a fake one.
+xdotool keydown Up; sleep 3.5; key a; xdotool keyup Up; sleep 1.5; shot 9_cheater
+# R stops it; the crown (B) takes the fakes and the stamp away.
+key s; sleep 0.3; key z; sleep 0.8; shot 10_corona
+# Right: the countdown, five minutes. Set to the magnets: up (the second
+# hand's), A+up (the minute hand's); R starts it.
+key Right; sleep 0.6; shot 11_cuenta_atras
+key Up; key Up; xdotool keydown x; sleep 0.1; key Up; xdotool keyup x
+sleep 0.3; shot 12_puesta
+key s; sleep 2; shot 13_en_marcha
+# Right: the glass, the same countdown; up turns it over.
+key Right; sleep 1; shot 14_reloj_de_arena
+key Up; sleep 1; shot 15_vuelta
+# Back to the countdown: reset, ten seconds, start, and let it run out.
+key Left; sleep 0.5; key a; sleep 0.3; key Up; key Up; key s; sleep 11.3; shot 16_alarma; shot 16b_alarma; shot 16c_alarma; shot 16d_alarma
+key x; sleep 0.8; shot 17_parada
+# SELECT: back to the clock. START: setting the time, START keeps it.
+key BackSpace; sleep 0.6; key Return; sleep 0.6; shot 18_poner_en_hora
+key Up; sleep 0.3; key Return; sleep 1.2; shot 19_guardado

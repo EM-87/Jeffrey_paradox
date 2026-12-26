@@ -13,8 +13,12 @@
 
 #include "render.h"
 #include "civil.h"
+#include "chrono.h"
 
-enum { MODE_CLOCK, MODE_SET };
+/* The clock card, the screen that sets the time, and the chronographs'
+ * row (SELECT): the stopwatch, the countdown and the hourglass. */
+enum { MODE_CLOCK, MODE_SET, MODE_STOPWATCH, MODE_COUNTDOWN, MODE_HOURGLASS };
+#define IS_CHRONO(m) ((m) >= MODE_STOPWATCH)
 
 /* Where the time comes from, which the clock card says: a cartridge clock
  * that is running, one that had lost power and is waiting to be set, or
@@ -46,6 +50,42 @@ enum { PANEL_ALL, PANEL_TIME, PANEL_SECONDS };
 Rect screen_panel_rect(const Screen *s, int level);
 Rect screen_seconds_rect(const Screen *s);
 void screen_draw_panel(u16 *fb, const Screen *s, const DateTime *t, int level);
+
+/* ---- the chronographs' panel --------------------------------------------
+ * A title, the reading in seven segments (big: minutes and seconds, small:
+ * hundredths; from the hour, hours and minutes and then seconds), and
+ * under it the laps or what the countdown has run; the pushers at the foot.
+ * The readout uses screen_panel_rect's PANEL_TIME and PANEL_SECONDS. */
+void screen_draw_readout(u16 *fb, const Screen *s, ms_t ms, int level);
+/* Which level a change from one reading to another needs, or -1. */
+int screen_readout_level(ms_t a, ms_t b);
+Rect screen_laps_rect(void);
+/* The ladder of laps, newest first and brightest; faked ones in the second
+ * hand's colour (ClockView.drawReadout). */
+void screen_draw_laps(u16 *fb, const Screen *s, const Stopwatch *w);
+/* One line under the reading: what the countdown has run. */
+void screen_draw_under(u16 *fb, const Screen *s, const char *text);
+Rect screen_help_rect(void);
+/* What the pushers do now: R starts or stops, L laps or resets. */
+void screen_draw_help(u16 *fb, const Screen *s, int running);
+
+/* The hands for a chronograph's reading (ms, below zero too): hours on the
+ * dial's twelve, minutes, seconds gliding, and the tenths hand once round
+ * a second (ClockView.computeAngles with the fast hand on TENTHS). */
+void chrono_angles(const Dial *d, ms_t v, u16 out[HANDS]);
+/* What the stopwatch adds to its dial under the hands: the last seven
+ * laps' ghosts (drawLapGhosts; on the phone all forty, which here would be
+ * a hundred and twenty strokes at every lap), and the CHEATER stamp. */
+void screen_draw_ghosts(u16 *fb, const Screen *s, const Stopwatch *w, ms_t now);
+#define GHOSTS 7
+
+/* ---- the hourglass --------------------------------------------------------
+ * HourglassView's glass, the whole height on the right: the frame in the
+ * prerender, the sand over it. The top bulb holds what is left, the bottom
+ * what has run, at the levels of cones (chrono.h, hourglass_level), and a
+ * stream falls between them while it runs, flickering every quarter of a
+ * second. Returns the rectangle drawn. */
+Rect screen_draw_sand(u16 *fb, const Screen *s, ms_t total, ms_t remaining, int stream);
 
 /* Small formatting, with no printf on the GBA. */
 void fmt_hhmm(char *buf, int hour, int min);
