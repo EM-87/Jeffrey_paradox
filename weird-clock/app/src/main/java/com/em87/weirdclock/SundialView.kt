@@ -147,6 +147,122 @@ class SundialView @JvmOverloads constructor(
     var held: Boolean = true
         set(value) { field = value; invalidate() }
 
+    /**
+     * How large the instrument is made, of the size it comes at.
+     *
+     * "No se puede hacer zoom en el noctulabio." By night two fingers open
+     * it until its window onto the sky is all there is on the screen, and
+     * the ring of hours is off it: held up, the whole phone is a window. By
+     * day it stops with its rim at the edge of the screen — a dial is read
+     * at its rim — and with the compass round it at the size it comes at;
+     * and as the stars come out it goes from the one to the other. On its
+     * side, where a calendar stands beside it, it is the size it comes at.
+     */
+    var zoom: Float = 1f
+        set(value) {
+            val next = if (value.isFinite()) value.coerceIn(ZOOM_LEAST, ZOOM_MOST) else 1f
+            if (next == field) return
+            field = next
+            invalidate()
+        }
+
+    /** Told how large it has been made, when the fingers have done: for it to be so the next time. */
+    var onZoomed: ((Float) -> Unit)? = null
+
+    /** The most it can be opened by day, and by [night], nought to one. */
+    private fun zoomRoom(night: Double): Float {
+        val day = if (pointing()) 1f else DAY_ZOOM_MOST
+        return day + (ZOOM_MOST - day) * night.toFloat()
+    }
+
+    /** Whether the compass goes round it, by day: held flat in the hand, to be turned to the meridian. */
+    private fun pointing(): Boolean = compass && Sundial.pointable(kind)
+
+    /** The instrument's radius on a view [side] across, with [night] of the night fallen. */
+    private fun radiusOn(side: Float, night: Double): Float {
+        val opened = if (held) zoom else 1f
+        val day = side * minOf(opened, zoomRoom(0.0)) * (if (pointing()) POINTED_PLATE else PLATE)
+        return day + (side * PLATE * opened - day) * night.toFloat()
+    }
+
+    /** The same as it is drawn, for the tests. */
+    internal fun radiusForTest(): Float = radiusOn(min(width, height).toFloat(), Nocturnal.nightness(sky().altitude))
+
+    /** Makes it [factor] times the size it is: of the size it is, and not the one it was once asked to be and has no room for now. */
+    internal fun pinchBy(factor: Float) {
+        if (!held || !factor.isFinite() || factor <= 0f) return
+        val room = zoomRoom(Nocturnal.nightness(sky().altitude))
+        zoom = (minOf(zoom, room) * factor).coerceIn(ZOOM_LEAST, room)
+    }
+
+    private var settling: android.animation.ValueAnimator? = null
+
+    /** And back to the size it comes at, which two taps ask for. */
+    private fun asItComes() {
+        if (!held || zoom == 1f) return
+        settling = android.animation.ValueAnimator.ofFloat(minOf(zoom, zoomRoom(Nocturnal.nightness(sky().altitude))), 1f).apply {
+            duration = SETTLES_MS
+            addUpdateListener { zoom = it.animatedValue as Float }
+            start()
+        }
+        onZoomed?.invoke(1f)
+    }
+
+    /** Whether this touch has had two fingers in it, which a tap and a swipe have not. */
+    private var pinched = false
+
+    // Made when the first finger comes, for they want a thread that has
+    // messages, and the widget's dial is drawn on one that has none.
+    private val pincher by lazy {
+        android.view.ScaleGestureDetector(
+            context,
+            object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
+                    pinchBy(detector.scaleFactor)
+                    return true
+                }
+
+                override fun onScaleEnd(detector: android.view.ScaleGestureDetector) {
+                    onZoomed?.invoke(zoom)
+                }
+            }
+        ).apply { isQuickScaleEnabled = false }
+    }
+
+    private val tapper by lazy {
+        android.view.GestureDetector(
+            context,
+            object : android.view.GestureDetector.SimpleOnGestureListener() {
+                override fun onDoubleTap(e: android.view.MotionEvent): Boolean {
+                    asItComes()
+                    return true
+                }
+            }
+        ).apply { setIsLongpressEnabled(false) }
+    }
+
+    /**
+     * Two fingers size it and two taps put it back. The first finger is
+     * nobody's until there is a second: it may be the page being turned,
+     * which is taken off it all the same.
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (!held) return super.onTouchEvent(event)
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            pinched = false
+            settling?.cancel()
+            settling = null
+        }
+        pincher.onTouchEvent(event)
+        if (event.pointerCount > 1 && !pinched) {
+            pinched = true
+            parent?.requestDisallowInterceptTouchEvent(true)
+        }
+        tapper.onTouchEvent(event)
+        return true
+    }
+
     private val sighting = Sighting().apply {
         onFound = { performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
         onRead = { performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
@@ -262,9 +378,10 @@ class SundialView @JvmOverloads constructor(
         // arrow's nose is past the edge of the view — so the plate gives
         // up the difference, and enough of it for the arrow's letter to be
         // whole at either side of the screen. Nothing is dropped: outside,
-        // pointing a phone at the sun, both are still there.
-        val pointing = compass && Sundial.pointable(kind)
-        val r = min(w, h) * (if (pointing) POINTED_PLATE else 0.42f)
+        // pointing a phone at the sun, both are still there. By night there
+        // is no ring, and the nocturnal has the room back — "en
+        // calendario|noctulabio, el radio del mismo es mayor".
+        val r = radiusOn(min(w, h), Nocturnal.nightness(sky.altitude))
         val cx = w / 2f
         // The gnomon stands on the noon line, and the whole fan opens away
         // from it — so the dial's centre is not the plate's centre. A
@@ -308,7 +425,8 @@ class SundialView @JvmOverloads constructor(
         } else {
             -1
         }
-        Nocturnal.draw(canvas, cx, cy, r, nowMs(), latitude, longitude, roman, theme, nocturnalPaints, inHand())
+        rim.set(0f, 0f, width.toFloat(), height.toFloat())
+        Nocturnal.draw(canvas, cx, cy, r, nowMs(), latitude, longitude, roman, theme, nocturnalPaints, inHand(), rim)
         nightsDrawn++
         if (layer >= 0) canvas.restoreToCount(layer)
     }
@@ -866,7 +984,8 @@ class SundialView @JvmOverloads constructor(
         val box = min(r * 0.62f, room * 0.78f)
         val top = cy + r + (room - box) * 0.40f
         val bottom = top + box
-        val alpha = WeatherGlass.ink(sky)
+        // Going, as the dial is opened out over the room they stand in.
+        val alpha = (WeatherGlass.ink(sky) * ((room / r - 0.42f) / 0.1f).coerceIn(0f, 1f)).toInt()
         drawGlass(canvas, cx - r * 0.46f, top, bottom, box, sky, alpha)
         drawThermometer(canvas, cx + r * 0.46f, top, bottom, box, sky, alpha)
     }
@@ -1219,6 +1338,22 @@ class SundialView @JvmOverloads constructor(
          * is to 1.43 of the plate.
          */
         const val POINTED_PLATE = 0.35f
+
+        /** And without it: with the motto round it, to the edge of the screen and a little less. */
+        const val PLATE = 0.42f
+
+        /**
+         * How small it is made and how large, of that: at the most, on a
+         * phone twice as high as it is wide and a little over, the window
+         * of the nocturnal reaches the corners; by day, the plate's rim is
+         * at the sides of the screen.
+         */
+        const val ZOOM_LEAST = 0.6f
+        const val ZOOM_MOST = 3.4f
+        const val DAY_ZOOM_MOST = 1.17f
+
+        /** How long two taps take to put it back. */
+        private const val SETTLES_MS = 250L
 
         /** How much of its colour the place is drawn with: enough to be seen, not enough to be taken for the arrow. */
         const val PLACE_ALPHA = 110

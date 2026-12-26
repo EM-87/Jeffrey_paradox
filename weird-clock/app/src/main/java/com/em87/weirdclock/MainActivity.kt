@@ -2843,7 +2843,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             it.onKnocked = { onDialKnocked() }
         }
         digitalView = root.findViewById(R.id.digital_view)
-        sundialView = root.findViewById(R.id.sundial_view)
+        sundialView = root.findViewById<SundialView>(R.id.sundial_view).also {
+            // As large as it was left. Asked once, here, and not each time
+            // the settings are: there may be two fingers on it by then.
+            it.zoom = prefs.getFloat(Prefs.SUNDIAL_ZOOM, 1f)
+            it.onZoomed = { zoom -> prefs.edit().putFloat(Prefs.SUNDIAL_ZOOM, zoom).apply() }
+        }
         hemisphereView = root.findViewById(R.id.hemisphere_view)
         newYearView = root.findViewById<NewYearView>(R.id.new_year_view).also { it.shownMs = { TimeKeeper.nowMs() + yearAheadMs } }
         // The snow and the grapes come with the clock, and not a second after it.

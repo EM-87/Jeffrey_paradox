@@ -890,6 +890,10 @@ internal object Nocturnal {
      * of hours turned for the date, the arm laid along the pointer, and the
      * sighting hole at the pole. Its hours in Roman numerals if [roman], as
      * the dial's are. [inHand], it is as the phone is held: see [Sighting].
+     * Where it is larger than what is [seen] of it — opened out by two
+     * fingers, see [SundialView.zoom] — what is written, the stars and the
+     * lines grow less than the sky does, as in a glass that magnifies: the
+     * sky is nearer, and a star is a point however near it is.
      */
     fun draw(
         canvas: Canvas,
@@ -902,10 +906,13 @@ internal object Nocturnal {
         roman: Boolean,
         theme: ClockTheme,
         p: Paints,
-        inHand: Sighting.Shown? = null
+        inHand: Sighting.Shown? = null,
+        seen: android.graphics.RectF? = null
     ) {
         val sky = Sky(ms, latitudeDeg, longitudeDeg)
         val rw = r * WINDOW
+        val across = if (seen == null) r else minOf(r, minOf(seen.width(), seen.height()) / 2f)
+        val fine = Math.sqrt((across / r).toDouble()).toFloat()
         val brass = BRASS
         val live = inHand?.live ?: 0f
         val axes = inHand?.axes ?: Sighting.standingAxes(latitudeDeg)
@@ -942,10 +949,10 @@ internal object Nocturnal {
             val k = glass / (1.0 + ahead)
             p.xs[i] = (cx + k * (p.turn[0] * x + p.turn[1] * y + p.turn[2] * z)).toFloat()
             p.ys[i] = (cy - k * (p.turn[3] * x + p.turn[4] * y + p.turn[5] * z)).toFloat()
-            if (p.shown[i]) p.sizes[i] = (rw * 0.0105 * Math.pow(10.0, -0.2 * (magnitude(i) - 1.0))).coerceIn(rw * 0.0032, rw * 0.016).toFloat()
+            if (p.shown[i]) p.sizes[i] = (rw * 0.0105 * Math.pow(10.0, -0.2 * (magnitude(i) - 1.0))).coerceIn(rw * 0.0032, rw * 0.016).toFloat() * fine
         }
         // The figures, under the stars.
-        p.line.strokeWidth = rw * 0.0035f
+        p.line.strokeWidth = rw * 0.0035f * fine
         drawFigures(canvas, p.figures, p, 1f, live > 0f)
         if (live > 0f) drawFigures(canvas, p.others, p, live, true)
         // The stars, each the colour of its heat, larger and brighter as it
@@ -966,9 +973,9 @@ internal object Nocturnal {
         }
         p.star.shader = null
         if (live > 0f) {
-            drawMoon(canvas, cx, cy, rw, ms, glass, live, p)
+            drawMoon(canvas, cx, cy, rw * MOON * fine, ms, glass, live, p)
             // What the brightest are called.
-            p.text.textSize = r * 0.034f
+            p.text.textSize = r * 0.034f * fine
             p.text.color = withAlpha(NAME, (190 * live).toInt())
             for (n in p.named.indices) {
                 val i = p.named[n]
@@ -978,14 +985,14 @@ internal object Nocturnal {
         drawGround(canvas, cx, cy, rw, axes, glass, p)
         // And the way the sky is faced, at the foot of the window: the
         // north, or the south, as a Roman mason would have cut it.
-        p.text.textSize = r * 0.042f
+        p.text.textSize = r * 0.042f * fine
         if (live < 1f) {
             p.text.color = withAlpha(brass, (150 * (1f - live)).toInt())
             canvas.drawText(if (sky.north) "SEPTENTRIO" else "MERIDIES", cx, cy + rw * 0.9f, p.text)
         }
         if (inHand != null) {
             drawQuarters(canvas, cx, cy, axes, glass, live, brass, p)
-            drawPole(canvas, cx, cy, r, rw, Sighting.pole(latitudeDeg), axes, glass, live * (1f - inHand.held), sky.north, brass, p)
+            drawPole(canvas, cx, cy, r, rw, fine, seen, Sighting.pole(latitudeDeg), axes, glass, live * (1f - inHand.held), sky.north, p)
         }
         canvas.restore()
 
@@ -1188,7 +1195,7 @@ internal object Nocturnal {
      * times as large as it would be among these stars, which are larger
      * than they are themselves.
      */
-    private fun drawMoon(canvas: Canvas, cx: Float, cy: Float, rw: Float, ms: Long, wide: Double, live: Float, p: Paints) {
+    private fun drawMoon(canvas: Canvas, cx: Float, cy: Float, size: Float, ms: Long, wide: Double, live: Float, p: Paints) {
         fun turned(ra: Double, dec: Double, out: DoubleArray) {
             val x = Math.cos(dec) * Math.cos(ra)
             val y = Math.cos(dec) * Math.sin(ra)
@@ -1201,7 +1208,6 @@ internal object Nocturnal {
         val k = wide / (1.0 + p.moon[2])
         val x = (cx + k * p.moon[0]).toFloat()
         val y = (cy - k * p.moon[1]).toFloat()
-        val size = rw * MOON
         // Which way the sun is from it on the glass: a little of the way
         // there along the sky, and where that has come to.
         val along = p.moon[0] * p.sun[0] + p.moon[1] * p.sun[1] + p.moon[2] * p.sun[2]
@@ -1299,8 +1305,8 @@ internal object Nocturnal {
      * says which way it is.
      */
     private fun drawPole(
-        canvas: Canvas, cx: Float, cy: Float, r: Float, rw: Float, pole: DoubleArray, axes: DoubleArray, wide: Double,
-        share: Float, north: Boolean, brass: Int, p: Paints
+        canvas: Canvas, cx: Float, cy: Float, r: Float, rw: Float, fine: Float, seen: android.graphics.RectF?, pole: DoubleArray, axes: DoubleArray, wide: Double,
+        share: Float, north: Boolean, p: Paints
     ) {
         if (share <= 0f) return
         val right = axes[0] * pole[0] + axes[1] * pole[1] + axes[2] * pole[2]
@@ -1313,9 +1319,9 @@ internal object Nocturnal {
             p.line.color = withAlpha(LIT, (235 * share).toInt())
             p.line.strokeWidth = r * 0.007f
             canvas.drawCircle(x, y, r * HOLE, p.line)
-            p.text.textSize = r * 0.036f
+            p.text.textSize = r * 0.036f * fine
             p.text.color = withAlpha(LIT, (220 * share).toInt())
-            canvas.drawText(if (north) "POLARIS" else "POLVS", x, y + r * (HOLE + 0.045f), p.text)
+            canvas.drawText(if (north) "POLARIS" else "POLVS", x, y + r * (HOLE + 0.045f * fine), p.text)
         }
         val off = Math.toDegrees(Math.acos(ahead.coerceIn(-1.0, 1.0)))
         val lost = ((off - ARROW_FROM) / (ARROW_FULL - ARROW_FROM)).coerceIn(0.0, 1.0).toFloat()
@@ -1323,9 +1329,18 @@ internal object Nocturnal {
         val far = Math.hypot(right, up)
         val ux = if (far < 1e-6) 0f else (right / far).toFloat()
         val uy = if (far < 1e-6) -1f else (-up / far).toFloat()
-        val tip = rw * 0.965f
-        val base = rw * 0.86f
-        val half = rw * 0.055f
+        // At the edge of the window, or of the screen where that comes first.
+        val size = rw * fine
+        val out = if (seen == null) {
+            rw
+        } else {
+            val toSide = if (Math.abs(ux) < 1e-6f) Float.MAX_VALUE else ((if (ux > 0f) seen.right else seen.left) - cx) / ux
+            val toEnd = if (Math.abs(uy) < 1e-6f) Float.MAX_VALUE else ((if (uy > 0f) seen.bottom else seen.top) - cy) / uy
+            minOf(rw, toSide, toEnd)
+        }
+        val tip = out - size * 0.035f
+        val base = out - size * 0.14f
+        val half = size * 0.055f
         p.path.reset()
         p.path.moveTo(cx + ux * tip, cy + uy * tip)
         p.path.lineTo(cx + ux * base - uy * half, cy + uy * base + ux * half)

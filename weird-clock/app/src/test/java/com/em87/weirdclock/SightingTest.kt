@@ -82,12 +82,62 @@ class SightingTest {
 
     // --------------------------------------------------------- the holding
 
-    /** On a table, or held to be read, it stands as it always did; lifted to the sky it is where the phone is, and put down it stands again. */
+    /** A hand: how high it holds the back of the phone, a degree more or less as hands do, for so long. */
+    private fun Sighting.handed(azDeg: Double, altDeg: Double, ms: Int, latitude: Double = 40.4): Sighting.Shown? {
+        var last: Sighting.Shown? = null
+        for (i in 0 until ms / 16) last = held(phone(azDeg + 0.4 * sin(i * 0.11), altDeg + 0.5 * sin(i * 0.07)), 16, latitude)
+        return last
+    }
+
+    /**
+     * "Y si el seguimiento a lo skymaps se activaba con hold it in your
+     * hands pues no me funciona." It waited for the back of the phone to be
+     * well over the horizon, and with the phone held to be looked at, or
+     * upright, nothing moved. Taken up off the table it goes with the hand.
+     */
+    @Test
+    fun `it goes with the phone as soon as it is in a hand`() {
+        for (altitude in listOf(-50.0, -35.0, -20.0, -5.0, 0.0, 5.0, 40.0)) {
+            val it = Sighting()
+            assertNull("on the table", it.held(phone(30.0, -89.0), 1_000))
+            // Taken up off it in half a second.
+            for (i in 1..30) it.held(phone(30.0, -89.0 + (altitude + 89.0) * i / 30), 16)
+            val there = it.handed(30.0, altitude, 2_000)
+            assertNotNull("held at $altitude nothing moves", there)
+            assertEquals("held at $altitude it is half there", 1f, there!!.live, 0f)
+            assertEquals("held at $altitude it is another sky", 0.0, apart(there.ahead(), doubleArrayOf(0.5 * cos(Math.toRadians(altitude)), Math.sqrt(0.75) * cos(Math.toRadians(altitude)), sin(Math.toRadians(altitude)))), 1.5)
+            // And round with it, whichever way it is turned.
+            val round = it.handed(210.0, altitude, 1_000)!!
+            assertEquals("turned about at $altitude", 0.0, apart(round.ahead(), doubleArrayOf(-0.5 * cos(Math.toRadians(altitude)), -Math.sqrt(0.75) * cos(Math.toRadians(altitude)), sin(Math.toRadians(altitude)))), 1.5)
+        }
+    }
+
+    /** On a stand by the bed it is a clock: nobody's hand is as still, and it tells the time; until it is taken up. A nudge is not that. And held up at the sky with the breath held it stays where it is. */
+    @Test
+    fun `left leaning on something it stands and tells the time`() {
+        val it = Sighting()
+        assertNull("set up on a stand it looks for a hand", it.held(phone(10.0, -25.0), 1_000))
+        assertNull("a nudge wakes it", it.held(phone(10.0, -24.0), 1_000))
+        // The compass wanders by itself on any table.
+        for (i in 0 until 40) assertNull("the compass wakes it", it.held(phone(10.0 + 6.0 * sin(i * 0.5), -24.0), 160))
+        for (i in 1..10) it.held(phone(10.0, -24.0 + i), 16)
+        assertNotNull("taken up it stands", it.handed(10.0, -14.0, 1_000))
+        assertNotNull("in the hand it stands", it.handed(10.0, -14.0, 20_000))
+        // Put back.
+        assertNotNull("it stands before anybody has let go", it.held(phone(10.0, -25.0), 3_000))
+        assertNull("put back on its stand it does not stand", it.held(phone(10.0, -25.0), 6_000))
+        assertFalse(it.moving)
+        // Up at the sky.
+        for (i in 1..30) it.held(phone(10.0, -25.0 + 2.0 * i), 16)
+        assertEquals("it lets go of the sky", 1f, it.held(phone(10.0, 35.0), 30_000)!!.live, 0f)
+    }
+
+    /** On a table it stands as it always did; lifted to the sky it is where the phone is, and put down it stands again. */
     @Test
     fun `it is lifted to the sky and put down again`() {
         for (latitude in listOf(40.4, -34.6)) {
             val it = Sighting()
-            for (altitude in listOf(-90.0, -45.0, -10.0, 5.0)) assertNull("held at $altitude", it.held(phone(130.0, altitude), 1_000, latitude))
+            for (altitude in listOf(-90.0, -80.0, -72.0)) assertNull("held at $altitude", it.held(phone(130.0, altitude), 1_000, latitude))
             val up = phone(130.0, 35.0)
             val first = it.held(up, 100, latitude)!!
             assertTrue("it jumped there: ${first.live}", first.live < 0.2f)
@@ -96,8 +146,8 @@ class SightingTest {
             assertEquals("the sky in it is another", 0.0, apart(there.ahead(), doubleArrayOf(sin(Math.toRadians(130.0)) * cos(Math.toRadians(35.0)), cos(Math.toRadians(130.0)) * cos(Math.toRadians(35.0)), sin(Math.toRadians(35.0)))), 0.05)
             // A hand that sinks a little has not put it down.
             assertEquals(1f, it.held(phone(130.0, 0.0), 1_000, latitude)!!.live, 0f)
-            assertNotNull("it went at once", it.held(phone(130.0, -30.0), 300, latitude))
-            assertNull("put down it does not stand", it.held(phone(130.0, -30.0), 2_000, latitude))
+            assertNotNull("it went at once", it.held(phone(130.0, -80.0), 300, latitude))
+            assertNull("put down it does not stand", it.held(phone(130.0, -80.0), 2_000, latitude))
             assertFalse(it.moving)
         }
     }
@@ -258,10 +308,8 @@ class SightingTest {
     @Test
     fun `held up it is a window, and put down it is what it was`() {
         val still = dial().apply { compass = false }.hold(null, 32)
-        // With the dial in the hand the plate is a little smaller, so the
-        // one that stands is that of a dial in a hand that is down.
         val v = dial()
-        val down = v.hold(phone(70.0, -50.0), 200)
+        val down = v.hold(phone(70.0, -80.0), 200)
         assertFalse("nothing is drawn", still.sameAs(down) && light(down.getPixel(320, 320)) == 0)
         val sky = Nocturnal.Sky(christmasEve, 40.4, -3.7)
         val place = DoubleArray(3)
@@ -276,7 +324,7 @@ class SightingTest {
         assertTrue("Capella is not in the hole: ${light(at.getPixel(320, 320))}", light(at.getPixel(320, 320)) > 500)
         // Held level, the sky is over the middle of the window and the ground under it.
         val level = v.hold(phone(100.0, 1.0), 2_500)
-        val r = 640 * SundialView.POINTED_PLATE * Nocturnal.WINDOW
+        val r = 640 * SundialView.PLATE * Nocturnal.WINDOW
         fun mean(y0: Int, y1: Int): Double {
             var sum = 0.0
             var n = 0
@@ -287,7 +335,7 @@ class SightingTest {
         val below = mean((320 + r * 0.2f).toInt(), (320 + r * 0.6f).toInt())
         println("MEASURE held level: the sky %.0f, the ground %.0f, of 765".format(above, below))
         assertTrue("the ground is as light as the sky: $below, $above", below < above * 0.6)
-        val again = v.hold(phone(100.0, -50.0), 2_500)
+        val again = v.hold(phone(100.0, -80.0), 2_500)
         assertTrue("put down it is another picture", down.sameAs(again))
     }
 
@@ -307,7 +355,7 @@ class SightingTest {
 
     /** Where the arm lies in the picture, in degrees clockwise from up: half way out on the glass its brass is what is redder than it is blue, a star or two apart. */
     private fun armIn(on: Bitmap): Double {
-        val r = on.width * SundialView.POINTED_PLATE * Nocturnal.WINDOW * 0.5f
+        val r = on.width * SundialView.PLATE * Nocturnal.WINDOW * 0.5f
         val brass = (0 until 720).filter {
             val p = on.getPixel((on.width / 2 + r * sin(Math.toRadians(it / 2.0))).toInt(), (on.height / 2 - r * cos(Math.toRadians(it / 2.0))).toInt())
             (p shr 16 and 0xFF) - (p and 0xFF) > 30
@@ -410,7 +458,7 @@ class SightingTest {
             TimeKeeper.standingAtForTest = ms
             // A little to one side, clear of the instrument's own hole and arm.
             val on = v.hold(phone(az - 12.0 / cos(Math.toRadians(alt)), alt - 2.0), 2_500)
-            val size = 900 * SundialView.POINTED_PLATE * Nocturnal.WINDOW * 0.034
+            val size = 900 * SundialView.PLATE * Nocturnal.WINDOW * 0.034
             var bright = 0
             for (y in 200 until 700) for (x in 460 until 700) {
                 val p = on.getPixel(x, y)

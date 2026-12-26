@@ -23,18 +23,24 @@ import kotlin.math.sqrt
  * at arm's length, moved about until the pole star is seen through the hole
  * in its middle, and only then is its arm laid along the Pointers and the
  * hour read off the ring. So with the dial in the hand — the compass of its
- * settings — and the phone lifted to the sky, the window of the instrument
- * is one: the stars in it are those the phone is held up to, wherever that
- * is, with the ground under them. The ring hangs by its own weight, upright
+ * settings — the window of the instrument is one: the stars in it are those
+ * the phone is held up to, wherever that is, with the ground under them, and
+ * most of it ground with the phone held to be read. The ring hangs by its own weight, upright
  * however the phone is turned, and so does the arm, loose. The hole stays
  * where it is, in the middle, and a ring of its own size goes with the
  * pole; an arrow at the edge of the window says which way that is while it
  * is out of it. One brought onto the other is the star found: the sky takes
  * hold, the phone ticks, and the arm swings up to the Pointers.
  *
- * Lowered again it is what it was, the instrument set and standing, telling
- * the hour to whoever is not going to stand up for it: the sky swings back
- * to the pole, and the arm with it.
+ * "Y si el seguimiento a lo skymaps se activaba con hold it in your hands,
+ * pues no me funciona": it did nothing until the back of the phone was held
+ * well over the horizon, and nothing said so. It is in the hand as soon as it
+ * is tilted to be looked at, and the arrow says which way to go.
+ *
+ * Put down it is what it was, the instrument set and standing, telling the
+ * hour to whoever is not going to stand up for it: the sky swings back to
+ * the pole, and the arm with it. That is laid on a table, or leaning on
+ * something: a hand never keeps quite still, and a thing on a stand does.
  *
  * Directions here are in the world's own axes, east, north and up.
  */
@@ -49,7 +55,10 @@ internal class Sighting {
      */
     class Shown(val axes: DoubleArray, val ring: Double, val arm: Double, val live: Float, val held: Float)
 
+    /** Whether it is in a hand; how it was leaning when it last moved, as which way up is on it; and for how long it has not. */
     private var raised = false
+    private val leaning = DoubleArray(3)
+    private var stillS = 0.0
 
     /** Whether the star is in the hole. */
     var found = false
@@ -82,6 +91,7 @@ internal class Sighting {
         held = 0.0
         moving = false
         steppedAt = 0L
+        stillS = 0.0
     }
 
     /**
@@ -94,8 +104,7 @@ internal class Sighting {
     fun step(phone: FloatArray?, latitudeDeg: Double, armStands: Double, nanos: Long): Shown? {
         val seconds = if (steppedAt == 0L) 0.0 else ((nanos - steppedAt) / 1e9).coerceIn(0.0, MOST_STEP_S)
         steppedAt = nanos
-        val lifted = phone?.let { Math.toDegrees(asin((-it[8]).toDouble().coerceIn(-1.0, 1.0))) } ?: -90.0
-        raised = if (raised) lifted > LOWERED_DEG else lifted > RAISED_DEG
+        raised = phone != null && inHand(phone, seconds)
         if (!raised && live == 0.0) {
             putDown()
             steppedAt = nanos
@@ -163,11 +172,40 @@ internal class Sighting {
         return Shown(axes, ring, ring + arm, smooth(live).toFloat(), smooth(held).toFloat())
     }
 
+    /**
+     * Whether [phone] is in somebody's hand, [seconds] after it was last
+     * asked: tilted up off its back, and not as still as only a table or a
+     * stand keeps it — unless it is up at the sky, where nothing leans and
+     * somebody is holding his breath. How it leans is asked, and not which
+     * way it faces: the compass wanders by itself.
+     */
+    private fun inHand(phone: FloatArray, seconds: Double): Boolean {
+        val up = doubleArrayOf(phone[6].toDouble(), phone[7].toDouble(), phone[8].toDouble())
+        val lifted = Math.toDegrees(asin((-up[2]).coerceIn(-1.0, 1.0)))
+        // From the first look at it, how it lies is how it lay.
+        if (seconds == 0.0 && !raised) up.copyInto(leaning)
+        val moved = Math.toDegrees(acos(dot(up, leaning).coerceIn(-1.0, 1.0)))
+        val stirred = moved > (if (raised) TREMBLES_DEG else TAKEN_UP_DEG)
+        stillS = if (stirred) 0.0 else stillS + seconds
+        if (stirred) up.copyInto(leaning)
+        return when {
+            lifted > AT_THE_SKY_DEG -> true
+            raised -> lifted > LAID_DEG && stillS < STILL_S
+            else -> lifted > TILTED_DEG && stirred
+        }
+    }
+
     companion object {
 
-        /** How far above the horizon the phone has to be lifted to be held up to the sky, and lowered to be put down. */
-        const val RAISED_DEG = 8.0
-        const val LOWERED_DEG = -2.0
+        /** How far off flat on its back the phone has to be tilted to be in a hand, as how high its back is held, and how flat to be laid down; and from how high it is held up to the sky. */
+        const val TILTED_DEG = -60.0
+        const val LAID_DEG = -70.0
+        const val AT_THE_SKY_DEG = 8.0
+
+        /** How little a hand moves at the least in so many seconds; and how much a phone that has been standing has to be moved to have been taken up. */
+        const val TREMBLES_DEG = 0.5
+        const val STILL_S = 6.0
+        const val TAKEN_UP_DEG = 1.5
 
         /** How near the middle the pole has to come to be in the hole, which is two degrees across, and how far to be out of it again. */
         const val FOUND_DEG = 3.0

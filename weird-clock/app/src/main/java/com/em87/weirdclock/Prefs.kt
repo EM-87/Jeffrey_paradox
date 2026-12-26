@@ -397,6 +397,9 @@ object Prefs {
     /** Whether the phone is the dial, with an arrow to point it by. */
     const val SUNDIAL_COMPASS = "pref_sundial_compass"
 
+    /** How large two fingers left it — see [SundialView.zoom]. */
+    const val SUNDIAL_ZOOM = "pref_sundial_zoom"
+
     /** The Latin motto round the rim, and the half-hour marks. */
     const val SUNDIAL_MOTTO = "pref_sundial_motto"
     const val SUNDIAL_HALVES = "pref_sundial_halves"
