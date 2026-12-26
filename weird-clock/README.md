@@ -258,12 +258,22 @@ stopwatch swipes to a second rendered dial: the countdown.
   buttons below — 3′ 5′ 10′ 15′, one selectable at a time — pour the
   matching amount of sand into the glass.
 
-**The hidden metronome** 🥁
-- There is a BPM counter in the app, and no button leads to it. Tap the
+**The hidden clock** ⚛
+- There is another clock in the app, and no button leads to it. Tap the
   version number in Settings seven times (in the finest Android tradition)
-  and a tap-tempo screen opens: tap the beat, read your BPM on a 7-segment
-  display, and tap the metronome to have it keep your rhythm, pendulum
-  swinging.
+  and it opens: **one electron on a ring 47 mm across, at life size**. That
+  is the size at which Schrödinger's equation brings a free electron back
+  whole every minute, and the phone is solving it as you look. A magnetic
+  flux through the ring carries it a mark further on each time, so at every
+  :00 it is the minute hand. In between it is in several places at once:
+  five at :12, three at :20, and thirty on every prime second from :07 on —
+  and on two impostors, :01 and :49 — which nobody told it. A muon, on a
+  ring of 25 mm, does the same with the hours.
+- Look at it, with a tap, and it is in one place, drawn by lot with the
+  odds the wave gives; and the clock is wrong from then on, until it is set
+  right. Only on the dot, while it is whole, can it be looked at and not
+  spoilt. The page under it says every second what it is doing, how it is
+  read, why it comes back together, and how much of it is true.
 
 **World-clock bubbles**
 - World clocks are **bubbles**: add up to six cities (typed with

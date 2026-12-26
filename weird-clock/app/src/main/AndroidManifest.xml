@@ -113,8 +113,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Turned round with the phone and not built again: somebody may have
+             looked at its electron, and it would be as if nobody had. -->
         <activity
-            android:name=".BpmActivity"
+            android:name=".ElectronActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
             android:parentActivityName=".SettingsActivity" />
 

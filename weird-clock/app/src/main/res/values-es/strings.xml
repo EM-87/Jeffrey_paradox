@@ -239,8 +239,82 @@
     <string name="countdown_finished">Cuenta atrás finalizada</string>
     <string name="countdown_cancel">Cancelar</string>
 
-    <string name="bpm_tap_hint">Marca el ritmo — toca en cualquier parte de arriba</string>
-    <string name="bpm_metronome_hint">Toca el metrónomo y te mantiene el ritmo</string>
+    <!-- El reloj oculto: ElectronActivity. -->
+    <string name="electron_title">Si nadie mira</string>
+    <string name="electron_lead">Un reloj con un solo electrón, a tamaño natural.</string>
+    <string name="electron_lead_small">Un reloj con un solo electrón.</string>
+    <string name="electron_look">Mirar</string>
+    <string name="electron_set_right">Ponerlo en hora</string>
+    <string name="electron_how">Cómo se lee</string>
+    <string name="electron_smaller">Más pequeño</string>
+    <string name="electron_bigger">Más grande</string>
+
+    <!-- Lo que dice debajo, cada segundo. -->
+    <string name="electron_on_the_dot">En punto: está entero, y en su minuto.</string>
+    <string name="electron_opposite">Entero otra vez, pero justo enfrente.</string>
+    <plurals name="electron_places">
+        <item quantity="one">Está en un solo sitio.</item>
+        <item quantity="many">Está en %1$d sitios a la vez.</item>
+        <item quantity="other">Está en %1$d sitios a la vez.</item>
+    </plurals>
+    <string name="electron_prime">%1$s El %2$d es primo.</string>
+    <string name="electron_prime_divides">%1$s El %2$d es primo, pero divide a 60.</string>
+    <string name="electron_one">%1$s Parece primo, pero el 1 no cuenta.</string>
+    <string name="electron_forty_nine">%1$s Parece primo, y es 7 × 7.</string>
+
+    <!-- Lo que encuentra quien mira. -->
+    <string name="electron_found_whole">¡En punto! Estaba entero en el minuto %1$d, y ahí sigue. Es el único momento en que se puede mirar.</string>
+    <string name="electron_found_lucky">Podía estar en muchos sitios, y ha salido el bueno: el minuto %1$d. Ha habido suerte.</string>
+    <string name="electron_found_opposite">Has mirado en el segundo 30: estaba entero, pero enfrente. Ahora va media hora mal.</string>
+    <plurals name="electron_found_fast">
+        <item quantity="one">Podía estar en muchos sitios. Has mirado y está en uno: el minuto %2$d. Ahora va un minuto adelantado.</item>
+        <item quantity="many">Podía estar en muchos sitios. Has mirado y está en uno: el minuto %2$d. Ahora va %1$d minutos adelantado.</item>
+        <item quantity="other">Podía estar en muchos sitios. Has mirado y está en uno: el minuto %2$d. Ahora va %1$d minutos adelantado.</item>
+    </plurals>
+    <plurals name="electron_found_slow">
+        <item quantity="one">Podía estar en muchos sitios. Has mirado y está en uno: el minuto %2$d. Ahora va un minuto atrasado.</item>
+        <item quantity="many">Podía estar en muchos sitios. Has mirado y está en uno: el minuto %2$d. Ahora va %1$d minutos atrasado.</item>
+        <item quantity="other">Podía estar en muchos sitios. Has mirado y está en uno: el minuto %2$d. Ahora va %1$d minutos atrasado.</item>
+    </plurals>
+    <string name="electron_hours_lucky">Has mirado la aguja de las horas y estaba en su sitio. Ha habido suerte.</string>
+    <plurals name="electron_hours_fast">
+        <item quantity="one">Has mirado la aguja de las horas. Podía estar en muchos sitios y ahora está en uno: va una hora adelantada.</item>
+        <item quantity="many">Has mirado la aguja de las horas. Podía estar en muchos sitios y ahora está en uno: va %1$d horas adelantada.</item>
+        <item quantity="other">Has mirado la aguja de las horas. Podía estar en muchos sitios y ahora está en uno: va %1$d horas adelantada.</item>
+    </plurals>
+    <plurals name="electron_hours_slow">
+        <item quantity="one">Has mirado la aguja de las horas. Podía estar en muchos sitios y ahora está en uno: va una hora atrasada.</item>
+        <item quantity="many">Has mirado la aguja de las horas. Podía estar en muchos sitios y ahora está en uno: va %1$d horas atrasada.</item>
+        <item quantity="other">Has mirado la aguja de las horas. Podía estar en muchos sitios y ahora está en uno: va %1$d horas atrasada.</item>
+    </plurals>
+    <string name="electron_right_again">En hora: vuelve a estar como si nadie hubiera mirado.</string>
+
+    <!-- Cómo se lee, y por qué. -->
+    <string name="electron_read_title">Cómo se lee</string>
+    <string name="electron_read_minute">El anillo de fuera es el de los minutos. En el segundo cero todas las luces se juntan en una, y esa luz está en la rayita del minuto: a y veinte, en el 4. Es la aguja de los minutos, y solo está ahí en ese instante.</string>
+    <string name="electron_read_figure">Las diez y veinte en cuatro momentos: en el segundo 0, una luz en el 4; en el 12, cinco luces; en el 20, tres; en el 30, una enfrente.</string>
+    <string name="electron_read_between">Hasta el minuto siguiente está en varios sitios a la vez, siempre bien repartidos: cinco en el segundo 12, tres en el 20, treinta en el 23. En el 30 vuelve a estar entero, pero justo enfrente. Entre medias no hay forma de leer el minuto: hay que esperar a que se junten.</string>
+    <string name="electron_read_hour">El anillo de dentro es el de las horas, y va igual, pero sesenta veces más despacio: se junta en su número a la hora en punto, y a y media justo enfrente. Lo que hace va cayendo por el pozo rojo, y durante un rato se ve en él un arco más claro que señala la hora que acaba de dar.</string>
+    <string name="electron_why_title">Por qué se junta</string>
+    <string name="electron_why">Un electrón no es una bolita. Es una suma de ondas que dan la vuelta al anillo, y cada una lleva una manecilla que gira a su ritmo: la primera, una vez por minuto; la segunda, 4; la tercera, 9; la cuarta, 16. Van por cuadrados, igual que la energía. Cuando todas apuntan arriba, las ondas se suman en un solo punto, y ahí está el electrón, entero. Un instante después ya no coinciden, y se deshace.</string>
+    <string name="electron_why_figure">Las treinta primeras manecillas, con las vueltas que da cada una por minuto, en el segundo que marca el mando</string>
+    <string name="electron_all_up">Segundo %1$d. Todas arriba: el electrón está entero.</string>
+    <string name="electron_all_across">Segundo %1$d. Una abajo, otra arriba, y así todas: está entero, pero justo enfrente.</string>
+    <string name="electron_repeats">Segundo %1$d. El dibujo se repite de %2$d en %2$d: está en %2$d sitios.</string>
+    <string name="electron_repeats_over">Segundo %1$d. El dibujo se repite de %2$d en %2$d, cada vez del revés: está en %2$d sitios.</string>
+    <string name="electron_primes_title">Sabe qué segundos son primos</string>
+    <string name="electron_primes">Cuanto más llena la casilla, en más sitios está. En oro, los treinta sitios de los primos del 7 al 59. En rojo, dos impostores: el 1 y el 49, que es 7 × 7. Nadie le ha contado qué es un número primo: el teléfono resuelve la ecuación y pone una luz donde aparece el electrón.</string>
+    <string name="electron_size_title">Cabe en un reloj de bolsillo</string>
+    <string name="electron_size">Para que tarde un minuto exacto, el anillo tiene que medir 47 milímetros de lado a lado. No se ha elegido: sale de lo que pesa un electrón y de la constante de Planck. La aguja de las horas es un muón, que es como un electrón pero pesa 207 veces más, y su anillo mide 25,3 milímetros.</string>
+    <string name="electron_coin">Aquí está a su tamaño. Compruébalo con una moneda de 2 €: puesta en el centro, tapa justo el anillo de dentro.</string>
+    <string name="electron_size_fit">si no cuadra con la moneda</string>
+    <string name="electron_no_room">En esta pantalla no cabe a su tamaño, así que está más pequeño.</string>
+    <string name="electron_field">Con el anillo solo, el electrón volvería cada minuto al mismo sitio. Lo que lo hace avanzar una rayita es un campo magnético que pasa por dentro, de 20 femtoteslas: del orden del que se mide junto a la cabeza de una persona que piensa.</string>
+    <string name="electron_spoilt_title">Mirar lo estropea</string>
+    <string name="electron_spoilt">Para saber dónde está el electrón hay que mirarlo, y al mirarlo deja de estar en treinta sitios y aparece en uno, al azar. Desde ahí empieza otra vez, y el reloj ya va mal: marca otro minuto, y se junta sesenta segundos después de tu mirada. Solo se puede mirar sin romper nada en el instante en que está entero, y eso dura unas dos centésimas de segundo. Inténtalo: toca el reloj justo en punto.</string>
+    <string name="electron_true_title">Qué hay de verdad</string>
+    <string name="electron_true">La ecuación es la de Schrödinger, y el teléfono la está resolviendo ahora mismo. Las curvas oscuras son los sitios donde el electrón no puede estar: no están dibujadas, salen solas. El borde de cada anillo es ahora, y hacia dentro está su pasado: seis segundos en el de fuera, las últimas horas en el de dentro.</string>
+    <string name="electron_false">Lo que no existe es el aparato. Habría que enfriar el electrón a medio nanokelvin y que en un minuto no lo rozara nada. Y un muón dura dos millonésimas de segundo.</string>
 
     <string name="reminder_add">Nuevo recordatorio</string>
     <string name="reminder_hint">¿Qué hay que recordar?</string>
@@ -251,8 +325,12 @@
     <string name="overlay_intro_message">Cuando una cuenta atrás corre y sales de la app, un pequeño reloj de arena puede flotar sobre todo lo demás, vaciándose en tiempo real. Necesita el permiso de superposición: concédelo ahora y olvídate, o hazlo más tarde desde Ajustes.</string>
     <string name="overlay_intro_grant">Permitir</string>
     <string name="overlay_intro_later">Más tarde</string>
-    <string name="egg_countdown">Estás a %1$d toques de ser batería</string>
-    <string name="egg_unlocked">🥁 Ya eres una máquina de ritmo</string>
+    <plurals name="egg_countdown">
+        <item quantity="one">A un toque hay otro reloj</item>
+        <item quantity="many">A %1$d toques hay otro reloj</item>
+        <item quantity="other">A %1$d toques hay otro reloj</item>
+    </plurals>
+    <string name="egg_unlocked">⚛ No lo mires mucho</string>
 
     <!-- Alarmas: repeticiones, cambios sin guardar y la proxima vez que suena. -->
     <string name="alarm_remove_time_title">¿Quitar esta repetición?</string>

@@ -644,7 +644,7 @@ class SettingsActivity : AppCompatActivity() {
     /** The simple menu: only what the average user comes looking for. */
     class RootSettingsFragment : Screen() {
 
-        /** Taps so far on the version row. Seven opens the hidden metronome. */
+        /** Taps so far on the version row. Seven opens the clock behind it — see [ElectronActivity]. */
         private var versionTaps = 0
 
         /**
@@ -905,7 +905,7 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 "pref_version" -> {
                     // In the finest Android tradition: seven taps on the
-                    // version number and you're a drummer now.
+                    // version number, and there is a clock behind it.
                     versionTaps++
                     when {
                         versionTaps >= 7 -> {
@@ -913,11 +913,11 @@ class SettingsActivity : AppCompatActivity() {
                             Toast.makeText(
                                 requireContext(), R.string.egg_unlocked, Toast.LENGTH_SHORT
                             ).show()
-                            startActivity(Intent(requireContext(), BpmActivity::class.java))
+                            startActivity(Intent(requireContext(), ElectronActivity::class.java))
                         }
                         versionTaps >= 4 -> Toast.makeText(
                             requireContext(),
-                            getString(R.string.egg_countdown, 7 - versionTaps),
+                            resources.getQuantityString(R.plurals.egg_countdown, 7 - versionTaps, 7 - versionTaps),
                             Toast.LENGTH_SHORT
                         ).show()
                     }

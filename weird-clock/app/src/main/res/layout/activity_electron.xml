@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The clock first, by itself, and how it is read under it: see ElectronActivity. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/electron_page"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/app_background"
+    android:clipToPadding="false"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingBottom="40dp">
+
+        <TextView
+            android:id="@+id/electron_title"
+            style="@style/ElectronHeading"
+            android:gravity="center_horizontal"
+            android:paddingTop="20dp"
+            android:text="@string/electron_title"
+            android:textSize="30sp" />
+
+        <TextView
+            android:id="@+id/electron_lead"
+            style="@style/ElectronWords"
+            android:layout_marginTop="2dp"
+            android:gravity="center_horizontal"
+            android:text="@string/electron_lead"
+            android:textColor="@color/text_secondary" />
+
+        <com.em87.weirdclock.ElectronClockView
+            android:id="@+id/electron_clock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/electron_title"
+            android:keepScreenOn="true" />
+
+        <TextView
+            android:id="@+id/electron_time"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFeatureSettings="tnum"
+            android:textColor="@color/text_primary"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <!-- Three lines of it there may be, and nothing under it moves for that. -->
+        <TextView
+            android:id="@+id/electron_says"
+            style="@style/ElectronWords"
+            android:layout_marginTop="2dp"
+            android:gravity="center_horizontal"
+            android:minLines="3" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/electron_look"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/electron_look" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/electron_how"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/electron_how" />
+
+        <TextView
+            android:id="@+id/electron_read"
+            style="@style/ElectronHeading"
+            android:text="@string/electron_read_title" />
+
+        <TextView
+            style="@style/ElectronWords"
+            android:text="@string/electron_read_minute" />
+
+        <com.em87.weirdclock.ElectronFigure
+            android:id="@+id/electron_seconds"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="10dp"
+            android:contentDescription="@string/electron_read_figure" />
+
+        <TextView
+            style="@style/ElectronWords"
+            android:text="@string/electron_read_between" />
+
+        <TextView
+            style="@style/ElectronWords"
+            android:text="@string/electron_read_hour" />
+
+        <TextView
+            style="@style/ElectronHeading"
+            android:text="@string/electron_why_title" />
+
+        <TextView
+            style="@style/ElectronWords"
+            android:text="@string/electron_why" />
+
+        <com.em87.weirdclock.ElectronFigure
+            android:id="@+id/electron_hands"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="12dp"
+            android:contentDescription="@string/electron_why_figure" />
+
+        <SeekBar
+            android:id="@+id/electron_moment"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginHorizontal="12dp"
+            android:contentDescription="@string/electron_why_figure"
+            android:max="60"
+            android:progress="20" />
+
+        <TextView
+            android:id="@+id/electron_repeats"
+            style="@style/ElectronWords"
+            android:layout_marginTop="0dp"
+            android:minLines="2"
+            android:textColor="@color/text_secondary" />
+
+        <TextView
+            style="@style/ElectronHeading"
+            android:text="@string/electron_primes_title" />
+
+        <TextView
+            style="@style/ElectronWords"
+            android:text="@string/electron_primes" />
+
+        <com.em87.weirdclock.ElectronFigure
+            android:id="@+id/electron_primes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="10dp"
+            android:contentDescription="@string/electron_primes_title" />
+
+        <TextView
+            style="@style/ElectronHeading"
+            android:text="@string/electron_size_title" />
+
+        <TextView
+            style="@style/ElectronWords"
+            android:text="@string/electron_size" />
+
+        <TextView
+            android:id="@+id/electron_coin"
+            style="@style/ElectronWords"
+            android:text="@string/electron_coin" />
+
+        <LinearLayout
+            android:id="@+id/electron_fit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/electron_smaller"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="56dp"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/electron_smaller"
+                android:text="−"
+                android:textSize="22sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/electron_bigger"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="56dp"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/electron_bigger"
+                android:text="+"
+                android:textSize="22sp" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/electron_size_fit"
+                android:textColor="@color/text_secondary"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/ElectronWords"
+            android:text="@string/electron_field" />
+
+        <TextView
+            style="@style/ElectronHeading"
+            android:text="@string/electron_spoilt_title" />
+
+        <TextView
+            style="@style/ElectronWords"
+            android:text="@string/electron_spoilt" />
+
+        <TextView
+            style="@style/ElectronHeading"
+            android:text="@string/electron_true_title" />
+
+        <TextView
+            style="@style/ElectronWords"
+            android:text="@string/electron_true" />
+
+        <TextView
+            style="@style/ElectronWords"
+            android:text="@string/electron_false" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

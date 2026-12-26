@@ -305,8 +305,77 @@
     <string name="countdown_finished">Countdown finished</string>
     <string name="countdown_cancel">Cancel</string>
 
-    <string name="bpm_tap_hint">Tap the beat — anywhere up here</string>
-    <string name="bpm_metronome_hint">Tap the metronome and it keeps your beat</string>
+    <!-- The hidden clock: ElectronActivity. -->
+    <string name="electron_title">If nobody looks</string>
+    <string name="electron_lead">A clock with one electron in it, life-size.</string>
+    <string name="electron_lead_small">A clock with one electron in it.</string>
+    <string name="electron_look">Look</string>
+    <string name="electron_set_right">Set it right</string>
+    <string name="electron_how">How to read it</string>
+    <string name="electron_smaller">Smaller</string>
+    <string name="electron_bigger">Bigger</string>
+
+    <!-- What it says underneath, every second. -->
+    <string name="electron_on_the_dot">On the dot: it is whole, and on its minute.</string>
+    <string name="electron_opposite">Whole again, but right across the ring.</string>
+    <plurals name="electron_places">
+        <item quantity="one">It is in one place.</item>
+        <item quantity="other">It is in %1$d places at once.</item>
+    </plurals>
+    <string name="electron_prime">%1$s %2$d is prime.</string>
+    <string name="electron_prime_divides">%1$s %2$d is prime, but it divides 60.</string>
+    <string name="electron_one">%1$s It looks prime, but 1 does not count.</string>
+    <string name="electron_forty_nine">%1$s It looks prime, and it is 7 × 7.</string>
+
+    <!-- What whoever looks finds. -->
+    <string name="electron_found_whole">On the dot! It was whole at minute %1$d, and there it still is. It is the only moment when it can be looked at.</string>
+    <string name="electron_found_lucky">It could have been in many places, and the right one came up: minute %1$d. You were lucky.</string>
+    <string name="electron_found_opposite">You looked at second 30: it was whole, but across the ring. Now it is half an hour out.</string>
+    <plurals name="electron_found_fast">
+        <item quantity="one">It could have been in many places. You looked, and it is in one: minute %2$d. Now it is a minute fast.</item>
+        <item quantity="other">It could have been in many places. You looked, and it is in one: minute %2$d. Now it is %1$d minutes fast.</item>
+    </plurals>
+    <plurals name="electron_found_slow">
+        <item quantity="one">It could have been in many places. You looked, and it is in one: minute %2$d. Now it is a minute slow.</item>
+        <item quantity="other">It could have been in many places. You looked, and it is in one: minute %2$d. Now it is %1$d minutes slow.</item>
+    </plurals>
+    <string name="electron_hours_lucky">You looked at the hour hand, and it was where it should be. You were lucky.</string>
+    <plurals name="electron_hours_fast">
+        <item quantity="one">You looked at the hour hand. It could have been in many places and now it is in one: an hour fast.</item>
+        <item quantity="other">You looked at the hour hand. It could have been in many places and now it is in one: %1$d hours fast.</item>
+    </plurals>
+    <plurals name="electron_hours_slow">
+        <item quantity="one">You looked at the hour hand. It could have been in many places and now it is in one: an hour slow.</item>
+        <item quantity="other">You looked at the hour hand. It could have been in many places and now it is in one: %1$d hours slow.</item>
+    </plurals>
+    <string name="electron_right_again">Right again: it is as if nobody had looked.</string>
+
+    <!-- How it is read, and why. -->
+    <string name="electron_read_title">How to read it</string>
+    <string name="electron_read_minute">The outer ring is the minutes’. At second zero all the lights come together in one, and that light is on the mark of the minute: at twenty past, on the 4. It is the minute hand, and it is only there at that instant.</string>
+    <string name="electron_read_figure">Twenty past ten at four moments: at second 0, one light on the 4; at 12, five lights; at 20, three; at 30, one across the ring.</string>
+    <string name="electron_read_between">Until the next minute it is in several places at once, always evenly spread: five at second 12, three at 20, thirty at 23. At 30 it is whole again, but right across the ring. In between there is no way to read the minute: you have to wait for them to come together.</string>
+    <string name="electron_read_hour">The inner ring is the hours’, and goes the same way, but sixty times slower: it comes together on its number on the hour, and right across at half past. What it does goes down the red well, and for a while a lighter arc in it points at the hour that has just struck.</string>
+    <string name="electron_why_title">Why it comes together</string>
+    <string name="electron_why">An electron is not a little ball. It is a sum of waves that go round the ring, and each has a hand that turns at a pace of its own: the first, once a minute; the second, 4 times; the third, 9; the fourth, 16. They go by squares, as energy does. When they all point up, the waves add up in a single point, and there is the electron, whole. An instant later they no longer agree, and it comes apart.</string>
+    <string name="electron_why_figure">The first thirty hands, with the turns each makes in a minute, at the second on the slider</string>
+    <string name="electron_all_up">Second %1$d. All of them up: the electron is whole.</string>
+    <string name="electron_all_across">Second %1$d. One down, one up, and so on: it is whole, but right across the ring.</string>
+    <string name="electron_repeats">Second %1$d. The drawing repeats every %2$d: it is in %2$d places.</string>
+    <string name="electron_repeats_over">Second %1$d. The drawing repeats every %2$d, upside down each time: it is in %2$d places.</string>
+    <string name="electron_primes_title">It knows which seconds are prime</string>
+    <string name="electron_primes">The fuller the box, the more places it is in. In gold, the thirty places of the primes from 7 to 59. In red, two impostors: 1, and 49, which is 7 × 7. Nobody has told it what a prime number is: the phone solves the equation, and puts a light where the electron turns up.</string>
+    <string name="electron_size_title">It would fit in a pocket watch</string>
+    <string name="electron_size">For it to take exactly a minute, the ring has to be 47 millimetres across. Nobody chose that: it comes from what an electron weighs and from Planck’s constant. The hour hand is a muon, which is like an electron but weighs 207 times as much, and its ring is 25.3 millimetres.</string>
+    <string name="electron_coin">Here it is life-size. Check it with a €2 coin: put in the middle, it just covers the inner ring.</string>
+    <string name="electron_size_fit">if it does not match the coin</string>
+    <string name="electron_no_room">There is no room for it on this screen at its own size, so it is smaller.</string>
+    <string name="electron_field">With the ring alone, the electron would come back to the same place every minute. What moves it on by a mark is a magnetic field through the ring, of 20 femtoteslas: about what is measured beside the head of somebody who is thinking.</string>
+    <string name="electron_spoilt_title">Looking spoils it</string>
+    <string name="electron_spoilt">To know where the electron is you have to look at it, and when you do it stops being in thirty places and turns up in one, at random. From there it starts again, and the clock is wrong: it shows another minute, and comes together sixty seconds after your look. It can only be looked at without breaking anything at the instant when it is whole, and that lasts some two hundredths of a second. Try it: touch the clock right on the dot.</string>
+    <string name="electron_true_title">How much of it is true</string>
+    <string name="electron_true">The equation is Schrödinger’s, and the phone is solving it right now. The dark curves are the places where the electron cannot be: nobody drew them, they come out by themselves. The rim of each ring is now, and inwards lies its past: six seconds in the outer one, the last few hours in the inner one.</string>
+    <string name="electron_false">What does not exist is the apparatus. The electron would have to be cooled to half a nanokelvin, and nothing could brush against it for a minute. And a muon lasts two millionths of a second.</string>
 
     <string name="reminder_add">New reminder</string>
     <string name="reminder_hint">What needs remembering?</string>
@@ -317,8 +386,11 @@
     <string name="overlay_intro_message">When a countdown is running and you leave the app, a little hourglass can float over everything else, draining in real time. It needs the draw-over-apps permission — grant it now and forget about it, or do it later from Settings.</string>
     <string name="overlay_intro_grant">Allow</string>
     <string name="overlay_intro_later">Later</string>
-    <string name="egg_countdown">You are %1$d taps away from being a drummer</string>
-    <string name="egg_unlocked">🥁 You are now a rhythm machine</string>
+    <plurals name="egg_countdown">
+        <item quantity="one">There is another clock one tap away</item>
+        <item quantity="other">There is another clock %1$d taps away</item>
+    </plurals>
+    <string name="egg_unlocked">⚛ Do not look at it too much</string>
     <string name="a11y_city_time">%1$s, %2$s</string>
     <string name="a11y_hours">%1$d hours</string>
     <string name="a11y_minutes">%1$d minutes</string>

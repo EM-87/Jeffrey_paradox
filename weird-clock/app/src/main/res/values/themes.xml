@@ -61,6 +61,26 @@
         <item name="android:textSize">14sp</item>
     </style>
 
+    <!-- The hidden clock's page: what it says, and what it says it under. -->
+    <style name="ElectronWords">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">20dp</item>
+        <item name="android:layout_marginEnd">20dp</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:lineSpacingMultiplier">1.18</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="ElectronHeading" parent="ElectronWords">
+        <item name="android:layout_marginTop">34dp</item>
+        <item name="android:accessibilityHeading">true</item>
+        <item name="android:fontFamily">serif</item>
+        <item name="android:lineSpacingMultiplier">1</item>
+        <item name="android:textSize">26sp</item>
+    </style>
+
     <!-- The widget's own configuration screen: a panel over the home
          screen, not an app that has been launched. Floating, so what is
          behind it stays visible and backing out reads as closing a box

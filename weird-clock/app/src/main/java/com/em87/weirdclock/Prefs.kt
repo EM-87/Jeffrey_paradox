@@ -33,6 +33,9 @@ object Prefs {
      */
     const val VISIT_OVER = "pref_visit_over"
 
+    /** By how much the hidden clock's size was put right, for a phone that does not know its own — see [ElectronActivity]. */
+    const val ELECTRON_FIT = "pref_electron_fit"
+
     /**
      * How many times the volume keys have been shown working a watch, and
      * whether they have been used on one — see [VolumeKeysHint]. Not

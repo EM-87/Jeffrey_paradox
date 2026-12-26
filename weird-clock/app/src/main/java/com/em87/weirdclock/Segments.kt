@@ -777,9 +777,8 @@ object Segments {
     /**
      * The seven-bar mask for a digit, or nothing lit if it is not one.
      *
-     * For the two places that lay a seven-bar row out themselves — the
-     * dial's readout and the metronome — and want the table without the
-     * rest of this.
+     * For the dial's readout, which lays a seven-bar row out itself and
+     * wants the table without the rest of this.
      */
     fun seven(c: Char): Int = masksOf(Kind.SEVEN, c)?.single() ?: 0
 
