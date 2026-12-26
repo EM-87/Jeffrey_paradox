@@ -658,6 +658,73 @@ class LumeTest {
 
     private data class Quad(val deg: Double, val what: String, val from: Double, val to: Double)
 
+    /** The light [map] has along a hand fallen as [b] says, over what [bare] has there: every pixel of the way from its middle to its tip, and the other way to its tail. */
+    private fun along(b: DialDebris.Body, map: Bitmap, bare: Bitmap): List<Int> {
+        val a = Math.toRadians(b.angleDeg.toDouble())
+        return (-b.halfLen.toInt()..b.halfLen.toInt()).map { d ->
+            val x = (b.x + sin(a) * d).toInt().coerceIn(0, side - 1)
+            val y = (b.y - cos(a) * d).toInt().coerceIn(0, side - 1)
+            Color.green(map.getPixel(x, y)) - Color.green(bare.getPixel(x, y))
+        }
+    }
+
+    /**
+     * "Tontería, pero cuando las agujas se caen desaparece el glow in the
+     * dark." The paint is on the hand and not on its place: the moment they
+     * come off nothing of it changes, and where they roll to it goes, on
+     * the same stretch of each and as bright.
+     */
+    @Test
+    fun `the paint goes with the hands when they come off`() {
+        // The whole clock stands, and not only the dial: hands that come off
+        // are no longer frozen at any hour.
+        TimeKeeper.standingAtForTest = at(22, 10, 30)
+        for (paint in listOf(LumePaint.GREEN, LumePaint.TRITIUM)) for (mirrored in listOf(false, true)) {
+            val view = clock(lume = true, night = true, since = 600_000L, paint = paint)
+            view.mirrored = mirrored
+            fun both(): Pair<Bitmap, Bitmap> {
+                view.lume = true
+                val lit = shot(view)
+                view.lume = false
+                val bare = shot(view)
+                view.lume = true
+                return lit to bare
+            }
+            val (on, onBare) = both()
+            view.knockHandsOff()
+            val hands = view.debrisForTest().filter { it.kind == DialDebris.Kind.HAND }
+            assertEquals(3, hands.size)
+            // As they were, on the hands where they stood: the bodies have not moved yet.
+            val stood = hands.associate { it.hand to along(it, on, onBare) }
+            val (off, offBare) = both()
+            save(off, "lume-fallen-${paint.name.lowercase()}-$mirrored")
+            for (b in hands) {
+                val now = along(b, off, offBare)
+                val was = stood.getValue(b.hand)
+                assertTrue("there was no paint on the ${b.hand}", was.maxOrNull()!! > 40)
+                val worst = was.indices.maxByOrNull { Math.abs(was[it] - now[it]) }!!
+                // But where one hand is laid over another, which they are in another order when they lie.
+                val apart = was.indices.count { Math.abs(was[it] - now[it]) > 12 }
+                println("MEASURE ${paint.name}, mirrored $mirrored, the ${b.hand} come off: at worst ${was[worst]} was ${now[worst]}, $apart of ${was.size} pixels apart")
+                assertTrue("the paint of the ${b.hand} went when it came off: $apart of ${was.size}", apart <= was.size / 12)
+            }
+            // Three seconds of rolling about.
+            repeat(180) {
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(16))
+                view.draw(Canvas(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)))
+            }
+            val (lies, liesBare) = both()
+            save(lies, "lume-lies-${paint.name.lowercase()}-$mirrored")
+            for (b in view.debrisForTest().filter { it.kind == DialDebris.Kind.HAND }) {
+                val lit = along(b, lies, liesBare).count { it > 40 }
+                val was = stood.getValue(b.hand).count { it > 40 }
+                println("MEASURE the ${b.hand} where it lies: $lit pixels of paint, and $was where it stood")
+                assertTrue("no paint on the ${b.hand} where it lies: $lit of $was", lit > was * 0.8)
+            }
+        }
+        TimeKeeper.standingAtForTest = null
+    }
+
     /**
      * Charged past its full colour, what is over spills round the paint,
      * wider and brighter the more there is; at its colour or under it, the

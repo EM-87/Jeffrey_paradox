@@ -314,32 +314,31 @@ class ClockView @JvmOverloads constructor(
     }
 
     /**
-     * The paint on [hand] at [angleDeg]: a strip along the middle of the
-     * hour and minute hands, its light added to the hand's own, the hand
-     * taken down to [keep] of 255 — see [Lume.over]; or towards the end of
-     * the second hand a dot of it, as at the hours — see [drawLumeDot]. Or
-     * a tube let into each of the three — see [drawTube].
+     * The paint on [hand], which goes from [hole], where the axle goes
+     * through it, to [tip]: a strip along the middle of the hour and minute
+     * hands, its light added to the hand's own, the hand taken down to
+     * [keep] of 255 — see [Lume.over]; or towards the end of the second
+     * hand a dot of it, as at the hours — see [drawLumeDot]. Or a tube let
+     * into each of the three — see [drawTube]. Wherever the hand is: it is
+     * painted on it, and goes with it off the axle — see [drawFallenBodies].
      */
-    private fun drawLumeOn(canvas: Canvas, cx: Float, cy: Float, r: Float, hand: Hand, angleDeg: Float, light: LumeNow, keep: Int) {
+    private fun drawLumeOn(canvas: Canvas, r: Float, hand: Hand, hole: PointF, tip: PointF, light: LumeNow, keep: Int) {
         val width = r * widthOf(hand) * faceScale()
-        val reach = handReach(hand)
+        fun along(share: Float) = PointF(hole.x + (tip.x - hole.x) * share, hole.y + (tip.y - hole.y) * share)
         if (lumeKind.tubes) {
             val across = if (hand == Hand.SECOND) width * LUME_DOT else width * 2f * LUME_STRIP
             val ends = if (hand == Hand.SECOND) TUBE_ON_SECOND else TUBE_ON_HAND
-            drawTube(
-                canvas, pointAt(cx, cy, angleDeg, reach * ends[0]), pointAt(cx, cy, angleDeg, reach * ends[1]),
-                across, light, keptOf(paintOf(hand).color, keep), keep
-            )
+            drawTube(canvas, along(ends[0]), along(ends[1]), across, light, keptOf(paintOf(hand).color, keep), keep)
             return
         }
         if (hand == Hand.SECOND) {
-            val dot = pointAt(cx, cy, angleDeg, reach * LUME_DOT_AT)
+            val dot = along(LUME_DOT_AT)
             drawLumeDot(canvas, dot.x, dot.y, width * LUME_DOT, light, keep)
             return
         }
         val body = keptOf(paintOf(hand).color, keep)
-        val from = pointAt(cx, cy, angleDeg, reach * LUME_FROM)
-        val to = pointAt(cx, cy, angleDeg, reach * LUME_TO)
+        val from = along(LUME_FROM)
+        val to = along(LUME_TO)
         val across = width * 2f * LUME_STRIP
         drawLumeRound(light, body, body, keep) { wide ->
             lumePaint.strokeWidth = across * wide
@@ -6189,10 +6188,10 @@ class ClockView @JvmOverloads constructor(
                 body
             )
             body.colorFilter = null
-            if (glow > 0f) drawLumeOn(canvas, cx, cy, r, hand, angle, lumeNow, keep)
+            if (glow > 0f) drawLumeOn(canvas, r, hand, PointF(cx, cy), pointAt(cx, cy, angle, handReach(hand)), lumeNow, keep)
         }
 
-        drawFallenBodies(canvas)
+        drawFallenBodies(canvas, r, dim, if (glow > 0f) lumeNow else null, keep)
 
         if (!lcd()) {
             centerDotPaint.colorFilter = dim
@@ -7190,7 +7189,17 @@ class ClockView @JvmOverloads constructor(
         canvas.restore()
     }
 
-    private fun drawFallenBodies(canvas: Canvas) {
+    /**
+     * What has come off and lies in the case: taken down by [dim] with the
+     * dial it lies on, and the hands with their paint on them, shining as
+     * it did — [light], or null for one that is not showing. "Cuando las
+     * agujas se caen desaparece el glow in the dark": it was drawn on the
+     * hands that stand and on no other, and a knock in the dark put out
+     * the very thing they are to be found by.
+     */
+    private fun drawFallenBodies(canvas: Canvas, r: Float, dim: android.graphics.ColorFilter?, light: LumeNow?, keep: Int) {
+        if (debris.bodies.isEmpty()) return
+        for (paint in fallenPaints) paint.colorFilter = dim
         for (b in debris.bodies) {
             when (b.kind) {
                 DialDebris.Kind.NUMERAL -> {
@@ -7242,14 +7251,29 @@ class ClockView @JvmOverloads constructor(
                         else -> paintOf(b.hand ?: Hand.HOUR)
                     }
                     paint.strokeWidth = b.strokeWidth
-                    canvas.drawLine(
-                        b.x - dirX * b.halfLen, b.y - dirY * b.halfLen,
-                        b.x + dirX * b.halfLen, b.y + dirY * b.halfLen,
-                        paint
-                    )
+                    val tip = PointF(b.x + dirX * b.halfLen, b.y + dirY * b.halfLen)
+                    canvas.drawLine(b.x - dirX * b.halfLen, b.y - dirY * b.halfLen, tip.x, tip.y, paint)
+                    val hand = b.hand
+                    if (light != null && hand != null && b.kind == DialDebris.Kind.HAND) {
+                        drawLumeOn(canvas, r, hand, holeOf(b, hand, r), tip, light, keep)
+                    }
                 }
             }
         }
+        for (paint in fallenPaints) paint.colorFilter = null
+    }
+
+    /** Everything a piece that has come off is drawn with. */
+    private val fallenPaints: Array<Paint> by lazy {
+        arrayOf(numeralPaint, datePaint, moonLitPaint, moonDarkPaint, moonRimPaint, fastHandPaint, hourHandPaint, minuteHandPaint, secondHandPaint)
+    }
+
+    /** Where the axle went through a fallen [hand]: as far from its tail as when it was on. */
+    private fun holeOf(b: DialDebris.Body, hand: Hand, r: Float): PointF {
+        val tail = r * tailOf(hand) * faceScale()
+        val along = 2f * b.halfLen * tail / (tail + handReach(hand)) - b.halfLen
+        val rad = Math.toRadians(b.angleDeg.toDouble())
+        return PointF(b.x + sin(rad).toFloat() * along, b.y - cos(rad).toFloat() * along)
     }
 
     /**
@@ -8922,7 +8946,8 @@ class ClockView @JvmOverloads constructor(
             if (song.chord != null && wasIn == null && grabbedBody != null) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         } else if (singers != null && singing) {
             // Come to rest: everybody's own note, whoever was in front still
-            // there, for a moment; and for longer if it is a chord.
+            // there, for a moment, and for longer if it is a chord; or, let
+            // go of by a hand, no more.
             singing = false
             singers.sing(song.still(SkySong.dayOf(at), foremost, voicesThere(at)))
             val stays = when {
