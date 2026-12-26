@@ -2683,3 +2683,74 @@ Lo que queda, y lo que conviene saber:
 - **Lo siguiente, encargado ya**: el reloj del electrón escondido tras la versión, la ayuda para los gestos, las
   nubes que cambian de mapa sin salto, el globo a la altura del salvapantallas del iPhone, y el planetario desde el
   nacimiento del universo hasta su final.
+
+## Un electrón, un dedo que enseña y la luz de la Luna: la 40.42 (26 de diciembre)
+
+> Mira a ver si puedes incluir el reloj de electrón que me regalaste en la opción que actualmente cubre el contador
+> de BPM, haciendo click en la versión, a modo de reloj oculto […] Incluye también explicación de su lectura porque a
+> cualquiera le pilla desprevenido. […] En el reloj «atómico» no incluyas el haiku de Papá Noel.
+
+- **Siete toques en la versión abren un reloj con un solo electrón**, a tamaño natural: 47 milímetros, que es lo que
+  tiene que medir el anillo para que la ecuación de Schrödinger lo devuelva entero cada minuto. El teléfono la
+  resuelve mientras se mira. El contador de BPM ya no está; el haiku tampoco.
+- **Debajo, cómo se lee**: qué está haciendo en cada segundo, las diez y veinte en cuatro momentos, por qué se junta,
+  por qué sabe qué segundos son primos, y qué hay de verdad en ello y qué no. Se comprueba con una moneda de 2 euros.
+
+> Procede también con la ayuda para los gestos, que me da que va a ser un trabajo considerable, son muchas opciones.
+
+- **«Gestos», el dedo de arriba a la derecha en los ajustes**, desde cualquiera de sus páginas. Son 45, repartidos en
+  diez partes, y empieza por el reloj que se lleva puesto. Los hace un dedo dibujado, sobre el reloj de verdad y no
+  sobre un vídeo, con una frase debajo. Si se pone el dedo propio, el reloj responde al propio; al quitarlo, sigue
+  enseñando. El orden de las filas de los ajustes no se ha tocado.
+- **Haciéndola apareció un fallo de la app**: un número con una aguja cerca no respondía al toque. Con las tres
+  agujas en marcha, en cualquier momento, le pasaba a cerca de un tercio de los doce. Corregido.
+- **No están en ella**: el reloj de arena que flota sobre otras apps, la tarjeta del tiempo por dentro, y la barra de
+  las horas de noche en los ajustes.
+
+> ¿Aún queda algún problema con el velo lunar?
+
+- **Quedaban dos, medidos en 32 noches del satélite de la NASA.** El velo era el mismo en todo el lado de la noche
+  donde ella está fuera, y todavía un poco después de ponerse, con un borde que se veía; ahora adelgaza según baja: a
+  40 grados de altura es el 72 % del que da en lo alto, a 12 grados el 31 %. Y entre media y llena daba hasta un
+  tercio de más.
+
+> ¿Te encuentras a gusto con el reloj de arena? Especialmente teniendo en cuenta el nivel matemático y de exigencia de
+> esta app.
+
+- **Como reloj, sí; como arena, no.** Medido en una cuenta de 3 minutos y en otra de una hora. La que queda arriba es
+  la que toca, con un grano de diferencia como mucho entre 3.758. Lo demás:
+  - Arriba hace un montículo sobre el cuello, donde en uno de verdad hay un embudo.
+  - El montón de abajo se planta a 41 grados en la cuenta de 3 minutos y a 11 en la de una hora. La arena seca se
+    planta siempre a lo mismo, a unos 34.
+  - Un grano tarda 2,9 segundos del cuello al fondo, siempre a la misma velocidad. En un cristal de ese tamaño es una
+    décima, y acelerando.
+  - Baja como si el cristal fuera una lámina y no estuviera torneado: con un 10 % por caer está al 36 % de la altura,
+    y en uno de verdad estaría al 49 % y se vaciaría de golpe al final.
+- **Propuesto, no hecho**: arena nueva, por volumen, con su embudo, su ángulo y su chorro en caída libre, y rayas de
+  minutos en el cristal.
+
+Rotas a propósito 52 cosas de lo nuevo, ocho no las notaba ninguna prueba al principio. Seis tienen ya la suya: que al
+girar el teléfono de verdad la ayuda siga donde iba, y con las palabras al lado del reloj… Las otras dos no las notaba
+nadie porque daban lo mismo: una sobraba y se quitó.
+
+Suite entera: 2945 pruebas. La pasada larga dejó cuatro sin pasar, y las cuatro están corregidas: una nota suelta de lo
+que describía, una prueba que cambiaba la zona horaria por su cuenta, **dos textos en español que no cabían en su fila de
+los ajustes** («Reloj blando, como los de Dalí» ahora es «Reloj blando, a lo Dalí», y el de alinear el reloj de sol tiene
+una línea menos), y una aguja de la ayuda que no volvía a la hora, que era de la prueba y no de la app: otra anterior
+dejaba un muelle a medias, y desde entonces no se movía ninguno. Las de los textos en español no estaban en ninguna de las
+listas con que se pasa la suite; ahora sí, y se ha comprobado que no falta ninguna más. Tras los últimos arreglos se han
+vuelto a pasar las 61 que los tocan, no la suite entera.
+
+Lint dio un error: los títulos de la página del electrón solo lo eran, para quien la recorre de oído, desde Android 9.
+Ahora lo son en todos. Quedan 0 errores y 117 avisos, dos más que en la 40.41. APK 40.42 (versión 223), 9 323 646 bytes
+(181 761 más que la 40.41), md5 `4644167bf8a4ee3bd13c1bf445758abe`, firmado con la misma clave de siempre (CN=Weird
+Clock, O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **Aún no la ha visto ningún teléfono.** Que el anillo del electrón mida 47 milímetros depende de que el M31 diga la
+  verdad sobre su pantalla: la moneda de 2 euros lo comprueba.
+- **Los números con una aguja cerca.** Si alguna vez parecía que la app no hacía caso al tocar uno, era esto.
+- **Lo siguiente, encargado ya**: las nubes que cambian de mapa sin salto, el globo a la altura del salvapantallas del
+  iPhone, y el planetario desde el nacimiento del universo hasta su final. Mirando lo primero ha aparecido otra cosa: el
+  globo llevado hacia atrás se pone las nubes de un día antes del que enseña. Se arregla con ello.
