@@ -555,6 +555,18 @@ class CalendarPageView @JvmOverloads constructor(
         }
     }
 
+    /** The middle of a day of the shown month, as [dayAt] reads it, and of a month of the shown year: for the help's finger. */
+    internal fun spotOfDay(day: Int): Spot {
+        val at = ((shown.get(Calendar.DAY_OF_WEEK) - firstDow()) + 7) % 7 + day - 1
+        val left = width * 0.06f
+        val top = height * 0.19f
+        return Spot(
+            left + (width * 0.94f - left) / 7f * (at % 7 + 0.5f), top + (height * 0.88f - top) / 6f * (at / 7 + 0.5f) + drop()
+        )
+    }
+
+    internal fun spotOfMonth(monthIndex: Int): Spot = monthCellCenter(monthIndex).let { Spot(it.x, it.y) }
+
     /** The day of the shown month drawn under (x, y), or null. */
     private fun dayAt(x: Float, at: Float): Int? {
         val y = at - drop()

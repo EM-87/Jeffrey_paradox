@@ -958,4 +958,119 @@
     <string name="fall_memory">el teléfono se quedó sin memoria</string>
     <string name="fall_closed">la cerró Android por hacer demasiado</string>
     <string name="fall_share">Compartir</string>
+
+    <!-- La ayuda para los gestos: el reloj de verdad con un dedo dibujado, y al lado de cada gesto, para qué es. -->
+    <string name="title_gestures">Gestos</string>
+    <string name="help_part_dial">Esfera</string>
+    <string name="help_part_digits">Dígitos</string>
+    <string name="help_part_sundial">Reloj de sol</string>
+    <string name="help_part_world">Globo</string>
+    <string name="help_part_sky">Planetario</string>
+    <string name="help_part_watches">Cronómetros</string>
+    <string name="help_part_month">Calendario</string>
+    <string name="help_part_alarms">Alarmas</string>
+    <string name="help_part_sand">Reloj de arena</string>
+    <string name="help_part_cards">Tarjetas</string>
+    <string name="help_card_weather">El tiempo</string>
+    <string name="help_example_wake">Despertar</string>
+    <string name="help_example_dentist">Dentista</string>
+
+    <string name="help_hand">Mover una aguja</string>
+    <string name="help_hand_words">Llévala adonde quieras y verás lo que viene, hasta mañana si pasas de medianoche. Al soltarla vuelve a la hora.</string>
+    <string name="help_mark">Tocar una marca</string>
+    <string name="help_mark_words">Los puntos del borde son alarmas y citas. Al tocar uno dice cuál es.</string>
+    <string name="help_numeral">Tocar un número</string>
+    <string name="help_numeral_words">Se queda marcado en rojo hasta que lo toques otra vez.</string>
+    <string name="help_size">Pellizcar</string>
+    <string name="help_size_words">Cambia el tamaño del reloj. Dos toques lo devuelven al suyo.</string>
+    <string name="help_knock">Dar un golpe al teléfono</string>
+    <string name="help_knock_words">Se caen las agujas, y con más golpes lo demás. Llévalas una a una a su eje, o toca la caja de herramientas.</string>
+
+    <string name="help_roll">Rodar una cifra</string>
+    <string name="help_roll_words">Al poner una hora cada cifra es un rodillo. Arrástrala, o lánzala y se parará sola.</string>
+    <string name="help_bar">Fundir un segmento</string>
+    <string name="help_bar_words">Con «Fundir segmentos» puesto, un toque apaga una barra y otro la enciende.</string>
+    <string name="help_bedside">Pellizcar, con el teléfono tumbado</string>
+    <string name="help_bedside_words">Cambia el tamaño de la hora. Más pequeña, debajo salen las otras ciudades.</string>
+
+    <string name="help_star">Buscar la Polar</string>
+    <string name="help_star_words">De noche, con «Sostenerlo en la mano» puesto, levanta el teléfono hacia el cielo: el reloj lo sigue, y una flecha lleva a la estrella.</string>
+    <string name="help_window">Abrir el cielo</string>
+    <string name="help_window_words">De noche, dos dedos lo agrandan hasta llenar la pantalla. Dos toques lo devuelven a su tamaño.</string>
+    <string name="help_turn_stone">Ponerlo al norte</string>
+    <string name="help_turn_stone_words">De día, con el teléfono plano en la mano, gíralo hasta que la flecha mire al norte. La sombra cae entonces donde debe.</string>
+
+    <string name="help_turn_world">Girar el mundo</string>
+    <string name="help_turn_world_words">El tiempo gira con él. Al soltarlo vuelve a ahora.</string>
+    <string name="help_spin">Lanzarlo</string>
+    <string name="help_spin_words">Suéltalo deprisa y gira solo, y los días con él. Luego vuelve a ahora.</string>
+    <string name="help_moon">Llevar la Luna</string>
+    <string name="help_moon_words">Mirando desde un polo, coge su marca en el borde: el mundo va a cuando ella esté ahí.</string>
+    <string name="help_sun">Llevar el Sol</string>
+    <string name="help_sun_words">Mirando desde encima de ti, es el Sol el que se coge.</string>
+    <string name="help_world_size">Pellizcar</string>
+    <string name="help_world_size_words">Acerca el mundo y lo aleja.</string>
+
+    <string name="help_carry">Llevar un planeta</string>
+    <string name="help_carry_words">Los demás van con él, y la fecha también. Si lo sueltas quieto, ahí se queda.</string>
+    <string name="help_throw">Lanzar un planeta</string>
+    <string name="help_throw_words">Suéltalo deprisa y sigue solo, cada vez más despacio. Un toque lo para.</string>
+    <string name="help_name">Tocar un planeta</string>
+    <string name="help_name_words">Dice cómo se llama.</string>
+    <string name="help_home">Tocar el Sol</string>
+    <string name="help_home_words">Vuelve a hoy.</string>
+    <string name="help_chord">Mantener el Sol</string>
+    <string name="help_chord_words">Va a la próxima vez que los seis planetas que conocía Kepler dan un acorde.</string>
+    <string name="help_line">Mantener el cielo vacío</string>
+    <string name="help_line_words">Va a la próxima vez que tres planetas o más se ponen en línea.</string>
+    <string name="help_far">Separar dos dedos</string>
+    <string name="help_far_words">La órbita de la Tierra llega al borde y es el calendario del año. Los días con algo apuntado dicen qué es si los tocas.</string>
+    <string name="help_arrows">Las flechas de la fecha</string>
+    <string name="help_arrows_words">Un toque va al siguiente cambio de siglo, o al anterior. Si las mantienes corre, cada vez más deprisa.</string>
+    <string name="help_date">Tocar la fecha</string>
+    <string name="help_date_words">Va a lo siguiente que pasará en el cielo.</string>
+
+    <string name="help_start">Empezar y parar</string>
+    <string name="help_start_words">El botón de la derecha. Parado, el otro lo pone a cero.</string>
+    <string name="help_lap">Apuntar vueltas</string>
+    <string name="help_lap_words">El otro botón, con el cronómetro en marcha. Toca las vueltas para verlas todas.</string>
+    <string name="help_crown">Recuperar la última medida</string>
+    <string name="help_crown_words">Con el cronómetro a cero, la corona de arriba la trae de vuelta. Sin corona, el botón de la izquierda.</string>
+    <string name="help_wind">Dar cuerda a la cuenta atrás</string>
+    <string name="help_wind_words">Lleva la aguja, o el punto del borde, a los minutos que quieras. En marcha, la corona enseña cuánto ha pasado.</string>
+    <string name="help_aside">Pasar de uno a otro</string>
+    <string name="help_aside_words">Con un dedo, hacia los lados.</string>
+    <string name="help_keys">Las teclas de volumen</string>
+    <string name="help_keys_words">La de subir empieza y para. La de bajar apunta la vuelta, o pone a cero.</string>
+
+    <string name="help_page">Pasar de mes</string>
+    <string name="help_page_words">Arrastra el nombre del mes, o toca a sus lados. Un toque en el nombre vuelve a este mes.</string>
+    <string name="help_year">Ver el año entero</string>
+    <string name="help_year_words">Junta dos dedos sobre los días. Un toque en un mes lo abre.</string>
+    <string name="help_week">Cambiar el primer día</string>
+    <string name="help_week_words">Arrastra la fila de los días de la semana: empieza en lunes o en domingo.</string>
+    <string name="help_day">Tocar un día</string>
+    <string name="help_day_words">Se abre para ver lo que tiene y apuntar algo.</string>
+
+    <string name="help_open">Tocar una tarjeta</string>
+    <string name="help_open_words">Se abre su ficha. En ella, toca un relojito para cambiar esa hora, o mantenlo para quitarla.</string>
+    <string name="help_order">Mantener y arrastrar</string>
+    <string name="help_order_words">Cambia las tarjetas de orden.</string>
+    <string name="help_stop">Parar la que suena</string>
+    <string name="help_stop_words">Desliza hasta el final. Un toque sin querer no la para.</string>
+
+    <string name="help_lean">Inclinar el teléfono</string>
+    <string name="help_lean_words">La arena cae hacia el suelo de verdad; tumbada, se para. Del revés se le da la vuelta: lo que había caído es lo que queda.</string>
+    <string name="help_stir">Remover la arena</string>
+    <string name="help_stir_words">Con un dedo, sin que cambie el tiempo.</string>
+
+    <string name="help_cards">Pasar de tarjeta</string>
+    <string name="help_cards_words">Con un dedo, hacia los lados.</string>
+    <string name="help_foot">Los botones de abajo</string>
+    <string name="help_foot_words">Llevan a cualquier tarjeta de un toque, y también de vuelta al reloj.</string>
+    <string name="help_door">La puerta del tiempo</string>
+    <string name="help_door_words">Con el sol o la luna puestos en la esfera, un toque en ellos enseña el tiempo que hace.</string>
+    <string name="help_side">Tumbar el teléfono</string>
+    <string name="help_side_words">Salen dos tarjetas a la vez, o el reloj solo. Con un dedo se pasa de unas a otras.</string>
+    <string name="help_side_words_one">Salen las dos tarjetas a la vez.</string>
 </resources>

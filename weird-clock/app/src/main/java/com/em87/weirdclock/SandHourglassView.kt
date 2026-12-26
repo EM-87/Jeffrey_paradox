@@ -311,6 +311,13 @@ class SandHourglassView @JvmOverloads constructor(
             if (seen && value) listen() else stopListening()
         }
 
+    /** Held so: which way down is on the glass — for the help, whose phone is only drawn. */
+    internal fun lean(x: Float, y: Float) {
+        gravityX = x
+        gravityY = y
+        invalidate()
+    }
+
     private fun listen() {
         if (sensorManager != null) return
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return

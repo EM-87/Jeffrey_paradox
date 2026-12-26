@@ -453,6 +453,9 @@ class ClockView @JvmOverloads constructor(
     var pinchZoomEnabled = true
     /** The seven-segment readout under the dial. */
     var showDigitalReadout = true
+
+    /** How much of the foot of the view is the row of buttons under it, which its laps stop short of: none of it where there is no row. */
+    internal var footDp = BUTTON_RESERVE_DP
         set(value) { field = value; invalidate() }
     var shakeDropEnabled = true
         set(value) {
@@ -1029,6 +1032,9 @@ class ClockView @JvmOverloads constructor(
     )
 
     private val laps = mutableListOf<Lap>()
+
+    /** For the tests: how many laps there are, and whether they are unfolded. */
+    internal fun lapsForTest(): Pair<Int, Boolean> = laps.size to lapsExpanded
 
     // The unfolded lap list: opened by a tap on the ladder, scrolled by
     // dragging, closed by another tap.
@@ -1625,6 +1631,9 @@ class ClockView @JvmOverloads constructor(
     // -------------------------------------------------------- numeral state
 
     private val selectedHours = HashSet<Int>()
+
+    /** For the tests: the numerals marked. */
+    internal fun selectedHoursForTest(): Set<Int> = selectedHours.toSet()
 
     /** Fired when the highlighted hours change, so the widget can match. */
     var onSelectedHoursChanged: ((Set<Int>) -> Unit)? = null
@@ -3704,6 +3713,84 @@ class ClockView @JvmOverloads constructor(
     }
 
     // -------------------------------------------------- fallen-body physics
+
+    // ------------------------------------------------- where things are
+
+    // On the glass, for the finger of the help to go to — see
+    // [GestureHelp], which asks as it comes down. Said here, where they are
+    // drawn and touched, and nowhere else: a help that knew by itself where
+    // the pushers are would go on pointing at where they were.
+
+    private fun PointF.spot() = Spot(x, y)
+
+    internal fun middle() = Spot(width / 2f, height / 2f)
+
+    /** A place along [hand], [share] of the way out from its axle to its tip. */
+    internal fun spotOn(hand: Hand, share: Float): Spot =
+        pointAt(width / 2f, height / 2f, angleOf(hand, currentAngles()), handReach(hand) * share).spot()
+
+    /**
+     * The hour hand or the minute hand, whichever lies more across: one that
+     * stands up has to be carried a good way round before it is being wound
+     * and not swiped past.
+     */
+    internal fun handAcross(): Hand = currentAngles().let { a ->
+        fun across(deg: Float) = kotlin.math.abs(sin(Math.toRadians(deg.toDouble())))
+        if (across(a.hour) > across(a.minute)) Hand.HOUR else Hand.MINUTE
+    }
+
+    /** Where a watch being set is taken hold of to be wound: its minutes' bead, or its hand. */
+    internal fun spotToWind(): Spot =
+        if (beaded()) beadAt(Hand.MINUTE, currentAngles(), width / 2f, height / 2f).spot() else spotOn(Hand.MINUTE, 0.7f)
+
+    internal fun spotOf(mark: DialMark): Spot = markCenter(width / 2f, height / 2f, mark.angle).spot()
+
+    internal fun spotOfNumeral(hour: Int): Spot = numeralPosition(hour, width / 2f, height / 2f, dialRadius()).spot()
+
+    /** Where that hand is lying in the case, or null with it on its axle. */
+    internal fun spotOfFallen(hand: Hand): Spot? =
+        debris.bodies.firstOrNull { it.kind == DialDebris.Kind.HAND && it.hand == hand }?.let { Spot(it.x, it.y) }
+
+    /** The start and stop, the lap and reset, and the crown: one, two and three, as [pusherAt] numbers them. */
+    internal fun spotOfPusher(which: Int): Spot = when {
+        !flat() -> (if (which == 1) 45f else if (which == 2) 315f else 0f).let {
+            plainPoint(width / 2f, height / 2f, it, boundaryRadius(it) * 1.03f).spot()
+        }
+        which == 3 && chronoRunning -> Spot(width / 2f, readoutMiddle())
+        else -> flatControlAt(which.coerceAtMost(2)).spot()
+    }
+
+    private fun readoutMiddle(): Float {
+        val digitH = readoutDigitHeight(dialRadius(), readoutText() ?: "", true)
+        return readoutTop(height / 2f, digitH, true) + digitH / 2f
+    }
+
+    /** On the few laps under the reading, which a tap unfolds. */
+    internal fun spotOfLaps(): Spot = Spot(width / 2f, ladderTapTop + dialRadius() * 0.05f)
+
+    internal fun spotOf(body: Orrery.Body): Spot = OrreryDial.positionOf(
+        body, width / 2f, height / 2f, dialRadius(), orreryMs(), orreryMoonLongitude(), orreryZoom, futureShown()
+    ).spot()
+
+    /** The sky stood [offsetMs] from today at once, all of it in sight and nothing said on it: where each thing that is shown on it begins. */
+    internal fun standOff(offsetMs: Long) {
+        winding.reset()
+        winding.nudge(offsetMs)
+        forgetTheZoom()
+        orreryZoom = 1f
+        bubbleText = null
+        invalidate()
+    }
+
+    /** The arrows either side of the sky's date, and the date. */
+    internal fun spotOfArrow(on: Boolean): Spot = (if (on) arrowOn else arrowBack).let { Spot(it.centerX(), it.centerY()) }
+
+    internal fun spotOfDate(): Spot = Spot(dateRow.centerX(), dateRow.centerY())
+
+    /** One of the days with something on them, out on the rim with the year there; null with none on it. */
+    internal fun spotOfBusyDay(): Spot? = OrreryDial.busySpot(
+        orreryBusyDays.keys, width / 2f, height / 2f, dialRadius(), orreryMs(), orreryZoom
+    )?.spot()
 
     /**
      * For the tests: where a named hand's tip is, right now.
@@ -6761,7 +6848,7 @@ class ClockView @JvmOverloads constructor(
                 // is a geometric series, so the first rung is the strip
                 // divided by what seven rungs come to — no clamp, no
                 // leftover gap above the button.
-                val bottom = height - BUTTON_RESERVE_DP * resources.displayMetrics.density
+                val bottom = height - footDp * resources.displayMetrics.density
                 val firstH = ((bottom - ghostY) / LADDER_SPAN)
                     .coerceAtLeast(digitH * 0.20f)
                 var ghostH = firstH

@@ -987,6 +987,16 @@ object OrreryDial {
         text.alpha = 255
     }
 
+    /** Where one of the [busy] days of the year on the rim is, as [dayAt] is asked: the first of them on it. */
+    fun busySpot(busy: Collection<Int>, cx: Float, cy: Float, r: Float, atMs: Long, zoom: Float): PointF? {
+        if (Orrery.dayMarkFade(zoom) <= 0f) return null
+        val first = yearStart(CivilDays.dayOf(atMs, 0))
+        val day = busy.filter { it in first until first + yearLength(first) }.minOrNull() ?: return null
+        val a = Math.toRadians(Orrery.longitude(Orrery.Body.EARTH, day * CivilDays.DAY_MS))
+        val out = r * 0.94f + r * 0.035f
+        return PointF(cx + (cos(a) * out).toFloat(), cy - (sin(a) * out).toFloat())
+    }
+
     /**
      * Which day of the year a touch outside the rim is pointing at, or null
      * if it is nowhere near the ring of dots.

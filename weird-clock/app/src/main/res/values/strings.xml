@@ -1190,4 +1190,119 @@
     <string name="fall_memory">the phone ran out of memory</string>
     <string name="fall_closed">Android closed it for doing too much</string>
     <string name="fall_share">Share</string>
+
+    <!-- The help for the gestures: the clock itself with a drawn finger on it, and by each gesture what it is for. -->
+    <string name="title_gestures">Gestures</string>
+    <string name="help_part_dial">Dial</string>
+    <string name="help_part_digits">Digits</string>
+    <string name="help_part_sundial">Sundial</string>
+    <string name="help_part_world">Globe</string>
+    <string name="help_part_sky">Planetarium</string>
+    <string name="help_part_watches">Stopwatches</string>
+    <string name="help_part_month">Calendar</string>
+    <string name="help_part_alarms">Alarms</string>
+    <string name="help_part_sand">Hourglass</string>
+    <string name="help_part_cards">Cards</string>
+    <string name="help_card_weather">Weather</string>
+    <string name="help_example_wake">Wake up</string>
+    <string name="help_example_dentist">Dentist</string>
+
+    <string name="help_hand">Move a hand</string>
+    <string name="help_hand_words">Take it where you like and see what is coming, tomorrow included if you pass midnight. Let go and it returns to the time.</string>
+    <string name="help_mark">Tap a mark</string>
+    <string name="help_mark_words">The dots on the rim are alarms and appointments. Tap one and it says which.</string>
+    <string name="help_numeral">Tap a numeral</string>
+    <string name="help_numeral_words">It stays marked in red until you tap it again.</string>
+    <string name="help_size">Pinch</string>
+    <string name="help_size_words">Changes the size of the clock. Two taps put it back.</string>
+    <string name="help_knock">Knock the phone</string>
+    <string name="help_knock_words">The hands fall off, and with more knocks so does the rest. Carry them back to the middle one by one, or tap the toolbox.</string>
+
+    <string name="help_roll">Roll a digit</string>
+    <string name="help_roll_words">While a time is being set every digit is a drum. Drag it, or throw it and it stops by itself.</string>
+    <string name="help_bar">Put a segment out</string>
+    <string name="help_bar_words">With “Poke the segments out” on, one tap puts a bar out and another lights it.</string>
+    <string name="help_bedside">Pinch, with the phone on its side</string>
+    <string name="help_bedside_words">Changes the size of the time. Make it smaller and the other cities appear below.</string>
+
+    <string name="help_star">Find the pole star</string>
+    <string name="help_star_words">By night, with “Hold it in your hand” on, lift the phone to the sky: the clock follows it, and an arrow leads to the star.</string>
+    <string name="help_window">Open the sky</string>
+    <string name="help_window_words">By night, two fingers open it until it fills the screen. Two taps put it back.</string>
+    <string name="help_turn_stone">Point it north</string>
+    <string name="help_turn_stone_words">By day, with the phone flat in your hand, turn it until the arrow points north. The shadow then falls where it should.</string>
+
+    <string name="help_turn_world">Turn the world</string>
+    <string name="help_turn_world_words">Time turns with it. Let go and it comes back to now.</string>
+    <string name="help_spin">Throw it</string>
+    <string name="help_spin_words">Let go quickly and it spins by itself, and the days with it. Then it comes back to now.</string>
+    <string name="help_moon">Carry the Moon</string>
+    <string name="help_moon_words">Seen from a pole, take her mark on the rim: the world goes to when she is there.</string>
+    <string name="help_sun">Carry the Sun</string>
+    <string name="help_sun_words">Seen from above you, it is the Sun you take.</string>
+    <string name="help_world_size">Pinch</string>
+    <string name="help_world_size_words">Brings the world closer or sends it away.</string>
+
+    <string name="help_carry">Carry a planet</string>
+    <string name="help_carry_words">The others go with it, and so does the date. Let go of it still and it stays there.</string>
+    <string name="help_throw">Throw a planet</string>
+    <string name="help_throw_words">Let go quickly and it goes on by itself, slower and slower. A touch stops it.</string>
+    <string name="help_name">Tap a planet</string>
+    <string name="help_name_words">It says its name.</string>
+    <string name="help_home">Tap the Sun</string>
+    <string name="help_home_words">Back to today.</string>
+    <string name="help_chord">Hold the Sun</string>
+    <string name="help_chord_words">Goes to the next time the six planets Kepler knew sound a chord.</string>
+    <string name="help_line">Hold the empty sky</string>
+    <string name="help_line_words">Goes to the next time three planets or more line up.</string>
+    <string name="help_far">Spread two fingers</string>
+    <string name="help_far_words">The Earth’s orbit reaches the rim and is the calendar of the year. The days with something on them say what it is when tapped.</string>
+    <string name="help_arrows">The arrows by the date</string>
+    <string name="help_arrows_words">A tap goes to the next turn of a century, or to the last. Hold one and it runs, faster and faster.</string>
+    <string name="help_date">Tap the date</string>
+    <string name="help_date_words">Goes to the next thing that will happen in the sky.</string>
+
+    <string name="help_start">Start and stop</string>
+    <string name="help_start_words">The button on the right. Stopped, the other one puts it back to zero.</string>
+    <string name="help_lap">Take laps</string>
+    <string name="help_lap_words">The other button, with the stopwatch running. Tap the laps to see them all.</string>
+    <string name="help_crown">Bring back the last reading</string>
+    <string name="help_crown_words">With the stopwatch at zero, the crown at the top brings it back. Where there is no crown, the button on the left.</string>
+    <string name="help_wind">Wind the countdown</string>
+    <string name="help_wind_words">Take the hand, or the dot on the rim, to as many minutes as you want. While it runs the crown shows how long it has been.</string>
+    <string name="help_aside">From one to the other</string>
+    <string name="help_aside_words">With one finger, sideways.</string>
+    <string name="help_keys">The volume keys</string>
+    <string name="help_keys_words">Up starts and stops it. Down takes a lap, or puts it back to zero.</string>
+
+    <string name="help_page">Turn to another month</string>
+    <string name="help_page_words">Drag the name of the month, or tap either side of it. A tap on the name comes back to this month.</string>
+    <string name="help_year">See the whole year</string>
+    <string name="help_year_words">Bring two fingers together over the days. A tap on a month opens it.</string>
+    <string name="help_week">Change the first day</string>
+    <string name="help_week_words">Drag the row of weekdays: the week starts on Monday or on Sunday.</string>
+    <string name="help_day">Tap a day</string>
+    <string name="help_day_words">It opens, to see what is on it and to write something down.</string>
+
+    <string name="help_open">Tap a card</string>
+    <string name="help_open_words">Its sheet opens. There, tap a little clock to change that time, or hold it to remove it.</string>
+    <string name="help_order">Hold and drag</string>
+    <string name="help_order_words">Changes the order of the cards.</string>
+    <string name="help_stop">Stop the one that rings</string>
+    <string name="help_stop_words">Slide all the way. A stray touch does not stop it.</string>
+
+    <string name="help_lean">Tilt the phone</string>
+    <string name="help_lean_words">The sand falls towards the real ground; on its side, it stops. Upside down turns it over: what had fallen is what is left.</string>
+    <string name="help_stir">Stir the sand</string>
+    <string name="help_stir_words">With one finger, and the time does not change.</string>
+
+    <string name="help_cards">Go to another card</string>
+    <string name="help_cards_words">With one finger, sideways.</string>
+    <string name="help_foot">The buttons at the bottom</string>
+    <string name="help_foot_words">They go to any card with one tap, and back to the clock too.</string>
+    <string name="help_door">The door to the weather</string>
+    <string name="help_door_words">With the sun or the moon on the dial, a tap on them shows what the weather is.</string>
+    <string name="help_side">Turn the phone on its side</string>
+    <string name="help_side_words">Two cards at once, or the clock alone. One finger goes from some to others.</string>
+    <string name="help_side_words_one">The two cards at once.</string>
 </resources>

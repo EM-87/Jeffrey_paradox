@@ -2132,6 +2132,18 @@ class DigitalClockView @JvmOverloads constructor(
     /** For the tests: what a finger at this point would take hold of. */
     internal fun weightUnderForTest(px: Float, py: Float): Int = weightUnder(px, py)
 
+    /** The middle of the drum worth [weight] minutes, for the help's finger — see [GestureHelp]; the middle of the clock with none laid. */
+    internal fun spotOfDrum(weight: Int): Spot =
+        grabs.firstOrNull { it.weight == weight }?.let { Spot((it.left + it.right) / 2f, (it.top + it.bottom) / 2f) }
+            ?: Spot(width / 2f, height / 2f)
+
+    /** The middle of one of the bars that can be put out: the upright ones of the first digit, top right and bottom right. */
+    internal fun spotOfBar(which: Int): Spot {
+        val row = laid.firstOrNull() ?: return Spot(width / 2f, height / 2f)
+        val bar = Segments.bars(row.kind).filter { it.x0 == it.x1 && it.x0 > 0.6f }.sortedBy { it.y0 }.let { it[which % it.size] }
+        return Spot(row.x + bar.x0 * row.cell, row.top + (bar.y0 + bar.y1) / 2f * row.height)
+    }
+
     /** For the tests: the middle of the drum worth [weight] minutes. */
     internal fun grabForTest(weight: Int): Pair<Float, Float> {
         val grab = grabs.first { it.weight == weight }

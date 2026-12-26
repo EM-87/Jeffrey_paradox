@@ -247,6 +247,24 @@ internal class Sighting {
             )
         }
 
+        /**
+         * What a phone's sensor says of it with its back to the azimuth
+         * [azDeg] and the altitude [altDeg], its top up: for the help to hold
+         * one — see [GestureHelp].
+         */
+        fun heldTo(azDeg: Double, altDeg: Double): FloatArray {
+            val az = Math.toRadians(azDeg)
+            val alt = Math.toRadians(altDeg)
+            return floatArrayOf(
+                cos(az).toFloat(), (-sin(az) * sin(alt)).toFloat(), (-sin(az) * cos(alt)).toFloat(),
+                (-sin(az)).toFloat(), (-cos(az) * sin(alt)).toFloat(), (-cos(az) * cos(alt)).toFloat(),
+                0f, cos(alt).toFloat(), (-sin(alt)).toFloat()
+            )
+        }
+
+        /** And of one lying on its back, its top to [bearing] degrees from the north. */
+        fun lying(bearing: Double): FloatArray = heldTo(bearing, -90.0)
+
         /** The same as [Shown.axes] are. */
         fun standingAxes(latitudeDeg: Double): DoubleArray {
             val phi = Math.toRadians(latitudeDeg)

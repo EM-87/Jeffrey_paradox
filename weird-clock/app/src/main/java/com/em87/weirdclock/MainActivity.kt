@@ -4032,77 +4032,21 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     }
 
     @Suppress("NotifyDataSetChanged")
-    /**
-     * Takes hold of an alarm card and carries it up or down the list.
-     *
-     * Long press to pick one up, which is the gesture everything else on a
-     * phone uses for it, and which leaves an ordinary press and an ordinary
-     * scroll alone. The card lifts while it is held, because a card being
-     * carried and a card sitting still have to look different or the
-     * gesture reads as the list having gone wrong.
-     *
-     * The list stops sorting itself the moment anything is dropped
-     * somewhere new — see [AlarmOrder].
-     */
+    /** An alarm card held down is carried up or down the list — see [AlarmDrag] — and the order written down when it is put down. */
     private fun attachAlarmDrag(list: RecyclerView) {
         alarmDragHelper = androidx.recyclerview.widget.ItemTouchHelper(
-            object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
-                androidx.recyclerview.widget.ItemTouchHelper.UP or
-                    androidx.recyclerview.widget.ItemTouchHelper.DOWN,
-                // Nothing sideways. A card swiped off the list would be an
-                // alarm deleted by a gesture that is one slip from a page
-                // change, and this app is somebody's morning.
-                0
-            ) {
-                override fun onMove(
-                    recycler: RecyclerView,
-                    holder: RecyclerView.ViewHolder,
-                    target: RecyclerView.ViewHolder
-                ): Boolean {
-                    val from = holder.bindingAdapterPosition
-                    val to = target.bindingAdapterPosition
-                    if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) {
-                        return false
-                    }
-                    AlarmOrder.moved(alarms, from, to)
-                    alarmCards.adapter.notifyItemMoved(from, to)
-                    return true
-                }
-
-                override fun onSwiped(holder: RecyclerView.ViewHolder, direction: Int) = Unit
-
-                // Not on the stage, where the list is only switches — see
-                // [dressTheAlarms].
-                override fun isLongPressDragEnabled(): Boolean = !exhibit.alarmsLent
-
-                override fun onSelectedChanged(
-                    holder: RecyclerView.ViewHolder?,
-                    actionState: Int
-                ) {
-                    super.onSelectedChanged(holder, actionState)
-                    // Lifted, not enlarged. Scaling a card up made it wider
-                    // than the row it lives in, and a list clips its
-                    // children — so the card being carried had its own
-                    // edges sliced off, which is the one card you are
-                    // looking at. The lift is the helper's own shadow,
-                    // which cannot be clipped because it is not size.
-                    if (actionState ==
-                        androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_DRAG
-                    ) {
-                        performHapticFeedbackOnList(list)
-                    }
-                }
-
-                override fun clearView(recycler: RecyclerView, holder: RecyclerView.ViewHolder) {
-                    super.clearView(recycler, holder)
-                    // Written down when it is put down, not on every step of
-                    // the way: a drag across six cards is one decision.
+            AlarmDrag(
+                alarms,
+                alarmCards.adapter,
+                // Not on the stage, where the list is only switches — see [dressTheAlarms].
+                mayCarry = { !exhibit.alarmsLent },
+                lifted = { performHapticFeedbackOnList(list) },
+                putDown = {
                     persistAlarms()
                     refreshAlarmsUi()
                 }
-            }
-        )
-        alarmDragHelper?.attachToRecyclerView(list)
+            )
+        ).also { it.attachToRecyclerView(list) }
     }
 
     /** The thing that carries an alarm card up and down the list. */

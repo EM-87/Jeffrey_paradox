@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Menu
+import android.view.MenuItem
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -13,6 +15,7 @@ import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceManager
 import androidx.preference.SeekBarPreference
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.appbar.MaterialToolbar
@@ -58,6 +61,8 @@ class SettingsActivity : AppCompatActivity() {
             if (!supportFragmentManager.popBackStackImmediate()) finish()
         }
 
+        supportFragmentManager.addOnBackStackChangedListener { invalidateMenu() }
+
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .replace(
@@ -66,6 +71,37 @@ class SettingsActivity : AppCompatActivity() {
                 )
                 .commit()
         }
+    }
+
+    /** The face a widget has lent the clock's screen for this visit, or null — see [EXTRA_FACE]. */
+    private fun lent(): Face? =
+        intent.getStringExtra(EXTRA_FACE)?.let { key -> Face.entries.firstOrNull { it.key == key } }
+
+    /**
+     * The help for the gestures — see [GesturesFragment]. On the bar, over
+     * every one of these pages, and not a row of the first of them: what
+     * nobody knows is there has to be in sight and not looked for, and the
+     * order of the rows is one that was asked for.
+     */
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.settings, menu)
+        return true
+    }
+
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        menu.findItem(R.id.action_gestures)?.isVisible =
+            supportFragmentManager.findFragmentById(R.id.settings_container) !is GesturesFragment
+        return super.onPrepareOptionsMenu(menu)
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId != R.id.action_gestures) return super.onOptionsItemSelected(item)
+        val face = lent() ?: Face.of(PreferenceManager.getDefaultSharedPreferences(this))
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.settings_container, GesturesFragment.about(face))
+            .addToBackStack(null)
+            .commit()
+        return true
     }
 
     /**
@@ -417,9 +453,7 @@ class SettingsActivity : AppCompatActivity() {
          * see [EXTRA_FACE] — and otherwise the one stored.
          */
         protected fun face(): Face {
-            activity?.intent?.getStringExtra(EXTRA_FACE)
-                ?.let { key -> Face.entries.firstOrNull { it.key == key } }
-                ?.let { return it }
+            (activity as? SettingsActivity)?.lent()?.let { return it }
             val prefs = preferenceManager.sharedPreferences ?: return Face.ANALOG
             return Face.of(prefs)
         }
