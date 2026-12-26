@@ -8,14 +8,18 @@
 #define SAVE_H
 
 #include "alarm.h"
+#include "reminder.h"
 
-#define SAVE_VERSION 1
-#define SAVE_BYTES 512
+/* 1: the alarms without labels. 2: labels, and the reminders. A save of
+ * an older version is read, and written back as the new one. */
+#define SAVE_VERSION 2
+#define SAVE_BYTES 2560
 
 typedef struct {
     int rtc_offset;          /* seconds the chip is off by, if it could not be written */
     u32 countdown_ms;        /* the countdown's last length chosen */
     Alarms alarms;
+    Reminders reminders;
 } SaveData;
 
 void save_defaults(SaveData *d);

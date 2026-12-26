@@ -17,6 +17,7 @@
  *                adds that one, or takes away the one shown (not the first)
  *   days         LEFT / RIGHT the day, A puts it in or out; UP / DOWN every
  *                day, weekdays, weekends, once
+ *   name         A: the keyboard (keyboard.h)
  *   snooze       UP / DOWN: none, 5 or 10 minutes
  *   limit        UP / DOWN: as often as liked, or 1, 2, 3, 5, 10 times
  *   delete       A (not on a new one)
@@ -27,6 +28,7 @@
 
 #include "alarm.h"
 #include "render.h"
+#include "keyboard.h"
 
 /* ---- the card ---------------------------------------------------------- */
 
@@ -49,7 +51,7 @@ int list_selected(const AlarmList *l, const Alarms *as);
 
 /* ---- the editor -------------------------------------------------------- */
 
-enum { F_TIME, F_DAYS, F_SNOOZE, F_LIMIT, F_DELETE };
+enum { F_TIME, F_DAYS, F_LABEL, F_SNOOZE, F_LIMIT, F_DELETE };
 enum { AE_EDITING, AE_SAVE, AE_CANCEL, AE_DELETE };
 
 typedef struct {
@@ -61,6 +63,8 @@ typedef struct {
     unsigned dir;
     int held;
     int a_alone;             /* A down, and no direction with it yet */
+    int typing;              /* the keyboard is up, for the label */
+    Keyboard kb;
 } AlarmEdit;
 
 void edit_open(AlarmEdit *e, const Alarms *as, int slot, u16 id, int minute_of_day);
@@ -75,7 +79,8 @@ void alarmui_draw_list(u16 *fb, const Alarms *as, const AlarmList *l, u32 now);
 void alarmui_draw_edit(u16 *fb, const AlarmEdit *e);
 /* Ringing: the alarm's hour, how many times it was put off, and whether it
  * may be put off again. */
-void alarmui_draw_ring(u16 *fb, int minute_of_day, int snoozes, int snooze_min, int can_snooze);
+void alarmui_draw_ring(u16 *fb, const char *title, const char *label, int minute_of_day,
+                       int snoozes, int snooze_min, int can_snooze);
 
 /* The date window's text for an alarm: when it rings from now, "EN 7H12",
  * "EN 3 DÍAS", "APAGADA". */

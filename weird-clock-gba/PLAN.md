@@ -193,8 +193,8 @@ pantallas pensadas para el dedo que hay que rediseñar:
 1. Pincho del RTC y esfera básica. **Hecha** (26-12-2026, ver abajo).
 2. Cuerda y muelle. **Hecha** (26-12-2026, ver abajo).
 3. Cronómetro, cuenta atrás y reloj de arena. **Hecha** (26-12-2026, ver abajo).
-4. Alarmas, recordatorios y calendario, con guardado. **Alarmas y guardado
-   hechos** (26-12-2026, ver abajo); faltan recordatorios y calendario.
+4. Alarmas, recordatorios y calendario, con guardado. **Hecha** (26-12-2026,
+   ver abajo).
 5. Digital, reloj de sol y nocturnal, reloj de un electrón, burbujas.
 6. Hemisferio y orrery.
 
@@ -327,7 +327,7 @@ No es un desglose.
     (`armedAt`, `sinceWhen`, diez minutos de margen).
   - **Saltar solo la próxima** guarda el instante que se salta.
 - **Recortes:**
-  - Sin etiqueta hasta que haya teclado (recordatorios).
+  - La etiqueta llegó con el teclado de los recordatorios.
   - Sin archivos de sonido, vibración, linterna, misiones, amanecer gradual,
     notas ni la cuña de duración.
   - Sin orden a mano: la lista va por hora.
@@ -365,6 +365,43 @@ No es un desglose.
   - la primera suena y se pospone; la segunda suena y se apaga con L+R, y se
     retira sola por ser de una vez;
   - apagar con la oferta, y borrar.
+
+**La fase 4, recordatorios y calendario:**
+- **El modelo es `Reminder.kt`** en `src/reminder.c`, con las pruebas de
+  `ReminderTest` portadas una a una:
+  - cada vez se calcula desde la fecha original, así un día 31 mensual salta
+    los meses cortos y un 29 de febrero anual espera al bisiesto;
+  - uno semanal guarda su día de la semana;
+  - el aviso adelantado suena antes sin mover el recordatorio;
+  - los que no se repiten se quedan un año en el calendario (366 días) y
+    luego se borran.
+- **Recortes:** sin sonido propio, notas ni la cuña de duración; sin vista
+  de año, ni ciclo, ni eventos del cielo en el calendario; sin agenda del
+  teléfono. Un recordatorio no se pospone (en Android tampoco).
+- **La luna** es la de `CalendarPageView.drawMiniMoon`: el mes sinódico
+  medio desde la luna nueva del 6 de enero de 2000. Con la hora local en vez
+  de UTC el error es de horas, menos de un píxel en una luna de 8 px. Se
+  dibuja con antialias exacto en horizontal y cuatro submuestras en vertical.
+- **Navegación decidida:**
+  - ← desde el reloj abre el calendario (con el cursor en hoy) y → las
+    alarmas; B vuelve del calendario al reloj, porque la cruceta es del
+    cursor. La flecha que abrió el calendario no mueve el cursor hasta que se
+    suelta.
+  - En el calendario el cursor está siempre a la vista, sin modo cursor:
+    no hay otra cosa que mover.
+  - En el día y el editor, los mismos gestos que en las alarmas (A edita, R
+    crea, L R campos, START guarda, B sale).
+  - Al sonar sin posponer posible (un recordatorio, o una alarma sin
+    posponer o en su límite), L o R apaga sin esperar a la otra.
+- **El teclado** está en el panel de 86 px: 7×6 teclas de 12 px. Los nombres
+  van en UTF-8 (la Ñ son dos bytes), hasta 12 letras.
+- **Guardado, versión 2:** 2560 bytes (unos 2100 usados): las alarmas con su
+  nombre y 40 recordatorios. La versión 1 se sigue leyendo.
+- **Probado en mGBA** (`SCENE=calendario`): meses atrás y adelante, el
+  cursor cruzando de mes, un recordatorio nuevo con nombre escrito en el
+  teclado y otro que solo marca, el emulador cerrado y abierto (siguen, con
+  su punto en el mes y su marca en la esfera), el aviso sonando y apagado
+  con L, y el borrado desde su día.
 
 ## La maqueta gráfica
 

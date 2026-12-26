@@ -15,7 +15,7 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -Wno-missing-field-initializers -O1 -g
 SAN     := -fsanitize=address,undefined -fno-sanitize-recover=all
 BUILD   := build
-CORE    := src/render.c src/font.c src/civil.c src/setclock.c src/screens.c src/wind.c src/chrono.c src/alarm.c src/save.c src/alarmui.c
+CORE    := src/render.c src/font.c src/civil.c src/setclock.c src/screens.c src/wind.c src/chrono.c src/alarm.c src/save.c src/alarmui.c src/reminder.c src/calendar.c src/keyboard.c src/remindui.c
 HDRS    := $(wildcard src/*.h)
 
 .PHONY: all test gba shots clean FORCE

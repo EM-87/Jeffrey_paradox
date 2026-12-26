@@ -29,6 +29,24 @@ void save_defaults(SaveData *d)
     d->rtc_offset = 0;
     d->countdown_ms = 5 * 60000;
     for (int i = 0; i < MAX_ALARMS; i++) d->alarms.a[i].used = 0;
+    for (int i = 0; i < MAX_REMINDERS; i++) d->reminders.r[i].used = 0;
+}
+
+#define LABEL_BYTES (LABEL_LEN * 2 + 1)
+
+static u8 *put_label(u8 *p, const char *s)
+{
+    int i = 0;
+    for (; i < LABEL_BYTES - 1 && s[i]; i++) *p++ = (u8)s[i];
+    for (; i < LABEL_BYTES; i++) *p++ = 0;
+    return p;
+}
+
+static const u8 *get_label(const u8 *p, char *s)
+{
+    for (int i = 0; i < LABEL_BYTES; i++) s[i] = (char)p[i];
+    s[LABEL_BYTES - 1] = 0;
+    return p + LABEL_BYTES;
 }
 
 int save_pack(const SaveData *d, u8 *buf)
@@ -50,6 +68,20 @@ int save_pack(const SaveData *d, u8 *buf)
         p = put16(p, a->id);
         p = put32(p, a->skipped);
         p = put32(p, a->armed);
+        p = put_label(p, a->label);
+    }
+    for (int i = 0; i < MAX_REMINDERS; i++) {
+        const Reminder *r = &d->reminders.r[i];
+        p = put8(p, r->used);
+        p = put8(p, r->rings);
+        p = put8(p, r->repeat);
+        p = put8(p, r->month);
+        p = put8(p, r->day);
+        p = put16(p, r->year);
+        p = put16(p, r->minute);
+        p = put16(p, r->lead);
+        p = put16(p, r->id);
+        p = put_label(p, r->label);
     }
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
@@ -61,8 +93,10 @@ int save_unpack(SaveData *d, const u8 *buf)
     save_defaults(d);
     const u8 *p = buf;
     for (int i = 0; i < 4; i++) if (*p++ != MAGIC[i]) return 0;
-    if (*p++ != SAVE_VERSION) return 0;
-    SaveData t;
+    int version = *p++;
+    if (version < 1 || version > SAVE_VERSION) return 0;
+    static SaveData t;
+    save_defaults(&t);
     u32 v;
     p = get32(p, &v); t.rtc_offset = (int)v;
     p = get32(p, &v); t.countdown_ms = v;
@@ -78,7 +112,23 @@ int save_unpack(SaveData *d, const u8 *buf)
         p = get16(p, &v); a->id = (u16)v;
         p = get32(p, &a->skipped);
         p = get32(p, &a->armed);
+        if (version >= 2) p = get_label(p, a->label);
+        else a->label[0] = 0;
     }
+    if (version >= 2)
+        for (int i = 0; i < MAX_REMINDERS; i++) {
+            Reminder *r = &t.reminders.r[i];
+            p = get8(p, &v); r->used = (u8)v;
+            p = get8(p, &v); r->rings = (u8)v;
+            p = get8(p, &v); r->repeat = (u8)(v < REPEATS ? v : REPEAT_NEVER);
+            p = get8(p, &v); r->month = (u8)(v >= 1 && v <= 12 ? v : 1);
+            p = get8(p, &v); r->day = (u8)(v >= 1 && v <= 31 ? v : 1);
+            p = get16(p, &v); r->year = (u16)(v >= CIVIL_MIN_YEAR && v <= CIVIL_MAX_YEAR ? v : CIVIL_MIN_YEAR);
+            p = get16(p, &v); r->minute = (u16)(v % 1440);
+            p = get16(p, &v); r->lead = (u16)v;
+            p = get16(p, &v); r->id = (u16)v;
+            p = get_label(p, r->label);
+        }
     int n = (int)(p - buf);
     p = get16(p, &v);
     if (v != checksum(buf, n)) return 0;

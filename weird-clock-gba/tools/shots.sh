@@ -7,7 +7,7 @@
 # Keys are mGBA's defaults: arrows = D-pad, X = A, Z = B, A = L, S = R,
 # Return = START, BackSpace = SELECT.
 # SCENE=alarmas runs the alarms' scenario instead of the clock's and the
-# chronographs'.
+# chronographs'; SCENE=calendario the calendar's and the reminders'.
 set -e
 ROM=$1
 OUT=$2
@@ -85,6 +85,44 @@ if [ "$SCENE" = alarmas ]; then
     # Delete the second: A, L to the last field, A.
     key Down x; sleep 0.4; key a; sleep 0.3; shot a15_borrar
     key x; sleep 0.5; shot a16_borrada
+    exit 0
+fi
+
+if [ "$SCENE" = calendario ]; then
+    sleep 1; key Left; sleep 0.8; shot c1_calendario
+    key a; sleep 0.8; shot c2_mes_anterior
+    key s; sleep 0.8; tap Right 2; tap Down 1; sleep 0.3; shot c3_cursor
+    key Return; sleep 0.8; key x; sleep 0.6; shot c4_dia_vacio
+    # A reminder two or three minutes ahead. A new one comes at the next
+    # whole hour: A+down takes it to this hour, up the minutes.
+    M=$(date +%-M); S=$(date +%-S)
+    K=$((M + 2)); [ "$S" -gt 40 ] && K=$((K + 1))
+    key s; sleep 0.5
+    if [ $K -lt 60 ]; then xdotool keydown x; tap Down 1; xdotool keyup x; tap Up $K
+    else tap Up $((K - 60)); fi
+    K=$((K % 60))
+    # Its name: G, B, A on the keyboard.
+    key s s; key x; sleep 0.3
+    tap Right 6; key x; tap Left 5; key x; tap Left 1; key x
+    sleep 0.3; shot c5_teclado
+    key Return; sleep 0.4; shot c6_editor
+    key Return; sleep 0.6; shot c7_dia
+    # Another, later, that only marks the calendar.
+    key s; key s s s; key x; sleep 0.3; shot c8_solo_marca
+    key Return; sleep 0.6; shot c9_dia_dos
+    key z; sleep 0.8; shot c10_calendario_marcado
+    # Saved: the emulator again.
+    sleep 1; kill $MPID; sleep 1; start; sleep 1
+    shot c11_reloj_con_marca
+    key Left; sleep 0.8; shot c12_guardado
+    key z; sleep 0.5
+    while [ "$(date +%-M)" -ne $K ]; do sleep 1; done
+    sleep 3; shot c13_suena
+    key a; sleep 1; shot c14_apagado
+    # It stays on its day once it has rung; deleted from there.
+    key Left; sleep 0.8; key x; sleep 0.6; shot c15_dia_despues
+    key x; sleep 0.4; key a; sleep 0.3; shot c16_borrar
+    key x; sleep 0.6; shot c17_borrado
     exit 0
 fi
 

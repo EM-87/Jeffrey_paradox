@@ -2,12 +2,12 @@
  * AlarmScheduler.kt, AlarmReceiver.retireIfOnce), in local seconds since
  * 2000 like everything else here (civil.h).
  *
- * Kept: the hours (up to four a day: one alarm is one concept, "pills",
+ * Kept: a label, the hours (up to four a day: one alarm is one concept, "pills",
  * that can happen four times), the days of the week or none (a one-shot,
  * which rings at each of its hours once and then switches itself off),
  * one occurrence let off ("not tomorrow"), snooze of 5 or 10 minutes or
  * none, and how many times it may be put off.
- * Cut: the label (until there is a keyboard), sound files, vibration, the
+ * Cut: sound files, vibration, the
  * torch, missions, the gradual sunrise, notes, the hand-arranged order (the
  * list is by the clock), the duration wedge.
  *
@@ -36,6 +36,7 @@ typedef struct {
     u16 id;
     u32 skipped;         /* the occurrence let off, or 0 */
     u32 armed;           /* since when a one-shot is armed, or 0 */
+    char label[LABEL_LEN * 2 + 1];  /* UTF-8 */
 } Alarm;
 
 void alarm_new(Alarm *a, u16 id, int minute_of_day);

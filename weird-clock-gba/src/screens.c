@@ -37,6 +37,9 @@ static void fmt_year(char *buf, int y)
     buf[4] = 0;
 }
 
+/* A reminder's mark: the calendar's morning dot. */
+#define REMIND_MARK HEX(0xFFC857)
+
 void screen_init(Screen *s, int mode, int source, const Theme *theme)
 {
     s->mode = mode;
@@ -44,6 +47,7 @@ void screen_init(Screen *s, int mode, int source, const Theme *theme)
     s->label[0] = 0;
     s->note[0] = 0;
     s->nmarks = 0;
+    s->rem_from = MAX_MARKS;
     /* The chronographs carry no date (ClockView.drawFaceFurniture: not on
      * a dial with a chrono provider), and both of them a tenths hand. */
     Dial d = {160, 80, 736 * 256 / 10, 0, 12, NUM_ARABIC, FONT_5X7, theme,
@@ -190,7 +194,8 @@ void screen_prerender(u16 *fb, const Screen *s)
         return;
     }
     dial_prerender(fb, &s->dial);
-    for (int i = 0; i < s->nmarks; i++) dial_draw_mark(fb, &s->dial, s->marks[i], ACCENT);
+    for (int i = 0; i < s->nmarks; i++)
+        dial_draw_mark(fb, &s->dial, s->marks[i], i >= s->rem_from ? REMIND_MARK : ACCENT);
     if (s->mode == MODE_CLOCK) {
         draw_text(fb, SCREEN, 6, 8, "HORA LOCAL", FONT_5X7, TEXT_2);
         draw_text(fb, SCREEN, 6, 100, "ALARMA", FONT_5X7, TEXT_2);

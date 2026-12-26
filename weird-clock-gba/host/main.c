@@ -7,6 +7,9 @@
 #include "../src/screens.h"
 #include "../src/setclock.h"
 #include "../src/alarmui.h"
+#include "../src/calendar.h"
+#include "../src/remindui.h"
+#include "../src/reminder.h"
 #include "../src/keys.h"
 
 static u16 fb[SCR_W * SCR_H];
@@ -114,6 +117,7 @@ static int render_alarms(const char *out, u32 now)
     alarm_new(&as.a[0], 1, 7 * 60 + 30);
     as.a[0].days = WEEKDAYS;
     alarm_new(&as.a[1], 2, 8 * 60);
+    { const char *n = "PASTILLAS"; int i = 0; while ((as.a[1].label[i] = n[i]) != 0) i++; }
     as.a[1].times[1] = 14 * 60; as.a[1].times[2] = 22 * 60; as.a[1].ntimes = 3;
     alarm_new(&as.a[2], 3, 9 * 60 + 15);
     as.a[2].days = 0;
@@ -148,8 +152,80 @@ static int render_alarms(const char *out, u32 now)
         dial_draw_hands(fb, all, &s.dial, s.dial.ang);
         if (k == 0) alarmui_draw_list(fb, &as, &l, now);
         else if (k == 1) alarmui_draw_edit(fb, &e);
-        else alarmui_draw_ring(fb, 7 * 60 + 30, 1, 5, 1);
+        else alarmui_draw_ring(fb, "ALARMA", as.a[1].label, 8 * 60, 1, 5, 1);
         if (save(out, k == 0 ? "alarmas" : k == 1 ? "alarma_editor" : "alarma_suena")) return 1;
+    }
+    return 0;
+}
+
+static void label(char *dst, const char *src) { while ((*dst++ = *src++) != 0) {} }
+
+static int render_calendar(const char *out)
+{
+    static Reminders l;
+    rem_new(&l.r[0], 1, 2026, 12, 26, 9 * 60 + 30);
+    label(l.r[0].label, "PAN DE AYER");
+    l.r[0].rings = 0;
+    rem_new(&l.r[1], 2, 2026, 12, 26, 18 * 60);
+    label(l.r[1].label, "CENA ABUELA");
+    l.r[1].lead = 60;
+    rem_new(&l.r[2], 3, 2026, 12, 3, 17 * 60);
+    label(l.r[2].label, "PISCINA");
+    l.r[2].repeat = REPEAT_WEEKLY;
+    rem_new(&l.r[3], 4, 2026, 12, 24, 21 * 60);
+    rem_new(&l.r[4], 5, 2026, 12, 26, 11 * 60 + 45);
+    label(l.r[4].label, "DENTISTA");
+    l.r[4].repeat = REPEAT_YEARLY;
+    u32 mor, eve;
+    rems_month(&l, 2026, 12, &mor, &eve);
+    cal_draw(fb, 2026, 12, 26, mor, eve, 0);
+    cal_draw_cursor(fb, 2026, 12, 29);
+    if (save(out, "calendario")) return 1;
+
+    Rect all = {0, 0, SCR_W, SCR_H};
+    DayList dl;
+    day_open(&dl, 2026, 12, 26);
+    dl.sel = 1;
+    RemEdit e;
+    for (int k = 0; k < 4; k++) {
+        Screen s;
+        int mode = k == 0 ? MODE_DAY : k == 3 ? MODE_RING : MODE_REM_EDIT;
+        screen_init(&s, mode, SOURCE_RTC, &THEMES[0]);
+        int m;
+        if (k == 0) {
+            fmt_day(s.label, 2026, 12, 26, 0);
+            int idx[MAX_MARKS], n = rems_on_day(&l, 2026, 12, 26, idx, MAX_MARKS);
+            for (int i = 0; i < n; i++) s.marks[i] = (u16)((l.r[idx[i]].minute % 720u) * 65536u / 720u);
+            s.nmarks = n;
+            s.rem_from = 0;
+            m = l.r[day_selected(&dl, &l)].minute;
+        } else if (k < 3) {
+            rem_edit_open(&e, &l, 4, 0, 0, 0, 0, 0);
+            e.field = R_LEAD;
+            e.w.lead = 1440;
+            if (k == 2) {
+                e.field = R_LABEL;
+                kb_open(&e.kb, "DENTI", LABEL_LEN);
+                e.kb.row = 2; e.kb.col = 5;
+                e.typing = 1;
+            }
+            fmt_day(s.label, e.w.year, e.w.month, e.w.day, 0);
+            m = e.w.minute;
+        } else {
+            DateTime t;
+            civil_from_secs((u32)civil_days(2026, 12, 26) * 86400u + 17 * 3600, &t);
+            screen_set_label(&s, &t);
+            m = 17 * 60;
+        }
+        screen_prerender(fb, &s);
+        dial_angles(&s.dial, m * 60, 0, 0, s.dial.ang);
+        s.dial.ang[HAND_FAST] = 0;
+        dial_draw_hands(fb, all, &s.dial, s.dial.ang);
+        if (k == 0) day_draw(fb, &dl, &l);
+        else if (k < 3) rem_edit_draw(fb, &e);
+        else alarmui_draw_ring(fb, "RECORDATORIO", l.r[1].label, 18 * 60, 0, 0, 0);
+        static const char *const NAME[] = {"dia", "recordatorio", "teclado", "recordatorio_suena"};
+        if (save(out, NAME[k])) return 1;
     }
     return 0;
 }
@@ -164,5 +240,5 @@ int main(int argc, char **argv)
            render(out, "reloj_rtc_sin_poner", MODE_CLOCK, SOURCE_RTC_LOST, 0) ||
            render(out, "poner_en_hora", MODE_SET, SOURCE_RTC, now - now % 60) ||
            render_stopwatch(out) || render_countdown(out, 0) || render_countdown(out, 1) ||
-           render_alarms(out, now);
+           render_alarms(out, now) || render_calendar(out);
 }

@@ -93,6 +93,10 @@ extern const int THEME_COUNT;
 HOT void fill_rect(u16 *fb, Rect r, u16 c);
 /* a and b mixed: t of 256 of b. */
 u16 mix(u16 a, u16 b, int t);
+/* The moon's age as a fraction of the month, Q16 (0 new, 32768 full). */
+u16 moon_phase(u32 secs);
+/* A small moon at (cx, cy), radius r, all Q8: lit and dark parts. */
+void draw_moon(u16 *fb, Rect clip, int cx, int cy, int r, u16 phase, u16 lit, u16 dark);
 void copy_rect(u16 *dst, const u16 *src, Rect r);
 Rect rect_union(Rect a, Rect b);
 /* Inline, because the stroke loop calls them and it may be running from a

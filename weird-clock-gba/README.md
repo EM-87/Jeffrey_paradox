@@ -124,7 +124,8 @@ una a otra, y SELECT va a los cronómetros y vuelve a la última de ellas.
   | START / B | Guarda (y la enciende) / sale sin guardar |
 - **Cuando suena:** pita y destella, desde cualquier tarjeta, hasta 3 minutos.
   **L o R** la pospone; **L+R** la apaga (con la tapa de la SP cerrada son los
-  únicos botones a mano). Una sola tecla espera 150 ms por si llega la otra.
+  únicos botones a mano). Una sola tecla espera 150 ms por si llega la otra; si ya no se puede
+  posponer (sin posponer, o en su límite), L o R la apaga sin más.
   Una alarma de una vez se apaga sola cuando han sonado todas sus horas.
 - **En la tarjeta del reloj:** la siguiente alarma (o la pospuesta) en el
   panel, y un punto en el borde de la esfera por cada una que suena en las
@@ -133,7 +134,50 @@ una a otra, y SELECT va a los cronómetros y vuelve a la última de ellas.
   cuenta atrás y el desfase del RTC cuando no se deja escribir (mGBA).
   Se escribe al cambiar algo.
 
-Siguiente: el resto de la fase 4 (recordatorios y calendario).
+**Fase 4, segunda parte: calendario y recordatorios.**
+
+Las tarjetas principales son tres: ← desde el reloj abre el calendario, →
+las alarmas.
+
+- **El calendario** ocupa toda la pantalla: el mes, semanas de lunes a
+  domingo, y en cada día su número, su luna (a mediodía) y un punto por los
+  recordatorios, amarillo antes de mediodía y azul después. Hoy va resaltado.
+
+  | Botón | Hace |
+  |---|---|
+  | Cruceta | El cursor, un día o una semana |
+  | L R | Mes anterior / siguiente |
+  | START | Hoy |
+  | A | Abre el día |
+  | B | Vuelve al reloj |
+- **El día:** sus recordatorios por hora, a la izquierda; en la esfera, un
+  punto por cada uno y las agujas en el elegido. ↑↓ elige, A edita, R crea
+  uno (a la próxima hora en punto) y B vuelve al mes.
+- **El editor de recordatorios**, campo a campo como el de alarmas:
+
+  | Campo | Botones |
+  |---|---|
+  | Hora | ↑↓ el minuto, A+↑↓ la hora |
+  | Fecha | ↑↓ el día, A+↑↓ el mes |
+  | Nombre | A abre el teclado |
+  | Suena | A: suena, o solo marca el calendario y el día |
+  | Aviso | A la hora, 5', 10', 15', 30', 1 h, 2 h, un día o una semana antes |
+  | Repetir | Una vez, cada semana, cada mes, cada año |
+  | Borrar | A |
+- **El teclado** (también para el nombre de las alarmas, que ahora lo
+  tienen): 7×6 teclas con la Ñ, dígitos, punto, guion, espacio, borrar y OK.
+  La cruceta mueve, A escribe, B borra, START (u OK) vale. Hasta 12 letras.
+- **Cuando suena un recordatorio** pita y destella como una alarma, con su
+  hora y su nombre; no se pospone: L o R lo apaga. Uno que suena a la misma
+  hora que una alarma suena después de ella.
+- **En la tarjeta del reloj,** los recordatorios que suenan en las próximas
+  12 horas son puntos amarillos en el borde, junto a los de las alarmas.
+- **Guardado, versión 2:** se añaden los recordatorios (hasta 40) y los
+  nombres. Una partida de la versión 1 se lee y se reescribe en la nueva sin
+  perder las alarmas. Los de una vez se borran solos a los 366 días.
+
+Siguiente: la fase 5 (digital, reloj de sol y nocturnal, reloj de un
+electrón, burbujas).
 
 ## Compilar
 
@@ -165,6 +209,14 @@ SCENE=alarmas ./tools/shots.sh build/weirdclock.gba build/shots_a
 El escenario de las alarmas: crea dos para dentro de tres y cuatro minutos,
 reinicia el emulador para comprobar el guardado, y espera a que suenen
 (unos cinco minutos). Cada pasada empieza con la partida en blanco.
+
+```bash
+SCENE=calendario ./tools/shots.sh build/weirdclock.gba build/shots_c
+```
+
+El del calendario: cambia de mes, crea un recordatorio con nombre para
+dentro de dos o tres minutos y otro que solo marca, reinicia el emulador,
+espera a que suene, lo apaga y lo borra (unos tres minutos).
 
 Herramientas: `gcc`, ImageMagick, `arm-none-eabi-gcc` (en Ubuntu,
 `gcc-arm-none-eabi` y `libnewlib-arm-none-eabi`), y para las fotos
@@ -198,6 +250,9 @@ irá al cartucho.
     de arena, en milisegundos y sin dibujo.
   - `alarm.c`: las alarmas y cuándo suenan; `alarmui.c`, su tarjeta, su
     editor y la pantalla de sonar.
+  - `reminder.c`: los recordatorios y cuándo caen; `remindui.c`, el día y
+    su editor; `calendar.c`, el mes con sus lunas; `keyboard.c`, el
+    teclado.
   - `save.c`: lo guardado, empaquetado con suma de control.
   - `screens.c`: lo que hay en cada pantalla.
 - `gba/`: la consola.

@@ -113,7 +113,7 @@ int edit_minute(const AlarmEdit *e)
     return e->w.times[t];
 }
 
-static int nfields(const AlarmEdit *e) { return e->slot >= 0 && e->slot < MAX_ALARMS ? 5 : 4; }
+static int nfields(const AlarmEdit *e) { return e->slot >= 0 && e->slot < MAX_ALARMS ? 6 : 5; }
 
 static const int SNOOZES[] = {0, 5, 10};
 static const int LIMITS[] = {0, 1, 2, 3, 5, 10};
@@ -133,6 +133,14 @@ static int step_in(const int *v, int n, int cur, int d)
 int edit_step(AlarmEdit *e, unsigned held, unsigned hit, unsigned released)
 {
     Alarm *w = &e->w;
+    if (e->typing) {
+        if (kb_step(&e->kb, held, hit) == KB_DONE) {
+            for (int i = 0; (w->label[i] = e->kb.text[i]) != 0; i++) {}
+            e->typing = 0;
+        }
+        e->dir = held & (K_UP | K_DOWN | K_LEFT | K_RIGHT);
+        return AE_EDITING;
+    }
     if (hit & K_START) return AE_SAVE;
     if (hit & K_B) return AE_CANCEL;
     if (hit & K_R) { e->field = (e->field + 1) % nfields(e); e->a_alone = 0; }
@@ -176,6 +184,9 @@ int edit_step(AlarmEdit *e, unsigned held, unsigned hit, unsigned released)
         if (fire && lr) e->day = (e->day + lr + 7) % 7;
         if (fire && ud) w->days = (u8)step_in(PRESETS, 4, w->days, -ud);
         if (tap) w->days ^= (u8)(1 << day_bit(e->day));
+        break;
+    case F_LABEL:
+        if (tap) { kb_open(&e->kb, w->label, LABEL_LEN); e->typing = 1; }
         break;
     case F_SNOOZE:
         if (fire && ud) w->snooze = (u8)step_in(SNOOZES, 3, w->snooze, ud);
@@ -271,9 +282,12 @@ void alarmui_draw_list(u16 *fb, const Alarms *as, const AlarmList *l, u32 now)
         if (a->enabled && alarm_skipping(a, now)) {
             draw_text(fb, r, 6, y + 9, "SALTA LA PRÓX", FONT_5X7, ACCENT);
         } else {
-            if (alarm_once(a)) puts_(buf, "UNA VEZ")[0] = 0;
-            else days_text(buf, a->days);
-            draw_text(fb, r, 6, y + 9, buf, FONT_5X7, a->enabled ? TEXT_2 : DIM);
+            if (a->label[0]) draw_text(fb, r, 6, y + 9, a->label, FONT_5X7, a->enabled ? TEXT_2 : DIM);
+            else {
+                if (alarm_once(a)) puts_(buf, "UNA VEZ")[0] = 0;
+                else days_text(buf, a->days);
+                draw_text(fb, r, 6, y + 9, buf, FONT_5X7, a->enabled ? TEXT_2 : DIM);
+            }
         }
     }
     int sel = list_selected(l, as);
@@ -287,6 +301,7 @@ void alarmui_draw_list(u16 *fb, const Alarms *as, const AlarmList *l, u32 now)
 
 void alarmui_draw_edit(u16 *fb, const AlarmEdit *e)
 {
+    if (e->typing) { kb_draw(fb, &e->kb, "NOMBRE"); return; }
     Rect r = alarmui_panel();
     fill_rect(fb, r, PAGE_BG);
     const Alarm *w = &e->w;
@@ -296,41 +311,44 @@ void alarmui_draw_edit(u16 *fb, const AlarmEdit *e)
 #define FC(f) (e->field == (f) ? ACCENT : TEXT_1)
 #define MARK(f, y) if (e->field == (f)) draw_text(fb, r, 0, (y), ">", FONT_5X7, ACCENT)
     /* The hours: the one shown, which of how many, or the new one. */
-    MARK(F_TIME, 18);
+    MARK(F_TIME, 17);
     if (e->t < w->ntimes) {
         p = hhmm(buf, w->times[e->t]);
         if (w->ntimes > 1) { p = puts_(p, "  "); p = putn(p, e->t + 1); *p++ = '/'; p = putn(p, w->ntimes); }
     } else p = puts_(buf, "+ OTRA HORA");
     *p = 0;
-    draw_text(fb, r, 8, 18, buf, FONT_5X7, FC(F_TIME));
+    draw_text(fb, r, 8, 17, buf, FONT_5X7, FC(F_TIME));
 
-    MARK(F_DAYS, 30);
+    MARK(F_DAYS, 28);
     for (int d = 0; d < 7; d++) {
         char ch[2] = {DAYCH[d], 0};
         int x = 8 + 11 * d;
-        draw_text(fb, r, x, 30, ch, FONT_5X7, (w->days >> day_bit(d) & 1) ? FC(F_DAYS) : DIM);
+        draw_text(fb, r, x, 28, ch, FONT_5X7, (w->days >> day_bit(d) & 1) ? FC(F_DAYS) : DIM);
         if (e->field == F_DAYS && d == e->day) {
-            Rect u = {x, 38, x + 5, 39};
+            Rect u = {x, 36, x + 5, 37};
             fill_rect(fb, u, ACCENT);
         }
     }
-    draw_text(fb, r, 8, 41, days_name(w->days), FONT_5X7, TEXT_2);
+    draw_text(fb, r, 8, 38, days_name(w->days), FONT_5X7, TEXT_2);
 
-    MARK(F_SNOOZE, 54);
+    MARK(F_LABEL, 50);
+    draw_text(fb, r, 8, 50, w->label[0] ? w->label : "SIN NOMBRE", FONT_5X7,
+              w->label[0] ? FC(F_LABEL) : (e->field == F_LABEL ? ACCENT : TEXT_2));
+    MARK(F_SNOOZE, 60);
     if (w->snooze) { p = puts_(buf, "POSPONER "); p = putn(p, w->snooze); p = puts_(p, "'"); }
     else p = puts_(buf, "SIN POSPONER");
     *p = 0;
-    draw_text(fb, r, 8, 54, buf, FONT_5X7, FC(F_SNOOZE));
+    draw_text(fb, r, 8, 60, buf, FONT_5X7, FC(F_SNOOZE));
 
-    MARK(F_LIMIT, 64);
+    MARK(F_LIMIT, 70);
     if (w->snooze_limit) { p = puts_(buf, "HASTA "); p = putn(p, w->snooze_limit); p = puts_(p, " VECES"); }
     else p = puts_(buf, "SIN LÍMITE");
     *p = 0;
-    draw_text(fb, r, 8, 64, buf, FONT_5X7, w->snooze ? FC(F_LIMIT) : DIM);
+    draw_text(fb, r, 8, 70, buf, FONT_5X7, w->snooze ? FC(F_LIMIT) : DIM);
 
-    if (nfields(e) > 4) {
-        MARK(F_DELETE, 74);
-        draw_text(fb, r, 8, 74, "BORRAR", FONT_5X7, e->field == F_DELETE ? HEX(0xFF5252) : TEXT_2);
+    if (nfields(e) > 5) {
+        MARK(F_DELETE, 80);
+        draw_text(fb, r, 8, 80, "BORRAR", FONT_5X7, e->field == F_DELETE ? HEX(0xFF5252) : TEXT_2);
     }
 
     /* What the buttons do here: three lines for the field, then the rest. */
@@ -343,21 +361,24 @@ void alarmui_draw_edit(u16 *fb, const AlarmEdit *e)
         } else { h[0] = "A  LA AÑADE"; h[1] = "←→  LAS HORAS"; }
         break;
     case F_DAYS: h[0] = "←→  DÍA"; h[1] = "A  SÍ / NO"; h[2] = "↑↓  SEMANA"; break;
+    case F_LABEL: h[0] = "A  ESCRIBE"; break;
     case F_SNOOZE: case F_LIMIT: h[0] = "↑↓  CAMBIA"; break;
     case F_DELETE: h[0] = "A  BORRA"; break;
     }
-    for (int i = 0; i < 3; i++) draw_text(fb, r, 6, 90 + 10 * i, h[i], FONT_5X7, TEXT_2);
+    for (int i = 0; i < 3; i++) draw_text(fb, r, 6, 93 + 10 * i, h[i], FONT_5X7, TEXT_2);
     draw_text(fb, r, 6, 124, "L R  CAMPO", FONT_5X7, TEXT_2);
     draw_text(fb, r, 6, 134, "START  GUARDA", FONT_5X7, TEXT_2);
     draw_text(fb, r, 6, 144, "B  SALE", FONT_5X7, TEXT_2);
 }
 
-void alarmui_draw_ring(u16 *fb, int minute_of_day, int snoozes, int snooze_min, int can_snooze)
+void alarmui_draw_ring(u16 *fb, const char *title, const char *label, int minute_of_day,
+                       int snoozes, int snooze_min, int can_snooze)
 {
     Rect r = alarmui_panel();
     fill_rect(fb, r, PAGE_BG);
     char buf[24], *p;
-    draw_text(fb, r, 6, 8, "ALARMA", FONT_5X7, ACCENT);
+    draw_text(fb, r, 6, 8, title, FONT_5X7, ACCENT);
+    if (label && label[0]) draw_text(fb, r, 6, 56, label, FONT_5X7, TEXT_1);
     p = hhmm(buf, minute_of_day);
     *p = 0;
     draw_text_turned(fb, r, 40, 36, buf, 2, 0, TEXT_1, 256);
@@ -365,7 +386,7 @@ void alarmui_draw_ring(u16 *fb, int minute_of_day, int snoozes, int snooze_min, 
         p = puts_(buf, "POSPUESTA ");
         p = putn(p, snoozes);
         *p = 0;
-        draw_text(fb, r, 6, 60, buf, FONT_5X7, TEXT_2);
+        draw_text(fb, r, 6, 70, buf, FONT_5X7, TEXT_2);
     }
     if (can_snooze) {
         draw_text(fb, r, 6, 112, "L O R", FONT_5X7, TEXT_1);
@@ -374,7 +395,11 @@ void alarmui_draw_ring(u16 *fb, int minute_of_day, int snoozes, int snooze_min, 
         p = puts_(p, " MIN");
         *p = 0;
         draw_text(fb, r, 6, 122, buf, FONT_5X7, TEXT_2);
-    } else draw_text(fb, r, 6, 122, "SIN POSPONER", FONT_5X7, TEXT_2);
-    draw_text(fb, r, 6, 136, "L+R", FONT_5X7, TEXT_1);
-    draw_text(fb, r, 6, 146, "APAGA", FONT_5X7, TEXT_2);
+        draw_text(fb, r, 6, 136, "L+R", FONT_5X7, TEXT_1);
+        draw_text(fb, r, 6, 146, "APAGA", FONT_5X7, TEXT_2);
+    } else {
+        /* Nothing to put off: either shoulder stops it. */
+        draw_text(fb, r, 6, 112, "L O R", FONT_5X7, TEXT_1);
+        draw_text(fb, r, 6, 122, "APAGA", FONT_5X7, TEXT_2);
+    }
 }

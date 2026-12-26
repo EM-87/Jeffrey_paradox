@@ -248,6 +248,59 @@ Rect mask_box(const Mask *m)
 
 u16 mix(u16 a, u16 b, int t) { return blend(a, b, t); }
 
+u16 moon_phase(u32 secs)
+{
+    /* CalendarPageView.drawMiniMoon: the mean synodic month from the new
+     * moon of 6 January 2000, 18:14. Local seconds for UTC: an error of
+     * hours, a fraction of a pixel on a moon this size. */
+    const u32 SYNODIC = 2551443;                 /* 29.530588853 days */
+    const u32 EPOCH = 497664;                    /* 5.76 days after 2000-01-01 */
+    long long t = (long long)secs - EPOCH;
+    long long m = t % SYNODIC;
+    if (m < 0) m += SYNODIC;
+    return (u16)(m * 65536 / SYNODIC);
+}
+
+void draw_moon(u16 *fb, Rect clip, int cx, int cy, int r, u16 phase, u16 lit, u16 dark)
+{
+    /* Row by row, four rows a pixel: the chord of the disc at that height,
+     * and of it the lit part, between the terminator (the chord times the
+     * cosine of the phase) and the limb on the lit side: the right while
+     * it waxes, the left while it wanes. Coverage across, exact. Q8. */
+    int k = icos(phase) >> 6;                    /* Q8 */
+    int waxing = phase < 32768;
+    for (int py = (cy - r) >> 8; py <= (cy + r) >> 8; py++) {
+        if (py < clip.y0 || py >= clip.y1) continue;
+        int cov_lit[24] = {0}, cov_all[24] = {0};
+        int x0 = (cx - r) >> 8, n = ((cx + r) >> 8) - x0 + 1;
+        if (n > 24) n = 24;
+        for (int sy = 0; sy < 4; sy++) {
+            int y = py * 256 + 32 + sy * 64 - cy;
+            if (y <= -r || y >= r) continue;
+            int w = (int)isqrt((u32)(r * r - y * y));
+            int t = (int)((long long)w * k >> 8);
+            int a = waxing ? t : -w, b = waxing ? w : -t;     /* the lit part */
+            for (int i = 0; i < n; i++) {
+                int pl = (x0 + i) * 256 - cx, pr = pl + 256;
+                int lo = pl > -w ? pl : -w, hi = pr < w ? pr : w;
+                if (hi > lo) cov_all[i] += hi - lo;
+                lo = pl > a ? pl : a; hi = pr < b ? pr : b;
+                if (hi > lo) cov_lit[i] += hi - lo;
+            }
+        }
+        for (int i = 0; i < n; i++) {
+            int px = x0 + i;
+            if (px < clip.x0 || px >= clip.x1 || !cov_all[i]) continue;
+            u16 *p = fb + py * SCR_W + px;
+            int all = cov_all[i] >> 2, l = cov_lit[i] >> 2;  /* 0..256 */
+            /* The disc's own colour here, lit and dark mixed, then laid
+             * over what is under it as far as the disc covers the pixel. */
+            u16 c = blend(dark, lit, l * 256 / all);
+            *p = blend(*p, c, all);
+        }
+    }
+}
+
 /* ---- turned text ------------------------------------------------------ */
 
 HOT void draw_text_turned(u16 *fb, Rect clip, int cx, int cy, const char *s, int scale,

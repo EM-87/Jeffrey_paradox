@@ -11,6 +11,7 @@
 #include "../src/alarm.h"
 #include "../src/save.h"
 #include "../src/alarmui.h"
+#include "../src/reminder.h"
 #include "../src/keys.h"
 #include "../src/render.h"
 #include <string.h>
@@ -565,6 +566,43 @@ static void test_save(void)
     CHECK(e.alarms.a[2].used && e.alarms.a[2].days == WEEKDAYS && e.alarms.a[2].times[0] == 450);
     CHECK(e.alarms.a[2].ntimes == 2 && e.alarms.a[2].times[1] == 1200);
     CHECK(e.alarms.a[2].skipped == 123456789 && e.alarms.a[2].id == 7 && !e.alarms.a[0].used);
+    /* Labels and reminders. */
+    d.alarms.a[2].label[0] = 'P'; d.alarms.a[2].label[1] = 0;
+    rem_new(&d.reminders.r[5], 3, 2027, 2, 28, 600);
+    d.reminders.r[5].repeat = REPEAT_YEARLY;
+    d.reminders.r[5].lead = 1440;
+    { const char *s2 = "DENTISTA ÑU"; int i = 0; while ((d.reminders.r[5].label[i] = s2[i]) != 0) i++; }
+    n = save_pack(&d, buf);
+    CHECK(n <= SAVE_BYTES && save_unpack(&e, buf));
+    CHECK(!strcmp(e.alarms.a[2].label, "P") && e.reminders.r[5].used && !e.reminders.r[4].used);
+    CHECK(e.reminders.r[5].year == 2027 && e.reminders.r[5].month == 2 && e.reminders.r[5].day == 28);
+    CHECK(e.reminders.r[5].minute == 600 && e.reminders.r[5].lead == 1440 && e.reminders.r[5].repeat == REPEAT_YEARLY);
+    CHECK(!strcmp(e.reminders.r[5].label, "DENTISTA ÑU") && e.reminders.r[5].id == 3);
+    /* A version 1 save, as the SP has: the alarms, no labels, no reminders. */
+    {
+        static u8 v1[SAVE_BYTES];
+        u8 *q = v1;
+        const char *mg = "WCLK";
+        for (int i = 0; i < 4; i++) *q++ = (u8)mg[i];
+        *q++ = 1;
+        u32 off = (u32)-60, cms = 120000;
+        for (int i = 0; i < 4; i++) *q++ = (u8)(off >> 8 * i);
+        for (int i = 0; i < 4; i++) *q++ = (u8)(cms >> 8 * i);
+        for (int i = 0; i < MAX_ALARMS; i++) {
+            u8 rec[24] = {0};
+            if (i == 1) { rec[0] = 1; rec[1] = 1; rec[2] = WEEKDAYS; rec[3] = 1; rec[4] = 450 & 255; rec[5] = 450 >> 8; rec[12] = 5; rec[14] = 9; }
+            for (int k = 0; k < 24; k++) *q++ = rec[k];
+        }
+        int m = (int)(q - v1);
+        u32 sum = 0x5A5A;
+        for (int i = 0; i < m; i++) sum = (sum * 31 + v1[i]) & 0xFFFF;
+        *q++ = (u8)sum; *q++ = (u8)(sum >> 8);
+        CHECK(save_unpack(&e, v1));
+        CHECK(e.rtc_offset == -60 && e.countdown_ms == 120000);
+        CHECK(e.alarms.a[1].used && e.alarms.a[1].days == WEEKDAYS && e.alarms.a[1].times[0] == 450);
+        CHECK(e.alarms.a[1].id == 9 && e.alarms.a[1].label[0] == 0 && !e.reminders.r[0].used);
+    }
+    n = save_pack(&d, buf);
     /* A byte changed, a blank save: the defaults. */
     buf[40] ^= 1;
     CHECK(!save_unpack(&e, buf) && e.countdown_ms == 300000 && !e.alarms.a[2].used);
@@ -644,9 +682,22 @@ static void test_alarmui(void)
     edit_press(&e, K_DOWN);
     CHECK(e.w.days == WEEKDAYS);
     edit_press(&e, K_R);
+    CHECK(e.field == F_LABEL);
+    /* The name: the keyboard, B, H, then OK with START. */
+    edit_press(&e, K_A);
+    CHECK(e.typing);
+    edit_press(&e, K_RIGHT); edit_press(&e, K_A);            /* B */
+    edit_press(&e, K_DOWN); edit_press(&e, K_LEFT); edit_press(&e, K_A);   /* H */
+    edit_press(&e, K_DOWN); edit_press(&e, K_LEFT); edit_press(&e, K_LEFT);
+    edit_press(&e, K_LEFT); edit_press(&e, K_LEFT); edit_press(&e, K_LEFT);
+    edit_press(&e, K_LEFT); edit_press(&e, K_A);              /* Ñ */
+    edit_press(&e, K_B);                                      /* rubbed out */
+    CHECK(e.typing && !strcmp(e.kb.text, "BH"));
+    CHECK(edit_press(&e, K_START) == AE_EDITING && !e.typing && !strcmp(e.w.label, "BH"));
+    edit_press(&e, K_R);
     edit_press(&e, K_UP);
     CHECK(e.w.snooze == 10);
-    edit_press(&e, K_L); edit_press(&e, K_L); edit_press(&e, K_L);
+    edit_press(&e, K_L); edit_press(&e, K_L); edit_press(&e, K_L); edit_press(&e, K_L);
     CHECK(e.field == F_DELETE);
     CHECK(edit_press(&e, K_A) == AE_DELETE);
     CHECK(edit_press(&e, K_START) == AE_SAVE);
@@ -662,9 +713,113 @@ static void test_alarmui(void)
     CHECK(!strcmp(buf, "JUE 07:00"));
 }
 
+
+/* ---- reminders: ReminderTest -------------------------------------------- */
+
+static Reminder rm(int y, int mo, int d, int h, int mi, int repeat, int lead)
+{
+    Reminder r;
+    rem_new(&r, 1, y, mo, d, h * 60 + mi);
+    r.repeat = (u8)repeat;
+    r.lead = (u16)lead;
+    return r;
+}
+#define RM(...) rm(__VA_ARGS__)
+
+static void test_reminders(void)
+{
+    DateTime t;
+    Reminder r = RM(2026, 3, 15, 9, 0, REPEAT_NEVER, 0);
+    CHECK(rem_occurs_on(&r, 2026, 3, 15) && !rem_occurs_on(&r, 2027, 3, 15));
+    CHECK(!rem_occurs_on(&r, 2026, 4, 15) && !rem_occurs_on(&r, 2026, 3, 16));
+    r.repeat = REPEAT_YEARLY;
+    CHECK(rem_occurs_on(&r, 2026, 3, 15) && rem_occurs_on(&r, 2030, 3, 15));
+    CHECK(!rem_occurs_on(&r, 2025, 3, 15) && !rem_occurs_on(&r, 2027, 4, 15));
+    r.repeat = REPEAT_MONTHLY;
+    CHECK(rem_occurs_on(&r, 2026, 3, 15) && rem_occurs_on(&r, 2026, 12, 15) && rem_occurs_on(&r, 2027, 1, 15));
+    CHECK(!rem_occurs_on(&r, 2026, 2, 15) && !rem_occurs_on(&r, 2026, 4, 16));
+
+    r.repeat = REPEAT_NEVER;
+    civil_from_secs(rem_next(&r, at(2026, 6, 1, 12, 0)), &t);
+    CHECK(t.year == 2026 && t.month == 3 && t.day == 15);
+    r.repeat = REPEAT_YEARLY;
+    civil_from_secs(rem_next(&r, at(2026, 6, 1, 12, 0)), &t);
+    CHECK(t.year == 2027 && t.month == 3 && t.day == 15);
+    civil_from_secs(rem_next(&r, at(2026, 1, 1, 12, 0)), &t);
+    CHECK(t.year == 2026);
+    r.repeat = REPEAT_MONTHLY;
+    civil_from_secs(rem_next(&r, at(2026, 3, 20, 12, 0)), &t);
+    CHECK(t.month == 4 && t.day == 15);
+    r = RM(2026, 1, 31, 9, 0, REPEAT_MONTHLY, 0);
+    civil_from_secs(rem_next(&r, at(2026, 2, 5, 12, 0)), &t);
+    CHECK(t.month == 3 && t.day == 31);
+    r = RM(2024, 2, 29, 9, 0, REPEAT_YEARLY, 0);
+    civil_from_secs(rem_next(&r, at(2026, 6, 1, 12, 0)), &t);
+    CHECK(t.year == 2028 && t.month == 2 && t.day == 29);
+    int ok = 1;
+    for (int rep = REPEAT_WEEKLY; rep <= REPEAT_YEARLY; rep++)
+        for (int mo = 1; mo <= 12; mo++) {
+            r = RM(2020, 5, 20, 9, 0, rep, 0);
+            u32 now = at(2026, mo, 10, 12, 0);
+            if (rem_next(&r, now) <= now) ok = 0;
+        }
+    CHECK(ok);
+
+    r = RM(2026, 3, 15, 9, 0, REPEAT_WEEKLY, 0);
+    CHECK(rem_occurs_on(&r, 2026, 3, 22) && rem_occurs_on(&r, 2026, 3, 29) && rem_occurs_on(&r, 2026, 4, 5));
+    CHECK(!rem_occurs_on(&r, 2026, 3, 16) && !rem_occurs_on(&r, 2026, 3, 21) && !rem_occurs_on(&r, 2026, 3, 8));
+    ok = 1;
+    for (int w = 0; w <= 30; w++) {
+        int y, mo, d;
+        civil_from_days(civil_days(2026, 3, 15) + 7 * w, &y, &mo, &d);
+        if (!rem_occurs_on(&r, y, mo, d)) ok = 0;
+    }
+    CHECK(ok);
+    civil_from_secs(rem_next(&r, at(2026, 3, 18, 12, 0)), &t);
+    CHECK(t.day == 22 && t.wday == 0 && t.hour == 9);
+    r = RM(2026, 12, 27, 9, 0, REPEAT_WEEKLY, 0);
+    CHECK(rem_occurs_on(&r, 2027, 1, 3) && !rem_occurs_on(&r, 2027, 1, 2));
+
+    r = RM(2026, 3, 15, 9, 0, REPEAT_YEARLY, 30);
+    u32 now = at(2026, 1, 1, 12, 0);
+    CHECK(rem_next(&r, now) - rem_ring_at(&r, now) == 1800);
+    civil_from_secs(rem_ring_at(&r, now), &t);
+    CHECK(t.hour == 8 && t.min == 30);
+    r = RM(2026, 3, 15, 9, 0, REPEAT_NEVER, 7 * 24 * 60);
+    civil_from_secs(rem_ring_at(&r, now), &t);
+    CHECK(t.day == 8 && t.month == 3);
+    r = RM(2026, 1, 5, 9, 0, REPEAT_WEEKLY, 24 * 60);
+    CHECK(rem_ring_at(&r, at(2026, 1, 10, 12, 0)) == at(2026, 1, 11, 9, 0));
+    CHECK(rem_ring_at(&r, at(2026, 1, 11, 9, 1)) == at(2026, 1, 18, 9, 0));
+    CHECK(rem_ring_at(&r, at(2026, 1, 12, 8, 0)) == at(2026, 1, 18, 9, 0));
+    r = RM(2026, 1, 5, 9, 0, REPEAT_NEVER, 24 * 60);
+    CHECK(rem_ring_at(&r, at(2026, 1, 4, 12, 0)) == at(2026, 1, 4, 9, 0));
+    r = RM(2026, 3, 15, 9, 0, REPEAT_NEVER, 0);
+    CHECK(rem_next(&r, now) == rem_ring_at(&r, now));
+
+    /* The list. */
+    static Reminders l;
+    for (int i = 0; i < MAX_REMINDERS; i++) l.r[i].used = 0;
+    l.r[4] = RM(2026, 12, 26, 18, 0, REPEAT_NEVER, 0);
+    l.r[1] = RM(2026, 12, 26, 9, 30, REPEAT_NEVER, 0); l.r[1].id = 2;
+    l.r[2] = RM(2026, 12, 5, 9, 0, REPEAT_WEEKLY, 0); l.r[2].id = 3; l.r[2].rings = 0;
+    int idx[8];
+    CHECK(rems_on_day(&l, 2026, 12, 26, idx, 8) == 3 && idx[0] == 2 && idx[1] == 1 && idx[2] == 4);
+    u32 mor, eve;
+    rems_month(&l, 2026, 12, &mor, &eve);
+    CHECK(mor == ((1u << 4) | (1u << 11) | (1u << 18) | (1u << 25)) && eve == 1u << 25);
+    u32 when;
+    CHECK(rems_next_ring(&l, at(2026, 12, 26, 10, 0), &when) == 4 && when == at(2026, 12, 26, 18, 0));
+    CHECK(rems_next_ring(&l, at(2026, 12, 26, 19, 0), &when) == -1);
+    CHECK(rems_next_id(&l) == 4);
+    CHECK(!rems_purge(&l, at(2027, 12, 1, 0, 0)));
+    CHECK(rems_purge(&l, at(2027, 12, 28, 0, 0)) && !l.r[4].used && l.r[2].used);
+}
+
 #undef at
 int main(void)
 {
+    test_reminders();
     test_alarmui();
     test_save();
     test_alarms();

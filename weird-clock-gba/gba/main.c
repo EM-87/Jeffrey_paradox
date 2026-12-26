@@ -42,6 +42,8 @@
 #include "../src/wind.h"
 #include "../src/chrono.h"
 #include "../src/alarmui.h"
+#include "../src/remindui.h"
+#include "../src/calendar.h"
 #include "../src/save.h"
 #include "rtc.h"
 #include "sound.h"
@@ -232,6 +234,7 @@ static int main_card = MODE_CLOCK;         /* and from there, back here */
 static SaveData sd;
 static u8 save_buf[SAVE_BYTES];
 #define alarms (sd.alarms)
+#define reminders (sd.reminders)
 
 static void save_now(void)
 {
@@ -258,24 +261,45 @@ static u32 next_at = NEVER;
 static int next_idx = -1;
 static u32 snooze_at = NEVER;
 static int snooze_idx = -1, snooze_count;
+static u32 rem_at = NEVER;
+static int rem_idx = -1;
 
 static void recompute_next(void)
 {
     int changed = 0;
     for (int i = 0; i < MAX_ALARMS; i++)
         if (alarms.a[i].used) changed |= alarm_since_when(&alarms.a[i], now_secs);
+    changed |= rems_purge(&reminders, now_secs);
     if (changed) save_now();
     next_idx = alarms_next(&alarms, now_secs, &next_at);
+    rem_idx = rems_next_ring(&reminders, now_secs, &rem_at);
+}
+
+/* The calendar: the month shown, and the day the cursor is on. */
+static int cal_y, cal_m, cal_d, cal_shown_d;
+static unsigned cal_dir;
+#define WAIT_RELEASE 0x8000u
+static int cal_held;
+static DayList dl;
+static RemEdit re;
+static int rem_new_slot;
+
+static void cal_today(void)
+{
+    DateTime t;
+    civil_from_secs(now_secs, &t);
+    cal_y = t.year; cal_m = t.month; cal_d = t.day;
 }
 
 /* Ringing. */
 static int ring_idx = -1, ring_minute, ring_snoozes, ring_prev = MODE_CLOCK;
+static int ring_rem;             /* what rings is a reminder, not an alarm */
 static ms_t ring_started;
 static int shoulder_wait;        /* frames left to see if the other shoulder comes */
 #define RING_MS (3 * 60000)
 
 /* The clock card's marks: what rings while the hour hand goes round once. */
-static int clock_marks(u16 *out, u32 *key)
+static int clock_marks(u16 *out, u32 *key, int *rem_from)
 {
     u32 r[MAX_MARKS];
     int n = alarms_rings_between(&alarms, now_secs, 43200 - 60, now_secs, r, MAX_MARKS);
@@ -289,6 +313,14 @@ static int clock_marks(u16 *out, u32 *key)
         n++;
         k = k * 31 + snooze_at;
     }
+    /* And the reminders that ring, in their own colour (rem_from). */
+    if (rem_from) *rem_from = n;
+    int m = rems_rings_between(&reminders, now_secs, 43200 - 60, r, MAX_MARKS - n);
+    for (int i = 0; i < m; i++) {
+        if (out) out[n + i] = (u16)((r[i] % 43200u) * 65536u / 43200u);
+        k = k * 37 + r[i];
+    }
+    n += m;
     if (key) *key = k;
     return n;
 }
@@ -381,6 +413,14 @@ static void compute_display(int frac, ms_t now)
     }
     if (scr.mode == MODE_ALARMS || scr.mode == MODE_ALARM_EDIT) {
         disp_secs = (u32)(scr.mode == MODE_ALARMS ? list_minute() : edit_minute(&ed)) * 60;
+        disp_frac = 0;
+        return;
+    }
+    if (scr.mode == MODE_DAY || scr.mode == MODE_REM_EDIT) {
+        int i = day_selected(&dl, &reminders);
+        int m = scr.mode == MODE_REM_EDIT ? re.w.minute
+              : i >= 0 ? reminders.r[i].minute : (int)(now_secs % 86400u / 60);
+        disp_secs = (u32)m * 60;
         disp_frac = 0;
         return;
     }
@@ -497,6 +537,23 @@ static void load_screen(int mode, int frac, ms_t now)
     frame_acc = 0;
     compute_display(frac, now);
     Rect all = {0, 0, SCR_W, SCR_H};
+    if (mode == MODE_CALENDAR) {
+        /* The whole screen, no dial: the month into the cache, the cursor
+         * over it in the frame. */
+        main_card = mode;
+        DateTime t;
+        civil_from_secs(now_secs, &t);
+        u32 mor, eve;
+        rems_month(&reminders, cal_y, cal_m, &mor, &eve);
+        cal_draw(cache, cal_y, cal_m, t.year == cal_y && t.month == cal_m ? t.day : 0, mor, eve, 0);
+        dma_copy16(back, cache, SCR_W * SCR_H);
+        cal_draw_cursor(back, cal_y, cal_m, cal_d);
+        cal_shown_d = cal_d;
+        draw_overlay();
+        npending = 0;
+        mark(all);
+        return;
+    }
     if (IS_CHRONO(mode)) {
         chrono_card = mode;
         screen_prerender(plain, &scr);
@@ -518,13 +575,22 @@ static void load_screen(int mode, int frac, ms_t now)
                 while (*q) *p++ = *q++;
                 fmt_hhmm(p, t.hour, t.min);
             }
-            scr.nmarks = clock_marks(scr.marks, &marks_key);
+            scr.nmarks = clock_marks(scr.marks, &marks_key, &scr.rem_from);
         }
         if (mode == MODE_ALARMS) {
             main_card = mode;
             int i = list_selected(&list, &alarms);
             if (i >= 0) alarm_label(scr.label, &alarms.a[i], now_secs);
-        } else if (mode != MODE_ALARM_EDIT) screen_set_label(&scr, &shown);
+        } else if (mode == MODE_DAY) {
+            /* The day's reminders round the dial, the date in its window. */
+            fmt_day(scr.label, dl.y, dl.m, dl.d, 0);
+            int idx[MAX_MARKS], n = rems_on_day(&reminders, dl.y, dl.m, dl.d, idx, MAX_MARKS);
+            for (int i = 0; i < n; i++)
+                scr.marks[i] = (u16)((reminders.r[idx[i]].minute % 720u) * 65536u / 720u);
+            scr.nmarks = n;
+            scr.rem_from = 0;
+        } else if (mode == MODE_REM_EDIT) fmt_day(scr.label, re.w.year, re.w.month, re.w.day, 0);
+        else if (mode != MODE_ALARM_EDIT) screen_set_label(&scr, &shown);
         screen_prerender(cache, &scr);
     }
     dma_copy16(back, cache, SCR_W * SCR_H);
@@ -638,14 +704,28 @@ static void update(ms_t now)
 
     DateTime t;
     civil_from_secs(disp_secs, &t);
-    if (scr.mode == MODE_ALARMS || scr.mode == MODE_ALARM_EDIT || scr.mode == MODE_RING) {
-        /* The window: when the selected alarm rings; the date, ringing. */
+    if (scr.mode == MODE_CALENDAR) {
+        if (cal_d != cal_shown_d) {
+            Rect a = cal_cell(cal_y, cal_m, cal_shown_d), b = cal_cell(cal_y, cal_m, cal_d);
+            dma_rect(back, cache, a);
+            cal_draw_cursor(back, cal_y, cal_m, cal_d);
+            mark(a);
+            mark(b);
+            cal_shown_d = cal_d;
+        }
+        return;
+    }
+    if (scr.mode == MODE_ALARMS || scr.mode == MODE_ALARM_EDIT || scr.mode == MODE_RING ||
+        scr.mode == MODE_DAY || scr.mode == MODE_REM_EDIT) {
+        /* The window: when the selected alarm rings; the date, ringing,
+         * and the reminder's. */
         int changed = 0;
-        if (scr.mode == MODE_ALARMS) {
+        if (scr.mode == MODE_ALARMS || scr.mode == MODE_REM_EDIT) {
             char buf[12];
             int i = list_selected(&list, &alarms);
             buf[0] = 0;
-            if (i >= 0) alarm_label(buf, &alarms.a[i], now_secs);
+            if (scr.mode == MODE_REM_EDIT) fmt_day(buf, re.w.year, re.w.month, re.w.day, 0);
+            else if (i >= 0) alarm_label(buf, &alarms.a[i], now_secs);
             int k = 0;
             while (buf[k] && buf[k] == scr.label[k]) k++;
             if (buf[k] != scr.label[k]) {
@@ -662,10 +742,14 @@ static void update(ms_t now)
             panel_dirty = 0;
             if (scr.mode == MODE_ALARMS) alarmui_draw_list(back, &alarms, &list, now_secs);
             else if (scr.mode == MODE_ALARM_EDIT) alarmui_draw_edit(back, &ed);
+            else if (scr.mode == MODE_DAY) day_draw(back, &dl, &reminders);
+            else if (scr.mode == MODE_REM_EDIT) rem_edit_draw(back, &re);
+            else if (ring_rem)
+                alarmui_draw_ring(back, "RECORDATORIO", reminders.r[ring_idx].label, ring_minute, 0, 0, 0);
             else {
                 const Alarm *a = &alarms.a[ring_idx];
                 int can = a->snooze && (!a->snooze_limit || ring_snoozes < a->snooze_limit);
-                alarmui_draw_ring(back, ring_minute, ring_snoozes, a->snooze, can);
+                alarmui_draw_ring(back, "ALARMA", a->label, ring_minute, ring_snoozes, a->snooze, can);
             }
             mark(alarmui_panel());
         }
@@ -850,7 +934,7 @@ int main(void)
         static u32 last_sec;
         if (now_secs != last_sec) {
             last_sec = now_secs;
-            int idx = -1, minute = 0, snz = 0;
+            int idx = -1, minute = 0, snz = 0, rem = 0;
             if (scr.mode != MODE_RING) {
                 if (snooze_at != NEVER && now_secs >= snooze_at) {
                     if (now_secs - snooze_at < 60 && alarms.a[snooze_idx].used) {
@@ -867,10 +951,20 @@ int main(void)
                         save_now();
                     }
                     recompute_next();
+                } else if (rem_idx >= 0 && now_secs >= rem_at) {
+                    /* A reminder: as late as an alarm's ringing out, so
+                     * one at the same minute as an alarm still rings. */
+                    if (now_secs - rem_at < 60 + RING_MS / 1000) {
+                        idx = rem_idx;
+                        rem = 1;
+                        minute = reminders.r[idx].minute;
+                    }
+                    recompute_next();
                 }
             }
             if (idx >= 0) {
                 ring_prev = scr.mode;
+                ring_rem = rem;
                 ring_idx = idx;
                 ring_minute = minute;
                 ring_snoozes = snz;
@@ -884,7 +978,7 @@ int main(void)
              * changes (an alarm comes into them). Not while winding. */
             if (scr.mode == MODE_CLOCK && now_secs % 60 == 0 && !wind_busy(&wind)) {
                 u32 key;
-                clock_marks(0, &key);
+                clock_marks(0, &key, 0);
                 if (key != marks_key) { load_screen(MODE_CLOCK, frac, now); continue; }
             }
         }
@@ -899,10 +993,11 @@ int main(void)
                 BLDCNT = 0x0084;
                 BLDY = (unsigned short)((now - ring_started) % 1000 < 500 && (now - ring_started) % 250 < 125 ? 7 : 0);
             }
-            const Alarm *a = &alarms.a[ring_idx];
-            int can = a->snooze && (!a->snooze_limit || ring_snoozes < a->snooze_limit);
+            const Alarm *a = &alarms.a[ring_rem ? 0 : ring_idx];
+            int can = !ring_rem && a->snooze && (!a->snooze_limit || ring_snoozes < a->snooze_limit);
             int act = 0;                     /* 1 put off, 2 stopped */
             if ((held & (K_L | K_R)) == (K_L | K_R)) act = 2;
+            else if (!can && (hit & (K_L | K_R))) act = 2;   /* nothing to put off */
             else if (hit & (K_L | K_R)) shoulder_wait = 9;
             else if (shoulder_wait && --shoulder_wait == 0 && can) act = 1;
             if (!sounding) act = 2;          /* rang itself out */
@@ -913,7 +1008,7 @@ int main(void)
                     snooze_at = now_secs + (u32)a->snooze * 60;
                     snooze_idx = ring_idx;
                     snooze_count = ring_snoozes + 1;
-                } else if (snooze_idx == ring_idx) snooze_at = NEVER;
+                } else if (!ring_rem && snooze_idx == ring_idx) snooze_at = NEVER;
                 load_screen(ring_prev, frac, now);
                 continue;
             }
@@ -930,7 +1025,8 @@ int main(void)
             hit &= ~K_START;
         }
         if ((released & K_SELECT) && select_alone &&
-            (scr.mode == MODE_CLOCK || scr.mode == MODE_ALARMS || IS_CHRONO(scr.mode))) {
+            (scr.mode == MODE_CLOCK || scr.mode == MODE_ALARMS || scr.mode == MODE_CALENDAR ||
+             IS_CHRONO(scr.mode))) {
             select_alone = 0;
             load_screen(IS_CHRONO(scr.mode) ? main_card : chrono_card, frac, now);
             continue;
@@ -940,8 +1036,15 @@ int main(void)
         if (scr.mode == MODE_RING) {
             /* nothing else while it rings */
         } else if (scr.mode == MODE_CLOCK) {
-            if (hit & (K_LEFT | K_RIGHT)) {
+            /* The calendar to the left, the alarms to the right. */
+            if (hit & K_RIGHT) {
                 load_screen(MODE_ALARMS, frac, now);
+                continue;
+            }
+            if (hit & K_LEFT) {
+                cal_today();
+                cal_dir = WAIT_RELEASE;      /* the arrow that came here is not the cursor's */
+                load_screen(MODE_CALENDAR, frac, now);
                 continue;
             }
             if (hit & K_START) {
@@ -992,6 +1095,78 @@ int main(void)
                 continue;
             }
             if (res != LIST_NONE || hit) panel_dirty = 1;
+        } else if (scr.mode == MODE_CALENDAR) {
+            if (hit & K_B) {
+                load_screen(MODE_CLOCK, frac, now);
+                continue;
+            }
+            if (hit & K_A) {
+                day_open(&dl, cal_y, cal_m, cal_d);
+                load_screen(MODE_DAY, frac, now);
+                continue;
+            }
+            /* The cross a day or a week, L and R a month, START today. */
+            int y = cal_y, m = cal_m, d = cal_d;
+            unsigned dir = held & (K_UP | K_DOWN | K_LEFT | K_RIGHT);
+            if (cal_dir == WAIT_RELEASE) { if (!dir) cal_dir = 0; dir = 0; }
+            else if (dir != cal_dir) { cal_dir = dir; cal_held = 0; }
+            else if (dir) cal_held++;
+            if (dir && key_repeat(cal_held)) {
+                int step = dir == K_LEFT ? -1 : dir == K_RIGHT ? 1 : dir == K_UP ? -7 : dir == K_DOWN ? 7 : 0;
+                civil_from_days(civil_days(y, m, d) + step, &y, &m, &d);
+            }
+            if (hit & (K_L | K_R)) {
+                m += (hit & K_R) ? 1 : -1;
+                if (m < 1) { m = 12; y--; }
+                if (m > 12) { m = 1; y++; }
+                if (d > civil_days_in_month(y, m)) d = civil_days_in_month(y, m);
+            }
+            if (hit & K_START) {
+                DateTime t;
+                civil_from_secs(now_secs, &t);
+                y = t.year; m = t.month; d = t.day;
+            }
+            if (y >= CIVIL_MIN_YEAR && y <= CIVIL_MAX_YEAR) {
+                int other = y != cal_y || m != cal_m;
+                cal_y = y; cal_m = m; cal_d = d;
+                if (other) { load_screen(MODE_CALENDAR, frac, now); continue; }
+            }
+        } else if (scr.mode == MODE_DAY) {
+            int slot = -1;
+            int res = day_step(&dl, &reminders, held, hit, &slot);
+            if (res == DAY_BACK) {
+                cal_y = dl.y; cal_m = dl.m; cal_d = dl.d;
+                load_screen(MODE_CALENDAR, frac, now);
+                continue;
+            }
+            if (res == DAY_EDIT || res == DAY_NEW) {
+                rem_new_slot = slot;
+                /* A new one at the next whole hour. */
+                rem_edit_open(&re, &reminders, res == DAY_EDIT ? slot : -1, rems_next_id(&reminders),
+                              dl.y, dl.m, dl.d, (int)((now_secs % 86400u / 3600 + 1) % 24) * 60);
+                load_screen(MODE_REM_EDIT, frac, now);
+                continue;
+            }
+            if (res != DAY_NONE || hit) panel_dirty = 1;
+        } else if (scr.mode == MODE_REM_EDIT) {
+            int res = rem_edit_step(&re, held, hit, released);
+            if (res != AE_EDITING) {
+                int at = re.slot >= 0 ? re.slot : rem_new_slot;
+                if (res == AE_SAVE) {
+                    Reminder w = re.w;
+                    w.used = 1;
+                    reminders.r[at] = w;
+                    /* Back to its day, on it. */
+                    day_open(&dl, w.year, w.month, w.day);
+                    int idx[DAY_MAX], n = rems_on_day(&reminders, w.year, w.month, w.day, idx, DAY_MAX);
+                    for (int k = 0; k < n; k++) if (idx[k] == at) dl.sel = k;
+                    if (dl.sel >= 5) dl.top = dl.sel - 4;
+                } else if (res == AE_DELETE) reminders.r[at].used = 0;
+                if (res != AE_CANCEL) { save_now(); recompute_next(); }
+                load_screen(MODE_DAY, frac, now);
+                continue;
+            }
+            if (hit || released || (held & (K_UP | K_DOWN | K_LEFT | K_RIGHT))) panel_dirty = 1;
         } else if (scr.mode == MODE_ALARM_EDIT) {
             int res = edit_step(&ed, held, hit, released);
             if (res != AE_EDITING) {
