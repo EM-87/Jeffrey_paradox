@@ -43,6 +43,9 @@ class SkyWinding(
     private var lastsMs = travelMs
     private var road: ((ranMs: Long) -> Double)? = null
 
+    /** Whether it was pushed on its way and not sent anywhere — see [coast]. */
+    private var pushed = false
+
     /** How fast it runs, while it runs — see [run] — how far at the most, and when that began and was last looked at. */
     private var pace: ((ranMs: Long, offsetMs: Long) -> Double)? = null
     private var ranTo = 0L
@@ -112,7 +115,30 @@ class SkyWinding(
         setOff(from, offset, lastsMs.toFloat(), road)
     }
 
+    /**
+     * Goes on by itself from the hand that let go of it, as far as [coast]
+     * takes it and never past [ends], which is as far as there is a sky.
+     */
+    fun coast(coast: Coast, ends: LongRange) {
+        val from = windBack()
+        val first = minOf(ends.first, from).toDouble()
+        val last = maxOf(ends.last, from).toDouble()
+        fun on(ranMs: Long): Double = from + coast.at(ranMs)
+        // Where there is no more sky it stands, at once: halved until it is known when.
+        var lasts = coast.lastsMs
+        if (on(lasts) < first || on(lasts) > last) {
+            var short = 0L
+            while (lasts - short > 1) ((short + lasts) / 2).let { if (on(it) in first..last) short = it else lasts = it }
+        }
+        goBy(on(lasts).coerceIn(first, last).toLong(), lasts) { on(it).coerceIn(first, last) }
+        pushed = true
+    }
+
+    /** Whether what it goes by is that. */
+    fun coasting(): Boolean = pushed && startedAt != never
+
     private fun setOff(from: Long, to: Long, lasts: Float, by: ((ranMs: Long) -> Double)?) {
+        pushed = false
         fromMs = from
         toMs = to
         offsetMs = from

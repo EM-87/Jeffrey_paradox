@@ -2184,7 +2184,8 @@ class ClockView @JvmOverloads constructor(
                 // dial is not tidy, and putting a lid on an untidy dial is
                 // how you come back to one and wonder what happened.
                 if (orreryUp && sunAt(e.x, e.y)) {
-                    if (fallenPlanets.isNotEmpty()) return true
+                    // Nor for a touch that has just stopped it going round.
+                    if (fallenPlanets.isNotEmpty() || caught) return true
                     if (!glideOrreryHome()) toggleOrrery()
                     return true
                 }
@@ -2282,7 +2283,17 @@ class ClockView @JvmOverloads constructor(
             }
             calendarEntrance?.cancel()
             calendarEntrance = null
+            // And whoever touches one going round by itself has stopped it,
+            // which is all they have asked for.
+            caught = winding.coasting()
+            if (caught) {
+                winding.stopHere()
+                settleTheThrown()
+                invalidate()
+            }
         }
+        // Two fingers are a pinch, and what they leave behind is not thrown.
+        if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) momentum.forget()
         // A passive dial (e.g. the mini world clock) lets touches through —
         // but never while case pushers are present, they must stay pressable.
         // Through the base class, mind: a passive face may still have been
@@ -2356,7 +2367,7 @@ class ClockView @JvmOverloads constructor(
                     grabFallenBodyNear(event.x, event.y)
                 val grabbedPlanet = markUnderFinger == null && !grabbedDebris &&
                     !skyTokenAt(event.x, event.y) &&
-                    grabBodyNear(event.x, event.y)
+                    grabBodyNear(event.x, event.y, event.eventTime)
                 if (markUnderFinger == null && !grabbedPlanet && !grabbedDebris &&
                     touchHandsEnabled && !orreryShowing()
                 ) {
@@ -2432,7 +2443,7 @@ class ClockView @JvmOverloads constructor(
                     // the drag does prove itself, with no jump at all.
                     lastTouchDeg = touchAngleDeg(event.x, event.y)
                 } else if (grabbedBody != null) {
-                    dragBodyTo(event.x, event.y)
+                    dragBodyTo(event.x, event.y, event.eventTime)
                 } else {
                     debris.carried?.let { moveCarriedBody(it, event.x, event.y) }
                         ?: dragTo(event.x, event.y)
@@ -2499,7 +2510,7 @@ class ClockView @JvmOverloads constructor(
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                     invalidate()
                 }
-                releaseBody()
+                releaseBody(event.eventTime.takeIf { event.actionMasked == MotionEvent.ACTION_UP })
                 releaseDraggedHand()
                 releaseCarriedBody()
             }
@@ -7835,6 +7846,19 @@ class ClockView @JvmOverloads constructor(
     private var grabbedBody: Orrery.Body? = null
     private var lastBodyLongitude = 0.0
 
+    /** How the planet in hand has been going, and the one let go of with a push, for as long as it goes on — see [Momentum]. */
+    private val momentum = Momentum(resources.displayMetrics.density)
+    private var thrown: Orrery.Body? = null
+
+    /** Whether the touch on the dial now is one that has stopped a sky going on by itself, and so is not asking for anything else. */
+    private var caught = false
+
+    /** Whichever planet turns the others: the one in hand, or the one that was and goes on. */
+    private val turning: Orrery.Body? get() = grabbedBody ?: thrown?.takeIf { winding.coasting() }
+
+    /** Whether the Moon has let go of the mechanism, for what turns it goes too slowly for her. */
+    private fun moonIsLoose(): Boolean = turning.let { it != null && !Orrery.moonFollows(it) }
+
     /** Where the Moon was standing when it let go of the mechanism. */
     private var detachedMoonLongitude = 0.0
     private var moonRejoinFrom = 0.0
@@ -7881,7 +7905,7 @@ class ClockView @JvmOverloads constructor(
     private fun tellWound() {
         val told = onWound ?: return
         val ms = winding.windBack()
-        val held = grabbedBody != null && !Orrery.moonFollows(grabbedBody)
+        val held = moonIsLoose()
         if (ms == toldWound && held == toldHeld) return
         toldWound = ms
         toldHeld = held
@@ -7894,6 +7918,7 @@ class ClockView @JvmOverloads constructor(
     /** Back at now, at once and out of whoever's hand it is in: for a sky that has been left. */
     internal fun backToNow() {
         grabbedBody = null
+        thrown = null
         letTheRowGo()
         winding.reset()
         hushThePlanets()
@@ -7953,6 +7978,9 @@ class ClockView @JvmOverloads constructor(
         val held = grabbedBody
         if (held != null) {
             showMarkBubble(bodyName(held), x, y)
+        } else if (caught) {
+            // A finger that stopped it, resting where it came down.
+            return
         } else if (!(sunAt(x, y) && goToNextChord())) {
             leapToNextAlignment()
         }
@@ -8073,7 +8101,7 @@ class ClockView @JvmOverloads constructor(
      */
     internal fun orreryMoonLongitude(): Double {
         val live = Orrery.longitude(Orrery.Body.MOON, orreryMs())
-        if (grabbedBody != null && !Orrery.moonFollows(grabbedBody)) return detachedMoonLongitude
+        if (moonIsLoose()) return detachedMoonLongitude
         val t = (SystemClock.uptimeMillis() - moonRejoinAt) / MOON_REJOIN_MS
         if (t in 0f..1f) {
             val eased = t * t * (3f - 2f * t)
@@ -8141,8 +8169,7 @@ class ClockView @JvmOverloads constructor(
     internal fun orreryTravellingForTest(): Boolean = winding.travelling()
 
     /** Whether the Moon has currently let go of the mechanism. */
-    internal fun orreryMoonDetached(): Boolean =
-        grabbedBody != null && !Orrery.moonFollows(grabbedBody)
+    internal fun orreryMoonDetached(): Boolean = moonIsLoose()
 
     /** Which body a finger is holding, if any. */
     internal fun orreryGrabbedForTest(): Orrery.Body? = grabbedBody
@@ -8157,7 +8184,10 @@ class ClockView @JvmOverloads constructor(
      * of the test was answered by the debris every time and would have
      * passed with the sky's own hit test wired up wrong.
      */
-    internal fun grabBodyNearForTest(x: Float, y: Float): Boolean = grabBodyNear(x, y)
+    internal fun grabBodyNearForTest(x: Float, y: Float): Boolean = grabBodyNear(x, y, SystemClock.uptimeMillis())
+
+    /** For the tests: the planet going round by itself, if one is. */
+    internal fun thrownForTest(): Orrery.Body? = thrown?.takeIf { winding.coasting() }
 
     /** For the tests: attaching and detaching, without a window to do it. */
     internal fun onAttachedToWindowForTest() = onAttachedToWindow()
@@ -8307,13 +8337,17 @@ class ClockView @JvmOverloads constructor(
      * because the whole point of letting go is that it stops being a
      * function of the time — and a moment later the time will have moved.
      */
-    private fun grabBodyNear(x: Float, y: Float): Boolean {
+    private fun grabBodyNear(x: Float, y: Float, atMs: Long): Boolean {
         if (!orreryShowing()) return false
         val body = OrreryDial.bodyAt(
             x, y, width / 2f, height / 2f, dialRadius(), orreryMs(),
             orreryMoonLongitude(), orreryZoom, fallenPlanets, futureShown()
         ) ?: return false
+        // Asked before anything is in the hand: from then on, for a planet
+        // the Moon does not follow, the answer is what is kept here.
+        val moonAt = orreryMoonLongitude()
         grabbedBody = body
+        thrown = null
         byItself = false
         // It sings from the first frame it is held in, and that one is now
         // and not when the second hand next has something to do.
@@ -8330,8 +8364,9 @@ class ClockView @JvmOverloads constructor(
         // sitting on top of another one, so it is the one that gets grabbed
         // by accident, which is why this looked like "they overlap and it
         // goes wrong there".
-        detachedMoonLongitude = orreryMoonLongitude()
+        detachedMoonLongitude = moonAt
         lastBodyLongitude = fingerLongitude(body, x, y)
+        momentum.taken(atMs)
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         invalidate()
         return true
@@ -8363,24 +8398,62 @@ class ClockView @JvmOverloads constructor(
      * planet and from the Earth for the Moon, since that is what each of
      * them actually goes round.
      */
-    private fun dragBodyTo(x: Float, y: Float) {
+    private fun dragBodyTo(x: Float, y: Float, atMs: Long) {
         val body = grabbedBody ?: return
         val from = fingerLongitude(body, x, y)
-        winding.nudge(Orrery.stepMs(body, lastBodyLongitude, from, orreryMs()))
+        val step = Orrery.stepMs(body, lastBodyLongitude, from, orreryMs())
+        winding.nudge(step)
+        momentum.carried(atMs, Math.toRadians(Orrery.shortWay(lastBodyLongitude, from)).toFloat() * reachOf(body, x, y), step)
         lastBodyLongitude = from
         invalidate()
     }
 
-    /** Lets go, and starts the Moon sliding back if it had let go too. */
-    private fun releaseBody() {
+    /** How far the finger is from whatever [body] goes round. */
+    private fun reachOf(body: Orrery.Body, x: Float, y: Float): Float {
+        if (body != Orrery.Body.MOON) return hypot(x - width / 2f, y - height / 2f)
+        val earth = OrreryDial.positionOf(
+            Orrery.Body.EARTH, width / 2f, height / 2f, dialRadius(), orreryMs(),
+            orreryMoonLongitude(), orreryZoom, futureShown()
+        )
+        return hypot(x - earth.x, y - earth.y)
+    }
+
+    /**
+     * Lets go. Of a planet put somewhere, and there it is; of one thrown,
+     * at [atMs], and it goes on round with the others after it — see
+     * [Momentum] — with the Moon let go of for as long as that is, if she
+     * was. A touch taken away and not lifted, with no [atMs], throws nothing.
+     */
+    private fun releaseBody(atMs: Long? = null) {
         val body = grabbedBody ?: return
-        if (!Orrery.moonFollows(body)) {
-            moonRejoinFrom = detachedMoonLongitude
-            moonRejoinAt = SystemClock.uptimeMillis()
+        val push = atMs?.let { momentum.letGo(it, Orrery.periodDays(body) * CivilDays.DAY_MS) }
+        momentum.forget()
+        if (push != null) {
+            val unwound = orreryMs() - winding.windBack()
+            val zone = TimeZone.getDefault().getOffset(orreryMs())
+            winding.coast(push, Centuries.turnMs(Centuries.FIRST_YEAR, zone) - unwound..Centuries.turnMs(Centuries.LAST_YEAR, zone) - unwound)
+            thrown = body
             kickTicker()
+        } else if (!Orrery.moonFollows(body)) {
+            takeTheMoonUp()
         }
         grabbedBody = null
         invalidate()
+    }
+
+    /** The Moon slides back into the mechanism from where she was left. */
+    private fun takeTheMoonUp() {
+        moonRejoinFrom = detachedMoonLongitude
+        moonRejoinAt = SystemClock.uptimeMillis()
+        kickTicker()
+    }
+
+    /** Whether a planet thrown has come to rest, or been stopped, or sent somewhere: then it turns nothing any more. */
+    private fun settleTheThrown() {
+        val body = thrown ?: return
+        if (winding.coasting()) return
+        thrown = null
+        if (grabbedBody == null && !Orrery.moonFollows(body)) takeTheMoonUp()
     }
 
     /**
@@ -8749,6 +8822,7 @@ class ClockView @JvmOverloads constructor(
             buildFacePath(cx, cy)
         }
         val at = orreryMs()
+        settleTheThrown()
         tellWound()
         val moving = winding.travelling() || grabbedBody != null
         // What went by since the frame before, of a sky on the move.
@@ -8840,7 +8914,7 @@ class ClockView @JvmOverloads constructor(
             if (!singing) song.begin()
             singing = true
             heard = true
-            foremost = SkySong.voiceOf(grabbedBody)
+            foremost = SkySong.voiceOf(turning)
             val wasIn = song.chord
             singers.sing(song.at(SkySong.dayOf(at), now, foremost, voicesThere(at)))
             // One of the twenty, under a finger: felt, or it is gone by
@@ -9051,15 +9125,22 @@ class ClockView @JvmOverloads constructor(
             arrowPaint.alpha = ((if (arrowPressed == way) 255 else 150) * fade).toInt()
             for (n in 0..(if (runningWay() == way) 1 else 0)) {
                 val x = cx + way * (out - n * digitH * 0.32f)
-                canvas.drawLine(x - way * wide / 2f, y - tall, x + way * wide / 2f, y, arrowPaint)
-                canvas.drawLine(x + way * wide / 2f, y, x - way * wide / 2f, y + tall, arrowPaint)
+                // In one stroke: of two that met at the point, half let
+                // through each, the point was where they were both.
+                arrow.rewind()
+                arrow.moveTo(x - way * wide / 2f, y - tall)
+                arrow.lineTo(x + way * wide / 2f, y)
+                arrow.lineTo(x - way * wide / 2f, y + tall)
+                canvas.drawPath(arrow, arrowPaint)
             }
         }
     }
 
+    private val arrow = Path()
     private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
     }
 
     /** How wide the row under the sky is, its arrows included: the view's, or on a wide one the dial's and a little. */
