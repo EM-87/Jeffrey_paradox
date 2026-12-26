@@ -8,10 +8,11 @@ import android.widget.TextView
 
 /**
  * What is being set on the clock: what to call it — "Set alarm time" —
- * and, when it is an alarm's, the alarm, and which of its times it is, as
- * [Alarm.timeAt] counts them, or −1 for how long it lasts.
+ * whether it is a length and not an hour of the day, and, when it is an
+ * alarm's, the alarm, and which of its times it is, as [Alarm.timeAt]
+ * counts them, or −1 for how long it lasts.
  */
-class BeingSet(val label: Int, val alarm: Alarm?, val which: Int)
+class BeingSet(val label: Int, val length: Boolean, val alarm: Alarm?, val which: Int)
 
 /**
  * What stands beside the dial while a time is wound on it on its side: what
@@ -87,11 +88,9 @@ class SettingSign(
         if (alarm != null && cards.alarmsAreAnalog()) cards.fillDials(dials, times, wound) { at }
         wear(dial.theme)
         // A length is hours and minutes and no time of any day.
-        reading.hour24 = what.isLength() || prefs.getBoolean(Prefs.HOUR_24, true)
+        reading.hour24 = what.length || prefs.getBoolean(Prefs.HOUR_24, true)
         says(at, dial.settingReadoutMs())
     }
-
-    private fun BeingSet.isLength() = label == R.string.set_duration
 
     /** The digits in the dial's colours: the night's while it is night. */
     fun wear(theme: ClockTheme) {

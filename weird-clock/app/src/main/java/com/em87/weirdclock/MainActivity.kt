@@ -1165,9 +1165,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         override val setting get() = dialJob != null
         override val beingSet get() = dialJob?.let { job ->
             when (job) {
-                is DialJob.AlarmTime -> BeingSet(jobLabel(job), job.draft, job.timeIndex)
-                is DialJob.AlarmLength -> BeingSet(jobLabel(job), job.draft, -1)
-                is DialJob.ReminderTime, is DialJob.ReminderLength -> BeingSet(jobLabel(job), null, -1)
+                is DialJob.AlarmTime -> BeingSet(jobLabel(job), job.isLength, job.draft, job.timeIndex)
+                is DialJob.AlarmLength -> BeingSet(jobLabel(job), job.isLength, job.draft, -1)
+                is DialJob.ReminderTime, is DialJob.ReminderLength -> BeingSet(jobLabel(job), job.isLength, null, -1)
             }
         }
         override fun confirmSetting() = confirmAlarmSet()
@@ -3901,6 +3901,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             .setMinute((day / 60_000L % 60L).toInt())
             .setTitleText(
                 when {
+                    job is DialJob.AlarmLength -> R.string.set_alarm_duration_until
                     job.isLength -> R.string.set_duration_until
                     job is DialJob.ReminderTime -> R.string.set_reminder_time
                     else -> R.string.set_alarm_time
@@ -3935,8 +3936,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         applyRow(row)
     }
 
-    /** What [job] is called, on the banner or the sign. */
+    /**
+     * What [job] is called, on the banner or the sign. An alarm's length is
+     * said to be of the thing it is for: "how long does it last?" of an
+     * alarm is how long it rings, and that is another setting.
+     */
     private fun jobLabel(job: DialJob): Int = when {
+        job is DialJob.AlarmLength -> R.string.set_alarm_duration
         job.isLength -> R.string.set_duration
         job is DialJob.ReminderTime -> R.string.set_reminder_time
         else -> R.string.set_alarm_time
@@ -5925,8 +5931,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // are the setter, and a finger rolls them. Same banner, same
         // confirm, same working value — only the instrument differs.
         digitalView?.let {
-            it.settingMs = if (setting) alarmWorkingMs else null
-            it.onSettingChanged = { ms -> if (dialJob != null) alarmWorkingMs = ms }
+            // A length is on them as a length, counted from the hour the
+            // thing starts at; the hands have it under them in numbers.
+            val length = dialJob?.isLength == true
+            val from = if (length) dialMagnetOrigin else 0L
+            it.settingLength = length
+            it.settingMs = if (setting) alarmWorkingMs - from else null
+            it.onSettingChanged = { ms -> if (dialJob != null) alarmWorkingMs = from + ms }
             it.onDetent = { chimePlayer.playTick() }
         }
         stopwatchClockView?.chronoRunning = stopwatchRunning

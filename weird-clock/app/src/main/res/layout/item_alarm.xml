@@ -66,7 +66,9 @@
 
             <!-- The name, and right after it when it will actually go off:
                  the accent colour keeps the two apart without a line of
-                 their own. The name yields the room, not the countdown. -->
+                 their own. The name yields the room, not the countdown. The
+                 gap is the name's, as with the icons below: where there is
+                 no name it goes with it. -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -77,6 +79,7 @@
                     android:id="@+id/alarm_name"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:textColor="@color/text_primary"
@@ -86,7 +89,6 @@
                     android:id="@+id/alarm_next"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
                     android:maxLines="1"
                     android:textColor="@color/accent"
                     android:textSize="12sp" />
@@ -147,7 +149,7 @@
                     android:layout_width="16dp"
                     android:layout_height="16dp"
                     android:layout_marginEnd="8dp"
-                    android:contentDescription="@string/reminder_duration"
+                    android:contentDescription="@string/alarm_duration"
                     android:src="@drawable/ic_calendar" />
 
                 <ImageView

@@ -593,7 +593,8 @@ class DigitalClockView @JvmOverloads constructor(
 
     private fun options() = DigitalReadout.Options(
         script = script,
-        hour24 = hour24,
+        // A length has no morning and no afternoon.
+        hour24 = hour24 || (settingLength && settingMs != null),
         leadingZero = leadingZero,
         // No seconds while a time is being set. Nobody sets an alarm for
         // twenty past seven and eleven seconds, and two more drums on the
@@ -621,6 +622,23 @@ class DigitalClockView @JvmOverloads constructor(
         set(value) {
             field = value
             rolling = null
+            invalidate()
+        }
+
+    /**
+     * Whether what is being set is how long a thing lasts, and not an hour
+     * of the day.
+     *
+     * The digits say the length itself. They said the hour the thing ends
+     * at, as the hands do — but the hands have the length in numbers under
+     * them, and here "how long does it last?" was asked over 08:35. And a
+     * length is not round, as the day is: nothing is less than nothing —
+     * see [put].
+     */
+    var settingLength = false
+        set(value) {
+            if (field == value) return
+            field = value
             invalidate()
         }
 
@@ -1967,11 +1985,12 @@ class DigitalClockView @JvmOverloads constructor(
      * The drum a finger has hold of, while it has hold of it.
      *
      * [weight] is what one detent is worth in minutes — see
-     * [Cell.Number.weight] — and [taken] how many detents have been paid
-     * out already, so a drag that goes down and comes back up ends where
-     * it started rather than somewhere further on.
+     * [Cell.Number.weight] — [from] what was on the digits when the finger
+     * took hold, and [taken] how many detents it is from there, so a drag
+     * that goes down and comes back up ends where it started rather than
+     * somewhere further on.
      */
-    private class Rolling(val weight: Int, val downY: Float, var taken: Int = 0)
+    private class Rolling(val weight: Int, val downY: Float, val from: Long, var taken: Int = 0)
 
     private var rolling: Rolling? = null
     private var lastMoveY = 0f
@@ -1990,7 +2009,7 @@ class DigitalClockView @JvmOverloads constructor(
      * The carry is not written down anywhere. Each drum is worth so many
      * minutes and the total wraps into a day, so rolling the minutes past
      * fifty-nine takes the hour with it exactly as a counter does — see
-     * [Cell.Number.weight].
+     * [Cell.Number.weight], and [put] for where a length stops.
      */
     private fun rollTouch(event: android.view.MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -1998,7 +2017,7 @@ class DigitalClockView @JvmOverloads constructor(
                 glide?.cancel()
                 val weight = weightUnder(event.x, event.y)
                 if (weight == 0) return false
-                rolling = Rolling(weight, event.y)
+                rolling = Rolling(weight, event.y, settingMs ?: return false)
                 lastMoveY = event.y
                 lastMoveAt = android.os.SystemClock.uptimeMillis()
                 parent?.requestDisallowInterceptTouchEvent(true)
@@ -2011,8 +2030,9 @@ class DigitalClockView @JvmOverloads constructor(
                 // every picker on every phone has ever gone.
                 val wanted = ((hold.downY - event.y) / detent()).toInt()
                 if (wanted != hold.taken) {
-                    step(hold.weight, wanted - hold.taken)
+                    val by = wanted - hold.taken
                     hold.taken = wanted
+                    put(hold.from, hold.weight, wanted, by)
                 }
                 val now = android.os.SystemClock.uptimeMillis()
                 if (now - lastMoveAt > 24L) {
@@ -2051,17 +2071,30 @@ class DigitalClockView @JvmOverloads constructor(
         return 0
     }
 
-    private fun step(weight: Int, by: Int) {
-        if (by == 0) return
+    /**
+     * The drum worth [weight] minutes a click turned [clicks] of them from
+     * where [from] had it, the last [by] now.
+     *
+     * An hour of the day goes round. A length stops at each end: thrown
+     * down from a quarter of an hour it went by nought and came to rest at
+     * twenty-three hours and fifty-three minutes. It is the drum that
+     * stops, at the last click there is room for — the hours of three
+     * quarters of an hour do not go down, and take no minutes with them.
+     */
+    private fun put(from: Long, weight: Int, clicks: Int, by: Int) {
         val was = settingMs ?: return
-        val moved = was + by.toLong() * weight * 60_000L
-        val wrapped = ((moved % DAY_MS) + DAY_MS) % DAY_MS
-        if (wrapped == was) return
+        val click = weight * MINUTE_MS
+        val now = if (settingLength) {
+            from + clicks.toLong().coerceIn(-(from / click), (DAY_MS - MINUTE_MS - from) / click) * click
+        } else {
+            (((from + clicks * click) % DAY_MS) + DAY_MS) % DAY_MS
+        }
+        if (now == was) return
         // Set without letting the setter drop the drag that is turning it.
         val hold = rolling
-        settingMs = wrapped
+        settingMs = now
         rolling = hold
-        onSettingChanged?.invoke(wrapped)
+        onSettingChanged?.invoke(now)
         repeat(kotlin.math.abs(by).coerceAtMost(3)) { onDetent?.invoke() }
     }
 
@@ -2078,10 +2111,11 @@ class DigitalClockView @JvmOverloads constructor(
         val steps = (perSecond / detent() * FLING_SECONDS).toInt()
             .coerceIn(-MAX_FLING, MAX_FLING)
         if (steps == 0) return
+        val from = settingMs ?: return
         var paid = 0
         glide = HandClocked((kotlin.math.abs(steps) * FLING_MS_PER_STEP).coerceAtMost(900L)) {
             val wanted = (steps * slowing(it, 1.8f)).toInt()
-            step(weight, wanted - paid)
+            put(from, weight, wanted, wanted - paid)
             paid = wanted
         }.also { it.start() }
     }
@@ -2093,7 +2127,7 @@ class DigitalClockView @JvmOverloads constructor(
     internal fun flingForTest(weight: Int, perSecond: Float) = flingOn(weight, perSecond)
 
     /** For the tests: turn the drum worth [weight] minutes by [steps]. */
-    internal fun rollForTest(weight: Int, steps: Int) = step(weight, steps)
+    internal fun rollForTest(weight: Int, steps: Int) = put(settingMs ?: 0L, weight, steps, steps)
 
     /** For the tests: what a finger at this point would take hold of. */
     internal fun weightUnderForTest(px: Float, py: Float): Int = weightUnder(px, py)
@@ -3361,6 +3395,7 @@ class DigitalClockView @JvmOverloads constructor(
         private const val GHOST_ALPHA_SIXTEEN = 20
 
         private const val DAY_MS = 86_400_000L
+        private const val MINUTE_MS = 60_000L
 
         /**
          * How far a finger travels for one click of the drum.

@@ -169,7 +169,7 @@
 
             <TextView
                 style="@style/AlarmSheetRowTitle"
-                android:text="@string/reminder_duration" />
+                android:text="@string/alarm_duration" />
 
             <TextView
                 android:id="@+id/sheet_duration_value"

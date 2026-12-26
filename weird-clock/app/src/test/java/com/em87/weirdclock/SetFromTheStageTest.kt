@@ -490,6 +490,49 @@ class SetFromTheStageTest {
         }
     }
 
+    /**
+     * How long a thing lasts, begun upright and the phone laid down half
+     * way: hours and minutes, on a clock of twelve hours as well.
+     */
+    @Test
+    fun `a length is said beside the dial in hours and minutes`() = app(also = { it.putBoolean(Prefs.HOUR_24, false) }) { app ->
+        upright(app)
+        app.showAlarmSheetForTest(alarm(2))
+        idle()
+        app.openSheetForTest()!!.findViewById<View>(R.id.sheet_row_duration)!!.performClick()
+        idle()
+        onItsSide(app)
+        assertBesideTheDial(app, "a length")
+        assertEquals(context.getString(R.string.set_alarm_duration), app.findViewById<TextView>(R.id.alarm_sign_label).text)
+        val reading = app.findViewById<DigitalClockView>(R.id.alarm_sign_reading)
+        assertEquals("not the length", 15 * minute, reading.frozenMs)
+        assertEquals("a morning in a length", 0, reading.cellsForTest().count { it is Cell.Token })
+    }
+
+    /** With no name before it, when a card rings starts where the lines under it do, and not a gap further on. */
+    @Test
+    fun `a card with no name starts where its days do`() = app { app ->
+        for (id in listOf(1, 2)) {
+            val card = card(app, id)
+            val next = card.findViewById<View>(R.id.alarm_next)
+            if (id == 1) toggle(app, 1)
+            relaid(app)
+            idle()
+            relaid(app)
+            assertTrue("card $id does not say when it rings", next.isShown)
+            val from = place(next).left - place(card.findViewById(R.id.alarm_days)).left
+            if (id == 1) assertEquals("a gap where the name is not", 0f, from, 0.5f) else {
+                val name = place(card.findViewById(R.id.alarm_name))
+                assertEquals("no gap after the name", 6 * context.resources.displayMetrics.density, place(next).left - name.right, 1f)
+            }
+        }
+    }
+
+    private fun toggle(app: MainActivity, id: Int) {
+        app.toggleAlarmForTest(alarm(id), true)
+        idle()
+    }
+
     @Test
     fun `turned over while it is being set, it is said where the dial then is`() = app(stand = Stage.DIAL) { app ->
         upright(app)
