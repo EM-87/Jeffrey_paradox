@@ -17,10 +17,11 @@ Lo que quedó medido y no hecho al unificar el Sol y la Luna:
   69,2 s que usa Horizons; 6 s son 0,003° de Luna, nada visible, pero es un
   número conocido que se podría fijar con la tabla del IERS. En −584
   Horizons usa 18 282 s y el canon de la NASA 18 384 s: 0,016° de Luna.
-- **Curva del velo lunar**: con la Luna corregida, la noche del 2 de
+- ~~**Curva del velo lunar**: con la Luna corregida, la noche del 2 de
   noviembre de 2026 estaba iluminada al 43 %, no al 50 %; el cubo da 0,08
   del camino de nueva a llena y las fotos 0,145 (el cuadrado daría 0,19).
-  El dato sugiere un exponente ~2,3; la prueba se mantiene a 0,08 de margen.
+  El dato sugiere un exponente ~2,3; la prueba se mantiene a 0,08 de margen~~:
+  hecho en la 40.42, con la curva medida en 32 noches y no con una potencia.
 - **Dos pruebas con flaqueza por reloj real**: `ColonBreathTest` (parpadeo
   medido contra la hora de pared) y `FurnitureFadeTest` (1 LSB).
 
@@ -242,7 +243,8 @@ Lo que queda:
 - **El contorno**: un anillo de dos o tres píxeles donde el recorte
   suavizado del mundo mezcla la noche con lo que hay debajo. Ya estaba.
 - **El velo de la Luna** sigue adelgazándose en el último píxel del borde,
-  igual que hacía la noche; se dejó como estaba porque no tapa nada.
+  igual que hacía la noche; se dejó como estaba porque no tapa nada. (Desde la
+  40.42 adelgaza además según baja la Luna, que es otra cosa.)
 
 ## Veintisiete cosas pedidas desde el teléfono: lo hecho en la 40.21 y lo que queda
 

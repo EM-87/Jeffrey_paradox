@@ -1,37 +1,38 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 26 de diciembre de 2026 (versión 40.41). Una fila por clave de `Prefs`:
+Generado del código el 26 de diciembre de 2026 (versión 40.42). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
-Claves: 181. Sin ninguna prueba que las nombre: 14.
+Claves: 182. Sin ninguna prueba que las nombre: 15.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
-| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 111 |
-| `pref_face_asked` | no | MainActivity | 121 |
+| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 113 |
+| `pref_face_asked` | no | MainActivity | 122 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
+| `pref_electron_fit` | no | ElectronActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |
 | `pref_volume_keys_known` | no | MainActivity | 1 |
 | `pref_digit_style` | sí | DigitalReadout, Face | 10 |
-| `pref_digit_colour` | sí | AlarmCards, Face, MainActivity, WidgetRenderer | 2 |
-| `pref_digit_font` | sí | AlarmCards, Face, MainActivity, SettingsActivity, WidgetRenderer | 2 |
+| `pref_digit_colour` | sí | AlarmCards, Face, GestureHelp, MainActivity, WidgetRenderer | 2 |
+| `pref_digit_font` | sí | AlarmCards, Face, GestureHelp, MainActivity, SettingsActivity, WidgetRenderer | 2 |
 | `pref_bedside_zoom` | no | MainActivity | 1 |
 | `pref_desk_zoom` | no | Desk | 1 |
 | `pref_desk_share` | no | Desk, ExhibitRoom | 1 |
 | `pref_exhibit_stand` | no | ExhibitRoom | 6 |
 | `pref_digit_script` | no | DigitalReadout | 2 |
-| `pref_hour_24` | sí | AlarmCards, Face, HourText, MainActivity, SettingSign, SettingsActivity, WidgetRenderer | 8 |
-| `pref_leading_zero` | sí | Face, MainActivity, WidgetRenderer | 2 |
+| `pref_hour_24` | sí | AlarmCards, Face, GestureHelp, HourText, MainActivity, SettingSign, SettingsActivity, WidgetRenderer | 9 |
+| `pref_leading_zero` | sí | Face, GestureHelp, MainActivity, WidgetRenderer | 2 |
 | `pref_blink_colon` | sí | Face, MainActivity, SettingsActivity | 5 |
 | `pref_segment_weight` | sí | Face, MainActivity, WidgetRenderer | 1 |
-| `pref_segment_ghosts` | sí | AlarmCards, Face, MainActivity, WidgetRenderer | 2 |
+| `pref_segment_ghosts` | sí | AlarmCards, Face, GestureHelp, MainActivity, WidgetRenderer | 2 |
 | `pref_poke_segments` | sí | Face, MainActivity | 1 |
 | `pref_hours_preset` | sí | DialSettings, Face, SettingsActivity, WidgetRenderer | 3 |
 | `pref_hours_custom` | sí | DialSettings, Face, SettingsActivity, WidgetRenderer | 2 |
 | `pref_numerals` | sí | DialSettings, Face, MainActivity, WidgetRenderer | 6 |
-| `pref_mirror` | sí | Face, MainActivity | 3 |
-| `pref_theme` | sí | AlarmReceiver, AlarmService, BpmActivity, CountdownService, MainActivity, WidgetRenderer | 17 |
+| `pref_mirror` | sí | Face, GestureHelp, MainActivity | 3 |
+| `pref_theme` | sí | AlarmReceiver, AlarmService, CountdownService, GestureHelp, MainActivity, WidgetRenderer | 17 |
 | `pref_show_date` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 12 |
 | `pref_show_weekday` | sí | Face, MainActivity, SettingsActivity | 1 |
 | `pref_digital_seconds` | sí | Face, MainActivity, SettingsActivity | 4 |
@@ -57,22 +58,22 @@ Claves: 181. Sin ninguna prueba que las nombre: 14.
 | `pref_widget_date` | no | WidgetRenderer, WidgetSettingsActivity | 1 |
 | `pref_widget_sand_plain` | no | HourglassWidgetProvider, WidgetSettingsActivity | 0 |
 | `pref_sundial_kind` | sí | ExhibitRoom, Face, SettingsActivity | 3 |
-| `pref_sundial_plate` | sí | Face, MainActivity, WidgetRenderer | 2 |
+| `pref_sundial_plate` | sí | Face, GestureHelp, MainActivity, WidgetRenderer | 2 |
 | `pref_sundial_latitude_fixed` | sí | Face, MainActivity, WidgetRenderer | 5 |
-| `pref_sundial_latitude` | sí | Face, MainActivity, WidgetRenderer | 5 |
+| `pref_sundial_latitude` | sí | Face, GestureHelp, MainActivity, WidgetRenderer | 5 |
 | `pref_sundial_compass` | sí | Face, MainActivity, SettingsActivity | 7 |
 | `pref_sundial_zoom` | no | MainActivity | 1 |
 | `pref_sundial_motto` | sí | Face, MainActivity, WidgetRenderer | 2 |
 | `pref_sundial_halves` | sí | Face, MainActivity, WidgetRenderer | 2 |
-| `pref_sundial_roman` | sí | Face, MainActivity, WidgetRenderer | 2 |
+| `pref_sundial_roman` | sí | Face, GestureHelp, MainActivity, WidgetRenderer | 2 |
 | `pref_sundial_glass` | sí | Face, MainActivity, SettingsActivity | 2 |
 | `pref_sundial_civil_shadow` | sí | Face, MainActivity, SundialView | 2 |
 | `pref_widget_sundial_wall` | no | WidgetRenderer, WidgetSettingsActivity | 1 |
 | `pref_hemisphere_view` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 7 |
 | `pref_hemisphere_sun_at` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 4 |
 | `pref_hemisphere_compass` | sí | Face, MainActivity, SettingsActivity | 5 |
-| `pref_hemisphere_ring` | sí | Face, MainActivity, SettingsActivity | 3 |
-| `pref_hemisphere_numbers` | sí | Face, MainActivity, SettingsActivity | 2 |
+| `pref_hemisphere_ring` | sí | Face, GestureHelp, MainActivity, SettingsActivity | 3 |
+| `pref_hemisphere_numbers` | sí | Face, GestureHelp, MainActivity, SettingsActivity | 2 |
 | `pref_hemisphere_sun` | sí | Face, MainActivity, WidgetRenderer | 2 |
 | `pref_hemisphere_moon` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
 | `pref_hemisphere_moonlight` | sí | Face, MainActivity | 1 |
@@ -84,7 +85,7 @@ Claves: 181. Sin ninguna prueba que las nombre: 14.
 | `pref_date_order` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
 | `pref_moon_phase` | sí | DialSettings, Face | 21 |
 | `pref_orrery` | no | — | 19 |
-| `pref_zodiac` | sí | Face, MainActivity | 6 |
+| `pref_zodiac` | sí | Face, GestureHelp, MainActivity | 6 |
 | `pref_sky_song` | sí | Face, MainActivity, SettingsActivity | 4 |
 | `pref_planets_volume` | sí | Face, MainActivity, SettingsActivity | 4 |
 | `pref_sky_song_volume` | no | — | 1 |
@@ -95,7 +96,7 @@ Claves: 181. Sin ninguna prueba que las nombre: 14.
 | `pref_calendar_numerals_digital` | sí | Face | 3 |
 | `pref_calendar_numerals_sundial` | sí | Face | 3 |
 | `pref_pedestal_asked_again` | no | — | 0 |
-| `pref_comets` | sí | Face, MainActivity, OrreryWidgetProvider | 6 |
+| `pref_comets` | sí | Face, GestureHelp, MainActivity, OrreryWidgetProvider | 6 |
 | `pref_hand_shadows` | sí | ClockWidgetProvider, Face, MainActivity, SettingsActivity, WidgetRenderer | 4 |
 | `pref_glass_glint` | sí | Face, MainActivity | 2 |
 | `pref_soft_watch` | sí | Face, MainActivity, SettingsActivity | 2 |
@@ -184,15 +185,16 @@ Claves: 181. Sin ninguna prueba que las nombre: 14.
 | `pref_night_dim` | sí | BellScheduler, Face, MainActivity, SettingsActivity, WidgetRenderer | 23 |
 | `pref_lume` | sí | Face, MainActivity, SettingsActivity | 5 |
 | `pref_lume_paint` | sí | Face, MainActivity, SettingsActivity | 2 |
-| `pref_week_start_monday` | no | AlarmCards, MainActivity | 1 |
+| `pref_week_start_monday` | no | AlarmCards, GestureHelp, MainActivity | 1 |
 | `pref_past_days` | sí | Face, MainActivity | 3 |
 | `pref_timer_on_dial` | no | MainActivity | 2 |
 | `pref_selected_hours` | no | MainActivity, WidgetRenderer | 1 |
-| `pref_overlay_asked` | no | Backup, MainActivity | 121 |
+| `pref_overlay_asked` | no | Backup, MainActivity | 122 |
 
 ## Sin ninguna prueba que las nombre
 
 - `pref_visit_over`
+- `pref_electron_fit`
 - `pref_widget_sand_plain`
 - `pref_pedestal_asked_again`
 - `pref_exact_warned`

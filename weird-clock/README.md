@@ -243,17 +243,19 @@ stopwatch swipes to a second rendered dial: the countdown.
   the calendar. Obviously.
 
 **Hourglass (S3)**
-- The chronograph's third card: the countdown as an actual **particle
-  system**. Every grain of sand is a simulated body under the live
-  accelerometer gravity vector, and the neck is a gate that only lets
-  through as many grains as the clock has earned — the pile drains at
-  exactly the countdown's pace. Time becomes physical: **lay the phone
-  flat or on its side and the sand can't reach the neck, so the countdown
-  stops**; flip the phone upside down and the fallen sand becomes the sand
-  still to fall (remaining and elapsed swap, like turning a real
-  hourglass). The glass has a proper curved hourglass silhouette, its
-  containment is analytic (no grain can ever tunnel out), and you can
-  poke the pile with a finger to scatter the sand. It fills the screen
+- The chronograph's third card: the countdown as **falling sand**, a
+  grain at a time. It is a grid, and each cell of it holds a grain or does
+  not: every grain looks at the cell gravity points to — the phone's own,
+  live — and at the two beside it, and takes the first that is free. That
+  one rule is the stream, the heap and the landslide. The neck is a gate
+  that only lets through as many grains as the clock has earned, so what
+  is left above is what is left of the countdown, to the grain. Time
+  becomes physical: **hold the phone on its side and the sand can't reach
+  the neck, so the countdown stops**; flip it upside down and the fallen
+  sand becomes the sand still to fall (remaining and elapsed swap, like
+  turning a real hourglass). Lying flat on a table it goes on. The glass
+  is wall cells of the same grid, so no grain can ever get out, and you
+  can poke the pile with a finger to scatter the sand. It fills the screen
   and zooms with the shared pinch scale of all the dials. Four preset
   buttons below — 3′ 5′ 10′ 15′, one selectable at a time — pour the
   matching amount of sand into the glass.
@@ -274,6 +276,13 @@ stopwatch swipes to a second rendered dial: the countdown.
   right. Only on the dot, while it is whole, can it be looked at and not
   spoilt. The page under it says every second what it is doing, how it is
   read, why it comes back together, and how much of it is true.
+
+**The gestures, shown**
+- There are forty-five things a finger can do here, and a finger at the top
+  right of Settings opens them all. A drawn finger does each on the clock
+  itself — the real one, not a film of it — with a line under it saying what
+  happens. Put your own finger there and the clock is yours; take it away and
+  it goes on showing. It opens on the clock you are wearing.
 
 **World-clock bubbles**
 - World clocks are **bubbles**: add up to six cities (typed with

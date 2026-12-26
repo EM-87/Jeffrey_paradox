@@ -58,7 +58,7 @@ A3.3 — ¿Tarjeta del clima terminada? Respuesta: Ya lo está. → Code lo conf
 
 A3.4 — Planetario al hemisférico. Respuesta: No caigo. (Por defecto: no se mueve. Se aplaza a después de Play.)
 
-A3.5 — Manual o ayuda para quien no conoce los gestos. Respuesta: Sí, es necesario, pero no para la versión navideña. → B-Enero.
+A3.5 — Manual o ayuda para quien no conoce los gestos. Respuesta: Sí, es necesario, pero no para la versión navideña. → Hecha en la 40.42: «Gestos», arriba a la derecha en los ajustes.
 
 A3.6 — Aprendizaje de hábitos de despertar. Respuesta: Creo que todavía no existe. → Code: B0.
 
@@ -354,6 +354,14 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **Encargado para después:** el reloj del electrón como reloj oculto en lugar del contador de BPM (sin el haiku de Papá Noel), ayuda para los gestos, nubes que pasan de un mapa a otro sin salto, detalles del globo a la altura del salvapantallas del iPhone, y el planetario desde el nacimiento del universo hasta su final.
 * **Por aclarar:** el «módulo ETA». Code entiende que es el castillo con el módulo de presencia, y no lo empieza hasta que Eduardo lo diga.
 
+**El electrón, los gestos y la Luna (40.42, 26 de diciembre).** Encargado con la 40.40 en la mano:
+
+* **El reloj escondido** es el del electrón: siete toques en la versión. Sin el haiku. El contador de BPM se ha quitado.
+* **La ayuda para los gestos** (A3.5 y B-E7) está hecha: «Gestos», arriba a la derecha en los ajustes.
+* **El velo de la Luna**, comparado con el satélite y corregido. No quedan problemas conocidos.
+* **El reloj de arena:** Code no está a gusto con la arena, y lo que ha medido está en el ROADMAP. **Por elegir:** rehacerla o dejarla como está.
+* **Sigue por aclarar:** el «módulo ETA».
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:
@@ -368,4 +376,4 @@ B-E5 — Requisitos de Play. Cambios de comportamiento al subir a targetSdk 36 (
 
 B-E6 — Estructura. Cuando se añade una card o un modo, ¿qué partes del código hay que tocar? Si cada novedad obliga a reestructurar, explica por qué y dónde. Solo opinión, sin propuesta de código. Respuesta:
 
-B-E7 — Ayuda en la app (A3.5): opciones para enseñar los gestos a quien no los conoce, con su coste. Sin implementar. Respuesta:
+B-E7 — Ayuda en la app (A3.5): opciones para enseñar los gestos a quien no los conoce, con su coste. Sin implementar. Respuesta: Eduardo la encargó entera el 26 de diciembre, y está en la 40.42: 45 gestos, hechos por un dedo dibujado sobre el reloj de verdad.
