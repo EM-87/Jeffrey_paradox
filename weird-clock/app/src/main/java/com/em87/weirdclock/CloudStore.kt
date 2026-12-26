@@ -57,13 +57,18 @@ object CloudStore {
         fun get(url: String): ByteArray?
     }
 
+    /** What the photographs are called, before the day; and after it, what was made of one. */
+    private const val PREFIX = "clouds-"
+    private const val MADE = ".made"
+
     private val store = DailyImageStore(
-        prefix = "clouds-",
+        prefix = PREFIX,
         suffix = ".jpg",
         whenKey = "pref_clouds_at",
         sources = { day -> SatelliteClouds.urls(day) },
         dayOf = { atMs -> SatelliteClouds.dayFor(atMs) },
-        yearDays = DailyImageStore.YEAR_DAYS
+        yearDays = DailyImageStore.YEAR_DAYS,
+        wornAt = { atMs -> SatelliteClouds.dayAt(atMs, TimeKeeper.nowMs()) }
     )
 
     /** The real one, replaced in tests; and the night's over the poles comes the same way — see [PolarNightStore]. */
@@ -102,7 +107,7 @@ object CloudStore {
     fun wanted(context: Context): Boolean =
         kind(context).let { it != null && it != SatelliteClouds.Kind.PHOTO }
 
-    /** Which day's photograph belongs on a globe wound to that instant. */
+    /** The newest day's photograph there is to be had at that instant. */
     fun dayOf(atMs: Long): String = store.dayOf(atMs)
 
     /**
@@ -127,7 +132,8 @@ object CloudStore {
     }
 
     /**
-     * The clouds for a globe showing [atMs], which is not always now.
+     * The clouds of the day of [atMs], which is not always now: one day's,
+     * for a globe that stands at now, and see [sky] for one that is turned.
      *
      * The nearest day at or before the one asked for, within the week,
      * because that is what the sky over a place actually was — see
@@ -149,6 +155,67 @@ object CloudStore {
     }
 
     /**
+     * The days' clouds over a globe at [atMs] and about it: from the one
+     * photograph to the next, each place by when it was taken — see [DaySky]
+     * — and none later than the last there is to be had. Where they are all
+     * the one, as at now, that one.
+     *
+     * A day the phone has not got wears the nearest before it, as ever, and
+     * with one of those there is no wind to be known.
+     *
+     * The same sky for the same days, as with [cached].
+     */
+    fun sky(context: Context, atMs: Long = TimeKeeper.nowMs()): Sky? {
+        val (first, asked) = daysFor(context, atMs) ?: return null
+        val worn = asked.map { store.dayHere(context, it) }
+        val days = worn.map { day -> day?.let { made(context, it) } }
+        if (days.all { it === days[0] }) return days[0]
+        val winds = (1 until days.size).map { n ->
+            if (worn[n - 1] == asked[n - 1] && worn[n] == asked[n]) wind(context, asked[n - 1], days[n - 1], asked[n], days[n]) else null
+        }
+        return synchronized(skies) {
+            skies.firstOrNull { it.first == first && same(it.days, days) && same(it.winds, winds) }
+                ?: DaySky(first, days, winds).also {
+                    skies.add(0, it)
+                    while (skies.size > KEEP_DAYS) skies.removeAt(skies.size - 1)
+                }
+        }
+    }
+
+    /** The days in the sky at [atMs], the first of them counted from 1970 and all of them by name; or null with no sky to be worn there. */
+    private fun daysFor(context: Context, atMs: Long): Pair<Long, List<String>>? {
+        if (!wanted(context)) return null
+        val now = TimeKeeper.nowMs()
+        val days = SatelliteClouds.daysFor(WeatherAhead.whose(atMs, now) ?: return null, now)
+        return days.first to days.map { CivilDays.nameOf(it.toInt()) }
+    }
+
+    /** The days on the phone that go into the sky at [atMs] and are not ready to be handed over, but still to be read or made — by [make]. */
+    fun unshelved(context: Context, atMs: Long): List<String> =
+        daysFor(context, atMs)?.second.orEmpty().mapNotNull { store.dayHere(context, it) }.distinct()
+            .filter { shelf[keyOf(context, it)] == null }
+
+    fun make(context: Context, day: String) {
+        made(context, day)
+    }
+
+    private fun same(some: List<Any?>, others: List<Any?>): Boolean =
+        some.size == others.size && some.indices.all { some[it] === others[it] }
+
+    private val skies = ArrayList<DaySky>()
+
+    /** The wind from [one] day to the [next], found on them a quarter of the size: it is as good as on half, and four times as soon. */
+    private fun wind(context: Context, was: String, one: SatelliteClouds.Field?, day: String, next: SatelliteClouds.Field?): CloudWind? {
+        if (one == null || next == null || one.width != next.width || one.height != next.height) return null
+        val key = keyOf(context, was) + ">" + keyOf(context, day)
+        winds[key]?.let { return it }
+        fun small(of: SatelliteClouds.Field) = CloudWind.smaller(CloudWind.smaller(of.cover, of.width, of.height), of.width / 2, of.height / 2)
+        return CloudWind.between(small(one), small(next), one.width / 4, one.height / 4)?.let { winds.keep(key, it) }
+    }
+
+    private val winds = Shelf<CloudWind>(1L shl 20) { 4L * it.goes.size }
+
+    /**
      * Makes the week nearest [nowMs] — see [CloudLayers.preload]. Not every
      * day the phone has: a year of them is more than the shelf keeps, and
      * made in order of nearness the last made would be the year-old ones,
@@ -159,18 +226,29 @@ object CloudStore {
         if (!wanted(context)) return
         val days = store.onDisk(context)
             .sortedBy { day -> DailyImageStore.msOf(day)?.let { Math.abs(it - nowMs) } ?: Long.MAX_VALUE }
-        for (day in days.take(DailyImageStore.KEEP_DAYS)) made(context, day)
+            .take(DailyImageStore.KEEP_DAYS)
+        for (day in days) made(context, day)
+        // And the wind from each to the next: noon at Greenwich is of its own
+        // day and of the ones on either side, and there is none before the last.
+        for (day in days.dropLast(1)) DailyImageStore.msOf(day)?.let { sky(context, it + DailyImageStore.DAY_MS / 2) }
     }
+
+    /** What the cloud of [day] is made of: a file that is not there has no date on it, which is a date like any other, and the day it arrives the key is another. */
+    private fun keyOf(context: Context, day: String): String =
+        day + "@" + store.stamp(context, day) + "+" + (DailyImageStore.before(day)?.let { store.stamp(context, it) } ?: 0L) +
+            PolarNightStore.stamp(context, day)
 
     // The field of [day], with the day before's filling its gaps and the
     // night's over the poles: off the shelf, or made and put there.
     private fun made(context: Context, day: String): SatelliteClouds.Field? {
         val before = DailyImageStore.before(day)
-        // A file that is not there has no date on it, which is a date
-        // like any other: the day it arrives, the key is another key.
-        val key = day + "@" + store.stamp(context, day) + "+" + (before?.let { store.stamp(context, it) } ?: 0L) +
-            PolarNightStore.stamp(context, day)
+        val key = keyOf(context, day)
         shelf[key]?.let { return it }
+        MadeFile.read(madeFile(context, day), key) { on ->
+            val w = on.readInt()
+            val h = on.readInt()
+            SatelliteClouds.Field(w, h, ByteArray(w * h).also { on.readFully(it) })
+        }?.let { return shelf.keep(key, it) }
         val (w, h, pixels) = daily(context, day) ?: return null
         before?.let { daily(context, it) }?.let { SatelliteClouds.fill(pixels, it.third) }
         val kept = SatelliteClouds.rowsKept(pixels, w, h)
@@ -179,7 +257,40 @@ object CloudStore {
             val (nw, nh, night) = PolarNightStore.picture(context, day, pole) ?: continue
             PolarNight.over(cover, kept, w, PolarNight.field(night, nw, nh, pole), pole)
         }
+        synchronized(this) { built++ }
+        // The week's are worth the room, and a year's are not.
+        if (day in week(TimeKeeper.nowMs())) MadeFile.write(madeFile(context, day), key) { on ->
+            on.writeInt(w)
+            on.writeInt(h)
+            on.write(cover)
+        }
         return shelf.keep(key, SatelliteClouds.Field(w, h, cover))
+    }
+
+    /** What the photograph of [day] was made into, beside it on the disc. */
+    private fun madeFile(context: Context, day: String): File = File(context.cacheDir, "$PREFIX$day$MADE")
+
+    private fun week(nowMs: Long): List<String> = store.daysBack(nowMs)
+
+    /** Throws away what was made of the days that are none of [these]. */
+    private fun letGo(context: Context, these: List<String>) {
+        for (on in context.cacheDir.listFiles() ?: return) {
+            val day = on.name.takeIf { it.startsWith(PREFIX) && it.endsWith(MADE) }?.removePrefix(PREFIX)?.removeSuffix(MADE) ?: continue
+            if (day !in these) on.delete()
+        }
+    }
+
+    private var built = 0
+
+    /** For the tests: how many days have been made from their photographs. */
+    @Synchronized
+    internal fun builtForTest(): Int = built
+
+    /** For the tests: what is kept in memory let go of, as when the app is closed. */
+    internal fun closeForTest() {
+        shelf.clear()
+        winds.clear()
+        synchronized(skies) { skies.clear() }
     }
 
     /** The photograph of [day], as bright as any other day's whichever satellite took it — see [SatelliteClouds.even]. */
@@ -221,6 +332,7 @@ object CloudStore {
         File(context.cacheDir, WAS).delete()
         // The photograph first: the poles are only filled in under one.
         val got = store.refresh(context, nowMs)
+        letGo(context, week(nowMs))
         return PolarNightStore.refresh(context, nowMs) || got
     }
 
@@ -253,7 +365,8 @@ object CloudStore {
         File(context.cacheDir, WAS).delete()
         store.forget(context)
         PolarNightStore.forget(context)
-        shelf.clear()
+        letGo(context, emptyList())
+        closeForTest()
         CloudLayers.forget()
     }
 }

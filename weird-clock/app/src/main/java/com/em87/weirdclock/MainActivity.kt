@@ -6075,14 +6075,6 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     }
 
     /**
-     * The cloud for a globe showing [atMs]: the hourly frame near that
-     * instant if that kind is chosen and the phone has one, with the
-     * daily photograph's past where the hours' satellites see, and the
-     * daily photograph's for the day if not — see [CloudLayers].
-     */
-    private fun cloudsAt(atMs: Long): SatelliteClouds.Field? = CloudLayers.at(this, atMs)
-
-    /**
      * The world, dressed from the same stored answers.
      *
      * The dot is the only thing here that can be missing: a clock whose
@@ -6121,13 +6113,13 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // and a frame is near, and yesterday's photograph's otherwise.
         // Read off the disc and never fetched here — see [CloudStore]
         // and [LiveCloudStore], which fetch on threads of their own.
-        world.cloudsOn = { at -> cloudsAt(at) }
+        world.cloudsOn = { at -> CloudLayers.at(this, at) }
         world.cloudsDayOn = { at -> CloudLayers.dayWorn(this, at) }
-        // Or no veil at all and the day's photograph for the ground —
-        // see [SatellitePhoto]. One kind of cloud is chosen, so of these
+        // Or no veil at all and the days' photographs for the ground —
+        // see [PhotoDays]. One kind of cloud is chosen, so of these
         // stores only the ones that kind uses have anything to hand over.
         // Asked for as the globe draws, the first frame included.
-        world.photoOn = { at -> PhotoStore.cached(this, at) }
+        world.photoOn = { at -> PhotoStore.at(this, at) }
         if (CloudStore.wanted(this)) CloudStore.refreshInBackground(this)
         if (LiveCloudStore.wanted(this)) LiveCloudStore.refreshInBackground(this)
         if (PhotoStore.wanted(this)) PhotoStore.refreshInBackground(this)

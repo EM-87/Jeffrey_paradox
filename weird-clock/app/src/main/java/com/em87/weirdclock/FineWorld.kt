@@ -30,12 +30,14 @@ class FineWorld(private val resources: Resources) {
         val turn: Double,
         val hereLat: Double,
         val month: Int,
-        val photo: SatellitePhoto.Picture?,
-        val lights: NightLightStore.Sky?
+        val photo: SatellitePhoto.Ground?,
+        val lights: NightLightStore.Sky?,
+        /** How far the one photograph has given way to the next — see [PhotoDays]. */
+        val step: Long = 0L
     ) {
-        fun same(other: Of?): Boolean = nearly(other) && turn == other?.turn
+        fun same(other: Of?): Boolean = nearly(other) && turn == other?.turn && step == other.step
 
-        /** Whether it is the same but for a step of the ball's own turn, or for a place a little way down the road. */
+        /** Whether it is the same but for a step of the ball's own turn, or of the day going round it. */
         fun nearly(other: Of?): Boolean = other != null && view == other.view && hereLat == other.hereLat &&
             month == other.month && photo === other.photo && lights === other.lights &&
             kotlin.math.abs(Hemisphere.wrap(turn - other.turn)) <= HemisphereView.STEP_DEG

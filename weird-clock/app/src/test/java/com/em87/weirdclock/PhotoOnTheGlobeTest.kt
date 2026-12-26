@@ -241,7 +241,7 @@ class PhotoOnTheGlobeTest {
         val sent = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size)!!
         val pixels = IntArray(sent.width * sent.height).also { sent.getPixels(it, 0, sent.width, 0, 0, sent.width, sent.height) }
         assertTrue(today.pixels.contentEquals(SatellitePhoto.picture(pixels, sent.width, sent.height).pixels))
-        // A day back, the day before's — told from today's by its day,
+        // Two days back, that day's — told from the last there is by its day,
         // whatever dates are on the files: three days fetched in one go
         // can land in one tick of the clock. A day the phone has not got,
         // the one before it, and how far off that is. Past what the phone
@@ -251,17 +251,17 @@ class PhotoOnTheGlobeTest {
             File(context.cacheDir, name).setLastModified(tick)
         }
         assertSame(today, PhotoStore.cached(context, now))
-        val before = PhotoStore.cached(context, now - day)!!
+        val before = PhotoStore.cached(context, now - 2 * day)!!
         assertNotSame(today, before)
         assertFalse(before.pixels.contentEquals(today.pixels))
-        assertEquals("2026-11-21", PhotoStore.worn(context, now - day)!!.day)
+        assertEquals("2026-11-21", PhotoStore.worn(context, now - 2 * day)!!.day)
         assertEquals(null, PhotoStore.worn(context, now - 5 * day))
         assertEquals(null, PhotoStore.cached(context, now - 5 * day))
         val yesterday = File(context.cacheDir, "photo-2026-11-21.jpg")
         val away = File(context.cacheDir, "away.jpg")
         assertTrue(yesterday.renameTo(away))
-        assertEquals("2026-11-20", PhotoStore.worn(context, now - day)!!.day)
-        assertEquals(1, PhotoStore.worn(context, now - day)!!.offDays)
+        assertEquals("2026-11-20", PhotoStore.worn(context, now - 2 * day)!!.day)
+        assertEquals(1, PhotoStore.worn(context, now - 2 * day)!!.offDays)
         assertTrue(away.renameTo(yesterday))
         // A file fetched again is a new photograph.
         val file = File(context.cacheDir, "photo-2026-11-22.jpg")
@@ -296,22 +296,23 @@ class PhotoOnTheGlobeTest {
             assertNotNull(world.photo)
             assertEquals("a veil over a photograph that has its cloud in it", null, world.clouds)
             assertEquals("a word on the face for the day's own photograph", null, world.legendForTest())
-            // Wound back a day: the day before's.
-            world.windForTest(-day)
+            // Wound back two days: that day's, and the ones beside it.
+            world.windForTest(-2 * day)
             org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(1_100))
             draw(screen)
             // Asked for on a thread of its own while the world is turned
             // — see [HemisphereView.lookUp] — and worn when it is back.
             world.handedWhatItAskedFor()
             draw(screen)
-            assertSame(PhotoStore.cached(context, now - day), world.photo)
+            assertSame(PhotoStore.at(context, now - 2 * day), world.photo)
+            assertTrue("${world.photo}", world.photo is PhotoDays)
             // To a day the phone has not got: the one before it, and the face says which day it is of.
             assertTrue(File(context.cacheDir, "photo-2026-11-21.jpg").delete())
             org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(1_100))
             draw(screen)
             world.handedWhatItAskedFor()
             draw(screen)
-            assertSame(PhotoStore.cached(context, now - day), world.photo)
+            assertSame(PhotoStore.at(context, now - 2 * day), world.photo)
             assertNotNull(world.photo)
             val said = world.legendForTest()
             val wanted = context.getString(R.string.hemisphere_photo_legend, "20 Nov")

@@ -142,7 +142,7 @@ class HemisphereView @JvmOverloads constructor(
      * the picture has not arrived yet, and the globe is the globe it has
      * always been.
      */
-    var clouds: SatelliteClouds.Field? = null
+    var clouds: Sky? = null
         set(value) {
             if (field === value) return
             field = value
@@ -158,7 +158,7 @@ class HemisphereView @JvmOverloads constructor(
      * are: it is the ground the globe is made of, so everything that is
      * done to the map is done to it — the turning, the night, the limb.
      */
-    var photo: SatellitePhoto.Picture? = null
+    var photo: SatellitePhoto.Ground? = null
         set(value) {
             if (field === value) return
             field = value
@@ -166,7 +166,7 @@ class HemisphereView @JvmOverloads constructor(
         }
 
     /** And where to ask for the photograph of the day the world is wound to — see [cloudsOn]. */
-    var photoOn: ((Long) -> SatellitePhoto.Picture?)? = null
+    var photoOn: ((Long) -> SatellitePhoto.Ground?)? = null
         set(value) {
             field = value
             cloudsAskedHour = Long.MIN_VALUE
@@ -182,13 +182,13 @@ class HemisphereView @JvmOverloads constructor(
      * with today's cyclone on it. Handed in as a question rather than as
      * a picture because the answer depends on where the world has been
      * turned to, which this view is the only thing that knows — see
-     * [CloudStore.cached], which keeps a week and hands back the nearest
-     * day it has.
+     * [CloudLayers.at], which hands back a sky that is good for that hour
+     * and goes on as the world does.
      *
      * Null on the widget and in the tests, and then [clouds] is whatever
      * was last set, which is what this did for everybody.
      */
-    var cloudsOn: ((Long) -> SatelliteClouds.Field?)? = null
+    var cloudsOn: ((Long) -> Sky?)? = null
         set(value) {
             field = value
             cloudsAskedHour = Long.MIN_VALUE
@@ -1352,6 +1352,8 @@ class HemisphereView @JvmOverloads constructor(
         dayDisc = null
         nightDisc = null
         cloudDisc = null
+        turnedInto()
+        groundTurned()
         lightDisc = null
         auroraDisc = null
         ovalGlow = null
@@ -1383,6 +1385,7 @@ class HemisphereView @JvmOverloads constructor(
         groundHeld = null
         groundMap = null
         groundPhoto = null
+        groundsLaid = emptyList()
     }
 
     /**
@@ -1436,7 +1439,7 @@ class HemisphereView @JvmOverloads constructor(
      * on the flat views the turning of the world is a rotation of a
      * finished picture and not a reason to do this again.
      */
-    private fun bake(spinDeg: Double) {
+    private fun bake(spinDeg: Double, ms: Long) {
         // The maps first, before the key is looked at: a month that has
         // turned swaps the day map and empties the discs, and the key
         // knows nothing about months.
@@ -1465,8 +1468,9 @@ class HemisphereView @JvmOverloads constructor(
         // and the light and the air besides, every hour a turning world
         // went through — see [clouds].
         val whole = key != bakedFor || dayDisc == null || nightDisc == null
-        val groundDue = whole || paintedPhoto !== picture
-        val skyDue = whole || paintedSky !== sky
+        val groundDue = whole || paintedPhoto !== picture || (picture != null && picture.stepAt(ms) != groundStep)
+        val moved = whole || skyMoved(sky, ms)
+        val skyDue = moved || paintedSky !== sky || (coverRough && !hurried())
         val lampsDue = whole || !sameLights(paintedLamps, lamps)
         // The map under a photograph that is going, or coming: see
         // [weatherShown]. Its own disc, and only while there is one.
@@ -1483,7 +1487,7 @@ class HemisphereView @JvmOverloads constructor(
         val plain = if (bareDue) scratch(5, count) else null
         val plainPixels = if (bareDue) mapPixels(day, 0) else null
         val dark = if (whole) scratch(1, count) else null
-        val dayPixels = if (groundDue) ground(mapPixels(day, 0), day) else null
+        val dayPixels = if (groundDue) ground(mapPixels(day, 0), day, ms) else null
         // The night map as its ground and its lights apart — see
         // [NightGround] — each a disc of its own. Until they have been
         // taken apart, somewhere else, the map as it is.
@@ -1491,17 +1495,17 @@ class HemisphereView @JvmOverloads constructor(
         val nightPixels = parts?.first
         val lampPixels = parts?.second
         val mapLamps = if (lampPixels != null) scratch(4, count) else null
-        // And the satellite's picture, if there is one, through the same
-        // inverse projection — a third disc rather than a second pass,
-        // because working out which place a point of the disc is takes
-        // longer than reading three maps at it. Unless it has been painted
-        // already where it was looked up, for this view and this size:
-        // then it is only copied in — see [asking].
-        val handed = handedSky?.takeIf {
-            skyDue && sky != null && it.sky === sky && it.view == view && it.size == size && it.turn == turn
-        }
-        handedSky = null
-        val veil = if (sky == null || !skyDue || handed != null) null else coverHeld?.takeIf { it.size == count } ?: ByteArray(count)
+        // And the cloud there is at that instant, if there is any, through
+        // the same inverse projection — a third disc rather than a second
+        // pass, because working out which place a point of the disc is takes
+        // longer than reading three maps at it. Half as fine each way in a
+        // hurry: it is two pictures read at each place, and the wind.
+        val veil = if (sky == null || !skyDue) null else coverHeld?.takeIf { it.size == count } ?: ByteArray(count)
+        val reading = if (veil == null) null else sky?.at(ms)
+        val rough = moved && hurried()
+        // Another sky than the one it wears: a world that stands turns into
+        // it, and one on the move only from what would be seen to be another.
+        if (skyDue && !whole && paintedSky !== sky && (!hurried() || another(disc, turn, sky?.at(ms)))) turnInto()
         // Where there is no sea for the sun to be in, off the map as it
         // falls on the disc: the photograph has it in its own already —
         // see [SeaGlint].
@@ -1524,8 +1528,8 @@ class HemisphereView @JvmOverloads constructor(
         val dayH = day.height
         val nightW = night.width
         val nightH = night.height
-        // Nothing to project when the one disc due was handed in painted.
-        val projecting = lit != null || plain != null || dark != null || veil != null || glow != null
+        val projecting = lit != null || plain != null || dark != null || (veil != null && !rough) || glow != null
+        if (veil != null && reading != null && rough) roughly(disc, turn, reading, veil)
         if (projecting) Strips.over(count) { from, until ->
             for (at in from until until) {
                 if (!disc.onWorld(at)) continue
@@ -1560,7 +1564,7 @@ class HemisphereView @JvmOverloads constructor(
                         sample(lampPixels, nightW, nightH, u, v)
                     }
                 }
-                if (veil != null && sky != null) veil[at] = skyPoint(sky, u, v)
+                if (veil != null && reading != null && !rough) veil[at] = reading.over(u, v).toByte()
                 if (glow != null && lamps != null) {
                     val steady = cleanLights?.at(u, v) ?: 0
                     glow[at] = NightLights.pixel(
@@ -1573,6 +1577,7 @@ class HemisphereView @JvmOverloads constructor(
             }
         }
         if (lit != null) {
+            if (!whole && paintedPhoto != null && picture != null && paintedPhoto !== picture) turnGround()
             dayDisc = into(dayDisc, lit, size)
             painted[0]++
         }
@@ -1592,8 +1597,11 @@ class HemisphereView @JvmOverloads constructor(
             nightLampDisc = null
         }
         if (skyDue) {
-            if (veil != null) projectedHere++
-            coverHeld = handed?.cover ?: veil
+            coverHeld = veil
+            coverRough = rough && veil != null
+            if (moved) skyMovedAt = android.os.SystemClock.uptimeMillis()
+            if (coverRough) postInvalidateDelayed(STILL_MS)
+            skyPaintedMs = ms
             cloudsLitFor = null
             if (coverHeld != null) {
                 painted[2]++
@@ -1617,6 +1625,10 @@ class HemisphereView @JvmOverloads constructor(
                 into(auroraDisc, aurora, size)
             }
         }
+        if (whole) {
+            turnedInto()
+            groundTurned()
+        }
         bakedFor = key
         paintedPhoto = picture
         paintedSky = sky
@@ -1625,9 +1637,65 @@ class HemisphereView @JvmOverloads constructor(
     }
 
     /** What the discs were last painted from, by identity — see [bake]. */
-    private var paintedPhoto: SatellitePhoto.Picture? = null
-    private var paintedSky: SatelliteClouds.Field? = null
+    private var paintedPhoto: SatellitePhoto.Ground? = null
+    private var paintedSky: Sky? = null
     private var paintedLamps: NightLightStore.Sky? = null
+
+    /** The instant the sky was last painted at. */
+    private var skyPaintedMs = 0L
+
+    /**
+     * Whether [sky] is another at [ms] than it was when it was painted: it
+     * goes on by itself, and is painted again as often as the ball is, which
+     * is every six minutes of the sun's way round.
+     */
+    private fun skyMoved(sky: Sky?, ms: Long): Boolean =
+        sky != null && sky.moves && abs(ms - skyPaintedMs) >= SKY_STEP_MS
+
+    /** Whether [reading] is far from the cloud there is on the disc: told by a point in every sixty-one of it. */
+    private fun another(disc: DiscProjection, turn: Double, reading: Sky.Reading?): Boolean {
+        val was = coverHeld?.takeIf { it.size == disc.size * disc.size } ?: return true
+        var sum = 0L
+        var n = 0
+        for (at in was.indices step 61) {
+            if (!disc.onWorld(at)) continue
+            sum += abs((reading?.over(disc.u(at, turn), disc.v[at].toDouble()) ?: 0) - (was[at].toInt() and 0xFF))
+            n++
+        }
+        return sum > ANOTHER_SKY * n
+    }
+
+    /** When it was last painted again for that, or for the ball having turned; and whether half as fine each way as it is. */
+    private var skyMovedAt = -STILL_MS
+    private var coverRough = false
+
+    /** For the tests: whether it is. */
+    internal fun coverRoughForTest(): Boolean = coverRough
+
+    /** Whether the world is going by too fast to be looked at: it had moved a step only just now. On a screen, that is, and with something to paint it fine when it stops. */
+    private fun hurried(): Boolean =
+        finer != null && android.os.SystemClock.uptimeMillis() - skyMovedAt < STILL_MS
+
+    /** How much cloud there is over a disc, read at one point of every four, which the other three are the same as. */
+    private fun roughly(disc: DiscProjection, turn: Double, reading: Sky.Reading, into: ByteArray) {
+        val size = disc.size
+        Strips.over(size / 2) { from, until ->
+            for (line in from until until) for (n in 0 until size / 2) {
+                val at = 2 * (line * size + n)
+                // The first of the four that is on the world, and none that is
+                // not: those are nothing, and are not written over after.
+                var cover = 0
+                var read = false
+                for (k in 0..3) {
+                    val on = at + (k and 1) + (k shr 1) * size
+                    if (!disc.onWorld(on)) continue
+                    if (!read) cover = reading.over(disc.u(on, turn), disc.v[on].toDouble())
+                    read = true
+                    into[on] = cover.toByte()
+                }
+            }
+        }
+    }
 
     /**
      * How much cloud there is at each point of the disc as it was last
@@ -1636,6 +1704,79 @@ class HemisphereView @JvmOverloads constructor(
      */
     private var coverHeld: ByteArray? = null
     private var cloudsLitFor: String? = null
+
+    // ---------------------------------------------- one sky into another
+
+    /**
+     * The clouds the world was wearing when others came for it to wear, and
+     * since when they have been turning into them.
+     *
+     * Turned through the hours the one sky goes on into the next by itself,
+     * and there is nothing to be done. But a world that stands is brought a
+     * new one once an hour, and in the morning another day's, and they were
+     * changed at once under the eye: "sin salto". Two pictures laid one over
+     * the other do it, for a second, and nothing has to be worked out again.
+     */
+    private var cloudWas: Bitmap? = null
+    private var cloudWasAt = 0L
+
+    /** Begins to: from what is seen now, which may be half way from others. */
+    private fun turnInto() {
+        val old = cloudDisc
+        // A globe that is not on a screen is one picture, and wants it finished.
+        if (lookUp == null || (old == null && cloudWas == null)) return
+        val was = cloudWas
+        // Half way already, on a world on the move: on from the same ones.
+        if (was != null && hurried()) return
+        val from = if (was == null) old else Bitmap.createBitmap(BAKE, BAKE, Bitmap.Config.ARGB_8888).also {
+            val here = Canvas(it)
+            val all = RectF(0f, 0f, BAKE.toFloat(), BAKE.toFloat())
+            val t = turning()
+            intoFocus.alpha = 255 - (255f * t).toInt()
+            here.drawBitmap(was, null, all, intoFocus)
+            asLight.alpha = (255f * t).toInt()
+            old?.let { new -> here.drawBitmap(new, null, all, asLight) }
+            was.recycle()
+            old?.recycle()
+        }
+        cloudWas = from
+        cloudWasAt = android.os.SystemClock.uptimeMillis()
+        cloudDisc = null
+    }
+
+    /** How much of the new clouds there is over the old: all of them, with no old ones. */
+    private fun turning(): Float = if (cloudWas == null) 1f else turned(cloudWasAt)
+
+    private fun turned(since: Long): Float {
+        val t = ((android.os.SystemClock.uptimeMillis() - since) / TURNING_MS).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
+    /** For the tests: that share. */
+    internal fun turningForTest(): Float = turning()
+
+    /** Lets the old ones go: they are gone, or the ball has turned and they are where they were. */
+    private fun turnedInto() {
+        cloudWas?.recycle()
+        cloudWas = null
+    }
+
+    /** The clouds laid by [paint]: some of the old and some of the new, added up, while the ones turn into the others. */
+    private fun layClouds(canvas: Canvas, paint: Paint) {
+        val new = cloudDisc
+        val was = cloudWas
+        if (was == null) {
+            new?.let { canvas.drawBitmap(it, null, dst, paint) }
+            return
+        }
+        val t = turning()
+        val both = canvas.saveLayer(dst, paint)
+        intoFocus.alpha = 255 - (255f * t).toInt()
+        canvas.drawBitmap(was, null, dst, intoFocus)
+        asLight.alpha = (255f * t).toInt()
+        new?.let { canvas.drawBitmap(it, null, dst, asLight) }
+        canvas.restoreToCount(both)
+    }
 
     /**
      * The clouds' disc in the light there is on it — see [CloudLight] — made
@@ -1665,7 +1806,7 @@ class HemisphereView @JvmOverloads constructor(
         } else if (now - cloudsTurnedAt >= STILL_MS) {
             cloudsHurried = false
         }
-        val step = if (cloudsHurried && lit) 2 else 1
+        val step = if ((cloudsHurried || coverRough) && lit) 2 else 1
         if (step > 1) postInvalidateDelayed(STILL_MS)
         val key = "$way/$step"
         if (key == cloudsLitFor && cloudDisc != null) return
@@ -1697,29 +1838,8 @@ class HemisphereView @JvmOverloads constructor(
 
     internal fun cloudLightingsForTest(): Int = cloudLightings
 
-    /**
-     * How much cloud there is over a disc for a flat view, worked out
-     * somewhere other than the thread that draws, and from what — see
-     * [asking].
-     */
-    private class SkyPainted(
-        val sky: SatelliteClouds.Field,
-        val view: Hemisphere.View,
-        val size: Int,
-        val turn: Double,
-        val cover: ByteArray
-    )
-
-    /** The one handed in and not yet copied into the disc. */
-    private var handedSky: SkyPainted? = null
-
     /** For the tests: how many times each disc has been painted — the ground, the night, the cloud, the lights and the land. */
     private val painted = IntArray(5)
-
-    /** For the tests: how many times a cloud has been projected on the thread that draws. */
-    private var projectedHere = 0
-
-    internal fun projectedHereForTest(): Int = projectedHere
 
     internal fun paintedForTest(): List<Int> = painted.toList()
 
@@ -1864,17 +1984,54 @@ class HemisphereView @JvmOverloads constructor(
      */
     private var groundHeld: IntArray? = null
     private var groundMap: Bitmap? = null
-    private var groundPhoto: SatellitePhoto.Picture? = null
+    private var groundPhoto: SatellitePhoto.Ground? = null
 
-    private fun ground(map: IntArray, day: Bitmap): IntArray {
-        val picture = photo ?: return map
-        groundHeld?.let { if (groundMap === day && groundPhoto === picture) return it }
-        val laid = SatellitePhoto.over(map, day.width, day.height, picture) ?: return map
+    /** And at which step of the one giving way to the next — see [PhotoDays] — with each of them as it was laid, to be put together again at the one after. */
+    private var groundStep = 0L
+    private var groundsLaid = emptyList<Pair<SatellitePhoto.Picture, IntArray>>()
+
+    private fun ground(map: IntArray, day: Bitmap, ms: Long): IntArray {
+        val wearing = photo ?: return map
+        val step = wearing.stepAt(ms)
+        groundHeld?.let { if (groundMap === day && groundPhoto === wearing && groundStep == step) return it }
+        val before = if (groundMap === day) groundsLaid else emptyList()
+        val worn = ArrayList<Pair<SatellitePhoto.Picture, IntArray>>(2)
+        val laid = wearing.laid(step, day.width) { picture ->
+            if (picture == null) return@laid map
+            val (_, pixels) = before.firstOrNull { it.first === picture }
+                ?: SatellitePhoto.over(map, day.width, day.height, picture)?.let { grounds++; picture to it }
+                ?: return@laid null
+            worn += picture to pixels
+            pixels
+        } ?: return map
         groundHeld = laid
         groundMap = day
-        groundPhoto = picture
-        grounds++
+        groundPhoto = wearing
+        groundStep = step
+        groundsLaid = worn
         return laid
+    }
+
+    /**
+     * The ground as it was when another photograph came to be laid on it, and
+     * since when it has been turning into this one: once a day, on a clock
+     * that is looked at when it comes — see [turnInto]. A world that is wound
+     * goes from the one to the next by night.
+     */
+    private var groundWas: Bitmap? = null
+    private var groundWasAt = 0L
+
+    private fun turnGround() {
+        if (lookUp == null || offNow() != 0L) return
+        groundWas?.recycle()
+        groundWas = dayDisc
+        groundWasAt = android.os.SystemClock.uptimeMillis()
+        dayDisc = null
+    }
+
+    private fun groundTurned() {
+        groundWas?.recycle()
+        groundWas = null
     }
 
     /** Whether the ground as it was last painted is the day's photograph: one that is not the map's size is not laid. */
@@ -1975,7 +2132,7 @@ class HemisphereView @JvmOverloads constructor(
         // else is looked up in the order it is asked.
         projected()
         if (cloudsOn != null || lightsOn != null || photoOn != null) {
-            val hour = ms / LiveClouds.HOUR_MS
+            val hour = Math.floorDiv(ms, LiveClouds.HOUR_MS)
             val at = android.os.SystemClock.uptimeMillis()
             val another = hour != cloudsAskedHour
             // While the moon is carrying the days past — in the hand, or
@@ -2002,7 +2159,7 @@ class HemisphereView @JvmOverloads constructor(
                 if (elsewhere != null) wearLater(elsewhere, ms) else for (ask in asking()) ask(ms)()
             }
         }
-        bake(-subLon + pin)
+        bake(-subLon + pin, ms)
         refine(-subLon + pin)
         drawWorld(canvas, cx, cy, r, subLat, subLon, ms)
         if (showSun && sunLeft > 0.01f) drawSunMark(canvas, cx, cy, r, marksAt, sunLeft)
@@ -2076,19 +2233,8 @@ class HemisphereView @JvmOverloads constructor(
         val ground = photoOn
         val named = cloudsDayOn
         val lamps = lightsOn
-        // A flat world's cloud disc is not painted turned — it is turned
-        // when it is drawn — so a new one can be painted wherever it is
-        // looked up and handed over finished: the thread that draws then
-        // copies it in and does not project it. The ball's is painted at
-        // each step of its turn, with the rest of the world.
-        val steady = steadyTurn()
-        val way = view
-        val over = hereLat()
-        val wearing = clouds
         val weather = { ms: Long ->
             val veil = sky?.invoke(ms)
-            val flat = if (steady != null) DiscProjection.ready(way, BAKE, over) else null
-            val ready = if (flat != null && steady != null && veil != null && veil !== wearing) paintSky(flat, veil, steady) else null
             val picture = ground?.invoke(ms)
             val day = named?.invoke(ms)
             val wear: () -> Unit = {
@@ -2097,10 +2243,7 @@ class HemisphereView @JvmOverloads constructor(
                 if (lookUp != null && clouds == null && photo == null && (veil != null || picture != null)) {
                     weatherSince = android.os.SystemClock.uptimeMillis().coerceAtLeast(1L)
                 }
-                if (sky != null) {
-                    if (ready != null) handedSky = ready
-                    clouds = veil
-                }
+                if (sky != null) clouds = veil
                 if (ground != null) photo = picture
                 if (named != null) {
                     cloudsWorn = day?.day
@@ -2171,7 +2314,7 @@ class HemisphereView @JvmOverloads constructor(
                 // And then whatever was asked while this was on its way,
                 // if it is about another hour.
                 val now = wantedMs
-                if (abs(now - ms) >= LiveClouds.HOUR_MS) lookUp?.let { wearLater(it, now) }
+                if (Math.floorDiv(now, LiveClouds.HOUR_MS) != Math.floorDiv(ms, LiveClouds.HOUR_MS)) lookUp?.let { wearLater(it, now) }
             }
         }
     }
@@ -2339,7 +2482,12 @@ class HemisphereView @JvmOverloads constructor(
         // ahead of now, and as the first of it comes on.
         val shown = weatherShown()
         partly.alpha = (255f * shown).toInt()
-        val bare = bareDisc?.takeIf { shown < 1f && photo != null }
+        // And what is under it while it comes: the map, or the photograph
+        // there was before it.
+        val map = bareDisc?.takeIf { shown < 1f && photo != null }
+        val going = if (groundWas == null) 1f else turned(groundWasAt)
+        if (going < 1f) postInvalidateOnAnimation() else groundTurned()
+        val bare = map ?: groundWas
         val laid = photographed()
         canvas.save()
         canvas.rotate(-spin, cx, cy)
@@ -2350,7 +2498,7 @@ class HemisphereView @JvmOverloads constructor(
         // patch, which stands still under the sun, less the land there is
         // there now.
         val land = landNow(focus)
-        if (lit && land != null && (bare != null || !laid)) {
+        if (lit && land != null && (map != null || !laid)) {
             val patch = sunInSea(subLat)
             val layer = canvas.saveLayer(dst, null)
             maskSrc.set(0, 0, patch.width, patch.height)
@@ -2362,7 +2510,9 @@ class HemisphereView @JvmOverloads constructor(
         if (bare != null) {
             canvas.save()
             canvas.rotate(-spin, cx, cy)
+            if (map == null) partly.alpha = (255f * going).toInt()
             canvas.drawBitmap(day, null, dst, partly)
+            partly.alpha = (255f * shown).toInt()
             canvas.restore()
         }
         // The clouds go on the daylit map, white, as the sun lights them;
@@ -2370,7 +2520,10 @@ class HemisphereView @JvmOverloads constructor(
         // only by the cities they put out and the moon on their tops —
         // see below.
         if (shown > 0f) lightClouds(subLat, spin.toDouble())
-        val cloudDisc = cloudDisc?.takeIf { shown > 0f }
+        if (cloudWas != null) {
+            if (turning() < 1f) postInvalidateOnAnimation() else turnedInto()
+        }
+        val clouded = shown > 0f && (cloudDisc != null || cloudWas != null)
         putOut.alpha = Math.round(Moonlight.CLOUD_HIDES * 255.0 * shown).toInt()
         onlyCloud.alpha = (255f * shown).toInt()
         // The sun's light over the ground: all of it under the sun, and
@@ -2384,10 +2537,10 @@ class HemisphereView @JvmOverloads constructor(
                 canvas.drawBitmap(it, maskSrc, dst, sunOn)
             }
         }
-        cloudDisc?.let { clouds ->
+        if (clouded) {
             canvas.save()
             canvas.rotate(-spin, cx, cy)
-            canvas.drawBitmap(clouds, null, dst, partly)
+            layClouds(canvas, partly)
             canvas.restore()
         }
 
@@ -2421,12 +2574,11 @@ class HemisphereView @JvmOverloads constructor(
         // out, and the ground under it left as it is.
         val lampsLit = NightLights.lampsBy(SkyAge.yearOf(ms))
         nightLampDisc?.takeIf { mapLights && lampsLit > 0f }?.let { lamps ->
-            val clouds = cloudDisc
-            val own = if (clouds != null) canvas.saveLayer(dst, added) else -1
+            val own = if (clouded) canvas.saveLayer(dst, added) else -1
             canvas.save()
             canvas.rotate(-spin, cx, cy)
             layLight(canvas, lamps, sharp?.lamps, focus, addedLamps, (SCRIM_LEAVES * lampsLit).toInt())
-            if (clouds != null) canvas.drawBitmap(clouds, null, dst, putOut)
+            if (clouded) layClouds(canvas, putOut)
             canvas.restore()
             if (own >= 0) canvas.restoreToCount(own)
         }
@@ -2453,13 +2605,12 @@ class HemisphereView @JvmOverloads constructor(
         // The raw night by itself is of last night whole, lamps and all, and
         // goes ahead of now with the rest of it — see [WeatherAhead].
         lightDisc?.let { lamps ->
-            val clouds = cloudDisc
-            val own = if (clouds != null) canvas.saveLayer(dst, null) else -1
+            val own = if (clouded) canvas.saveLayer(dst, null) else -1
             canvas.save()
             canvas.rotate(-spin, cx, cy)
             val left = (255f * lampsLit * if (lights?.mode?.clean == true) 1f else WeatherAhead.left(offNow())).toInt()
             layLight(canvas, lamps, sharp?.lights, focus, lastNights, left)
-            if (clouds != null) canvas.drawBitmap(clouds, null, dst, putOut)
+            if (clouded) layClouds(canvas, putOut)
             canvas.restore()
             if (own >= 0) canvas.restoreToCount(own)
         }
@@ -2468,14 +2619,14 @@ class HemisphereView @JvmOverloads constructor(
         // [Moonlight.topPixel] — cut to the cloud. Inside the layer, so
         // the night's mask cuts them to the solar night; on the day side,
         // and into the dusk, the cloud stays as the sun lights it.
-        cloudDisc?.let { clouds ->
+        if (clouded) {
             moonTops(ms)?.let { tops ->
                 val layer2 = canvas.saveLayer(dst, null)
                 maskSrc.set(0, 0, tops.width, tops.height)
                 canvas.drawBitmap(tops, maskSrc, dst, blit)
                 canvas.save()
                 canvas.rotate(-spin, cx, cy)
-                canvas.drawBitmap(clouds, null, dst, onlyCloud)
+                layClouds(canvas, onlyCloud)
                 canvas.restore()
                 canvas.restoreToCount(layer2)
             }
@@ -2598,11 +2749,14 @@ class HemisphereView @JvmOverloads constructor(
     private fun refine(spinDeg: Double) {
         val elsewhere = finer ?: return
         val shown = weatherShown()
-        if (dayDisc?.width != BAKE || (photo != null && shown > 0f && shown < 1f)) {
+        if (dayDisc?.width != BAKE || groundWas != null || (photo != null && shown > 0f && shown < 1f)) {
             letFineGo()
             return
         }
-        val of = FineWorld.Of(view, steadyTurn() ?: quantise(spinDeg), hereLat(), dayMapMonth, photo?.takeIf { shown > 0f && photographed() }, lights)
+        val ground = photo?.takeIf { shown > 0f && photographed() }
+        val of = FineWorld.Of(
+            view, steadyTurn() ?: quantise(spinDeg), hereLat(), dayMapMonth, ground, lights, if (ground != null) groundStep else 0L
+        )
         val now = android.os.SystemClock.uptimeMillis()
         if (!of.same(fineWanted)) {
             // The ball goes round by itself too, a step in six minutes, and
@@ -3672,21 +3826,17 @@ class HemisphereView @JvmOverloads constructor(
         /** And how long it takes to come in. */
         const val ENTRANCE_MS = 1300L
 
-        /** How much cloud the field has over a point of the map, out of 255. Touches nothing but what it is handed, so it can be worked out on any thread. */
-        private fun skyPoint(sky: SatelliteClouds.Field, u: Double, v: Double): Byte =
-            SatelliteClouds.cloudAt(sky.cover, sky.width, sky.height, u, v).toByte()
-
-        /** The cloud of a disc at a turn that does not change with the time — see [asking]. */
-        private fun paintSky(disc: DiscProjection, sky: SatelliteClouds.Field, turn: Double): SkyPainted {
-            val cover = ByteArray(disc.size * disc.size)
-            for (at in cover.indices) {
-                if (disc.onWorld(at)) cover[at] = skyPoint(sky, disc.u(at, turn), disc.v[at].toDouble())
-            }
-            return SkyPainted(sky, disc.view, disc.size, turn, cover)
-        }
-
         /** How far apart two of the ball's pictures are, in degrees of its turn. */
         const val STEP_DEG = 1.5
+
+        /** And how long the sun takes to go so far, which is as often as the clouds of a world that does not turn in its picture are moved on. */
+        const val SKY_STEP_MS = 6L * 60_000L
+
+        /** How far apart two skies have to be, out of 255 and on average, for the one not to be put in the other's place in passing. */
+        const val ANOTHER_SKY = 10
+
+        /** How long the clouds of a world that stands take to turn into others, in milliseconds — see [turnInto]. */
+        const val TURNING_MS = 1200f
 
         /** How long a world is to stand as it is before it is painted as fine as the glass, and how long it takes to come into focus. */
         const val STILL_MS = 180L

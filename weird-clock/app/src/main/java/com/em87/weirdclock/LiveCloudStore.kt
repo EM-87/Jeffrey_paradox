@@ -52,20 +52,6 @@ object LiveCloudStore {
     const val KEEP_MS = 12L * LiveClouds.HOUR_MS
 
     /**
-     * How far from the instant shown a frame may be and still be the
-     * cloud of that instant.
-     *
-     * Three hours. The newest frame is an hour or two old when it is
-     * the newest, so less than that and a globe standing at now would
-     * have no live cloud for part of every hour; and in three hours a
-     * weather system has moved a degree or two, which is three pixels of
-     * a picture this size. Past it the globe wears the daily
-     * photograph's cloud for the day — see [CloudStore] — which is what
-     * it wore before there was this.
-     */
-    const val NEAR_MS = 3L * LiveClouds.HOUR_MS
-
-    /**
      * How old the newest frame on the phone is before the next is asked
      * after: an hour and forty-two minutes.
      *
@@ -91,8 +77,15 @@ object LiveCloudStore {
     /** And for a clock asking by itself, once a minute, while it stands. */
     const val PATIENCE_MS = 10L * 60_000L
 
-    /** How many hours one fetch will go and get: the newest, and two of the hours before it. */
+    /**
+     * How many hours one fetch will go and get: the newest, and two of the
+     * hours before it. And on a wifi every one the service has, for a world
+     * turned back to have as much of the day to go through as there is.
+     */
     const val AT_A_TIME = 3
+
+    /** Whether the phone is on a wifi — see [DailyImageStore.unmetered]. Replaced in tests. */
+    var unmetered: (Context) -> Boolean = { DailyImageStore.onUnmeteredNetwork(it) }
 
     private const val PREFIX = "live-"
     private const val SUFFIX = ".jpg"
@@ -100,8 +93,9 @@ object LiveCloudStore {
     /** What comes after the minute in the name of an hour's visible picture. */
     private const val SEEN = "-v"
 
-    /** And in place of a picture's ending, for what the hour was made into. */
+    /** And in place of a picture's ending, for what the hour was made into, and for the wind from the hour before it. */
     private const val MADE = ".made"
+    private const val WIND = ".wind"
     private const val WHEN_KEY = "pref_live_clouds_at"
 
     /**
@@ -173,9 +167,10 @@ object LiveCloudStore {
         val newest = fetch.get(LiveClouds.ask())?.let { LiveClouds.frameTime(it.warning, null) }
             ?: return false
         val floor = prefs.getLong(FLOOR_KEY, Long.MIN_VALUE)
+        val most = if (unmetered(context)) Int.MAX_VALUE else AT_A_TIME
         var got = 0
         var hour = newest
-        while (got < AT_A_TIME && newest - hour < KEEP_MS && hour > floor) {
+        while (got < most && newest - hour < KEEP_MS && hour > floor) {
             if (!file(context, hour).exists()) {
                 val answer = fetch.get(LiveClouds.url(hour)) ?: break
                 if (LiveClouds.frameTime(answer.warning, hour) != hour) {
@@ -191,30 +186,25 @@ object LiveCloudStore {
                 // globe asks once a second.
                 fetch.get(LiveClouds.visible(hour))?.let { seen ->
                     if (LiveClouds.frameTime(seen.warning, hour) == hour && !DailyImageStore.blank(seen.bytes)) {
-                        write(seenFile(context, hour), seen.bytes)
+                        MadeFile.whole(seenFile(context, hour), seen.bytes)
                     }
                 }
-                if (!write(file(context, hour), answer.bytes)) break
+                if (!MadeFile.whole(file(context, hour), answer.bytes)) break
                 got++
             }
             hour -= LiveClouds.HOUR_MS
         }
         for ((on, at) in pictures(context)) {
-            if (newest - at >= KEEP_MS) {
-                on.delete()
-                madeFile(context, at).delete()
-            }
+            if (newest - at >= KEEP_MS) letGo(context, on, at)
         }
         return got > 0
     }
 
-    /** Written beside itself and moved into place — see [DailyImageStore]. */
-    private fun write(to: File, bytes: ByteArray): Boolean = try {
-        val part = File(to.path + ".part")
-        part.writeBytes(bytes)
-        part.renameTo(to) || run { part.delete(); false }
-    } catch (e: Exception) {
-        false
+    /** One of the pictures of the hour of [of], and what was made of it. */
+    private fun letGo(context: Context, picture: File, of: Long) {
+        picture.delete()
+        madeFile(context, of).delete()
+        windFile(context, of).delete()
     }
 
     @Volatile
@@ -246,102 +236,129 @@ object LiveCloudStore {
         }
     }
 
+    /** The hours on the phone about an instant: the two of them it is between, and the first and the last there are. */
+    class Around(val from: Long, val to: Long, val first: Long, val last: Long)
+
     /**
-     * The cloud for a globe showing [atMs]: the frame nearest that
-     * instant, if the phone has one within [NEAR_MS] of it, and nothing
-     * if it has not — the globe then wears the day's photograph.
+     * Those about [atMs]: past the last of them all it is between the last
+     * two, and before the first between the first two, and where there is but
+     * one it is that one twice. Or null, with none within [FarSky.GONE_MS] of
+     * it.
+     */
+    fun around(context: Context, atMs: Long): Around? {
+        if (!wanted(context)) return null
+        val hours = onDisk(context)
+        if (hours.isEmpty() || hours.first() - atMs >= FarSky.GONE_MS || atMs - hours.last() >= FarSky.GONE_MS) return null
+        val next = hours.indexOfFirst { it > atMs }.let { if (it < 0) hours.size - 1 else it.coerceIn(minOf(1, hours.size - 1), hours.size - 1) }
+        return Around(hours[(next - 1).coerceAtLeast(0)], hours[next], hours.first(), hours.last())
+    }
+
+    /** An hour as it was made: its cloud, and what the infrared alone makes of it, at half the size, for the wind to be looked for in. */
+    private class Hour(val field: SatelliteClouds.Field, val cold: ByteArray)
+
+    /** What tells one making of the hour of [of] from another: its pictures, by when they were written. */
+    private fun keyOf(context: Context, of: Long): String =
+        "$of@${file(context, of).lastModified()}+${seenFile(context, of).lastModified()}"
+
+    /**
+     * The cloud of the hour of [of], if the phone has it.
      *
      * Made of the hour's two pictures and of where the sun stood at
      * that hour — see [LiveClouds.field] — with how much of each place is
-     * the satellites' to say, for the day's photograph to fill the rest:
+     * the satellites' to say, for the days' photographs to fill the rest:
      * see [SatelliteClouds.over]. Every hour the phone has is kept made,
      * and the same one handed back for as long as it is made of the same
-     * files: see [Shelf].
+     * files: see [Shelf], and [MadeFile] for how it is the next time the app
+     * is opened.
      */
-    fun cached(context: Context, atMs: Long = TimeKeeper.nowMs()): SatelliteClouds.Field? {
-        if (!wanted(context)) return null
-        val of = onDisk(context).minByOrNull { Math.abs(it - atMs) } ?: return null
-        if (Math.abs(of - atMs) > NEAR_MS) return null
-        return made(context, of)
-    }
+    fun hour(context: Context, of: Long): SatelliteClouds.Field? = made(context, of)?.field
 
-    // The field of the frame taken at [of], off the shelf or made.
-    private fun made(context: Context, of: Long): SatelliteClouds.Field? {
-        val on = file(context, of)
-        val seen = seenFile(context, of)
-        val key = "$of@${on.lastModified()}+${seen.lastModified()}"
+    /** Whether that hour is ready to be handed over, and not still to be read or made. */
+    fun shelved(context: Context, of: Long): Boolean = shelf[keyOf(context, of)] != null
+
+    // The hour taken at [of], off the shelf or the disc, or made.
+    private fun made(context: Context, of: Long): Hour? {
+        val key = keyOf(context, of)
         shelf[key]?.let { return it }
         madeBefore(context, of, key)?.let { return shelf.keep(key, it) }
-        val (w, h, infrared) = pixelsOf(on) ?: return null
-        val visible = pixelsOf(seen)?.third
+        val (w, h, infrared) = pixelsOf(file(context, of)) ?: return null
+        val visible = pixelsOf(seenFile(context, of))?.third
         val sun = Hemisphere.subsolar(of)
         val kept = LiveClouds.kept(infrared, w, h)
         val ground = NormalGround.of(context)?.under(of, w, h)
-        val field = SatelliteClouds.Field(w, h, LiveClouds.field(infrared, visible, w, h, sun[0], sun[1], kept, ground), kept)
+        val (cover, cold) = LiveClouds.both(infrared, visible, w, h, sun[0], sun[1], kept, ground)
+        val hour = Hour(SatelliteClouds.Field(w, h, cover, kept), CloudWind.smaller(cold, w, h))
         synchronized(this) { built++ }
-        keepMade(context, of, key, field)
-        return shelf.keep(key, field)
+        keepMade(context, of, key, hour)
+        return shelf.keep(key, hour)
     }
 
     /** What an hour's pictures were made into, beside them on the disc. */
     private fun madeFile(context: Context, atMs: Long): File =
         File(context.cacheDir, PREFIX + atMs / 60_000L + MADE)
 
-    /**
-     * What tells one making of an hour from another: its pictures, by when
-     * they were written, and the app that made it, by when it was put on
-     * the phone — a new version may make something else of them.
-     */
-    private fun madeAs(context: Context, key: String): String =
-        "$key/${context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime}"
+    /** And the wind that brought its cloud from the hour before it. */
+    private fun windFile(context: Context, atMs: Long): File =
+        File(context.cacheDir, PREFIX + atMs / 60_000L + WIND)
 
-    /**
-     * An hour as it was made the last time the app was open, or null.
-     *
-     * Making it takes a phone most of a second, for each of a dozen hours,
-     * and every time the app was opened it began again: the globe stood
-     * there bare and the clouds came on when they came — "no cargan las
-     * nubes". Read back it is a few milliseconds.
-     */
-    private fun madeBefore(context: Context, of: Long, key: String): SatelliteClouds.Field? = try {
-        java.io.DataInputStream(java.util.zip.InflaterInputStream(madeFile(context, of).inputStream().buffered(1 shl 16))).use { on ->
-            if (on.readUTF() != madeAs(context, key)) return null
-            val w = on.readInt()
-            val h = on.readInt()
-            SatelliteClouds.Field(w, h, ByteArray(w * h).also { on.readFully(it) }, ByteArray(w * h).also { on.readFully(it) })
+    /** An hour as it was made the last time the app was open, or null. */
+    private fun madeBefore(context: Context, of: Long, key: String): Hour? = MadeFile.read(madeFile(context, of), key) { on ->
+        val w = on.readInt()
+        val h = on.readInt()
+        fun bytes(n: Int) = ByteArray(n).also { on.readFully(it) }
+        val cover = bytes(w * h)
+        Hour(SatelliteClouds.Field(w, h, cover, bytes(w * h)), bytes((w / 2) * (h / 2)))
+    }
+
+    private fun keepMade(context: Context, of: Long, key: String, hour: Hour) {
+        val kept = hour.field.kept ?: return
+        MadeFile.write(madeFile(context, of), key) { on ->
+            on.writeInt(hour.field.width)
+            on.writeInt(hour.field.height)
+            on.write(hour.field.cover)
+            on.write(kept)
+            on.write(hour.cold)
         }
-    } catch (e: Exception) {
-        // Not there, or cut short: made from its pictures.
-        null
     }
 
-    private fun keepMade(context: Context, of: Long, key: String, field: SatelliteClouds.Field) {
-        val whole = field.kept ?: return
-        write(madeFile(context, of), packed(java.util.zip.Deflater(java.util.zip.Deflater.BEST_SPEED)) { out ->
-            out.writeUTF(madeAs(context, key))
-            out.writeInt(field.width)
-            out.writeInt(field.height)
-            out.write(field.cover)
-            out.write(whole)
-        })
-    }
+    /** What was found when the wind between two hours was looked for: there may be none to be known. */
+    private class Found(val wind: CloudWind?)
 
-    /** What [writing] writes, by a [packer] that is let go of here: a stream gives back only one of its own. */
-    internal fun packed(packer: java.util.zip.Deflater, writing: (java.io.DataOutputStream) -> Unit): ByteArray = try {
-        val bytes = java.io.ByteArrayOutputStream(1 shl 18)
-        java.io.DataOutputStream(java.util.zip.DeflaterOutputStream(bytes, packer)).use(writing)
-        bytes.toByteArray()
-    } finally {
-        packer.end()
+    /**
+     * The wind that took the cloud of the hour of [from] to where it is in
+     * that of [to] — see [CloudWind] — kept on the shelf and on the disc as
+     * the hours are; or null, with none to be known.
+     */
+    fun wind(context: Context, from: Long, to: Long): CloudWind? {
+        val key = keyOf(context, from) + ">" + keyOf(context, to)
+        winds[key]?.let { return it.wind }
+        MadeFile.read(windFile(context, to), key) { on -> Found(if (on.readBoolean()) CloudWind.read(on) else null) }
+            ?.let { return winds.keep(key, it).wind }
+        val one = made(context, from) ?: return null
+        val next = made(context, to) ?: return null
+        val w = one.field.width
+        val h = one.field.height
+        val sure = one.field.kept?.let { CloudWind.smaller(it, w, h) }
+        val found = Found(if (next.field.width == w && next.field.height == h) CloudWind.between(one.cold, next.cold, w / 2, h / 2, sure) else null)
+        MadeFile.write(windFile(context, to), key) { on ->
+            on.writeBoolean(found.wind != null)
+            found.wind?.write(on)
+        }
+        return winds.keep(key, found).wind
     }
 
     /** For the tests: what is kept in memory let go of, as when the app is closed. */
-    internal fun closeForTest() = shelf.clear()
+    internal fun closeForTest() {
+        shelf.clear()
+        winds.clear()
+    }
 
-    // Every hour the phone keeps, made: half a megabyte each — its cloud
-    // and how much of each pixel is the hour's — and twelve hours of
-    // them, with room to spare.
-    private val shelf = Shelf<SatelliteClouds.Field>(8L shl 20) { it.cover.size.toLong() + (it.kept?.size ?: 0) }
+    // Every hour the phone keeps, made: over half a megabyte each — its
+    // cloud, how much of each pixel is the hour's, and the infrared's by
+    // itself — and twelve hours of them, with room to spare. And the winds
+    // between them, which are nothing beside that.
+    private val shelf = Shelf<Hour>(10L shl 20) { it.field.cover.size.toLong() + (it.field.kept?.size ?: 0) + it.cold.size }
+    private val winds = Shelf<Found>(1L shl 20) { 4L * (it.wind?.goes?.size ?: 0) }
 
     private var built = 0
 
@@ -378,12 +395,9 @@ object LiveCloudStore {
     /** Throws the frames away, for another kind of cloud being chosen. */
     @Synchronized
     fun forget(context: Context) {
-        shelf.clear()
+        closeForTest()
         CloudLayers.forget()
-        for ((on, at) in pictures(context)) {
-            on.delete()
-            madeFile(context, at).delete()
-        }
+        for ((on, at) in pictures(context)) letGo(context, on, at)
         PreferenceManager.getDefaultSharedPreferences(context).edit().remove(WHEN_KEY).remove(FLOOR_KEY).apply()
     }
 

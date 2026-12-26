@@ -997,21 +997,39 @@ object LiveClouds {
         sunLongitude: Double,
         kept: ByteArray = kept(infrared, width, height),
         ground: FloatArray? = null
-    ): ByteArray {
+    ): ByteArray = both(infrared, visible, width, height, sunLatitude, sunLongitude, kept, ground).first
+
+    /**
+     * That, and beside it what the [infrared] picture makes of the hour by
+     * itself, which is what the wind is looked for in — see [CloudWind]. It
+     * sees by night as by day, and the visible one does not: in the two of
+     * them together the dawn goes over the world from one hour to the next,
+     * and that is no wind. Looked for in them together an hour left out and
+     * made again was 18.3 out of 255 from what it had been, in this one 17.3,
+     * and in each by itself 17.1, for twice the work.
+     */
+    fun both(
+        infrared: IntArray,
+        visible: IntArray?,
+        width: Int,
+        height: Int,
+        sunLatitude: Double,
+        sunLongitude: Double,
+        kept: ByteArray = kept(infrared, width, height),
+        ground: FloatArray? = null
+    ): Pair<ByteArray, ByteArray> {
         val n = width * height
-        val out = ByteArray(infrared.size)
-        if (width <= 0 || height <= 0 || infrared.size != n || kept.size != n) return out
+        if (width <= 0 || height <= 0 || infrared.size != n || kept.size != n) return ByteArray(infrared.size) to ByteArray(infrared.size)
         val raw = infraredCloud(infrared, width, height, ground)
-        val day = visible?.takeIf { it.size == n }
-        if (day != null) {
-            val believed = daylit(raw, day, width, height, sunLatitude, sunLongitude)
-            for (seam in SEAMS) believeTheLesser(raw, width, height, seam, believed)
-        }
-        for (i in 0 until n) {
-            if (raw[i] <= 0f) continue
-            val share = (kept[i].toInt() and 0xFF) / 255f
-            out[i] = (raw[i] * share + 0.5f).toInt().coerceIn(0, 255).toByte()
-        }
-        return out
+        val alone = theirs(raw, kept)
+        val day = visible?.takeIf { it.size == n } ?: return alone to alone
+        val believed = daylit(raw, day, width, height, sunLatitude, sunLongitude)
+        for (seam in SEAMS) believeTheLesser(raw, width, height, seam, believed)
+        return theirs(raw, kept) to alone
+    }
+
+    /** As much of the cloud as is [kept] of it. */
+    private fun theirs(raw: FloatArray, kept: ByteArray): ByteArray = ByteArray(raw.size) { i ->
+        if (raw[i] <= 0f) 0 else (raw[i] * ((kept[i].toInt() and 0xFF) / 255f) + 0.5f).toInt().coerceIn(0, 255).toByte()
     }
 }

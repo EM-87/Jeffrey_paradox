@@ -68,13 +68,26 @@ object SatellitePhoto {
     /** How far short of a pole it may stop and be taken to come all the way — see [picture]. */
     private const val NICK_DEG = 2.0
 
+    /** What a world wears of them for its ground: one, or one after another — see [PhotoDays]. */
+    interface Ground {
+
+        /** How far the one has given way to the next at [ms], counted in steps: at the same one it is the same ground. */
+        fun stepAt(ms: Long): Long
+
+        /** The ground at that [step], on a map so many points [width] across, on which [lay] lays a photograph, or none; or null where one will not be laid. */
+        fun laid(step: Long, width: Int, lay: (Picture?) -> IntArray?): IntArray?
+    }
+
     /**
      * A photograph ready to be laid over a map: its colours, and in the
      * top byte of each pixel how much of it is to be laid there, out of
      * 255 — see [picture]; and where it stops short of a pole, and what is
      * there.
      */
-    class Picture(val width: Int, val height: Int, val pixels: IntArray, val ends: List<End> = emptyList())
+    class Picture(val width: Int, val height: Int, val pixels: IntArray, val ends: List<End> = emptyList()) : Ground {
+        override fun stepAt(ms: Long) = 0L
+        override fun laid(step: Long, width: Int, lay: (Picture?) -> IntArray?) = lay(this)
+    }
 
     /**
      * One end of a photograph, short of [pole]: by column, how many rows

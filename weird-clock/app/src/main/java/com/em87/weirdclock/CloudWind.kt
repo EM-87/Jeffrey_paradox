@@ -205,6 +205,8 @@ class CloudWind private constructor(internal val width: Int, internal val height
                 goes[to] += east[y * w + x] / (w * by * by)
                 goes[to + 1] += south[y * w + x] / (h * by * by)
             }
+            // As it will be read back, so that a sky is the same one tomorrow.
+            for (i in goes.indices) goes[i] = Math.round(goes[i] * UNIT) / UNIT
             return CloudWind(wide, high, goes)
         }
 

@@ -112,12 +112,12 @@ class CloudsOverThePolesTest {
             world.atMs = now
             val screen = c.get().findViewById<View>(android.R.id.content)
             world.wornOn(screen)
-            val worn = world.clouds
-            assertNotNull("the globe wears no clouds", worn)
-            val live = LiveCloudStore.cached(context, now)!!
+            assertNotNull("the globe wears no clouds", world.clouds)
+            val worn = world.clouds!!.pictureAt(at(5))
+            val live = LiveCloudStore.hour(context, at(5))!!
             val daily = CloudStore.cached(context, now)!!
             val south = mean(daily, -80.0, -74.0)
-            val wornSouth = mean(worn!!, -80.0, -74.0)
+            val wornSouth = mean(worn, -80.0, -74.0)
             val liveSouth = mean(live, -80.0, -74.0)
             println("MEASURE beyond the mosaic, 74-80 S: the hour's %.1f, the day's %.1f, worn %.1f".format(liveSouth, south, wornSouth))
             assertTrue("the day's photograph has no cloud there to give", south > 5.0)
@@ -152,9 +152,9 @@ class CloudsOverThePolesTest {
      */
     @Test
     fun `from over the south pole`() {
-        val live = LiveCloudStore.cached(context, now)!!
+        val live = LiveCloudStore.hour(context, at(5))!!
         val worn = CloudLayers.at(context, now)!!
-        fun globe(clouds: SatelliteClouds.Field?): HemisphereView = HemisphereView(context).apply {
+        fun globe(clouds: Sky?): HemisphereView = HemisphereView(context).apply {
             theme = ClockThemes.MIDNIGHT
             view = Hemisphere.View.SOUTH
             atMs = at(5)

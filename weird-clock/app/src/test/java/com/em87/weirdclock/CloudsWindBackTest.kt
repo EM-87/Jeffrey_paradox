@@ -93,8 +93,8 @@ class CloudsWindBackTest {
         showMoon = false
         moonlight = false
         located = false
-        cloudsOn = { at -> CloudStore.cached(context, at) }
-        cloudsDayOn = { at -> CloudStore.worn(context, at) }
+        cloudsOn = { at -> CloudLayers.at(context, at) }
+        cloudsDayOn = { at -> CloudLayers.dayWorn(context, at) }
         measure(
             View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY)
@@ -126,21 +126,24 @@ class CloudsWindBackTest {
     @Test
     fun `wound back a day at a time the globe wears each day's clouds`() {
         val globe = globe()
-        var previous: SatelliteClouds.Field? = null
+        var previous: Sky? = null
         var previousColour: IntArray? = null
         val colours = ArrayList<String>()
         for (back in greys.indices) {
-            val at = noon() - back * day
+            // Noon of the very day the picture is of: the last there is is of
+            // the day before now's.
+            val at = noon() - (back + 1) * day
+            assertEquals(CloudStore.dayOf(noon() - back * day), CivilDays.nameOf(Math.floorDiv(at, day).toInt()))
             globe.atMs = at
             val bakesBefore = globe.bakesForTest()
             val colour = shot(globe, if (back == 0 || back == 6) "clouds-wound-back-$back" else null)
             // Step one and two: the right file, made into cloud afresh.
-            val picture = CloudStore.cached(context, at)!!
-            val cover = picture.cover[10 * picture.width + 10].toInt() and 0xFF
+            val picture = globe.clouds!!
+            val cover = picture.at(at).over(0.5, 0.3)
             val wanted = intArrayOf(Color.rgb(greys[back], greys[back], greys[back]))
                 .also { SatelliteClouds.even(it, 1, 1) }.let { SatelliteClouds.veil(it[0]) }
             assertTrue("the wrong day's picture: cloud $cover for day -$back, which is $wanted", kotlin.math.abs(cover - wanted) <= 6)
-            previous?.let { assertNotSame("the same bitmap handed back for a new day", it, picture) }
+            previous?.let { assertNotSame("the same sky handed back for a new day", it, picture) }
             previous = picture
             // Step three: the discs were thrown away and baked again.
             assertTrue("no new bake for day -$back", globe.bakesForTest() > bakesBefore)
@@ -187,7 +190,7 @@ class CloudsWindBackTest {
     fun `a day missing from the week wears the one before it and says which`() {
         val globe = globe()
         for (back in 2..3) File(context.cacheDir, "clouds-${CloudStore.dayOf(noon() - back * day)}.jpg").delete()
-        globe.atMs = noon() - 2 * day
+        globe.atMs = noon() - 3 * day
         shot(globe, "clouds-a-day-missing")
         assertEquals(CloudStore.dayOf(noon() - 4 * day), globe.cloudsWornForTest())
         // The 16th of June, which is what the picture is of.
@@ -206,7 +209,7 @@ class CloudsWindBackTest {
             return intArrayOf((r / n).toInt(), (g / n).toInt(), (b / n).toInt())
         }
         val pill = patch(globe)
-        globe.atMs = noon() - 4 * day
+        globe.atMs = noon() - 5 * day
         // Drawn first: the globe asks which day it is wearing as it draws.
         val bare = patch(globe)
         assertEquals("a word on the face on a day it has: ${globe.legendForTest()}", null, globe.legendForTest())

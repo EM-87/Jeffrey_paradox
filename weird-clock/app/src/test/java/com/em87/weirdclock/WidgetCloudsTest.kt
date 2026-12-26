@@ -205,7 +205,7 @@ class WidgetCloudsTest {
         println("MEASURE what the errand asked for: $asked")
         assertEquals("the veil's picture, and the night's over the one pole it is dark over", 2, asked.size)
         for (url in asked) assertTrue("another day: $url", "TIME=2026-12-21" in url)
-        assertEquals(listOf("2026-12-21"), File(context.cacheDir.path).list()!!.filter { it.startsWith("clouds-") }.map { it.removePrefix("clouds-").removeSuffix(".jpg") })
+        assertEquals(listOf("2026-12-21"), File(context.cacheDir.path).list()!!.filter { it.startsWith("clouds-") && it.endsWith(".jpg") }.map { it.removePrefix("clouds-").removeSuffix(".jpg") })
         assertTrue("the widget was not painted again with it", apart(before!!, shown(id)!!) > 5_000)
         assertTrue("sent for again with it here", scheduler.allPendingJobs.isEmpty())
         // The next day, at six in the morning by UTC, there is another to be had, and by midday this one is a day old.

@@ -126,14 +126,15 @@ class LiveCloudsOnTheGlobeTest {
      * it is handed over to the day's photograph. And that this is most of
      * the world.
      */
-    private fun theHours(worn: SatelliteClouds.Field, h: Int): Boolean {
+    private fun theHours(worn: Sky, h: Int): Boolean {
         val own = liveField(h)
         val kept = own.kept!!
+        val then = worn.pictureAt(at(h), own.width, own.height)
         var theirs = 0
         for (i in own.cover.indices) {
             if ((kept[i].toInt() and 0xFF) < 255) continue
             theirs++
-            if (own.cover[i] != worn.cover[i]) return false
+            if (own.cover[i] != then.cover[i]) return false
         }
         // The map spends a quarter of its rows past 67 degrees, where the
         // hour hands over: the hour has the rest, less its notches.
@@ -173,18 +174,19 @@ class LiveCloudsOnTheGlobeTest {
             assertNotSame(newest, world.clouds)
             assertTrue("not the frame of the hour the world was turned to", theHours(world.clouds!!, 3))
 
-            // Turned back two days, which the hours do not reach: the
-            // day's photograph — the day before's, for one the phone has
-            // not got — and a word on the face for which day.
+            // Turned back three days, which the hours do not reach: the
+            // days' photographs, from the one to the next — the day
+            // before's, for one the phone has not got — and a word on the
+            // face for which day.
             File(context.cacheDir, "clouds-2026-11-20.jpg").writeBytes(bytes("gibs-clouds-2026-11-21.jpg"))
-            world.windForTest(-48 * hour)
+            world.windForTest(-72 * hour)
             aSecond()
             draw(screen)
             world.handedWhatItAskedFor()
             draw(screen)
-            val daily = CloudStore.cached(context, now - 48 * hour)
-            assertNotNull(daily)
-            assertSame("past the hours the globe should wear the day's photograph", daily, world.clouds)
+            val daily = CloudStore.sky(context, now - 72 * hour)
+            assertTrue("$daily", daily is DaySky)
+            assertSame("past the hours the globe should wear the days' photographs", daily, world.clouds)
             val said = world.legendForTest()
             // The day's clouds named as that, and not only the day the
             // world is wound to, which the face says for its own reasons.

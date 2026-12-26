@@ -35,7 +35,7 @@ class DailyImageStore(
     private val whenKey: String,
     /** Where to ask for a day, in order of preference. */
     private val sources: (day: String) -> List<String>,
-    /** Which day a globe showing an instant wants. */
+    /** Which day is the newest there is to be had at an instant. */
     private val dayOf: (atMs: Long) -> String,
     /**
      * Whether a day already on disk may still be filling in, and so is
@@ -67,7 +67,9 @@ class DailyImageStore(
      * polar night is not, in summer — see [PolarNight.dark]. A day that is
      * not is never asked for and never missed.
      */
-    private val wanted: (day: String) -> Boolean = { true }
+    private val wanted: (day: String) -> Boolean = { true },
+    /** And which a globe showing an instant is to wear, where that is not the same day. */
+    private val wornAt: (atMs: Long) -> String = dayOf
 ) {
 
     /**
@@ -93,7 +95,7 @@ class DailyImageStore(
     fun file(context: Context, day: String): File =
         File(context.cacheDir, "$prefix$day$suffix")
 
-    /** Which day's picture belongs on a globe wound to that instant. */
+    /** The newest day's picture there is to be had at that instant. */
     fun dayOf(atMs: Long): String = dayOf.invoke(atMs)
 
     /** That day, and the six before it, freshest first. */
@@ -143,14 +145,16 @@ class DailyImageStore(
      * nubes". A picture of another month is not this day's weather,
      * whichever end of the disc it comes from.
      */
-    fun dayCached(context: Context, atMs: Long): String? =
-        daysBack(atMs).firstOrNull { file(context, it).exists() }
-            ?: if (stands) nearest(context, atMs) else null
+    fun dayCached(context: Context, atMs: Long): String? = dayHere(context, wornAt(atMs))
 
-    /** The day on the disc nearest the one [atMs] asks for, either way. */
-    private fun nearest(context: Context, atMs: Long): String? {
-        val asked = msOf(dayOf(atMs)) ?: return null
-        return onDisk(context).minByOrNull { day -> msOf(day)?.let { kotlin.math.abs(it - asked) } ?: Long.MAX_VALUE }
+    /** The day there is a picture of for [day]: itself, or the nearest before it within the week, or none — or the nearest there is, for what [stands]. */
+    fun dayHere(context: Context, day: String): String? {
+        val asked = msOf(day) ?: return null
+        for (back in 0 until keepDays) {
+            val name = CivilDays.nameOf(CivilDays.dayOf(asked - back * DAY_MS, 0))
+            if (file(context, name).exists()) return name
+        }
+        return if (stands) onDisk(context).minByOrNull { on -> msOf(on)?.let { kotlin.math.abs(it - asked) } ?: Long.MAX_VALUE } else null
     }
 
     /** A day worn in place of the one asked for, and how far off it is. */
@@ -164,7 +168,7 @@ class DailyImageStore(
      */
     fun worn(context: Context, atMs: Long): Worn? {
         val day = dayCached(context, atMs) ?: return null
-        val asked = msOf(dayOf(atMs)) ?: return Worn(day, 0)
+        val asked = msOf(wornAt(atMs)) ?: return Worn(day, 0)
         val got = msOf(day) ?: return Worn(day, 0)
         return Worn(day, kotlin.math.abs((asked - got) / DAY_MS).toInt())
     }

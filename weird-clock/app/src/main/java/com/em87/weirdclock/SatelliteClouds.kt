@@ -81,7 +81,29 @@ object SatelliteClouds {
     const val BEHIND_MS = 30L * 60L * 60L * 1000L
 
     /** The UTC day to ask for, given what time it is now. */
-    fun dayFor(nowMs: Long): String = CivilDays.nameOf(CivilDays.dayOf(nowMs - BEHIND_MS, 0))
+    fun dayFor(nowMs: Long): String = CivilDays.nameOf(newest(nowMs).toInt())
+
+    /** That day, counted from 1970. */
+    fun newest(nowMs: Long): Long = CivilDays.dayOf(nowMs - BEHIND_MS, 0).toLong()
+
+    /** The days there are over a world at [atMs], counted the same way: from the one that is [DaySky.firstFor] it to the second after that, and none later than the [newest]. */
+    fun daysFor(atMs: Long, nowMs: Long): LongRange {
+        val last = newest(nowMs)
+        val first = minOf(DaySky.firstFor(atMs), last)
+        return first..minOf(first + 2, last)
+    }
+
+    /**
+     * The day whose photograph is the most of the sky at an instant, now
+     * being [nowMs]: the instant's own, by the time the satellite takes to go
+     * round — see [DaySky] — or the last there is to be had, for an instant
+     * that has none of its own yet.
+     *
+     * It was the one that would have been worn at that instant, had it been
+     * now: the day before the one the world was wound to, whose own was on
+     * the phone.
+     */
+    fun dayAt(atMs: Long, nowMs: Long): String = CivilDays.nameOf(minOf(DaySky.firstFor(atMs) + 1, newest(nowMs)).toInt())
 
     /**
      * Where to ask for a day by name, in order — which is how a year of
@@ -329,7 +351,7 @@ object SatelliteClouds {
      * so is the notch any one of the hour's satellites leaves short of it.
      * Where the hour has all of a place, nothing of the day's is added.
      */
-    fun over(live: Field, daily: Field): Field {
+    fun over(live: Field, daily: Sky.Reading): Field {
         val kept = live.kept ?: return live
         val w = live.width
         val h = live.height
@@ -341,7 +363,7 @@ object SatelliteClouds {
             for (x in 0 until w) {
                 val rest = 1f - (kept[base + x].toInt() and 0xFF) / 255f
                 if (rest <= 0f) continue
-                val day = cloudAt(daily.cover, daily.width, daily.height, (x + 0.5) / w, v)
+                val day = daily.over((x + 0.5) / w, v)
                 val c = (out[base + x].toInt() and 0xFF) + Math.round(rest * day)
                 out[base + x] = c.coerceAtMost(255).toByte()
             }

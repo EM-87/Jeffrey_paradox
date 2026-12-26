@@ -238,9 +238,9 @@ class LiveCloudStoreTest {
         )
         assertTrue(
             "an hour with no visible picture is not its infrared alone",
-            LiveCloudStore.cached(context, at(4))!!.cover.contentEquals(alone)
+            LiveCloudStore.hour(context, at(4))!!.cover.contentEquals(alone)
         )
-        val three = LiveCloudStore.cached(context, at(3))!!
+        val three = LiveCloudStore.hour(context, at(3))!!
         val sun = Hemisphere.subsolar(at(3))
         assertTrue(
             "an hour with both pictures is not made of both, or not with the sun where it stood",
@@ -257,10 +257,10 @@ class LiveCloudStoreTest {
         assertEquals(listOf("02:00", "01:00"), service.seens().drop(asked))
         // A visible picture landing later makes the hour again, while it
         // is the hour held: of both pictures now.
-        val four = LiveCloudStore.cached(context, at(4))!!
-        assertSame(four, LiveCloudStore.cached(context, at(4)))
+        val four = LiveCloudStore.hour(context, at(4))!!
+        assertSame(four, LiveCloudStore.hour(context, at(4)))
         File(context.cacheDir, "live-${at(4) / 60_000L}-v.jpg").writeBytes(bytes("nowcoast-vis-2026-11-24T04.jpg"))
-        val again = LiveCloudStore.cached(context, at(4))!!
+        val again = LiveCloudStore.hour(context, at(4))!!
         assertNotSame("the hour was not made again when its visible picture arrived", four, again)
         assertFalse(again.cover.contentEquals(alone))
     }
@@ -318,7 +318,7 @@ class LiveCloudStoreTest {
             theMorningOfThe24th()
             // A frame put on the phone by hand, so there is one to be refused.
             File(context.cacheDir, "live-${at(5) / 60_000L}.jpg").writeBytes(bytes("nowcoast-ir-2026-11-24T05.jpg"))
-            assertTrue(LiveCloudStore.cached(context, now) != null)
+            assertTrue(LiveCloudStore.around(context, now) != null)
             // Three hours on that frame is old, and the next would be asked after.
             val later = now + 3 * hour
             assertTrue(LiveCloudStore.stale(context, later))
@@ -329,7 +329,7 @@ class LiveCloudStoreTest {
             assertFalse(LiveCloudStore.due(context, later))
             assertFalse(LiveCloudStore.refresh(context, later))
             assertEquals("the service was asked", 0, service.asked.size)
-            assertEquals("cloud of a kind not chosen", null, LiveCloudStore.cached(context, now))
+            assertEquals("cloud of a kind not chosen", null, LiveCloudStore.around(context, now))
         }
     }
 
@@ -406,9 +406,9 @@ class LiveCloudStoreTest {
         assertTrue(kept.last() - kept.first() < LiveCloudStore.KEEP_MS)
     }
 
-    /** The globe is handed the frame nearest the instant it shows, or none. */
+    /** A field for an hour: the rule's reading of its pictures, and the same one for as long as they are the same. */
     @Test
-    fun `the cloud of an instant is the nearest frame's, within three hours`() {
+    fun `an hour is what its pictures say, and one field for as long as they do`() {
         LiveCloudStore.refresh(context, now)
         LiveCloudStore.refresh(context, now + 5 * minute)
         fun pixels(name: String): IntArray {
@@ -425,41 +425,130 @@ class LiveCloudStoreTest {
                 720, 360, sun[0], sun[1], ground = NormalGround.of(context)!!.under(at(h), 720, 360)
             )
         }
-        // Now, ten past six: five o'clock's, which is the newest.
-        val newest = LiveCloudStore.cached(context, now)!!
+        val newest = LiveCloudStore.hour(context, at(5))!!
         assertEquals(720, newest.width)
         assertEquals(360, newest.height)
         assertTrue("not the hour of five o'clock, or not the rule's reading of it", newest.cover.contentEquals(field(5)))
-        // One field for one frame, however often it is asked for.
-        assertSame(newest, LiveCloudStore.cached(context, now))
-        assertSame(newest, LiveCloudStore.cached(context, at(5) - 20 * minute))
-        // Wound back, the frame of the hour it is wound to — which is told
-        // from the newest by its hour, whatever dates are on the files:
-        // three hours fetched in one go can land in one tick of the clock.
+        // One field for one hour, however often it is asked for.
+        assertSame(newest, LiveCloudStore.hour(context, at(5)))
+        // And each hour its own, told by the hour, whatever dates are on the
+        // files: three of them fetched in one go can land in one tick.
         val tick = File(context.cacheDir, "live-${at(5) / 60_000L}.jpg").lastModified()
         for (name in context.cacheDir.list()!!.filter { it.startsWith("live-") }) {
             File(context.cacheDir, name).setLastModified(tick)
         }
-        val two = LiveCloudStore.cached(context, at(2) + 10 * minute)!!
-        assertNotSame(newest, two)
-        assertTrue(two.cover.contentEquals(field(2)))
-        assertTrue(LiveCloudStore.cached(context, at(3) + 31 * minute)!!.cover.contentEquals(field(4)))
-        assertTrue(LiveCloudStore.cached(context, at(3) + 29 * minute)!!.cover.contentEquals(field(3)))
-        // Three hours either side of what the phone has, and no further.
-        assertTrue(LiveCloudStore.cached(context, at(5) + LiveCloudStore.NEAR_MS) != null)
-        assertEquals(null, LiveCloudStore.cached(context, at(5) + LiveCloudStore.NEAR_MS + 1))
-        assertTrue(LiveCloudStore.cached(context, at(1) - LiveCloudStore.NEAR_MS) != null)
-        assertEquals(null, LiveCloudStore.cached(context, at(1) - LiveCloudStore.NEAR_MS - 1))
-        assertEquals(3 * hour, LiveCloudStore.NEAR_MS)
-        // A frame fetched again is a new picture and a new field.
+        for (h in 2..4) assertTrue("not the hour of $h", LiveCloudStore.hour(context, at(h))!!.cover.contentEquals(field(h)))
+        // An hour fetched again is a new picture and a new field.
         val file = File(context.cacheDir, "live-${at(5) / 60_000L}.jpg")
-        val was = LiveCloudStore.cached(context, now)!!
+        val was = LiveCloudStore.hour(context, at(5))!!
         file.setLastModified(file.lastModified() + 5_000L)
-        assertNotSame(was, LiveCloudStore.cached(context, now))
+        assertNotSame(was, LiveCloudStore.hour(context, at(5)))
         // And a file that is not a picture is no cloud, not a crash.
         file.writeBytes(ByteArray(300) { 7 })
         file.setLastModified(file.lastModified() + 10_000L)
-        assertEquals(null, LiveCloudStore.cached(context, now))
+        assertEquals(null, LiveCloudStore.hour(context, at(5)))
+        assertEquals("an hour the phone has not got", null, LiveCloudStore.hour(context, at(9)))
+    }
+
+    /** Which hours an instant is between, of those on the phone. */
+    @Test
+    fun `an instant is between the hour before it and the hour after`() {
+        fun put(h: Int) = File(context.cacheDir, "live-${at(h) / 60_000L}.jpg").writeBytes(ByteArray(9))
+        fun around(atMs: Long): List<Int>? = LiveCloudStore.around(context, atMs)?.let { a ->
+            listOf(a.from, a.to, a.first, a.last).map { ((it - at(0)) / hour).toInt() }
+        }
+        assertEquals("between hours there are none of", null, around(now))
+        // One, and it is that one from any side.
+        put(3)
+        for (atMs in listOf(at(1), at(3), at(4))) assertEquals(listOf(3, 3, 3, 3), around(atMs))
+        for (h in listOf(1, 2, 5)) put(h)
+        assertEquals(listOf(1, 2, 1, 5), around(at(1)))
+        assertEquals(listOf(1, 2, 1, 5), around(at(2) - 1L))
+        assertEquals("on the hour it is that hour and the next", listOf(2, 3, 1, 5), around(at(2)))
+        // Four o'clock's never came: from three's to five's.
+        assertEquals(listOf(3, 5, 1, 5), around(at(4)))
+        assertEquals(listOf(3, 5, 1, 5), around(at(5) - minute))
+        // Past the last of them the last two, to be carried on; and before
+        // the first the first two.
+        assertEquals(listOf(3, 5, 1, 5), around(at(5)))
+        assertEquals(listOf(3, 5, 1, 5), around(at(5) + FarSky.GONE_MS - 1L))
+        assertEquals(null, around(at(5) + FarSky.GONE_MS))
+        assertEquals(listOf(1, 2, 1, 5), around(at(1) - FarSky.GONE_MS + 1L))
+        assertEquals(null, around(at(1) - FarSky.GONE_MS))
+        assertEquals("further than the hours are kept", LiveCloudStore.KEEP_MS, FarSky.GONE_MS)
+    }
+
+    /** On a wifi every hour there is comes at once; paid for by the byte, three. */
+    @Test
+    fun `on a wifi all of the hours are fetched at once`() {
+        val was = LiveCloudStore.unmetered
+        try {
+            LiveCloudStore.unmetered = { true }
+            assertTrue(LiveCloudStore.refresh(context, now))
+            assertEquals(listOf("01:00", "02:00", "03:00", "04:00", "05:00"), hours())
+            // And the one the service let go of was asked for once, and is not again.
+            val asked = service.frames().size
+            assertFalse(LiveCloudStore.refresh(context, now + 5 * minute))
+            assertEquals(asked, service.frames().size)
+            LiveCloudStore.forget(context)
+            LiveCloudStore.unmetered = { false }
+            assertTrue(LiveCloudStore.refresh(context, now))
+            assertEquals(listOf("03:00", "04:00", "05:00"), hours())
+        } finally {
+            LiveCloudStore.unmetered = was
+        }
+    }
+
+    /**
+     * The wind between two hours is looked for once, in what the infrared
+     * says of them, and kept as the hours are: read back when the app is
+     * opened, looked for again when either of its hours is another, and gone
+     * with the later of them.
+     */
+    @Test
+    fun `the wind between two hours is kept with them`() {
+        fun put(h: Int, of: Int = h) {
+            File(context.cacheDir, "live-${at(h) / minute}-v.jpg").writeBytes(bytes("nowcoast-vis-2026-11-24T%02d.jpg".format(of)))
+            File(context.cacheDir, "live-${at(h) / minute}.jpg").writeBytes(bytes("nowcoast-ir-2026-11-24T%02d.jpg".format(of)))
+        }
+        for (h in 3..5) put(h)
+        val kept = File(context.cacheDir, "live-${at(5) / minute}.wind")
+        val began = System.nanoTime()
+        val wind = LiveCloudStore.wind(context, at(4), at(5))!!
+        println("MEASURE the wind between two hours, and the hours: %.0f ms".format((System.nanoTime() - began) / 1e6))
+        assertTrue("nothing kept of it", kept.isFile)
+        assertSame(wind, LiveCloudStore.wind(context, at(4), at(5)))
+        // It is not nothing, and it takes four o'clock's to nearer five's.
+        val one = LiveCloudStore.hour(context, at(4))!!
+        val next = LiveCloudStore.hour(context, at(5))!!
+        fun apart(a: Sky.Reading): Double {
+            var sum = 0L
+            for (y in 60 until 300 step 3) for (x in 0 until 720 step 3) {
+                sum += Math.abs(a.over((x + 0.5) / 720, (y + 0.5) / 360) - next.over((x + 0.5) / 720, (y + 0.5) / 360))
+            }
+            return sum / (80.0 * 240)
+        }
+        val left = apart(one)
+        val carried = apart(Sky.Reading { u, v -> wind.at(u, v) { east, south -> one.over(u - east, v - south) } })
+        println("MEASURE four o'clock's against five's: %.2f left where it was, %.2f carried by the wind".format(left, carried))
+        assertTrue("the wind goes nowhere: $left, $carried", carried < left * 0.9)
+        // Closed, and opened again: read, to the last digit.
+        LiveCloudStore.closeForTest()
+        val built = LiveCloudStore.builtForTest()
+        val read = LiveCloudStore.wind(context, at(4), at(5))!!
+        assertNotSame(wind, read)
+        assertTrue("not the same wind", read.goes.contentEquals(wind.goes) && read.width == wind.width && read.height == wind.height)
+        assertEquals("an hour was made to read the wind", built, LiveCloudStore.builtForTest())
+        // From an hour further back, over the one between: another wind.
+        assertFalse(LiveCloudStore.wind(context, at(3), at(5))!!.goes.contentEquals(wind.goes))
+        // Four o'clock's fetched again, and it is another picture.
+        put(4, of = 1)
+        File(context.cacheDir, "live-${at(4) / minute}.jpg").setLastModified(now)
+        assertFalse("the wind of a picture that is no longer there", LiveCloudStore.wind(context, at(4), at(5))!!.goes.contentEquals(wind.goes))
+        // It goes with its hour.
+        LiveCloudStore.forget(context)
+        assertEquals("left behind", emptyList<String>(), context.cacheDir.list()!!.filter { it.startsWith("live-") })
+        assertEquals("a wind with no hours", null, LiveCloudStore.wind(context, at(4), at(5)))
     }
 
     /** Half a day is kept, counted back from the newest frame the service has. */
@@ -474,10 +563,12 @@ class LiveCloudStoreTest {
         put(at(5) - 30 * hour)
         // A visible picture whose infrared never landed is thrown away with the rest.
         put(at(5) - 20 * hour, "-v")
-        // What an hour was made into goes with the hour.
-        fun made(atMs: Long) = File(context.cacheDir, "live-${atMs / 60_000L}.made")
-        val gone = made(at(5) - 30 * hour).also { it.writeBytes(ByteArray(10)) }
-        val stays = made(at(5) - LiveCloudStore.KEEP_MS + hour).also { it.writeBytes(ByteArray(10)) }
+        // What an hour was made into goes with the hour, and the wind to it.
+        fun made(atMs: Long) = listOf("made", "wind").map { kind ->
+            File(context.cacheDir, "live-${atMs / 60_000L}.$kind").also { it.writeBytes(ByteArray(10)) }
+        }
+        val gone = made(at(5) - 30 * hour)
+        val stays = made(at(5) - LiveCloudStore.KEEP_MS + hour)
         // And something else in the cache that is not this store's.
         val other = File(context.cacheDir, "clouds-2026-11-22.jpg").also { it.writeBytes(ByteArray(10)) }
         LiveCloudStore.refresh(context, now)
@@ -487,8 +578,8 @@ class LiveCloudStoreTest {
             listOf(at(5) - LiveCloudStore.KEEP_MS + hour, at(3), at(4), at(5)).map { "live-${it / 60_000L}-v.jpg" }.sorted(),
             context.cacheDir.list()!!.filter { it.endsWith("-v.jpg") }.sorted()
         )
-        assertFalse("what it was made into was left behind", gone.exists())
-        assertTrue("and one that stays lost its own", stays.exists())
+        assertFalse("what it was made into was left behind", gone.any { it.exists() })
+        assertTrue("and one that stays lost its own", stays.all { it.exists() })
         assertTrue("another store's file went with them", other.exists())
         other.delete()
         assertEquals(12 * hour, LiveCloudStore.KEEP_MS)
@@ -502,11 +593,11 @@ class LiveCloudStoreTest {
         val stamp = File(context.cacheDir, "live-${at(5) / 60_000L}.jpg").lastModified()
         val seenStamp = File(context.cacheDir, "live-${at(5) / 60_000L}-v.jpg").lastModified()
         assertTrue("the hour has no visible picture to forget", seenStamp > 0L)
-        val held = LiveCloudStore.cached(context, now)!!
+        val held = LiveCloudStore.hour(context, at(5))!!
         LiveCloudStore.forget(context)
         assertEquals(emptyList<String>(), hours())
         assertEquals("a picture was left on the phone", 0, context.cacheDir.list()!!.count { it.startsWith("live-") })
-        assertEquals(null, LiveCloudStore.cached(context, now))
+        assertEquals(null, LiveCloudStore.hour(context, at(5)))
         // Asked again at once: forgetting forgot when it last asked.
         assertTrue(LiveCloudStore.stale(context, now + 6 * minute))
         // Two files landing afterwards with the same dates on them are
@@ -520,7 +611,7 @@ class LiveCloudStoreTest {
             it.writeBytes(bytes("nowcoast-ir-2026-11-24T01.jpg"))
             it.setLastModified(stamp)
         }
-        val again = LiveCloudStore.cached(context, now)!!
+        val again = LiveCloudStore.hour(context, at(5))!!
         assertNotSame("the field of a frame that was thrown away", held, again)
         assertFalse(again.cover.contentEquals(held.cover))
         LiveCloudStore.forget(context)
@@ -546,14 +637,14 @@ class LiveCloudStoreTest {
         val kept = File(context.cacheDir, "live-${at(5) / minute}.made")
         val built = LiveCloudStore.builtForTest()
         val began = System.nanoTime()
-        val made = LiveCloudStore.cached(context, now)!!
+        val made = LiveCloudStore.hour(context, at(5))!!
         val took = (System.nanoTime() - began) / 1e6
         assertEquals(1, LiveCloudStore.builtForTest() - built)
         assertTrue("nothing kept of it", kept.isFile)
         // Closed, and opened again.
         LiveCloudStore.closeForTest()
         val again = System.nanoTime()
-        val read = LiveCloudStore.cached(context, now)!!
+        val read = LiveCloudStore.hour(context, at(5))!!
         println("MEASURE an hour's cloud: made in %.0f ms, read back in %.1f, %d kB".format(took, (System.nanoTime() - again) / 1e6, kept.length() / 1000))
         assertEquals("it was made again", 1, LiveCloudStore.builtForTest() - built)
         assertEquals(made.width to made.height, read.width to read.height)
@@ -563,24 +654,57 @@ class LiveCloudStoreTest {
             val picture = File(context.cacheDir, name)
             picture.setLastModified(picture.lastModified() + 5_000L)
             LiveCloudStore.closeForTest()
-            LiveCloudStore.cached(context, now)!!
+            LiveCloudStore.hour(context, at(5))!!
             assertEquals("not made again for another $name", 2 + n, LiveCloudStore.builtForTest() - built)
         }
-        // Another version of the app, which may make another cloud of the
-        // same two pictures.
+        // Another version of the app put on the phone, which is no reason to
+        // make them again: what they are made with has not changed — see the
+        // test below for when it does.
         org.robolectric.Shadows.shadowOf(context.packageManager)
             .getInternalMutablePackageInfo(context.packageName).lastUpdateTime += 1_000L
         LiveCloudStore.closeForTest()
-        LiveCloudStore.cached(context, now)!!
-        assertEquals("another version's was taken for this one's", 4, LiveCloudStore.builtForTest() - built)
+        LiveCloudStore.hour(context, at(5))!!
+        assertEquals("made again for a new version of the app", 3, LiveCloudStore.builtForTest() - built)
+        // Made by another making of them, it is not this one's.
+        val (name, rest) = java.io.DataInputStream(java.util.zip.InflaterInputStream(kept.inputStream())).use { it.readUTF() to it.readBytes() }
+        assertTrue(name, name.endsWith("/${MadeFile.BY}"))
+        kept.writeBytes(MadeFile.packed(java.util.zip.Deflater()) { it.writeUTF(name.substringBeforeLast('/') + "/${MadeFile.BY - 1}"); it.write(rest) })
+        LiveCloudStore.closeForTest()
+        LiveCloudStore.hour(context, at(5))!!
+        assertEquals("another making's was taken for this one's", 4, LiveCloudStore.builtForTest() - built)
         // Cut short, as a phone that was turned off may leave it.
         kept.writeBytes(kept.readBytes().let { it.copyOf(it.size / 2) })
         LiveCloudStore.closeForTest()
-        assertTrue(LiveCloudStore.cached(context, now)!!.cover.contentEquals(made.cover))
+        assertTrue(LiveCloudStore.hour(context, at(5))!!.cover.contentEquals(made.cover))
         assertEquals("half of one was taken for all of it", 5, LiveCloudStore.builtForTest() - built)
         // And it goes with its hour.
         LiveCloudStore.forget(context)
         assertEquals("left behind", emptyList<String>(), context.cacheDir.list()!!.filter { it.startsWith("live-") })
+    }
+
+    /**
+     * What is on a phone's disc is taken for what would be made of the same
+     * pictures, from one version of the app to the next, and so whoever
+     * changes what comes of them has to say so: by putting [MadeFile.BY] one
+     * up, and then what this knows by heart is to be learned again.
+     */
+    @Test
+    fun `whoever changes what is made of the pictures says so`() {
+        for (h in 4..5) {
+            File(context.cacheDir, "live-${at(h) / minute}-v.jpg").writeBytes(bytes("nowcoast-vis-2026-11-24T%02d.jpg".format(h)))
+            File(context.cacheDir, "live-${at(h) / minute}.jpg").writeBytes(bytes("nowcoast-ir-2026-11-24T%02d.jpg".format(h)))
+        }
+        // What is in the file, but for the dates it is known by: the hour's
+        // cloud, where it is the hour's, the infrared's by itself, the wind.
+        fun of(kind: String): String {
+            val file = File(context.cacheDir, "live-${at(5) / minute}.$kind")
+            val inside = java.io.DataInputStream(java.util.zip.InflaterInputStream(file.inputStream())).use { it.readUTF(); it.readBytes() }
+            return java.security.MessageDigest.getInstance("MD5").digest(inside).joinToString("") { "%02x".format(it) }
+        }
+        LiveCloudStore.wind(context, at(4), at(5))
+        val said = "${MadeFile.BY}: ${of("made")} ${of("wind")}"
+        assertEquals("what is made of an hour's pictures is not what it was: see MadeFile.BY",
+            "1: 7685a845e5656692d122bab14f4feacc 8d3ea38613a4cc1133d52f3f113f7b13", said)
     }
 
     /**
@@ -592,12 +716,12 @@ class LiveCloudStoreTest {
     @Test
     fun `what packs an hour is given back`() {
         val packer = java.util.zip.Deflater(java.util.zip.Deflater.BEST_SPEED)
-        val packed = LiveCloudStore.packed(packer) { it.writeUTF("an hour") }
+        val packed = MadeFile.packed(packer) { it.writeUTF("an hour") }
         assertEquals("an hour", java.io.DataInputStream(java.util.zip.InflaterInputStream(packed.inputStream())).use { it.readUTF() })
         assertTrue("still held", runCatching { packer.totalOut }.isFailure)
         // Nor is it kept by an hour that could not be written.
         val another = java.util.zip.Deflater()
-        assertTrue(runCatching { LiveCloudStore.packed(another) { error("no") } }.isFailure)
+        assertTrue(runCatching { MadeFile.packed(another) { error("no") } }.isFailure)
         assertTrue("still held", runCatching { another.totalOut }.isFailure)
     }
 

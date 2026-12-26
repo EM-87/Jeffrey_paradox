@@ -21,7 +21,8 @@ object PhotoStore {
         whenKey = "pref_photo_at",
         sources = { day -> SatellitePhoto.urls(day) },
         dayOf = { atMs -> SatelliteClouds.dayFor(atMs) },
-        yearDays = DailyImageStore.YEAR_DAYS
+        yearDays = DailyImageStore.YEAR_DAYS,
+        wornAt = { atMs -> SatelliteClouds.dayAt(atMs, TimeKeeper.nowMs()) }
     )
 
     /** The real one, replaced in tests. */
@@ -58,6 +59,29 @@ object PhotoStore {
         if (days.isEmpty()) return context.getString(R.string.clouds_on_phone_none)
         return context.getString(R.string.clouds_on_phone, days.first(), days.last(), days.size)
     }
+
+    /**
+     * The photographs for a globe at [atMs] and about it: each place in the
+     * one that was taken of it nearest to then — see [PhotoDays]. Where they
+     * are all the one, as at now, that one. And the same for the same days,
+     * for as long as any of these is kept.
+     */
+    fun at(context: Context, atMs: Long): SatellitePhoto.Ground? {
+        if (!wanted(context)) return null
+        val now = TimeKeeper.nowMs()
+        val asked = SatelliteClouds.daysFor(WeatherAhead.whose(atMs, now) ?: return null, now)
+        val days = asked.map { day -> store.dayHere(context, CivilDays.nameOf(day.toInt()))?.let { made(context, it) } }
+        if (days.all { it === days[0] }) return days[0]
+        return synchronized(together) {
+            together.firstOrNull { it.first == asked.first && it.days.size == days.size && days.indices.all { n -> it.days[n] === days[n] } }
+                ?: PhotoDays(asked.first, days).also {
+                    together.add(0, it)
+                    while (together.size > DailyImageStore.KEEP_DAYS) together.removeAt(together.size - 1)
+                }
+        }
+    }
+
+    private val together = ArrayList<PhotoDays>()
 
     /**
      * The photograph for a globe showing [atMs]: the nearest day at or
@@ -145,5 +169,6 @@ object PhotoStore {
         store.forget(context)
         PolarNightStore.forget(context)
         shelf.clear()
+        synchronized(together) { together.clear() }
     }
 }

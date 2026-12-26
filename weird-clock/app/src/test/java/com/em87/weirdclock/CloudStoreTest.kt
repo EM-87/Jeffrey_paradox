@@ -63,6 +63,7 @@ class CloudStoreTest {
 
     @After
     fun putTheSocketBack() {
+        TimeKeeper.standingAtForTest = null
         CloudStore.fetch = real
         CloudStore.forget(context)
     }
@@ -153,16 +154,75 @@ class CloudStoreTest {
      */
     @Test
     fun `a day with no picture wears the nearest before it, and says how far off`() {
-        val now = TimeKeeper.nowMs()
         val day = DailyImageStore.DAY_MS
+        val now = DailyImageStore.msOf("2026-12-20")!! + day / 2
+        TimeKeeper.standingAtForTest = now
         put(now)
         put(now - 5 * day)
-        assertEquals(0, CloudStore.worn(context, now)!!.offDays)
+        // At now the last there is, which is yesterday's; and so for all of
+        // today and yesterday.
+        for (at in listOf(now, now - day / 2, now - day)) {
+            assertEquals("2026-12-19", CloudStore.worn(context, at)!!.day)
+            assertEquals(0, CloudStore.worn(context, at)!!.offDays)
+        }
         val worn = CloudStore.worn(context, now - 2 * day)!!
-        assertEquals("not the nearest day before", CloudStore.dayOf(now - 5 * day), worn.day)
-        assertEquals(3, worn.offDays)
+        assertEquals("not the nearest day before", "2026-12-14", worn.day)
+        assertEquals("the 18th's", 4, worn.offDays)
         assertNotNull(CloudStore.cached(context, now - 2 * day))
+        // And the 14th wears its own.
+        assertEquals(0, CloudStore.worn(context, now - 6 * day)!!.offDays)
     }
+
+    /**
+     * A day is kept as it was made, with the week it is of, and is read back
+     * the next time the app is opened — and made again when its photograph is
+     * another, or the one that fills its gaps is.
+     */
+    @Test
+    fun `a day made is read back the next time the app is opened`() {
+        val day = DailyImageStore.DAY_MS
+        val now = DailyImageStore.msOf("2026-11-23")!! + day / 2
+        TimeKeeper.standingAtForTest = now
+        for (one in listOf("2026-11-21", "2026-11-22")) File(context.cacheDir, "clouds-$one.jpg").writeBytes(picture("gibs-clouds-$one.jpg"))
+        val kept = File(context.cacheDir, "clouds-2026-11-22.made")
+        val built = CloudStore.builtForTest()
+        val made = CloudStore.cached(context, now)!!
+        assertEquals(1, CloudStore.builtForTest() - built)
+        assertTrue("nothing kept of it", kept.isFile)
+        CloudStore.closeForTest()
+        val began = System.nanoTime()
+        val read = CloudStore.cached(context, now)!!
+        println("MEASURE a day's cloud read back in %.1f ms, %d kB".format((System.nanoTime() - began) / 1e6, kept.length() / 1000))
+        assertTrue("not the same cloud", made !== read && read.cover.contentEquals(made.cover) && read.width == made.width)
+        assertEquals("it was made again", 1, CloudStore.builtForTest() - built)
+        for ((n, one) in listOf("2026-11-22", "2026-11-21").withIndex()) {
+            File(context.cacheDir, "clouds-$one.jpg").let { it.setLastModified(it.lastModified() + 5_000L) }
+            CloudStore.closeForTest()
+            CloudStore.cached(context, now)
+            assertEquals("not made again for another photograph of $one", 2 + n, CloudStore.builtForTest() - built)
+        }
+        // What is in it is what it was when this was written: see MadeFile.BY.
+        val inside = java.io.DataInputStream(java.util.zip.InflaterInputStream(kept.inputStream())).use { it.readUTF(); it.readBytes() }
+        val said = java.security.MessageDigest.getInstance("MD5").digest(inside).joinToString("") { "%02x".format(it) }
+        assertEquals("what is made of a day's photograph is not what it was: see MadeFile.BY", "1: c4362f5ba57d2b468ece1cec2eb867e3", "${MadeFile.BY}: $said")
+        // A day of last year is not worth the room it takes.
+        val old = now - 200 * day
+        File(context.cacheDir, "clouds-${CivilDays.nameOf(Math.floorDiv(old, day).toInt())}.jpg").writeBytes(picture("gibs-clouds-2026-11-22.jpg"))
+        assertNotNull(CloudStore.cached(context, old))
+        assertEquals(listOf("clouds-2026-11-22.made"), context.cacheDir.list()!!.filter { it.endsWith(".made") })
+        // It goes when it is no longer of the week, and when all of it does.
+        TimeKeeper.standingAtForTest = now + 9 * day
+        CloudStore.refresh(context, now + 9 * day)
+        assertFalse("kept past its week", kept.exists())
+        TimeKeeper.standingAtForTest = now
+        CloudStore.closeForTest()
+        CloudStore.cached(context, now)
+        assertTrue(kept.exists())
+        CloudStore.forget(context)
+        assertEquals("left behind", emptyList<String>(), context.cacheDir.list()!!.filter { it.startsWith("clouds-") })
+    }
+
+    private fun picture(name: String): ByteArray = javaClass.classLoader!!.getResourceAsStream(name)!!.use { it.readBytes() }
 
     /** One day's picture, put on the disc as a fetch would have left it. */
     private fun put(atMs: Long) =
