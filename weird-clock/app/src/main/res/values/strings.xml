@@ -313,7 +313,9 @@
     <string name="electron_set_right">Set it right</string>
     <string name="electron_how">How to read it</string>
     <string name="electron_smaller">Smaller</string>
+    <string name="electron_smaller_sign" translatable="false">−</string>
     <string name="electron_bigger">Bigger</string>
+    <string name="electron_bigger_sign" translatable="false">+</string>
 
     <!-- What it says underneath, every second. -->
     <string name="electron_on_the_dot">On the dot: it is whole, and on its minute.</string>

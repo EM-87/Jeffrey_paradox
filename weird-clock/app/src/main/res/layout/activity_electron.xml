@@ -169,7 +169,7 @@
                 android:layout_width="56dp"
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/electron_smaller"
-                android:text="−"
+                android:text="@string/electron_smaller_sign"
                 android:textSize="22sp" />
 
             <com.google.android.material.button.MaterialButton
@@ -178,7 +178,7 @@
                 android:layout_width="56dp"
                 android:layout_height="wrap_content"
                 android:contentDescription="@string/electron_bigger"
-                android:text="+"
+                android:text="@string/electron_bigger_sign"
                 android:textSize="22sp" />
 
             <TextView

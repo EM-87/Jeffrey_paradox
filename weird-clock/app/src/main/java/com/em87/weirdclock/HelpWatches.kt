@@ -1,5 +1,6 @@
 package com.em87.weirdclock
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
@@ -12,6 +13,7 @@ import kotlin.math.min
  * see [Chronograph] and [Countdown] — with nobody's race in them and nothing
  * to ring.
  */
+@SuppressLint("ViewConstructor")
 internal class HelpWatches(context: Context, private val prefs: SharedPreferences) : FrameLayout(context) {
 
     private val run = Chronograph { SystemClock.uptimeMillis() }

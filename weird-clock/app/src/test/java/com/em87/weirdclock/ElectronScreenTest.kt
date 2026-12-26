@@ -7,6 +7,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
@@ -390,6 +391,19 @@ class ElectronScreenTest {
         map.eraseColor(a.getColor(R.color.app_background))
         page.draw(Canvas(map))
         save(map, name)
+    }
+
+    /** What heads each part of the page is a heading to whoever goes through it by ear. */
+    @Test
+    fun `its headings are said to be headings`() = onTheScreen { a ->
+        val page = a.findViewById<android.view.ViewGroup>(R.id.electron_page).getChildAt(0) as android.view.ViewGroup
+        val headings = (0 until page.childCount).map(page::getChildAt)
+            .filter { AccessibilityNodeInfoCompat.wrap(it.createAccessibilityNodeInfo()).isHeading }
+        val said = listOf(
+            R.string.electron_title, R.string.electron_read_title, R.string.electron_why_title,
+            R.string.electron_primes_title, R.string.electron_size_title, R.string.electron_spoilt_title, R.string.electron_true_title
+        ).map(a::getString)
+        assertEquals(said, headings.map { (it as TextView).text.toString() })
     }
 
     @Test

@@ -4,10 +4,13 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.view.ViewCompat
+import androidx.core.view.children
 import androidx.core.widget.NestedScrollView
 import androidx.preference.PreferenceManager
 import java.util.Calendar
@@ -55,6 +58,8 @@ class ElectronActivity : AppCompatActivity() {
         findViewById<View>(R.id.electron_smaller).setOnClickListener { fit(1 / FIT_STEP) }
         findViewById<View>(R.id.electron_bigger).setOnClickListener { fit(FIT_STEP) }
         clock.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> clock.post { sized() } }
+        // Said here and not in their style, where they would be headings from Android 9 on and not before.
+        for (part in (page.getChildAt(0) as ViewGroup).children) if (part.tag == "heading") ViewCompat.setAccessibilityHeading(part, true)
 
         findViewById<ElectronFigure>(R.id.electron_primes).shows = ElectronFigure.Shows.PRIMES
         val hands = findViewById<ElectronFigure>(R.id.electron_hands)

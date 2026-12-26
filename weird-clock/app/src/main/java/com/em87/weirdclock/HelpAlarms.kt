@@ -1,5 +1,6 @@
 package com.em87.weirdclock
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
@@ -19,6 +20,7 @@ import kotlin.math.sin
  * the head of its sheet; and one ringing, with what stops it. None of them is
  * anybody's, and none of them rings.
  */
+@SuppressLint("ViewConstructor")
 internal class HelpAlarms(context: Context, prefs: SharedPreferences) : FrameLayout(context) {
 
     private val density = resources.displayMetrics.density
