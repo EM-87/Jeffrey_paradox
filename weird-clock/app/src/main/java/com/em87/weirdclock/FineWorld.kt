@@ -37,10 +37,10 @@ class FineWorld(private val resources: Resources) {
     ) {
         fun same(other: Of?): Boolean = nearly(other) && turn == other?.turn && step == other.step
 
-        /** Whether it is the same but for a step of the ball's own turn, or of the day going round it. */
+        /** Whether it is the same but for a little of the ball's turn, which can be made up for — see [BallTurn] — or a step of the day going round it. */
         fun nearly(other: Of?): Boolean = other != null && view == other.view && hereLat == other.hereLat &&
             month == other.month && photo === other.photo && lights === other.lights &&
-            kotlin.math.abs(Hemisphere.wrap(turn - other.turn)) <= HemisphereView.STEP_DEG
+            kotlin.math.abs(Hemisphere.wrap(turn - other.turn)) <= BallTurn.MOST_DEG
     }
 
     /** The pictures a world is drawn from, [SIZE] points across each: see [HemisphereView]'s own, which these are for. */

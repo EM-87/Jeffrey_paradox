@@ -11,6 +11,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -186,6 +187,7 @@ class LiveCloudsOnTheGlobeTest {
             draw(screen)
             val daily = CloudStore.sky(context, now - 72 * hour)
             assertTrue("$daily", daily is DaySky)
+            assertTrue("a wind over a day there is none of", (daily as DaySky).winds.all { it == null })
             assertSame("past the hours the globe should wear the days' photographs", daily, world.clouds)
             val said = world.legendForTest()
             // The day's clouds named as that, and not only the day the
@@ -202,6 +204,14 @@ class LiveCloudsOnTheGlobeTest {
             assertSame("five o'clock's was made again", newest, world.clouds)
             assertEquals(null, world.legendForTest())
         }
+    }
+
+    /** Beyond the first of the hours and the last there is some of them and some of the days', and the word on the face is for what there is more of. */
+    @Test
+    fun `between the hours and the days the word is for what there is more of`() {
+        assertNull(CloudLayers.dayWorn(context, at(1) - 3 * hour))
+        assertNull(CloudLayers.dayWorn(context, at(1) - 7 * hour))
+        assertEquals("2026-11-22", CloudLayers.dayWorn(context, at(1) - 10 * hour)?.day)
     }
 
     /**

@@ -171,21 +171,26 @@ class SkyOnTheGlobeTest {
             }
             picture(world)
             assertFalse("${which.key}: coarse from the first", world.coverRoughForTest())
-            // The first step of a world that stood is as fine as it was.
+            // And while it goes no more than a little further it is the one there was.
+            val stands = world.paintedForTest()[2]
+            for (back in listOf(5, 8)) {
+                pass(16)
+                picture(world.apply { windForTest(-back * minute) })
+            }
+            assertEquals("${which.key}: painted for a nudge", stands, world.paintedForTest()[2])
             pass(16)
-            picture(world.apply { windForTest(-6 * minute) })
-            pass(16)
-            val moving = picture(world.apply { windForTest(-12 * minute) })
+            val moving = picture(world.apply { windForTest(-30 * minute) })
             assertTrue("${which.key}: not coarse on the move", world.coverRoughForTest())
             pass(HemisphereView.STILL_MS)
             val rest = picture(world)
             assertFalse("${which.key}: coarse at rest", world.coverRoughForTest())
             val stood = globe(which).apply { clouds = sky }
-            for (n in 0..2) picture(stood.apply { windForTest(-n * 6 * minute) })
+            for (back in listOf(0, 5, 8, 30)) picture(stood.apply { windForTest(-back * minute) })
             assertEquals("${which.key}: not the picture of a world that stood", 0, apart(rest, picture(stood)).second)
             val (mean, _) = apart(moving, rest)
             println("MEASURE ${which.key}: on the move %.2f levels from what it is at rest".format(mean))
-            assertTrue("${which.key}: on the move it is another sky: $mean", mean < 1.0)
+            // The ball's is over a net — see [BallTurn] — and its ground was read at other points of the map.
+            assertTrue("${which.key}: on the move it is another sky: $mean", mean < if (which in flat) 1.0 else 2.5)
             assertTrue("${which.key}: as fine on the move as at rest", mean > 0.0)
         }
     }
@@ -308,6 +313,22 @@ class SkyOnTheGlobeTest {
         }
     }
 
+    /** The clouds half gone from one sky to another are where the ball was: painted turned, it has them no more. */
+    @Test
+    fun `the old clouds do not stay where the ball was`() {
+        val (world, worn) = standing(Hemisphere.View.GLOBE, plain(40))
+        worn[0] = plain(220)
+        pass(1_100L)
+        picture(world)
+        answer()
+        picture(world)
+        pass(200L)
+        picture(world)
+        assertTrue("it is not on its way to another sky", world.turningForTest() < 1f)
+        picture(world.apply { windForTest(-60 * minute) })
+        assertEquals("the old clouds went on with the ball", 1f, world.turningForTest(), 0f)
+    }
+
     // ------------------------------------------------------- the photographs
 
     private fun photograph(argb: Int) = SatellitePhoto.Picture(1024, 512, IntArray(1024 * 512) { argb })
@@ -381,11 +402,11 @@ class SkyOnTheGlobeTest {
         }
         picture(world)
         answer()
-        // Ten to twelve, and before that is answered twenty past eleven: the
-        // same hour. And then ten to eleven, which is not, and is forty minutes off.
-        for (back in listOf(10, 40, 70)) picture(world.apply { windForTest(-back * minute) })
+        // Ten past eleven, and before that is answered twenty past: the same
+        // hour. And then ten to eleven, which is not, and is twenty minutes off.
+        for (back in listOf(50, 40, 70)) picture(world.apply { windForTest(-back * minute) })
         answer()
-        assertEquals(listOf(noon, noon - 10 * minute, noon - 70 * minute), asked)
+        assertEquals(listOf(noon, noon - 50 * minute, noon - 70 * minute), asked)
         assertNotNull(world.clouds)
     }
 }

@@ -671,6 +671,9 @@ class HemisphereView @JvmOverloads constructor(
     /** The world's radius as it is drawn now, in pixels. */
     private fun worldR(): Float = min(width, height) * worldShare()
 
+    /** For the tests: that radius. */
+    internal fun worldRadiusForTest(): Float = worldR()
+
     /** Which way round the middle a point is, in the rim's own sense: anticlockwise from the right. */
     private fun rimAngleAt(x: Float, y: Float): Double =
         Math.toDegrees(kotlin.math.atan2((height / 2f - y).toDouble(), (x - width / 2f).toDouble()))
@@ -1451,11 +1454,12 @@ class HemisphereView @JvmOverloads constructor(
         val sharp = projected()
         if (!sharp && dayDisc?.width == BAKE) return
         val size = if (sharp) BAKE else FIRST_BAKE
-        // On the ball the turn is baked in, a step at a time; from over
-        // you it is too, and it is your own longitude, which does not
-        // move; on the two views down a pole it is not, and the disc is
-        // turned when it is drawn.
-        val turn = steadyTurn() ?: quantise(spinDeg)
+        // On the ball the turn is baked in, a step at a time, and what it
+        // has gone on since is made up for when it is drawn — see
+        // [turnFor]; from over you it is too, and it is your own longitude,
+        // which does not move; on the two views down a pole it is not, and
+        // the disc is turned when it is drawn.
+        val turn = turnFor(spinDeg)
         val key = "$view/$size/$turn/${hereLat()}"
         val day = dayMap ?: return
         val night = nightMap ?: return
@@ -1599,7 +1603,6 @@ class HemisphereView @JvmOverloads constructor(
         if (skyDue) {
             coverHeld = veil
             coverRough = rough && veil != null
-            if (moved) skyMovedAt = android.os.SystemClock.uptimeMillis()
             if (coverRough) postInvalidateDelayed(STILL_MS)
             skyPaintedMs = ms
             cloudsLitFor = null
@@ -1629,6 +1632,7 @@ class HemisphereView @JvmOverloads constructor(
             turnedInto()
             groundTurned()
         }
+        paintedTurn = turn
         bakedFor = key
         paintedPhoto = picture
         paintedSky = sky
@@ -1647,10 +1651,11 @@ class HemisphereView @JvmOverloads constructor(
     /**
      * Whether [sky] is another at [ms] than it was when it was painted: it
      * goes on by itself, and is painted again as often as the ball is, which
-     * is every six minutes of the sun's way round.
+     * is every six minutes of the sun's way round; and on the move at every
+     * one of the longer steps the ball is painted at then.
      */
     private fun skyMoved(sky: Sky?, ms: Long): Boolean =
-        sky != null && sky.moves && abs(ms - skyPaintedMs) >= SKY_STEP_MS
+        sky != null && sky.moves && abs(ms - skyPaintedMs) >= if (hurried()) SKY_STRIDE_MS else SKY_STEP_MS
 
     /** Whether [reading] is far from the cloud there is on the disc: told by a point in every sixty-one of it. */
     private fun another(disc: DiscProjection, turn: Double, reading: Sky.Reading?): Boolean {
@@ -1665,16 +1670,117 @@ class HemisphereView @JvmOverloads constructor(
         return sum > ANOTHER_SKY * n
     }
 
-    /** When it was last painted again for that, or for the ball having turned; and whether half as fine each way as it is. */
-    private var skyMovedAt = -STILL_MS
+    /** Whether it was last painted half as fine each way as it is. */
     private var coverRough = false
 
     /** For the tests: whether it is. */
     internal fun coverRoughForTest(): Boolean = coverRough
 
-    /** Whether the world is going by too fast to be looked at: it had moved a step only just now. On a screen, that is, and with something to paint it fine when it stops. */
+    // -------------------------------------------------- on the move
+
+    /**
+     * The instant and the turn the world was last seen at, and when: what
+     * its pace is told by — see [follow]; when it was last seen to be going;
+     * and which way.
+     */
+    private var seenMs = 0L
+    private var seenTurn = 0.0
+    private var seenAt = Long.MIN_VALUE
+    private var wentAt = Long.MIN_VALUE / 2
+    private var goesEast = false
+
+    /**
+     * Looks how fast the world goes by: [ms] shown, and turned [spinDeg].
+     *
+     * It is on the move when it goes at more than [PACE] times the pace of
+     * the clock, which is a degree of turn a second, told over a quarter of
+     * a degree, which is about as little as can be seen to have moved.
+     */
+    private fun follow(ms: Long, spinDeg: Double) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val turned = Hemisphere.wrap(spinDeg - seenTurn)
+        val far = maxOf(abs(ms - seenMs), (abs(turned) * Hemisphere.DAY_MS / 360.0).toLong())
+        val took = if (seenAt == Long.MIN_VALUE) Long.MAX_VALUE else now - seenAt
+        if (far >= SEEN_MS && took < far / PACE) {
+            wentAt = now
+            if (turned != 0.0) goesEast = turned > 0.0
+            // And is looked at again when it has stopped, or it would stay as it went by.
+            if (finer != null) postInvalidateDelayed(STILL_MS)
+        }
+        if (far >= SEEN_MS || took >= SEEN_MS / PACE) {
+            seenMs = ms
+            seenTurn = spinDeg
+            seenAt = now
+        }
+    }
+
+    /** Whether the world is going by too fast to be looked at. On a screen, that is, and with something to paint it fine when it stops. */
     private fun hurried(): Boolean =
-        finer != null && android.os.SystemClock.uptimeMillis() - skyMovedAt < STILL_MS
+        finer != null && android.os.SystemClock.uptimeMillis() - wentAt < STILL_MS
+
+    /** How far the ball is turned in its discs, in degrees. */
+    private var paintedTurn = 0.0
+
+    /**
+     * How far the ball is to be turned in its discs for a world turned
+     * [spinDeg]: to the nearest step, for one that stands or goes with the
+     * hour. One that is being turned keeps the ones it has for as long as
+     * they can be made to do — see [BallTurn] — and then has others as far
+     * ahead of where it has got to as those had fallen behind.
+     */
+    private fun turnFor(spinDeg: Double): Double {
+        steadyTurn()?.let { return it }
+        if (!hurried() || dayDisc == null) return quantise(spinDeg)
+        if (abs(Hemisphere.wrap(spinDeg - paintedTurn)) <= BallTurn.MOST_DEG) return paintedTurn
+        val ahead = BallTurn.MOST_DEG - STEP_DEG
+        return quantise(spinDeg + if (goesEast) ahead else -ahead)
+    }
+
+    /** The nets the ball's discs are drawn over this frame, the quick ones and the fine — see [BallTurn] — or null for as they are. */
+    private var net: FloatArray? = null
+    private var fineNet: FloatArray? = null
+    private val knots by lazy { FloatArray(BallTurn.NUMBERS) }
+    private val fineKnots by lazy { FloatArray(BallTurn.NUMBERS) }
+
+    /** The net for a disc painted turned [turn], with the world turned [spinDeg] now. */
+    private fun netFrom(turn: Double, spinDeg: Double, into: () -> FloatArray): FloatArray? {
+        if (steadyTurn() != null) return null
+        val goneOn = Hemisphere.wrap(spinDeg - turn)
+        return if (abs(goneOn) < AS_PAINTED_DEG) null else BallTurn.net(goneOn, dst.left, dst.top, dst.width(), into())
+    }
+
+    /**
+     * One of the world's discs, where the ground is now: on a ball that has
+     * gone on since it was painted, [over] a net.
+     *
+     * A picture over a net takes no notice of how much of it the paint is
+     * for, and does of the colours of its knots, which the picture is
+     * multiplied by: so it is given as white of that much.
+     */
+    private fun drawDisc(canvas: Canvas, picture: Bitmap, paint: Paint, over: FloatArray? = net) {
+        if (over == null) {
+            canvas.drawBitmap(picture, null, dst, paint)
+            return
+        }
+        val most = paint.alpha
+        val share = if (most == 255) null else knotShares.also { if (it[0] ushr 24 != most) it.fill((most shl 24) or 0xFFFFFF) }
+        paint.alpha = 255
+        canvas.drawBitmapMesh(picture, BallTurn.CELLS, BallTurn.CELLS, over, 0, share, 0, paint)
+        paint.alpha = most
+    }
+
+    private val knotShares by lazy { IntArray(BallTurn.NUMBERS / 2) }
+
+    /**
+     * One that hides all there is under it, the same way. The edge a ball
+     * turns away from is a strip of nothing, a part of a pixel wide, and by
+     * night the day would be seen through it: so the picture goes under
+     * itself, as it is.
+     */
+    private fun drawGround(canvas: Canvas, picture: Bitmap, paint: Paint, over: FloatArray? = net) {
+        if (over != null) canvas.drawBitmap(picture, null, dst, paint)
+        drawDisc(canvas, picture, paint, over)
+    }
 
     /** How much cloud there is over a disc, read at one point of every four, which the other three are the same as. */
     private fun roughly(disc: DiscProjection, turn: Double, reading: Sky.Reading, into: ByteArray) {
@@ -1766,15 +1872,15 @@ class HemisphereView @JvmOverloads constructor(
         val new = cloudDisc
         val was = cloudWas
         if (was == null) {
-            new?.let { canvas.drawBitmap(it, null, dst, paint) }
+            new?.let { drawDisc(canvas, it, paint) }
             return
         }
         val t = turning()
         val both = canvas.saveLayer(dst, paint)
         intoFocus.alpha = 255 - (255f * t).toInt()
-        canvas.drawBitmap(was, null, dst, intoFocus)
+        drawDisc(canvas, was, intoFocus)
         asLight.alpha = (255f * t).toInt()
-        new?.let { canvas.drawBitmap(it, null, dst, asLight) }
+        new?.let { drawDisc(canvas, it, asLight) }
         canvas.restoreToCount(both)
     }
 
@@ -2159,6 +2265,7 @@ class HemisphereView @JvmOverloads constructor(
                 if (elsewhere != null) wearLater(elsewhere, ms) else for (ask in asking()) ask(ms)()
             }
         }
+        follow(ms, -subLon + pin)
         bake(-subLon + pin, ms)
         refine(-subLon + pin)
         drawWorld(canvas, cx, cy, r, subLat, subLon, ms)
@@ -2469,10 +2576,13 @@ class HemisphereView @JvmOverloads constructor(
         // have been painted so: over the other as it comes into focus.
         val sharp = fine
         val focus = focus()
-        // The flat views turn; the globe was baked already turned. Each
-        // its own way — see [Hemisphere.discTurn], which is where the
-        // south view's was the north's for as long as there was one.
+        // The flat views turn; the globe was baked already turned, and is
+        // turned on from there — see [BallTurn]. Each its own way — see
+        // [Hemisphere.discTurn], which is where the south view's was the
+        // north's for as long as there was one.
         val spin = Hemisphere.discTurn(view, subLon, pin).toFloat()
+        net = netFrom(paintedTurn, pin - subLon) { knots }
+        fineNet = sharp?.let { netFrom(it.of.turn, pin - subLon) { fineKnots } }
         canvas.save()
         path.reset()
         path.addCircle(cx, cy, r, Path.Direction.CW)
@@ -2504,14 +2614,14 @@ class HemisphereView @JvmOverloads constructor(
             maskSrc.set(0, 0, patch.width, patch.height)
             canvas.drawBitmap(patch, maskSrc, dst, blit)
             canvas.rotate(-spin, cx, cy)
-            canvas.drawBitmap(land, null, dst, cutOut)
+            drawDisc(canvas, land, cutOut, if (land === sharp?.land) fineNet else net)
             canvas.restoreToCount(layer)
         }
         if (bare != null) {
             canvas.save()
             canvas.rotate(-spin, cx, cy)
             if (map == null) partly.alpha = (255f * going).toInt()
-            canvas.drawBitmap(day, null, dst, partly)
+            drawDisc(canvas, day, partly)
             partly.alpha = (255f * shown).toInt()
             canvas.restore()
         }
@@ -2559,7 +2669,7 @@ class HemisphereView @JvmOverloads constructor(
         val layer = canvas.saveLayer(dst, null)
         canvas.save()
         canvas.rotate(-spin, cx, cy)
-        canvas.drawBitmap(night, null, dst, blit)
+        drawGround(canvas, night, blit)
         canvas.restore()
         // And a scrim, so the unlit half reads as unlit rather than as a
         // differently coloured map.
@@ -2641,7 +2751,7 @@ class HemisphereView @JvmOverloads constructor(
                 asLight.alpha = (255f * worn.photographed * worn.left).toInt()
                 canvas.save()
                 canvas.rotate(-spin, cx, cy)
-                canvas.drawBitmap(taken, null, dst, asLight)
+                drawDisc(canvas, taken, asLight)
                 canvas.restore()
             }
             oval(sky, worn, subLat, subLon)?.let {
@@ -2681,10 +2791,10 @@ class HemisphereView @JvmOverloads constructor(
      * the world is in focus.
      */
     private fun lay(canvas: Canvas, quick: Bitmap, sharp: Bitmap?, focus: Float) {
-        if (sharp == null || focus < 1f) canvas.drawBitmap(quick, null, dst, blit)
+        if (sharp == null || focus < 1f) drawGround(canvas, quick, blit)
         if (sharp == null) return
         intoFocus.alpha = (255f * focus).toInt()
-        canvas.drawBitmap(sharp, null, dst, intoFocus)
+        if (focus < 1f) drawDisc(canvas, sharp, intoFocus, fineNet) else drawGround(canvas, sharp, intoFocus, fineNet)
     }
 
     /**
@@ -2696,14 +2806,14 @@ class HemisphereView @JvmOverloads constructor(
     private fun layLight(canvas: Canvas, quick: Bitmap, sharp: Bitmap?, focus: Float, paint: Paint, most: Int) {
         paint.alpha = most
         if (sharp == null || focus >= 1f) {
-            canvas.drawBitmap(sharp ?: quick, null, dst, paint)
+            if (sharp == null) drawDisc(canvas, quick, paint) else drawDisc(canvas, sharp, paint, fineNet)
             return
         }
         val both = canvas.saveLayer(dst, paint)
         intoFocus.alpha = 255 - (255f * focus).toInt()
-        canvas.drawBitmap(quick, null, dst, intoFocus)
+        drawDisc(canvas, quick, intoFocus)
         asLight.alpha = (255f * focus).toInt()
-        canvas.drawBitmap(sharp, null, dst, asLight)
+        drawDisc(canvas, sharp, asLight, fineNet)
         canvas.restoreToCount(both)
     }
 
@@ -2734,14 +2844,11 @@ class HemisphereView @JvmOverloads constructor(
     private var fineWantedAt = 0L
     private var refining = false
 
-    /** How far the world was wound when it was wanted: by a finger, and not by the hour. */
-    private var fineWound = 0L
-
     /**
      * Lets go of a fine world that is of something else than what is looked
      * at now, turned [spinDeg], and sends for one of this as soon as it has
      * been looked at for [STILL_MS] without a change: a ball on the turn is
-     * another one every degree and a half.
+     * another one every few degrees, and keeps the one it has until it is.
      *
      * Not while the day's photograph is coming or going, which is over in
      * a moment and has the map under it.
@@ -2755,18 +2862,21 @@ class HemisphereView @JvmOverloads constructor(
         }
         val ground = photo?.takeIf { shown > 0f && photographed() }
         val of = FineWorld.Of(
-            view, steadyTurn() ?: quantise(spinDeg), hereLat(), dayMapMonth, ground, lights, if (ground != null) groundStep else 0L
+            view, turnFor(spinDeg), hereLat(), dayMapMonth, ground, lights, if (ground != null) groundStep else 0L
         )
         val now = android.os.SystemClock.uptimeMillis()
         if (!of.same(fineWanted)) {
-            // The ball goes round by itself too, a step in six minutes, and
-            // for that the one there is does until there is the next.
-            if (offNow() != fineWound || !of.nearly(fineWanted)) letFineGo()
+            // One of a ball turned a little less does until there is the
+            // next: it can be turned on from there — see [BallTurn].
+            if (!of.nearly(fine?.of ?: fineWanted)) letFineGo()
             fineWanted = of
-            fineWantedAt = now
-            fineWound = offNow()
+            // One that has just stopped has stood for as long as it has
+            // taken to be seen to.
+            fineWantedAt = if (now - wentAt < 2 * STILL_MS) wentAt else now
         }
-        if (fine?.of?.same(of) == true || refining) return
+        // On the move none is sent for: it would be of where the ball no
+        // longer is by the time it came.
+        if (fine?.of?.same(of) == true || refining || hurried()) return
         val wait = fineWantedAt + STILL_MS - now
         if (wait > 0) {
             postInvalidateDelayed(wait)
@@ -3100,7 +3210,8 @@ class HemisphereView @JvmOverloads constructor(
      * the ground. Only the magnetic pole goes round with the ground, nine
      * degrees from the other in the north and sixteen in the south, so it
      * is made again at every step the ball is painted at — see [quantise] —
-     * and when the activity has changed by a twentieth of a unit.
+     * or at every fourth of a world on the move, and when the activity has
+     * changed by a twentieth of a unit.
      *
      * Null for nothing to show: no index for the instant, a photograph
      * that says all there is, or an instant too far ahead of now to have an
@@ -3108,7 +3219,7 @@ class HemisphereView @JvmOverloads constructor(
      */
     private fun oval(sky: NightLightStore.Sky, worn: Aurora.Worn, subLat: Double, subLon: Double): Bitmap? {
         if (worn.worked <= 0f || worn.left <= 0f) return null
-        val sunLon = quantise(subLon)
+        val sunLon = if (hurried()) quantise(subLon / 4.0) * 4.0 else quantise(subLon)
         val turn = when (view) {
             Hemisphere.View.GLOBE -> pin - sunLon
             Hemisphere.View.HERE -> Hemisphere.wrap(-longitude)
@@ -3831,6 +3942,16 @@ class HemisphereView @JvmOverloads constructor(
 
         /** And how long the sun takes to go so far, which is as often as the clouds of a world that does not turn in its picture are moved on. */
         const val SKY_STEP_MS = 6L * 60_000L
+
+        /** And on the move, when the ball is painted at every other end of what [BallTurn] makes up for. */
+        const val SKY_STRIDE_MS = 24L * 60_000L
+
+        /** How many times the clock's own pace the world goes at when it is on the move, and how far it has to have gone to be seen to: a degree a second, and a quarter of one — see [follow]. */
+        const val PACE = 240L
+        const val SEEN_MS = 60_000L
+
+        /** How little the ball has gone on from where it was painted to be drawn as it is: a fiftieth of a pixel. */
+        const val AS_PAINTED_DEG = 0.002
 
         /** How far apart two skies have to be, out of 255 and on average, for the one not to be put in the other's place in passing. */
         const val ANOTHER_SKY = 10

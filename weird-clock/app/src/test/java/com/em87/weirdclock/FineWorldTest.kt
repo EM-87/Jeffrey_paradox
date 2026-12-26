@@ -266,12 +266,12 @@ class FineWorldTest {
 
     /** Turned by a finger it is the quick one there and then, and at every frame of the turn; and sent for once it is let be, and once only. */
     @Test
-    fun `a world that is turned is out of it at once, and none is painted on the way`() {
+    fun `a world that is turned is soon out of it, and none is painted on the way`() {
         val world = globe()
         world.settled()
         assertEquals(1f, world.focusForTest(), 0f)
         // One that has never been fine, and has gone the same way.
-        val fresh = globe(fine = false)
+        val fresh = globe().apply { finer = java.util.concurrent.Executor { } }
         picture(fresh)
         for (step in 1..12) {
             world.windForTest(-step * 6 * 60_000L)
@@ -279,6 +279,11 @@ class FineWorldTest {
             pass(16)
             val a = picture(world)
             val b = picture(fresh)
+            // Three degrees it can be turned as it is — see [BallTurn].
+            if (step <= 2) {
+                assertEquals("out of focus for a nudge", 1f, world.focusForTest(), 0f)
+                continue
+            }
             assertEquals("turned and still in focus", 0f, world.focusForTest(), 0f)
             assertTrue("not the picture of a world that is turning", a.sameAs(b))
             assertTrue("one sent for on the way", later.put.isEmpty())
