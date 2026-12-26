@@ -51,6 +51,7 @@ class GesturesTest {
     fun frames() {
         ShadowChoreographer.setPaused(true)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        SpringsForTest.fresh()
     }
 
     @After

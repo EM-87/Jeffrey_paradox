@@ -52,6 +52,7 @@ class GesturesPageTest {
     fun frames() {
         ShadowChoreographer.setPaused(true)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        SpringsForTest.fresh()
         prefs.edit().putBoolean(Prefs.OVERLAY_ASKED, true).putBoolean(Prefs.FACE_ASKED, true).commit()
     }
 

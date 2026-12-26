@@ -22,7 +22,7 @@
     <string name="pref_glass_glint_title">Reflejo en el cristal</string>
     <string name="pref_glass_glint_summary">La luz del techo se refleja en el cristal del reloj y se mueve al inclinar el teléfono</string>
     <string name="pref_light_sensor_title">Sensor de luz</string>
-    <string name="pref_soft_watch_title">Reloj blando, como los de Dalí</string>
+    <string name="pref_soft_watch_title">Reloj blando, a lo Dalí</string>
     <string name="pref_soft_watch_summary">La esfera se derrite todo el 23 de enero, el día que murió, y siempre que en la calle se pase de 30 °C: cuanto más calor, más blanda. El calor lo dice el clima; sin él, solo ese día. Apágalo y enciéndelo para verlo unos segundos.</string>
     <string name="light_sensor_none">Este teléfono no tiene: el cristal refleja una habitación iluminada y la pintura luminosa no se recarga.</string>
     <string name="light_sensor_silent">%1$s: aún sin lectura.</string>
@@ -723,7 +723,7 @@
     <string name="pref_sundial_latitude_fixed_summary">Un reloj tallado para un sitio se equivoca una hora en otro</string>
     <string name="pref_sundial_latitude_title">Latitud</string>
     <string name="pref_sundial_compass_title">Sostenerlo en la mano</string>
-    <string name="pref_sundial_compass_summary">La sombra cae donde la pone el sol de verdad y es tan larga como el sol la hace: la placa gira con el móvil, e inclinarlo hacia el sol la acorta. Así que el reloj solo acierta cuando lo has alineado. Una marca en el borde dice dónde está el meridiano; solo con la placa horizontal. De noche, las estrellas del noctulabio van con el móvil según lo mueves: sigue la flecha hasta meter la estrella polar en el agujero, y el brazo sube y marca la hora. Si lo dejas en la mesa, se pone en hora solo</string>
+    <string name="pref_sundial_compass_summary">La sombra cae donde la pone el sol de verdad, tan larga como él la hace: la placa gira con el móvil, e inclinarlo hacia el sol la acorta. El reloj solo acierta cuando lo has alineado; una marca en el borde dice dónde está el meridiano, con la placa horizontal. De noche, las estrellas del noctulabio van con el móvil: sigue la flecha hasta meter la polar en el agujero, y el brazo sube y marca la hora. En la mesa se pone en hora solo</string>
     <string name="pref_sundial_motto_title">Lema en el borde</string>
     <string name="pref_sundial_motto_summary">Uno al día, en latín, como se tallaban</string>
     <string name="pref_sundial_halves_title">Medias horas</string>
