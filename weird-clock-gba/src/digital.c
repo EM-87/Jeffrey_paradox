@@ -477,7 +477,7 @@ void digital_open(Digital *d, int style, const char *hhmmss, const char *date,
         if (style == DS_LUMITIME && i >= 4) continue;
         glyph(now, style, i, hhmmss[i]);
     }
-    draw_text_turned(now, SCREEN, 120, 104, date, 2, 0, TEXT_1, 256);
+    draw_text_turned(now, SCREEN, 120, 104, date, 2, 0, TEXT_1, 256, FONT_5X7);
     Rect r = digital_note_rect();
     draw_text(now, r, 120 - text_width(note, FONT_5X7) / 2, r.y0 + 3, note, FONT_5X7, TEXT_2);
     char foot[24], *p = foot;

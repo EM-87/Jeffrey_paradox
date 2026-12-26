@@ -96,8 +96,7 @@ apagar.
   mover la cruceta da cuerda. Hay que probarlo.
 - **Globo y orrery:** que giren con los mismos botones que las manecillas, por
   coherencia.
-- **La entrada al reloj de un electrón** (antes metrónomo oculto): desde START,
-  con una pulsación o con un código.
+- ~~**La entrada al reloj de un electrón**~~: fuera (decidido el 26-12-2026).
 
 ## Pantalla y distribución
 
@@ -123,10 +122,11 @@ Medido en la maqueta (ver más abajo):
   imanes, reloj de arena.
 - **Digital:** segmentos, paletas, rodillos, Lumitime y cometa romano.
 - **El resto:** reloj de sol y nocturnal, calendario de mes y año con lunas,
-  alarmas, recordatorios, el ciclo y el reloj de un electrón.
+  alarmas, recordatorios y el ciclo.
 - **Hemisferio y orrery:** al final, con los mapas fijos (Blue Marble y luces
   nocturnas de la NASA). Los planetas se pueden seleccionar.
-- **Burbujas del reloj mundial:** fijas en su rejilla, sin física.
+- **Burbujas del reloj mundial:** fijas en su rejilla, sin física. Aparcadas:
+  no está claro dónde encajan.
 - **Sonidos:** campanas, ding, tic, pitido digital y las grabaciones de
   dominio público.
 
@@ -195,8 +195,8 @@ pantallas pensadas para el dedo que hay que rediseñar:
 3. Cronómetro, cuenta atrás y reloj de arena. **Hecha** (26-12-2026, ver abajo).
 4. Alarmas, recordatorios y calendario, con guardado. **Hecha** (26-12-2026,
    ver abajo).
-5. Digital, reloj de sol y nocturnal, reloj de un electrón, burbujas.
-   **Digital y reloj de sol hechos** (26-12-2026, ver abajo).
+5. Digital, reloj de sol y nocturnal. **Hecha** (26-12-2026, ver abajo).
+   El reloj de un electrón queda fuera; las burbujas, aparcadas.
 6. Hemisferio y orrery.
 
 **Coste, por analogía:** el port del Tetris fueron unas 25.000 líneas de C en
@@ -492,6 +492,36 @@ No es un desglose.
   A la sombra azul.
 - **Medido en mGBA:** el minuto, con el sol y la placa enteros, entra en un
   fotograma.
+
+**La fase 5, el nocturnal:**
+- **Lo que se porta de `Nocturnal`:** el de pie sobre la placa,
+  - las 426 estrellas (V ≤ 4 a menos de 55° del polo, y las débiles de la
+    Osa Menor), la precesión IAU 2006 y la hora sidérea IERS 2010;
+  - la proyección estereográfica mirando al polo, el color por B−V, el
+    cielo según la altura y el suelo;
+  - las figuras, el brazo por las Guardas o por Acrux, el anillo de horas
+    girado para la fecha y encendido en las horas de noche;
+  - el fundido con el crepúsculo, de −2° a −10°.
+- **Cambios para la pantalla:**
+  - los números del anillo, derechos: girados, a cinco píxeles de alto,
+    eran manchas;
+  - SEPTENTRIO y MERIDIES en la fuente pequeña, que ganó sus letras.
+- **Recortes:**
+  - el nocturnal en la mano (apuntar al cielo, los nombres, la luna, los
+    cuartos);
+  - el movimiento propio: una vigésima de grado en el siglo del RTC.
+- **Rendimiento.** La primera versión tardaba 35 fotogramas en el cambio
+  de minuto. Ahora tarda 1,3:
+  - el dibujo se parte en dos capas: lo fijo de un lugar, un día y un
+    régimen (la placa con sus líneas y el lema, o el cielo y el anillo del
+    nocturnal) va en `plain`, y cada minuto solo se dibuja encima lo que
+    se mueve;
+  - en el crepúsculo, el nocturnal entero se dibuja en `back`, que luego
+    se repone desde la caché;
+  - los bucles por píxel (placa, sombra, anillo, cielo, estrellas, brazo)
+    van en IWRAM, en ARM;
+  - sin doubles ni divisiones por píxel: hay tablas de recíprocos y de
+    tamaños de estrella, y los ángulos del anillo usan la tabla de senos.
 
 ## La maqueta gráfica
 

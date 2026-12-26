@@ -115,6 +115,11 @@ if [ "$SCENE" = sol ]; then
     # The measurements on: the minute's redraw, the Sun in doubles.
     xdotool keydown BackSpace; sleep 0.2; key Return; xdotool keyup BackSpace; sleep 0.5
     sleep 1; key s s; sleep 2; shot s1_madrid
+    # The minute turning over, the whole plate again (and at night the
+    # nocturnal): its measurement is in one of the seconds after.
+    while [ "$(date +%-S)" -ne 59 ]; do sleep 0.2; done
+    sleep 0.6
+    i=0; while [ $i -lt 5 ]; do shot s1_minuto_$i; sleep 0.5; i=$((i+1)); done
     # Up from the first place is the last: McMurdo, in its summer's sun.
     key Up; sleep 2; shot s2_mcmurdo
     key x; sleep 2; shot s3_azul

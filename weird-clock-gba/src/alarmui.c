@@ -381,7 +381,7 @@ void alarmui_draw_ring(u16 *fb, const char *title, const char *label, int minute
     if (label && label[0]) draw_text(fb, r, 6, 56, label, FONT_5X7, TEXT_1);
     p = hhmm(buf, minute_of_day);
     *p = 0;
-    draw_text_turned(fb, r, 40, 36, buf, 2, 0, TEXT_1, 256);
+    draw_text_turned(fb, r, 40, 36, buf, 2, 0, TEXT_1, 256, FONT_5X7);
     if (snoozes) {
         p = puts_(buf, "POSPUESTA ");
         p = putn(p, snoozes);

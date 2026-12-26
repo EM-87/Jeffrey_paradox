@@ -221,8 +221,29 @@ redondo, puesto como debe, con el mediodía hacia el polo:
   software, así que se calcula una vez por minuto.
 - **Guardado, versión 4:** el lugar y la sombra azul.
 
-Siguiente: el resto de la fase 5 (el nocturnal, el reloj de un electrón,
-las burbujas).
+**Fase 5, tercera parte: el nocturnal.**
+
+Cuando se pone el sol, el reloj de sol no tiene sombra. Con el crepúsculo
+aparece encima un nocturnal, que da la hora por las estrellas. Empieza a
+verse con el sol 2° bajo el horizonte y lo cubre todo a los 10°:
+
+- **El cielo de verdad alrededor del polo que se ve desde el lugar.** Son
+  426 estrellas del Bright Star Catalogue, llevadas a la fecha por la
+  precesión y giradas por la hora sidérea. Cada una tiene el color de su
+  temperatura, y el suelo tapa lo que está bajo el horizonte.
+- **Las figuras**, tenues, debajo de las estrellas.
+- **El brazo** pasa por las Guardas de la Osa Mayor (en el sur, por Acrux).
+  Donde corta el anillo de horas, girado para la fecha, se lee la hora del
+  sol. Las horas de noche del anillo se encienden.
+- **SEPTENTRIO o MERIDIES** al pie, según el hemisferio.
+- **El panel** sigue dando la hora solar de noche.
+
+El minuto se redibuja en poco más de un fotograma. La placa, el cielo y el
+anillo se dibujan una vez por lugar y día, y luego cada minuto solo lo que
+se mueve. Los bucles por píxel van en IWRAM, en ARM y con enteros.
+
+Fuera de la fase 5 quedan el reloj de un electrón y, de momento, las
+burbujas del reloj mundial.
 
 ## Compilar
 
@@ -270,8 +291,9 @@ el cambio de minuto en las paletas, y el emulador reiniciado (se guarda).
 SCENE=sol ./tools/shots.sh build/weirdclock.gba build/shots_s
 ```
 
-El del reloj de sol: Madrid, McMurdo con su sol de medianoche, la sombra
-azul, el redibujado del minuto y el emulador reiniciado.
+El del reloj de sol: Madrid, el cambio de minuto (de noche, con el
+nocturnal), McMurdo con su sol de medianoche, la sombra azul, el
+redibujado del minuto y el emulador reiniciado.
 
 El del calendario: cambia de mes, crea un recordatorio con nombre para
 dentro de dos o tres minutos y otro que solo marca, reinicia el emulador,
@@ -315,7 +337,9 @@ irá al cartucho.
   - `digital.c`: la esfera digital y sus mecanismos; `mechtab.h`, cómo se
     mueven (`tools/gen_mech.py`).
   - `place.c`: las ciudades, sus husos y sus horarios de verano.
-  - `sun.c`: dónde está el sol; `sundial.c`, el reloj de sol.
+  - `sun.c`: dónde está el sol; `sundial.c`, el reloj de sol;
+    `nocturnal.c`, el nocturnal (estrellas en `startab.h`, de
+    `tools/gen_stars.py`).
   - `save.c`: lo guardado, empaquetado con suma de control.
   - `screens.c`: lo que hay en cada pantalla.
 - `gba/`: la consola.

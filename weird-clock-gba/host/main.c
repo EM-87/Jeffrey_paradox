@@ -195,7 +195,9 @@ static int render_sundial(const char *out)
 {
     static const struct { int place, h, m, civil; const char *name; } SHOT[] = {
         {0, 11, 20, 1, "sol_madrid"}, {0, 16, 40, 0, "sol_tarde"},
-        {19, 10, 0, 0, "sol_quito"}, {0, 21, 0, 0, "sol_noche"}, {56, 14, 0, 0, "sol_sidney"},
+        {19, 10, 0, 0, "sol_quito"}, {0, 23, 30, 0, "sol_noche"}, {56, 14, 0, 0, "sol_sidney"},
+        {0, 18, 30, 0, "sol_crepusculo"}, {56, 23, 0, 0, "sol_noche_sur"},
+        {33, 2, 0, 0, "sol_noche_polar"},
     };
     for (unsigned i = 0; i < sizeof SHOT / sizeof SHOT[0]; i++) {
         const Place *p = &PLACES[SHOT[i].place];
@@ -206,7 +208,9 @@ static int render_sundial(const char *out)
         SunPanel pn;
         sundial_sky(p, local, sun, SHOT[i].civil, &k, &pn);
         fill_rect(fb, (Rect){0, 0, SCR_W, SCR_H}, PAGE_BG);
-        sundial_draw_plate(fb, &k);
+        static u16 still[SCR_W * SCR_H], scratch[SCR_W * SCR_H];
+        sundial_draw_still(still, &k);
+        sundial_draw_plate(fb, still, scratch, &k);
         sundial_draw_panel(fb, &pn, SP_ALL);
         if (save(out, SHOT[i].name)) return 1;
     }

@@ -3,6 +3,7 @@
  * integers, Q8 positions and Q14 directions. */
 #include "sundial.h"
 #include "civil.h"
+#include "nocturnal.h"
 #include <math.h>
 
 #define RAD (3.14159265358979323846 / 180.0)
@@ -58,9 +59,9 @@ const char *sundial_motto(int doy)
  * stands out to 1.15 of the plate. The gnomon's foot is 0.30 of the
  * radius below the centre, so the fan opens upwards across the plate.
  */
-#define PX 160
-#define PY 80
-#define R 68
+#define PX DIAL_X
+#define PY DIAL_Y
+#define R DIAL_R
 #define FOOT_Y (PY + R * 0.30)
 #define RIM 0.80                       /* where the hour lines stop */
 #define FULL_REACH 1.45                /* the longest shadow, of the radius */
@@ -78,11 +79,11 @@ static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 Rect sundial_plate_rect(void) { return (Rect){86, 0, SCR_W, SCR_H}; }
 
 static int q8(double v) { return (int)floor(v * 256.0 + 0.5); }
-static int clamp256(int v) { return v < 0 ? 0 : v > 256 ? 256 : v; }
+static inline __attribute__((always_inline)) int clamp256(int v) { return v < 0 ? 0 : v > 256 ? 256 : v; }
 
 /* How much of a pixel (its centre in Q8) is on the plate, 0..256, and how
  * much under the rim's stroke (0.035 of the radius wide, on the edge). */
-static void on_plate(int x, int y, int *plate, int *rim)
+static inline __attribute__((always_inline)) void on_plate(int x, int y, int *plate, int *rim)
 {
     int dx = x - PX * 256, dy = y - PY * 256;
     int d2 = (dx >> 2) * (dx >> 2) + (dy >> 2) * (dy >> 2);       /* Q6 squared */
@@ -91,12 +92,14 @@ static void on_plate(int x, int y, int *plate, int *rim)
     if (d2 > out * out) { *plate = 0; *rim = 0; return; }
     int d = (int)isqrt((u32)d2) << 2;                               /* Q8 */
     *plate = clamp256(R * 256 - d + 128);
-    int half = (int)(R * 0.035 * 128);
+    const int half = R * 35 * 128 / 1000;       /* in integers: this is every pixel */
     int off = d - R * 256;
     *rim = clamp256(half - (off < 0 ? -off : off) + 128);
 }
 
-static void draw_plate_disc(u16 *fb)
+/* The pixel loops in IWRAM, in ARM: from the cartridge, in Thumb, the
+ * plate and its shadow were half a second. */
+HOT static void draw_plate_disc(u16 *fb)
 {
     for (int y = PY - R - 2; y < PY + R + 2; y++)
         for (int x = PX - R - 2; x < PX + R + 2; x++) {
@@ -134,11 +137,11 @@ static void stroke_along(u16 *fb, double degrees, double from, double to, double
                 q8(fy + dy * to), q8(hw), 0, c);
 }
 
-static const char *roman(int h)
+const char *roman_hour(int h)
 {
-    static const char *const N[] = {"I", "II", "III", "IIII", "V", "VI", "VII", "VIII",
+    static const char *const N[] = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII",
                                     "IX", "X", "XI", "XII"};
-    return N[h - 1];   /* IIII, as on dials and clocks */
+    return N[h - 1];   /* Roman.of: IV */
 }
 
 static void draw_hours(u16 *fb, double lat)
@@ -155,7 +158,7 @@ static void draw_hours(u16 *fb, double lat)
         double at = reach + R * 0.07;
         double x = PX + dx * at, y = FOOT_Y + dy * at;
         if (hypot(x - PX, y - PY) > R * 0.99) continue;
-        const char *s = roman(((12 + h) + 11) % 12 + 1);
+        const char *s = roman_hour(((12 + h) + 11) % 12 + 1);
         /* In the small figures, which have the three letters: the 5x7
          * ones ran into each other round noon, where the lines close up. */
         int w = text_width(s, FONT_3X5);
@@ -174,6 +177,13 @@ static void draw_hours(u16 *fb, double lat)
 /* A shadow, from the foot: three soft passes, each wider and lighter,
  * that go out at the far end instead of stopping (drawWedge). On the
  * plate only. darkest: 0..255, of the colour. */
+typedef struct {
+    int fx, fy, DX, DY, rq, spread[3], alpha[3], ginv, rinv, fade, x0, x1, y0, y1;
+    u16 colour;
+} Wedge;
+
+HOT static void wedge_rows(u16 *fb, const Wedge *w);
+
 static void draw_wedge(u16 *fb, double angle, double share, u16 colour, int darkest)
 {
     double dx, dy;
@@ -198,8 +208,16 @@ static void draw_wedge(u16 *fb, double angle, double share, u16 colour, int dark
     if (x1 > PX + R + 1) x1 = PX + R + 1;
     if (y0 < PY - R - 1) y0 = PY - R - 1;
     if (y1 > PY + R + 1) y1 = PY + R + 1;
-    for (int y = y0; y < y1; y++)
-        for (int x = x0; x < x1; x++) {
+    Wedge wd = {fx, fy, DX, DY, rq, {spread[0], spread[1], spread[2]}, {alpha[0], alpha[1], alpha[2]},
+                ginv, rinv, fade, x0, x1, y0, y1, colour};
+    wedge_rows(fb, &wd);
+}
+
+HOT static void wedge_rows(u16 *fb, const Wedge *w)
+{
+    int fx = w->fx, fy = w->fy, DX = w->DX, DY = w->DY, rq = w->rq, fade = w->fade;
+    for (int y = w->y0; y < w->y1; y++)
+        for (int x = w->x0; x < w->x1; x++) {
             int rx = x * 256 + 128 - fx, ry = y * 256 + 128 - fy;
             int s = (rx * DX + ry * DY) >> 14;
             if (s < -256 || s > rq) continue;
@@ -209,18 +227,18 @@ static void draw_wedge(u16 *fb, double angle, double share, u16 colour, int dark
             on_plate(x * 256 + 128, y * 256 + 128, &p, &rim);
             if (!p) continue;
             int t = s < 0 ? 0 : s;
-            int fr = (int)((long long)t * rinv >> 16);
-            int g = s <= fade ? 256 : clamp256((int)((long long)(rq - s) * ginv >> 16));
+            int fr = t * w->rinv >> 16;
+            int g = s <= fade ? 256 : clamp256((rq - s) * w->ginv >> 16);
             int front = clamp256(s + 128);
             u16 *px = &fb[y * SCR_W + x];
             for (int k = 0; k < 3; k++) {
-                int half = spread[k] * (141 + (115 * fr >> 8)) >> 8;
+                int half = w->spread[k] * (141 + (115 * fr >> 8)) >> 8;
                 int cov = clamp256(half - n + 128);
                 if (cov > front) cov = front;
-                int a = alpha[k] * cov >> 8;
+                int a = w->alpha[k] * cov >> 8;
                 a = a * g >> 8;
                 a = a * p >> 8;
-                if (a) *px = blend(*px, colour, a);
+                if (a) *px = blend(*px, w->colour, a);
             }
         }
 }
@@ -282,7 +300,7 @@ static void draw_motto(u16 *fb, const char *s)
         char c[2] = {s[i], 0};
         int ang = (int)floor((th / RAD + 90.0) / 360.0 * 65536.0 + 0.5);
         draw_text_turned(fb, SCREEN, (int)floor(PX + cos(th) * radius + 0.5),
-                         (int)floor(PY + sin(th) * radius + 0.5), c, 1, (u16)ang, MINOR, 256);
+                         (int)floor(PY + sin(th) * radius + 0.5), c, 1, (u16)ang, MINOR, 256, FONT_5X7);
     }
 }
 
@@ -291,11 +309,34 @@ static void centred(u16 *fb, int y, const char *s, u16 c)
     draw_text(fb, SCREEN, PX - text_width(s, FONT_5X7) / 2, y, s, FONT_5X7, c);
 }
 
-void sundial_draw_plate(u16 *fb, const SunSky *k)
+static void draw_motto(u16 *fb, const char *s);
+
+int sundial_regime(const SunSky *k)
+{
+    double night = noct_nightness(k->alt);
+    return night <= 0.0 ? SUN_DAY : night >= 1.0 ? SUN_NIGHT : SUN_TWILIGHT;
+}
+
+static NightSky night_of(const SunSky *k)
+{
+    NightSky ns = {k->utc, k->lat, k->lon, k->hours + 12.0, k->dec};
+    if (ns.solar < 0) ns.solar += 24.0;
+    return ns;
+}
+
+void sundial_draw_still(u16 *fb, const SunSky *k)
 {
     fill_rect(fb, sundial_plate_rect(), PAGE_BG);
+    int dial = !sundial_collapses(k->lat);
+    if (sundial_regime(k) == SUN_NIGHT) {
+        /* All night: the nocturnal covers the plate, which is not drawn;
+         * the motto round it stays. */
+        if (dial) draw_motto(fb, sundial_motto(k->doy));
+        noct_draw_still(fb, k->lat);
+        return;
+    }
     draw_plate_disc(fb);
-    if (sundial_collapses(k->lat)) {
+    if (!dial) {
         /* "Aquí este reloj es plano": a horizontal dial at the equator has
          * every hour line on top of the noon line. */
         centred(fb, PY - 12, "AQVI ESTE RELOJ", blend(PLATE, NUMERAL, 190));
@@ -303,16 +344,40 @@ void sundial_draw_plate(u16 *fb, const SunSky *k)
         return;
     }
     draw_hours(fb, k->lat);
-    double a;
-    /* The clock's shadow under the sun's, only while the real one is up. */
-    /* Both darker than Android's (70 and 96 of 255): on the console's
-     * screen, on a dark plate, those were hard to find. */
-    if (k->civil && k->alt > 0.0 && sundial_shadow(k->lat, k->clock_hours, k->clock_alt, &a))
-        draw_wedge(fb, a, sundial_reach(k->clock_alt), CLOCK_SHADOW, 150);
-    if (sundial_shadow(k->lat, k->hours, k->alt, &a))
-        draw_wedge(fb, a, sundial_reach(k->alt), 0, 150);
-    draw_gnomon(fb);
     draw_motto(fb, sundial_motto(k->doy));
+}
+
+void sundial_draw_plate(u16 *fb, const u16 *still, u16 *scratch, const SunSky *k)
+{
+    copy_rect(fb, still, sundial_plate_rect());
+    int regime = sundial_regime(k);
+    NightSky ns = night_of(k);
+    if (regime == SUN_NIGHT) {
+        noct_draw_moving(fb, &ns);
+        return;
+    }
+    if (!sundial_collapses(k->lat)) {
+        double a;
+        /* The clock's shadow under the sun's, only while the real one is
+         * up. Both darker than Android's (70 and 96 of 255): on the
+         * console's screen, on a dark plate, those were hard to find. */
+        if (k->civil && k->alt > 0.0 && sundial_shadow(k->lat, k->clock_hours, k->clock_alt, &a))
+            draw_wedge(fb, a, sundial_reach(k->clock_alt), CLOCK_SHADOW, 150);
+        if (sundial_shadow(k->lat, k->hours, k->alt, &a))
+            draw_wedge(fb, a, sundial_reach(k->alt), 0, 150);
+        draw_gnomon(fb);
+    }
+    if (regime == SUN_DAY) return;
+    /* After sunset there is no shadow and no time; a nocturnal stands
+     * over the plate as the twilight goes (SundialView.drawNight), all of
+     * it drawn each time: the twilight is an hour of the day. */
+    Rect box = {PX - R - 1, PY - R - 1, PX + R + 2, PY + R + 2};
+    copy_rect(scratch, fb, box);
+    noct_draw(scratch, &ns);
+    int al = (int)(noct_nightness(k->alt) * 256.0 + 0.5);
+    for (int y = box.y0; y < box.y1; y++)
+        for (int x = box.x0; x < box.x1; x++)
+            fb[y * SCR_W + x] = blend(fb[y * SCR_W + x], scratch[y * SCR_W + x], al);
 }
 
 /* ---- the panel --------------------------------------------------------------
@@ -399,7 +464,9 @@ void sundial_sky(const Place *p, u32 local, SunDay sun, int civil, SunSky *k, Su
     double ha = sun_hour_angle(utc, lon, sun.eot);
     DateTime t;
     civil_from_secs(local, &t);
+    k->utc = utc;
     k->lat = lat;
+    k->lon = lon;
     k->dec = sun.dec;
     k->hours = ha / 15.0;
     k->clock_hours = t.hour + t.min / 60.0 + t.sec / 3600.0 - 12.0;
@@ -410,9 +477,10 @@ void sundial_sky(const Place *p, u32 local, SunDay sun, int civil, SunSky *k, Su
     pn->name = p->name;
     pn->lat = p->lat;
     pn->lon = p->lon;
-    /* The sun's time while it casts a shadow; at night a dial has none. */
+    /* The sun's time: the shadow's by day, the nocturnal's by night, and
+     * in the twilight between, when neither tells it, none. */
     int solar = (int)floor((ha / 15.0 + 12.0) * 3600.0);
-    pn->solar = k->alt > 0.0 ? (solar % 86400 + 86400) % 86400 : -1;
+    pn->solar = k->alt > 0.0 || noct_nightness(k->alt) >= 0.5 ? (solar % 86400 + 86400) % 86400 : -1;
     pn->polar = 0;
     if (!sun_rise_set(lat, lon, sun, place_offset_utc(p, utc), &pn->rise, &pn->set))
         pn->polar = (lat >= 0) == (sun.dec >= 0) ? 1 : 2;

@@ -292,23 +292,24 @@ void draw_moon(u16 *fb, Rect clip, int cx, int cy, int r, u16 phase, u16 lit, u1
 /* ---- turned text ------------------------------------------------------ */
 
 HOT void draw_text_turned(u16 *fb, Rect clip, int cx, int cy, const char *s, int scale,
-                          u16 ang, u16 c, int alpha)
+                          u16 ang, u16 c, int alpha, int font)
 {
     /* The glyphs, side by side, in a small bitmap of the text's cells. */
     enum { MAXC = 16 };
     const unsigned char *rows[MAXC];
     int n = 0;
-    while (*s && n < MAXC) rows[n++] = font_rows_5x7(&s);
-    int tw = n * 6 - 1, th = 7;
+    while (*s && n < MAXC) rows[n++] = font_rows(&s, font);
+    int adv = font == FONT_3X5 ? 4 : 6, gw = adv - 1;
+    int tw = n * adv - 1, th = font == FONT_3X5 ? 5 : 7;
     /* The text's own cells, flat: one bit a cell, so a sample is a shift.
      * Rows of up to 16 glyphs of 6 columns: 96 bits, three words. */
     u32 bits[7][3];
     for (int y = 0; y < th; y++) {
         bits[y][0] = bits[y][1] = bits[y][2] = 0;
         for (int k = 0; k < n; k++)
-            for (int col = 0; col < 5; col++)
-                if (rows[k][y] & (16 >> col)) {
-                    int gx = k * 6 + col;
+            for (int col = 0; col < gw; col++)
+                if (rows[k][y] & ((1 << (gw - 1)) >> col)) {
+                    int gx = k * adv + col;
                     bits[y][gx >> 5] |= 1u << (gx & 31);
                 }
     }

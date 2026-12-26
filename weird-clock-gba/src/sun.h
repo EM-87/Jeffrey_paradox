@@ -22,6 +22,9 @@ typedef struct {
 
 /* At a universal time, seconds since 2000-01-01 00:00 UTC. */
 SunDay sun_at(long long utc);
+/* Julian centuries of Terrestrial Time from J2000.0: the orbits' time,
+ * and the precession's. */
+double sun_centuries(long long utc);
 /* The hour angle, degrees: 0 at the place's solar noon, negative in the
  * morning, -180..180. */
 double sun_hour_angle(long long utc, double lon, double eot);

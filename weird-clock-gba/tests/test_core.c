@@ -15,6 +15,7 @@
 #include "../src/digital.h"
 #include "../src/place.h"
 #include "../src/sun.h"
+#include "../src/nocturnal.h"
 #include <math.h>
 #include "../src/keys.h"
 #include "../src/render.h"
@@ -971,10 +972,43 @@ static void test_sun(void)
 }
 
 #undef at
+static double turn_diff(double a, double b)      /* a - b, in degrees, -180..180 */
+{
+    double d = (a - b) * 180.0 / 3.14159265358979;
+    return d - 360.0 * floor((d + 180.0) / 360.0);
+}
+
+static void test_nocturnal(void)
+{
+    CHECK(noct_nightness(0.0) == 0.0);
+    CHECK(noct_nightness(-2.0) == 0.0);
+    CHECK(noct_nightness(-10.0) == 1.0);
+    CHECK(noct_nightness(-30.0) == 1.0);
+    CHECK(fabs(noct_nightness(-6.0) - 0.5) < 1e-9);
+    /* GMST at J2000.0, 2000-01-01 12:00 UT: 280.46°. */
+    CHECK(fabs(noct_gmst(43200) * 180.0 / 3.14159265358979 - 280.4606) < 0.01);
+    /* A sidereal day later, the same again. */
+    CHECK(fabs(turn_diff(noct_gmst(43200 + 86164), noct_gmst(43200))) < 0.01);
+    /* The sky turns round the pole: anticlockwise facing north, clockwise
+     * facing south, a quarter in six sidereal hours. */
+    long long t0 = (long long)civil_days(2026, 12, 26) * 86400 + 21 * 3600;
+    NightSky n = {t0, 40.42, -3.70, 21.0, -23.4}, n6 = n;
+    n6.utc += 21541;
+    CHECK(fabs(turn_diff(noct_arm(&n6), noct_arm(&n)) + 90.0) < 0.5);
+    NightSky s = {t0, -33.87, 151.21, 21.0, -23.4}, s6 = s;
+    s6.utc += 21541;
+    CHECK(fabs(turn_diff(noct_arm(&s6), noct_arm(&s)) - 90.0) < 0.5);
+    /* Madrid, the 26th of December at 21:00 UTC: Dubhe is east of the
+     * pole, low, the arm about three o'clock (the host's sol_noche). */
+    double a = noct_arm(&n) * 180.0 / 3.14159265358979;
+    CHECK(a > 60.0 && a < 120.0);
+}
+
 int main(void)
 {
     test_place();
     test_sun();
+    test_nocturnal();
     test_digital();
     test_reminders();
     test_alarmui();

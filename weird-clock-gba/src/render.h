@@ -130,6 +130,7 @@ int text_width(const char *s, int font);
 /* The next character's seven rows in the 5x7 font (bit 4 the left
  * column); advances *s past it. */
 const unsigned char *font_rows_5x7(const char **s);
+const unsigned char *font_rows(const char **s, int font);
 /* A seven-segment number: digits and ':' only. Height h pixels. */
 void draw_segments(u16 *fb, Rect clip, int x, int y, int h, const char *s,
                    u16 lit, u16 unlit);
@@ -174,7 +175,7 @@ void dial_draw_fast_scale(u16 *fb, const Dial *d);
  * turned by ang (65536 a turn, clockwise), antialiased, at alpha. The
  * CHEATER stamp. */
 void draw_text_turned(u16 *fb, Rect clip, int cx, int cy, const char *s, int scale,
-                      u16 ang, u16 c, int alpha);
+                      u16 ang, u16 c, int alpha, int font);
 /* Adds to the mask every pixel the hand at that angle can touch: what it
  * draws there is exactly what dial_draw_hands draws. */
 void hand_mask(const Dial *d, int hand, u16 ang, Mask *out);

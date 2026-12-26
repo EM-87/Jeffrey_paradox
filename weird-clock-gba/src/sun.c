@@ -25,14 +25,18 @@ static double delta_t(int year, int month)
     return -20 + 32 * u * u - 0.5628 * (2150 - y);
 }
 
-SunDay sun_at(long long utc)
+double sun_centuries(long long utc)
 {
     int days = (int)(utc >= 0 ? utc / 86400 : (utc - 86399) / 86400);
     int y, m, d;
     civil_from_days(days, &y, &m, &d);
-    /* Julian centuries of the orbits' time from J2000.0, which is
-     * 2000-01-01 12:00 TT. */
-    double t = ((double)utc / 86400.0 - 0.5 + delta_t(y, m) / 86400.0) / 36525.0;
+    /* J2000.0 is 2000-01-01 12:00 TT. */
+    return ((double)utc / 86400.0 - 0.5 + delta_t(y, m) / 86400.0) / 36525.0;
+}
+
+SunDay sun_at(long long utc)
+{
+    double t = sun_centuries(utc);
 
     /* The Earth. */
     double mean = wrap(100.46691572 + 35999.37306329 * t);

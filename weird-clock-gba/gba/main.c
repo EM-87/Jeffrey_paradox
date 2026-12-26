@@ -561,6 +561,7 @@ static int sand_moved(ms_t now)
 static SunDay sun_day;
 static u32 sun_minute = 0xFFFFFFFF;
 static SunPanel sun_shown;
+static u32 sun_still = 0xFFFFFFFF;    /* what plain holds */
 
 /* The plate and all the panel, into the cache and the frame. */
 static void sundial_full(void)
@@ -570,7 +571,15 @@ static void sundial_full(void)
     sun_day = sun_at(place_to_utc(p, sun_minute * 60));
     SunSky k;
     sundial_sky(p, disp_secs, sun_day, sd.sun_civil, &k, &sun_shown);
-    sundial_draw_plate(cache, &k);
+    /* What stands still (the plate, or the nocturnal's sky and ring) in
+     * plain, again only for another place, day or regime; the twilight's
+     * whole nocturnal in the frame, which is the cache's again after. */
+    u32 key = (u32)sd.place << 16 | (u32)k.doy << 2 | (u32)sundial_regime(&k);
+    if (key != sun_still) {
+        sundial_draw_still(plain, &k);
+        sun_still = key;
+    }
+    sundial_draw_plate(cache, plain, back, &k);
     sundial_draw_panel(cache, &sun_shown, SP_ALL);
     dma_copy16(back, cache, SCR_W * SCR_H);
 }
@@ -604,6 +613,7 @@ static void load_screen(int mode, int frac, ms_t now)
     }
     if (mode == MODE_SUNDIAL) {
         main_card = mode;
+        sun_still = 0xFFFFFFFF;        /* the other faces use plain too */
         sundial_full();
         draw_overlay();
         npending = 0;

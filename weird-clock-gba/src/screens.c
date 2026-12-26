@@ -375,6 +375,6 @@ void screen_draw_ghosts(u16 *fb, const Screen *s, const Stopwatch *w, ms_t now)
     if (a) {
         Rect screen = {0, 0, SCR_W, SCR_H};
         draw_text_turned(fb, screen, s->dial.cx, s->dial.cy, "CHEATER", 2,
-                         (u16)(65536 - 65536 * 18 / 360), s->dial.theme->second, a);
+                         (u16)(65536 - 65536 * 18 / 360), s->dial.theme->second, a, FONT_5X7);
     }
 }
