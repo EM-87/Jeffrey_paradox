@@ -87,8 +87,19 @@ static const char *const HELP[] = {
     "L R  AÑO", "START  GUARDA", "B  SALE",
 };
 
+/* The panel's digits, drawn once (render.h, segments_cache). */
+#define BIG 22
+#define SMALL 12
+static u16 strip[SCR_W * (BIG + SMALL)] EWRAM_BSS;
+static int strip_ready;
+
 void screen_prerender(u16 *fb, const Screen *s)
 {
+    if (!strip_ready) {
+        segments_cache(strip, 0, BIG, LIT, UNLIT, PAGE_BG);
+        segments_cache(strip, BIG, SMALL, LIT, UNLIT, PAGE_BG);
+        strip_ready = 1;
+    }
     fill_rect(fb, SCREEN, PAGE_BG);
     dial_prerender(fb, &s->dial);
     if (s->mode == MODE_CLOCK) {
@@ -115,9 +126,11 @@ void screen_prerender(u16 *fb, const Screen *s)
     }
 }
 
-Rect screen_panel_rect(const Screen *s)
+Rect screen_panel_rect(const Screen *s, int level)
 {
     Rect clock = {0, 18, 86, 92}, set = {0, 16, 86, 66};
+    if (level == PANEL_SECONDS) return screen_seconds_rect(s);
+    if (level == PANEL_TIME) { clock.y1 = 63; set.y1 = 18 + BIG; }
     return s->mode == MODE_CLOCK ? clock : set;
 }
 
@@ -130,21 +143,22 @@ Rect screen_seconds_rect(const Screen *s)
     return r;
 }
 
-void screen_draw_panel(u16 *fb, const Screen *s, const DateTime *t, int seconds_only)
+void screen_draw_panel(u16 *fb, const Screen *s, const DateTime *t, int level)
 {
     char buf[24];
-    Rect clip = seconds_only ? screen_seconds_rect(s) : screen_panel_rect(s);
+    Rect clip = screen_panel_rect(s, level);
     if (rect_empty(clip)) return;
-    fill_rect(fb, clip, PAGE_BG);
+    if (level == PANEL_ALL) fill_rect(fb, clip, PAGE_BG);
     int x = s->mode == MODE_CLOCK ? 6 : 4, y = s->mode == MODE_CLOCK ? 22 : 18;
     fmt_hhmm(buf, t->hour, t->min);
-    draw_segments(fb, clip, x, y, 22, buf, LIT, UNLIT);
+    if (level != PANEL_SECONDS) segments_blit(fb, clip, x, y, BIG, buf, strip, 0);
     if (s->mode == MODE_CLOCK) {
         put2(buf, t->sec);
         buf[2] = 0;
-        draw_segments(fb, clip, x + segments_width("00:00", 22) - segments_width(buf, 12),
-                      50, 12, buf, LIT, UNLIT);
+        segments_blit(fb, clip, x + segments_width("00:00", BIG) - segments_width(buf, SMALL),
+                      50, SMALL, buf, strip, BIG);
     }
+    if (level != PANEL_ALL) return;
     y += s->mode == MODE_CLOCK ? 48 : 28;
     fmt_date(buf, t);
     draw_text(fb, clip, x, y, buf, FONT_5X7, TEXT_1);

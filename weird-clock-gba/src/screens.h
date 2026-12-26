@@ -38,9 +38,14 @@ void screen_prerender(u16 *fb, const Screen *s);
 
 /* The panel's changing figures: all of them, or only the seconds, which is
  * all that changes most seconds. */
-Rect screen_panel_rect(const Screen *s);
+/* How much of the panel to draw: all of it, the time (hours, minutes and
+ * seconds), or the seconds alone. The digits are copied whole over what
+ * was there, so the smaller two need no clearing; the rectangle each one
+ * touches is screen_panel_rect. */
+enum { PANEL_ALL, PANEL_TIME, PANEL_SECONDS };
+Rect screen_panel_rect(const Screen *s, int level);
 Rect screen_seconds_rect(const Screen *s);
-void screen_draw_panel(u16 *fb, const Screen *s, const DateTime *t, int seconds_only);
+void screen_draw_panel(u16 *fb, const Screen *s, const DateTime *t, int level);
 
 /* Small formatting, with no printf on the GBA. */
 void fmt_hhmm(char *buf, int hour, int min);

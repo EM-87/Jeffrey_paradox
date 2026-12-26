@@ -27,7 +27,7 @@ guardado, el CI con mGBA) está en la historia de este repositorio, en el commit
 `d1f252b` bajo `tengen_gba_port/`. El Tetris vive ahora en su propio
 repositorio.
 
-El port empezó el 26-12-2026 y la fase 1 está hecha (`README.md`): sigue
+El port empezó el 26-12-2026 y las fases 1 y 2 están hechas (`README.md`): sigue
 por la siguiente que diga el plan.
 
 Se puede empezar en paralelo con Android: las fases 1 y 2 (RTC, esfera,

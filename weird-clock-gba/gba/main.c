@@ -13,6 +13,8 @@
  * switched off.
  *
  * Buttons, so far:
+ *   up/down  wind the second hand; with A the minute hand, with B the hour
+ *            hand. Let go and the spring brings them back (src/wind.h)
  *   START    set the time (PLAN.md: START is settings; for now that is all
  *            they hold)
  *   SELECT   the measurements on / off (for development; SELECT is the
@@ -22,6 +24,7 @@
 #include "../src/screens.h"
 #include "../src/setclock.h"
 #include "../src/keys.h"
+#include "../src/wind.h"
 #include "rtc.h"
 
 #define REG16(a) (*(volatile unsigned short *)(a))
@@ -213,38 +216,82 @@ static void draw_overlay(void)
     mark(r);
 }
 
-static u32 shown_secs(void)
+/* Frames since the last call: one, unless drawing ran over. */
+static u32 frame_mark, frame_acc;
+static int frames_gone(void)
 {
-    return scr.mode == MODE_SET ? editor.secs : now_secs;
+    u32 c = cycles();
+    frame_acc += c - frame_mark;
+    frame_mark = c;
+    int n = 0;
+    while (frame_acc >= CYCLES_PER_FRAME - CYCLES_PER_FRAME / 4 && n < 8) {
+        frame_acc = frame_acc >= CYCLES_PER_FRAME ? frame_acc - CYCLES_PER_FRAME : 0;
+        n++;
+    }
+    if (n == 8) frame_acc = 0;
+    return n ? n : 1;
 }
 
-static void hands_now(u16 ang[3], int frac)
+/* ---- what is shown: the time, plus whatever the hands were wound by ----- */
+
+static Wind wind;
+static long long live_prev;      /* the real time at the last frame, s Q8 */
+static u32 disp_secs;            /* the time shown, whole seconds */
+static int disp_frac;            /* and the fraction, Q16 */
+
+static long long live_q8(int frac) { return (long long)now_secs * 256 + (frac >> 8); }
+
+static void compute_display(int frac)
+{
+    if (scr.mode == MODE_SET) {
+        disp_secs = editor.secs;
+        disp_frac = 0;
+        return;
+    }
+    long long t = live_q8(frac) + wind.x;
+    if (t < 0) t = 0;
+    disp_secs = (u32)(t >> 8);
+    disp_frac = (int)(t & 255) << 8;
+}
+
+static u32 shown_secs(void) { return disp_secs; }
+
+/* The second hand ticks, but glides while it is being wound or sprung. */
+static void hands_now(u16 ang[3])
 {
     int sod = (int)(shown_secs() % 86400u);
-    dial_angles(&scr.dial, sod, frac, 0, ang);
+    dial_angles(&scr.dial, sod, disp_frac, wind_busy(&wind), ang);
 }
 
 /* Everything again: on entering a mode, or when the source changes. */
 static void load_screen(int mode, int frac)
 {
     screen_init(&scr, mode, source, &THEMES[0]);
+    wind_reset(&wind);
+    live_prev = live_q8(frac);
+    frames_gone();
+    frame_acc = 0;
+    compute_display(frac);
     civil_from_secs(shown_secs(), &shown);
     screen_set_label(&scr, &shown);
     screen_prerender(cache, &scr);
     dma_copy16(back, cache, SCR_W * SCR_H);
     Rect all = {0, 0, SCR_W, SCR_H};
     Dial *d = &scr.dial;
-    hands_now(d->ang, frac);
+    hands_now(d->ang);
     for (int h = 0; h < 3; h++) d->box[h] = hand_box(d, h, d->ang[h]);
     dial_draw_hands(back, all, d, d->ang);
-    screen_draw_panel(back, &scr, &shown, 0);
+    screen_draw_panel(back, &scr, &shown, PANEL_ALL);
     draw_overlay();
     npending = 0;
     mark(all);
 }
 
+static Mask hands;               /* this frame's: where the hands were and are */
+static Mask to_screen;           /* rows waiting for the copy to the screen */
+
 /* What changed since the last frame, drawn. */
-static void update(int frac)
+static void update(void)
 {
     Dial *d = &scr.dial;
     DateTime t;
@@ -259,26 +306,51 @@ static void update(int frac)
         mark(r);
     }
 
+    /* Each hand that moved leaves the pixels where it was and where it is
+     * now (render.h, Mask): the face is restored there from the cache, all
+     * the hands are drawn again there and nowhere else, and only those
+     * rows go to the screen. Winding, all three hands move every frame and
+     * the minute and second hands sweep most of the dial between two
+     * frames: their rectangles were the whole dial, three times. */
     u16 now[3];
-    hands_now(now, frac);
+    hands_now(now);
     int nh = d->no_seconds ? 2 : 3;
+    mask_clear(&hands);
     for (int h = 0; h < nh; h++) {
         if (now[h] == d->ang[h]) continue;
+        /* A small move (the tick of the second hand) is cheaper as its
+         * rectangle than worked out row by row: a hand's rows cost about
+         * 8,000 cycles to find, and a pixel restored and copied about 10. */
         Rect b = hand_box(d, h, now[h]);
-        Rect dirty = rect_union(d->box[h], b);
+        Rect u = rect_union(d->box[h], b);
+        if ((u.x1 - u.x0) * (u.y1 - u.y0) <= 1600) mask_add_rect(&hands, u);
+        else {
+            hand_mask(d, h, d->ang[h], &hands);
+            hand_mask(d, h, now[h], &hands);
+        }
         d->box[h] = b;
         d->ang[h] = now[h];
-        dma_rect(back, cache, dirty);
-        dial_draw_hands(back, dirty, d, d->ang);
-        mark(dirty);
+    }
+    if (hands.y0 < hands.y1) {
+        for (int y = hands.y0; y < hands.y1; y++) {
+            int lo = hands.lo[y], hi = hands.hi[y];
+            if (lo > hi) continue;
+            dma_copy16(back + y * SCR_W + lo, cache + y * SCR_W + lo, hi - lo + 1);
+            if (lo < to_screen.lo[y]) to_screen.lo[y] = (short)lo;
+            if (hi > to_screen.hi[y]) to_screen.hi[y] = (short)hi;
+        }
+        if (hands.y0 < to_screen.y0) to_screen.y0 = hands.y0;
+        if (hands.y1 > to_screen.y1) to_screen.y1 = hands.y1;
+        dial_draw_hands_masked(back, &hands, d, d->ang);
     }
 
-    if (t.sec != shown.sec || t.min != shown.min || t.hour != shown.hour ||
-        t.day != shown.day || t.month != shown.month || t.year != shown.year) {
-        int only = t.min == shown.min && t.hour == shown.hour && t.day == shown.day &&
-                   t.month == shown.month && t.year == shown.year;
-        screen_draw_panel(back, &scr, &t, only);
-        mark(only ? screen_seconds_rect(&scr) : screen_panel_rect(&scr));
+    int level = -1;
+    if (t.day != shown.day || t.month != shown.month || t.year != shown.year) level = PANEL_ALL;
+    else if (t.min != shown.min || t.hour != shown.hour) level = PANEL_TIME;
+    else if (t.sec != shown.sec) level = PANEL_SECONDS;
+    if (level >= 0) {
+        screen_draw_panel(back, &scr, &t, level);
+        mark(screen_panel_rect(&scr, level));
         shown = t;
     }
 }
@@ -288,6 +360,7 @@ static int fade = 16;
 
 int main(void)
 {
+    mask_clear(&to_screen);
     TM2CNT = 0; TM3CNT = 0;
     TM2D = 0; TM3D = 0;
     TM3CNT = 0x84;                       /* cascade on timer 2, enabled */
@@ -319,6 +392,11 @@ int main(void)
         u32 t0 = cycles();
         for (int i = 0; i < npending; i++) dma_rect(VRAM, back, pending[i]);
         npending = 0;
+        for (int y = to_screen.y0; y < to_screen.y1; y++)
+            if (to_screen.lo[y] <= to_screen.hi[y])
+                dma_copy16(VRAM + y * SCR_W + to_screen.lo[y], back + y * SCR_W + to_screen.lo[y],
+                           to_screen.hi[y] - to_screen.lo[y] + 1);
+        mask_clear(&to_screen);
         u32 copied = cycles() - t0;
         if (copied > copy_max) copy_max = copied;
 
@@ -333,6 +411,14 @@ int main(void)
                 load_screen(MODE_SET, frac);
                 continue;
             }
+            /* Once for every frame that went by: when drawing takes longer
+             * than a frame (the hour hand wound fast), the hands still
+             * turn, and the spring still swings, at their own speed. */
+            long long live = live_q8(frac);
+            int n = frames_gone();
+            for (int i = 0; i < n; i++)
+                wind_step(&wind, held, i ? 0 : (int)(live - live_prev), scr.dial.hours);
+            live_prev = live;
         } else {
             int res = setclock_step(&editor, held, hit);
             if (res == SC_SAVE) set_time(editor.secs);
@@ -343,8 +429,9 @@ int main(void)
             }
         }
 
+        compute_display(frac);
         t0 = cycles();
-        update(frac);
+        update();
         u32 drawn = cycles() - t0;
         if (drawn > draw_max) draw_max = drawn;
 

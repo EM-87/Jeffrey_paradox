@@ -40,8 +40,25 @@ porta, como cualquier detalle que solo tenga sentido en el móvil.
   - `RTC`: los ciclos de una lectura del chip;
   - `DESF`: el desfase, si escribir el chip no funcionó.
 
-Siguiente: la fase 2 (dar cuerda y el muelle), y antes, las mejoras de
-rendimiento que el plan dejó apuntadas.
+**Fase 2 hecha: dar cuerda y el muelle.**
+
+- En la tarjeta del reloj:
+
+  | Botón | Hace |
+  |---|---|
+  | ↑ ↓ | Da cuerda al segundero (↑ horario) |
+  | A + ↑ ↓ | Al minutero |
+  | B + ↑ ↓ | A la horaria |
+
+  Mientras se da cuerda, la hora mostrada se queda quieta. Al soltar, un
+  muelle la devuelve a la hora real, como en el móvil: rigidez 38 y
+  amortiguamiento 0,30, el mismo `SpringForce` de la 40.40, con su rebote.
+  Volver a pulsar a medio camino atrapa las manecillas donde están.
+- Al mantener, la cuerda empieza despacio (⅛ de vuelta por segundo) y a los
+  3 s llega a dos vueltas por segundo. Como mucho se aleja tres días.
+- El panel, la fecha y la ventana de la esfera siguen a las manecillas.
+
+Siguiente: la fase 3 (cronómetro, cuenta atrás y reloj de arena).
 
 ## Compilar
 
@@ -93,6 +110,7 @@ irá al cartucho.
   - `render.c`, `font.c`, `sintab.h`: el dibujo de la maqueta.
   - `civil.c`: fechas.
   - `setclock.c`: la lógica de poner en hora.
+  - `wind.c`, `spring.h`: la cuerda y el muelle.
   - `screens.c`: lo que hay en cada pantalla.
 - `gba/`: la consola.
   - `main.c`: el bucle, la hora y el dibujo por rectángulos.
@@ -101,5 +119,5 @@ irá al cartucho.
     puerto del RTC.
 - `host/`: las pantallas a PNG en el PC.
 - `tests/`: las pruebas del núcleo.
-- `tools/`: `gbafix` (devkitPro, LGPL), la tabla de senos y las fotos en
-  mGBA.
+- `tools/`: `gbafix` (devkitPro, LGPL), la tabla de senos, la matriz del
+  muelle (`gen_spring.py`) y las fotos en mGBA.

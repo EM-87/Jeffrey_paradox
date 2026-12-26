@@ -6,12 +6,10 @@
  * WRAM at 0x03000000. The 256KB of external WRAM at 0x02000000 is left for
  * anything large enough to be worth the slower bus.
  *
- * .iwram is the exception: code marked with IWRAM_CODE is copied into that
- * internal WRAM at startup and runs from there. Only one thing needs it —
- * the 6502 interpreter that runs the cartridge's own sound engine — but that
- * thing runs a few thousand instructions every frame, and internal WRAM is
- * 32 bits wide with no wait states while the cartridge bus is 16 bits with
- * several. */
+ * .iwram is the exception: code marked HOT (src/render.h) is copied into
+ * that internal WRAM at startup and runs from there: the drawing's inner
+ * loops, and libgcc's division. Internal WRAM is 32 bits wide with no wait
+ * states while the cartridge bus is 16 bits with several. */
 
 OUTPUT_FORMAT("elf32-littlearm")
 OUTPUT_ARCH(arm)
@@ -31,7 +29,7 @@ SECTIONS
     } > rom
 
     .text : {
-        *(.text .text.*)
+        *(EXCLUDE_FILE(*libgcc.a:_divsi3.o *libgcc.a:_udivsi3.o) .text .text.*)
         *(.gnu.linkonce.t.*)
         . = ALIGN(4);
     } > rom
@@ -45,6 +43,11 @@ SECTIONS
     .iwram : {
         __iwram_start = .;
         *(.iwram .iwram.*)
+        /* The division. The GBA has no divide instruction and libgcc's is
+         * ARM code, which from the cartridge's 16-bit bus costs two reads
+         * an instruction; the hands' strokes divide a dozen times each. */
+        *libgcc.a:_divsi3.o(.text .text.*)
+        *libgcc.a:_udivsi3.o(.text .text.*)
         . = ALIGN(4);
         __iwram_end = .;
     } > iwram AT> rom

@@ -25,6 +25,13 @@
 #else
 #define HOT
 #endif
+/* Big buffers go to the 256 KB of external RAM; the 32 KB inside are for
+ * the stack and the code that has to be fast. */
+#if defined(__arm__)
+#define EWRAM_BSS __attribute__((section(".ewram"), aligned(4)))
+#else
+#define EWRAM_BSS
+#endif
 
 #include "types.h"
 
@@ -36,6 +43,13 @@
 #define HEX(c) ((u16)(((((c) >> 3) & 31) << 10) | (((((c) >> 8) & 255) >> 3) << 5) | ((((c) >> 16) & 255) >> 3)))
 
 typedef struct { int x0, y0, x1, y1; } Rect;  /* pixels, half-open */
+
+/* A region made of one run of pixels per row, lo..hi inclusive (lo > hi:
+ * none), between rows y0 and y1. What the hands cover: winding, all three
+ * move every frame across most of the dial, and their bounding rectangle
+ * is twenty thousand pixels to restore and copy where the hands are two
+ * thousand. */
+typedef struct { short lo[SCR_H], hi[SCR_H]; int y0, y1; } Mask;
 
 typedef struct {
     const char *name;
@@ -71,7 +85,7 @@ extern const Theme THEMES[];
 extern const int THEME_COUNT;
 
 /* Pixels and rectangles. */
-void fill_rect(u16 *fb, Rect r, u16 c);
+HOT void fill_rect(u16 *fb, Rect r, u16 c);
 void copy_rect(u16 *dst, const u16 *src, Rect r);
 Rect rect_union(Rect a, Rect b);
 /* Inline, because the stroke loop calls them and it may be running from a
@@ -95,6 +109,16 @@ int text_width(const char *s, int font);
 void draw_segments(u16 *fb, Rect clip, int x, int y, int h, const char *s,
                    u16 lit, u16 unlit);
 int segments_width(const char *s, int h);
+/* The same digits, drawn once and then copied: a digit is fourteen strokes
+ * (lit and unlit), and the panel's clock, redrawn every frame while the
+ * hands are wound, cost more than a frame in strokes. The strip is a
+ * screen-wide buffer (stride SCR_W); a height's eleven glyphs (0-9 and ':')
+ * take its rows row .. row + h - 1 and segments_strip_width(h) columns.
+ * The result is what draw_segments gives over a background of bg. */
+int segments_strip_width(int h);
+void segments_cache(u16 *strip, int row, int h, u16 lit, u16 unlit, u16 bg);
+HOT void segments_blit(u16 *fb, Rect clip, int x, int y, int h, const char *s,
+                       const u16 *strip, int row);
 
 /* The dial: everything but the hands, drawn once into the cache. */
 void dial_prerender(u16 *fb, const Dial *d);
@@ -109,6 +133,15 @@ Rect dial_label_rect(const Dial *d);
 void dial_draw_label(u16 *fb, const Dial *d);
 /* All three hands and the centre boss, clipped to clip. */
 void dial_draw_hands(u16 *fb, Rect clip, const Dial *d, const u16 ang[3]);
+/* The same, drawing only inside the mask. */
+void dial_draw_hands_masked(u16 *fb, const Mask *m, const Dial *d, const u16 ang[3]);
+/* Adds to the mask every pixel the hand at that angle can touch: what it
+ * draws there is exactly what dial_draw_hands draws. */
+void hand_mask(const Dial *d, int hand, u16 ang, Mask *out);
+
+void mask_clear(Mask *m);
+void mask_add_rect(Mask *m, Rect r);
+Rect mask_box(const Mask *m);
 
 /* Fixed point helpers. */
 int isin(u16 a);   /* Q14 */

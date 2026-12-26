@@ -1,6 +1,6 @@
 # Weird Clock para GBA — evaluación y decisiones
 
-Estado: **port empezado el 26-12-2026; fase 1 hecha** (ver
+Estado: **port empezado el 26-12-2026; fases 1 y 2 hechas** (ver
 [`README.md`](README.md)). Este documento recoge lo decidido en la
 conversación de diciembre de 2026 y lo que midió la maqueta gráfica
 ([`mockup/`](mockup/)). Para retomarlo en una sesión nueva, ver
@@ -85,9 +85,13 @@ apagar.
   repetición al mantener empieza a los 0,4 s (a los 0,3 s una pulsación
   normal contaba dos veces).
 
+**Decidido en la fase 2:**
+- **En la tarjeta del reloj,** ↑↓ da cuerda al segundero, A + ↑↓ al minutero
+  y B + ↑↓ a la horaria. Es la misma regla que al poner en hora: sin nada, la
+  manecilla más rápida; A, la siguiente. B no tiene otro uso en esa tarjeta.
+- **A sola no hace nada,** para que el modo cursor pueda usarla.
+
 **Por decidir:**
-- **Las combinaciones del reloj:** cuáles mueven el minutero y la horaria en la
-  tarjeta del reloj.
 - **El doble sentido de A:** pulsar y soltar entra en modo cursor, y mantener y
   mover la cruceta da cuerda. Hay que probarlo.
 - **Globo y orrery:** que giren con los mismos botones que las manecillas, por
@@ -187,7 +191,7 @@ pantallas pensadas para el dedo que hay que rediseñar:
 
 **Fases** (cada una acaba en una ROM que arranca en mGBA):
 1. Pincho del RTC y esfera básica. **Hecha** (26-12-2026, ver abajo).
-2. Cuerda y muelle.
+2. Cuerda y muelle. **Hecha** (26-12-2026, ver abajo).
 3. Cronómetro, cuenta atrás y reloj de arena.
 4. Alarmas, recordatorios y calendario, con guardado.
 5. Digital, reloj de sol y nocturnal, reloj de un electrón, burbujas.
@@ -221,8 +225,47 @@ No es un desglose.
   arranca en «poner en hora» con la fecha de compilación.
 - **mGBA solo activa el RTC** para los juegos que conoce o para los que su
   `config.ini` nombra (`[override.CWCE]`, `hardware=1`). `make shots` lo hace.
-- **Pendiente de probar en hardware:** el EZ-Flash IV (debería detectar que no
-  hay RTC y abrir «poner en hora») y, cuando lo haya, un cartucho con RTC.
+- **Probado en la SP con el EZ-Flash IV: el cartucho emula el RTC.** La ROM
+  lo encontró, con la fecha bien y la hora algo desfasada. El camino sin RTC
+  queda para otros cartuchos; mGBA lo prueba con `NORTC=1`.
+
+**La fase 2, en detalle:**
+- **El muelle es el de Android:** `SpringForce` con rigidez 38 y
+  amortiguamiento 0,30 (`ClockView.startSpringBack`). Tiene solución exacta,
+  y en un paso de un fotograma es una matriz de 2×2 fija sobre la posición y
+  la velocidad. `tools/gen_spring.py` la calcula, y las pruebas la comparan
+  con la fórmula cerrada: menos de medio segundo de error sobre una hora.
+  Se para cuando lo haría androidx: 0,015 s y 0,94 s/s.
+- **El muelle es lento desde lejos:** desde una hora tarda casi 7 s en parar,
+  igual que en el móvil, aunque los últimos 4 s se mueve menos de un segundo.
+  Rebota un 37 %.
+- **Como en el móvil, la hora se congela mientras se sujeta,** y al soltar el
+  muelle vuelve a la hora de ahora. Pulsar a medio camino lo atrapa.
+- **Al mantener,** ⅛ de vuelta por segundo durante el primer medio segundo,
+  luego más rápido, y dos vueltas por segundo desde los 3 s. Como mucho, tres
+  días de desfase. Se ajusta en la consola.
+- **La cuerda y el muelle avanzan por fotogramas reales.** Si dibujar se pasa
+  de un fotograma, avanzan dos pasos, y la velocidad no depende del dibujo.
+- **Rendimiento,** medido en mGBA (dibujar + copiar, en % de un fotograma):
+
+  | Situación | Coste |
+  |---|---|
+  | En reposo | 3 % + 7 % |
+  | Cuerda al segundero | 68 % + 7 % (60 fps) |
+  | Cuerda al minutero o la horaria | 92–97 % + 16 % (entre 30 y 60 fps) |
+
+  Antes de optimizar llegaba al 300 %.
+
+  Lo que lo bajó:
+  - **Los dígitos de siete segmentos,** dibujados una vez y copiados: antes
+    eran 14 trazos por dígito.
+  - **El panel** repinta solo lo que cambia.
+  - **Las manecillas** se restauran y se copian solo en sus filas (`Mask`),
+    no en el rectángulo de la esfera entera.
+  - **La división de libgcc** va a la RAM interna.
+
+  Queda caro preparar cada trazo antialiasado: unos 8.000 ciclos por trazo.
+  Es lo siguiente que mirar si hace falta.
 
 ## La maqueta gráfica
 

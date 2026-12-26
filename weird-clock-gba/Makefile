@@ -15,7 +15,7 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -Wno-missing-field-initializers -O1 -g
 SAN     := -fsanitize=address,undefined -fno-sanitize-recover=all
 BUILD   := build
-CORE    := src/render.c src/font.c src/civil.c src/setclock.c src/screens.c
+CORE    := src/render.c src/font.c src/civil.c src/setclock.c src/screens.c src/wind.c
 HDRS    := $(wildcard src/*.h)
 
 .PHONY: all test gba shots clean FORCE
@@ -28,7 +28,7 @@ src/sintab.h: tools/gen_sintab.py
 	python3 tools/gen_sintab.py $@
 
 $(BUILD)/test_core: $(CORE) $(HDRS) tests/test_core.c | $(BUILD)
-	$(CC) $(CFLAGS) $(SAN) $(CORE) tests/test_core.c -o $@
+	$(CC) $(CFLAGS) $(SAN) $(CORE) tests/test_core.c -o $@ -lm
 
 test: $(BUILD)/test_core
 	./$(BUILD)/test_core

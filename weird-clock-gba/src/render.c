@@ -62,10 +62,18 @@ Rect rect_union(Rect a, Rect b)
     return u;
 }
 
-void fill_rect(u16 *fb, Rect r, u16 c)
+/* Two pixels at a time where it can: a store costs the same for one pixel
+ * as for two. */
+HOT void fill_rect(u16 *fb, Rect r, u16 c)
 {
-    for (int y = r.y0; y < r.y1; y++)
-        for (int x = r.x0; x < r.x1; x++) fb[y * SCR_W + x] = c;
+    typedef u32 __attribute__((may_alias)) pair;
+    pair cc = (u32)c | (u32)c << 16;
+    for (int y = r.y0; y < r.y1; y++) {
+        u16 *p = fb + y * SCR_W + r.x0, *e = fb + y * SCR_W + r.x1;
+        if (p < e && ((unsigned long)p & 2)) *p++ = c;
+        for (; p + 2 <= e; p += 2) *(pair *)p = cc;
+        if (p < e) *p = c;
+    }
 }
 
 void copy_rect(u16 *dst, const u16 *src, Rect r)
@@ -91,8 +99,11 @@ static inline __attribute__((always_inline)) int band_cover(int dist, int hw)
  * 9,700 every frame is most of the frame. For each row the pixels that
  * can be within reach of the line are an interval worked out from the
  * line's equation, once for the distance across and once along. */
-HOT void draw_stroke(u16 *fb, Rect clip, int ax, int ay, int bx, int by, int hw,
-                     int round, u16 c)
+/* The stroke itself. With `in`, only the pixels inside that mask are
+ * drawn; with `out`, nothing is drawn and the pixels it would touch are
+ * added to that mask instead. */
+HOT static void stroke(u16 *fb, Rect clip, const Mask *in, Mask *out,
+                       int ax, int ay, int bx, int by, int hw, int round, u16 c)
 {
     int dx = bx - ax, dy = by - ay;
     int len = (int)isqrt((u32)(dx * dx + dy * dy));
@@ -156,6 +167,19 @@ HOT void draw_stroke(u16 *fb, Rect clip, int ax, int ay, int bx, int by, int hw,
             if (hi < x1) x1 = hi;
             t_lo += t_step; t_hi += t_step;
         }
+        if (out) {
+            if (x0 <= x1) {
+                if (x0 < out->lo[py]) out->lo[py] = (short)x0;
+                if (x1 > out->hi[py]) out->hi[py] = (short)x1;
+                if (py < out->y0) out->y0 = py;
+                if (py >= out->y1) out->y1 = py + 1;
+            }
+            continue;
+        }
+        if (in) {
+            if (in->lo[py] > x0) x0 = in->lo[py];
+            if (in->hi[py] < x1) x1 = in->hi[py];
+        }
         if (x0 > x1) continue;
         u16 *row = fb + py * SCR_W;
         int rx = x0 * 256 + 128 - ax;
@@ -184,6 +208,41 @@ HOT void draw_stroke(u16 *fb, Rect clip, int ax, int ay, int bx, int by, int hw,
             if (cov) row[px] = blend(row[px], c, cov);
         }
     }
+}
+
+HOT void draw_stroke(u16 *fb, Rect clip, int ax, int ay, int bx, int by, int hw,
+                     int round, u16 c)
+{
+    stroke(fb, clip, 0, 0, ax, ay, bx, by, hw, round, c);
+}
+
+void mask_clear(Mask *m)
+{
+    for (int y = 0; y < SCR_H; y++) { m->lo[y] = SCR_W; m->hi[y] = -1; }
+    m->y0 = SCR_H;
+    m->y1 = 0;
+}
+
+void mask_add_rect(Mask *m, Rect r)
+{
+    if (rect_empty(r)) return;
+    for (int y = r.y0; y < r.y1; y++) {
+        if (r.x0 < m->lo[y]) m->lo[y] = (short)r.x0;
+        if (r.x1 - 1 > m->hi[y]) m->hi[y] = (short)(r.x1 - 1);
+    }
+    if (r.y0 < m->y0) m->y0 = r.y0;
+    if (r.y1 > m->y1) m->y1 = r.y1;
+}
+
+Rect mask_box(const Mask *m)
+{
+    Rect b = {SCR_W, m->y0, 0, m->y1};
+    for (int y = m->y0; y < m->y1; y++) {
+        if (m->lo[y] < b.x0) b.x0 = m->lo[y];
+        if (m->hi[y] + 1 > b.x1) b.x1 = m->hi[y] + 1;
+    }
+    if (rect_empty(b)) { Rect z = {0, 0, 0, 0}; return z; }
+    return b;
 }
 
 /* ---- seven segments --------------------------------------------------- */
@@ -231,6 +290,45 @@ void draw_segments(u16 *fb, Rect clip, int x, int y, int h, const char *s,
             draw_stroke(fb, clip, seg[i][0], seg[i][1], seg[i][2], seg[i][3], hw, 1, c);
         }
         x += w + gap;
+    }
+}
+
+/* A glyph's cell in the strip: its advance, with the glyph a pixel in from
+ * the left so the antialiasing on that side is kept. */
+static int seg_cell(int h) { return h * 6 / 11 + h / 6 + 1; }
+
+int segments_strip_width(int h) { return 11 * seg_cell(h); }
+
+void segments_cache(u16 *strip, int row, int h, u16 lit, u16 unlit, u16 bg)
+{
+    Rect all = {0, row, segments_strip_width(h), row + h};
+    fill_rect(strip, all, bg);
+    static const char G[] = "0123456789:";
+    for (int i = 0; i < 11; i++) {
+        char one[2] = {G[i], 0};
+        Rect cell = {i * seg_cell(h), row, (i + 1) * seg_cell(h), row + h};
+        draw_segments(strip, cell, cell.x0 + 1, row, h, one, lit, unlit);
+    }
+}
+
+HOT void segments_blit(u16 *fb, Rect clip, int x, int y, int h, const char *s,
+                       const u16 *strip, int row)
+{
+    int w = h * 6 / 11, gap = h / 6 + 1, cell = seg_cell(h);
+    for (; *s; s++) {
+        int colon = *s == ':';
+        int i = colon ? 10 : (*s >= '0' && *s <= '9') ? *s - '0' : -1;
+        int adv = colon ? h / 4 + gap : w + gap;
+        if (i >= 0) {
+            /* The glyph sits a pixel in, so its cell starts a pixel left. */
+            Rect dst = rect_clip((Rect){x - 1, y, x - 1 + adv, y + h}, clip);
+            for (int py = dst.y0; py < dst.y1; py++) {
+                const u16 *src = strip + (row + py - y) * SCR_W + i * cell + (dst.x0 - (x - 1));
+                u16 *out = fb + py * SCR_W + dst.x0;
+                for (int px = dst.x0; px < dst.x1; px++) *out++ = *src++;
+            }
+        }
+        x += adv;
     }
 }
 
@@ -442,16 +540,35 @@ Rect hand_box(const Dial *d, int hand, u16 ang)
     return rect_clip(b, screen);
 }
 
-void dial_draw_hands(u16 *fb, Rect clip, const Dial *d, const u16 ang[3])
+static void draw_hands(u16 *fb, Rect clip, const Mask *in, const Dial *d, const u16 ang[3])
 {
     const Theme *t = d->theme;
     const u16 col[3] = {t->hour, t->minute, t->second};
     for (int h = 0; h < (d->no_seconds ? 2 : 3); h++) {
         int x0, y0, x1, y1, hw;
         hand_ends(d, h, ang[h], &x0, &y0, &x1, &y1, &hw);
-        draw_stroke(fb, clip, x0, y0, x1, y1, hw, 1, col[h]);
+        stroke(fb, clip, in, 0, x0, y0, x1, y1, hw, 1, col[h]);
     }
     int c = apothem(d) * 35 / 1000;
     if (c < 192) c = 192;
-    draw_stroke(fb, clip, d->cx * 256, d->cy * 256, d->cx * 256, d->cy * 256, c, 1, t->center);
+    stroke(fb, clip, in, 0, d->cx * 256, d->cy * 256, d->cx * 256, d->cy * 256, c, 1, t->center);
+}
+
+void dial_draw_hands(u16 *fb, Rect clip, const Dial *d, const u16 ang[3])
+{
+    draw_hands(fb, clip, 0, d, ang);
+}
+
+void dial_draw_hands_masked(u16 *fb, const Mask *m, const Dial *d, const u16 ang[3])
+{
+    Rect box = mask_box(m);
+    if (!rect_empty(box)) draw_hands(fb, box, m, d, ang);
+}
+
+void hand_mask(const Dial *d, int hand, u16 ang, Mask *out)
+{
+    int x0, y0, x1, y1, hw;
+    hand_ends(d, hand, ang, &x0, &y0, &x1, &y1, &hw);
+    Rect screen = {0, 0, SCR_W, SCR_H};
+    stroke(0, screen, 0, out, x0, y0, x1, y1, hw, 1, 0);
 }

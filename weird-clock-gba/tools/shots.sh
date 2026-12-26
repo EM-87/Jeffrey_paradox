@@ -43,12 +43,24 @@ key() { for k in "$@"; do xdotool keydown "$k"; sleep 0.35; xdotool keyup "$k"; 
 # The clock card as it comes up, then a second later (the hands moving).
 sleep 1; shot 1_reloj
 sleep 1.5; shot 2_reloj_mas_tarde
+# SELECT: the measurements, on from here.
+key BackSpace
+# Winding (phase 2): the second hand held forward, then let go, and the
+# spring on its way back; then the minute hand (A) and the hour hand (B).
+xdotool keydown Up; sleep 2; shot 3_cuerda_segundero
+xdotool keyup Up; sleep 0.25; shot 4_muelle
+sleep 0.25; shot 5_muelle_mas
+sleep 3
+xdotool keydown x; xdotool keydown Up; sleep 2; shot 6_cuerda_minutero
+xdotool keyup Up; xdotool keyup x; sleep 0.3; shot 7_muelle_minutero
+sleep 4
+xdotool keydown z; xdotool keydown Down; sleep 2; shot 8_cuerda_horaria
+xdotool keyup Down; xdotool keyup z; sleep 0.3; shot 9_muelle_horaria
+sleep 8; shot 10_en_reposo
 # START: setting the time. Up once, A+up once, right once, then held up.
-key Return; sleep 0.6; shot 3_poner_en_hora
+key Return; sleep 0.6; shot 11_poner_en_hora
 key Up; xdotool keydown x; sleep 0.1; key Up; xdotool keyup x; key Right
-sleep 0.4; shot 4_movido
-xdotool keydown Up; sleep 3; xdotool keyup Up; sleep 0.3; shot 5_mantenido
+sleep 0.4; shot 12_movido
+xdotool keydown Up; sleep 3; xdotool keyup Up; sleep 0.3; shot 13_mantenido
 # START keeps it: the clock card again, on the new time.
-key Return; sleep 1.5; shot 6_guardado
-# SELECT: the measurements.
-key BackSpace; sleep 2.2; shot 7_medidas
+key Return; sleep 1.5; shot 14_guardado

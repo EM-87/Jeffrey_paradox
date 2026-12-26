@@ -37,7 +37,7 @@ static int render(const char *out, const char *name, int mode, int source, u32 s
     Rect all = {0, 0, SCR_W, SCR_H};
     dial_angles(&s.dial, (int)(secs % 86400u), 0, 0, s.dial.ang);
     dial_draw_hands(fb, all, &s.dial, s.dial.ang);
-    screen_draw_panel(fb, &s, &t, 0);
+    screen_draw_panel(fb, &s, &t, PANEL_ALL);
     char path[512];
     snprintf(path, sizeof path, "%s/%s.ppm", out, name);
     if (write_ppm(path)) return 1;
