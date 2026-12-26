@@ -42,10 +42,12 @@ void screen_init(Screen *s, int mode, int source, const Theme *theme)
     s->mode = mode;
     s->source = source;
     s->label[0] = 0;
+    s->note[0] = 0;
+    s->nmarks = 0;
     /* The chronographs carry no date (ClockView.drawFaceFurniture: not on
      * a dial with a chrono provider), and both of them a tenths hand. */
     Dial d = {160, 80, 736 * 256 / 10, 0, 12, NUM_ARABIC, FONT_5X7, theme,
-              -1, IS_CHRONO(mode) ? 0 : s->label, 0, mode == MODE_SET,
+              -1, IS_CHRONO(mode) || mode == MODE_ALARM_EDIT ? 0 : s->label, 0, NO_SECONDS(mode),
               mode == MODE_STOPWATCH || mode == MODE_COUNTDOWN};
     s->dial = d;
 }
@@ -188,24 +190,24 @@ void screen_prerender(u16 *fb, const Screen *s)
         return;
     }
     dial_prerender(fb, &s->dial);
+    for (int i = 0; i < s->nmarks; i++) dial_draw_mark(fb, &s->dial, s->marks[i], ACCENT);
     if (s->mode == MODE_CLOCK) {
         draw_text(fb, SCREEN, 6, 8, "HORA LOCAL", FONT_5X7, TEXT_2);
-        draw_text(fb, SCREEN, 6, 104, "RELOJ", FONT_5X7, TEXT_2);
+        draw_text(fb, SCREEN, 6, 100, "ALARMA", FONT_5X7, TEXT_2);
+        draw_text(fb, SCREEN, 6, 110, s->note, FONT_5X7, s->note[0] == 'N' ? TEXT_2 : TEXT_1);
         switch (s->source) {
         case SOURCE_RTC:
-            draw_text(fb, SCREEN, 6, 114, "CARTUCHO", FONT_5X7, TEXT_1);
+            draw_text(fb, SCREEN, 6, 126, "RTC CARTUCHO", FONT_5X7, TEXT_2);
             break;
         case SOURCE_RTC_LOST:
-            draw_text(fb, SCREEN, 6, 114, "SIN PONER", FONT_5X7, ACCENT);
-            draw_text(fb, SCREEN, 6, 124, "EN HORA", FONT_5X7, ACCENT);
+            draw_text(fb, SCREEN, 6, 126, "RTC SIN PONER", FONT_5X7, ACCENT);
             break;
         default:
-            draw_text(fb, SCREEN, 6, 114, "SIN RTC", FONT_5X7, ACCENT);
-            draw_text(fb, SCREEN, 6, 124, "PUESTO A MANO", FONT_5X7, TEXT_2);
+            draw_text(fb, SCREEN, 6, 126, "SIN RTC", FONT_5X7, ACCENT);
             break;
         }
         draw_text(fb, SCREEN, 6, 144, "START: HORA", FONT_5X7, TEXT_2);
-    } else {
+    } else if (s->mode == MODE_SET) {
         draw_text(fb, SCREEN, 4, 6, "PONER EN HORA", FONT_5X7, ACCENT);
         for (unsigned i = 0; i < sizeof HELP / sizeof *HELP; i++)
             draw_text(fb, SCREEN, 4, 76 + 10 * (int)i, HELP[i], FONT_5X7, TEXT_2);

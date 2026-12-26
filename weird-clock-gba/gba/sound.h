@@ -5,8 +5,9 @@
 #define SOUND_H
 
 void sound_init(void);
-/* Starts beeping at now (milliseconds), for a minute at most. */
-void alarm_start(long long now);
+/* Starts beeping at now (milliseconds), for ms at most: a minute for the
+ * countdown, three for an alarm (AlarmService.RING_TIMEOUT_MS). */
+void alarm_start(long long now, long long ms);
 void alarm_stop(void);
 /* Call every frame: starts the beeps that are due. Returns whether it is
  * still sounding. */

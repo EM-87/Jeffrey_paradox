@@ -17,7 +17,11 @@
 
 /* The clock card, the screen that sets the time, and the chronographs'
  * row (SELECT): the stopwatch, the countdown and the hourglass. */
-enum { MODE_CLOCK, MODE_SET, MODE_STOPWATCH, MODE_COUNTDOWN, MODE_HOURGLASS };
+enum { MODE_CLOCK, MODE_SET, MODE_ALARMS, MODE_ALARM_EDIT, MODE_RING,
+       MODE_STOPWATCH, MODE_COUNTDOWN, MODE_HOURGLASS };
+/* The ones whose dial has no second hand: the time on them is being set. */
+#define NO_SECONDS(m) ((m) == MODE_SET || (m) == MODE_ALARMS || (m) == MODE_ALARM_EDIT)
+#define MAX_MARKS 8
 #define IS_CHRONO(m) ((m) >= MODE_STOPWATCH)
 
 /* Where the time comes from, which the clock card says: a cartridge clock
@@ -29,6 +33,9 @@ typedef struct {
     int mode, source;
     Dial dial;
     char label[12];              /* the date window's text */
+    char note[16];               /* the clock's panel: the next alarm */
+    u16 marks[MAX_MARKS];        /* the clock's dial: what rings, hour hand angles */
+    int nmarks;
 } Screen;
 
 void screen_init(Screen *s, int mode, int source, const Theme *theme);

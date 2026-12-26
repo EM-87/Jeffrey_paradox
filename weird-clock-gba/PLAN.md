@@ -193,7 +193,8 @@ pantallas pensadas para el dedo que hay que rediseñar:
 1. Pincho del RTC y esfera básica. **Hecha** (26-12-2026, ver abajo).
 2. Cuerda y muelle. **Hecha** (26-12-2026, ver abajo).
 3. Cronómetro, cuenta atrás y reloj de arena. **Hecha** (26-12-2026, ver abajo).
-4. Alarmas, recordatorios y calendario, con guardado.
+4. Alarmas, recordatorios y calendario, con guardado. **Alarmas y guardado
+   hechos** (26-12-2026, ver abajo); faltan recordatorios y calendario.
 5. Digital, reloj de sol y nocturnal, reloj de un electrón, burbujas.
 6. Hemisferio y orrery.
 
@@ -315,6 +316,55 @@ No es un desglose.
   - **La lectura del panel** se calcula en 32 bits.
 - **Probado solo en mGBA.** Falta la SP: el pitido, el destello y el tirón
   al marcar vueltas.
+
+**La fase 4, alarmas y guardado:**
+- **El modelo es el de la 40.40** (`Alarm`, `AlarmScheduler`,
+  `AlarmReceiver.retireIfOnce`) en `src/alarm.c`, con sus pruebas:
+  - **Siguiente vez:** el minuto exacto de ahora ya ha pasado (un segundo de
+    gracia); se salta a los días que no suena.
+  - **Hasta cuatro horas por alarma.**
+  - **Una de una vez** suena en cada una de sus horas y luego se apaga
+    (`armedAt`, `sinceWhen`, diez minutos de margen).
+  - **Saltar solo la próxima** guarda el instante que se salta.
+- **Recortes:**
+  - Sin etiqueta hasta que haya teclado (recordatorios).
+  - Sin archivos de sonido, vibración, linterna, misiones, amanecer gradual,
+    notas ni la cuña de duración.
+  - Sin orden a mano: la lista va por hora.
+  - Una sola alarma pospuesta a la vez: en Android también es una sola
+    `PendingIntent`.
+  - Si la consola está apagada, no suena: el S-3511 tiene salida de
+    interrupción, pero los cartuchos no la conectan. Con la tapa de la SP
+    cerrada la consola sigue encendida y sí suena.
+  - Una alarma que llega con más de un minuto de retraso (la hora se puso
+    por delante) no suena: se busca la siguiente.
+- **Navegación decidida:**
+  - **Tarjetas principales:** ← → entre el reloj y las alarmas, y SELECT a
+    los cronómetros y de vuelta a la última principal.
+  - **En la lista:** A edita, R crea y L enciende o apaga.
+  - **«Solo la próxima»:** en Android es una burbuja tras apagar; aquí, L
+    otra vez durante 4 s.
+  - **En el editor:** L y R cambian de campo, y A sola es una acción, como
+    la corona.
+  - **Al guardar, la alarma se enciende.**
+- **Sonar:** L o R pospone y L+R apaga, con la espera de 150 ms decidida en
+  la navegación. Tres minutos como mucho (`RING_TIMEOUT_MS`). Pita como la
+  cuenta atrás y destella con el registro de brillo.
+- **El guardado:** SRAM de 8 bits en 0x0E000000, con la firma `SRAM_V113` en
+  la ROM, como el Tetris.
+  - **Formato:** una cabecera `WCLK`, versión 1, y suma de control. Una
+    partida en blanco o ajena se lee como nada.
+  - **Contenido:** las alarmas, la duración de la cuenta atrás y el desfase
+    del RTC.
+  - **Se escribe al cambiar algo,** y solo los bytes que difieren.
+  - El cronómetro en marcha aún no se guarda. Con RTC podría seguir
+    corriendo con la consola apagada, guardando su inicio en hora del reloj.
+- **Probado en mGBA** (`SCENE=alarmas make shots`):
+  - dos alarmas creadas, el emulador cerrado y abierto (siguen ahí), y las
+    marcas en la esfera;
+  - la primera suena y se pospone; la segunda suena y se apaga con L+R, y se
+    retira sola por ser de una vez;
+  - apagar con la oferta, y borrar.
 
 ## La maqueta gráfica
 

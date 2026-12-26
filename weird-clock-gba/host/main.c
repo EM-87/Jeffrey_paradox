@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include "../src/screens.h"
 #include "../src/setclock.h"
+#include "../src/alarmui.h"
+#include "../src/keys.h"
 
 static u16 fb[SCR_W * SCR_H];
 
@@ -105,6 +107,53 @@ static int render_countdown(const char *out, int hourglass)
     return save(out, hourglass ? "reloj_de_arena" : "cuenta_atras");
 }
 
+/* The alarms: the card, the editor on the days, and one ringing. */
+static int render_alarms(const char *out, u32 now)
+{
+    static Alarms as;
+    alarm_new(&as.a[0], 1, 7 * 60 + 30);
+    as.a[0].days = WEEKDAYS;
+    alarm_new(&as.a[1], 2, 8 * 60);
+    as.a[1].times[1] = 14 * 60; as.a[1].times[2] = 22 * 60; as.a[1].ntimes = 3;
+    alarm_new(&as.a[2], 3, 9 * 60 + 15);
+    as.a[2].days = 0;
+    as.a[2].enabled = 0;
+    alarm_new(&as.a[3], 4, 6 * 60 + 45);
+    alarm_skip_next(&as.a[3], now);
+    AlarmList l;
+    list_open(&l);
+    l.sel = 1;
+    Rect all = {0, 0, SCR_W, SCR_H};
+    for (int k = 0; k < 3; k++) {
+        Screen s;
+        int mode = k == 0 ? MODE_ALARMS : k == 1 ? MODE_ALARM_EDIT : MODE_RING;
+        screen_init(&s, mode, SOURCE_RTC, &THEMES[0]);
+        int m;
+        AlarmEdit e;
+        if (k == 0) { m = 7 * 60 + 30; alarm_label(s.label, &as.a[list_selected(&l, &as)], now); }
+        else if (k == 1) {
+            edit_open(&e, &as, 1, 0, 0);
+            e.field = F_DAYS;
+            e.day = 2;
+            m = edit_minute(&e);
+        } else {
+            DateTime t;
+            civil_from_secs(now, &t);
+            screen_set_label(&s, &t);
+            m = (int)(now % 86400 / 60);
+        }
+        screen_prerender(fb, &s);
+        dial_angles(&s.dial, m * 60, 0, 0, s.dial.ang);
+        s.dial.ang[HAND_FAST] = 0;
+        dial_draw_hands(fb, all, &s.dial, s.dial.ang);
+        if (k == 0) alarmui_draw_list(fb, &as, &l, now);
+        else if (k == 1) alarmui_draw_edit(fb, &e);
+        else alarmui_draw_ring(fb, 7 * 60 + 30, 1, 5, 1);
+        if (save(out, k == 0 ? "alarmas" : k == 1 ? "alarma_editor" : "alarma_suena")) return 1;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : ".";
@@ -114,5 +163,6 @@ int main(int argc, char **argv)
            render(out, "reloj_sin_rtc", MODE_CLOCK, SOURCE_SOFT, now) ||
            render(out, "reloj_rtc_sin_poner", MODE_CLOCK, SOURCE_RTC_LOST, 0) ||
            render(out, "poner_en_hora", MODE_SET, SOURCE_RTC, now - now % 60) ||
-           render_stopwatch(out) || render_countdown(out, 0) || render_countdown(out, 1);
+           render_stopwatch(out) || render_countdown(out, 0) || render_countdown(out, 1) ||
+           render_alarms(out, now);
 }

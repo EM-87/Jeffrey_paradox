@@ -658,6 +658,16 @@ void dial_draw_ghost(u16 *fb, const Dial *d, const u16 ang[3], int alpha)
     }
 }
 
+void dial_draw_mark(u16 *fb, const Dial *d, u16 ang, u16 c)
+{
+    /* A dot inside the rim, where the hour hand will point when it rings:
+     * a round stroke of no length. */
+    Rect screen = {0, 0, SCR_W, SCR_H};
+    int x, y;
+    polar(d, ang, apothem(d) * 88 / 100, &x, &y);
+    stroke(fb, screen, 0, 0, x, y, x, y, 640, 1, c, 256);
+}
+
 void dial_draw_fast_scale(u16 *fb, const Dial *d)
 {
     Rect screen = {0, 0, SCR_W, SCR_H};

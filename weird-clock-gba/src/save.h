@@ -1,0 +1,27 @@
+/* save.h — what the cartridge keeps with the power off, packed byte by
+ * byte (the SRAM is eight bits wide) behind a magic and a checksum, so a
+ * blank or foreign save reads as nothing rather than as nonsense.
+ *
+ * Saved when something changes, never every second (PLAN.md, "Guardado").
+ */
+#ifndef SAVE_H
+#define SAVE_H
+
+#include "alarm.h"
+
+#define SAVE_VERSION 1
+#define SAVE_BYTES 512
+
+typedef struct {
+    int rtc_offset;          /* seconds the chip is off by, if it could not be written */
+    u32 countdown_ms;        /* the countdown's last length chosen */
+    Alarms alarms;
+} SaveData;
+
+void save_defaults(SaveData *d);
+/* Into buf (SAVE_BYTES); returns the length used. */
+int save_pack(const SaveData *d, u8 *buf);
+/* From buf: 1 if it was a save of ours, else d gets the defaults. */
+int save_unpack(SaveData *d, const u8 *buf);
+
+#endif

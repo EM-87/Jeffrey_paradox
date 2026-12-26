@@ -10,7 +10,7 @@
 #define SOUNDCNT_X  REG16(0x04000084)
 
 #define BEEP_HZ 2048
-#define ALARM_MS 60000
+static long long length;          /* how long it sounds, ms */
 
 static long long started = -1;
 static int beeps;                 /* how many have been started */
@@ -30,9 +30,10 @@ static void beep(void)
     SOUND1CNT_X = (unsigned short)((2048 - 131072 / BEEP_HZ) | 0x4000 | 0x8000);
 }
 
-void alarm_start(long long now)
+void alarm_start(long long now, long long ms)
 {
     started = now;
+    length = ms;
     beeps = 0;
 }
 
@@ -47,7 +48,7 @@ int alarm_update(long long now)
 {
     if (started < 0) return 0;
     long long t = now - started;
-    if (t >= ALARM_MS) { alarm_stop(); return 0; }
+    if (t >= length) { alarm_stop(); return 0; }
     /* Four in the first half of every second: at 0, 125, 250 and 375 ms. */
     long long second = t / 1000, in = t % 1000;
     int due = (int)(second * 4 + (in < 500 ? in / 125 + 1 : 4));

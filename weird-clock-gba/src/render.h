@@ -109,7 +109,7 @@ static inline Rect rect_clip(Rect a, Rect b)
 HOT void draw_stroke(u16 *fb, Rect clip, int ax, int ay, int bx, int by, int hw,
                      int round, u16 c);
 /* Text in the pixel fonts, top-left at (x, y) in pixels. UTF-8: of what is
- * not ASCII, the 5x7 font has Ñ, Í, Ó, Á and the four arrows ←↑→↓. */
+ * not ASCII, the 5x7 font has Ñ, Á, É, Í, Ó, Ú and the four arrows ←↑→↓. */
 void draw_text(u16 *fb, Rect clip, int x, int y, const char *s, int font, u16 c);
 int text_width(const char *s, int font);
 /* The next character's seven rows in the 5x7 font (bit 4 the left
@@ -151,6 +151,9 @@ int dial_has_hand(const Dial *d, int h);
  * Android draws them (ClockView.drawLapGhosts). No boss. */
 void dial_draw_ghost(u16 *fb, const Dial *d, const u16 ang[3], int alpha);
 /* The ten divisions the tenths hand runs against (drawFastScale). */
+/* A dot inside the rim at an angle (an alarm's hour, on the hour hand's
+ * scale): the marks of what rings in the next turn of the hour hand. */
+void dial_draw_mark(u16 *fb, const Dial *d, u16 ang, u16 c);
 void dial_draw_fast_scale(u16 *fb, const Dial *d);
 /* Text in the 5x7 font, scale times its size, centred on (cx, cy) and
  * turned by ang (65536 a turn, clockwise), antialiased, at alpha. The

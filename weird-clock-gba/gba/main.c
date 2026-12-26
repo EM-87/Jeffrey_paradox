@@ -41,8 +41,11 @@
 #include "../src/keys.h"
 #include "../src/wind.h"
 #include "../src/chrono.h"
+#include "../src/alarmui.h"
+#include "../src/save.h"
 #include "rtc.h"
 #include "sound.h"
+#include "sram.h"
 
 #define REG16(a) (*(volatile unsigned short *)(a))
 #define REG32(a) (*(volatile unsigned int *)(a))
@@ -126,8 +129,7 @@ static u32 soft_last;            /* the soft clock's last look at cycles() */
 static u32 soft_rem;             /* cycles into the soft clock's second */
 static u32 rtc_cost;             /* cycles one RTC read takes */
 /* Seconds added to what the RTC says, when writing it did not take (mGBA
- * ignores the write). Kept only while the console is on, until there is a
- * save to keep it in (phase 4). */
+ * ignores the write). Kept in the save. */
 static int rtc_offset;
 
 /* The build's own date and time: where a clock that knows nothing starts. */
@@ -223,6 +225,74 @@ static SetClock editor;
 static Stopwatch sw;
 static Countdown cd;
 static int chrono_card = MODE_STOPWATCH;   /* where SELECT goes back to */
+static int main_card = MODE_CLOCK;         /* and from there, back here */
+
+/* ---- the save, and the alarms in it ------------------------------------ */
+
+static SaveData sd;
+static u8 save_buf[SAVE_BYTES];
+#define alarms (sd.alarms)
+
+static void save_now(void)
+{
+    sd.rtc_offset = rtc_offset;
+    sd.countdown_ms = cd.chosen;
+    int n = save_pack(&sd, save_buf);
+    sram_write(0, save_buf, n);
+}
+
+static void load_save(void)
+{
+    sram_read(0, save_buf, SAVE_BYTES);
+    save_unpack(&sd, save_buf);           /* the defaults, if it is not ours */
+    rtc_offset = sd.rtc_offset;
+}
+
+static AlarmList list;
+static AlarmEdit ed;
+static int new_slot;             /* where a new alarm goes */
+static int panel_dirty;
+
+/* What rings next, and what was put off. */
+static u32 next_at = NEVER;
+static int next_idx = -1;
+static u32 snooze_at = NEVER;
+static int snooze_idx = -1, snooze_count;
+
+static void recompute_next(void)
+{
+    int changed = 0;
+    for (int i = 0; i < MAX_ALARMS; i++)
+        if (alarms.a[i].used) changed |= alarm_since_when(&alarms.a[i], now_secs);
+    if (changed) save_now();
+    next_idx = alarms_next(&alarms, now_secs, &next_at);
+}
+
+/* Ringing. */
+static int ring_idx = -1, ring_minute, ring_snoozes, ring_prev = MODE_CLOCK;
+static ms_t ring_started;
+static int shoulder_wait;        /* frames left to see if the other shoulder comes */
+#define RING_MS (3 * 60000)
+
+/* The clock card's marks: what rings while the hour hand goes round once. */
+static int clock_marks(u16 *out, u32 *key)
+{
+    u32 r[MAX_MARKS];
+    int n = alarms_rings_between(&alarms, now_secs, 43200 - 60, now_secs, r, MAX_MARKS);
+    u32 k = (u32)n;
+    for (int i = 0; i < n; i++) {
+        if (out) out[i] = (u16)((r[i] % 43200u) * 65536u / 43200u);
+        k = k * 31 + r[i];
+    }
+    if (snooze_at != NEVER && n < MAX_MARKS) {
+        if (out) out[n] = (u16)((snooze_at % 43200u) * 65536u / 43200u);
+        n++;
+        k = k * 31 + snooze_at;
+    }
+    if (key) *key = k;
+    return n;
+}
+static u32 marks_key;
 static int overlay;
 static u32 draw_max, draw_max_shown, copy_max, copy_max_shown;
 static DateTime shown;           /* what the clock card's panel shows */
@@ -293,10 +363,24 @@ static ms_t chrono_truth(ms_t now)
     return scr.mode == MODE_STOPWATCH ? stopwatch_elapsed(&sw, now) : countdown_remaining(&cd, now);
 }
 
+static int list_minute(void)
+{
+    int i = list_selected(&list, &alarms);
+    if (i < 0) return (int)(now_secs % 86400u / 60);
+    u16 t[MAX_TIMES];
+    alarm_all_times(&alarms.a[i], t);
+    return t[0];
+}
+
 static void compute_display(int frac, ms_t now)
 {
     if (scr.mode == MODE_SET) {
         disp_secs = editor.secs;
+        disp_frac = 0;
+        return;
+    }
+    if (scr.mode == MODE_ALARMS || scr.mode == MODE_ALARM_EDIT) {
+        disp_secs = (u32)(scr.mode == MODE_ALARMS ? list_minute() : edit_minute(&ed)) * 60;
         disp_frac = 0;
         return;
     }
@@ -424,7 +508,23 @@ static void load_screen(int mode, int frac, ms_t now)
         }
     } else {
         civil_from_secs(disp_secs, &shown);
-        screen_set_label(&scr, &shown);
+        if (mode == MODE_CLOCK) {
+            main_card = mode;
+            alarm_note(scr.note, &alarms, now_secs);
+            if (snooze_at != NEVER) {
+                DateTime t;
+                civil_from_secs(snooze_at, &t);
+                char *p = scr.note, *q = "POSP. ";
+                while (*q) *p++ = *q++;
+                fmt_hhmm(p, t.hour, t.min);
+            }
+            scr.nmarks = clock_marks(scr.marks, &marks_key);
+        }
+        if (mode == MODE_ALARMS) {
+            main_card = mode;
+            int i = list_selected(&list, &alarms);
+            if (i >= 0) alarm_label(scr.label, &alarms.a[i], now_secs);
+        } else if (mode != MODE_ALARM_EDIT) screen_set_label(&scr, &shown);
         screen_prerender(cache, &scr);
     }
     dma_copy16(back, cache, SCR_W * SCR_H);
@@ -442,7 +542,8 @@ static void load_screen(int mode, int frac, ms_t now)
         screen_draw_help(back, &scr, running_shown);
     } else {
         dial_draw_hands(back, all, d, d->ang);
-        screen_draw_panel(back, &scr, &shown, PANEL_ALL);
+        if (mode == MODE_CLOCK || mode == MODE_SET) screen_draw_panel(back, &scr, &shown, PANEL_ALL);
+        panel_dirty = 1;
     }
     draw_overlay();
     npending = 0;
@@ -491,10 +592,20 @@ static void update_hands(void)
     }
 }
 
+/* The date window again, into the cache, under the hands. */
+static void redraw_label(void)
+{
+    Dial *d = &scr.dial;
+    dial_draw_label(cache, d);
+    Rect r = dial_label_rect(d);
+    dma_rect(back, cache, r);
+    dial_draw_hands(back, r, d, d->ang);
+    mark(r);
+}
+
 /* What changed since the last frame, drawn. */
 static void update(ms_t now)
 {
-    Dial *d = &scr.dial;
     if (IS_CHRONO(scr.mode)) {
         if (scr.mode == MODE_STOPWATCH) {
             if (laps_dirty) {
@@ -527,14 +638,41 @@ static void update(ms_t now)
 
     DateTime t;
     civil_from_secs(disp_secs, &t);
-    /* The date window, into the cache, under the hands. */
-    if (screen_set_label(&scr, &t)) {
-        dial_draw_label(cache, d);
-        Rect r = dial_label_rect(d);
-        dma_rect(back, cache, r);
-        dial_draw_hands(back, r, d, d->ang);
-        mark(r);
+    if (scr.mode == MODE_ALARMS || scr.mode == MODE_ALARM_EDIT || scr.mode == MODE_RING) {
+        /* The window: when the selected alarm rings; the date, ringing. */
+        int changed = 0;
+        if (scr.mode == MODE_ALARMS) {
+            char buf[12];
+            int i = list_selected(&list, &alarms);
+            buf[0] = 0;
+            if (i >= 0) alarm_label(buf, &alarms.a[i], now_secs);
+            int k = 0;
+            while (buf[k] && buf[k] == scr.label[k]) k++;
+            if (buf[k] != scr.label[k]) {
+                for (k = 0; (scr.label[k] = buf[k]) != 0; k++) {}
+                changed = 1;
+            }
+        } else if (scr.mode == MODE_RING) {
+            civil_from_secs(now_secs, &t);
+            changed = screen_set_label(&scr, &t);
+        }
+        if (changed) redraw_label();
+        update_hands();
+        if (panel_dirty) {
+            panel_dirty = 0;
+            if (scr.mode == MODE_ALARMS) alarmui_draw_list(back, &alarms, &list, now_secs);
+            else if (scr.mode == MODE_ALARM_EDIT) alarmui_draw_edit(back, &ed);
+            else {
+                const Alarm *a = &alarms.a[ring_idx];
+                int can = a->snooze && (!a->snooze_limit || ring_snoozes < a->snooze_limit);
+                alarmui_draw_ring(back, ring_minute, ring_snoozes, a->snooze, can);
+            }
+            mark(alarmui_panel());
+        }
+        return;
     }
+    /* The date window, into the cache, under the hands. */
+    if (screen_set_label(&scr, &t)) redraw_label();
     update_hands();
     int level = -1;
     if (t.day != shown.day || t.month != shown.month || t.year != shown.year) level = PANEL_ALL;
@@ -581,7 +719,10 @@ static void chrono_buttons(unsigned held, unsigned hit, unsigned released, ms_t 
         if (mode == MODE_STOPWATCH) {
             wind_reset(&wind);
             stopwatch_start_stop(&sw, now);
-        } else countdown_start_stop(&cd, now);
+        } else {
+            countdown_start_stop(&cd, now);
+            if (cd.chosen != (ms_t)sd.countdown_ms) save_now();
+        }
     }
     if (hit & K_L) {
         if (mode == MODE_STOPWATCH) {
@@ -627,9 +768,11 @@ int main(void)
     BLDCNT = 0x00C4;                     /* BG2 darkened by BLDY */
     BLDY = 16;
     sound_init();
+    load_save();
     stopwatch_init(&sw);
-    /* A new countdown starts with five minutes on it, as on the phone. */
-    countdown_init(&cd, 5 * 60000);
+    /* A new countdown starts with five minutes on it, as on the phone, or
+     * with the last length chosen. */
+    countdown_init(&cd, sd.countdown_ms);
 
     int r = rtc_init();
     source = r == RTC_OK ? SOURCE_RTC : r == RTC_LOST ? SOURCE_RTC_LOST : SOURCE_SOFT;
@@ -640,6 +783,7 @@ int main(void)
     ms_cyc = cycles();
     ms_t now = clock_ms();
     int frac = tick();
+    recompute_next();
     /* A clock that does not know the time opens on the screen that sets it. */
     if (source == SOURCE_RTC) load_screen(MODE_CLOCK, frac, now);
     else {
@@ -676,7 +820,7 @@ int main(void)
         if (countdown_done(&cd, now) && !alarming) {
             alarming = 1;
             alarm_at = now;
-            alarm_start(now);
+            alarm_start(now, 60000);
             if (scr.mode != MODE_COUNTDOWN && scr.mode != MODE_HOURGLASS && scr.mode != MODE_SET) {
                 load_screen(MODE_COUNTDOWN, frac, now);
                 continue;
@@ -700,6 +844,82 @@ int main(void)
             }
         }
 
+        /* An alarm due, or one put off: it rings, wherever we are. Checked
+         * when the second changes. An alarm more than a minute late (the
+         * time was set past it) does not ring: the next one is found. */
+        static u32 last_sec;
+        if (now_secs != last_sec) {
+            last_sec = now_secs;
+            int idx = -1, minute = 0, snz = 0;
+            if (scr.mode != MODE_RING) {
+                if (snooze_at != NEVER && now_secs >= snooze_at) {
+                    if (now_secs - snooze_at < 60 && alarms.a[snooze_idx].used) {
+                        idx = snooze_idx;
+                        minute = ring_minute;
+                        snz = snooze_count;
+                    }
+                    snooze_at = NEVER;
+                } else if (next_idx >= 0 && now_secs >= next_at) {
+                    if (now_secs - next_at < 60) {
+                        idx = next_idx;
+                        minute = (int)(next_at % 86400u / 60);
+                        alarm_rang(&alarms.a[idx], now_secs);
+                        save_now();
+                    }
+                    recompute_next();
+                }
+            }
+            if (idx >= 0) {
+                ring_prev = scr.mode;
+                ring_idx = idx;
+                ring_minute = minute;
+                ring_snoozes = snz;
+                ring_started = now;
+                shoulder_wait = 0;
+                alarm_start(now, RING_MS);
+                load_screen(MODE_RING, frac, now);
+                continue;
+            }
+            /* The clock's marks, when what rings in the next twelve hours
+             * changes (an alarm comes into them). Not while winding. */
+            if (scr.mode == MODE_CLOCK && now_secs % 60 == 0 && !wind_busy(&wind)) {
+                u32 key;
+                clock_marks(0, &key);
+                if (key != marks_key) { load_screen(MODE_CLOCK, frac, now); continue; }
+            }
+        }
+
+        if (scr.mode == MODE_RING) {
+            /* Ringing: L or R puts it off, L and R together stop it. A
+             * shoulder alone waits nine frames (150 ms) for the other, or
+             * someone half asleep pressing both a moment apart would put it
+             * off instead of stopping it. */
+            int sounding = alarm_update(now);
+            if (!fade) {
+                BLDCNT = 0x0084;
+                BLDY = (unsigned short)((now - ring_started) % 1000 < 500 && (now - ring_started) % 250 < 125 ? 7 : 0);
+            }
+            const Alarm *a = &alarms.a[ring_idx];
+            int can = a->snooze && (!a->snooze_limit || ring_snoozes < a->snooze_limit);
+            int act = 0;                     /* 1 put off, 2 stopped */
+            if ((held & (K_L | K_R)) == (K_L | K_R)) act = 2;
+            else if (hit & (K_L | K_R)) shoulder_wait = 9;
+            else if (shoulder_wait && --shoulder_wait == 0 && can) act = 1;
+            if (!sounding) act = 2;          /* rang itself out */
+            if (act) {
+                alarm_stop();
+                BLDY = 0;
+                if (act == 1) {
+                    snooze_at = now_secs + (u32)a->snooze * 60;
+                    snooze_idx = ring_idx;
+                    snooze_count = ring_snoozes + 1;
+                } else if (snooze_idx == ring_idx) snooze_at = NEVER;
+                load_screen(ring_prev, frac, now);
+                continue;
+            }
+            hit = released = 0;
+        }
+
         /* SELECT alone, on its release: START pressed with it makes it the
          * measurements instead. */
         if (hit & K_SELECT) select_alone = 1;
@@ -709,14 +929,21 @@ int main(void)
             draw_overlay();
             hit &= ~K_START;
         }
-        if ((released & K_SELECT) && select_alone && scr.mode != MODE_SET) {
+        if ((released & K_SELECT) && select_alone &&
+            (scr.mode == MODE_CLOCK || scr.mode == MODE_ALARMS || IS_CHRONO(scr.mode))) {
             select_alone = 0;
-            load_screen(scr.mode == MODE_CLOCK ? chrono_card : MODE_CLOCK, frac, now);
+            load_screen(IS_CHRONO(scr.mode) ? main_card : chrono_card, frac, now);
             continue;
         }
         if (held & K_SELECT) hit &= ~K_START;
 
-        if (scr.mode == MODE_CLOCK) {
+        if (scr.mode == MODE_RING) {
+            /* nothing else while it rings */
+        } else if (scr.mode == MODE_CLOCK) {
+            if (hit & (K_LEFT | K_RIGHT)) {
+                load_screen(MODE_ALARMS, frac, now);
+                continue;
+            }
             if (hit & K_START) {
                 setclock_open(&editor, now_secs);
                 load_screen(MODE_SET, frac, now);
@@ -732,12 +959,61 @@ int main(void)
             live_prev = live;
         } else if (scr.mode == MODE_SET) {
             int res = setclock_step(&editor, held, hit);
-            if (res == SC_SAVE) set_time(editor.secs);
+            if (res == SC_SAVE) {
+                set_time(editor.secs);
+                snooze_at = NEVER;
+                recompute_next();
+                save_now();
+            }
             if (res != SC_EDITING) {
                 frac = tick();
                 load_screen(MODE_CLOCK, frac, now);
                 continue;
             }
+        } else if (scr.mode == MODE_ALARMS) {
+            if (hit & (K_LEFT | K_RIGHT)) {
+                load_screen(MODE_CLOCK, frac, now);
+                continue;
+            }
+            int slot = -1;
+            int res = list_step(&list, &alarms, held, hit, now_secs, &slot);
+            if (res == LIST_CHANGED) { save_now(); recompute_next(); }
+            if (res == LIST_EDIT) {
+                edit_open(&ed, &alarms, slot, 0, 0);
+                load_screen(MODE_ALARM_EDIT, frac, now);
+                continue;
+            }
+            if (res == LIST_NEW) {
+                /* A new one, at the next whole hour. */
+                new_slot = slot;
+                edit_open(&ed, &alarms, -1, alarms_next_id(&alarms),
+                          (int)((now_secs % 86400u / 3600 + 1) % 24) * 60);
+                load_screen(MODE_ALARM_EDIT, frac, now);
+                continue;
+            }
+            if (res != LIST_NONE || hit) panel_dirty = 1;
+        } else if (scr.mode == MODE_ALARM_EDIT) {
+            int res = edit_step(&ed, held, hit, released);
+            if (res != AE_EDITING) {
+                int at = ed.slot >= 0 ? ed.slot : new_slot;
+                if (res == AE_SAVE) {
+                    /* Kept, and on: whoever edits an alarm means it to ring. */
+                    Alarm w = ed.w;
+                    w.used = 1;
+                    alarm_switch(&w, 1, now_secs);
+                    alarms.a[at] = w;
+                    if (snooze_idx == at) snooze_at = NEVER;
+                    int order[MAX_ALARMS], n = alarms_sorted(&alarms, order);
+                    for (int k = 0; k < n; k++) if (order[k] == at) list.sel = k;
+                } else if (res == AE_DELETE) {
+                    alarms.a[at].used = 0;
+                    if (snooze_idx == at) snooze_at = NEVER;
+                }
+                if (res != AE_CANCEL) { save_now(); recompute_next(); }
+                load_screen(MODE_ALARMS, frac, now);
+                continue;
+            }
+            if (hit || released || (held & (K_UP | K_DOWN | K_LEFT | K_RIGHT))) panel_dirty = 1;
         } else {
             if (hit & (K_LEFT | K_RIGHT)) {
                 int n = MODE_HOURGLASS - MODE_STOPWATCH + 1;

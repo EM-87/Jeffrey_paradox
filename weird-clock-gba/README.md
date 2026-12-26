@@ -92,7 +92,48 @@ dentro de la fila, ← → pasan de una tarjeta a otra, y SELECT recuerda la
   minuto) y la pantalla destella; desde otra tarjeta se salta a la cuenta
   atrás. Cualquier botón lo calla.
 
-Siguiente: la fase 4 (alarmas, recordatorios y calendario, con guardado).
+**Fase 4, primera parte: alarmas y guardado.**
+
+Las tarjetas principales son ahora dos, el reloj y las alarmas: ← → pasan de
+una a otra, y SELECT va a los cronómetros y vuelve a la última de ellas.
+
+- **La tarjeta de alarmas:** la lista, por hora. A la derecha, la esfera con
+  la hora de la seleccionada y, en la ventana, cuánto falta («EN 7H12»).
+
+  | Botón | Hace |
+  |---|---|
+  | ↑ ↓ | Elige la alarma |
+  | A | La edita |
+  | R | Una nueva, a la próxima hora en punto |
+  | L | La enciende o la apaga |
+
+  Al apagar una que se repite, durante 4 s se ofrece «L SOLO PRÓXIMA»: otra
+  L la deja encendida y se salta solo la siguiente vez (la burbuja de
+  Android). Una alarma de una vez se apaga sin más.
+- **El editor**, campo a campo como al poner en hora:
+
+  | Botón | Hace |
+  |---|---|
+  | L R | Campo anterior / siguiente |
+  | Hora: ↑↓, A+↑↓ | Minuto, hora |
+  | Hora: ← →, A | Cuál de sus horas (hasta 4); A añade una o quita la que se ve |
+  | Días: ← →, A, ↑↓ | El día, ponerlo o quitarlo; cada día, laborables, fin de semana, una vez |
+  | Posponer | Nada, 5 o 10 minutos |
+  | Límite | Sin límite, o 1, 2, 3, 5 o 10 veces |
+  | Borrar | A |
+  | START / B | Guarda (y la enciende) / sale sin guardar |
+- **Cuando suena:** pita y destella, desde cualquier tarjeta, hasta 3 minutos.
+  **L o R** la pospone; **L+R** la apaga (con la tapa de la SP cerrada son los
+  únicos botones a mano). Una sola tecla espera 150 ms por si llega la otra.
+  Una alarma de una vez se apaga sola cuando han sonado todas sus horas.
+- **En la tarjeta del reloj:** la siguiente alarma (o la pospuesta) en el
+  panel, y un punto en el borde de la esfera por cada una que suena en las
+  próximas 12 horas, donde estará la horaria.
+- **Guardado en la SRAM del cartucho:** las alarmas, la última duración de la
+  cuenta atrás y el desfase del RTC cuando no se deja escribir (mGBA).
+  Se escribe al cambiar algo.
+
+Siguiente: el resto de la fase 4 (recordatorios y calendario).
 
 ## Compilar
 
@@ -116,6 +157,14 @@ make shots
 La ROM en mGBA, con el RTC activado, pulsando botones y sacando fotos a
 `build/shots/`. Con `NORTC=1 ./tools/shots.sh build/weirdclock.gba
 build/shots_nortc` se ve sin RTC.
+
+```bash
+SCENE=alarmas ./tools/shots.sh build/weirdclock.gba build/shots_a
+```
+
+El escenario de las alarmas: crea dos para dentro de tres y cuatro minutos,
+reinicia el emulador para comprobar el guardado, y espera a que suenen
+(unos cinco minutos). Cada pasada empieza con la partida en blanco.
 
 Herramientas: `gcc`, ImageMagick, `arm-none-eabi-gcc` (en Ubuntu,
 `gcc-arm-none-eabi` y `libnewlib-arm-none-eabi`), y para las fotos
@@ -147,11 +196,15 @@ irá al cartucho.
   - `wind.c`, `spring.h`: la cuerda y el muelle.
   - `chrono.c`: cronómetro, vueltas y trampas, cuenta atrás, imanes y reloj
     de arena, en milisegundos y sin dibujo.
+  - `alarm.c`: las alarmas y cuándo suenan; `alarmui.c`, su tarjeta, su
+    editor y la pantalla de sonar.
+  - `save.c`: lo guardado, empaquetado con suma de control.
   - `screens.c`: lo que hay en cada pantalla.
 - `gba/`: la consola.
   - `main.c`: el bucle, la hora y el dibujo por rectángulos.
   - `rtc.c`: el chip S-3511.
   - `sound.c`: el pitido de la alarma.
+  - `sram.c`: la SRAM del cartucho.
   - `crt0.s`, `gba.ld`: del Tetris, con un hueco en 0x0C0–0x0CF para el
     puerto del RTC.
 - `host/`: las pantallas a PNG en el PC.

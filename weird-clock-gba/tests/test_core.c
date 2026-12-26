@@ -8,6 +8,10 @@
 #include "../src/keys.h"
 #include "../src/wind.h"
 #include "../src/chrono.h"
+#include "../src/alarm.h"
+#include "../src/save.h"
+#include "../src/alarmui.h"
+#include "../src/keys.h"
 #include "../src/render.h"
 #include <string.h>
 #include <math.h>
@@ -400,8 +404,270 @@ static void test_countdown(void)
     CHECK(!strcmp(b, "-00:01:50"));
 }
 
+
+/* ---- alarms: AlarmTest, AlarmSchedulerTest, SkipOnceTest, the rim ------ */
+
+static u32 when_(int y, int mo, int d, int h, int mi) { return at(y, mo, d, h, mi, 0); }
+#define at(y, mo, d, h, mi) when_(y, mo, d, h, mi)
+
+static Alarm al(int h, int m, int days)
+{
+    Alarm a;
+    alarm_new(&a, 1, h * 60 + m);
+    a.days = (u8)days;
+    return a;
+}
+
+static void field(u32 s, DateTime *t) { civil_from_secs(s, t); }
+
+static void test_alarms(void)
+{
+    DateTime t;
+    /* AlarmTest */
+    Alarm a = al(7, 0, 0);
+    CHECK(alarm_once(&a));
+    a.days = ALL_DAYS;
+    CHECK(!alarm_once(&a));
+    a.days = WEEKDAYS;
+    for (int w = 0; w < 7; w++) CHECK(alarm_rings_on(&a, w) == (w >= 1 && w <= 5));
+    a.days = WEEKENDS;
+    for (int w = 0; w < 7; w++) CHECK(alarm_rings_on(&a, w) == (w == 0 || w == 6));
+    CHECK((WEEKDAYS | WEEKENDS) == ALL_DAYS && (WEEKDAYS & WEEKENDS) == 0);
+    a = al(14, 0, ALL_DAYS);
+    a.times[1] = 22 * 60; a.times[2] = 8 * 60; a.times[3] = 14 * 60; a.ntimes = 4;
+    u16 ts[MAX_TIMES];
+    CHECK(alarm_all_times(&a, ts) == 3 && ts[0] == 480 && ts[1] == 840 && ts[2] == 1320);
+
+    /* AlarmSchedulerTest: Wednesday 15 July 2026, 10:15. */
+    u32 wed = at(2026, 7, 15, 10, 15);
+    field(alarm_next(&(Alarm){0}, 0), &t);              /* (no crash on an empty one) */
+    a = al(18, 30, ALL_DAYS); field(alarm_next(&a, wed), &t);
+    CHECK(t.day == 15 && t.hour == 18 && t.min == 30);
+    a = al(7, 0, ALL_DAYS); field(alarm_next(&a, wed), &t);
+    CHECK(t.day == 16 && t.hour == 7);
+    a = al(10, 15, ALL_DAYS); field(alarm_next(&a, wed), &t);
+    CHECK(t.day == 16);
+    a = al(7, 0, WEEKDAYS); field(alarm_next(&a, at(2026, 7, 17, 20, 0)), &t);
+    CHECK(t.wday == 1 && t.day == 20);
+    a = al(9, 0, WEEKENDS); field(alarm_next(&a, wed), &t);
+    CHECK(t.wday == 6 && t.day == 18);
+    a = al(7, 0, 0); field(alarm_next(&a, wed), &t);
+    CHECK(t.day == 16 && t.hour == 7);
+    Alarm pills = al(8, 0, ALL_DAYS);
+    pills.times[1] = 14 * 60; pills.times[2] = 22 * 60; pills.ntimes = 3;
+    field(alarm_next(&pills, wed), &t);
+    CHECK(t.day == 15 && t.hour == 14);
+    field(alarm_next(&pills, at(2026, 7, 15, 23, 30)), &t);
+    CHECK(t.day == 16 && t.hour == 8);
+    /* Always in the future, and a weekday alarm always on a weekday. */
+    int ok = 1;
+    for (int h = 0; h < 24; h++)
+        for (int m = 0; m < 3; m++) {
+            int masks[3] = {ALL_DAYS, WEEKDAYS, WEEKENDS};
+            a = al(h, 7 * m, masks[m]);
+            for (int nh = 0; nh < 24; nh += 5) {
+                u32 now = at(2026, 7, 15, nh, 30), n = alarm_next(&a, now);
+                field(n, &t);
+                if (n <= now || !alarm_rings_on(&a, t.wday)) ok = 0;
+            }
+        }
+    CHECK(ok);
+    a = al(7, 0, ALL_DAYS); field(alarm_next(&a, at(2026, 7, 31, 22, 0)), &t);
+    CHECK(t.month == 8 && t.day == 1);
+    field(alarm_next(&a, at(2026, 12, 31, 22, 0)), &t);
+    CHECK(t.year == 2027 && t.month == 1 && t.day == 1);
+
+    /* SkipOnceTest */
+    a = al(9, 0, ALL_DAYS);
+    u32 first = alarm_next(&a, wed);
+    alarm_skip_next(&a, wed);
+    CHECK(a.enabled && a.skipped == first && alarm_skipping(&a, wed));
+    CHECK(alarm_next(&a, wed) == first + 86400);
+    CHECK(alarm_next(&a, first + 10) == first + 86400);   /* only one let off */
+    CHECK(alarm_next(&a, first + 86400 + 10) == first + 2 * 86400);
+    CHECK(!alarm_skipping(&a, first + 10));                /* been and gone */
+    alarm_switch(&a, 1, wed);
+    CHECK(a.skipped == 0 && alarm_next(&a, wed) == first);
+    alarm_switch(&a, 0, wed);
+    CHECK(!a.enabled && a.skipped == 0);
+
+    /* A one-shot with two hours rings at each once, then switches off. */
+    a = al(12, 0, 0);
+    a.times[1] = 18 * 60; a.ntimes = 2;
+    alarm_switch(&a, 1, wed);
+    CHECK(a.armed == wed);
+    u32 left[MAX_TIMES];
+    CHECK(alarm_left(&a, wed, left) == 2);
+    alarm_rang(&a, at(2026, 7, 15, 12, 0));
+    CHECK(a.enabled);
+    CHECK(alarm_left(&a, at(2026, 7, 15, 12, 0), left) == 1);
+    alarm_rang(&a, at(2026, 7, 15, 18, 0));
+    CHECK(!a.enabled);
+    /* Its hours gone (ten minutes late), it is armed again from now. */
+    a = al(12, 0, 0);
+    alarm_switch(&a, 1, wed);
+    CHECK(alarm_since_when(&a, at(2026, 7, 15, 12, 20)) && a.armed == at(2026, 7, 15, 12, 20));
+    CHECK(!alarm_since_when(&a, at(2026, 7, 15, 12, 21)));
+    /* The clock put back. */
+    CHECK(alarm_since_when(&a, wed) && a.armed == wed);
+
+    /* The list. */
+    static Alarms l;
+    for (int i = 0; i < MAX_ALARMS; i++) l.a[i].used = 0;
+    alarm_new(&l.a[3], 1, 9 * 60);
+    alarm_new(&l.a[0], 2, 7 * 60);
+    alarm_new(&l.a[5], 3, 7 * 60);
+    int ord[MAX_ALARMS];
+    CHECK(alarms_sorted(&l, ord) == 3 && ord[0] == 0 && ord[1] == 5 && ord[2] == 3);
+    CHECK(alarms_next_id(&l) == 4);
+    u32 when;
+    CHECK(alarms_next(&l, wed, &when) == 0 && when == at(2026, 7, 16, 7, 0));
+    l.a[0].enabled = 0;
+    CHECK(alarms_next(&l, wed, &when) == 5 && when == at(2026, 7, 16, 7, 0));
+    l.a[5].enabled = 0;
+    CHECK(alarms_next(&l, wed, &when) == 3 && when == at(2026, 7, 16, 9, 0));
+    l.a[3].enabled = 0;
+    CHECK(alarms_next(&l, wed, &when) == -1 && when == NEVER);
+
+    /* The rim: an alarm with two hours is two marks; a day it does not
+     * ring has none; the one let off is not marked. (AlarmsOnTheRimTest,
+     * 22 December 2026 a Tuesday.) */
+    for (int i = 0; i < MAX_ALARMS; i++) l.a[i].used = 0;
+    l.a[0] = al(7, 0, ALL_DAYS);
+    l.a[0].times[1] = 19 * 60; l.a[0].ntimes = 2;
+    u32 marks[8], tue = at(2026, 12, 22, 0, 0);
+    CHECK(alarms_rings_between(&l, tue, 86400, tue, marks, 8) == 2);
+    l.a[0].days = 1 << 1;                                  /* Mondays */
+    CHECK(alarms_rings_between(&l, tue, 86400, tue, marks, 8) == 0);
+    l.a[0].days = ALL_DAYS;
+    alarm_skip_next(&l.a[0], tue);
+    CHECK(alarms_rings_between(&l, tue, 86400, tue, marks, 8) == 1 && marks[0] == at(2026, 12, 22, 19, 0));
+    l.a[0].enabled = 0;
+    CHECK(alarms_rings_between(&l, tue, 86400, tue, marks, 8) == 0);
+}
+
+
+static void test_save(void)
+{
+    static SaveData d, e;
+    static u8 buf[SAVE_BYTES];
+    save_defaults(&d);
+    d.rtc_offset = -3600;
+    d.countdown_ms = 90000;
+    alarm_new(&d.alarms.a[2], 7, 7 * 60 + 30);
+    d.alarms.a[2].days = WEEKDAYS;
+    d.alarms.a[2].times[1] = 1200; d.alarms.a[2].ntimes = 2;
+    d.alarms.a[2].skipped = 123456789;
+    int n = save_pack(&d, buf);
+    CHECK(n <= SAVE_BYTES);
+    CHECK(save_unpack(&e, buf));
+    CHECK(e.rtc_offset == -3600 && e.countdown_ms == 90000);
+    CHECK(e.alarms.a[2].used && e.alarms.a[2].days == WEEKDAYS && e.alarms.a[2].times[0] == 450);
+    CHECK(e.alarms.a[2].ntimes == 2 && e.alarms.a[2].times[1] == 1200);
+    CHECK(e.alarms.a[2].skipped == 123456789 && e.alarms.a[2].id == 7 && !e.alarms.a[0].used);
+    /* A byte changed, a blank save: the defaults. */
+    buf[40] ^= 1;
+    CHECK(!save_unpack(&e, buf) && e.countdown_ms == 300000 && !e.alarms.a[2].used);
+    for (int i = 0; i < SAVE_BYTES; i++) buf[i] = 0xFF;
+    CHECK(!save_unpack(&e, buf));
+}
+
+
+/* One frame of buttons: what is held, and what was not held the frame before. */
+static unsigned ui_prev;
+static int list_press(AlarmList *l, Alarms *as, unsigned held, u32 now, int *slot)
+{
+    int r = list_step(l, as, held, held & ~ui_prev, now, slot);
+    ui_prev = held;
+    int r2 = list_step(l, as, 0, 0, now, slot);
+    ui_prev = 0;
+    return r != LIST_NONE ? r : r2;
+}
+static int edit_press(AlarmEdit *e, unsigned held)
+{
+    int r = edit_step(e, held, held & ~ui_prev, 0);
+    int r2 = edit_step(e, 0, 0, held);
+    return r != AE_EDITING ? r : r2;
+}
+
+static void test_alarmui(void)
+{
+    static Alarms as;
+    for (int i = 0; i < MAX_ALARMS; i++) as.a[i].used = 0;
+    u32 wed = at(2026, 7, 15, 10, 15);
+    alarm_new(&as.a[0], 1, 7 * 60);            /* every day */
+    alarm_new(&as.a[1], 2, 9 * 60);
+    as.a[1].days = 0;                          /* once */
+    AlarmList l;
+    list_open(&l);
+    int slot;
+    /* L on a repeating one: off, and the offer; L again takes it. */
+    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED);
+    CHECK(!as.a[0].enabled && l.offer > 0);
+    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED);
+    CHECK(as.a[0].enabled && as.a[0].skipped == at(2026, 7, 16, 7, 0) && !l.offer);
+    /* Off again, the offer let go by: L is plainly on. */
+    list_press(&l, &as, K_L, wed, &slot);
+    for (int i = 0; i < OFFER_FRAMES; i++) list_step(&l, &as, 0, 0, wed, &slot);
+    CHECK(!l.offer);
+    list_press(&l, &as, K_L, wed, &slot);
+    CHECK(as.a[0].enabled && as.a[0].skipped == 0);
+    /* Down, to the one-shot: off without an offer. */
+    list_press(&l, &as, K_DOWN, wed, &slot);
+    CHECK(list_selected(&l, &as) == 1);
+    list_press(&l, &as, K_L, wed, &slot);
+    CHECK(!as.a[1].enabled && !l.offer);
+    CHECK(list_press(&l, &as, K_A, wed, &slot) == LIST_EDIT && slot == 1);
+    CHECK(list_press(&l, &as, K_R, wed, &slot) == LIST_NEW && slot == 2);
+
+    /* The editor. */
+    AlarmEdit e;
+    edit_open(&e, &as, 0, 0, 0);
+    CHECK(e.w.times[0] == 420 && e.field == F_TIME);
+    edit_press(&e, K_UP);
+    CHECK(e.w.times[0] == 421);
+    edit_press(&e, K_A | K_DOWN);
+    CHECK(e.w.times[0] == 361);
+    CHECK(e.a_alone == 0);
+    edit_press(&e, K_RIGHT);                    /* to "a new one" */
+    CHECK(e.t == 1);
+    edit_press(&e, K_A);                        /* added: an hour after */
+    CHECK(e.w.ntimes == 2 && e.w.times[1] == 421);
+    edit_press(&e, K_A);                        /* and taken away */
+    CHECK(e.w.ntimes == 1);
+    edit_press(&e, K_R);
+    CHECK(e.field == F_DAYS);
+    edit_press(&e, K_A);                        /* Monday out */
+    CHECK(e.w.days == (ALL_DAYS & ~2));
+    edit_press(&e, K_UP);                       /* back to a preset */
+    CHECK(e.w.days == ALL_DAYS);
+    edit_press(&e, K_DOWN);
+    CHECK(e.w.days == WEEKDAYS);
+    edit_press(&e, K_R);
+    edit_press(&e, K_UP);
+    CHECK(e.w.snooze == 10);
+    edit_press(&e, K_L); edit_press(&e, K_L); edit_press(&e, K_L);
+    CHECK(e.field == F_DELETE);
+    CHECK(edit_press(&e, K_A) == AE_DELETE);
+    CHECK(edit_press(&e, K_START) == AE_SAVE);
+    /* A new one has no delete. */
+    edit_open(&e, &as, -1, 9, 8 * 60);
+    edit_press(&e, K_L);
+    CHECK(e.field == F_LIMIT && e.w.id == 9 && e.w.times[0] == 480);
+
+    char buf[24];
+    alarm_label(buf, &as.a[0], wed);
+    CHECK(!strcmp(buf, "EN 20H45"));
+    alarm_note(buf, &as, wed);
+    CHECK(!strcmp(buf, "JUE 07:00"));
+}
+
+#undef at
 int main(void)
 {
+    test_alarmui();
+    test_save();
+    test_alarms();
     test_stopwatch();
     test_countdown();
     test_civil();

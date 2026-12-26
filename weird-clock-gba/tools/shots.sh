@@ -6,11 +6,18 @@
 #
 # Keys are mGBA's defaults: arrows = D-pad, X = A, Z = B, A = L, S = R,
 # Return = START, BackSpace = SELECT.
+# SCENE=alarmas runs the alarms' scenario instead of the clock's and the
+# chronographs'.
 set -e
 ROM=$1
 OUT=$2
 mkdir -p "$OUT"
 MGBA=$(command -v mgba || echo /usr/games/mgba)
+# A copy of the ROM in a folder of its own: mGBA keeps the save beside it,
+# and every run starts with a blank one.
+RUN=$(mktemp -d)
+cp "$ROM" "$RUN/wc.gba"
+ROM=$RUN/wc.gba
 
 # mGBA turns the RTC on only for the cartridges it knows (Pokémon, Boktai)
 # or that an override section of its config.ini names, by game code;
@@ -28,17 +35,58 @@ Xvfb $DISPLAY_NUM -screen 0 760x520x24 >/dev/null 2>&1 &
 XPID=$!
 export DISPLAY=$DISPLAY_NUM
 sleep 1
-SDL_AUDIODRIVER=dummy "$MGBA" -3 "$ROM" >/dev/null 2>&1 &
-MPID=$!
+start() {
+    SDL_AUDIODRIVER=dummy "$MGBA" -3 "$ROM" >/dev/null 2>&1 &
+    MPID=$!
+    sleep 3
+    WIN=$(xdotool search --onlyvisible --name . | head -1)
+    xdotool windowfocus --sync "$WIN" 2>/dev/null || true
+}
 trap 'kill $MPID $XPID 2>/dev/null' EXIT
-sleep 3
-WIN=$(xdotool search --onlyvisible --name . | head -1)
-xdotool windowfocus --sync "$WIN" 2>/dev/null || true
+start
 
 shot() { import -window "$WIN" "$OUT/$1.png"; }
 # Each key held for a third of a second: a press shorter than one pass of
 # the ROM's loop would be missed, and a slow loop is what is being measured.
 key() { for k in "$@"; do xdotool keydown "$k"; sleep 0.35; xdotool keyup "$k"; sleep 0.2; done; }
+# A short press, under the ROM's repeat delay, n times.
+tap() { i=0; while [ $i -lt "$2" ]; do xdotool keydown "$1"; sleep 0.08; xdotool keyup "$1"; sleep 0.08; i=$((i+1)); done; }
+
+if [ "$SCENE" = alarmas ]; then
+    sleep 1; shot a1_reloj
+    key Right; sleep 0.5; shot a2_sin_alarmas
+    # Two alarms, three and four minutes from now. A new one comes at the
+    # next whole hour: A+down takes it to this hour, up the minutes.
+    H=$(date +%-H); M=$(date +%-M); S=$(date +%-S)
+    K=$((M + 3)); [ "$S" -gt 40 ] && K=$((K + 1))
+    key s; sleep 0.5; shot a3_nueva
+    xdotool keydown x; tap Down 1; xdotool keyup x; tap Up $K
+    sleep 0.3; shot a4_puesta
+    key Return; sleep 0.5
+    key s; xdotool keydown x; tap Down 1; xdotool keyup x; tap Up $((K + 1))
+    # The second, once only.
+    key s; tap Down 3; sleep 0.3; shot a5_dias
+    key Return; sleep 0.5; shot a6_lista
+    # Off and on again with the save: the emulator closed and opened.
+    sleep 1; kill $MPID; sleep 1; start; sleep 1
+    key Right; sleep 0.5; shot a7_guardadas
+    key Left; sleep 0.8; shot a8_reloj_con_marcas
+    # The first rings: L alone puts it off.
+    while [ "$(date +%-M)" -ne $((K % 60)) ]; do sleep 1; done
+    sleep 3; shot a9_suena
+    key a; sleep 1; shot a10_pospuesta
+    # The second: L and R together stop it.
+    while [ "$(date +%-M)" -ne $(( (K + 1) % 60 )) ]; do sleep 1; done
+    sleep 3; shot a11_suena_otra
+    xdotool keydown a keydown s; sleep 0.3; xdotool keyup a keyup s; sleep 1; shot a12_apagada
+    # The card: L switches the first off, and L again takes the offer.
+    key Right; sleep 0.5; key a; sleep 0.3; shot a13_oferta
+    key a; sleep 0.3; shot a14_salta_la_proxima
+    # Delete the second: A, L to the last field, A.
+    key Down x; sleep 0.4; key a; sleep 0.3; shot a15_borrar
+    key x; sleep 0.5; shot a16_borrada
+    exit 0
+fi
 
 # The clock card as it comes up, then a second later (the hands moving).
 sleep 1; shot 1_reloj
