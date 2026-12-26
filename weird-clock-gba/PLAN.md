@@ -225,8 +225,10 @@ en la GBA (ROM), con las proporciones, colores y tamaños de la app de Android:
 
 ### Medidas
 
-Tomadas en mGBA 0.10.2 con el contador de ciclos de la consola. En hardware
-pueden variar algo.
+Tomadas en mGBA 0.10.2 con el contador de ciclos de la consola. **En una GBA
+de verdad (EZ-Flash IV, 26-12-2026) coinciden**: escena 1, panel 36 % igual,
+esfera 243 ms frente a 239 ms. Las manecillas dieron 46 %; el peor caso
+depende del ángulo del segundero, así que la tabla vale para planificar.
 
 | Escena | Manecillas (peor fotograma) | Panel | Esfera al entrar |
 |---|---|---|---|
@@ -262,9 +264,13 @@ la imagen original.
   Falta verlos en una pantalla de GBA de verdad.
 - **Los romanos a 120 px** caben justos.
 - **El segundero de la subesfera de 80** es una línea de un píxel.
-- **Las capturas no llevan la corrección de color de la pantalla de la GBA**,
-  que apaga mucho los colores. Los temas, pensados para OLED, hay que
-  probarlos en hardware.
+- **En la GBA de verdad los oscuros se levantan.** Probado con el tema
+  Medianoche: el fondo de página (#10121A) se ve gris azulado, y la esfera
+  apenas se distingue de él. Los dígitos apagados del siete segmentos se ven
+  demasiado. El rojo del segundero, el blanco y el cian se leen bien, y el
+  antialias se ve suave. Los temas necesitan una versión para la GBA: oscuros
+  más oscuros y más contraste entre página y esfera, o una curva de
+  corrección aplicada a todos los colores al compilar.
 
 **Rendimiento:**
 - **Un reloj que marca segundos a saltos cabe:** un fotograma pesado por
@@ -292,9 +298,10 @@ la imagen original.
 1. Versión de referencia y estrategia para mantener las dos bases de código.
 2. Si el EZ-Flash IV tiene RTC, y cómo detectan el RTC mGBA y el cartucho
    definitivo en una ROM casera.
-3. La maqueta en una GBA de verdad: colores, legibilidad del 3×5, dientes de
-   sierra. La ROM lleva la cabecera arreglada y debería arrancar en el
-   EZ-Flash IV; está sin probar en hardware.
+3. La maqueta en una GBA de verdad. **Arranca en el EZ-Flash IV** y mide lo
+   mismo que mGBA. Hecho: escena 1, tema Medianoche (ver Conclusiones).
+   Falta: los otros temas, el 3×5 (escenas 2 y 4), el segundero continuo, y
+   en qué modelo y con qué luz.
 4. RTC en UTC o en hora local.
 5. Tipo de guardado del cartucho definitivo.
 6. Rendimiento con todo a la vez: arena, sombras de manecillas, burbujas.
