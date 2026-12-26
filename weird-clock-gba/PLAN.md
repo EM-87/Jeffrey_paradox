@@ -270,18 +270,19 @@ la imagen original.
 - **La carta de color** se fotografió en los cuatro modos con tres luces
   (brillo bajo a oscuras, brillo alto a oscuras, brillo alto con la
   habitación iluminada). Conclusiones:
-  - El negro de la pantalla no es negro: el nivel 0 es un gris azulado, y
-    los primeros escalones de la rampa (hasta el nivel 4–5 de 31,
-    aproximadamente, según las fotos) no se distinguen de él.
-  - **La corrección de gamma no lo arregla, lo empeora.** No puede bajar de
-    ese negro: lo único que hace es llevar más niveles oscuros a él. Con
-    gamma 1,6 y 2,0, la esfera de Medianoche (nivel 3–5) y la página (2–3)
-    se vuelven el mismo color, el aro casi desaparece, y lo mismo pasa con la
-    esfera de Sunset y los colores oscuros de Ivory y Daylight.
-  - **Decisión: sin corrección.** En cambio, cada tema necesita una revisión
-    para la GBA: que nada que deba distinguirse dependa de diferencias por
-    debajo del nivel 5 aproximadamente (esfera frente a página, aro, marcas
-    menores, dígitos apagados). Se hace al compilar y no cuesta nada.
+  - **A ojo, la pantalla distingue el primer escalón de la rampa de grises
+    (nivel 1 de 31) del negro**, a oscuras con brillo bajo, con la
+    habitación iluminada y brillo bajo, y aún mejor con brillo alto. El gris
+    azulado y los oscuros fundidos de las fotos son de la cámara, no de la
+    pantalla.
+  - **Decisión: sin corrección de color y temas tal cual.** La corrección de
+    gamma solo junta niveles oscuros en el negro (en las fotos, con gamma
+    1,6 y 2,0, la esfera de Medianoche y la página quedan del mismo color),
+    así que no se usa.
+  - **Para leer fotos de la pantalla:** la carta (R, sin corrección) sirve de
+    referencia de calibración de la cámara. Lo que en una foto parezca
+    fundido o grisáceo se compara con la carta en la misma luz antes de
+    tocar un color.
   - Los colores claros y saturados se ven bien en las tres luces.
 
 **Rendimiento:**
@@ -313,9 +314,8 @@ la imagen original.
 3. La maqueta en una GBA de verdad. **Arranca en el EZ-Flash IV** y mide lo
    mismo que mGBA. Hecho: escena 1, tema Medianoche (ver Conclusiones).
    Consola: GBA SP AGS-101. Hecha también la carta de color (ver
-   Conclusiones). Falta: los otros temas, el 3×5 (escenas 2 y 4), el
-   segundero continuo, y saber a ojo desde qué nivel se distingue un gris
-   del negro.
+   Conclusiones): a ojo se distinguen todos los niveles. Falta: los otros
+   temas, el 3×5 (escenas 2 y 4) y el segundero continuo.
 4. RTC en UTC o en hora local.
 5. Tipo de guardado del cartucho definitivo.
 6. Rendimiento con todo a la vez: arena, sombras de manecillas, burbujas.
