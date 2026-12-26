@@ -15,7 +15,7 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -Wno-missing-field-initializers -O1 -g
 SAN     := -fsanitize=address,undefined -fno-sanitize-recover=all
 BUILD   := build
-CORE    := src/render.c src/font.c src/civil.c src/setclock.c src/screens.c src/wind.c src/chrono.c src/alarm.c src/save.c src/alarmui.c src/reminder.c src/calendar.c src/keyboard.c src/remindui.c src/digital.c
+CORE    := src/render.c src/font.c src/civil.c src/setclock.c src/screens.c src/wind.c src/chrono.c src/alarm.c src/save.c src/alarmui.c src/reminder.c src/calendar.c src/keyboard.c src/remindui.c src/digital.c src/place.c src/sun.c src/sundial.c
 HDRS    := $(wildcard src/*.h) src/mechtab.h
 
 .PHONY: all test gba shots clean FORCE
@@ -37,7 +37,7 @@ test: $(BUILD)/test_core
 	./$(BUILD)/test_core
 
 $(BUILD)/weirdclock_host: $(CORE) $(HDRS) host/main.c | $(BUILD)
-	$(CC) $(CFLAGS) $(SAN) $(CORE) host/main.c -o $@
+	$(CC) $(CFLAGS) $(SAN) $(CORE) host/main.c -o $@ -lm
 
 $(BUILD)/png/reloj_rtc.png: $(BUILD)/weirdclock_host
 	./$(BUILD)/weirdclock_host $(BUILD)
@@ -58,12 +58,12 @@ GBAFIX   := $(BUILD)/gbafix
 gba: $(ROM)
 
 $(GBAFIX): tools/gbafix/gbafix.c | $(BUILD)
-	$(CC) -O2 -w $< -o $@
+	$(CC) -O2 -w $< -o $@ -lm
 
 # The build's date goes into the ROM (gba/main.c: where a clock with no RTC
 # starts), so it is linked again every time.
 $(BUILD)/weirdclock.elf: $(CORE) $(HDRS) $(GBASRC) gba/rtc.h gba/sound.h gba/sram.h gba/gba.ld FORCE | $(BUILD)
-	$(ARMCC) $(ARMFLAGS) $(ARMLD) $(GBASRC) $(CORE) -o $@
+	$(ARMCC) $(ARMFLAGS) $(ARMLD) $(GBASRC) $(CORE) -o $@ -lm
 
 $(ROM): $(BUILD)/weirdclock.elf $(GBAFIX)
 	$(ARMCOPY) -O binary $< $@

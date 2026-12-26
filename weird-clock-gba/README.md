@@ -196,8 +196,33 @@ La tarjeta del reloj tiene ahora dos esferas, las agujas y la digital:
   hora.
 - **Guardado, versión 3:** la esfera y el mecanismo.
 
-Siguiente: el resto de la fase 5 (reloj de sol y nocturnal, reloj de un
-electrón, burbujas).
+**Fase 5, segunda parte: el reloj de sol.**
+
+La tercera esfera (**L o R** hasta llegar a ella). Un reloj horizontal,
+redondo, puesto como debe, con el mediodía hacia el polo:
+
+- **Las líneas horarias son las de la latitud** (tan θ = sen φ · tan H),
+  con sus números romanos y las medias horas en el borde.
+- **La sombra cae donde la pone el sol**, tan larga como la hace, y de
+  noche no hay. En el ecuador el reloj no sirve, y lo dice.
+- **El lema del día**, en latín, alrededor del borde.
+- **A** enciende la sombra azul de la hora oficial: donde caería la
+  sombra si el sol llevara la hora del reloj. La distancia entre las dos
+  es la ecuación del tiempo, el sitio dentro del huso y el horario de
+  verano.
+- **A la izquierda, la hora solar**, el lugar y la salida y puesta del sol
+  (o el sol de medianoche, o la noche polar).
+- **↑ ↓ cambian el lugar**, entre 58 ciudades: las españolas primero, y el
+  resto del mundo de oeste a este. Cada una lleva su huso y su horario de
+  verano, que hacen falta porque el RTC guarda la hora local y el cielo va
+  en hora universal.
+- **El sol** es el `Ephemeris` de Android: la órbita de la Tierra por
+  Kepler, precesión, oblicuidad y ΔT. En doubles, que la consola hace por
+  software, así que se calcula una vez por minuto.
+- **Guardado, versión 4:** el lugar y la sombra azul.
+
+Siguiente: el resto de la fase 5 (el nocturnal, el reloj de un electrón,
+las burbujas).
 
 ## Compilar
 
@@ -241,6 +266,13 @@ SCENE=digital ./tools/shots.sh build/weirdclock.gba build/shots_d
 El de la esfera digital: los cinco mecanismos con las medidas en pantalla,
 el cambio de minuto en las paletas, y el emulador reiniciado (se guarda).
 
+```bash
+SCENE=sol ./tools/shots.sh build/weirdclock.gba build/shots_s
+```
+
+El del reloj de sol: Madrid, McMurdo con su sol de medianoche, la sombra
+azul, el redibujado del minuto y el emulador reiniciado.
+
 El del calendario: cambia de mes, crea un recordatorio con nombre para
 dentro de dos o tres minutos y otro que solo marca, reinicia el emulador,
 espera a que suene, lo apaga y lo borra (unos tres minutos).
@@ -282,6 +314,8 @@ irá al cartucho.
     teclado.
   - `digital.c`: la esfera digital y sus mecanismos; `mechtab.h`, cómo se
     mueven (`tools/gen_mech.py`).
+  - `place.c`: las ciudades, sus husos y sus horarios de verano.
+  - `sun.c`: dónde está el sol; `sundial.c`, el reloj de sol.
   - `save.c`: lo guardado, empaquetado con suma de control.
   - `screens.c`: lo que hay en cada pantalla.
 - `gba/`: la consola.

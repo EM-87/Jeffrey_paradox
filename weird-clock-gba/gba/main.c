@@ -45,6 +45,7 @@
 #include "../src/remindui.h"
 #include "../src/calendar.h"
 #include "../src/digital.h"
+#include "../src/sundial.h"
 #include "../src/save.h"
 #include "rtc.h"
 #include "sound.h"
@@ -276,8 +277,9 @@ static void recompute_next(void)
     rem_idx = rems_next_ring(&reminders, now_secs, &rem_at);
 }
 
-/* The clock card's face: the hands, or digits. */
-static int face_mode(void) { return sd.face ? MODE_DIGITAL : MODE_CLOCK; }
+/* The clock card's face: the hands, digits, or the sundial. */
+static int face_mode(void) { return sd.face == 2 ? MODE_SUNDIAL : sd.face ? MODE_DIGITAL : MODE_CLOCK; }
+
 static Digital dg;
 static char dg_note[24];
 static int dg_day;
@@ -554,6 +556,25 @@ static int sand_moved(ms_t now)
     return (a >> 6) != (b >> 6);               /* a quarter of a pixel */
 }
 
+/* The sundial: the sun's declination and equation of time, worked out
+ * once a minute (sun.h), and what the panel shows. */
+static SunDay sun_day;
+static u32 sun_minute = 0xFFFFFFFF;
+static SunPanel sun_shown;
+
+/* The plate and all the panel, into the cache and the frame. */
+static void sundial_full(void)
+{
+    const Place *p = &PLACES[sd.place];
+    sun_minute = disp_secs / 60;
+    sun_day = sun_at(place_to_utc(p, sun_minute * 60));
+    SunSky k;
+    sundial_sky(p, disp_secs, sun_day, sd.sun_civil, &k, &sun_shown);
+    sundial_draw_plate(cache, &k);
+    sundial_draw_panel(cache, &sun_shown, SP_ALL);
+    dma_copy16(back, cache, SCR_W * SCR_H);
+}
+
 /* Everything again: on entering a card. */
 static void load_screen(int mode, int frac, ms_t now)
 {
@@ -576,6 +597,14 @@ static void load_screen(int mode, int frac, ms_t now)
         clock_note(dg_note);
         dg_day = t.day;
         digital_open(&dg, sd.digital_style, hms, date, dg_note, cache, back);
+        draw_overlay();
+        npending = 0;
+        mark(all);
+        return;
+    }
+    if (mode == MODE_SUNDIAL) {
+        main_card = mode;
+        sundial_full();
         draw_overlay();
         npending = 0;
         mark(all);
@@ -766,6 +795,29 @@ static void update(ms_t now)
                 digital_draw_note(cache, back, dg_note);
                 mark(digital_note_rect());
             }
+        }
+        return;
+    }
+    if (scr.mode == MODE_SUNDIAL) {
+        /* The plate once a minute: the shadow moves a quarter of a degree
+         * in that time. The sun's time every second. */
+        if (disp_secs / 60 != sun_minute) {
+            sundial_full();
+            draw_overlay();
+            mark((Rect){0, 0, SCR_W, SCR_H});
+            return;
+        }
+        SunSky k;
+        SunPanel pn;
+        sundial_sky(&PLACES[sd.place], disp_secs, sun_day, sd.sun_civil, &k, &pn);
+        if (pn.solar != sun_shown.solar) {
+            int level = pn.solar >= 0 && sun_shown.solar >= 0 &&
+                        pn.solar / 60 == sun_shown.solar / 60 ? SP_SECONDS : SP_TIME;
+            sundial_draw_panel(cache, &pn, level);
+            Rect r = sundial_panel_rect(level);
+            dma_rect(back, cache, r);
+            mark(r);
+            sun_shown.solar = pn.solar;
         }
         return;
     }
@@ -1091,7 +1143,8 @@ int main(void)
             hit &= ~K_START;
         }
         if ((released & K_SELECT) && select_alone &&
-            (scr.mode == MODE_CLOCK || scr.mode == MODE_DIGITAL || scr.mode == MODE_ALARMS ||
+            (scr.mode == MODE_CLOCK || scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL ||
+             scr.mode == MODE_ALARMS ||
              scr.mode == MODE_CALENDAR ||
              IS_CHRONO(scr.mode))) {
             select_alone = 0;
@@ -1102,10 +1155,10 @@ int main(void)
 
         if (scr.mode == MODE_RING) {
             /* nothing else while it rings */
-        } else if (scr.mode == MODE_CLOCK || scr.mode == MODE_DIGITAL) {
-            /* L and R the face: the hands or digits. */
+        } else if (scr.mode == MODE_CLOCK || scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL) {
+            /* L and R the face: the hands, digits, the sundial. */
             if (hit & (K_L | K_R)) {
-                sd.face = (u8)((sd.face + 1) % FACES);
+                sd.face = (u8)((sd.face + ((hit & K_R) ? 1 : FACES - 1)) % FACES);
                 save_now();
                 load_screen(face_mode(), frac, now);
                 continue;
@@ -1127,6 +1180,21 @@ int main(void)
                     continue;
                 }
             }
+            if (scr.mode == MODE_SUNDIAL) {
+                /* Up and down the place; A the official hour's shadow. */
+                if (hit & (K_UP | K_DOWN)) {
+                    sd.place = (u8)((sd.place + ((hit & K_UP) ? PLACE_COUNT - 1 : 1)) % PLACE_COUNT);
+                    save_now();
+                    load_screen(MODE_SUNDIAL, frac, now);
+                    continue;
+                }
+                if (hit & K_A) {
+                    sd.sun_civil = !sd.sun_civil;
+                    save_now();
+                    load_screen(MODE_SUNDIAL, frac, now);
+                    continue;
+                }
+            }
             /* The calendar to the left, the alarms to the right. */
             if (hit & K_RIGHT) {
                 load_screen(MODE_ALARMS, frac, now);
@@ -1143,7 +1211,7 @@ int main(void)
                 load_screen(MODE_SET, frac, now);
                 continue;
             }
-            if (scr.mode == MODE_DIGITAL) goto drawn;
+            if (scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL) goto drawn;
             /* Once for every frame that went by: when drawing takes longer
              * than a frame (the hour hand wound fast), the hands still
              * turn, and the spring still swings, at their own speed. */

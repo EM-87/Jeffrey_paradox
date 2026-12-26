@@ -196,7 +196,7 @@ pantallas pensadas para el dedo que hay que rediseñar:
 4. Alarmas, recordatorios y calendario, con guardado. **Hecha** (26-12-2026,
    ver abajo).
 5. Digital, reloj de sol y nocturnal, reloj de un electrón, burbujas.
-   **Digital hecha** (26-12-2026, ver abajo).
+   **Digital y reloj de sol hechos** (26-12-2026, ver abajo).
 6. Hemisferio y orrery.
 
 **Coste, por analogía:** el port del Tetris fueron unas 25.000 líneas de C en
@@ -453,6 +453,45 @@ No es un desglose.
 - **Navegación decidida:** L y R cambian de esfera en la tarjeta del reloj,
   donde estaban libres; ↑ ↓ el mecanismo, porque en la digital no hay
   manecillas a las que dar cuerda.
+
+**La fase 5, el reloj de sol:**
+- **Lo que se porta de `Sundial`, `SundialView`, `SolarTime` y `Ephemeris`:**
+  - el reloj horizontal y redondo, con las líneas de la latitud, los
+    números romanos, las medias horas, el gnomon en planta y el lema;
+  - la sombra en tres pasadas que se desvanece en la punta;
+  - la sombra azul de la hora oficial;
+  - «AQVI ESTE RELOJ ES PLANO» en el ecuador.
+- **El lugar.** La consola no sabe dónde está ni tiene base de datos de
+  husos, así que hay una lista de 58 ciudades (`place.c`), cada una con su
+  posición, su huso y su regla de verano: UE, EE. UU., Australia, Nueva
+  Zelanda, Chile, Egipto o ninguna. Las reglas son las de hoy y no se
+  pueden actualizar.
+  - El RTC guarda la hora local; la hora universal sale del lugar.
+  - En la hora que se repite al atrasar, la primera.
+  - La lista solo crece por el final, porque se guarda el índice.
+  - Servirá para las burbujas del reloj mundial.
+- **El sol.** El `Ephemeris` de Android, en C, con doubles de libm: queda a
+  0,003° y 0,05 min del de NOAA en todo el siglo del RTC.
+  - Coste: unos 30 KB de ROM (libm y los doubles por software).
+  - newlib metía además su stdio por el `errno` de libm; un `__errno`
+    propio lo evita.
+  - Se calcula una vez por minuto, con la placa entera; cada segundo solo
+    la hora solar, sin trigonometría.
+- **Cambios para la pantalla:**
+  - las horas en la fuente pequeña, porque las de 5×7 se pisaban junto al
+    mediodía;
+  - las sombras más oscuras (150 de 255, por 70 y 96): en una placa oscura
+    y en la pantalla de la consola no se encontraban.
+- **Recortes:**
+  - los relojes de pared y ecuatorial;
+  - las placas cuadrada y octogonal;
+  - la brújula y el reloj en la mano;
+  - el barómetro y el termómetro (no hay sensores);
+  - la latitud a mano (va con el lugar).
+- **Navegación decidida:** L y R recorren las tres esferas, ↑ ↓ el lugar,
+  A la sombra azul.
+- **Medido en mGBA:** el minuto, con el sol y la placa enteros, entra en un
+  fotograma.
 
 ## La maqueta gráfica
 

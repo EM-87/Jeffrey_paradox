@@ -10,6 +10,7 @@
 #include "../src/calendar.h"
 #include "../src/remindui.h"
 #include "../src/digital.h"
+#include "../src/sundial.h"
 #include "../src/reminder.h"
 #include "../src/keys.h"
 
@@ -188,6 +189,30 @@ static int render_digital(const char *out)
     return 0;
 }
 
+/* The sundial in Madrid on the morning of the 26th, its clock's shadow
+ * too; at the equator, and in the polar night. */
+static int render_sundial(const char *out)
+{
+    static const struct { int place, h, m, civil; const char *name; } SHOT[] = {
+        {0, 11, 20, 1, "sol_madrid"}, {0, 16, 40, 0, "sol_tarde"},
+        {19, 10, 0, 0, "sol_quito"}, {0, 21, 0, 0, "sol_noche"}, {56, 14, 0, 0, "sol_sidney"},
+    };
+    for (unsigned i = 0; i < sizeof SHOT / sizeof SHOT[0]; i++) {
+        const Place *p = &PLACES[SHOT[i].place];
+        DateTime t = {2026, 12, 26, SHOT[i].h, SHOT[i].m, 25, 6};
+        u32 local = civil_to_secs(&t);
+        SunDay sun = sun_at(place_to_utc(p, local));
+        SunSky k;
+        SunPanel pn;
+        sundial_sky(p, local, sun, SHOT[i].civil, &k, &pn);
+        fill_rect(fb, (Rect){0, 0, SCR_W, SCR_H}, PAGE_BG);
+        sundial_draw_plate(fb, &k);
+        sundial_draw_panel(fb, &pn, SP_ALL);
+        if (save(out, SHOT[i].name)) return 1;
+    }
+    return 0;
+}
+
 static void label(char *dst, const char *src) { while ((*dst++ = *src++) != 0) {} }
 
 static int render_calendar(const char *out)
@@ -270,5 +295,6 @@ int main(int argc, char **argv)
            render(out, "reloj_rtc_sin_poner", MODE_CLOCK, SOURCE_RTC_LOST, 0) ||
            render(out, "poner_en_hora", MODE_SET, SOURCE_RTC, now - now % 60) ||
            render_stopwatch(out) || render_countdown(out, 0) || render_countdown(out, 1) ||
-           render_alarms(out, now) || render_calendar(out) || render_digital(out);
+           render_alarms(out, now) || render_calendar(out) || render_digital(out) ||
+           render_sundial(out);
 }

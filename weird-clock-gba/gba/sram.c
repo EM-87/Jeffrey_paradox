@@ -19,3 +19,13 @@ void sram_write(unsigned off, const unsigned char *buf, int n)
     for (int i = 0; i < n; i++)
         if (SRAM[off + (unsigned)i] != buf[i]) SRAM[off + (unsigned)i] = buf[i];
 }
+
+/* libm's errno, here, so that newlib's is not linked: it lives in the C
+ * library's per-thread state, and that brings its stdio with it, 30 KB of
+ * ROM for files the console has none of. Nothing reads it. */
+int *__errno(void);
+int *__errno(void)
+{
+    static int e;
+    return &e;
+}

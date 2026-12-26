@@ -8,7 +8,7 @@
 # Return = START, BackSpace = SELECT.
 # SCENE=alarmas runs the alarms' scenario instead of the clock's and the
 # chronographs'; SCENE=calendario the calendar's and the reminders';
-# SCENE=digital the digital face's mechanisms.
+# SCENE=digital the digital face's mechanisms; SCENE=sol the sundial.
 set -e
 ROM=$1
 OUT=$2
@@ -108,6 +108,23 @@ if [ "$SCENE" = digital ]; then
     sleep 1; kill $MPID; sleep 1; start; sleep 1.5
     shot d7_guardado
     key a; sleep 1; shot d8_agujas
+    exit 0
+fi
+
+if [ "$SCENE" = sol ]; then
+    # The measurements on: the minute's redraw, the Sun in doubles.
+    xdotool keydown BackSpace; sleep 0.2; key Return; xdotool keyup BackSpace; sleep 0.5
+    sleep 1; key s s; sleep 2; shot s1_madrid
+    # Up from the first place is the last: McMurdo, in its summer's sun.
+    key Up; sleep 2; shot s2_mcmurdo
+    key x; sleep 2; shot s3_azul
+    while [ "$(date +%-S)" -ne 59 ]; do sleep 0.2; done
+    sleep 1.6; shot s4_minuto
+    # Saved: the emulator again.
+    sleep 1; kill $MPID; sleep 1; start; sleep 2
+    shot s5_guardado
+    key x Down; sleep 1.5; shot s6_madrid
+    key a a; sleep 1.5; shot s7_agujas
     exit 0
 fi
 

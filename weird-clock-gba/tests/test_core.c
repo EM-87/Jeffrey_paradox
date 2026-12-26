@@ -13,6 +13,9 @@
 #include "../src/alarmui.h"
 #include "../src/reminder.h"
 #include "../src/digital.h"
+#include "../src/place.h"
+#include "../src/sun.h"
+#include <math.h>
 #include "../src/keys.h"
 #include "../src/render.h"
 #include <string.h>
@@ -582,6 +585,10 @@ static void test_save(void)
     d.face = 1; d.digital_style = 4;
     n = save_pack(&d, buf);
     CHECK(save_unpack(&e, buf) && e.face == 1 && e.digital_style == 4);
+    CHECK(e.place == PLACE_HOME && !e.sun_civil);
+    d.face = 2; d.place = 56; d.sun_civil = 1;
+    n = save_pack(&d, buf);
+    CHECK(save_unpack(&e, buf) && e.face == 2 && e.place == 56 && e.sun_civil == 1);
     /* A version 1 save, as the SP has: the alarms, no labels, no reminders. */
     {
         static u8 v1[SAVE_BYTES];
@@ -858,9 +865,116 @@ static void test_digital(void)
     CHECK(digital_cell(4).y1 == digital_cell(0).y1);
 }
 
+/* ---- places and their clocks -------------------------------------------- */
+
+static const Place *place_named(const char *name)
+{
+    for (int i = 0; i < PLACE_COUNT; i++) if (!strcmp(PLACES[i].name, name)) return &PLACES[i];
+    return 0;
+}
+
+/* The offset a minute before and a minute after a change, UTC. */
+static int changes(const char *name, int y, int m, int d, int h, int mi, int before, int after)
+{
+    const Place *p = place_named(name);
+    DateTime t = {y, m, d, h, mi, 0, 0};
+    long long at = civil_to_secs(&t);
+    return p && place_offset_utc(p, at - 60) == before && place_offset_utc(p, at + 60) == after;
+}
+
+static void test_place(void)
+{
+    CHECK(!strcmp(PLACES[PLACE_HOME].name, "MADRID"));
+    /* 2026's changes, from the IANA database, in UTC. */
+    CHECK(changes("MADRID", 2026, 3, 29, 1, 0, 60, 120));
+    CHECK(changes("MADRID", 2026, 10, 25, 1, 0, 120, 60));
+    CHECK(changes("LONDRES", 2026, 3, 29, 1, 0, 0, 60));
+    CHECK(changes("NUEVA YORK", 2026, 3, 8, 7, 0, -300, -240));
+    CHECK(changes("NUEVA YORK", 2026, 11, 1, 6, 0, -240, -300));
+    CHECK(changes("LOS ÁNGELES", 2026, 3, 8, 10, 0, -480, -420));
+    CHECK(changes("SÍDNEY", 2026, 4, 4, 16, 0, 660, 600));
+    CHECK(changes("SÍDNEY", 2026, 10, 3, 16, 0, 600, 660));
+    CHECK(changes("AUCKLAND", 2026, 4, 4, 14, 0, 780, 720));
+    CHECK(changes("AUCKLAND", 2026, 9, 26, 14, 0, 720, 780));
+    CHECK(changes("SANTIAGO", 2026, 4, 5, 3, 0, -180, -240));
+    CHECK(changes("SANTIAGO", 2026, 9, 6, 4, 0, -240, -180));
+    CHECK(changes("EL CAIRO", 2026, 4, 23, 22, 0, 120, 180));
+    CHECK(changes("EL CAIRO", 2026, 10, 29, 21, 0, 180, 120));
+    CHECK(changes("TOKIO", 2026, 7, 1, 0, 0, 540, 540));
+    CHECK(changes("KATMANDÚ", 2026, 1, 1, 0, 0, 345, 345));
+    /* Local to UTC, summer and winter; the hour shown twice is the first. */
+    const Place *mad = place_named("MADRID");
+    DateTime w = {2026, 12, 26, 12, 0, 0, 0}, su = {2026, 7, 1, 12, 0, 0, 0};
+    CHECK(place_to_utc(mad, civil_to_secs(&w)) == (long long)civil_to_secs(&w) - 3600);
+    CHECK(place_to_utc(mad, civil_to_secs(&su)) == (long long)civil_to_secs(&su) - 7200);
+    DateTime twice = {2026, 10, 25, 2, 30, 0, 0};
+    CHECK(place_to_utc(mad, civil_to_secs(&twice)) == (long long)civil_to_secs(&twice) - 7200);
+    DateTime first = {2000, 1, 1, 0, 30, 0, 0};
+    CHECK(place_to_utc(mad, civil_to_secs(&first)) == -1800);
+    /* Every place on the Earth, named in the font's letters. */
+    int ok = 1;
+    for (int i = 0; i < PLACE_COUNT; i++) {
+        const Place *p = &PLACES[i];
+        if (p->lat < -9000 || p->lat > 9000 || p->lon < -18000 || p->lon > 18000) ok = 0;
+        if (p->std % 15 || p->std < -720 || p->std > 840 || text_width(p->name, FONT_5X7) > 78) ok = 0;
+    }
+    CHECK(ok);
+    char buf[16];
+    place_fmt_lat(buf, 4042);
+    CHECK(!strcmp(buf, "40°25'N"));
+    place_fmt_lon(buf, -370);
+    CHECK(!strcmp(buf, "3°42'O"));
+    place_fmt_lon(buf, 15121);
+    CHECK(!strcmp(buf, "151°12'E"));
+}
+
+/* ---- the Sun ------------------------------------------------------------- */
+
+static long long utc_of(int y, int m, int d, int h)
+{
+    DateTime t = {y, m, d, h, 0, 0, 0};
+    return civil_to_secs(&t);
+}
+
+static int near(double a, double b, double tol) { return fabs(a - b) <= tol; }
+
+static void test_sun(void)
+{
+    /* Android's Ephemeris, run in Python at these instants; NOAA's agrees
+     * to 0.003 degrees and 0.05 minutes. */
+    SunDay s = sun_at(utc_of(2026, 12, 26, 12));
+    CHECK(near(s.dec, -23.3517, 0.001) && near(s.eot, -0.524, 0.002));
+    s = sun_at(utc_of(2026, 6, 21, 12));
+    CHECK(near(s.dec, 23.4358, 0.001) && near(s.eot, -1.806, 0.002));
+    s = sun_at(utc_of(2026, 11, 3, 12));
+    CHECK(near(s.dec, -15.1489, 0.001) && near(s.eot, 16.475, 0.002));
+    s = sun_at(utc_of(2026, 2, 11, 12));
+    CHECK(near(s.dec, -13.9233, 0.001) && near(s.eot, -14.181, 0.002));
+    s = sun_at(utc_of(2000, 1, 1, 12));
+    CHECK(near(s.dec, -23.0335, 0.001) && near(s.eot, -3.282, 0.002));
+    s = sun_at(utc_of(2099, 7, 4, 0));
+    CHECK(near(s.dec, 22.8472, 0.001) && near(s.eot, -4.581, 0.002));
+    /* Madrid at noon UTC: before its solar noon, 26 degrees up. */
+    s = sun_at(utc_of(2026, 12, 26, 12));
+    double ha = sun_hour_angle(utc_of(2026, 12, 26, 12), -3.70, s.eot);
+    CHECK(near(ha, -3.8310, 0.001));
+    CHECK(near(sun_altitude(40.42, ha, s.dec), 26.1286, 0.001));
+    /* Sunrise and sunset; the almanac's are 08:37 and 17:55. */
+    int rise, set;
+    CHECK(sun_rise_set(40.42, -3.70, s, 60, &rise, &set) && rise == 8 * 60 + 37 && set == 17 * 60 + 54);
+    s = sun_at(utc_of(2026, 6, 21, 10));
+    CHECK(sun_rise_set(40.42, -3.70, s, 120, &rise, &set) && rise == 6 * 60 + 45 && set == 21 * 60 + 48);
+    CHECK(!sun_rise_set(78.22, 15.65, s, 120, &rise, &set));            /* the midnight sun */
+    s = sun_at(utc_of(2026, 12, 26, 2));
+    CHECK(sun_rise_set(-33.87, 151.21, s, 660, &rise, &set) && rise == 5 * 60 + 43 && set == 20 * 60 + 7);
+    CHECK(near(sun_hour_angle(-1800, 0, 0), 172.5, 1e-9));              /* before 2000 */
+}
+
 #undef at
 int main(void)
 {
+    test_place();
+    test_sun();
     test_digital();
     test_reminders();
     test_alarmui();
