@@ -211,6 +211,72 @@ class NocturnalInTheAppTest {
         }
     }
 
+    /**
+     * How well a button is told from what is behind it: the contrast between the two, as it is reckoned for things to be read,
+     * where the button most differs from the screen without it. Three is the least a sign should have.
+     */
+    private fun MainActivity.contrastOf(button: View): Double {
+        fun lit(p: Int): Double = androidx.core.graphics.ColorUtils.calculateLuminance(p or (0xFF shl 24))
+        val with = shot("nocturnal-buttons")
+        button.visibility = View.INVISIBLE
+        val without = shot("nocturnal-buttons-gone")
+        button.visibility = View.VISIBLE
+        val at = IntArray(2)
+        button.getLocationInWindow(at)
+        val told = ArrayList<Double>()
+        for (y in at[1] until at[1] + button.height) for (x in at[0] until at[0] + button.width) {
+            if (with.getPixel(x, y) == without.getPixel(x, y)) continue
+            val a = lit(with.getPixel(x, y))
+            val b = lit(without.getPixel(x, y))
+            told += (maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05)
+        }
+        assertTrue("no button to be seen", told.size > 60)
+        return told.sorted()[told.size * 3 / 4]
+    }
+
+    /** The buttons stand on the page, and on the sky when it has been opened as far as they are: they are seen on the one and on the other. */
+    @Test
+    fun `the buttons are seen over the sky it is opened to`() = opened { app, dial, _ ->
+        val buttons = listOf(R.id.settings_button, R.id.to_calendar_button, R.id.mode_button).map { app.findViewById<View>(it) }
+        app.held(20.0, -40.0, 320)
+        val page = buttons.map { app.contrastOf(it) }
+        app.pinched(100f, 900f)
+        assertEquals(SundialView.ZOOM_MOST, dial.zoom, 0f)
+        app.held(20.0, -40.0, 320)
+        val sky = buttons.map { app.contrastOf(it) }
+        println("MEASURE the buttons' contrast: %s on the page, %s on the sky".format(page.map { "%.1f".format(it) }, sky.map { "%.1f".format(it) }))
+        for (told in page + sky) assertTrue("a button of $told", told >= 3.0)
+        // And closed again they are the page's.
+        dial.zoom = 1f
+        app.held(20.0, -40.0, 320)
+        assertEquals(page.map { "%.1f".format(it) }, buttons.map { "%.1f".format(app.contrastOf(it)) })
+    }
+
+    /** It takes the first finger, to see whether there will be a second; and a page is turned by one over it all the same. */
+    @Test
+    fun `one finger over it turns the page`() {
+        for (open in listOf(false, true)) opened { app, _, _ ->
+            if (open) app.pinched(100f, 900f)
+            val screen = app.window.decorView
+            val looper = shadowOf(android.os.Looper.getMainLooper())
+            val down = android.os.SystemClock.uptimeMillis()
+            fun finger(action: Int, share: Float) {
+                val event = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, screen.width * share, screen.height * 0.5f, 0)
+                screen.dispatchTouchEvent(event)
+                event.recycle()
+            }
+            assertEquals(Card.CLOCK, app.showingCardForTest())
+            finger(MotionEvent.ACTION_DOWN, 0.2f)
+            for (i in 1..12) {
+                looper.idleFor(Duration.ofMillis(16))
+                finger(MotionEvent.ACTION_MOVE, 0.2f + 0.05f * i)
+            }
+            finger(MotionEvent.ACTION_UP, 0.8f)
+            app.held(20.0, -40.0, 960)
+            assertEquals("open $open: the page did not turn", Card.CALENDAR, app.showingCardForTest())
+        }
+    }
+
     /** Two taps, and it is the size it comes at; one is nothing, and a swipe is the page's. */
     @Test
     fun `two taps put it back`() = opened { app, dial, _ ->

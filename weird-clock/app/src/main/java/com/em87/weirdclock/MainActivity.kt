@@ -1850,6 +1850,27 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     }
 
     /**
+     * The buttons in the sky's own ink, where the nocturnal has been opened
+     * as far as they are: theirs is a grey for a page, and on the night it
+     * was not to be seen.
+     */
+    private fun inkOverTheNight() {
+        val dial = sundialView ?: return
+        val row = homeButtonRow as? ViewGroup
+        val buttons = (0 until (row?.childCount ?: 0)).map { row?.getChildAt(it) } + settingsButton
+        val grey = com.google.android.material.color.MaterialColors.getColor(dial, com.google.android.material.R.attr.colorControlNormal, android.graphics.Color.GRAY)
+        val from = IntArray(2)
+        val at = IntArray(2)
+        dial.getLocationInWindow(from)
+        for (button in buttons.filterIsInstance<ImageButton>()) {
+            if (button.width == 0) continue
+            button.getLocationInWindow(at)
+            val night = dial.nightAt(at[0] - from[0] + button.width / 2f, at[1] - from[1] + button.height / 2f, button.width / 2f)
+            button.imageTintList = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.blendARGB(grey, OVER_THE_NIGHT, night))
+        }
+    }
+
+    /**
      * And to the weather's card, once, where this face has one. On one that
      * has not, the request waits: it lends the dial, which has — see
      * [WeatherWidgetProvider] — and it is the screen built for that which
@@ -2851,6 +2872,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // the settings are: there may be two fingers on it by then.
             it.zoom = prefs.getFloat(Prefs.SUNDIAL_ZOOM, 1f)
             it.onZoomed = { zoom -> prefs.edit().putFloat(Prefs.SUNDIAL_ZOOM, zoom).apply() }
+            it.onNight = Runnable { inkOverTheNight() }
         }
         hemisphereView = root.findViewById(R.id.hemisphere_view)
         newYearView = root.findViewById<NewYearView>(R.id.new_year_view).also { it.shownMs = { TimeKeeper.nowMs() + yearAheadMs } }
@@ -6664,6 +6686,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
          * card the app was last left on.
          */
         const val EXTRA_OPEN_CLOCK = "extra_open_clock"
+
+        /** What stands over the nocturnal is written in: its stars' blue-white, a little down from them. */
+        private const val OVER_THE_NIGHT = 0xFFD3DAF0.toInt()
 
         /** All of those: a request for a card, whichever it is. */
         private val OPENS = listOf(EXTRA_OPEN_ALARMS, EXTRA_OPEN_TIMER, EXTRA_OPEN_CALENDAR, EXTRA_OPEN_SKY, EXTRA_OPEN_WEATHER, EXTRA_OPEN_CLOCK)

@@ -418,7 +418,13 @@ class SundialView @JvmOverloads constructor(
      */
     private fun drawNight(canvas: Canvas, cx: Float, cy: Float, r: Float, sky: Sky) {
         val night = Nocturnal.nightness(sky.altitude)
-        nightDrawn = night
+        val reaches = if (night > 0.0) r else 0f
+        if (night != nightDrawn || reaches != nightReaches) {
+            nightDrawn = night
+            nightReaches = reaches
+            // Not from in here, where it is being drawn.
+            onNight?.let { post(it) }
+        }
         if (night <= 0.0) return
         val layer = if (night < 1.0) {
             canvas.saveLayerAlpha(cx - r * 1.02f, cy - r * 1.02f, cx + r * 1.02f, cy + r * 1.02f, (255 * night).toInt())
@@ -455,9 +461,19 @@ class SundialView @JvmOverloads constructor(
 
     private val nocturnalPaints by lazy { Nocturnal.Paints() }
 
-    /** How much of the nocturnal was over the dial when it was last drawn, for the tests. */
+    /** How much of the nocturnal was over the dial when it was last drawn, and how far from the middle it went. */
     internal var nightDrawn = 0.0
         private set
+    private var nightReaches = 0f
+
+    /** Told, after it has been drawn, that there is more of the night on the screen or less: for what stands over it — see [nightAt]. */
+    var onNight: Runnable? = null
+
+    /** How much of the night is behind something at ([x], [y]) that is [across] wide: nought on the page, one on the nocturnal when all of it is out. */
+    fun nightAt(x: Float, y: Float, across: Float): Float {
+        val from = kotlin.math.hypot(x - width / 2f, y - height / 2f)
+        return ((nightReaches - from) / across + 0.5f).coerceIn(0f, 1f) * nightDrawn.toFloat()
+    }
 
     // ------------------------------------------------------------- plate
 
