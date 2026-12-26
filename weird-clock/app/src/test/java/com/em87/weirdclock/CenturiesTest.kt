@@ -486,6 +486,32 @@ class CenturiesTest {
         }
     }
 
+    /**
+     * "Dichas flechas, ¿son dos líneas solapadas? Me da la sensación de que
+     * la punta es algo más luminosa, pero puede ser cosa mía." They were
+     * two, half let through each, and the point was where both were. One
+     * stroke is as light at its point as along it.
+     */
+    @Test
+    fun `an arrow is no lighter at its point`() = onTheSky { sky ->
+        val map = sky.drawn()
+        for (room in sky.arrowsForTest().let { listOf(it.first, it.second) }) {
+            val seen = ArrayList<Int>()
+            for (y in room.top.toInt() + 1 until room.bottom.toInt() - 1) for (x in room.left.toInt() + 1 until room.right.toInt() - 1) seen += map.getPixel(x, y)
+            // Whatever there is behind it, dark or light, is most of the
+            // room it has; and how strong the arrow is is how far from that.
+            val ground = seen.groupingBy { it }.eachCount().maxByOrNull { it.value }!!.key
+            fun part(p: Int, of: Int) = (p shr of and 0xFF) * (p ushr 24) / 255
+            val far = seen.map { p -> intArrayOf(16, 8, 0).maxOf { kotlin.math.abs(part(p, it) - part(ground, it)) } }
+            val most = far.max()
+            // Its own light is what most of it has, its edges aside.
+            val stroke = far.filter { it > most / 3 }.groupingBy { it }.eachCount().maxByOrNull { it.value }!!
+            println("MEASURE an arrow: ${stroke.value} points of its stroke at ${stroke.key} from the ${"%08x".format(ground)} behind it, and the strongest of it at $most")
+            assertTrue("no arrow to look at", stroke.key > 60 && stroke.value > 100)
+            assertTrue("stronger at its point: $most, on a stroke of ${stroke.key}", most <= stroke.key + 4)
+        }
+    }
+
     /** With the future off the date past three thousand is a date like any other: on to what the sky does next. */
     @Test
     fun `with the future off, the date goes on to what the sky does next`() {
