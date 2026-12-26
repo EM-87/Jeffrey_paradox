@@ -91,6 +91,22 @@ apagar.
   manecilla más rápida; A, la siguiente. B no tiene otro uso en esa tarjeta.
 - **A sola no hace nada,** para que el modo cursor pueda usarla.
 
+**Decidido en la fase 7** (tras probar las fases 5 y 6 en la SP: «la
+navegación no es nada intuitiva»):
+- **Una rejilla de 3×2, la de Android:** calendario, esfera y alarmas
+  arriba; reloj de arena, cronómetro y cuenta atrás debajo. ← → por la fila,
+  SELECT a la otra fila en la misma columna. Antes las alarmas volvían con ←
+  y con →, el calendario solo con B, y SELECT llevaba a «el último
+  cronómetro», que podía estar en cualquier columna.
+- **Sin dar la vuelta** en los bordes: el espacio se entiende mejor si
+  tiene paredes.
+- **El calendario con modo cursor**, el de la tabla de arriba: se abre
+  sobre los meses (↑↓), y A baja a los días; B sube.
+- **Las transiciones deslizan** la tarjeta nueva sobre la vieja (sin
+  segundo búfer, que no cabe: solo copias de filas con desplazamiento).
+- **Un mapa diminuto** en la esquina, en cada tarjeta de la rejilla.
+- **Las esferas siguen en L R:** son la misma tarjeta con otra cara.
+
 **Por decidir:**
 - **El doble sentido de A:** pulsar y soltar entra en modo cursor, y mantener y
   mover la cruceta da cuerda. Hay que probarlo.
@@ -198,6 +214,7 @@ pantallas pensadas para el dedo que hay que rediseñar:
 5. Digital, reloj de sol y nocturnal. **Hecha** (26-12-2026, ver abajo).
    El reloj de un electrón queda fuera; las burbujas, aparcadas.
 6. Hemisferio y orrery. **Hechos** (26-12-2026, ver abajo).
+7. La navegación, como una rejilla. **Hecha** (26-12-2026, ver «Navegación»).
 
 **Coste, por analogía:** el port del Tetris fueron unas 25.000 líneas de C en
 unos 17 días y 66 commits.

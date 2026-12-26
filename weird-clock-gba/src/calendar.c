@@ -36,7 +36,7 @@ void cal_draw_hint(u16 *fb, int cursor_mode)
 {
     Rect r = cal_hint_rect();
     fill_rect(fb, r, PAGE_BG);
-    const char *h = cursor_mode ? "A ABRE  B SALE" : "L R MES  B SALE";
+    const char *h = cursor_mode ? "A ABRE  B SALE" : "↑↓ MES  A DÍA";
     draw_text(fb, r, SCR_W - 2 - text_width(h, FONT_5X7), 4, h, FONT_5X7, TEXT_2);
 }
 

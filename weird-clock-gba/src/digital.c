@@ -487,7 +487,8 @@ void digital_open(Digital *d, int style, const char *hhmmss, const char *date,
     while (*s) *p++ = *s++;
     *p = 0;
     draw_text(now, SCREEN, 6, 148, foot, FONT_5X7, TEXT_2);
-    draw_text(now, SCREEN, SCR_W - 6 - text_width("L R  ESFERA", FONT_5X7), 148, "L R  ESFERA",
+    /* Clear of the map of the cards in the corner (main.c). */
+    draw_text(now, SCREEN, SCR_W - 20 - text_width("L R  ESFERA", FONT_5X7), 148, "L R  ESFERA",
               FONT_5X7, TEXT_2);
     for (int i = 0; i < SCR_W * SCR_H; i++) out[i] = now[i];
     if (style == DS_ROLLER)

@@ -63,7 +63,7 @@ porta, como cualquier detalle que solo tenga sentido en el móvil.
 
 SELECT pasa de la tarjeta del reloj a la fila de los cronómetros y vuelve;
 dentro de la fila, ← → pasan de una tarjeta a otra, y SELECT recuerda la
-última. Los pulsadores son los hombros, como los del reloj de pulsera:
+última (la fase 7 lo cambia: ver la rejilla más abajo). Los pulsadores son los hombros, como los del reloj de pulsera:
 
 | Botón | Cronómetro | Cuenta atrás | Reloj de arena |
 |---|---|---|---|
@@ -95,7 +95,8 @@ dentro de la fila, ← → pasan de una tarjeta a otra, y SELECT recuerda la
 **Fase 4, primera parte: alarmas y guardado.**
 
 Las tarjetas principales son ahora dos, el reloj y las alarmas: ← → pasan de
-una a otra, y SELECT va a los cronómetros y vuelve a la última de ellas.
+una a otra, y SELECT va a los cronómetros y vuelve a la última de ellas
+(hasta la fase 7).
 
 - **La tarjeta de alarmas:** la lista, por hora. A la derecha, la esfera con
   la hora de la seleccionada y, en la ventana, cuánto falta («EN 7H12»).
@@ -145,11 +146,16 @@ las alarmas.
 
   | Botón | Hace |
   |---|---|
-  | Cruceta | El cursor, un día o una semana |
-  | L R | Mes anterior / siguiente |
-  | START | Hoy |
-  | A | Abre el día |
-  | B | Vuelve al reloj |
+  Se abre hojeando los meses; A baja el cursor a los días (fase 7).
+
+  | Botón | Hojeando | En los días |
+  |---|---|---|
+  | ↑↓ | Mes anterior / siguiente | Una semana |
+  | ← → | → vuelve al reloj | Un día |
+  | L R | Mes anterior / siguiente | Mes anterior / siguiente |
+  | START | Hoy | Hoy |
+  | A | Baja a los días | Abre el día |
+  | B | Vuelve al reloj | Sube a los meses |
 - **El día:** sus recordatorios por hora, a la izquierda; en la esfera, un
   punto por cada uno y las agujas en el elegido. ↑↓ elige, A edita, R crea
   uno (a la próxima hora en punto) y B vuelve al mes.
@@ -303,6 +309,28 @@ solar como un mecanismo, con un solo eje para todo.
   voces del cielo, el zodiaco y el año escrito en la escritura de su
   época.
 - La cuerda no se guarda en el cartucho: al encender, hoy.
+
+**Fase 7: la navegación.**
+
+Las seis tarjetas son una rejilla, como en Android:
+
+```
+CALENDARIO      ESFERA        ALARMAS
+RELOJ DE ARENA  CRONÓMETRO    CUENTA ATRÁS
+```
+
+- **← →** van por la fila, donde la tarjeta no usa la cruceta para otra
+  cosa (en el calendario, mientras se hojean los meses). Sin dar la vuelta:
+  en los bordes no hacen nada.
+- **SELECT** pasa a la otra fila, en la misma columna: de la esfera al
+  cronómetro, de las alarmas a la cuenta atrás, del calendario al reloj de
+  arena.
+- **La tarjeta nueva entra deslizándose** desde donde está, frenando, en
+  una sexta de segundo; la vieja se queda debajo.
+- **Un mapa** de 3×2 cuadritos en la esquina de abajo a la derecha dice en
+  qué tarjeta estás.
+- **L R** siguen cambiando de esfera en la tarjeta del medio, y los
+  editores no cambian: B sale, START guarda.
 
 Cada paso de la cuerda se dibuja en unos 2 fotogramas. Las efemérides
 van en enteros: ángulos en vueltas de 32 bits, senos de tabla

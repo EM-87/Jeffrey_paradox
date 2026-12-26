@@ -231,8 +231,8 @@ static Screen scr;
 static SetClock editor;
 static Stopwatch sw;
 static Countdown cd;
-static int chrono_card = MODE_STOPWATCH;   /* where SELECT goes back to */
-static int main_card = MODE_CLOCK;         /* and from there, back here */
+static int chrono_card = MODE_STOPWATCH;   /* the chronograph last shown */
+static int main_card = MODE_CLOCK;         /* the card last shown above them */
 
 /* ---- the save, and the alarms in it ------------------------------------ */
 
@@ -313,6 +313,7 @@ static void hhmmss(char *out, u32 secs)
 
 /* The calendar: the month shown, and the day the cursor is on. */
 static int cal_y, cal_m, cal_d, cal_shown_d;
+static int cal_cursor;           /* the cross on the days (A), or on the months */
 static unsigned cal_dir;
 #define WAIT_RELEASE 0x8000u
 static int cal_held;
@@ -728,9 +729,9 @@ static void load_screen(int mode, int frac, ms_t now)
         civil_from_secs(now_secs, &t);
         u32 mor, eve;
         rems_month(&reminders, cal_y, cal_m, &mor, &eve);
-        cal_draw(cache, cal_y, cal_m, t.year == cal_y && t.month == cal_m ? t.day : 0, mor, eve, 0);
+        cal_draw(cache, cal_y, cal_m, t.year == cal_y && t.month == cal_m ? t.day : 0, mor, eve, cal_cursor);
         dma_copy16(back, cache, SCR_W * SCR_H);
-        cal_draw_cursor(back, cal_y, cal_m, cal_d);
+        if (cal_cursor) cal_draw_cursor(back, cal_y, cal_m, cal_d);
         cal_shown_d = cal_d;
         draw_overlay();
         npending = 0;
@@ -960,7 +961,7 @@ static void update(ms_t now)
         return;
     }
     if (scr.mode == MODE_CALENDAR) {
-        if (cal_d != cal_shown_d) {
+        if (cal_cursor && cal_d != cal_shown_d) {
             Rect a = cal_cell(cal_y, cal_m, cal_shown_d), b = cal_cell(cal_y, cal_m, cal_d);
             dma_rect(back, cache, a);
             cal_draw_cursor(back, cal_y, cal_m, cal_d);
@@ -1096,6 +1097,88 @@ static void chrono_buttons(unsigned held, unsigned hit, unsigned released, ms_t 
 /* The screen comes up from black, as on the phone. */
 static int fade = 16;
 
+/* ---- the cards, as a grid -----------------------------------------------
+ *
+ * Android's: the calendar, the clock and the alarms in a row, and under
+ * them, the chronographs (the hourglass under the calendar, the stopwatch
+ * under the clock, the countdown under the alarms). ← → go along a row,
+ * where the card does not want the cross for itself; SELECT goes to the
+ * other row, in the same column. The new card slides in from where it
+ * is, and a map in the corner says where that is. */
+
+/* Where a card is: its column and row, or 0 if it is not one of the six
+ * (an editor, the ringing, the clock being set). */
+static int card_at(int mode, int *col, int *row)
+{
+    switch (mode) {
+    case MODE_CALENDAR: *col = 0; *row = 0; return 1;
+    case MODE_CLOCK: case MODE_DIGITAL: case MODE_SUNDIAL: case MODE_HEMI: case MODE_ORRERY:
+        *col = 1; *row = 0; return 1;
+    case MODE_ALARMS: *col = 2; *row = 0; return 1;
+    case MODE_HOURGLASS: *col = 0; *row = 1; return 1;
+    case MODE_STOPWATCH: *col = 1; *row = 1; return 1;
+    case MODE_COUNTDOWN: *col = 2; *row = 1; return 1;
+    }
+    return 0;
+}
+
+#define MAP_X (SCR_W - 15)
+#define MAP_Y (SCR_H - 11)
+
+/* Into the frame, every time before it goes to the screen: whatever a card
+ * redraws under it, the map is put back over. */
+static void put_map(void)
+{
+    int col, row;
+    if (!card_at(scr.mode, &col, &row)) return;
+    for (int r = 0; r < 2; r++)
+        for (int c = 0; c < 3; c++) {
+            Rect q = {MAP_X + c * 4, MAP_Y + r * 4, MAP_X + c * 4 + 3, MAP_Y + r * 4 + 3};
+            fill_rect(back, q, c == col && r == row ? TEXT_1 : HEX(0x3A4050));
+        }
+}
+
+/* The new card, in the frame, slid over the old one on the screen: from
+ * the right (dir 1), the left (-1), below (2) or above (-2), slowing as
+ * it comes in. A third of a second. */
+static void slide(int dir)
+{
+    static const u8 LEFT_[] = {205, 160, 122, 90, 63, 41, 24, 12, 4, 0};
+    put_map();
+    for (unsigned k = 0; k < sizeof LEFT_; k++) {
+        wait_vblank();
+        int w = dir == 1 || dir == -1, full = w ? SCR_W : SCR_H;
+        int off = full * LEFT_[k] / 256;
+        if (dir == 1)
+            for (int y = 0; y < SCR_H; y++) dma_copy16(VRAM + y * SCR_W + off, back + y * SCR_W, SCR_W - off);
+        else if (dir == -1)
+            for (int y = 0; y < SCR_H; y++) dma_copy16(VRAM + y * SCR_W, back + y * SCR_W + off, SCR_W - off);
+        else if (dir == 2)
+            dma_copy16(VRAM + off * SCR_W, back, (SCR_H - off) * SCR_W);
+        else
+            dma_copy16(VRAM, back + off * SCR_W, (SCR_H - off) * SCR_W);
+    }
+    frames_gone();                       /* the hands, as if no time had passed drawing */
+}
+
+/* To the card at col, row, sliding in from dir. */
+static void go_card(int col, int row, int dir, int frac, ms_t now)
+{
+    static const u8 CHRONO[3] = {MODE_HOURGLASS, MODE_STOPWATCH, MODE_COUNTDOWN};
+    int mode;
+    if (row) mode = CHRONO[col];
+    else if (col == 1) mode = face_mode();
+    else if (col == 2) mode = MODE_ALARMS;
+    else {
+        cal_today();
+        cal_cursor = 0;
+        cal_dir = WAIT_RELEASE;          /* the arrow that came here is not the calendar's */
+        mode = MODE_CALENDAR;
+    }
+    load_screen(mode, frac, now);
+    slide(dir);
+}
+
 int main(void)
 {
     /* The cartridge's wait states as the commercial games set them: SRAM
@@ -1144,6 +1227,7 @@ int main(void)
         DISPCNT = 0x0403;                /* mode 3, BG2 on */
         if (fade) BLDY = (unsigned short)--fade;
 
+        put_map();
         u32 t0 = cycles();
         for (int i = 0; i < npending; i++) dma_rect(VRAM, back, pending[i]);
         npending = 0;
@@ -1292,7 +1376,9 @@ int main(void)
              scr.mode == MODE_CALENDAR ||
              IS_CHRONO(scr.mode))) {
             select_alone = 0;
-            load_screen(IS_CHRONO(scr.mode) ? main_card : chrono_card, frac, now);
+            int col, row;
+            card_at(scr.mode, &col, &row);
+            go_card(col, !row, row ? -2 : 2, frac, now);
             continue;
         }
         if (held & K_SELECT) hit &= ~K_START;
@@ -1392,14 +1478,8 @@ int main(void)
                 }
             }
             /* The calendar to the left, the alarms to the right. */
-            if (hit & K_RIGHT) {
-                load_screen(MODE_ALARMS, frac, now);
-                continue;
-            }
-            if (hit & K_LEFT) {
-                cal_today();
-                cal_dir = WAIT_RELEASE;      /* the arrow that came here is not the cursor's */
-                load_screen(MODE_CALENDAR, frac, now);
+            if (hit & (K_LEFT | K_RIGHT)) {
+                go_card((hit & K_RIGHT) ? 2 : 0, 0, (hit & K_RIGHT) ? 1 : -1, frac, now);
                 continue;
             }
             if (hit & K_START) {
@@ -1431,8 +1511,8 @@ int main(void)
                 continue;
             }
         } else if (scr.mode == MODE_ALARMS) {
-            if (hit & (K_LEFT | K_RIGHT)) {
-                load_screen(face_mode(), frac, now);
+            if (hit & K_LEFT) {
+                go_card(1, 0, -1, frac, now);
                 continue;
             }
             int slot = -1;
@@ -1453,24 +1533,49 @@ int main(void)
             }
             if (res != LIST_NONE || hit) panel_dirty = 1;
         } else if (scr.mode == MODE_CALENDAR) {
+            /* Two ways of holding it. Over the months, as it opens: ↑ ↓ a
+             * month, → back to the clock (B too), A down onto the days.
+             * On the days: the cross a day or a week, A opens the day, B
+             * back up to the months. L R a month and START today, both. */
             if (hit & K_B) {
-                load_screen(face_mode(), frac, now);
+                if (cal_cursor) { cal_cursor = 0; load_screen(MODE_CALENDAR, frac, now); }
+                else go_card(1, 0, 1, frac, now);
                 continue;
             }
             if (hit & K_A) {
-                day_open(&dl, cal_y, cal_m, cal_d);
-                load_screen(MODE_DAY, frac, now);
+                if (cal_cursor) {
+                    day_open(&dl, cal_y, cal_m, cal_d);
+                    load_screen(MODE_DAY, frac, now);
+                } else {
+                    cal_cursor = 1;
+                    cal_dir = WAIT_RELEASE;
+                    load_screen(MODE_CALENDAR, frac, now);
+                }
                 continue;
             }
-            /* The cross a day or a week, L and R a month, START today. */
+            if (!cal_cursor && (hit & K_RIGHT)) {
+                go_card(1, 0, 1, frac, now);
+                continue;
+            }
             int y = cal_y, m = cal_m, d = cal_d;
             unsigned dir = held & (K_UP | K_DOWN | K_LEFT | K_RIGHT);
+            if (!cal_cursor) dir &= K_UP | K_DOWN;
             if (cal_dir == WAIT_RELEASE) { if (!dir) cal_dir = 0; dir = 0; }
             else if (dir != cal_dir) { cal_dir = dir; cal_held = 0; }
             else if (dir) cal_held++;
             if (dir && key_repeat(cal_held)) {
-                int step = dir == K_LEFT ? -1 : dir == K_RIGHT ? 1 : dir == K_UP ? -7 : dir == K_DOWN ? 7 : 0;
-                civil_from_days(civil_days(y, m, d) + step, &y, &m, &d);
+                if (cal_cursor) {
+                    int step = dir == K_LEFT ? -1 : dir == K_RIGHT ? 1 : dir == K_UP ? -7 : dir == K_DOWN ? 7 : 0;
+                    civil_from_days(civil_days(y, m, d) + step, &y, &m, &d);
+                } else {
+                    m += dir == K_DOWN ? 1 : -1;
+                    if (m < 1) { m = 12; y--; }
+                    if (m > 12) { m = 1; y++; }
+                    DateTime t;
+                    civil_from_secs(now_secs, &t);
+                    /* Over the months the day is today's in this one, or the 1st. */
+                    d = t.year == y && t.month == m ? t.day : 1;
+                }
             }
             if (hit & (K_L | K_R)) {
                 m += (hit & K_R) ? 1 : -1;
@@ -1548,10 +1653,13 @@ int main(void)
             if (hit || released || (held & (K_UP | K_DOWN | K_LEFT | K_RIGHT))) panel_dirty = 1;
         } else {
             if (hit & (K_LEFT | K_RIGHT)) {
-                int n = MODE_HOURGLASS - MODE_STOPWATCH + 1;
-                int i = scr.mode - MODE_STOPWATCH + ((hit & K_RIGHT) ? 1 : n - 1);
-                load_screen(MODE_STOPWATCH + i % n, frac, now);
-                continue;
+                int col, row;
+                card_at(scr.mode, &col, &row);
+                int to = col + ((hit & K_RIGHT) ? 1 : -1);
+                if (to >= 0 && to <= 2) {
+                    go_card(to, 1, (hit & K_RIGHT) ? 1 : -1, frac, now);
+                    continue;
+                }
             }
             chrono_buttons(held, hit, released, now);
         }

@@ -169,7 +169,8 @@ fi
 if [ "$SCENE" = calendario ]; then
     sleep 1; key Left; sleep 0.8; shot c1_calendario
     key a; sleep 0.8; shot c2_mes_anterior
-    key s; sleep 0.8; tap Right 2; tap Down 1; sleep 0.3; shot c3_cursor
+    # A: the cursor down onto the days.
+    key s; sleep 0.8; key x; sleep 0.8; tap Right 2; tap Down 1; sleep 0.3; shot c3_cursor
     key Return; sleep 0.8; key x; sleep 0.6; shot c4_dia_vacio
     # A reminder two or three minutes ahead. A new one comes at the next
     # whole hour: A+down takes it to this hour, up the minutes.
@@ -198,7 +199,7 @@ if [ "$SCENE" = calendario ]; then
     sleep 3; shot c13_suena
     key a; sleep 1; shot c14_apagado
     # It stays on its day once it has rung; deleted from there.
-    key Left; sleep 0.8; key x; sleep 0.6; shot c15_dia_despues
+    key Left; sleep 0.8; key x; sleep 0.8; key x; sleep 0.6; shot c15_dia_despues
     key x; sleep 0.4; key a; sleep 0.3; shot c16_borrar
     key x; sleep 0.6; shot c17_borrado
     exit 0
@@ -232,12 +233,14 @@ key Right; sleep 0.6; shot 11_cuenta_atras
 key Up; key Up; xdotool keydown x; sleep 0.1; key Up; xdotool keyup x
 sleep 0.3; shot 12_puesta
 key s; sleep 2; shot 13_en_marcha
-# Right: the glass, the same countdown; up turns it over.
-key Right; sleep 1; shot 14_reloj_de_arena
+# Left twice: the glass, under the calendar, the same countdown; up turns
+# it over.
+key Left; sleep 1; key Left; sleep 1.2; shot 14_reloj_de_arena
 key Up; sleep 1; shot 15_vuelta
 # Back to the countdown: reset, ten seconds, start, and let it run out.
-key Left; sleep 0.5; key a; sleep 0.3; key Up; key Up; key s; sleep 11.3; shot 16_alarma; shot 16b_alarma; shot 16c_alarma; shot 16d_alarma
+key Right; sleep 1; key Right; sleep 1; key a; sleep 0.3; key Up; key Up; key s; sleep 11.3; shot 16_alarma; shot 16b_alarma; shot 16c_alarma; shot 16d_alarma
 key x; sleep 0.8; shot 17_parada
-# SELECT: back to the clock. START: setting the time, START keeps it.
-key BackSpace; sleep 0.6; key Return; sleep 0.6; shot 18_poner_en_hora
+# SELECT: up to the alarms, over the countdown; left, the clock. START:
+# setting the time, START keeps it.
+key BackSpace; sleep 0.8; shot 17b_alarmas; key Left; sleep 0.8; key Return; sleep 0.6; shot 18_poner_en_hora
 key Up; sleep 0.3; key Return; sleep 1.2; shot 19_guardado
