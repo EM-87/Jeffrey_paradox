@@ -344,7 +344,15 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 **Los rótulos de la alarma (26 de diciembre).** Repasados a petición de Eduardo:
 
 * **Cerrado el pendiente de la 40.25** (dónde van el letrero y la lectura con el teléfono tumbado): lo resolvió su pulsación larga, en la 40.38.
-* **Por elegir:** en el digital, «¿Cuánto dura?» va encima de la hora a la que acaba. A: que el rótulo diga «Termina a las». B: que los dígitos digan lo que dura (la propuesta).
+* **Elegido, la B:** en el digital, «¿Cuánto dura?» iba encima de la hora a la que acaba. A: que el rótulo dijera «Termina a las». B: que los dígitos digan lo que dura.
+
+**Con la 40.40 en la mano (40.41, 26 de diciembre).** Lo que fue diciendo, y lo que ha quedado decidido:
+
+* **Los rótulos: la B.** En el digital los dígitos dicen lo que dura.
+* **«Cuánto suena una alarma» y «La actividad dura» son dos cosas**: la primera, cuánto insiste si nadie la atiende (3 minutos de fábrica, en las opciones avanzadas); la segunda, cuánto dura lo que empieza a esa hora. Las palabras de la segunda las ha puesto Code para que no se confundan; si prefiere otras, se cambian.
+* **El canto de los planetas, discreto:** «la idea es darle cuerpo con el sonido, no ser extremadamente realistas o persuasivo». Con las flechas, como estaba.
+* **Encargado para después:** el reloj del electrón como reloj oculto en lugar del contador de BPM (sin el haiku de Papá Noel), ayuda para los gestos, nubes que pasan de un mapa a otro sin salto, detalles del globo a la altura del salvapantallas del iPhone, y el planetario desde el nacimiento del universo hasta su final.
+* **Por aclarar:** el «módulo ETA». Code entiende que es el castillo con el módulo de presencia, y no lo empieza hasta que Eduardo lo diga.
 
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 

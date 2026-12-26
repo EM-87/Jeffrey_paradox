@@ -2587,4 +2587,97 @@ El propietario:
 - **Un detalle para la misma tanda:** tumbado, en la tarjeta de una alarma sin nombre, el «dentro de 6 h»
   empieza seis puntos más a la derecha que los días de debajo.
 
-En la app no se ha cambiado nada: la última sigue siendo la 40.40.
+Eligió la B («lo suyo sería B»), y va en la 40.41 con el detalle de los seis puntos.
+
+## Lo que ha ido mirando con la 40.40 en la mano: la 40.41 (26 de diciembre)
+
+Con las palabras de Eduardo, según las iba escribiendo:
+
+> Sigue habiendo fallo entrando por widget si el reloj está seleccionado en otro modo, ya se solucionó, pero ha
+> vuelto a aparecer.
+
+- **El widget del tiempo.** Los de los relojes, el planetario y el globo estaban bien; el que quedaba era el del
+  tiempo: pedía su tarjeta y ningún reloj que la tuviera, y solo la tiene el analógico. Con otro guardado abría la
+  app por donde se hubiera quedado. Ahora presta el analógico para esa visita, como el del planetario presta el
+  globo.
+- **Y al volver de una visita, el reloj.** Visto en las pantallas del Android emulado, no contado por él: después
+  de mirar los planetas por su widget, el icono de la app abría el digital y el solar en el calendario, la tarjeta
+  que comparten con el planetario.
+
+> Sí, lo suyo sería B, pero ¿no estaba esta opción de cuánto dura una alarma en los menús? Creo recordar que por
+> defecto son 3 min, ¿o me estoy confundiendo de función?
+
+- **En el digital, cuánto dura una cosa se dice como lo que dura**: 00:15, y no la hora a la que acaba. Y una
+  duración no da la vuelta como la hora: tirando hacia abajo se para en cero, y no en las 23:53.
+- **«La actividad dura».** No se confundía: la de los 3 minutos es «Cuánto suena una alarma», cuánto insiste si nadie
+  la atiende. Lo de la ficha es cuánto dura lo que empieza a esa hora, la porción de color de la esfera. Las dos
+  decían casi lo mismo, así que la segunda lo dice ahora de otra manera.
+- **Los textos que no cabían**: «dentro de…» en las tarjetas sin nombre baja a su propia línea, y el botón
+  «Añadir» de la ficha se lee entero, con la letra grande y en los dos idiomas.
+
+> El orrery, intenta darle algo de inercia a los planetas […] si el movimiento es rápido y suelta el planeta; si es
+> lento y preciso, dejando el planeta en algún punto en concreto, no gana momento y se ancla.
+
+- **Un planeta lanzado sigue y se para solo.** Por debajo de 120 puntos por segundo el dedo está dejando el planeta
+  en un sitio, y ahí se queda, al día; por encima de 600 lo está lanzando; entre medias, un poco. Un dedo que frena
+  al final está colocando, y el que rueda al levantarse no lanza. Tocarlo lo para, y no hace nada más.
+
+> Moviéndolos solo un poquito el eco dura demasiado, varios movimientos de seguido solapan el sonido. La idea es
+> darle cuerpo con el sonido, no ser extremadamente realistas.
+
+- **Con el dedo, los planetas suenan cerca y mientras se mueven**: en una habitación y no en una iglesia, más
+  fuerte cuanto más deprisa, y se callan una décima después de parar. Entre dos movimientos seguidos el sonido bajaba
+  2 decibelios; ahora, 57. Con las flechas y en los viajes cantan como antes, que así le gustaba.
+- **Más bajo de fábrica** (65 de 100 en vez de 85, 8 decibelios menos) y menos agudo. El que ya lo hubiera movido
+  conserva el suyo.
+- **El volumen, donde se encuentre**: en la primera página de los ajustes con el globo elegido, bajo «Sistema
+  solar». Estaba en las opciones avanzadas y no lo encontró.
+
+> Dichas flechas, ¿son dos líneas solapadas? Me da la sensación de que la punta es algo más luminosa, pero puede
+> ser cosa mía.
+
+- **Tenía razón**: dos líneas medio transparentes, una encima de otra en la punta, que brillaba un 83 % donde el
+  resto un 59 %. Son un solo trazo.
+
+> Al ajustar la posición de la Luna desde el orrery el globo pendula como un loco tratando de encontrar su
+> posición.
+
+- **El globo tiene peso.** Se preguntaba en cada fotograma si el cielo iba demasiado deprisa para seguirlo, y con el
+  temblor de un dedo la respuesta cambiaba doce veces por segundo. Echando la Luna una semana atrás, el mundo cambiaba
+  de sentido cinco veces y daba saltos de hasta 20 grados en un fotograma; ahora ninguna, y 3,7 como mucho.
+
+> No se puede hacer zoom en el noctulabio; en calendario|noctulabio el radio del mismo es mayor. Y si el
+> seguimiento a lo Sky Maps se activaba con «hold it in your hands», pues no me funciona.
+
+- **El noctulabio sigue al teléfono en cuanto se mueve en la mano.** No estaba roto: solo despertaba con la
+  espalda del teléfono por encima del horizonte, y nada lo decía. Tumbado en la mesa, o apoyado y quieto seis
+  segundos, se queda dando la hora. Una flecha lleva hacia la Polar.
+- **Dos dedos lo abren** hasta que el cielo llena la pantalla, y dos toques lo devuelven a su tamaño. El tamaño se
+  recuerda. De día un reloj solar se lee en el borde, y se para ahí.
+- **De noche, tan grande de pie como junto al calendario.** Se hacía más pequeño por la brújula que lo rodea de
+  día, y de noche no hay.
+
+> Tontería, pero cuando las agujas se caen desaparece el glow in the dark.
+
+- **La pintura cae con las agujas** y brilla donde estén, giradas como estén.
+
+Rotas a propósito 71 cosas de lo nuevo, ocho no las notaba ninguna prueba al principio. Seis tienen ya la suya:
+que el icono, después de una visita por un widget, abra el reloj que se tenía puesto; que un dedo que rueda al
+levantarse no lance un planeta… Las otras dos no las notaba nadie porque daban lo mismo, y se quitaron.
+
+Suite entera, a día de hoy: 2880 pruebas. En la última pasada falló una, la de la pintura de las agujas
+caídas, y era la prueba: la aguja de las horas había rodado hasta debajo de los números que dan la hora mientras no
+hay agujas. Corregida, y no falla ninguna. Lint: 0 errores, y los mismos 115 avisos. APK 40.41 (versión 222),
+9 141 885 bytes (14 720 más que la 40.40), md5 `1e5d695a3fbb15f5ae7ce51adeb09ee2`, firmado con la misma clave de
+siempre (CN=Weird Clock, O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **Aún no la ha visto ningún teléfono.** El noctulabio en la mano y el planeta que se lanza están medidos con
+  dedos y giros fingidos, hechos con los números de un sensor de verdad, pero cómo se sienten lo dirá el M31.
+- **El sonido con el dedo está medido, no oído.** Es bastante más corto y más bajo que antes; si ahora se queda
+  corto, es una sola cifra.
+- **El tamaño del noctulabio se recuerda.** Si algún día aparece muy grande, dos toques lo devuelven a su sitio.
+- **Lo siguiente, encargado ya**: el reloj del electrón escondido tras la versión, la ayuda para los gestos, las
+  nubes que cambian de mapa sin salto, el globo a la altura del salvapantallas del iPhone, y el planetario desde el
+  nacimiento del universo hasta su final.
