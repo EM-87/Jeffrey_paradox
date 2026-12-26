@@ -230,8 +230,11 @@ class WeatherWidgetProvider : AppWidgetProvider() {
                 PendingIntent.getActivity(
                     context,
                     "weather-door".hashCode(),
+                    // The weather's card is the dial's, so that is the face
+                    // asked for with it, for this visit and no longer.
                     MainActivity.door(context)
-                        .putExtra(MainActivity.EXTRA_OPEN_WEATHER, true),
+                        .putExtra(MainActivity.EXTRA_OPEN_WEATHER, true)
+                        .putExtra(MainActivity.EXTRA_SHOW_FACE, Face.ANALOG.key),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
             )

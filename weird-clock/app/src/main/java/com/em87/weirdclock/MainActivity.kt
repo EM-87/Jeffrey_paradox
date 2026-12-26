@@ -306,8 +306,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         get() = prefs.getBoolean(Prefs.VISIT_OVER, false)
         set(value) = prefs.edit().putBoolean(Prefs.VISIT_OVER, value).apply()
 
-    /** Whether the app has been left since the face was borrowed. */
+    /** Whether the app has been left since the face was borrowed; and whether it was something asking for a card of its own that brought it back. */
     private var leftWhileBorrowed = false
+    private var askedForACard = false
 
     /** Whether this screen is between its onStart and its onStop. */
     private var started = false
@@ -1583,9 +1584,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             pager.post { openSky(scroll = false) }
         }
         if (intent.getBooleanExtra(EXTRA_OPEN_WEATHER, false)) {
-            // From the weather widget, to the card the weather has on a
-            // face that has one; the clock, on a face that has not.
-            pager.post { goTo(Card.WEATHER, scroll = false) }
+            // From the weather's widget, to the card the weather has on the
+            // dial it lends — and that by the last screen built for it.
+            pager.post { if (!rebuilding) openTheWeatherAsked(scroll = false) }
         }
         // From a picture of a clock: the clock. Posted, as the others
         // are, because a screen built again is given back where its
@@ -1845,17 +1846,33 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         goTo(Card.CLOCK, scroll = false)
     }
 
+    /**
+     * And to the weather's card, once, where this face has one. On one that
+     * has not, the request waits: it lends the dial, which has — see
+     * [WeatherWidgetProvider] — and it is the screen built for that which
+     * answers it. Nor is it asked again once the visit is over, by a phone
+     * that has thrown the whole app away and brings it back as it was first
+     * opened — see [visitOver].
+     */
+    private fun openTheWeatherAsked(scroll: Boolean) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_WEATHER, false) != true || Card.WEATHER !in face.cards) return
+        if (intent?.hasExtra(EXTRA_SHOW_FACE) == true && visitOver) return
+        intent?.removeExtra(EXTRA_OPEN_WEATHER)
+        goTo(Card.WEATHER, scroll)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Kept, because a rebuild reads it again: without this the face a
         // widget lent us would be given back by the very rebuild that was
         // meant to show it.
         setIntent(intent)
+        askedForACard = OPENS.any { intent.getBooleanExtra(it, false) }
         if (intent.getBooleanExtra(EXTRA_OPEN_ALARMS, false)) goTo(Card.ALARM)
         if (intent.getBooleanExtra(EXTRA_OPEN_TIMER, false)) goTo(timerCard())
         if (intent.getBooleanExtra(EXTRA_OPEN_CALENDAR, false)) goTo(Card.CALENDAR)
         if (intent.getBooleanExtra(EXTRA_OPEN_SKY, false)) openSky()
-        if (intent.getBooleanExtra(EXTRA_OPEN_WEATHER, false)) goTo(Card.WEATHER)
+        val forTheWeather = intent.getBooleanExtra(EXTRA_OPEN_WEATHER, false)
         // A widget pinned to a clock, tapped while the app was already
         // open behind it: the same borrowing, and the same going back.
         intent.getStringExtra(EXTRA_SHOW_FACE)
@@ -1870,13 +1887,17 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                     // once for the stored face and again for this one.
                     nightForALentFace = wanted.alwaysNight
                     recreateFor("borrowed $face->$wanted")
-                } else if (!intent.getBooleanExtra(EXTRA_OPEN_SKY, false)) {
+                } else if (!intent.getBooleanExtra(EXTRA_OPEN_SKY, false) && !forTheWeather) {
                     // Unless it asked for a card of that face as well:
                     // the picture of the solar system asks for the face
-                    // that has the solar system and for the card it is on.
+                    // that has the solar system and for the card it is on,
+                    // and the weather's for the dial and the weather.
                     goTo(Card.CLOCK)
                 }
             }
+        // Not by a screen on its way to being built again: which card of a
+        // page it was on is not what the next one is given back.
+        if (!rebuilding) openTheWeatherAsked(scroll = true)
         // And a clock's picture that lends no face — the one that draws
         // whichever clock the app is set to — is a door to the clock as
         // much as the others. On a face being built again, the screen
@@ -1912,7 +1933,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         }
         endVisit()
         val own = Face.of(prefs)
-        if (own != face) recreateFor("visit over $face->$own")
+        if (own == face) return@Runnable
+        // At its clock, and not on the card of it that shares a page with
+        // whatever the visit was to: somebody who had looked at the planets
+        // came back to a month. Unless something has asked for a card since.
+        if (!askedForACard) intent?.putExtra(EXTRA_OPEN_CLOCK, true)
+        recreateFor("visit over $face->$own")
     }
 
     /**
@@ -2040,6 +2066,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         up.run()
         // Stopped by anything but our own settings is the app being left.
         if (borrowedFace != null && !inOwnSettings) leftWhileBorrowed = true
+        askedForACard = false
         // The bedside clock put to sleep with the power button is still
         // the bedside clock when the button is pressed again, and so is a
         // screen being built again for the hour's colours; left for
@@ -6629,6 +6656,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
          * card the app was last left on.
          */
         const val EXTRA_OPEN_CLOCK = "extra_open_clock"
+
+        /** All of those: a request for a card, whichever it is. */
+        private val OPENS = listOf(EXTRA_OPEN_ALARMS, EXTRA_OPEN_TIMER, EXTRA_OPEN_CALENDAR, EXTRA_OPEN_SKY, EXTRA_OPEN_WEATHER, EXTRA_OPEN_CLOCK)
 
         /**
          * From a widget pinned to one clock: show me that clock, once.

@@ -154,6 +154,139 @@ class WidgetToTheClockTest {
         }
     }
 
+    /** The weather's picture on the home screen, pressed; and the planets'. */
+    private fun weatherPressed(): Intent = pressed(WeatherWidgetProvider.viewsForTest(context, 1), R.id.widget_weather_image)
+
+    private fun planetsPressed(): Intent = pressed(OrreryWidgetProvider.viewsForTest(context, 1), R.id.widget_orrery_image)
+
+    private fun pressed(views: android.widget.RemoteViews, id: Int): Intent {
+        Shadows.shadowOf(context as android.app.Application).clearNextStartedActivities()
+        views.apply(context, android.widget.FrameLayout(context)).findViewById<View>(id).performClick()
+        return Shadows.shadowOf(context as android.app.Application).nextStartedActivity
+    }
+
+    /**
+     * "Sigue habiendo fallo entrando por widget si el reloj está
+     * seleccionado en otro modo": the weather has its card on the dial and
+     * nowhere else, and a phone that keeps the digits, the sundial or the
+     * world was opened by the weather's picture on whatever it had last been
+     * looking at. It lends the dial for the visit, as the solar system's
+     * lends the world; and the clock that was chosen is there again after it.
+     */
+    @Test
+    fun `the weather's picture opens the weather whichever clock is kept`() {
+        for (stored in Face.entries) {
+            settled(stored)
+            Robolectric.buildActivity(MainActivity::class.java, weatherPressed()).use { c ->
+                c.setup()
+                idle()
+                assertEquals("with the app shut, on a phone that keeps the $stored", Card.WEATHER, c.get().showingCardForTest())
+            }
+            for (left in stored.cards) {
+                settled(stored)
+                val request = Intent(context, MainActivity::class.java)
+                Robolectric.buildActivity(MainActivity::class.java, request).use { c ->
+                    c.setup()
+                    idle()
+                    c.get().goToForTest(left)
+                    idle()
+                    // In by a request, as a phone hands it on from Android 9: before the screen is in front. The
+                    // one it has is the one a screen built again is given, with whatever has been done to it.
+                    fun enter(asked: Intent) {
+                        c.pause().stop()
+                        idle()
+                        c.restart().start()
+                        request.replaceExtras(asked.extras ?: android.os.Bundle())
+                        c.newIntent(request)
+                        c.resume()
+                        idle()
+                    }
+                    enter(weatherPressed())
+                    assertEquals("the $stored left on the $left", Card.WEATHER, c.get().showingCardForTest())
+                    assertEquals("the clock that is kept was changed", stored, Face.of(prefs))
+                    // And once: left on the clock, and built again, it is not sent to the weather.
+                    c.get().goToForTest(Card.CLOCK)
+                    idle()
+                    c.recreate()
+                    idle()
+                    assertEquals("built again, the $stored was sent back to the weather", Card.CLOCK, c.get().showingCardForTest())
+                    enter(MainActivity.door(context))
+                    assertEquals("the visit goes on after it is over", stored, c.get().faceForTest())
+                }
+            }
+        }
+    }
+
+    /**
+     * After the planets, seen by their widget, and home again, a phone that
+     * keeps the digits was opened by its icon on the month: the card the
+     * month has in common with them. A visit that is over is over whole, and
+     * it is the clock. But for something that asks for a card of its own.
+     */
+    @Test
+    fun `after a visit it is opened by its icon on the clock`() {
+        for (stored in listOf(Face.DIGITAL, Face.SUNDIAL, Face.ANALOG)) for (forTheAlarms in listOf(false, true)) {
+            if (forTheAlarms && Card.ALARM !in stored.cards) continue
+            settled(stored)
+            val request = Intent(context, MainActivity::class.java)
+            Robolectric.buildActivity(MainActivity::class.java, request).use { c ->
+                c.setup()
+                idle()
+                fun back(asked: Intent?) {
+                    c.pause().stop()
+                    idle()
+                    c.restart().start()
+                    asked?.let {
+                        request.replaceExtras(it.extras ?: android.os.Bundle())
+                        c.newIntent(request)
+                    }
+                    c.resume()
+                    idle()
+                }
+                back(planetsPressed())
+                assertEquals(Face.HEMISPHERE to Card.CALENDAR, c.get().faceForTest() to c.get().showingCardForTest())
+                back(if (forTheAlarms) MainActivity.door(context).putExtra(MainActivity.EXTRA_OPEN_ALARMS, true) else null)
+                assertEquals(stored, c.get().faceForTest())
+                assertEquals("the $stored, after the planets", if (forTheAlarms) Card.ALARM else Card.CLOCK, c.get().showingCardForTest())
+                // And left on a card of its own, that is where it is: this is no visit.
+                c.get().goToForTest(Card.CALENDAR)
+                idle()
+                back(null)
+                assertEquals(Card.CALENDAR, c.get().showingCardForTest())
+            }
+        }
+    }
+
+    /** A phone throws a clock in the background away most days, and brings it back with the request it was first opened with: which was answered then. */
+    @Test
+    fun `brought back days after it was opened by the weather, it is the clock that is kept`() {
+        for (stored in listOf(Face.ANALOG, Face.DIGITAL)) {
+            settled(stored)
+            val was = android.os.Bundle()
+            val asked = weatherPressed()
+            Robolectric.buildActivity(MainActivity::class.java, Intent(asked)).use { c ->
+                c.setup()
+                idle()
+                assertEquals(Card.WEATHER, c.get().showingCardForTest())
+                c.pause().stop()
+                idle()
+                // In by its icon: the visit is over.
+                c.restart().start().resume()
+                Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2))
+                assertEquals(stored, c.get().faceForTest())
+                c.get().goToForTest(Card.CLOCK)
+                idle()
+                c.pause().saveInstanceState(was).stop()
+            }
+            Robolectric.buildActivity(MainActivity::class.java, Intent(asked)).use { c ->
+                c.setup(was)
+                idle()
+                assertEquals("brought back on another clock", stored, c.get().faceForTest())
+                assertEquals("the $stored, brought back, was sent to the weather again", Card.CLOCK, c.get().showingCardForTest())
+            }
+        }
+    }
+
     /**
      * The widgets that ask for a card of their own still have it: the
      * weather, the countdown, the solar system. Only a picture of a

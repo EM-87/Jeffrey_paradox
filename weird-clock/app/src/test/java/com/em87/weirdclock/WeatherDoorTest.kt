@@ -461,9 +461,10 @@ class WeatherDoorTest {
     @Test
     fun `the weather widget opens the weather's card`() {
         withWeather()
-        val asked = Intent(context, MainActivity::class.java)
+        // A request of its own each time, as a phone makes one of each press.
+        fun asked() = Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_OPEN_WEATHER, true)
-        Robolectric.buildActivity(MainActivity::class.java, asked).use { c ->
+        Robolectric.buildActivity(MainActivity::class.java, asked()).use { c ->
             c.setup()
             idle()
             assertEquals(Card.WEATHER, c.get().showingCardForTest())
@@ -473,13 +474,13 @@ class WeatherDoorTest {
             c.setup()
             idle()
             assertEquals(Card.CLOCK, c.get().showingCardForTest())
-            c.newIntent(asked)
+            c.newIntent(asked())
             idle()
             assertEquals(Card.WEATHER, c.get().showingCardForTest())
         }
         // On a face with no such card it is the clock, and not a blank page.
         prefs.edit().putString(Prefs.FACE, Face.DIGITAL.key).commit()
-        Robolectric.buildActivity(MainActivity::class.java, asked).use { c ->
+        Robolectric.buildActivity(MainActivity::class.java, asked()).use { c ->
             c.setup()
             idle()
             assertEquals(Card.CLOCK, c.get().showingCardForTest())
