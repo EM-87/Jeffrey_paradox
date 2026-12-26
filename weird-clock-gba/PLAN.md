@@ -1,7 +1,7 @@
 # Weird Clock para GBA — evaluación y decisiones
 
-Estado: **evaluación de viabilidad y coste**. No se empieza el port hasta que la
-app de Android deje las manos libres. Este documento recoge lo decidido en la
+Estado: **port empezado el 26-12-2026; fase 1 hecha** (ver
+[`README.md`](README.md)). Este documento recoge lo decidido en la
 conversación de diciembre de 2026 y lo que midió la maqueta gráfica
 ([`mockup/`](mockup/)). Para retomarlo en una sesión nueva, ver
 [`PROMPT_ARRANQUE.md`](PROMPT_ARRANQUE.md).
@@ -13,9 +13,11 @@ Weird Clock tal como está en la rama `claude/analog-clock-android-fhmquw` (la
 (agujas, digital, reloj de sol, hemisferio) y siete tarjetas. `main` es de
 octubre y no la tiene.
 
-**Pendiente:** congelar una versión de referencia. Hay dos ramas divergentes
-del mismo día (`analog-clock-android-fhmquw` y `nifty-galileo-5ayywt`) y una
-v41 congelada hasta enero. Lo que cambie en Android después de congelar no
+**Versión de referencia: la 40.40** (`a982a8b`, 25-12-2026, en
+`analog-clock-android-fhmquw`). Lo posterior (el módulo ETA, la clave de
+Play Store) es propio de Android y no se porta, como cualquier detalle que
+solo tenga sentido en el móvil. `nifty-galileo-5ayywt` (40.25) es una rama
+divergente que no se sigue. Lo que cambie en Android después de congelar no
 llega solo a la GBA: mantener dos bases de código es probablemente el coste
 más alto a largo plazo.
 
@@ -77,8 +79,13 @@ accesibles con la tapa cerrada. Al primer botón de hombro se esperan unos
 que pulsa L y R con unos milisegundos de diferencia pospondría en vez de
 apagar.
 
+**Decidido en la fase 1:**
+- **Arriba es horario** (adelante); abajo, atrás. Al poner en hora, ← → mueven
+  el día, A + ← → el mes y L R el año; START guarda y B sale sin guardar. La
+  repetición al mantener empieza a los 0,4 s (a los 0,3 s una pulsación
+  normal contaba dos veces).
+
 **Por decidir:**
-- **Qué sentido es arriba:** ¿horario?
 - **Las combinaciones del reloj:** cuáles mueven el minutero y la horaria en la
   tarjeta del reloj.
 - **El doble sentido de A:** pulsar y soltar entra en modo cursor, y mantener y
@@ -179,7 +186,7 @@ pantallas pensadas para el dedo que hay que rediseñar:
    cambia dos veces al año.
 
 **Fases** (cada una acaba en una ROM que arranca en mGBA):
-1. Pincho del RTC y esfera básica.
+1. Pincho del RTC y esfera básica. **Hecha** (26-12-2026, ver abajo).
 2. Cuerda y muelle.
 3. Cronómetro, cuenta atrás y reloj de arena.
 4. Alarmas, recordatorios y calendario, con guardado.
@@ -193,6 +200,29 @@ unos 17 días y 66 commits.
 - **Fase 6:** otro tanto, y es la de más dudas de rendimiento.
 
 No es un desglose.
+
+**La fase 1, en detalle:**
+- **El RTC se lee en cada fotograma:** unos 6.400 ciclos, el 2,3 % de un
+  fotograma. Así el segundero salta justo cuando cambia el segundo del chip.
+  Si hace falta ese tiempo, se puede leer menos a menudo y estimar el resto.
+- **El chip guarda la hora local**, como los Pokémon. Queda pendiente decidir
+  el horario de verano.
+- **Poner en hora escribe el chip y lo vuelve a leer.** Si no cambió (mGBA no
+  deja escribirlo), se guarda la diferencia, como hacen los Pokémon, que
+  nunca escriben el chip. Por ahora en la RAM; con el guardado de la fase 4,
+  en el cartucho.
+- **El driver tenía un fallo que el código de Pokémon tapa:** fijan la
+  dirección de las líneas después de iniciar la transferencia, y la primera
+  transferencia de la sesión se pierde. Aquí se fija antes.
+- **La ROM deja vacíos los bytes 0x0C0–0x0CF**, donde responde el puerto del
+  RTC. En un cartucho sin chip, las escrituras del driver caen ahí y no sobre
+  el código de arranque.
+- **Sin RTC**, la consola cuenta sus ciclos desde una hora puesta a mano, y
+  arranca en «poner en hora» con la fecha de compilación.
+- **mGBA solo activa el RTC** para los juegos que conoce o para los que su
+  `config.ini` nombra (`[override.CWCE]`, `hardware=1`). `make shots` lo hace.
+- **Pendiente de probar en hardware:** el EZ-Flash IV (debería detectar que no
+  hay RTC y abrir «poner en hora») y, cuando lo haya, un cartucho con RTC.
 
 ## La maqueta gráfica
 
@@ -310,9 +340,10 @@ la imagen original.
 
 ## Pendiente de evaluar
 
-1. Versión de referencia y estrategia para mantener las dos bases de código.
-2. Si el EZ-Flash IV tiene RTC, y cómo detectan el RTC mGBA y el cartucho
-   definitivo en una ROM casera.
+1. ~~Versión de referencia~~ (la 40.40). Queda la estrategia para mantener
+   las dos bases de código.
+2. Si el EZ-Flash IV tiene RTC (la ROM lo dirá: «SIN RTC» o «CARTUCHO»), y
+   cómo detecta el RTC el cartucho definitivo. mGBA: resuelto (fase 1).
 3. La maqueta en una GBA de verdad. **Arranca en el EZ-Flash IV** y mide lo
    mismo que mGBA. Hecho: escena 1, tema Medianoche (ver Conclusiones).
    Consola: GBA SP AGS-101. Hecha también la carta de color (ver

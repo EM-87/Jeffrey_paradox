@@ -16,10 +16,9 @@ Advance. Antes de nada:
    es el punto de partida del renderizador: su núcleo es C99 sin nada de GBA,
    con antialias en punto fijo, y lleva corregidas cuatro trampas de
    rendimiento que el plan describe.
-3. Pregúntame qué versión de la app de Android es la de referencia. En el plan
-   pone `claude/analog-clock-android-fhmquw` (la 40.42 el 26-12-2026), pero habrá cambiado.
-   El código Kotlin de esa versión y sus tests son la especificación: no se
-   reinterpreta, se copia.
+3. La versión de referencia de Android es la 40.40 (`a982a8b`). Su código
+   Kotlin y sus tests son la especificación: no se reinterpreta, se copia.
+   Lo posterior es propio de Android y no se porta.
 4. Repasa conmigo los puntos «por decidir» de la navegación y la lista
    «pendiente de evaluar» antes de escribir código del port.
 
@@ -27,6 +26,9 @@ La infraestructura del port del Tetris (`crt0.s`, `gba.ld`, `gbafix`, el
 guardado, el CI con mGBA) está en la historia de este repositorio, en el commit
 `d1f252b` bajo `tengen_gba_port/`. El Tetris vive ahora en su propio
 repositorio.
+
+El port empezó el 26-12-2026 y la fase 1 está hecha (`README.md`): sigue
+por la siguiente que diga el plan.
 
 Se puede empezar en paralelo con Android: las fases 1 y 2 (RTC, esfera,
 cuerda) apenas dependen de lo que cambie allí. Lo que sí depende (alarmas,

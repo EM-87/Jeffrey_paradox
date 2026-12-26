@@ -1,0 +1,76 @@
+# Weird Clock for GBA — the port (PLAN.md). The graphics mockup it grew out
+# of is in mockup/, frozen as measured.
+#
+#   make          the core's tests, then the screens as PNG (build/png/)
+#   make test     the core's tests alone
+#   make gba      build/weirdclock.gba, header fixed, boots on hardware
+#   make shots    the ROM run in mGBA under Xvfb and photographed
+#
+# src/ is C99 that knows nothing of the GBA; gba/ is the console. Needs
+# gcc and ImageMagick on the host, arm-none-eabi-gcc for the ROM (Ubuntu:
+# gcc-arm-none-eabi, libnewlib-arm-none-eabi), and mgba-sdl, xvfb and
+# xdotool for the shots.
+
+CC      ?= gcc
+CFLAGS  ?= -std=c99 -Wall -Wextra -Wno-missing-field-initializers -O1 -g
+SAN     := -fsanitize=address,undefined -fno-sanitize-recover=all
+BUILD   := build
+CORE    := src/render.c src/font.c src/civil.c src/setclock.c src/screens.c
+HDRS    := $(wildcard src/*.h)
+
+.PHONY: all test gba shots clean FORCE
+all: test $(BUILD)/png/reloj_rtc.png
+
+$(BUILD):
+	mkdir -p $(BUILD)/png
+
+src/sintab.h: tools/gen_sintab.py
+	python3 tools/gen_sintab.py $@
+
+$(BUILD)/test_core: $(CORE) $(HDRS) tests/test_core.c | $(BUILD)
+	$(CC) $(CFLAGS) $(SAN) $(CORE) tests/test_core.c -o $@
+
+test: $(BUILD)/test_core
+	./$(BUILD)/test_core
+
+$(BUILD)/weirdclock_host: $(CORE) $(HDRS) host/main.c | $(BUILD)
+	$(CC) $(CFLAGS) $(SAN) $(CORE) host/main.c -o $@
+
+$(BUILD)/png/reloj_rtc.png: $(BUILD)/weirdclock_host
+	./$(BUILD)/weirdclock_host $(BUILD)
+	for f in $(BUILD)/*.ppm; do \
+	    convert $$f -filter point -resize 300% $(BUILD)/png/$$(basename $$f .ppm).png; done
+
+# ---- the ROM -------------------------------------------------------------
+
+ARMCC    := arm-none-eabi-gcc
+ARMCOPY  := arm-none-eabi-objcopy
+ARMFLAGS := -mcpu=arm7tdmi -mthumb -mthumb-interwork -O2 -std=c99 -Wall \
+            -Wno-missing-field-initializers -ffunction-sections -fdata-sections
+ARMLD    := -T gba/gba.ld -nostartfiles -Wl,--gc-sections -specs=nosys.specs
+GBASRC   := gba/crt0.s gba/main.c gba/rtc.c
+ROM      := $(BUILD)/weirdclock.gba
+GBAFIX   := $(BUILD)/gbafix
+
+gba: $(ROM)
+
+$(GBAFIX): tools/gbafix/gbafix.c | $(BUILD)
+	$(CC) -O2 -w $< -o $@
+
+# The build's date goes into the ROM (gba/main.c: where a clock with no RTC
+# starts), so it is linked again every time.
+$(BUILD)/weirdclock.elf: $(CORE) $(HDRS) $(GBASRC) gba/rtc.h gba/gba.ld FORCE | $(BUILD)
+	$(ARMCC) $(ARMFLAGS) $(ARMLD) $(GBASRC) $(CORE) -o $@
+
+$(ROM): $(BUILD)/weirdclock.elf $(GBAFIX)
+	$(ARMCOPY) -O binary $< $@
+	./$(GBAFIX) $@ -tWEIRDCLOCK -cCWCE -m00 >/dev/null
+	@echo "Built $@ ($$(wc -c < $@) bytes)"
+
+shots: $(ROM)
+	./tools/shots.sh $(ROM) $(BUILD)/shots
+
+FORCE:
+
+clean:
+	rm -r -f build
