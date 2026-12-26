@@ -187,6 +187,27 @@ class SkyThrownTest : SkyStage() {
         assertNull(sky.thrownForTest())
         idle(1_000, sky)
         assertEquals(there, sky.orreryMs())
+
+        // Another finger comes down while the first is going round, and they go on for a little and are lifted one after the other.
+        val way = (0..12).map { sky.onFrom(Orrery.Body.EARTH, it * 12.0) }
+        val down = android.os.SystemClock.uptimeMillis()
+        fun fingers(action: Int, vararg at: Pair<Float, Float>) {
+            val who = Array(at.size) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+            val where = Array(at.size) { i -> MotionEvent.PointerCoords().apply { x = at[i].first; y = at[i].second; pressure = 1f; size = 1f } }
+            val event = MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, at.size, who, where, 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0)
+            sky.dispatchTouchEvent(event)
+            event.recycle()
+        }
+        val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+        val still = sky.width * 0.5f to sky.height * 0.2f
+        fingers(MotionEvent.ACTION_DOWN, way[0])
+        assertEquals(Orrery.Body.EARTH, sky.orreryGrabbedForTest())
+        for (i in 1..8) { idle(16, sky); fingers(MotionEvent.ACTION_MOVE, way[i]) }
+        fingers(MotionEvent.ACTION_POINTER_DOWN or second, way[8], still)
+        for (i in 9..12) { idle(16, sky); fingers(MotionEvent.ACTION_MOVE, way[i], still) }
+        fingers(MotionEvent.ACTION_POINTER_UP or second, way[12], still)
+        fingers(MotionEvent.ACTION_UP, way[12])
+        assertNull("two fingers threw it", sky.thrownForTest())
     }
 
     /** There is a sky from 4001 before Christ to the year 9900, and a throw ends where it does. */

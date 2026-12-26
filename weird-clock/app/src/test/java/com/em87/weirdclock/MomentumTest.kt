@@ -61,6 +61,8 @@ class MomentumTest {
         assertEquals(1134.0, flicked.at(10) / 10 / year * 1000 * 500, 30.0)
         // But a finger rolls as it is lifted, and three dp in the last frame of one that was putting it down are not a throw.
         assertNull(thrown({ i -> if (i == 20) 190.0 else 40.0 }))
+        // Nor six of them, which over two frames is as fast as a little throw: it is as much of one as it had been going for.
+        assertNull(thrown({ i -> if (i == 20) 400.0 else 40.0 }))
         // And back and forth is no direction to go on in.
         assertNull(thrown({ i -> if (i > 18) -900.0 else 900.0 }))
     }

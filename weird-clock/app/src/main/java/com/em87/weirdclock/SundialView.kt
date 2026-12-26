@@ -195,16 +195,15 @@ class SundialView @JvmOverloads constructor(
         zoom = (minOf(zoom, room) * factor).coerceIn(ZOOM_LEAST, room)
     }
 
-    private var settling: android.animation.ValueAnimator? = null
+    private var settling: HandClocked? = null
 
     /** And back to the size it comes at, which two taps ask for. */
     private fun asItComes() {
         if (!held || zoom == 1f) return
-        settling = android.animation.ValueAnimator.ofFloat(minOf(zoom, zoomRoom(Nocturnal.nightness(sky().altitude))), 1f).apply {
-            duration = SETTLES_MS
-            addUpdateListener { zoom = it.animatedValue as Float }
-            start()
-        }
+        val from = minOf(zoom, zoomRoom(Nocturnal.nightness(sky().altitude)))
+        settling = HandClocked(SETTLES_MS) { at ->
+            zoom = if (at < 1f) from + (1f - from) * at * at * (3f - 2f * at) else 1f
+        }.apply { start() }
         onZoomed?.invoke(1f)
     }
 
