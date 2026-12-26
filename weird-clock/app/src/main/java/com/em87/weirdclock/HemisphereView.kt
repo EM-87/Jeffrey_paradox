@@ -699,12 +699,12 @@ class HemisphereView @JvmOverloads constructor(
         return kotlin.math.hypot(x - mark.x, y - mark.y) <= min(width, height) * MOON_REACH
     }
 
-    /** For the tests: where the moon's mark is, so that it can be taken hold of. */
     /** The two marks on the rim, for the help's finger to take — see [GestureHelp]. */
     internal fun spotOfMoon(): Spot = moonMark().let { Spot(it.x, it.y) }
 
     internal fun spotOfSun(): Spot = sunMark().let { Spot(it.x, it.y) }
 
+    /** For the tests: where the moon's mark is, so that it can be taken hold of. */
     internal fun moonMarkForTest(): android.graphics.PointF = moonMark()
 
     /** Where the sun's mark is on the glass now. */

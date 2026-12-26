@@ -58,11 +58,9 @@ class ElectronScreenTest {
         TimeKeeper.standingAtForTest = at(20.0)
     }
 
-    private val zone = java.util.TimeZone.getDefault()
-
     @After
     fun clean() {
-        java.util.TimeZone.setDefault(zone)
+        PhoneZone.goHome()
         TimeKeeper.standingAtForTest = null
         prefs.edit().clear().commit()
     }
@@ -277,10 +275,10 @@ class ElectronScreenTest {
         val view = a.clock()
         drawn(view)
         assertEquals(10.0, view.clock.hour.places(at(-20 * 60.0).toDouble()).single().at * 12, 0.05)
-        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
+        PhoneZone.move("UTC")
         TimeKeeper.standingAtForTest = at(20.0)
         drawn(view)
-        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
+        PhoneZone.move("Asia/Kolkata")
         drawn(view)
         // Twenty past ten at night is ten to four in the morning there: it was three o'clock fifty minutes ago.
         val now = TimeKeeper.phoneMs()
