@@ -2901,7 +2901,8 @@ class HemisphereView @JvmOverloads constructor(
         if (!moonlight) return null
         val its = moonMs(ms)
         val lit = SolarTime.moonIllumination(its)
-        if (Moonlight.alpha(lit) * 255 < 1.0) return null
+        val light = Moonlight.phase(lit)
+        if (Moonlight.alpha(light) * 255 < 1.0) return null
         val lat = SolarTime.moonDeclinationDeg(its)
         // The mask's frame is longitude from the sun, so the moon goes
         // into it the same way: how far east of the sun it stands.
@@ -2910,7 +2911,6 @@ class HemisphereView @JvmOverloads constructor(
             "/${Math.round(pin * 2.0)}/${Math.round(lit * 100.0)}/${hereLat()}"
         if (key == veiledFor && veil != null) return veil
         val toMoon = Hemisphere.project(view, lat, lonFromSun, 0.0, pin, hereLat())
-        val strength = Moonlight.alpha(lit)
         val size = MASK
         val pixels = IntArray(size * size)
         val topPixels = IntArray(size * size)
@@ -2922,8 +2922,8 @@ class HemisphereView @JvmOverloads constructor(
                 val far = x * x + y * y
                 if (far > 1.0) continue
                 val cosZ = heightOver(x, y, far, toMoon)
-                pixels[py * size + px] = Moonlight.veil(strength, cosZ)
-                topPixels[py * size + px] = Moonlight.tops(strength, cosZ)
+                pixels[py * size + px] = Moonlight.veil(light, cosZ)
+                topPixels[py * size + px] = Moonlight.tops(light, cosZ)
             }
         }
         veil?.recycle()

@@ -187,7 +187,7 @@ class CloudsByNightTest {
             val cosZ = z / 20.0
             val a = (Moonlight.pixel(lit, cosZ) ushr 24) / 255.0
             val b = (Moonlight.topPixel(lit, cosZ) ushr 24) / 255.0
-            val wanted = minOf(1.0, Moonlight.CLOUD_ALBEDO * Moonlight.alpha(lit) * Moonlight.up(cosZ))
+            val wanted = minOf(1.0, Moonlight.CLOUD_ALBEDO * Moonlight.alpha(Moonlight.phase(lit) * Moonlight.up(cosZ)))
             worst = maxOf(worst, Math.abs(a + b * (1 - a) - wanted))
             tried++
         }

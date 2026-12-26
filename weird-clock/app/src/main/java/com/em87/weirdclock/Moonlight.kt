@@ -20,47 +20,68 @@ package com.em87.weirdclock
 object Moonlight {
 
     /**
-     * The veil's colour and how far it goes at the full.
+     * The veil's colour, and how far it goes under a full moon overhead.
      *
-     * A tenth at most: moonlight is bright enough to read by and dim
-     * enough that the city lights still stand out on top of it, which is
-     * the order they are drawn in. It was a fifth, and on the phone a
-     * fifth read as haze rather than as light; then fifteen hundredths,
-     * and "el velo lunar está un poco fuerte". The cube below is the
-     * moon's and is kept: only how far the full moon goes comes down.
+     * An eighth, and less than that all round it: moonlight is bright enough
+     * to read by and dim enough that the city lights still stand out on top
+     * of it, which is the order they are drawn in. It was a fifth, and on the
+     * phone a fifth read as haze rather than as light; then fifteen
+     * hundredths, and "el velo lunar está un poco fuerte"; then a tenth, the
+     * same wherever she was up. Going down with her height as it does now it
+     * is less than that tenth taken all over, and more under her.
      */
     const val TINT = 0xFF9FB4D8.toInt()
-    const val MAX_ALPHA = 0.10
+    const val MAX_ALPHA = 0.12
 
     /**
-     * How the veil grows with the moon: the lit fraction cubed.
+     * How much light she gives of a full moon's, for a moon this [lit].
      *
-     * Not in proportion to the fraction. The moon is far brighter near
-     * the full than its lit fraction says — the opposition effect, the
-     * dust of its surface throwing light straight back — and the
-     * photometry puts a quarter moon at about a tenth of a full one. The
-     * satellite's pictures agree: over unlit sea and land the waning
-     * half-moon of the 2nd of November read fifteen per cent of the way
-     * from the new moon's grey to the full moon's. The cube gives
-     * twelve and a half; the square would give twenty-five and the
-     * straight line fifty, and [MoonlightTest] holds the curve to the
-     * pictures.
+     * Not in proportion to how much of her is. She is far brighter near the
+     * full than that says — the dust of her throws the light straight back,
+     * and there are no shadows in it then — and a half moon is a tenth of a
+     * full one. It was the lit fraction cubed, which is right at the half and
+     * at the full and a third too much between: "¿aún queda algún problema con
+     * el velo lunar?" That one. Three days from the full the veil still gave
+     * six tenths of the full moon's light, and she gives between four and
+     * five.
+     *
+     * Krisciunas and Schaefer's law of her phase, of 1991, which is what
+     * astronomers reckon the brightness of a moonlit night by. Held against
+     * the satellite's own of thirty-two nights running, from the 23rd of
+     * November to the 24th of December of 2026 — see [MoonlightTest], which
+     * has what each of them saw.
      */
-    const val EXPONENT = 3.0
-
-    /** How much of the veil there is, out of one, for a moon this [lit]. */
-    fun alpha(lit: Double): Double =
-        (MAX_ALPHA * Math.pow(lit.coerceIn(0.0, 1.0), EXPONENT)).coerceIn(0.0, MAX_ALPHA)
+    fun phase(lit: Double): Double {
+        val angle = Math.toDegrees(Math.acos(2.0 * lit.coerceIn(0.0, 1.0) - 1.0))
+        return Math.pow(10.0, -0.4 * (0.026 * angle + 4e-9 * angle * angle * angle * angle))
+    }
 
     /**
-     * Where the moon is up, softly: nought with the moon well down, one
-     * with it well up, and the same few degrees of twilight between as
-     * the sun's terminator has — see [HemisphereView.DAWN].
+     * How much of that there is where she stands so high: as the sun's light
+     * lies thinner the lower he is, hers does. The sine of her height to the
+     * three quarters — the same nights say between seven and nine tenths.
+     *
+     * It was one wherever she was up, down to six degrees under the horizon,
+     * so that half the world was veiled and the other half not, with an edge
+     * between; and a light with no more of it under the moon than at the edge
+     * of her night is a mist.
      */
-    const val RISE = 0.03
-    const val SET = -0.10
+    fun up(cosZenith: Double): Double = if (cosZenith <= 0.0) 0.0 else Math.sqrt(cosZenith * Math.sqrt(cosZenith))
 
-    fun up(cosZenith: Double): Double = ((cosZenith - SET) / (RISE - SET)).coerceIn(0.0, 1.0)
+    /**
+     * How much of the veil there is, out of one, for so much [light] of a full
+     * moon's overhead.
+     *
+     * Not the same share of it as of the light: the veil is laid over the
+     * greys of a picture, and a screen gives more light for the second half of
+     * a grey than for the first. Over the globe's own night six tenths of the
+     * light go with the veil and four with its square, and this is that asked
+     * the other way.
+     */
+    fun alpha(light: Double): Double =
+        MAX_ALPHA * (Math.sqrt(EVEN * EVEN + 4.0 * (1.0 - EVEN) * light.coerceIn(0.0, 1.0)) - EVEN) / (2.0 * (1.0 - EVEN))
+
+    private const val EVEN = 0.6
 
     /**
      * Cloud by night: how many times more of the moon's light its top
@@ -88,11 +109,11 @@ object Moonlight {
     const val CLOUD_HIDES = 0.9
 
     /** One pixel of the veil at this [lit] moon, where the moon stands this high. */
-    fun pixel(lit: Double, cosZenith: Double): Int = veil(alpha(lit), cosZenith)
+    fun pixel(lit: Double, cosZenith: Double): Int = veil(phase(lit), cosZenith)
 
-    /** The same for a moon this [strength], which is [alpha]: one number, and a power, for the whole of a picture. */
-    fun veil(strength: Double, cosZenith: Double): Int {
-        val a = Math.round(strength * up(cosZenith) * 255).toInt().coerceIn(0, 255)
+    /** The same for a moon that gives so much [light], which is [phase]: worked out once for the whole of a picture. */
+    fun veil(light: Double, cosZenith: Double): Int {
+        val a = Math.round(alpha(light * up(cosZenith)) * 255).toInt().coerceIn(0, 255)
         return (a shl 24) or (TINT and 0x00FFFFFF)
     }
 
@@ -104,11 +125,11 @@ object Moonlight {
      * (CLOUD_ALBEDO − 1)·a/(1 − a) — and a thinner cloud, cut to as much
      * of it as there is, wears as much more as it is thick.
      */
-    fun topPixel(lit: Double, cosZenith: Double): Int = tops(alpha(lit), cosZenith)
+    fun topPixel(lit: Double, cosZenith: Double): Int = tops(phase(lit), cosZenith)
 
-    /** The same for a moon this [strength], as [veil] is to [pixel]. */
-    fun tops(strength: Double, cosZenith: Double): Int {
-        val a = strength * up(cosZenith)
+    /** The same for a moon that gives so much [light], as [veil] is to [pixel]. */
+    fun tops(light: Double, cosZenith: Double): Int {
+        val a = alpha(light * up(cosZenith))
         val b = if (a >= 1.0) 1.0 else ((CLOUD_ALBEDO - 1.0) * a / (1.0 - a)).coerceIn(0.0, 1.0)
         return (Math.round(b * 255).toInt().coerceIn(0, 255) shl 24) or (TINT and 0x00FFFFFF)
     }

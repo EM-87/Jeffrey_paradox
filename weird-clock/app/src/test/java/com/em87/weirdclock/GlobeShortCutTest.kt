@@ -144,14 +144,14 @@ class GlobeShortCutTest {
                     Math.round(GlobeLight.AIR_THICKEST * depth * lit * lit * (3.0 - 2.0 * lit) * 255.0).toInt()
                 }
             }
-            val strength = Moonlight.MAX_ALPHA * Math.pow(full, Moonlight.EXPONENT)
-            if (strength * 255 < 1.0) continue
+            val light = Moonlight.phase(full)
+            if (Moonlight.alpha(light) * 255 < 1.0) continue
             same("the moon's veil, $name", veil) { x, y ->
-                val a = strength * Moonlight.up(up(x, y, moon[0], fromSun) ?: -1.0)
+                val a = Moonlight.alpha(light * Moonlight.up(up(x, y, moon[0], fromSun) ?: -1.0))
                 Math.round(a * 255.0).toInt()
             }
             same("the cloud tops, $name", tops) { x, y ->
-                val a = strength * Moonlight.up(up(x, y, moon[0], fromSun) ?: -1.0)
+                val a = Moonlight.alpha(light * Moonlight.up(up(x, y, moon[0], fromSun) ?: -1.0))
                 Math.round((Moonlight.CLOUD_ALBEDO - 1.0) * a / (1.0 - a) * 255.0).toInt()
             }
         }

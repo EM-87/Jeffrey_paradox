@@ -57,28 +57,60 @@ class MoonlightTest {
         return Triple(w, h, ByteArray(w * h) { NightLights.luminance(pixels[it]).toByte() })
     }
 
+    /** How much light a veil of [alpha] puts on the screen over the globe's own night, whose sea is this. */
+    private fun light(alpha: Double): Double {
+        fun lin(c: Double) = (c / 255.0).let { if (it <= 0.04045) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+        val night = listOf(9.0, 9.0, 28.0)
+        val veil = listOf(16, 8, 0).map { ((Moonlight.TINT shr it) and 0xFF).toDouble() }
+        val weigh = listOf(0.2126, 0.7152, 0.0722)
+        return (0..2).sumOf { i ->
+            weigh[i] * (lin(night[i] * (1 - alpha) + veil[i] * alpha) - lin(night[i]))
+        }
+    }
+
     /**
-     * Nothing at the new moon, a tenth at the full, and an eighth of that
-     * at the half: the cube of the lit fraction, which is what the
-     * photometry says and what the pictures below say. A tenth since "el
-     * velo lunar está un poco fuerte" — it was fifteen hundredths, and a
-     * fifth before that.
+     * The light the veil puts on the screen, against what the satellite saw
+     * of the moon's on the dark sea and land, night after night for thirty-two
+     * of them: how much of a full moon's there is at each phase.
      */
     @Test
-    fun `the veil is as strong as the moon is full, cubed`() {
-        assertEquals(0.0, Moonlight.alpha(0.0), 1e-9)
-        assertEquals(Moonlight.MAX_ALPHA, Moonlight.alpha(1.0), 1e-9)
-        assertEquals(Moonlight.MAX_ALPHA / 8, Moonlight.alpha(0.5), 1e-9)
+    fun `the veil gives the light the satellite saw at every phase of her`() {
+        val seen = listOf(0.99 to 0.94, 0.97 to 0.78, 0.93 to 0.57, 0.88 to 0.51, 0.80 to 0.32, 0.69 to 0.22, 0.58 to 0.18)
+        // The fullest of those nights was not of a moon with no angle at all, which there never is, but of five degrees.
+        val full = light(Moonlight.alpha(Moonlight.phase(0.998)))
+        for ((lit, share) in seen) {
+            val drawn = light(Moonlight.alpha(Moonlight.phase(lit))) / full
+            println("MEASURE lit $lit: the satellite saw %.2f of a full moon's light, the screen gives %.2f; the cube gave %.2f".format(
+                share, drawn, light(0.10 * lit * lit * lit) / light(0.10)))
+            assertEquals("at $lit lit", share, drawn, 0.11)
+        }
+        assertEquals("a half moon is not a tenth of a full one", 0.10, Moonlight.phase(0.5), 0.02)
+        assertEquals(1.0, Moonlight.phase(1.0), 1e-9)
         assertEquals(0, Moonlight.pixel(0.0, 1.0) ushr 24)
-        // A tenth of 255, rounded: the full moon's veil.
-        assertEquals(26, Moonlight.pixel(1.0, 1.0) ushr 24)
-        // And a full moon's cloud tops four times as bright as the ground
-        // under them: over the veil of a tenth, a layer of a third more.
-        assertEquals(85, Moonlight.topPixel(1.0, 1.0) ushr 24)
-        // Soft at the moon's horizon, like the sun's.
-        assertEquals(0.0, Moonlight.up(-0.2), 1e-9)
-        assertEquals(1.0, Moonlight.up(0.2), 1e-9)
-        assertTrue(Moonlight.up(-0.03) > 0.0 && Moonlight.up(-0.03) < 1.0)
+    }
+
+    /**
+     * And how it goes with her height: more under her and none at the edge
+     * of her night, with the sine of how high she is to somewhere between
+     * seven and nine tenths, which is what those nights say.
+     */
+    @Test
+    fun `and it lies thinner the lower she is`() {
+        val overhead = light(Moonlight.alpha(Moonlight.up(1.0)))
+        for (degrees in listOf(60, 40, 25, 12)) {
+            val high = Math.sin(Math.toRadians(degrees.toDouble()))
+            val drawn = light(Moonlight.alpha(Moonlight.up(high))) / overhead
+            println("MEASURE $degrees degrees up: %.2f of it".format(drawn))
+            assertTrue("$degrees degrees up: $drawn", drawn in Math.pow(high, 0.92)..Math.pow(high, 0.68))
+        }
+        assertEquals("light from under the horizon", 0.0, Moonlight.up(0.0), 0.0)
+        assertEquals(0.0, Moonlight.up(-0.05), 0.0)
+        // No stronger, taken over a night of hers, than the tenth that he found right.
+        val over = (0 until 1000).sumOf { Moonlight.alpha(Moonlight.up(Math.sqrt(1 - (it + 0.5) / 1000))) } / 1000
+        println("MEASURE all over the full moon's night: %.3f".format(over))
+        assertTrue("stronger than it was: $over", over in 0.08..0.10)
+        // And a full moon's cloud tops four times as bright as the ground under them.
+        assertEquals(4 * Moonlight.MAX_ALPHA, 1 - (1 - Moonlight.MAX_ALPHA) * (1 - (Moonlight.topPixel(1.0, 1.0) ushr 24) / 255.0), 0.005)
     }
 
     /**
@@ -125,23 +157,19 @@ class MoonlightTest {
         assertTrue("the new moon reads ${readings[0].second}", readings[0].second < 0.1)
         assertTrue("the full moon reads ${readings[2].second}", readings[2].second > 0.9)
         // The curve. Between the new moon's floor and the full moon's, how
-        // far up is the half moon's? The pictures say fifteen per cent;
-        // the veil's curve, the lit fraction cubed, says twelve and a
-        // half. The square would say twenty-five and a straight line
-        // fifty, and either is held to be wrong here.
+        // far up is the half moon's? The pictures say fifteen per cent, and
+        // the veil's own strength has to be about there.
         val (_, litHalf, floorHalf) = readings[1]
         val (_, _, floorNew) = readings[0]
         val (_, _, floorFull) = readings[2]
         val measured = (floorHalf - floorNew).toDouble() / (floorFull - floorNew)
-        val drawn = Moonlight.alpha(litHalf) / Moonlight.alpha(1.0)
+        val drawn = Moonlight.alpha(Moonlight.phase(litHalf)) / Moonlight.alpha(1.0)
         println("half moon: measured %.3f of the way from new to full, drawn %.3f".format(measured, drawn))
         // With the one Moon the night of the 2nd of November reads 43 per
-        // cent lit, not the 50 the old count of months gave: the cube then
-        // says eight per cent of the way from new to full, the square
-        // eighteen, and the pictures fifteen — between the two, and with
-        // a twelve-hour night's worth of phase (five points of lit
-        // fraction) and a grey or two of floor in the measurement. Held
-        // to eight points, which the straight line's forty-three fails.
+        // cent lit, not the 50 the old count of months gave, and there is a
+        // twelve-hour night's worth of phase (five points of lit fraction)
+        // and a grey or two of floor in the measurement. Held to eight
+        // points, which the straight line's forty-three fails.
         assertEquals(
             "the veil's curve does not follow the pictures: drawn $drawn, measured $measured",
             measured, drawn, 0.08
@@ -210,12 +238,11 @@ class MoonlightTest {
             ) ?: continue
             val cosZ = Hemisphere.cosZenith(place[0], place[1], subLat)
             if (cosZ > highest) highest = cosZ
-            // The sun's own dawn line, which the moon's rise line copies,
-            // plus one cell of the mask: the mask is a hundred and
+            // The sun's own dawn line, plus one cell of the mask: the mask is a hundred and
             // twenty-eight across and is stretched over the disc, so its
             // edge is a cell wide, and a cell at the terminator is a
             // couple of degrees of sun.
-            if (cosZ > Moonlight.RISE + 0.04) n++
+            if (cosZ > HemisphereView.DAWN + 0.04) n++
         }
         return "$n in daylight, highest sun over a touched pixel cos=%.3f".format(highest)
     }
@@ -240,8 +267,8 @@ class MoonlightTest {
 
     /**
      * Full moon: the dark side the moon is above is veiled; the sunlit
-     * side is untouched. New moon: nothing at all. First quarter: half
-     * of the night, with the moon's own terminator across it.
+     * side is untouched. New moon: nothing at all. Last quarter: the half
+     * of the night she is up in, and faint.
      */
     @Test
     fun `the veil lies on the moonlit night and nowhere else`() {
@@ -249,7 +276,9 @@ class MoonlightTest {
         // Africa and the Atlantic.
         val full = utc(2026, 10, 26, 2)
         val new = utc(2026, 10, 12, 2)
-        val quarter = utc(2026, 10, 19, 2)
+        // And the last quarter, which comes up at midnight: the dark side of
+        // this view is the half of the night after it.
+        val quarter = utc(2026, 11, 2, 2)
         val fullOff = shoot(globe(full, veil = false), "moonlight-2026-10-26-full-0200utc-off")
         val fullOn = shoot(globe(full, veil = true), "moonlight-2026-10-26-full-0200utc")
         val touched = daylightTouched(fullOn, fullOff, full)
@@ -261,17 +290,13 @@ class MoonlightTest {
         val newOn = shoot(globe(new, veil = true), "moonlight-2026-10-12-new-0200utc")
         assertEquals("a veil on a new-moon night", 0, differs(newOn, newOff, left = true))
 
-        val quarterOff = shoot(globe(quarter, veil = false), "moonlight-2026-10-19-first-quarter-0200utc-off")
-        val quarterOn = shoot(globe(quarter, veil = true), "moonlight-2026-10-19-first-quarter-0200utc")
-        // A sliver, and a faint one: at first quarter the moon stands
-        // ninety degrees east of the sun, over the Pacific at this hour,
-        // so only the Atlantic edge of the visible night has it above the
-        // horizon — and at an eighth of the full moon's strength, which
-        // is what the cube makes of a half-lit moon. That it is there at
-        // all is the moon's own terminator, drawn; that it is faint is
-        // the photometry.
+        val quarterOff = shoot(globe(quarter, veil = false), "moonlight-2026-11-02-last-quarter-0200utc-off")
+        val quarterOn = shoot(globe(quarter, veil = true), "moonlight-2026-11-02-last-quarter-0200utc")
+        // From nothing where she is only just up, at the edge of the disc, to
+        // most of it where day is about to break, and faint all over: a half
+        // moon is a tenth of a full one.
         val quarterTouched = differs(quarterOn, quarterOff, left = true)
-        assertTrue("no veil at first quarter: $quarterTouched", quarterTouched > 100)
+        assertTrue("no veil at the last quarter: $quarterTouched", quarterTouched > 100)
         assertTrue(
             "the quarter moon veils as strongly as the full one",
             countVeiled(quarterOn, quarterOff, left = true) < veiledFull / 4
