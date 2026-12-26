@@ -21,9 +21,11 @@
 #define NUMERAL HEX(0xC8CDD8)
 #define UNLIT   HEX(0x1C2030)
 
-/* HemisphereView's proportions, of the world's radius. */
-#define MARK_OUT_RING 1.22
-#define MARK_OFF_WORLD 1.06
+/* Round the world, in pixels: at the console's size Android's
+ * proportions (the ring at 1.06 of the radius, the marks and numbers at
+ * 1.22) left the world too small, so the ring hugs it. */
+#define RING_IN 1.5                /* the ticks, from the rim out */
+#define MARKS_OUT 9.0              /* the numbers, the sun and the moon */
 #define BEAD_STEP 0.062
 #define BEAD_CLEAR 0.05
 #define YOURS_FROM 0.16
@@ -254,25 +256,26 @@ void hemi_draw_still(u16 *fb, int view)
     Rect box = hemi_rect();
     fill_rect(fb, box, SPACE);
     int r = radius(view), ring = ringed(view);
-    double marks = ring ? r * MARK_OUT_RING : r * MARK_OFF_WORLD;
+    /* The globe fills the height, with no room for the sun beside it: its
+     * lit side says where the sun is, as on Android's globe opened out. */
+    if (!ring) return;
     int x, y;
-    /* The sun, on the right: nailed there. */
-    at_bearing(0.0, marks, &x, &y);
-    dot(fb, x, y, q8(r * 0.055), SUN, 256);
+    /* The sun, on the right: nailed there, where noon would be. */
+    at_bearing(0.0, r + MARKS_OUT, &x, &y);
+    dot(fb, x, y, q8(3.0), SUN, 256);
     for (int i = 0; i < 8; i++) {
         double a = i * 45.0 * RAD;
-        draw_stroke(fb, box, x + q8(cos(a) * r * 0.075), y + q8(sin(a) * r * 0.075),
-                    x + q8(cos(a) * r * 0.105), y + q8(sin(a) * r * 0.105), q8(0.3), 0,
+        draw_stroke(fb, box, x + q8(cos(a) * 4.2), y + q8(sin(a) * 4.2),
+                    x + q8(cos(a) * 6.0), y + q8(sin(a) * 6.0), q8(0.3), 0,
                     blend(SPACE, SUN, 150));
     }
     /* The twenty-four hours of the sun round the outside, on the views
      * from over a pole, where the angle round the disc is a longitude. */
-    if (!ring) return;
-    double rr = r * 1.06;
+    double rr = r + RING_IN;
     for (int hour = 0; hour < 24; hour++) {
         double a = hemi_bearing(view, hour) * RAD, dx = cos(a), dy = -sin(a);
         int major = hour % 6 == 0;
-        double len = r * (major ? 0.055 : 0.030) + (major ? 1.0 : 0.6);
+        double len = major ? 3.5 : 2.0;
         draw_stroke(fb, box, q8(CX + dx * rr), q8(CY + dy * rr), q8(CX + dx * (rr + len)),
                     q8(CY + dy * (rr + len)), q8(major ? 0.45 : 0.3), 0,
                     blend(SPACE, TICK, major ? 235 : 150));
@@ -280,7 +283,7 @@ void hemi_draw_still(u16 *fb, int view)
         char s[3] = {0};
         if (hour >= 10) { s[0] = (char)('0' + hour / 10); s[1] = (char)('0' + hour % 10); }
         else s[0] = (char)('0' + hour);
-        double na = r * MARK_OUT_RING;
+        double na = r + MARKS_OUT;
         draw_text(fb, box, (int)floor(CX + dx * na - text_width(s, FONT_5X7) / 2.0 + 0.5),
                   (int)floor(CY + dy * na - 3.0), s, FONT_5X7, NUMERAL);
     }
@@ -294,7 +297,7 @@ void hemi_draw(u16 *fb, const u16 *still, const Earth *e)
     draw_world(fb, e);
     /* The rim, over the world's ragged edge. */
     circle(fb, CX * 256, CY * 256, r * 256, q8(0.45), RIM, 190 * 256 / 255);
-    double marks = ring ? r * MARK_OUT_RING : r * MARK_OFF_WORLD;
+    double marks = r + MARKS_OUT;
     int x, y;
     /* The moon, at the hour its own meridian keeps, with its phase. */
     if (ring) {

@@ -43,9 +43,9 @@ const char *roman_hour(int h);         /* 1..12, as Roman.of writes them */
 
 /* Where the plate is: over the hands' dial, the size that leaves the
  * motto room round the rim. The nocturnal stands on it at night. */
-#define DIAL_X 160
+#define DIAL_X 163
 #define DIAL_Y 80
-#define DIAL_R 68
+#define DIAL_R 76
 
 /* The plate, right of the panel: all of it, once a minute. */
 Rect sundial_plate_rect(void);

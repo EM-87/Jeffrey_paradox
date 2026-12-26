@@ -288,28 +288,12 @@ static void draw_gnomon(u16 *fb)
 
 /* The motto round the rim, centred on the top, a letter at a time, each
  * turned to the circle (drawTextOnPath). */
-static void draw_motto(u16 *fb, const char *s)
-{
-    int n = 0;
-    while (s[n]) n++;
-    double radius = R * 1.06 + 3.5;           /* the letters' middles */
-    double step = 6.0 / (R * 1.06);           /* a letter's advance, radians, on the baseline */
-    for (int i = 0; i < n; i++) {
-        if (s[i] == ' ') continue;
-        double th = -90.0 * RAD + (i - (n - 1) / 2.0) * step;
-        char c[2] = {s[i], 0};
-        int ang = (int)floor((th / RAD + 90.0) / 360.0 * 65536.0 + 0.5);
-        draw_text_turned(fb, SCREEN, (int)floor(PX + cos(th) * radius + 0.5),
-                         (int)floor(PY + sin(th) * radius + 0.5), c, 1, (u16)ang, MINOR, 256, FONT_5X7);
-    }
-}
 
 static void centred(u16 *fb, int y, const char *s, u16 c)
 {
     draw_text(fb, SCREEN, PX - text_width(s, FONT_5X7) / 2, y, s, FONT_5X7, c);
 }
 
-static void draw_motto(u16 *fb, const char *s);
 
 int sundial_regime(const SunSky *k)
 {
@@ -331,7 +315,6 @@ void sundial_draw_still(u16 *fb, const SunSky *k)
     if (sundial_regime(k) == SUN_NIGHT) {
         /* All night: the nocturnal covers the plate, which is not drawn;
          * the motto round it stays. */
-        if (dial) draw_motto(fb, sundial_motto(k->doy));
         noct_draw_still(fb, k->lat);
         return;
     }
@@ -343,8 +326,8 @@ void sundial_draw_still(u16 *fb, const SunSky *k)
         centred(fb, PY - 2, "ES PLANO", blend(PLATE, NUMERAL, 190));
         return;
     }
+    /* No motto round the rim: its room went to a larger plate. */
     draw_hours(fb, k->lat);
-    draw_motto(fb, sundial_motto(k->doy));
 }
 
 void sundial_draw_plate(u16 *fb, const u16 *still, u16 *scratch, const SunSky *k)

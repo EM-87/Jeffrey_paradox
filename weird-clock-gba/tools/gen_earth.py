@@ -22,8 +22,8 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "assets", "earth")
 W, H = 512, 256
-CX, CY = 160, 80
-VIEWS = [("NORTH", 56), ("SOUTH", 56), ("GLOBE", 67)]
+CX, CY = 163, 80
+VIEWS = [("NORTH", 62), ("SOUTH", 62), ("GLOBE", 76)]
 TILT = 24.0
 SCRIM = 0x75 / 255.0
 

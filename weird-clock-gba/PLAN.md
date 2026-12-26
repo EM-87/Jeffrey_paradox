@@ -457,7 +457,8 @@ No es un desglose.
 **La fase 5, el reloj de sol:**
 - **Lo que se porta de `Sundial`, `SundialView`, `SolarTime` y `Ephemeris`:**
   - el reloj horizontal y redondo, con las líneas de la latitud, los
-    números romanos, las medias horas, el gnomon en planta y el lema;
+    números romanos, las medias horas y el gnomon en planta (el lema se
+    quitó tras probarlo en la SP: su sitio es ahora radio, de 68 a 76);
   - la sombra en tres pasadas que se desvanece en la punta;
   - la sombra azul de la hora oficial;
   - «AQVI ESTE RELOJ ES PLANO» en el ecuador.
@@ -513,7 +514,7 @@ No es un desglose.
 - **Rendimiento.** La primera versión tardaba 35 fotogramas en el cambio
   de minuto. Ahora tarda 1,3:
   - el dibujo se parte en dos capas: lo fijo de un lugar, un día y un
-    régimen (la placa con sus líneas y el lema, o el cielo y el anillo del
+    régimen (la placa con sus líneas, o el cielo y el anillo del
     nocturnal) va en `plain`, y cada minuto solo se dibuja encima lo que
     se mueve;
   - en el crepúsculo, el nocturnal entero se dibuja en `back`, que luego
@@ -544,8 +545,12 @@ No es un desglose.
   - la vista desde encima de ti;
   - las ciudades del reloj mundial (van con las burbujas, aparcadas);
   - el pulso de radar alrededor del punto.
-- **Medido en mGBA:** el cambio de minuto, unos 9 fotogramas. Entrar en la
+- **Más grande tras la SP:** el anillo pegado al mundo, en píxeles y no en
+  las proporciones de Android: radio 62 en los polos (era 56) y 76 en el
+  globo (era 67), que se queda sin la marca del sol.
+- **Medido en mGBA:** el cambio de minuto, unos 10 fotogramas. Entrar en la
   esfera o cambiar de vista, unos 12.
+- **Navegación:** pendiente de hacerla natural; las tarjetas primero.
 - **Encontrado por el camino:**
   - la ROM no ponía WAITCNT: ahora 0x4317, como los juegos comerciales;
   - un borde de círculo con raíz en double tardaba 4,7 s: ahora enteros.

@@ -205,7 +205,8 @@ redondo, puesto como debe, con el mediodía hacia el polo:
   con sus números romanos y las medias horas en el borde.
 - **La sombra cae donde la pone el sol**, tan larga como la hace, y de
   noche no hay. En el ecuador el reloj no sirve, y lo dice.
-- **El lema del día**, en latín, alrededor del borde.
+- **Sin lema:** el del día, en latín, ocupaba el borde; quitado para que
+  la placa sea más grande (radio 76, probado en la SP).
 - **A** enciende la sombra azul de la hora oficial: donde caería la
   sombra si el sol llevara la hora del reloj. La distancia entre las dos
   es la ecuación del tiempo, el sitio dentro del huso y el horario de
