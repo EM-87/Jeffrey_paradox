@@ -1,0 +1,305 @@
+# Weird Clock para GBA — evaluación y decisiones
+
+Estado: **evaluación de viabilidad y coste**. No se empieza el port hasta que la
+app de Android deje las manos libres. Este documento recoge lo decidido en la
+conversación de diciembre de 2026 y lo que midió la maqueta gráfica
+([`mockup/`](mockup/)). Para retomarlo en una sesión nueva, ver
+[`PROMPT_ARRANQUE.md`](PROMPT_ARRANQUE.md).
+
+## Qué se porta
+
+Weird Clock tal como está en la rama `claude/analog-clock-android-fhmquw` (la
+40.27, 17 de diciembre de 2026): unas 68.000 líneas de Kotlin, cuatro esferas
+(agujas, digital, reloj de sol, hemisferio) y siete tarjetas. `main` es de
+octubre y no la tiene.
+
+**Pendiente:** congelar una versión de referencia. Hay dos ramas divergentes
+del mismo día (`analog-clock-android-fhmquw` y `nifty-galileo-5ayywt`) y una
+v41 congelada hasta enero. Lo que cambie en Android después de congelar no
+llega solo a la GBA: mantener dos bases de código es probablemente el coste
+más alto a largo plazo.
+
+## Hardware
+
+- **Reloj de tiempo real: obligatorio.** Sin él la app no tiene sentido. El
+  destino es un cartucho con RTC (el Seiko S-3511 de Pokémon Rubí, Zafiro y
+  Esmeralda, y de Boktai).
+- **Pruebas en EZ-Flash IV.** Hasta donde sé, el EZ-Flash IV no tiene RTC (lo
+  añadió el Omega): **comprobarlo**. Si es así, en el EZ IV la app tiene que
+  funcionar con la hora puesta a mano, y el RTC solo se prueba en mGBA hasta
+  tener el cartucho definitivo. Ese modo de hora a mano sirve también de
+  respaldo.
+- **Hay que verificar pronto** cómo detectan el RTC una ROM casera mGBA y el
+  cartucho definitivo.
+- **La app solo funciona con la consola encendida.** Una alarma suena si la
+  GBA está encendida con la ROM en marcha. Para la mesita: una SP enchufada (la
+  GBA original no tiene luz).
+- **Para el futuro** (no condiciona nada hoy, salvo lo dicho del multiboot):
+  - **Multiboot por cable link:** si cabe en 256 KB, bien; si no, versión
+    reducida; si da problemas, tijera. Sin cartucho no hay RTC: la hora
+    tendría que ponerse a mano o mandarla la consola emisora.
+  - **Sueño profundo:** la consola solo despierta con un botón, el cable o una
+    interrupción del cartucho, así que una alarma solo la despertaría si la
+    salida de interrupción del RTC está cableada. Problema del futuro.
+  - **Hardware propio.**
+
+## Navegación
+
+| En el móvil | En la GBA |
+|---|---|
+| Deslizar entre tarjetas | Cruceta izquierda / derecha, siempre |
+| Ir a los cronómetros | SELECT |
+| Ajustes | START |
+| Mover un cursor dentro de una tarjeta (día del calendario, planeta, campo de un editor) | A entra en modo cursor (el selector se ve con un fundido); B sale |
+| Listas (alarmas, ajustes) | Cruceta arriba / abajo, sin entrar en modo cursor |
+| Cerrar editores y menús | B |
+| Pellizcar para hacer zoom | L y R |
+| Escribir etiquetas y ciudades | Teclado en pantalla corto; ciudades de una lista |
+| Pantalla que amanece | Fundido desde negro con el registro de brillo |
+| Posponer la alarma | L o R |
+| Apagar la alarma | L+R |
+
+**Manecillas** (al soltar, vuelven con el muelle, como en el móvil):
+- **En la tarjeta del reloj:** arriba / abajo mueven el segundero; minutero y
+  horaria van con combinaciones.
+- **Al poner en hora** (la hora del cartucho, alarmas, recordatorios), sin
+  segundero: arriba / abajo mueven el minutero y A + arriba / abajo la horaria.
+  Hace falta una pantalla nueva para poner en hora el RTC (en el móvil la hora
+  la daba el sistema); se hace dando cuerda a la esfera.
+- **En el cronómetro:** la combinación más cómoda.
+
+Giro relativo (un sentido horario y otro antihorario) y con aceleración al
+mantener el botón.
+
+**Alarma:** L o R pospone y L+R apaga, porque en la SP son los únicos botones
+accesibles con la tapa cerrada. Al primer botón de hombro se esperan unos
+150 ms antes de decidir si es uno solo o los dos: si no, alguien medio dormido
+que pulsa L y R con unos milisegundos de diferencia pospondría en vez de
+apagar.
+
+**Por decidir:**
+- **Qué sentido es arriba:** ¿horario?
+- **Las combinaciones del reloj:** cuáles mueven el minutero y la horaria en la
+  tarjeta del reloj.
+- **El doble sentido de A:** pulsar y soltar entra en modo cursor, y mantener y
+  mover la cruceta da cuerda. Hay que probarlo.
+- **Globo y orrery:** que giren con los mismos botones que las manecillas, por
+  coherencia.
+- **La entrada al reloj de un electrón** (antes metrónomo oculto): desde START,
+  con una pulsación o con un código.
+
+## Pantalla y distribución
+
+Medido en la maqueta (ver más abajo):
+- **Por defecto: esfera de 160 + panel de 80.** La esfera ocupa toda la altura.
+  El panel lleva la hora en siete segmentos, la fecha y la siguiente alarma.
+- **Esfera de 160 + subesfera de 80:** para dos cosas redondas (el globo junto
+  al orrery, un reloj mundial). Es como las subesferas de un reloj de verdad;
+  un botón las podría intercambiar.
+- **Dos esferas de 120:** caben (sobran 40 px de alto), pero solo como opción.
+- **El mes completo con sus lunas necesita la pantalla entera** (unos 34×24 px
+  por día). En el panel de 80 solo cabe una lista o un mes sin lunas.
+
+## Qué se queda, qué se adapta y qué se va
+
+**Se queda, casi igual** (es aritmética y dibujo):
+- **Esfera:** temas, formas poligonales, de 2 a 24 horas, numerales, espejo,
+  fecha y sus escrituras, fase lunar, alarmas sobre la esfera, velocidad del
+  tiempo, hora solar, modo noche, sombras de las manecillas por el sol real y
+  lume.
+- **Dar cuerda con muelle.**
+- **Cronógrafo:** cronómetro con vueltas fantasma y CHEATER, cuenta atrás con
+  imanes, reloj de arena.
+- **Digital:** segmentos, paletas, rodillos, Lumitime y cometa romano.
+- **El resto:** reloj de sol y nocturnal, calendario de mes y año con lunas,
+  alarmas, recordatorios, el ciclo y el reloj de un electrón.
+- **Hemisferio y orrery:** al final, con los mapas fijos (Blue Marble y luces
+  nocturnas de la NASA). Los planetas se pueden seleccionar.
+- **Burbujas del reloj mundial:** fijas en su rejilla, sin física.
+- **Sonidos:** campanas, ding, tic, pitido digital y las grabaciones de
+  dominio público.
+
+**Tijera:**
+- **Sin acelerómetro no hay juego:** golpear el reloj, la gravedad de las
+  piezas caídas y de la arena, recoger piezas y llevarlas a su sitio, y lanzar
+  burbujas.
+- **La explosión a las 10 vueltas:** sin el motor de piezas no hay nada que
+  enseñar. La cuerda tiene tope, o el muelle devuelve lo que sea. Si vuelve la
+  física, vuelve con ella.
+- **Lo que solo se hacía tocando la pantalla:** tocar el sol o la luna, la
+  corona (cuco, sobrecarga) o un numeral.
+- **Dar la vuelta al reloj de arena:** queda un botón de reiniciar.
+- **Las misiones de la alarma:** dormido no se escriben números con la
+  cruceta.
+- **El tiempo:** la tarjeta, su widget, el glifo sobre el sol y la luna, y el
+  barómetro y el termómetro.
+- **Todo lo descargado:** nubes por satélite, foto del día, luces de anoche.
+- **IFTTT** y el aviso a la casa.
+- **Lo propio de Android:**
+  - widgets y ajustes rápidos;
+  - asistente y notificaciones;
+  - reloj de arena flotante, y cuenta atrás y campanas en segundo plano;
+  - Material You y Wear OS;
+  - copia de seguridad a archivo (la sustituye el guardado del cartucho).
+- **Lo que el móvil lee de su entorno:** agenda, llamadas, residencia
+  aprendida, mesita al cargar, sensor de luz, rotación.
+- **Una alarma con cualquier archivo de audio.**
+
+**No es «la UI ya está hecha».** El flujo de tarjetas se mantiene, pero hay
+pantallas pensadas para el dedo que hay que rediseñar:
+- **Los ajustes:** el XML avanzado son 30 KB de opciones. Es el trabajo de
+  interfaz más grande del port.
+- **Los editores:** alarmas, recordatorios, teclado y ciudades.
+- **Las cadenas:** unos 60 KB por idioma, con muchas explicaciones de ajustes
+  que acortar, y una fuente con tildes, ñ, ¿ y ¡.
+
+## Cómo se haría
+
+1. **La forma del port del Tetris.** Un núcleo en C99 sin nada de GBA,
+   probado en el PC con `make test`, y una capa `gba/` (vídeo, botones,
+   sonido, guardado, RTC). Del Tetris se reutilizan `crt0.s`, `gba.ld`,
+   `gbafix`, el guardado y el CI. Están en la historia de este repositorio
+   (commit `d1f252b`); el Tetris ya vive en su propio repositorio.
+2. **Los tests de Kotlin son la especificación.** Un programa en la JVM
+   llama al código Kotlin real y vuelca valores de referencia a CSV
+   (efemérides, hora solar, reloj de sol, próxima alarma, campanas,
+   calendarios), y los tests en C los comparan.
+3. **Precisión a la medida de la pantalla.** En una esfera de 160 px un píxel
+   es casi un grado. Lo que se anima va en punto fijo; lo que se calcula una
+   vez por minuto o por día, en coma flotante por software.
+4. **Gráficos:** lo que dice la maqueta, abajo.
+5. **Sonido:** las campanas, sintetizadas en el PC con el algoritmo de
+   `ChimePlayer` y guardadas como PCM de 8 bits; el tic y el pitido, con los
+   canales de onda cuadrada y ruido.
+6. **Guardado:** alarmas, recordatorios, ajustes, ciudad y cronómetro, en la
+   SRAM o Flash del cartucho. No se escribe cada segundo: se guarda al cambiar
+   algo, y del cronómetro su hora de inicio, no lo transcurrido.
+7. **Zona horaria:** el RTC no sabe de zonas ni de horario de verano. Hay que
+   decidir si guarda la hora UTC o la local; si guarda la local, alguien la
+   cambia dos veces al año.
+
+**Fases** (cada una acaba en una ROM que arranca en mGBA):
+1. Pincho del RTC y esfera básica.
+2. Cuerda y muelle.
+3. Cronómetro, cuenta atrás y reloj de arena.
+4. Alarmas, recordatorios y calendario, con guardado.
+5. Digital, reloj de sol y nocturnal, reloj de un electrón, burbujas.
+6. Hemisferio y orrery.
+
+**Coste, por analogía:** el port del Tetris fueron unas 25.000 líneas de C en
+unos 17 días y 66 commits.
+- **Fases 1–4:** algo parecido.
+- **Fase 5:** la mitad más.
+- **Fase 6:** otro tanto, y es la de más dudas de rendimiento.
+
+No es un desglose.
+
+## La maqueta gráfica
+
+[`mockup/`](mockup/) dibuja cinco escenas con el mismo código en el PC (PNG) y
+en la GBA (ROM), con las proporciones, colores y tamaños de la app de Android:
+- largos y anchos de las manecillas, de `ClockView`;
+- colores de `ClockTheme`;
+- `DIAL_FILL` de 0,92.
+
+| Escena | PC | mGBA |
+|---|---|---|
+| Esfera de 160 + panel | ![](mockup/capturas/escena_1.png) | ![](mockup/capturas/mgba_1_panel.png) |
+| Esfera de 160 + subesfera de 80 | ![](mockup/capturas/escena_2.png) | |
+| Dos esferas de 120 | ![](mockup/capturas/escena_3.png) | ![](mockup/capturas/mgba_3_dos_de_120.png) |
+| 24 horas, numerales de 3×5 | ![](mockup/capturas/escena_4.png) | |
+| Hexágono romano | ![](mockup/capturas/escena_5.png) | ![](mockup/capturas/mgba_5_hexagono_claro.png) |
+
+### Cómo dibuja
+
+- **Modo 3:** la pantalla es un mapa de bits RGB555, para que el antialias
+  mezcle colores de verdad. Una paleta de 256 colores no puede mezclar un
+  segundero rojo sobre un minutero blanco.
+- **Dos copias de la pantalla en la RAM externa:** la escena sin manecillas,
+  dibujada una vez al entrar o cambiar de tema, y el fotograma que se compone.
+- **Cada fotograma solo toca rectángulos:** donde estaba y donde está cada
+  manecilla que se movió, y los segundos del panel. Se copian a la pantalla en
+  el borrado vertical.
+- **El bucle de cada trazo va en código ARM en la RAM interna**, como la IA del
+  Tetris.
+
+### Medidas
+
+Tomadas en mGBA 0.10.2 con el contador de ciclos de la consola. En hardware
+pueden variar algo.
+
+| Escena | Manecillas (peor fotograma) | Panel | Esfera al entrar |
+|---|---|---|---|
+| 1. 160 + panel, a saltos | 88 % | 36 % los segundos, 131 % al cambiar el minuto | 0,24 s |
+| 1. Segundero continuo, ×60 | 121 % | | |
+| 2. 160 + subesfera de 80 | 70 % | 37 % | 0,32 s |
+| 3. Dos de 120 | 73 % | 1 % | 0,31 s |
+| 4. 24 horas | 49 % | 36 % | 0,26 s |
+| 5. Hexágono | 48 % | 36 % | 0,54 s |
+
+Un trazo cuesta unos **2.600 ciclos de preparación** (casi todo, divisiones
+por software: la GBA no tiene instrucción de dividir) y unos **44 ciclos por
+píxel**. Con el bucle leído del cartucho en Thumb, en vez de en la RAM interna
+en ARM, todo iba entre 1,6 y 2 veces más lento.
+
+Por el camino salieron cuatro trampas que el port tiene que evitar desde el
+principio:
+- **Divisiones por fila de cada trazo:** costaban 8 fotogramas por tic.
+- **Divisiones de 64 bits:** miles de ciclos cada una.
+- **Una función que el compilador dejó en el cartucho**, llamada desde la RAM
+  interna para cada píxel.
+- **Una división por píxel al dibujar el hexágono:** 6 segundos.
+
+Todas están corregidas, y cada corrección se comprobó idéntica píxel a píxel a
+la imagen original.
+
+### Conclusiones
+
+**Aspecto:**
+- **La esfera de 160 se lee bien** con numerales de 5×7, marcas de minuto y
+  las proporciones de Android. Los temas y el hexágono funcionan.
+- **Los numerales de 3×5** (24 horas y subesfera) se leen en el emulador.
+  Falta verlos en una pantalla de GBA de verdad.
+- **Los romanos a 120 px** caben justos.
+- **El segundero de la subesfera de 80** es una línea de un píxel.
+- **Las capturas no llevan la corrección de color de la pantalla de la GBA**,
+  que apaga mucho los colores. Los temas, pensados para OLED, hay que
+  probarlos en hardware.
+
+**Rendimiento:**
+- **Un reloj que marca segundos a saltos cabe:** un fotograma pesado por
+  segundo, que no se ve porque no se mueve nada más.
+- **Con el segundero continuo a 60 fps, tal como está, no**: va a unos 30 fps.
+  Opciones, por orden de rentabilidad:
+  1. Dígitos de siete segmentos dibujados una vez y copiados, en vez de
+     trazados cada vez: el panel pasaría del 36 % a casi nada.
+  2. Tablas de recíprocos en vez de divisiones al preparar cada trazo.
+  3. Rectángulos sucios más ajustados: una manecilla en diagonal hoy marca
+     todo su cuadrado.
+  4. El segundero como sprite afín por hardware: coste cero, pero sin
+     antialias.
+- **Dibujar la esfera tarda entre un cuarto y medio segundo:** aceptable al
+  cambiar ajustes. Si molesta, se mueve a la RAM interna.
+
+**Memoria:**
+- **El modo 3 con dos copias en la RAM externa ocupa 150 de sus 256 KB.** Es
+  incompatible con el multiboot. Si el multiboot importa, la alternativa es el
+  modo 4 (paleta, 38 KB por página) con rampas de color por tinta, o sprites.
+  Se decide antes de escribir el renderizador del port.
+
+## Pendiente de evaluar
+
+1. Versión de referencia y estrategia para mantener las dos bases de código.
+2. Si el EZ-Flash IV tiene RTC, y cómo detectan el RTC mGBA y el cartucho
+   definitivo en una ROM casera.
+3. La maqueta en una GBA de verdad: colores, legibilidad del 3×5, dientes de
+   sierra. La ROM lleva la cabecera arreglada y debería arrancar en el
+   EZ-Flash IV; está sin probar en hardware.
+4. RTC en UTC o en hora local.
+5. Tipo de guardado del cartucho definitivo.
+6. Rendimiento con todo a la vez: arena, sombras de manecillas, burbujas.
+   Aparte, el globo inclinado.
+7. Licencia de `yautja.ttf` antes de convertirla a mapa de bits. Los mapas de
+   la NASA y las grabaciones son de dominio público.
+8. Pruebas: valores de referencia desde Kotlin y mGBA sin pantalla en el CI
+   (la maqueta ya lo hace con `make shots`).
