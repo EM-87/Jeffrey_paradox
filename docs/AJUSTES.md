@@ -1,15 +1,15 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 25 de diciembre de 2026 (versión 40.40). Una fila por clave de `Prefs`:
+Generado del código el 26 de diciembre de 2026 (versión 40.41). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
-Claves: 179. Sin ninguna prueba que las nombre: 14.
+Claves: 181. Sin ninguna prueba que las nombre: 14.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
-| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 108 |
-| `pref_face_asked` | no | MainActivity | 118 |
+| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 111 |
+| `pref_face_asked` | no | MainActivity | 121 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |
 | `pref_volume_keys_known` | no | MainActivity | 1 |
@@ -21,7 +21,7 @@ Claves: 179. Sin ninguna prueba que las nombre: 14.
 | `pref_desk_share` | no | Desk, ExhibitRoom | 1 |
 | `pref_exhibit_stand` | no | ExhibitRoom | 6 |
 | `pref_digit_script` | no | DigitalReadout | 2 |
-| `pref_hour_24` | sí | AlarmCards, Face, HourText, MainActivity, SettingSign, SettingsActivity, WidgetRenderer | 6 |
+| `pref_hour_24` | sí | AlarmCards, Face, HourText, MainActivity, SettingSign, SettingsActivity, WidgetRenderer | 8 |
 | `pref_leading_zero` | sí | Face, MainActivity, WidgetRenderer | 2 |
 | `pref_blink_colon` | sí | Face, MainActivity, SettingsActivity | 5 |
 | `pref_segment_weight` | sí | Face, MainActivity, WidgetRenderer | 1 |
@@ -60,7 +60,8 @@ Claves: 179. Sin ninguna prueba que las nombre: 14.
 | `pref_sundial_plate` | sí | Face, MainActivity, WidgetRenderer | 2 |
 | `pref_sundial_latitude_fixed` | sí | Face, MainActivity, WidgetRenderer | 5 |
 | `pref_sundial_latitude` | sí | Face, MainActivity, WidgetRenderer | 5 |
-| `pref_sundial_compass` | sí | Face, MainActivity, SettingsActivity | 6 |
+| `pref_sundial_compass` | sí | Face, MainActivity, SettingsActivity | 7 |
+| `pref_sundial_zoom` | no | MainActivity | 1 |
 | `pref_sundial_motto` | sí | Face, MainActivity, WidgetRenderer | 2 |
 | `pref_sundial_halves` | sí | Face, MainActivity, WidgetRenderer | 2 |
 | `pref_sundial_roman` | sí | Face, MainActivity, WidgetRenderer | 2 |
@@ -84,8 +85,9 @@ Claves: 179. Sin ninguna prueba que las nombre: 14.
 | `pref_moon_phase` | sí | DialSettings, Face | 21 |
 | `pref_orrery` | no | — | 19 |
 | `pref_zodiac` | sí | Face, MainActivity | 6 |
-| `pref_sky_song` | sí | Face, MainActivity, SettingsActivity | 1 |
-| `pref_sky_song_volume` | sí | Face, MainActivity, SettingsActivity | 1 |
+| `pref_sky_song` | sí | Face, MainActivity, SettingsActivity | 4 |
+| `pref_planets_volume` | sí | Face, MainActivity, SettingsActivity | 4 |
+| `pref_sky_song_volume` | no | — | 1 |
 | `pref_orrery_future` | sí | Face, FutureLog, SettingsActivity | 4 |
 | `pref_future_seen` | no | FutureLog | 2 |
 | `pref_future_works` | sí | Face, SettingsActivity | 2 |
@@ -186,7 +188,7 @@ Claves: 179. Sin ninguna prueba que las nombre: 14.
 | `pref_past_days` | sí | Face, MainActivity | 3 |
 | `pref_timer_on_dial` | no | MainActivity | 2 |
 | `pref_selected_hours` | no | MainActivity, WidgetRenderer | 1 |
-| `pref_overlay_asked` | no | Backup, MainActivity | 118 |
+| `pref_overlay_asked` | no | Backup, MainActivity | 121 |
 
 ## Sin ninguna prueba que las nombre
 
