@@ -57,6 +57,8 @@ Son de la maqueta, no los de la app (los de la app están en el plan).
 | SELECT | Tiempo a ×1 / ×60, para ver moverse las manecillas |
 | START | Enseña u oculta las medidas |
 | B | Banco: lo que cuesta un trazo |
+| L | Corrección de color: sin, gamma 1,3, 1,6, 2,0 |
+| R | Carta de color / vuelta al reloj |
 
 La hora no es la del cartucho: arranca el viernes 18 de diciembre de 2026 a
 las 10:09:30 y cuenta los ciclos de la consola.
@@ -71,6 +73,18 @@ las 10:09:30 y cuenta los ciclos de la consola.
 - **C**: copiar lo cambiado a la pantalla en el borrado vertical.
 - **E**: lo que tardó en dibujarse la esfera sin manecillas al entrar en la
   escena o cambiar de tema.
+
+Con corrección, la línea acaba en `G1`, `G2` o `G3`. La corrección se aplica
+al copiar a la pantalla (una tabla de 32 entradas por canal, en código ARM en
+la RAM interna), así que sube la cifra **C**: unos 30–40 % en vez de 7–13 %.
+El fotograma en que se cambia copia la pantalla entera, unos cinco
+fotogramas.
+
+La carta (R) tiene rampas de 32 niveles de gris, rojo, verde y azul, los
+colores puros, los cuatro colores de página y texto de la app, y los de cada
+tema: esfera, aro, marcas, numerales, horaria, minutero, segundero y marca de
+alarma. Se ve con la corrección elegida. Sirve para separar lo que hace la
+cámara de lo que hace la pantalla.
 
 El banco (B) escribe `PUNTO n BARRA100 m CIC`: los ciclos de un trazo que no
 cubre casi nada (lo que cuesta prepararlo) y de una barra de 100 píxeles.

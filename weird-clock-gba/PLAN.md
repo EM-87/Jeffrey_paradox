@@ -35,8 +35,8 @@ más alto a largo plazo.
   GBA está encendida con la ROM en marcha. Para la mesita: una SP enchufada (la
   GBA original no tiene luz).
 - **Para el futuro** (no condiciona nada hoy, salvo lo dicho del multiboot):
-  - **Multiboot por cable link:** si cabe en 256 KB, bien; si no, versión
-    reducida; si da problemas, tijera. Sin cartucho no hay RTC: la hora
+  - **Multiboot por cable link:** al final. Si cabe en 256 KB, bien; si no,
+    una versión más recortada; si sigue dando problemas, tijera. Sin cartucho no hay RTC: la hora
     tendría que ponerse a mano o mandarla la consola emisora.
   - **Sueño profundo:** la consola solo despierta con un botón, el cable o una
     interrupción del cartucho, así que una alarma solo la despertaría si la
@@ -264,13 +264,13 @@ la imagen original.
   Falta verlos en una pantalla de GBA de verdad.
 - **Los romanos a 120 px** caben justos.
 - **El segundero de la subesfera de 80** es una línea de un píxel.
-- **En la GBA de verdad los oscuros se levantan.** Probado con el tema
-  Medianoche: el fondo de página (#10121A) se ve gris azulado, y la esfera
-  apenas se distingue de él. Los dígitos apagados del siete segmentos se ven
-  demasiado. El rojo del segundero, el blanco y el cian se leen bien, y el
-  antialias se ve suave. Los temas necesitan una versión para la GBA: oscuros
-  más oscuros y más contraste entre página y esfera, o una curva de
-  corrección aplicada a todos los colores al compilar.
+- **En una GBA SP AGS-101 se ve bien** (tema Medianoche, a simple vista).
+  En la foto los oscuros salen gris azulado y la esfera apenas se distingue
+  de la página, pero eso es sobre todo la cámara. Se lee todo, el rojo del
+  segundero y el cian destacan, y el antialias se ve suave. Para separar
+  cámara y pantalla, la ROM tiene una carta de color (R) y tres curvas de
+  corrección (L). Si alguna mejora en la consola, se aplica a los temas al
+  compilar y no cuesta nada en tiempo de ejecución.
 
 **Rendimiento:**
 - **Un reloj que marca segundos a saltos cabe:** un fotograma pesado por
@@ -300,8 +300,8 @@ la imagen original.
    definitivo en una ROM casera.
 3. La maqueta en una GBA de verdad. **Arranca en el EZ-Flash IV** y mide lo
    mismo que mGBA. Hecho: escena 1, tema Medianoche (ver Conclusiones).
-   Falta: los otros temas, el 3×5 (escenas 2 y 4), el segundero continuo, y
-   en qué modelo y con qué luz.
+   Consola: GBA SP AGS-101. Falta: los otros temas, el 3×5 (escenas 2 y 4),
+   el segundero continuo, y la carta de color con y sin corrección.
 4. RTC en UTC o en hora local.
 5. Tipo de guardado del cartucho definitivo.
 6. Rendimiento con todo a la vez: arena, sombras de manecillas, burbujas.

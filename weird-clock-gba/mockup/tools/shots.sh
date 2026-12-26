@@ -3,8 +3,8 @@
 # photographs each scene, so the mockup can be checked on the emulated
 # console without a screen. Each photo is the emulator window at 3x.
 #
-# Keys are mGBA's defaults: arrows = D-pad, X = A, Return = START,
-# BackSpace = SELECT.
+# Keys are mGBA's defaults: arrows = D-pad, X = A, Z = B, A = L, S = R,
+# Return = START, BackSpace = SELECT.
 set -e
 ROM=$1
 OUT=$2
@@ -38,3 +38,8 @@ for n in 2 3 4 5; do key Right; sleep 2.2; shot "${n}_escena"; done
 key z; sleep 0.3; shot 6_banco
 # Every theme on the last scene's dial.
 for t in 1 2 3; do key Up; sleep 1.2; shot "5_tema_$t"; done
+# L: each colour correction on the clock; R: the chart under each one.
+for g in 1 2 3; do key a; sleep 1.2; shot "7_corr_$g"; done
+key a; key s; sleep 0.5; shot 8_carta_0
+for g in 1 2 3; do key a; sleep 0.8; shot "8_carta_$g"; done
+key a s; sleep 1.5; shot 9_vuelta
