@@ -1058,7 +1058,8 @@ Lo que queda:
   entera, pisando la esfera por arriba. Encontrado al mirarlo al cerrar,
   sin arreglar: hay que decidir dónde van letrero y lectura en cada una de
   las tres posiciones del escenario (en la del medio no queda una mitad
-  libre).
+  libre). **Resuelto en la 40.38**: tumbado, los dos van al lado de la
+  esfera, en el sitio de la lista.
 - **Leer la rotación de la pantalla en cada lectura del sensor** cuesta una
   llamada al sistema en Android 10 o anterior; no está medido en un
   teléfono.
@@ -1202,7 +1203,7 @@ Lo que queda:
   diez minutos hasta que entra en sueño profundo; el vistazo no cuesta
   nada mientras duerme.
 - **Fijar una hora junto al mes**, de la 40.25: sigue esperando que elijas
-  dónde van el letrero y la lectura.
+  dónde van el letrero y la lectura. (Resuelto en la 40.38.)
 
 ## La navideña: la 40.27 (22 de diciembre)
 
@@ -1325,6 +1326,7 @@ Lo que queda, y lo que conviene saber:
 - Siguen abiertos de antes: la neblina (A7/H11, sin reproducir), la
   elección A/B del rótulo de la hora de alarma (40.25) y la plantilla de
   primera instalación, que espera la copia de seguridad del propietario.
+  (De esta lista se cerraron después la neblina, en la 40.37, y el rótulo, en la 40.38.)
 
 ## Lo pedido el 22 de diciembre: la 40.28
 
@@ -1431,6 +1433,7 @@ Lo que queda, y lo que conviene saber:
   el eje cambiado (atribuido a la brújula del teléfono). Y el bloque de
   enero: la auditoría para Play (B-Enero), el módulo wear y la
   minificación.
+  (De esta lista se cerraron después la neblina, en la 40.37, y el rótulo y la letra N, en la 40.38.)
 
 ## Lo que falló en el teléfono: la 40.29 (22 de diciembre)
 
@@ -1633,6 +1636,7 @@ Lo que queda, y lo que conviene saber:
   letra N de la flecha del solar cortada en los bordes y el arranque con
   el eje cambiado. Y el bloque de enero: la auditoría para Play (B-Enero),
   el módulo wear y la minificación.
+  (De esta lista se cerraron después la neblina, en la 40.37, y el rótulo y la letra N, en la 40.38.)
 
 ## Probada en su teléfono: la 40.29 es la navideña (22 de diciembre)
 
@@ -1793,6 +1797,7 @@ Lo que queda, y lo que conviene saber:
   este repositorio, que es público; la neblina (A7/H11, sin reproducir), la
   elección A/B del rótulo de la hora de alarma, la plantilla de primera
   instalación, la letra N de la flecha del solar, y el bloque de enero.
+  (De esta lista se cerraron después la neblina, en la 40.37, y el rótulo y la letra N, en la 40.38.)
 
 ## Un solo modo exposición, y lo que quedaba a medias: la 40.31 (23 de diciembre)
 
@@ -2562,3 +2567,24 @@ Lo que queda, y lo que conviene saber:
   hay que elegir una cosa para mirar, es el retraso entre el dedo y la nota: el sonido lleva 50 ms por
   delante, y los que ponga el teléfono.
 - **El volumen es el multimedia**, como el del tic-tac: con el teléfono en silencio también se oye.
+
+## Los rótulos de la alarma, repasados (26 de diciembre)
+
+El propietario:
+
+> Muéstrame los rótulos de la alarma, que era por lo visto un asunto pendiente.
+
+- **El pendiente de la 40.25 ya no lo era.** Dónde van el letrero y la lectura al fijar una hora con el
+  teléfono tumbado lo resolvió su idea de la pulsación larga, en la 40.38, y se quedó sin tachar. Dibujadas la
+  app de antes y la de ahora en las tres posiciones: antes el letrero pisaba la esfera, o se metía debajo de
+  las tarjetas, y el «07:30» caía encima del 6; ahora van al lado y nada pisa nada. Mirados también el digital
+  de pie y tumbado, la ventana del globo, y «¿Cuánto dura?» y el recordatorio tumbando el teléfono a medias.
+- **Por elegir, visto al mirarlos.** En el digital, al poner cuánto dura una alarma o un recordatorio, el
+  rótulo pregunta «¿Cuánto dura?» y los dígitos dicen a qué hora acaba: 08:35, en una de las 08:20 que dura
+  quince minutos. El analógico dice las dos cosas (las agujas, cuándo acaba; los números, 00:15) y el globo pone
+  «Termina a las». **A:** «Termina a las» también en el digital. **B:** los dígitos dicen lo que dura, 00:15.
+  Se le propone la B: contesta a lo que pregunta, y no hay que echar cuentas para poner tres cuartos de hora.
+- **Un detalle para la misma tanda:** tumbado, en la tarjeta de una alarma sin nombre, el «dentro de 6 h»
+  empieza seis puntos más a la derecha que los días de debajo.
+
+En la app no se ha cambiado nada: la última sigue siendo la 40.40.

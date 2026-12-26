@@ -341,6 +341,11 @@ Respuesta (22 de diciembre, al cerrar la 40.27; el detalle de cada pieza, con su
 * **Calla** en una llamada, con las campanadas, con una alarma y si hay música puesta.
 * **Idea de Eduardo para otra app:** los planetas del día de tu cumpleaños, y cómo sonaban. Está en el ROADMAP con lo que se puede llevar de aquí.
 
+**Los rótulos de la alarma (26 de diciembre).** Repasados a petición de Eduardo:
+
+* **Cerrado el pendiente de la 40.25** (dónde van el letrero y la lectura con el teléfono tumbado): lo resolvió su pulsación larga, en la 40.38.
+* **Por elegir:** en el digital, «¿Cuánto dura?» va encima de la hora a la que acaba. A: que el rótulo diga «Termina a las». B: que los dígitos digan lo que dura (la propuesta).
+
 ### B-ENERO (auditoría para Play; no empezar antes de entregar el APK navideño)
 
 B-E1 — Build. compileSdk, targetSdk, minSdk, AGP, Kotlin, applicationId, versionCode y versionName. ¿Hay keystores o contraseñas en el historial de git? ¿Se genera un AAB? Respuesta:
