@@ -66,14 +66,13 @@
 
             <!-- The name, and right after it when it will actually go off:
                  the accent colour keeps the two apart without a line of
-                 their own. The name yields the room, not the countdown. The
-                 gap is the name's, as with the icons below: where there is
-                 no name it goes with it. -->
-            <LinearLayout
+                 their own. Where both do not fit, it is given one: see
+                 NameLine. The gap is the name's, as with the icons below:
+                 where there is no name it goes with it. -->
+            <com.em87.weirdclock.NameLine
+                android:id="@+id/alarm_name_line"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:baselineAligned="true"
-                android:orientation="horizontal">
+                android:layout_height="wrap_content">
 
                 <TextView
                     android:id="@+id/alarm_name"
@@ -89,10 +88,10 @@
                     android:id="@+id/alarm_next"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:maxLines="1"
+                    android:breakStrategy="balanced"
                     android:textColor="@color/accent"
                     android:textSize="12sp" />
-            </LinearLayout>
+            </com.em87.weirdclock.NameLine>
 
             <TextView
                 android:id="@+id/alarm_days"
