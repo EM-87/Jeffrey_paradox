@@ -16,7 +16,7 @@
  * the hemisphere's view. A
  * save of an older version is read, and written back as the new one. */
 #define SAVE_VERSION 5
-#define FACES 4
+#define FACES 5
 #define SAVE_BYTES 2560
 
 typedef struct {
@@ -24,7 +24,7 @@ typedef struct {
     u32 countdown_ms;        /* the countdown's last length chosen */
     Alarms alarms;
     Reminders reminders;
-    u8 face;                 /* 0 the hands, 1 digital, 2 the sundial, 3 the earth */
+    u8 face;                 /* 0 the hands, 1 digital, 2 the sundial, 3 the earth, 4 the orrery */
     u8 digital_style;        /* DS_* (digital.h) */
     u8 place;                /* PLACES[] (place.h) */
     u8 sun_civil;            /* the sundial's blue shadow */

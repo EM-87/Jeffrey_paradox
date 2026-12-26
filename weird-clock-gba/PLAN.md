@@ -197,7 +197,7 @@ pantallas pensadas para el dedo que hay que rediseñar:
    ver abajo).
 5. Digital, reloj de sol y nocturnal. **Hecha** (26-12-2026, ver abajo).
    El reloj de un electrón queda fuera; las burbujas, aparcadas.
-6. Hemisferio y orrery. **Hemisferio hecho** (26-12-2026, ver abajo).
+6. Hemisferio y orrery. **Hechos** (26-12-2026, ver abajo).
 
 **Coste, por analogía:** el port del Tetris fueron unas 25.000 líneas de C en
 unos 17 días y 66 commits.
@@ -554,6 +554,33 @@ No es un desglose.
 - **Encontrado por el camino:**
   - la ROM no ponía WAITCNT: ahora 0x4317, como los juegos comerciales;
   - un borde de círculo con raíz en double tardaba 4,7 s: ahora enteros.
+
+**La fase 6, el orrery:**
+- **Lo que se porta de `Orrery` y `OrreryDial`:**
+  - los elementos de Standish de 3000 a. C. a 3000 d. C., con los términos
+    adicionales de los gigantes y la proyección sobre la eclíptica;
+  - la Luna de `Ephemeris`, con sus trece términos en longitud;
+  - los anillos de 0,20 a 0,88 del radio, los colores y tamaños de los
+    planetas, el anillo de Saturno, la Luna en su anillito y la línea de
+    tres o más planetas en 12°.
+- **Cómo se maneja:** ↑ ↓ dan cuerda al tiempo, acelerando; A, hoy. La
+  cuerda no se guarda.
+- **Cómo se calcula:** en enteros. Los ángulos son u32 de vuelta, los senos
+  salen de la tabla de la esfera interpolada (Q30), las arcotangentes por
+  CORDIC, Kepler por iteración sin divisiones y las longitudes medias con
+  productos de 64 bits de días por una tasa en 2^-40 de vuelta. Solo los
+  términos lentos (excentricidad, perihelio, desigualdades) van en floats.
+  Las pruebas, contra el almanaque: oposiciones de Marte y Júpiter,
+  conjunción de Venus, lunas llena y nueva, todo a menos de 0,3–0,5°.
+- **Recortes:** el zoom y el año de días, agarrar un planeta, los cometas,
+  el futuro (sol rojo, Mercurio tragado, Lagrange), las voces de Kepler,
+  el zodiaco y los nombres de los meses en el borde, y `OrreryYear` (el
+  año en cuneiforme, egipcio, romano…).
+- **Medido en mGBA:** un paso de la cuerda, unos 2 fotogramas (3 cuando
+  cambia el año). Antes, en dobles: 25.
+- **Encontrado por el camino:** el `memcpy` de newlib copiaba byte a byte;
+  `copy_rect` es ahora una copia por palabras en IWRAM, y las capas fijas
+  del reloj de sol y el hemisferio se copian más deprisa.
 
 ## La maqueta gráfica
 

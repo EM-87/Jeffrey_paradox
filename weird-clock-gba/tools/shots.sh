@@ -9,7 +9,7 @@
 # SCENE=alarmas runs the alarms' scenario instead of the clock's and the
 # chronographs'; SCENE=calendario the calendar's and the reminders';
 # SCENE=digital the digital face's mechanisms; SCENE=sol the sundial;
-# SCENE=hemi the earth.
+# SCENE=hemi the earth; SCENE=orrery the solar system.
 set -e
 ROM=$1
 OUT=$2
@@ -109,6 +109,20 @@ if [ "$SCENE" = digital ]; then
     sleep 1; kill $MPID; sleep 1; start; sleep 1.5
     shot d7_guardado
     key a; sleep 1; shot d8_agujas
+    exit 0
+fi
+
+if [ "$SCENE" = orrery ]; then
+    # The orrery, the fifth face: L once from the hands.
+    xdotool keydown BackSpace; sleep 0.2; key Return; xdotool keyup BackSpace; sleep 0.5
+    sleep 1; key a; sleep 2.5; shot o1_hoy
+    tap Up 3; sleep 1; shot o2_tres_dias
+    # Held: faster and faster, the overlay saying what a pass costs.
+    xdotool keydown Up; sleep 2; shot o3_dos_segundos; sleep 3; shot o4_cinco_segundos
+    xdotool keyup Up; sleep 1; shot o5_parado
+    xdotool keydown Down; sleep 4; shot o6_atras; xdotool keyup Down; sleep 1
+    key x; sleep 1.5; shot o7_hoy_otra_vez
+    key s; sleep 2; shot o8_agujas
     exit 0
 fi
 

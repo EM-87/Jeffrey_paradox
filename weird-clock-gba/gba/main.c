@@ -47,6 +47,7 @@
 #include "../src/digital.h"
 #include "../src/sundial.h"
 #include "../src/hemisphere.h"
+#include "../src/orrery.h"
 #include "../src/save.h"
 #include "rtc.h"
 #include "sound.h"
@@ -282,7 +283,7 @@ static void recompute_next(void)
 /* The clock card's face: the hands, digits, or the sundial. */
 static int face_mode(void)
 {
-    static const u8 MODE[FACES] = {MODE_CLOCK, MODE_DIGITAL, MODE_SUNDIAL, MODE_HEMI};
+    static const u8 MODE[FACES] = {MODE_CLOCK, MODE_DIGITAL, MODE_SUNDIAL, MODE_HEMI, MODE_ORRERY};
     return MODE[sd.face % FACES];
 }
 
@@ -619,6 +620,51 @@ static void hemi_full(int all)
     }
 }
 
+/* The orrery: the planets at today plus orr_days, drawn again when the
+ * minute or the days change; ↑ ↓ wind them, faster the longer held. */
+static long orr_days;                /* days from today; not saved */
+static u32 orr_minute = 0xFFFFFFFF;
+static long orr_drawn_days;
+static int orr_still;                /* plain holds the rings */
+static int orr_held;                 /* passes ↑ or ↓ has been held */
+static OrreryPanel orr_shown;
+/* Today's day, from 2000; the Gregorian calendar carried back, and kept
+ * within years 1 to 2999, Standish's table's. */
+#define ORR_FIRST (-730119L)         /* 0001-01-01 */
+#define ORR_LAST (365242L)           /* 2999-12-31 */
+
+static void orr_full(int all)
+{
+    orr_minute = disp_secs / 60;
+    orr_drawn_days = orr_days;
+    long today = (long)(disp_secs / 86400);
+    long day = today + orr_days;
+    long long utc = place_to_utc(&PLACES[PLACE_HOME], disp_secs) + (long long)orr_days * 86400;
+    OrrerySky sky;
+    orrery_sky(utc, &sky);
+    if (!orr_still) {
+        orrery_draw_still(plain);
+        orr_still = 1;
+    }
+    copy_rect(cache, plain, orrery_rect());
+    orrery_draw(cache, &sky);
+    OrreryPanel pn;
+    civil_from_days((int)day, &pn.year, &pn.month, &pn.day);
+    pn.wday = civil_weekday((int)day);
+    pn.offset = orr_days;
+    pn.aligned = 0;
+    for (int b = 0; b < 8; b++) pn.aligned += (sky.aligned >> b) & 1;
+    int level = all ? SP_ALL : pn.year != orr_shown.year ? SP_TIME : SP_SECONDS;
+    orr_shown = pn;
+    orrery_draw_panel(cache, &pn, level);
+    if (all) {
+        dma_copy16(back, cache, SCR_W * SCR_H);
+    } else {
+        dma_rect(back, cache, orrery_rect());
+        dma_rect(back, cache, orrery_panel_rect(level));
+    }
+}
+
 /* Everything again: on entering a card. */
 static void load_screen(int mode, int frac, ms_t now)
 {
@@ -641,6 +687,15 @@ static void load_screen(int mode, int frac, ms_t now)
         clock_note(dg_note);
         dg_day = t.day;
         digital_open(&dg, sd.digital_style, hms, date, dg_note, cache, back);
+        draw_overlay();
+        npending = 0;
+        mark(all);
+        return;
+    }
+    if (mode == MODE_ORRERY) {
+        main_card = mode;
+        orr_still = 0;                 /* the other faces use plain too */
+        orr_full(1);
         draw_overlay();
         npending = 0;
         mark(all);
@@ -849,6 +904,15 @@ static void update(ms_t now)
                 digital_draw_note(cache, back, dg_note);
                 mark(digital_note_rect());
             }
+        }
+        return;
+    }
+    if (scr.mode == MODE_ORRERY) {
+        if (disp_secs / 60 != orr_minute || orr_days != orr_drawn_days) {
+            orr_full(0);
+            draw_overlay();
+            mark(orrery_rect());
+            mark(orrery_panel_rect(SP_TIME));
         }
         return;
     }
@@ -1222,7 +1286,7 @@ int main(void)
         }
         if ((released & K_SELECT) && select_alone &&
             (scr.mode == MODE_CLOCK || scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL ||
-             scr.mode == MODE_HEMI ||
+             scr.mode == MODE_HEMI || scr.mode == MODE_ORRERY ||
              scr.mode == MODE_ALARMS ||
              scr.mode == MODE_CALENDAR ||
              IS_CHRONO(scr.mode))) {
@@ -1235,7 +1299,7 @@ int main(void)
         if (scr.mode == MODE_RING) {
             /* nothing else while it rings */
         } else if (scr.mode == MODE_CLOCK || scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL ||
-                   scr.mode == MODE_HEMI) {
+                   scr.mode == MODE_HEMI || scr.mode == MODE_ORRERY) {
             /* L and R the face: the hands, digits, the sundial. */
             if (hit & (K_L | K_R)) {
                 sd.face = (u8)((sd.face + ((hit & K_R) ? 1 : FACES - 1)) % FACES);
@@ -1290,6 +1354,29 @@ int main(void)
                     continue;
                 }
             }
+            if (scr.mode == MODE_ORRERY) {
+                /* Up and down wind the years: a day a press, and held,
+                 * a day a pass doubling every eight passes (a pass is
+                 * some three frames), to some twenty years a pass: a
+                 * month in three seconds, a century in six. A today. */
+                unsigned dir = held & (K_UP | K_DOWN);
+                if (dir == K_UP || dir == K_DOWN) {
+                    long step = 0;
+                    if (orr_held == 0) step = 1;
+                    else if (orr_held >= 10) {
+                        int k = (orr_held - 10) / 8;
+                        step = 1L << (k > 13 ? 13 : k);
+                    }
+                    orr_held++;
+                    orr_days += dir == K_UP ? step : -step;
+                    long today = (long)(disp_secs / 86400);
+                    if (today + orr_days > ORR_LAST) orr_days = ORR_LAST - today;
+                    if (today + orr_days < ORR_FIRST) orr_days = ORR_FIRST - today;
+                } else {
+                    orr_held = 0;
+                }
+                if (hit & K_A) orr_days = 0;
+            }
             /* The calendar to the left, the alarms to the right. */
             if (hit & K_RIGHT) {
                 load_screen(MODE_ALARMS, frac, now);
@@ -1306,7 +1393,8 @@ int main(void)
                 load_screen(MODE_SET, frac, now);
                 continue;
             }
-            if (scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL || scr.mode == MODE_HEMI) goto drawn;
+            if (scr.mode == MODE_DIGITAL || scr.mode == MODE_SUNDIAL || scr.mode == MODE_HEMI ||
+                scr.mode == MODE_ORRERY) goto drawn;
             /* Once for every frame that went by: when drawing takes longer
              * than a frame (the hour hand wound fast), the hands still
              * turn, and the spring still swings, at their own speed. */

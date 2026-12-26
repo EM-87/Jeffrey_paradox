@@ -12,6 +12,8 @@
 #include "../src/digital.h"
 #include "../src/sundial.h"
 #include "../src/hemisphere.h"
+#include "../src/orrery.h"
+#include "../src/civil.h"
 #include "../src/reminder.h"
 #include "../src/keys.h"
 
@@ -245,6 +247,34 @@ static int render_hemisphere(const char *out)
     return 0;
 }
 
+/* The orrery: today; Mars at opposition; and centuries either way. */
+static int render_orrery(const char *out)
+{
+    static const struct { int y, mo, d; const char *name; } SHOT[] = {
+        {2026, 12, 26, "orrery_hoy"}, {2025, 1, 16, "orrery_marte"},
+        {2040, 9, 8, "orrery_linea"}, {1610, 1, 7, "orrery_galileo"},
+    };
+    static u16 still[SCR_W * SCR_H];
+    orrery_draw_still(still);
+    int today = civil_days(2026, 12, 26);
+    for (unsigned i = 0; i < sizeof SHOT / sizeof SHOT[0]; i++) {
+        int day = civil_days(SHOT[i].y, SHOT[i].mo, SHOT[i].d);
+        OrrerySky sky;
+        orrery_sky((long long)day * 86400 + 12 * 3600, &sky);
+        fill_rect(fb, (Rect){0, 0, SCR_W, SCR_H}, PAGE_BG);
+        copy_rect(fb, still, orrery_rect());
+        orrery_draw(fb, &sky);
+        OrreryPanel pn = {0};
+        civil_from_days(day, &pn.year, &pn.month, &pn.day);
+        pn.wday = civil_weekday(day);
+        pn.offset = day - today;
+        for (int b = 0; b < 8; b++) pn.aligned += (sky.aligned >> b) & 1;
+        orrery_draw_panel(fb, &pn, SP_ALL);
+        if (save(out, SHOT[i].name)) return 1;
+    }
+    return 0;
+}
+
 static void label(char *dst, const char *src) { while ((*dst++ = *src++) != 0) {} }
 
 static int render_calendar(const char *out)
@@ -328,5 +358,5 @@ int main(int argc, char **argv)
            render(out, "poner_en_hora", MODE_SET, SOURCE_RTC, now - now % 60) ||
            render_stopwatch(out) || render_countdown(out, 0) || render_countdown(out, 1) ||
            render_alarms(out, now) || render_calendar(out) || render_digital(out) ||
-           render_sundial(out) || render_hemisphere(out);
+           render_sundial(out) || render_hemisphere(out) || render_orrery(out);
 }

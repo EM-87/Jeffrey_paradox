@@ -175,13 +175,24 @@ Rect screen_draw_sand(u16 *fb, const Screen *s, ms_t total, ms_t remaining, int 
     return all;
 }
 
-void screen_prerender(u16 *fb, const Screen *s)
+static void strip_make(void)
 {
     if (!strip_ready) {
         segments_cache(strip, 0, BIG, LIT, UNLIT, PAGE_BG);
         segments_cache(strip, BIG, SMALL, LIT, UNLIT, PAGE_BG);
         strip_ready = 1;
     }
+}
+
+void screen_big_digits(u16 *fb, Rect clip, int x, int y, const char *s)
+{
+    strip_make();
+    segments_blit(fb, clip, x, y, BIG, s, strip, 0);
+}
+
+void screen_prerender(u16 *fb, const Screen *s)
+{
+    strip_make();
     fill_rect(fb, SCREEN, PAGE_BG);
     if (IS_CHRONO(s->mode)) {
         static const char *const TITLE[] = {"CRONÓMETRO", "CUENTA ATRÁS", "RELOJ DE ARENA"};

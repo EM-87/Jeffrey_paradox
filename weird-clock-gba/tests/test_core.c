@@ -17,6 +17,7 @@
 #include "../src/sun.h"
 #include "../src/nocturnal.h"
 #include "../src/hemisphere.h"
+#include "../src/orrery.h"
 #include <math.h>
 #include "../src/keys.h"
 #include "../src/render.h"
@@ -1010,6 +1011,50 @@ static void test_nocturnal(void)
     CHECK(a > 60.0 && a < 120.0);
 }
 
+/* The orrery against dates from the almanac: at an opposition or an
+ * inferior conjunction two planets share a heliocentric longitude; at a
+ * full moon the Moon stands where the Earth does, seen from the Sun. */
+static double orr_at(int y, int mo, int d, int h, int mi, int body)
+{
+    DateTime t = {y, mo, d, h, mi, 0, 0};
+    OrrerySky s;
+    orrery_sky((long long)civil_to_secs(&t), &s);
+    return s.lon[body];
+}
+
+static double orr_apart(double a, double b)
+{
+    double d = fmod(a - b + 540.0, 360.0) - 180.0;
+    return d < 0 ? -d : d;
+}
+
+static void test_orrery(void)
+{
+    /* The Earth at J2000, opposite the Sun's 280.46°. */
+    CHECK(orr_apart(orr_at(2000, 1, 1, 12, 0, OR_EARTH), 100.46) < 0.5);
+    /* Mars at opposition, 16 Jan 2025 02:38 UTC. */
+    CHECK(orr_apart(orr_at(2025, 1, 16, 2, 38, OR_MARS), orr_at(2025, 1, 16, 2, 38, OR_EARTH)) < 0.3);
+    /* Venus between us and the Sun, 23 Mar 2025 01:00 UTC. */
+    CHECK(orr_apart(orr_at(2025, 3, 23, 1, 0, OR_VENUS), orr_at(2025, 3, 23, 1, 0, OR_EARTH)) < 0.3);
+    /* Jupiter at opposition, 7 Dec 2024 21:00 UTC. */
+    CHECK(orr_apart(orr_at(2024, 12, 7, 21, 0, OR_JUPITER), orr_at(2024, 12, 7, 21, 0, OR_EARTH)) < 0.3);
+    /* Full moon, 24 Dec 2026 01:28 UTC. */
+    CHECK(orr_apart(orr_at(2026, 12, 24, 1, 28, OR_MOON), orr_at(2026, 12, 24, 1, 28, OR_EARTH)) < 0.5);
+    /* New moon, 9 Dec 2026 00:52 UTC: the Moon where the Sun is. */
+    CHECK(orr_apart(orr_at(2026, 12, 9, 0, 52, OR_MOON), orr_at(2026, 12, 9, 0, 52, OR_EARTH) + 180) < 0.5);
+    /* Neptune's year, and Mercury's. */
+    double t0 = sun_centuries(0);
+    double n0 = orrery_longitude(OR_NEPTUNE, t0), n1 = orrery_longitude(OR_NEPTUNE, t0 + 164.8 / 100);
+    CHECK(orr_apart(n0, n1) < 2.5);
+    CHECK(orr_apart(orrery_longitude(OR_MERCURY, t0), orrery_longitude(OR_MERCURY, t0 + 87.969 / 36525)) < 2.0);
+    /* An alignment, as Android's: fewer than three is none. */
+    OrrerySky s;
+    orrery_sky(0, &s);
+    int n = 0;
+    for (int b = 0; b < 8; b++) n += (s.aligned >> b) & 1;
+    CHECK(n == 0 || n >= 3);
+}
+
 static void test_hemisphere(void)
 {
     /* The hours round the rim: noon under the sun, on the right; six in
@@ -1053,6 +1098,7 @@ int main(void)
     test_sun();
     test_nocturnal();
     test_hemisphere();
+    test_orrery();
     test_digital();
     test_reminders();
     test_alarmui();

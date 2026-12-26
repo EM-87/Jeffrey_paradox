@@ -1,6 +1,7 @@
 /* render.c — see render.h. */
 #include "render.h"
 #include <string.h>
+#include <stdint.h>
 #include "sintab.h"
 
 /* The Android app's themes (ClockTheme.kt), turned to 15-bit colour. The
@@ -65,11 +66,23 @@ HOT void fill_rect(u16 *fb, Rect r, u16 c)
     }
 }
 
-void copy_rect(u16 *dst, const u16 *src, Rect r)
+/* In words, from IWRAM: newlib's memcpy, built small, went a byte at a
+ * time, and a face's still layer took seven frames to copy. */
+HOT void copy_rect(u16 *dst, const u16 *src, Rect r)
 {
     if (rect_empty(r)) return;
-    for (int y = r.y0; y < r.y1; y++)
-        memcpy(dst + y * SCR_W + r.x0, src + y * SCR_W + r.x0, (size_t)(r.x1 - r.x0) * 2);
+    for (int y = r.y0; y < r.y1; y++) {
+        u16 *d = dst + y * SCR_W + r.x0;
+        const u16 *s = src + y * SCR_W + r.x0;
+        int n = r.x1 - r.x0;
+        if (((unsigned)(uintptr_t)d & 2) && n > 0) { *d++ = *s++; n--; }
+        u32 *dw = (u32 *)d;
+        const u32 *sw = (const u32 *)s;
+        int w = n >> 1;
+        while (w >= 4) { dw[0] = sw[0]; dw[1] = sw[1]; dw[2] = sw[2]; dw[3] = sw[3]; dw += 4; sw += 4; w -= 4; }
+        while (w-- > 0) *dw++ = *sw++;
+        if (n & 1) *(u16 *)dw = *(const u16 *)sw;
+    }
 }
 
 /* How much of a pixel a band of half-width hw covers when its centre line

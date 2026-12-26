@@ -275,6 +275,40 @@ La ROM pone ahora los estados de espera del cartucho que usan los juegos
 comerciales (WAITCNT 0x4317: ROM 3/1 con prefetch). Antes se quedaban en
 los del arranque, más lentos.
 
+Tras probarlas en la SP, las esferas redondas crecen: el reloj de sol y
+el nocturnal pasan de radio 68 a 76 (sin el lema del borde), y el
+hemisferio, de 56 a 62 en los polos y de 67 a 76 en el globo.
+
+**Fase 6, segunda parte: el orrery.**
+
+La quinta esfera, a la izquierda de las manecillas con L: el sistema
+solar como un mecanismo, con un solo eje para todo.
+
+- **Ocho planetas y la Luna**, en anillos equidistantes alrededor del
+  sol, desde el equinoccio de 2000 a la derecha, girando al revés que un
+  reloj. Las órbitas son elipses de verdad: la ecuación de Kepler con los
+  elementos de Standish (de 3000 a. C. a 3000 d. C.), los términos de
+  Júpiter y Saturno entre sí y cada órbita tumbada sobre la eclíptica. La
+  Luna, con sus trece desigualdades mayores.
+- **↑ ↓ dan cuerda al tiempo:** un día por pulsación; mantenidos, cada vez
+  más rápido, hasta veinte años por paso. Todos los planetas a la vez, cada
+  uno a la velocidad de su año: Mercurio da vueltas mientras Neptuno
+  apenas se mueve. **A vuelve a hoy.** Del año 1 al 2999.
+- **Tres planetas o más en 12°** se marcan con una línea desde el sol y
+  «3 EN LÍNEA» en el panel.
+- **El panel:** el año, la fecha (con su día de la semana) y cuántos días
+  de hoy.
+- **Recortes:** el zoom y el año de días alrededor, arrastrar un planeta,
+  los cometas, el futuro lejano (el sol rojo y Mercurio tragado), las
+  voces del cielo, el zodiaco y el año escrito en la escritura de su
+  época.
+- La cuerda no se guarda: al volver a la esfera, hoy.
+
+Cada paso de la cuerda se dibuja en unos 2 fotogramas. Las efemérides
+van en enteros: ángulos en vueltas de 32 bits, senos de tabla
+interpolados, arcotangentes por CORDIC y las longitudes medias en 64
+bits. En dobles por software tardaban 9 fotogramas.
+
 ## Compilar
 
 ```bash
@@ -331,6 +365,13 @@ SCENE=hemi ./tools/shots.sh build/weirdclock.gba build/shots_h
 
 El del hemisferio: las tres vistas, el cambio de minuto, McMurdo y el
 emulador reiniciado.
+
+```bash
+SCENE=orrery ./tools/shots.sh build/weirdclock.gba build/shots_o
+```
+
+El del orrery: tres días adelante, la cuerda mantenida, hacia atrás, A a
+hoy y R de vuelta a las manecillas.
 
 El del calendario: cambia de mes, crea un recordatorio con nombre para
 dentro de dos o tres minutos y otro que solo marca, reinicia el emulador,
