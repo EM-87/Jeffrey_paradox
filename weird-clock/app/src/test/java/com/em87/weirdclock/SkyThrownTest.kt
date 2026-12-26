@@ -188,8 +188,8 @@ class SkyThrownTest : SkyStage() {
         idle(1_000, sky)
         assertEquals(there, sky.orreryMs())
 
-        // Another finger comes down while the first is going round, and they go on for a little and are lifted one after the other.
-        val way = (0..12).map { sky.onFrom(Orrery.Body.EARTH, it * 12.0) }
+        // Another finger comes down while the first is going round, and is lifted before it: and the one that is left goes on for a moment as fast as it was going.
+        val way = (0..17).map { sky.onFrom(Orrery.Body.EARTH, it * 12.0) }
         val down = android.os.SystemClock.uptimeMillis()
         fun fingers(action: Int, vararg at: Pair<Float, Float>) {
             val who = Array(at.size) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
@@ -206,7 +206,8 @@ class SkyThrownTest : SkyStage() {
         fingers(MotionEvent.ACTION_POINTER_DOWN or second, way[8], still)
         for (i in 9..12) { idle(16, sky); fingers(MotionEvent.ACTION_MOVE, way[i], still) }
         fingers(MotionEvent.ACTION_POINTER_UP or second, way[12], still)
-        fingers(MotionEvent.ACTION_UP, way[12])
+        for (i in 13..17) { idle(16, sky); fingers(MotionEvent.ACTION_MOVE, way[i]) }
+        fingers(MotionEvent.ACTION_UP, way[17])
         assertNull("two fingers threw it", sky.thrownForTest())
     }
 

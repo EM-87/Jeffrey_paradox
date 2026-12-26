@@ -124,6 +124,22 @@ class GearedTest {
         assertEquals("two years a second", Triple(true, true, true), stood(777.0))
     }
 
+    /** A finger on a moon goes by whole points of the glass: some hours of the sky in one frame, and none in the next two. The world is let go of once for all of it, and taken up once. */
+    @Test
+    fun `a hand that goes by jerks lets go of the world once`() {
+        val world = Geared.Wheel(day.toDouble(), Geared.WORLD_MOST)
+        var was = false
+        val changes = mutableListOf<Int>()
+        for (frame in 0 until 240) {
+            world.follow(if (frame < 120 && frame % 3 == 0) 4.0 * hour else 0.0, 0.016)
+            if (world.loose != was) changes += frame
+            was = world.loose
+        }
+        println("MEASURE carried by jerks for two seconds, the world is let go of and taken up at the frames $changes")
+        assertEquals("$changes", 2, changes.size)
+        assertTrue("it is not taken up until the hand has been still a moment: $changes", changes[1] in 125..160)
+    }
+
     /** And never shown more than half a round from where it should be, whatever the sky does. */
     @Test
     fun `nothing is ever half a round out`() {

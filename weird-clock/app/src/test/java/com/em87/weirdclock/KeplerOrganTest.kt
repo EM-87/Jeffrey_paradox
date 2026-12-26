@@ -204,6 +204,37 @@ class KeplerOrganTest {
         }
     }
 
+    /**
+     * "Los mueves solo un poquito y el eco dura demasiado": close by, as they
+     * are heard in a hand, it is a room that answers and not a church — far
+     * less of it, and gone in a second. Stopped dead, as the church is above.
+     */
+    @Test
+    fun `close by it is a room that answers`() {
+        var under = 0.0
+        var lasts = 0.0
+        val days = listOf(best, 2451545.0, 2295225.05)
+        for (day in days) {
+            val organ = KeplerOrgan(rate)
+            organ.closeBy(true)
+            organ.sing(notes(day), six(), 0f)
+            organ.swell(1f, 0.01)
+            var cut = false
+            val s = heard(4.0, organ) {
+                if (it >= 3.0 && !cut) {
+                    organ.swell(0f, 0.001)
+                    cut = true
+                }
+            }
+            fun left(t: Double) = both(s, 3.02 + t, 3.06 + t)
+            under += db(left(0.0) / both(s, 1.0, 3.0)) / days.size
+            lasts += 60 / ((db(left(0.05)) - db(left(0.45))) / 0.4) / days.size
+        }
+        println("MEASURE close by: the room %.1f under what there was, and sixty in %.2f s".format(under, lasts))
+        assertEquals("the room", -24.0, under, 2.5)
+        assertEquals("and how long it goes on", 0.8, lasts, 0.25)
+    }
+
     /** The loudest there is of a sound above nine thousand hertz, where no pipe has anything: what a click is made of. */
     private fun sharpest(s: DoubleArray, from: Double, to: Double): Double {
         val half = 60

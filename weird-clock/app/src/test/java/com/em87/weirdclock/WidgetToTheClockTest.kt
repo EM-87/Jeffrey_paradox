@@ -218,6 +218,54 @@ class WidgetToTheClockTest {
     }
 
     /**
+     * On a phone that keeps the dial it goes straight there, and not to the
+     * clock first and from it to the weather.
+     */
+    @Test
+    fun `where the dial is kept the weather comes without the clock before it`() {
+        val request = Intent(context, MainActivity::class.java)
+        Robolectric.buildActivity(MainActivity::class.java, request).use { c ->
+            c.setup()
+            idle()
+            c.get().goToForTest(Card.ALARM)
+            idle()
+            val by = mutableListOf<Int>()
+            c.get().findViewById<androidx.viewpager2.widget.ViewPager2>(R.id.pager)
+                .registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
+                    override fun onPageSelected(position: Int) {
+                        by += Cards.pageAt(position, Face.ANALOG)
+                    }
+                })
+            request.replaceExtras(weatherPressed().extras!!)
+            by.clear()
+            c.newIntent(request)
+            idle()
+            assertEquals(Card.WEATHER, c.get().showingCardForTest())
+            assertEquals("the pages it went by", listOf(Card.WEATHER.page), by)
+        }
+    }
+
+    /**
+     * And pressed just as night falls, with the screen being built again:
+     * by the new one, which is given back the page and not the card.
+     */
+    @Test
+    fun `a screen on its way out leaves the weather to the next`() {
+        val request = Intent(context, MainActivity::class.java)
+        Robolectric.buildActivity(MainActivity::class.java, request).use { c ->
+            c.setup()
+            idle()
+            val was = c.get()
+            was.askToBeRebuiltForTest("night")
+            request.replaceExtras(weatherPressed().extras!!)
+            c.newIntent(request)
+            idle()
+            assertTrue("it was not built again", c.get() !== was)
+            assertEquals(Card.WEATHER, c.get().showingCardForTest())
+        }
+    }
+
+    /**
      * After the planets, seen by their widget, and home again, a phone that
      * keeps the digits was opened by its icon on the month: the card the
      * month has in common with them. A visit that is over is over whole, and

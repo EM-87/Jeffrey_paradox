@@ -1588,8 +1588,8 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         }
         if (intent.getBooleanExtra(EXTRA_OPEN_WEATHER, false)) {
             // From the weather's widget, to the card the weather has on the
-            // dial it lends — and that by the last screen built for it.
-            pager.post { if (!rebuilding) openTheWeatherAsked(scroll = false) }
+            // dial it lends.
+            pager.post { openTheWeatherAsked(scroll = false) }
         }
         // From a picture of a clock: the clock. Posted, as the others
         // are, because a screen built again is given back where its
@@ -1874,12 +1874,14 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
      * And to the weather's card, once, where this face has one. On one that
      * has not, the request waits: it lends the dial, which has — see
      * [WeatherWidgetProvider] — and it is the screen built for that which
-     * answers it. Nor is it asked again once the visit is over, by a phone
-     * that has thrown the whole app away and brings it back as it was first
-     * opened — see [visitOver].
+     * answers it: never one on its way to being built again, whose page is
+     * given back to the next, and not which card of it was up. Nor is it
+     * asked again once the visit is over, by a phone that has thrown the
+     * whole app away and brings it back as it was first opened — see
+     * [visitOver].
      */
     private fun openTheWeatherAsked(scroll: Boolean) {
-        if (intent?.getBooleanExtra(EXTRA_OPEN_WEATHER, false) != true || Card.WEATHER !in face.cards) return
+        if (rebuilding || intent?.getBooleanExtra(EXTRA_OPEN_WEATHER, false) != true || Card.WEATHER !in face.cards) return
         if (intent?.hasExtra(EXTRA_SHOW_FACE) == true && visitOver) return
         intent?.removeExtra(EXTRA_OPEN_WEATHER)
         goTo(Card.WEATHER, scroll)
@@ -1919,9 +1921,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                     goTo(Card.CLOCK)
                 }
             }
-        // Not by a screen on its way to being built again: which card of a
-        // page it was on is not what the next one is given back.
-        if (!rebuilding) openTheWeatherAsked(scroll = true)
+        openTheWeatherAsked(scroll = true)
         // And a clock's picture that lends no face — the one that draws
         // whichever clock the app is set to — is a door to the clock as
         // much as the others. On a face being built again, the screen

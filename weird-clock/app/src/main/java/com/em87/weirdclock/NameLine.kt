@@ -33,8 +33,7 @@ class NameLine @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         val high = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         val words = written
         for (word in words) word.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST), high)
-        // The gap after the last of them is nobody's.
-        val beside = words.sumOf { it.measuredWidth } + words.dropLast(1).sumOf { it.after }
+        val beside = words.sumOf { it.measuredWidth + it.after }
         under = beside > room
         val wide = if (under) words.maxOf { it.measuredWidth } else beside
         val tall = if (under) words.sumOf { it.measuredHeight }
