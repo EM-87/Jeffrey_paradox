@@ -188,11 +188,10 @@ class SundialView @JvmOverloads constructor(
     /** The same as it is drawn, for the tests. */
     internal fun radiusForTest(): Float = radiusOn(min(width, height).toFloat(), Nocturnal.nightness(sky().altitude))
 
-    /** Makes it [factor] times the size it is: of the size it is, and not the one it was once asked to be and has no room for now. */
+    /** Makes it [factor] times the size it is, as far as there is room for now. */
     internal fun pinchBy(factor: Float) {
         if (!held || !factor.isFinite() || factor <= 0f) return
-        val room = zoomRoom(Nocturnal.nightness(sky().altitude))
-        zoom = (minOf(zoom, room) * factor).coerceIn(ZOOM_LEAST, room)
+        zoom = (zoom * factor).coerceIn(ZOOM_LEAST, zoomRoom(Nocturnal.nightness(sky().altitude)))
     }
 
     private var settling: HandClocked? = null

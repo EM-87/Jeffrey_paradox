@@ -708,18 +708,33 @@ class LumeTest {
                 println("MEASURE ${paint.name}, mirrored $mirrored, the ${b.hand} come off: at worst ${was[worst]} was ${now[worst]}, $apart of ${was.size} pixels apart")
                 assertTrue("the paint of the ${b.hand} went when it came off: $apart of ${was.size}", apart <= was.size / 12)
             }
-            // Three seconds of rolling about.
+            // Three seconds of rolling about, which ends somewhere else each
+            // time: under another hand, or under the digits the time is told
+            // in while there are none. So then each is put down clear of
+            // everything, and turned as no hand of a clock at that hour is.
             repeat(180) {
                 org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(16))
                 view.draw(Canvas(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)))
             }
+            save(both().first, "lume-lies-${paint.name.lowercase()}-$mirrored")
+            val lying = view.debrisForTest().filter { it.kind == DialDebris.Kind.HAND }
+            for (b in lying) {
+                val (x, y, turned) = when (b.hand) {
+                    ClockView.Hand.HOUR -> Triple(0.40f, 0.34f, 70f)
+                    ClockView.Hand.MINUTE -> Triple(0.62f, 0.47f, 155f)
+                    else -> Triple(0.46f, 0.60f, 260f)
+                }
+                b.x = side * x
+                b.y = side * y
+                b.angleDeg = turned
+            }
             val (lies, liesBare) = both()
-            save(lies, "lume-lies-${paint.name.lowercase()}-$mirrored")
-            for (b in view.debrisForTest().filter { it.kind == DialDebris.Kind.HAND }) {
+            save(lies, "lume-put-down-${paint.name.lowercase()}-$mirrored")
+            for (b in lying) {
                 val lit = along(b, lies, liesBare).count { it > 40 }
                 val was = stood.getValue(b.hand).count { it > 40 }
                 println("MEASURE the ${b.hand} where it lies: $lit pixels of paint, and $was where it stood")
-                assertTrue("no paint on the ${b.hand} where it lies: $lit of $was", lit > was * 0.8)
+                assertTrue("no paint on the ${b.hand} where it lies: $lit of $was", lit > was * 0.9)
             }
         }
         TimeKeeper.standingAtForTest = null
