@@ -293,7 +293,7 @@ solar como un mecanismo, con un solo eje para todo.
 - **↑ ↓ dan cuerda al tiempo:** un día por pulsación; mantenidos, cada vez
   más rápido, hasta veinte años por paso. Todos los planetas a la vez, cada
   uno a la velocidad de su año: Mercurio da vueltas mientras Neptuno
-  apenas se mueve. **A vuelve a hoy.** Del año 1 al 2999.
+  apenas se mueve. **A vuelve a hoy**, acelerando y frenando como la cuerda. Del año 1 al 2999.
 - **Tres planetas o más en 12°** se marcan con una línea desde el sol y
   «3 EN LÍNEA» en el panel.
 - **El panel:** el año, la fecha (con su día de la semana) y cuántos días
@@ -302,7 +302,7 @@ solar como un mecanismo, con un solo eje para todo.
   los cometas, el futuro lejano (el sol rojo y Mercurio tragado), las
   voces del cielo, el zodiaco y el año escrito en la escritura de su
   época.
-- La cuerda no se guarda: al volver a la esfera, hoy.
+- La cuerda no se guarda en el cartucho: al encender, hoy.
 
 Cada paso de la cuerda se dibuja en unos 2 fotogramas. Las efemérides
 van en enteros: ángulos en vueltas de 32 bits, senos de tabla

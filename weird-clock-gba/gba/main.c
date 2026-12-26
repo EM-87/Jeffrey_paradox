@@ -627,6 +627,7 @@ static u32 orr_minute = 0xFFFFFFFF;
 static long orr_drawn_days;
 static int orr_still;                /* plain holds the rings */
 static int orr_held;                 /* passes ↑ or ↓ has been held */
+static int orr_home;                 /* passes since A, on the way back to today; 0 if not */
 static OrreryPanel orr_shown;
 /* Today's day, from 2000; the Gregorian calendar carried back, and kept
  * within years 1 to 2999, Standish's table's. */
@@ -1358,9 +1359,13 @@ int main(void)
                 /* Up and down wind the years: a day a press, and held,
                  * a day a pass doubling every eight passes (a pass is
                  * some three frames), to some twenty years a pass: a
-                 * month in three seconds, a century in six. A today. */
+                 * month in three seconds, a century in six. A today,
+                 * wound back the same way: from a day a pass, doubling
+                 * every three, and slowing to a quarter of what is left,
+                 * so that it gathers speed and comes in to land. */
                 unsigned dir = held & (K_UP | K_DOWN);
                 if (dir == K_UP || dir == K_DOWN) {
+                    orr_home = 0;
                     long step = 0;
                     if (orr_held == 0) step = 1;
                     else if (orr_held >= 10) {
@@ -1375,7 +1380,16 @@ int main(void)
                 } else {
                     orr_held = 0;
                 }
-                if (hit & K_A) orr_days = 0;
+                if ((hit & K_A) && orr_days) orr_home = 1;
+                if (orr_home && !dir) {
+                    long left = orr_days < 0 ? -orr_days : orr_days;
+                    long speed = 1L << (orr_home / 3 > 13 ? 13 : orr_home / 3);
+                    long landing = (left + 3) / 4;
+                    long step = speed < landing ? speed : landing;
+                    orr_days += orr_days > 0 ? -step : step;
+                    orr_home++;
+                    if (!orr_days) orr_home = 0;
+                }
             }
             /* The calendar to the left, the alarms to the right. */
             if (hit & K_RIGHT) {

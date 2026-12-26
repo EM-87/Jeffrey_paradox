@@ -121,7 +121,7 @@ if [ "$SCENE" = orrery ]; then
     xdotool keydown Up; sleep 2; shot o3_dos_segundos; sleep 3; shot o4_cinco_segundos
     xdotool keyup Up; sleep 1; shot o5_parado
     xdotool keydown Down; sleep 4; shot o6_atras; xdotool keyup Down; sleep 1
-    key x; sleep 1.5; shot o7_hoy_otra_vez
+    key x; sleep 0.4; shot o7a_volviendo; sleep 0.6; shot o7b_volviendo; sleep 2; shot o7_hoy_otra_vez
     key s; sleep 2; shot o8_agujas
     exit 0
 fi

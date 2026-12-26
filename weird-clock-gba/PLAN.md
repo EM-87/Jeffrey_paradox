@@ -563,8 +563,9 @@ No es un desglose.
   - los anillos de 0,20 a 0,88 del radio, los colores y tamaños de los
     planetas, el anillo de Saturno, la Luna en su anillito y la línea de
     tres o más planetas en 12°.
-- **Cómo se maneja:** ↑ ↓ dan cuerda al tiempo, acelerando; A, hoy. La
-  cuerda no se guarda.
+- **Cómo se maneja:** ↑ ↓ dan cuerda al tiempo, acelerando; A vuelve a
+  hoy, acelerando y frenando (pedido tras probarlo en la SP: saltaba). La
+  cuerda no se guarda en el cartucho.
 - **Cómo se calcula:** en enteros. Los ángulos son u32 de vuelta, los senos
   salen de la tabla de la esfera interpolada (Q30), las arcotangentes por
   CORDIC, Kepler por iteración sin divisiones y las longitudes medias con
