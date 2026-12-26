@@ -260,8 +260,8 @@ la imagen original.
 **Aspecto:**
 - **La esfera de 160 se lee bien** con numerales de 5×7, marcas de minuto y
   las proporciones de Android. Los temas y el hexágono funcionan.
-- **Los numerales de 3×5** (24 horas y subesfera) se leen en el emulador.
-  Falta verlos en una pantalla de GBA de verdad.
+- **Los numerales de 3×5** (24 horas y subesfera) se leen, en el emulador y
+  en la consola.
 - **Los romanos a 120 px** caben justos.
 - **El segundero de la subesfera de 80** es una línea de un píxel.
 - **En una GBA SP AGS-101 se ve bien** (tema Medianoche, a simple vista). Se
@@ -289,6 +289,8 @@ la imagen original.
 - **Un reloj que marca segundos a saltos cabe:** un fotograma pesado por
   segundo, que no se ve porque no se mueve nada más.
 - **Con el segundero continuo a 60 fps, tal como está, no**: va a unos 30 fps.
+  En la SP se ve bien y sin fallos, pero para una animación de verdad a
+  60 fps (cuerda, muelle) hay margen que ganar.
   Opciones, por orden de rentabilidad:
   1. Dígitos de siete segmentos dibujados una vez y copiados, en vez de
      trazados cada vez: el panel pasaría del 36 % a casi nada.
@@ -314,8 +316,10 @@ la imagen original.
 3. La maqueta en una GBA de verdad. **Arranca en el EZ-Flash IV** y mide lo
    mismo que mGBA. Hecho: escena 1, tema Medianoche (ver Conclusiones).
    Consola: GBA SP AGS-101. Hecha también la carta de color (ver
-   Conclusiones): a ojo se distinguen todos los niveles. Falta: los otros
-   temas, el 3×5 (escenas 2 y 4) y el segundero continuo.
+   Conclusiones): a ojo se distinguen todos los niveles. También probados en
+   la consola los otros temas, el 3×5 (escenas 2 y 4) y el segundero
+   continuo: todo funciona y no se ve ningún fallo. **La maqueta queda
+   validada en hardware.**
 4. RTC en UTC o en hora local.
 5. Tipo de guardado del cartucho definitivo.
 6. Rendimiento con todo a la vez: arena, sombras de manecillas, burbujas.
