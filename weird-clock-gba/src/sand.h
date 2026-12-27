@@ -30,6 +30,7 @@ typedef struct {
     int per, shift;                  /* milliseconds (shifted) a grain, Q8 */
     int rate;                        /* passes a second, Q8 */
     int carry;
+    int loose;                       /* frames since it was turned over, and it all falls; or 0 */
     u32 random;
 } Sand;
 

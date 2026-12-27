@@ -72,7 +72,7 @@ void sand_fill(Sand *s, ms_t total, ms_t remaining)
     if (s->per < 1) s->per = 1;
     int rate = (int)((long long)s->total * 1000 * 256 * 14 / 10 / total);
     s->rate = rate < 24 * 256 ? 24 * 256 : rate > 240 * 256 ? 240 * 256 : rate;
-    s->carry = 0;
+    s->carry = s->loose = 0;
     if (!s->random) s->random = 0x2F6E2B1;
     int left = s->above;
     for (int j = GLASS_NECK - 1; j >= 0 && left > 0; j--) left = fill_row(s, j, left);
@@ -96,6 +96,7 @@ void sand_turn(Sand *s)
         }
     }
     s->above = sand_count(s, 1);
+    s->loose = 1;
 }
 
 int sand_count(const Sand *s, int upper)
@@ -188,6 +189,9 @@ HOT static int pass(u32 g[GLASS_H][3], u32 in[GLASS_H][3], int gate, u32 *random
     return through << 1 | (int)moved;
 }
 
+#define DROPS 5                                            /* passes a frame, at the most */
+#define LANDED 24                                          /* frames, and all of it is */
+
 int sand_fall(Sand *s, ms_t remaining, int frames)
 {
     if (remaining < 0) remaining = 0;
@@ -196,6 +200,14 @@ int sand_fall(Sand *s, ms_t remaining, int frames)
     s->carry += s->rate * frames / 60;
     int n = s->carry >> 8, moved = 0;
     s->carry &= 255;
+    /* What was hanging from the other end comes down, faster and faster,
+     * and not at the unhurried pace of the stream. */
+    if (s->loose) {
+        n += 1 + s->loose / 3;
+        if (n > DROPS) n = DROPS;
+        s->loose += frames;
+        if (s->loose > LANDED) s->loose = 0;
+    }
     if (n > 6) n = 6;
     while (n-- > 0) {
         int r = pass(s->grain, inside, s->above - want, &s->random);
