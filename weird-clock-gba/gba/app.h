@@ -92,6 +92,11 @@ void hands_over(Rect r);
 /* While they travel: whether they do, and whether the dial does with them,
  * which is then all there is on the card. */
 int travelling(void), gliding(void);
+/* The console has just been switched on: what there is to see is a clock at
+ * rest, for so long, before it sets itself; its hands take so long. */
+int starting(void);
+#define STARTING_MS 260
+#define SETTING_MS 1000
 
 /* A form's dial, drawn; and then, every frame, on its way to a minute of
  * the day. And all of a form but its dial, to the screen. */

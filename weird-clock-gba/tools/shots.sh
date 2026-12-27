@@ -22,6 +22,7 @@ scene() {
 }
 NIGHT="rtc=2026-12-26T22:14:00 400" DAY="rtc=2026-06-21T17:42:00 400"
 
+scene arranque rtc=2026-12-26T22:14:00 26 @1_en_reposo 24 @2_se_pone 12 @3_se_pone 40 @4_en_hora
 scene caras $NIGHT @1_agujas $(T R 250) @2_segmentos $(T d 250) @3_imprenta $(T d 250) @4_paletas $(T d 250) @5_rodillos $(T d 250) @6_lumitime \
     $(T R 250) @7_nocturnal $(T R 250) @8_tierra $(T a 250) @9_tierra_sur $(T R 250) @a_planetas
 scene dia $DAY @1_agujas $(T R 250) $(T R 250) @2_reloj_de_sol $(T a 250) @3_azul $(T R 250) $(T a 250) $(T a 250) @4_globo $(T u 250) @5_otra_ciudad

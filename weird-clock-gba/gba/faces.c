@@ -280,19 +280,24 @@ static Rect digital_city(void)
 
 static void digital_draw(void)
 {
+    /* At rest: all of its bars lit, as they are tried; or at nought. */
+    static const char *const REST[DSTYLES] = {[DS_SEGMENT] = "888888", [DS_CARD] = "000000",
+                                              [DS_ROLLER] = "000000", [DS_LUMITIME] = "000000"};
+    const char *rest = starting() ? REST[sd.digital_style] : 0;
     char now[DCELLS + 1];
     Rect dirty[DCELLS + 1];
     hhmmss(now, face_secs());
     digital_ask();
-    digital_open(&dg, sd.digital_style, theme_now(), now, dg_cities, back);
+    digital_open(&dg, sd.digital_style, theme_now(), rest ? rest : now, dg_cities, back);
     digital_note();
-    digital_move(dirty);
+    if (!rest) digital_move(dirty);
     while (dg_left) digital_city();
 }
 
 static void digital_update(void)
 {
     Rect dirty[DCELLS + 1];
+    if (starting()) return;
     int n = digital_move(dirty);
     for (int i = 0; i < n; i++) mark(dirty[i]);
     if ((int)(face_secs() / 86400u) != dg_day || (n && next_minute() != dg_alarm)) {
@@ -548,6 +553,8 @@ static int orrery_put(Rect *dirty, int first)
 static void orrery_open(void)
 {
     Rect dirty[ORRERY_LINES];
+    /* Switched on, from a year ago: once round for us, and here. */
+    if (starting()) { orr_days = -365; orr_home = 1; }
     orrery_draw_still(back);
     stage_copy(plain, back, orrery_rect());
     orr_said = (OrreryDate){0};
@@ -587,7 +594,7 @@ static void orrery_keys(void)
         if (today + orr_days < ORR_FIRST) orr_days = ORR_FIRST - today;
     } else orr_held = 0;
     if ((in.hit & K_A) && orr_days) orr_home = 1;
-    if (orr_home && !dir) {
+    if (orr_home && !dir && !starting()) {
         long left = orr_days < 0 ? -orr_days : orr_days;
         long speed = 1L << (orr_home / 3 > 13 ? 13 : orr_home / 3);
         long landing = (left + 3) / 4;

@@ -87,6 +87,14 @@ rom_header_end:
     ldr     r1, =0xFFFF
     strh    r1, [r0, #2]            @ IF: acknowledge whatever is pending
 
+    @ THE SCREEN, BLACK. With nothing to show it is white, and laying out
+    @ the memory takes a frame and a half: no layer on, black behind them.
+    mov     r2, #0
+    mov     r1, #0x05000000
+    strh    r2, [r1]                @ the colour behind everything
+    mov     r1, #0x04000000
+    strh    r2, [r1]                @ DISPCNT: mode 0, nothing on
+
     @ ...AND EVERY DMA CHANNEL AND TIMER STOPPED. From a cartridge they are
     @ stopped already; after a Single-Pak transfer the BIOS that animated
     @ its logo may have left one running, and a DMA that fires on each

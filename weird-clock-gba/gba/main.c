@@ -73,6 +73,18 @@ static void show(void)
 
 static const Card *card;
 
+/* Switched on, a clock is at rest, its hands at twelve or its figures at
+ * nought, and once it has been seen so it sets itself. */
+static int at_rest = 1;
+int starting(void) { return at_rest; }
+static void start_tick(void)
+{
+    static ms_t seen;
+    if (!at_rest || veil_busy()) return;
+    if (!seen) seen = in.now;
+    if (in.now - seen >= STARTING_MS) at_rest = 0;
+}
+
 static void hands_put(const u16 at[HANDS])
 {
     /* Each hand that moved leaves the pixels where it was and where it is
@@ -133,7 +145,7 @@ void hands_over(Rect r)
 
 /* From one dial to the next: each hand by its shortest way, starting and
  * stopping gently, and the dial with them if it has to move. */
-static struct { int on, dx, dy; u16 from[HANDS]; ms_t t0; } travel;
+static struct { int on, dx, dy, ms; u16 from[HANDS]; ms_t t0; } travel;
 
 int travelling(void) { return travel.on; }
 int gliding(void) { return travel.on && (travel.dx || travel.dy); }
@@ -155,6 +167,7 @@ static void travel_begin(const u16 from[HANDS], int dx, int dy)
     travel.on = 1;
     travel.dx = dx;
     travel.dy = dy;
+    travel.ms = at_rest ? SETTING_MS : HAND_OVER_MS;
     travel.t0 = in.now;
     for (int h = 0; h < HANDS; h++) travel.from[h] = from[h];
     if (gliding()) {
@@ -171,13 +184,14 @@ static void travel_begin(const u16 from[HANDS], int dx, int dy)
 void hands_move(const u16 at[HANDS])
 {
     if (!travel.on) { hands_put(at); return; }
+    if (at_rest) travel.t0 = in.now;
     ms_t t = in.now - travel.t0;
-    if (t >= HAND_OVER_MS) {
+    if (t >= travel.ms) {
         hands_put(at);
         travel_end();
         return;
     }
-    int f = (16384 - icos((u16)(t * 32768 / HAND_OVER_MS))) / 2;          /* Q14 */
+    int f = (16384 - icos((u16)((int)t * 32768 / travel.ms))) / 2;        /* Q14 */
     u16 on[HANDS];
     for (int h = 0; h < HANDS; h++)
         on[h] = (u16)(travel.from[h] + ((short)(at[h] - travel.from[h]) * f >> 14));
@@ -262,6 +276,7 @@ void go(int mode, int how)
     pose = (Pose){0};
     card->draw();
     look_at_clock();
+    if (at_rest && (mode == MODE_CLOCK || mode == MODE_STOPWATCH || mode == MODE_COUNTDOWN)) travel_begin(from, 0, 0);
     switch (how) {
     case HAND_OVER:
         travel_begin(from, scr.dial.cx - x, scr.dial.cy - y);
@@ -421,6 +436,7 @@ int main(void)
         keys_read(&in.held, &in.hit, &in.released);
         in.frames = frames_gone();
         look_at_clock();
+        start_tick();
         /* What the save has to make up for on its next reading. */
         if (rtc_offset != sd.rtc_offset) save_now();
         zone_tick();
