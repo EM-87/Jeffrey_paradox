@@ -92,13 +92,24 @@ for name, table in (("STAR_HALO", halo), ("STAR_ALPHA", alpha)):
         out.write("    " + ", ".join(map(str, table[i:i + 16])) + ",\n")
     out.write("};\n")
 most = glow(0.0)
-out.write("/* The sky by the sine of the altitude, 64 steps, 0x00RRGGBB. */\n")
-out.write("static const unsigned SKY_GLOW[64] = {\n")
+# In the screen's five bits a channel, with each of the eight dithers on it;
+# and the ground, which is the horizon's under a scrim of its own colour.
+SKIES, GROUND, SCRIM = 64, (0x0B, 0x09, 0x07), 226 / 256
+out.write("/* The sky by the sine of the altitude, 64 steps, and the ground; each\n"
+          " * with the eight steps of the dither (window_rows). */\n")
+out.write("static const unsigned short SKY_GLOW[65][8] = {\n")
+def five(c, d): return [min(31, (v + d) >> 3) for v in c]
 row = []
-for s in range(64):
-    g = glow(s / 63)
+for s in range(SKIES):
+    g = glow(s / (SKIES - 1))
     c = [min(255, round(255 * encode(decode(z / 255) * g))) for z in ZENITH]
-    row.append("0x%06X" % (c[0] << 16 | c[1] << 8 | c[2]))
-for i in range(0, 64, 8):
-    out.write("    " + ", ".join(row[i:i + 8]) + ",\n")
+    row.append([five(c, d) for d in range(8)])
+row.append([[int(a + ((b >> 3) - a) * SCRIM + .5) for a, b in zip(c, GROUND)] for c in row[0]])
+for r in row:
+    out.write("    {" + ", ".join("0x%04X" % (c[0] | c[1] << 5 | c[2] << 10) for c in r) + "},\n")
+out.write("};\n/* 63 / (1 + p), Q22, by p in 64ths of its Q16. */\n")
+out.write("static const unsigned short GLOW_OVER[260] = {\n")
+over = [(63 << 22) // (65536 + i * 64 + 32) for i in range(260)]
+for i in range(0, 260, 13):
+    out.write("    " + ", ".join(map(str, over[i:i + 13])) + ",\n")
 out.write("};\n")

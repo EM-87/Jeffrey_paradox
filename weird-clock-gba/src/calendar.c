@@ -74,7 +74,9 @@ void cal_draw_day(u16 *fb, const Month *m, int d, int cursor)
     *w_num(buf, d) = 0;
     const Font *f = today ? &F_TEXT : &F_SMALL;
     text_put(fb, c, cx - text_wide(f, buf) / 2, c.y0 + 12, buf, f, sunday ? RED : INK, 256);
-    draw_moon(fb, c, cx, c.y0 * 256 + 4140, 700, moon_phase((u32)day * 86400u + 43200u), MOON_LIT, MOON_DARK);
+    int age = (moon_phase((u32)day * 86400u + 43200u) * MOON_AGES + 32768) >> 16;
+    icon_put(fb, c, c.x0, c.y0, MOON_WHOLE, &F_MOON, MOON_DARK, 256);
+    icon_put(fb, c, c.x0, c.y0, MOON_NEW + age % MOON_AGES, &F_MOON, MOON_LIT, 256);
     sky_mark(fb, c, cx - 9 * 256, c.y0 * 256 + 4140, sky_event(day));
     int am = m->morning >> (d - 1) & 1, pm = m->evening >> (d - 1) & 1;
     if (am) disc_put(fb, c, cx + (pm ? 2300 : 2700), c.y0 * 256 + 4 * 256, 380, MORNING, 256);

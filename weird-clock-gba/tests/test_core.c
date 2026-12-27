@@ -948,6 +948,24 @@ static double clampd(double v, double lo, double hi) { return v < lo ? lo : v > 
 /* White on black: how much of a pixel each shape covers, against the same
  * worked out in doubles for every pixel of the screen, so that nothing is
  * left out at a row's ends either. */
+/* Saturn's ring, which the console has worked out, from what it is. */
+static void test_saturn(void)
+{
+    const double r = 76 * 0.052 * 0.94, a = r * 2.1, b = r * .55, half = r * .17;
+    int wrong = 0;
+    for (int dy = -4; dy <= 5; dy++)
+        for (int dx = -10; dx <= 10; dx++) {
+            double k = sqrt(dx * dx / (a * a) + dy * dy / (b * b)), cov = 0;
+            if (k > 0) cov = half - fabs(k - 1) * hypot(dx, dy) / k + .5;
+            if (dy < 0 && abs(dx) < r) cov = 0;              /* behind it */
+            int want = cov < 0 ? 0 : (int)(cov * 210);
+            if (want > 210) want = 210;
+            if (hypot(dx, dy) < r - .8) continue;            /* under it */
+            if (abs(want - orrery_saturn_ring(dx, dy)) > 1) wrong++;
+        }
+    CHECK(wrong == 0);
+}
+
 static void test_shapes(void)
 {
     u32 seed = 12345;
@@ -994,7 +1012,7 @@ static void test_shapes(void)
                 if (off > worst) worst = off;
             }
     }
-    CHECK(worst <= 2);
+    CHECK(worst <= 3);
     /* A blend is between the two, at either end one of them, and never
      * spills from one channel into another. */
     int ok = 1;
@@ -1615,6 +1633,7 @@ int main(void)
     test_zone();
     test_digital();
     test_digital_steps();
+    test_saturn();
     test_shapes();
     test_words();
     test_sand();

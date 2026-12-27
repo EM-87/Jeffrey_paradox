@@ -25,6 +25,12 @@
 #else
 #define HOT
 #endif
+/* The same for what only that calls: a plain branch reaches it. */
+#if defined(__arm__) && !defined(NO_IWRAM)
+#define HOT_NEAR __attribute__((section(".iwram"), target("arm"), noinline))
+#else
+#define HOT_NEAR
+#endif
 /* Big buffers go to the 256 KB of external RAM; the 32 KB inside are for
  * the stack and the code that has to be fast. */
 #if defined(__arm__)

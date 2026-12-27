@@ -71,7 +71,7 @@ double hemi_cos_zenith(double lat, double lon_from_sun, double sub_lat);
 
 /* The face in two layers. What stands still for a view (space, the sun
  * and the ring of hours) into still, a screen, once; then each minute that
- * and the world over it, the moon and you, into fb. */
+ * and the world over it, the moon and you, into fb (still 0: it is there). */
 void hemi_draw_still(u16 *still, int view);
 void hemi_draw(u16 *fb, const u16 *still, const Earth *e);
 /* The corners (around.h), of them what is not as it was; what was drawn

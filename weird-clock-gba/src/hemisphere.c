@@ -4,7 +4,6 @@
 #include "civil.h"
 #include "shape.h"
 #include "words.h"
-#include "sintab.h"
 #include "earthtab.h"
 #include <math.h>
 
@@ -106,103 +105,141 @@ static const unsigned char *day_map(int month)
     return MAPS[(month - 1) % 12];
 }
 
+/* A colour with its three channels ten bits apart, so that a dither is
+ * added to all of them at once; the maps' with the top bit for water. */
+#define TEN(r, g, b) ((u32)(r) | (u32)(g) << 10 | (u32)(b) << 20)
+
+/* What every pixel reads, out of the cartridge and onto the stack, which
+ * is in the memory without waits: the two palettes, the sun's height's two
+ * terms by the map's row, and what the ground keeps of the light. */
 typedef struct {
-    const short *spans;
-    const unsigned short *turns;
-    const unsigned char *rows, *edge, *dpix, *npix;
+    u32 night[256], day[256];
+    u32 lit[EARTH_H];              /* in the low half what is the same round the row */
+    u32 light[73];
+    const unsigned char *npix, *dpix;
     const u32 *edges;              /* by an edge's code */
-    const u32 *dpal, *npal;        /* the palettes, copied out of the cartridge */
-    const short *lit_a, *lit_b;    /* by the map's row: the sun's height's two terms */
-    int r, sub16;
     int lx, ly, lz, turned;        /* the way a mirror would have to lean, and what it would give */
 } World;
 
-/* The world, pixel by pixel: the map at the pixel's row and its column,
- * which is its angle from the sun and where the sun is overhead; the sun in
- * it if it is sea, the sun's light on it, and the night over it by how high
- * the sun is there; then the line round the world, and the air. In IWRAM,
- * in ARM: it is eighteen thousand pixels. Worked out in eight bits and
- * dithered to the screen's five, or the evening would be in stripes. */
-HOT static void world_rows(u16 *fb, const World *w)
+/* Android's twilight: lit down to the sun 0.03 up, in cosine (Q14), and
+ * dark from 0.10 down. */
+#define DAY 492
+#define NIGHT (DAY - 2132)
+
+/* What there is at a place on the map: the ground in the sun, with the sun
+ * itself in it if it is sea; the night's; or between the two. */
+HOT_NEAR static u32 ground(const World *w, int at, int cz, int k, int lean)
 {
-    static const unsigned char BAYER[4][4] = {{0, 4, 1, 5}, {6, 2, 7, 3}, {1, 5, 0, 4}, {7, 3, 6, 2}};
-    const unsigned short *turns = w->turns;
-    const unsigned char *rows = w->rows, *edge = w->edge;
-    int sub = w->sub16 + 32768, top = CY - w->r - 3;
-    for (int j = 0; j < 2 * w->r + 6; j++) {
-        int x0 = w->spans[2 * j], n = w->spans[2 * j + 1];
-        u16 *px = fb + (top + j) * SCR_W + x0;
-        const unsigned char *bayer = BAYER[j & 3];
-        int lean = ((2 * (x0 - CX) + 1) * w->lx + (2 * (top + j - CY) + 1) * w->ly) >> 1;
-        for (int i = 0; i < n; i++, lean += w->lx) {
-            int t = *turns++, v = *rows++, k = *edge++;
-            u32 e = w->edges[k];
-            int r = 0, g = 0, b = 0;
-            int cz = w->lit_a[v] + (w->lit_b[v] * SINTAB[((t + 16384) & 0xFFFF) >> 6] >> 14);
-            int hi = (cz + 2048) >> 8;
-            if (hi < 0) hi = 0;
-            if (e >> 16) {
-                int at = v * EARTH_W + (((t + sub) & 0xFFFF) >> 7);
-                /* Android's twilight: lit down to the sun 0.03 up, in
-                 * cosine, and dark from 0.10 down; 123 / 1024 is 256 over
-                 * 0.13 in Q14. */
-                int dark = (492 - cz) * 123 >> 10;
-                if (dark < 256) {
-                    u32 c = w->dpal[w->dpix[at]], l = EARTH_LIGHT[hi];
-                    r = c & 255; g = c >> 8 & 255; b = c >> 16 & 255;
-                    if (c >> 24 && cz > 0) {
-                        /* The sun in the sea. */
-                        int f = k < EARTH_BESIDE ? 0 : k - EARTH_BESIDE;
-                        int far = (16384 - (lean >> 8) - (f * w->lz >> 8)) >> 5;
-                        if (far < 150) {
-                            int s = EARTH_LEAN[far < 0 ? 0 : far] * w->turned >> 8;
-                            u32 d = EARTH_DOWN[hi], u = EARTH_UP[f >> 2];
-                            int gr = s * (int)(d & 1023) * (int)(u & 1023) >> 14;
-                            int gg = s * (int)(d >> 10 & 1023) * (int)(u >> 10 & 1023) >> 14;
-                            int gb = s * (int)(d >> 20) * (int)(u >> 20) >> 14;
-                            int most = gr > gg ? gr : gg;
-                            if (gb > most) most = gb;
-                            if (most > 256) most = 256;
-                            r += ((gr > 256 ? 256 : gr) * 255 - r * most) >> 8;
-                            g += ((gg > 256 ? 256 : gg) * 255 - g * most) >> 8;
-                            b += ((gb > 256 ? 256 : gb) * 255 - b * most) >> 8;
-                        }
-                    }
-                    r = r * (int)(l & 1023) >> 8;
-                    g = g * (int)(l >> 10 & 1023) >> 8;
-                    b = b * (int)(l >> 20) >> 8;
+    if (cz <= NIGHT) return w->night[w->npix[at]];
+    u32 c = w->day[w->dpix[at]];
+    int hi = cz < -2048 ? 0 : (cz + 2048) >> 8;
+    int r = c & 255, g = c >> 10 & 255, b = c >> 20 & 255;
+    if (c >> 31 && cz > 0) {
+        int f = k < EARTH_BESIDE ? 0 : k - EARTH_BESIDE;
+        int far = (16384 - (lean >> 8) - (f * w->lz >> 8)) >> 5;
+        if (far < 150) {
+            int s = EARTH_LEAN[far < 0 ? 0 : far] * w->turned >> 8;
+            u32 d = EARTH_DOWN[hi], u = EARTH_UP[f >> 2];
+            int gr = s * (int)(d & 1023) * (int)(u & 1023) >> 14;
+            int gg = s * (int)(d >> 10 & 1023) * (int)(u >> 10 & 1023) >> 14;
+            int gb = s * (int)(d >> 20) * (int)(u >> 20) >> 14;
+            int most = gr > gg ? gr : gg;
+            if (gb > most) most = gb;
+            if (most > 256) most = 256;
+            r += ((gr > 256 ? 256 : gr) * 255 - r * most) >> 8;
+            g += ((gg > 256 ? 256 : gg) * 255 - g * most) >> 8;
+            b += ((gb > 256 ? 256 : gb) * 255 - b * most) >> 8;
+        }
+    }
+    u32 l = w->light[hi];
+    r = r * (int)(l & 1023) >> 8;
+    g = g * (int)(l >> 10 & 1023) >> 8;
+    b = b * (int)(l >> 20) >> 8;
+    if (cz < DAY) {
+        int dark = (DAY - cz) * 123 >> 10;             /* 256 over 0.13 in Q14 */
+        c = w->night[w->npix[at]];
+        r += ((int)(c & 255) - r) * dark >> 8;
+        g += ((int)(c >> 10 & 255) - g) * dark >> 8;
+        b += ((int)(c >> 20 & 255) - b) * dark >> 8;
+    }
+    return TEN(r, g, b);
+}
+
+/* The air over it, with the sun on it. */
+static inline __attribute__((always_inline)) u32 airy(u32 c, int air, int cz)
+{
+    int hi = cz < -2048 ? 0 : (cz + 2048) >> 8;
+    int a = air * EARTH_AIR_LIT[hi] >> 8;
+    if (!a) return c;
+    u32 s = EARTH_AIR[hi];
+    int r = c & 1023, g = c >> 10 & 1023, b = c >> 20;
+    r += ((int)(s & 1023) - r) * a >> 8;
+    g += ((int)(s >> 10 & 1023) - g) * a >> 8;
+    b += ((int)(s >> 20) - b) * a >> 8;
+    return TEN(r, g, b);
+}
+
+/* The edge: space where the world leaves off, the line round it, the air. */
+HOT_NEAR static u32 rim(const World *w, int at, int cz, u32 pixel, int lean)
+{
+    int k = pixel >> 8 & 255;
+    u32 e = w->edges[k];
+    int on = (int)(e >> 16), line = e >> 8 & 255, r = 5, g = 7, b = 13;
+    if (on) {
+        u32 c = ground(w, at, cz, k, lean);
+        on += on >> 7;
+        r += ((int)(c & 1023) - 5) * on >> 8;
+        g += ((int)(c >> 10 & 1023) - 7) * on >> 8;
+        b += ((int)(c >> 20 & 1023) - 13) * on >> 8;
+    }
+    r += ((RIM >> 16) - r) * line >> 8;
+    g += ((RIM >> 8 & 255) - g) * line >> 8;
+    b += ((RIM & 255) - b) * line >> 8;
+    return airy(TEN(r, g, b), pixel >> 16 & 255, cz);
+}
+
+/* The world, pixel by pixel: the map at the pixel's row and its column,
+ * which is its angle from the sun and where the sun is overhead; and what
+ * is there by how high the sun is over it. In IWRAM, in ARM: it is
+ * thirteen thousand pixels, or nineteen the globe, and all that is not
+ * plain night or plain day is out of the way of those two. Worked out in
+ * eight bits and dithered to the screen's five, or the evening would be in
+ * stripes. */
+HOT static void world_rows(u16 *fb, const World *w, const short *spans, const u32 *pixels, int r, int sub)
+{
+    static const u32 BAYER[4] = {0x05010400, 0x03070206, 0x04000501, 0x02060307};      /* a byte a column */
+    for (int y = CY - r - 3; y < CY + r + 3; y++, spans += 2) {
+        int x = spans[0];
+        u16 *p = fb + y * SCR_W + x, *end = p + spans[1];
+        u32 dither = BAYER[(y - (CY - r - 3)) & 3];
+        dither = x & 3 ? dither >> 8 * (x & 3) | dither << (32 - 8 * (x & 3)) : dither;
+        int lean = ((2 * (x - CX) + 1) * w->lx + (2 * (y - CY) + 1) * w->ly) >> 1;
+        for (; p < end; p++, pixels += 2, lean += w->lx) {
+            u32 a = pixels[0], b = pixels[1], c;
+            int row = b & 255, l = (int)w->lit[row];
+            int cz = (short)l + ((l >> 16) * ((int)a >> 16) >> 14);
+            int at = row << 9 | (a + (u32)sub) << 16 >> 23;
+            if (b >> 24) c = rim(w, at, cz, b, lean);
+            else if (cz <= NIGHT) c = w->night[w->npix[at]];
+            else {
+                int k = b >> 8 & 255;
+                c = w->day[w->dpix[at]];
+                if (cz < DAY || (c >> 31 && 16384 - (lean >> 8) - ((k - EARTH_BESIDE) * w->lz >> 8) < 150 * 32))
+                    c = ground(w, at, cz, k, lean);
+                else {
+                    u32 kept = w->light[(cz + 2048) >> 8];
+                    c = TEN((c & 255) * (kept & 1023) >> 8, (c >> 10 & 255) * (kept >> 10 & 1023) >> 8,
+                            (c >> 20 & 255) * (kept >> 20) >> 8);
                 }
-                if (dark > 0) {
-                    u32 c = w->npal[w->npix[at]];
-                    if (dark >= 256) { r = c & 255; g = c >> 8 & 255; b = c >> 16 & 255; }
-                    else {
-                        r += ((int)(c & 255) - r) * dark >> 8;
-                        g += ((int)(c >> 8 & 255) - g) * dark >> 8;
-                        b += ((int)(c >> 16 & 255) - b) * dark >> 8;
-                    }
-                }
+                if (b >> 16) c = airy(c, (int)(b >> 16), cz);
             }
-            if ((e & 0xFFFF) || (e >> 16) < 255) {
-                /* The edge: space where the world leaves off, the line. */
-                int on = (int)(e >> 16), line = e >> 8 & 255;
-                on += on >> 7;
-                r = 5 + ((r - 5) * on >> 8);
-                g = 7 + ((g - 7) * on >> 8);
-                b = 13 + ((b - 13) * on >> 8);
-                r += ((RIM >> 16) - r) * line >> 8;
-                g += ((RIM >> 8 & 255) - g) * line >> 8;
-                b += ((RIM & 255) - b) * line >> 8;
-                int a = (int)(e & 255) * EARTH_AIR_LIT[hi] >> 8;
-                if (a) {
-                    u32 c = EARTH_AIR[hi];
-                    r += ((int)(c & 1023) - r) * a >> 8;
-                    g += ((int)(c >> 10 & 1023) - g) * a >> 8;
-                    b += ((int)(c >> 20) - b) * a >> 8;
-                }
-            }
-            int d = bayer[(x0 + i) & 3];
-            r = (r + d) >> 3; g = (g + d) >> 3; b = (b + d) >> 3;
-            px[i] = (u16)((r > 31 ? 31 : r) | (g > 31 ? 31 : g) << 5 | (b > 31 ? 31 : b) << 10);
+            u32 d = dither & 255;
+            dither = dither >> 8 | dither << 24;
+            c += d | d << 10 | d << 20;
+            /* Over 255: all that there is of it. */
+            u32 over = c & 0x10040100;
+            if (over) c |= over - (over >> 5);
+            *p = (u16)((c >> 3 & 0x001F) | (c >> 8 & 0x03E0) | (c >> 13 & 0x7C00));
         }
     }
 }
@@ -210,38 +247,23 @@ HOT static void world_rows(u16 *fb, const World *w)
 static void draw_world(u16 *fb, const Earth *e)
 {
     World w;
-    if (e->view == HEMI_GLOBE) {
-        w.spans = earth_globe_spans; w.turns = earth_globe_turns; w.rows = earth_globe_rows; w.edge = earth_globe_edge;
-    } else if (e->view == HEMI_SOUTH) {
-        w.spans = earth_south_spans; w.turns = earth_south_turns; w.rows = earth_south_rows; w.edge = earth_south_edge;
-    } else {
-        w.spans = earth_north_spans; w.turns = earth_north_turns; w.rows = earth_north_rows; w.edge = earth_north_edge;
-    }
-    /* Out of the cartridge and onto the stack, in IWRAM, what every pixel
-     * reads: the two palettes, and the sun's height's terms by row. */
+    const short *spans = e->view == HEMI_GLOBE ? earth_globe_spans : e->view == HEMI_SOUTH ? earth_south_spans : earth_north_spans;
+    const u32 *pixels = e->view == HEMI_GLOBE ? earth_globe_pixels : e->view == HEMI_SOUTH ? earth_south_pixels : earth_north_pixels;
     const unsigned char *day = day_map(e->month), *night = earth_night;
-    u32 dpal[256], npal[256];
-    short lit_a[EARTH_H], lit_b[EARTH_H];
     for (int i = 0; i < 256; i++) {
         const unsigned char *d = day + 4 * i, *n = night + 4 * i;
-        dpal[i] = d[0] | (u32)d[1] << 8 | (u32)d[2] << 16 | (u32)d[3] << 24;
-        npal[i] = n[0] | (u32)n[1] << 8 | (u32)n[2] << 16;
+        w.day[i] = TEN(d[0], d[1], d[2]) | (u32)d[3] << 31;
+        w.night[i] = TEN(n[0], n[1], n[2]);
     }
+    for (int i = 0; i < 73; i++) w.light[i] = EARTH_LIGHT[i];
     int sin_s = (int)floor(sin(e->sub_lat * RAD) * 16384.0 + 0.5);
     int cos_s = (int)floor(cos(e->sub_lat * RAD) * 16384.0 + 0.5);
-    for (int v = 0; v < EARTH_H; v++) {
-        lit_a[v] = (short)(EARTH_SIN[v] * sin_s >> 14);
-        lit_b[v] = (short)(EARTH_COS[v] * cos_s >> 14);
-    }
+    for (int v = 0; v < EARTH_H; v++)
+        w.lit[v] = (u32)(EARTH_COS[v] * cos_s >> 14) << 16 | ((u32)(EARTH_SIN[v] * sin_s >> 14) & 0xFFFF);
     w.dpix = day + 1024;
     w.npix = night + 1024;
     w.edges = (const u32 *)(e->view == HEMI_GLOBE ? EARTH_EDGE_BALL : EARTH_EDGE_DISC);
-    w.dpal = dpal;
-    w.npal = npal;
-    w.lit_a = lit_a;
-    w.lit_b = lit_b;
-    w.r = radius(e->view);
-    w.sub16 = (int)floor(e->sub_lon / 360.0 * 65536.0 + 0.5);
+    int r = radius(e->view), sub = (int)floor(e->sub_lon / 360.0 * 65536.0 + 0.5) + 32768;
     /* Half way between the sun and the eye: how a mirror has to lean; and
      * by Fresnel, how much water gives back of a light that comes at it so
      * (SeaGlint.paint, mirrored). */
@@ -251,10 +273,10 @@ static void draw_world(u16 *fb, const Earth *e)
     double in = sqrt(1.0 - (1.0 - c * c) / (1.34 * 1.34));
     double across = (c - 1.34 * in) / (c + 1.34 * in), along = (1.34 * c - in) / (1.34 * c + in);
     w.turned = (int)(256.0 * pow((across * across + along * along) / 2.0, 1.0 / 2.2) + 0.5);
-    w.lx = (int)floor(sun[0] / far / w.r * 4194304.0 + 0.5);            /* Q22 a pixel */
-    w.ly = (int)floor(sun[1] / far / w.r * 4194304.0 + 0.5);
+    w.lx = (int)floor(sun[0] / far / r * 4194304.0 + 0.5);            /* Q22 a pixel */
+    w.ly = (int)floor(sun[1] / far / r * 4194304.0 + 0.5);
     w.lz = (int)floor((sun[2] + 1.0) / far * 16384.0 * 256.0 / (255 - EARTH_BESIDE) + 0.5);
-    world_rows(fb, &w);
+    world_rows(fb, &w, spans, pixels, r, sub);
 }
 
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
@@ -312,7 +334,7 @@ void hemi_draw_still(u16 *fb, int view)
 
 void hemi_draw(u16 *fb, const u16 *still, const Earth *e)
 {
-    copy_rect(fb, still, hemi_rect());
+    if (still) copy_rect(fb, still, hemi_rect());
     int r = radius(e->view), ring = ringed(e->view);
     draw_world(fb, e);
     double marks = r + MARKS_OUT;

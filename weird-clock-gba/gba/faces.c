@@ -268,7 +268,7 @@ static void step_place(void)
 static SunNote sun_said;
 static u32 sun_still;            /* what plain has: the place, the day and the regime */
 
-static void sundial_put(Rect *dirty, int *n)
+static void sundial_put(Rect *dirty, int *n, int first)
 {
     const Place *p = &PLACES[sd.place];
     sky_minute = now_secs / 60;
@@ -277,11 +277,12 @@ static void sundial_put(Rect *dirty, int *n)
     SunNote note;
     sundial_sky(p, now_secs, sun, sd.sun_civil, &k, &note);
     u32 key = (u32)sd.place << 16 | (u32)k.doy << 2 | (u32)sundial_regime(&k);
-    if (key != sun_still) {
-        sundial_draw_still(plain, &k);
-        sun_still = key;
-    }
-    sundial_draw_plate(back, plain, cache, &k);
+    if (first) {
+        sundial_draw_still(back, &k);
+        stage_copy(plain, back, sundial_plate_rect());
+    } else if (key != sun_still) sundial_draw_still(plain, &k);
+    sun_still = key;
+    sundial_draw_plate(back, first ? 0 : plain, cache, &k);
     *n = sundial_write(back, &sun_said, &note, dirty);
 }
 
@@ -289,10 +290,8 @@ static void sundial_draw(void)
 {
     Rect dirty[SUN_LINES];
     int n;
-    sun_still = 0xFFFFFFFF;      /* another face has had plain */
     sun_said = (SunNote){0};
-    fill_rect(back, ALL, PAGE_BG);
-    sundial_put(dirty, &n);
+    sundial_put(dirty, &n, 1);
 }
 
 static void sundial_update(void)
@@ -300,7 +299,7 @@ static void sundial_update(void)
     if (now_secs / 60 == sky_minute) return;
     Rect dirty[SUN_LINES];
     int n;
-    sundial_put(dirty, &n);
+    sundial_put(dirty, &n, 0);
     mark(sundial_plate_rect());
     for (int i = 0; i < n; i++) mark(dirty[i]);
 }
@@ -319,7 +318,7 @@ const Card SUNDIAL_CARD = {sundial_draw, sundial_update, sundial_keys, 0, PAGE_B
 
 static EarthNote hemi_said;
 
-static int hemi_put(Rect *dirty)
+static int hemi_put(Rect *dirty, int first)
 {
     const Place *p = &PLACES[sd.place];
     sky_minute = now_secs / 60;
@@ -327,24 +326,24 @@ static int hemi_put(Rect *dirty)
     Earth e;
     EarthNote note;
     hemi_sky(p, now_secs, sun, sd.hemi_view, &e, &note);
-    hemi_draw(back, plain, &e);
+    hemi_draw(back, first ? 0 : plain, &e);
     return hemi_write(back, &hemi_said, &note, dirty);
 }
 
 static void hemisphere_draw(void)
 {
     Rect dirty[HEMI_LINES];
-    hemi_draw_still(plain, sd.hemi_view);
-    stage_copy(back, plain, ALL);
+    hemi_draw_still(back, sd.hemi_view);
+    stage_copy(plain, back, hemi_rect());
     hemi_said = (EarthNote){0};
-    hemi_put(dirty);
+    hemi_put(dirty, 1);
 }
 
 static void hemisphere_update(void)
 {
     if (now_secs / 60 == sky_minute) return;
     Rect dirty[HEMI_LINES];
-    int n = hemi_put(dirty);
+    int n = hemi_put(dirty, 0);
     mark(hemi_rect());
     for (int i = 0; i < n; i++) mark(dirty[i]);
 }
@@ -371,7 +370,7 @@ static OrreryDate orr_said;
 #define ORR_FIRST (-730119L)     /* 0001-01-01, days from 2000 */
 #define ORR_LAST (365242L)       /* 2999-12-31 */
 
-static int orrery_put(Rect *dirty)
+static int orrery_put(Rect *dirty, int first)
 {
     sky_minute = now_secs / 60;
     orr_drawn = orr_days;
@@ -383,7 +382,7 @@ static int orrery_put(Rect *dirty)
     d.wday = civil_weekday((int)day);
     d.offset = orr_days;
     d.aligned = s.aligned;
-    stage_copy(back, plain, orrery_rect());
+    if (!first) stage_copy(back, plain, orrery_rect());
     orrery_draw(back, &s);
     return orrery_write(back, &orr_said, &d, dirty);
 }
@@ -391,17 +390,17 @@ static int orrery_put(Rect *dirty)
 static void orrery_open(void)
 {
     Rect dirty[ORRERY_LINES];
-    orrery_draw_still(plain);
-    stage_copy(back, plain, ALL);
+    orrery_draw_still(back);
+    stage_copy(plain, back, orrery_rect());
     orr_said = (OrreryDate){0};
-    orrery_put(dirty);
+    orrery_put(dirty, 1);
 }
 
 static void orrery_update(void)
 {
     if (now_secs / 60 == sky_minute && orr_days == orr_drawn) return;
     Rect dirty[ORRERY_LINES];
-    int n = orrery_put(dirty);
+    int n = orrery_put(dirty, 0);
     mark(orrery_rect());
     for (int i = 0; i < n; i++) mark(dirty[i]);
 }

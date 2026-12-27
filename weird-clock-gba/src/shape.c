@@ -66,90 +66,133 @@ void disc_put(u16 *fb, Rect clip, int cx, int cy, int r, u16 c, int alpha)
     ring_put(fb, clip, cx, cy, 0, r, c, alpha);
 }
 
-/* How far from an edge at distance e (Q8) a point at d2 is, from the
- * squares alone: within the pixel where it matters the root is as good as
- * straight. k is 2^24 / 2e. */
-static inline __attribute__((always_inline)) int past(u32 d2, u32 e2, int k)
+/* A band round a middle, from one distance to another (both Q8), and how
+ * much of a pixel at each distance in it is covered, of 32: by the square
+ * of the distance, in even steps, so that there is no root a pixel but one
+ * a step. */
+#define STEPS 64
+typedef struct { u32 from, size; int shift, k; u8 share[STEPS + 1]; } Band;
+
+HOT_NEAR static void band_make(Band *b, int from, int to, int inner, int outer, int most, int alpha)
 {
-    return (((int)(d2 - e2) >> 4) * k) >> 20;
+    b->from = from > 0 ? (u32)from * (u32)from : 0;
+    b->size = (u32)to * (u32)to - b->from;
+    b->shift = 0;
+    while (b->size >> b->shift >= 1024) b->shift++;
+    b->k = STEPS * 1024 / (int)((b->size >> b->shift) + 1);
+    u32 at = b->from + b->size / (2 * STEPS);
+    for (int i = 0; i <= STEPS; i++, at += b->size / STEPS) {
+        int d = (int)isqrt(at), cov = most, e = outer + 128 - d;
+        if (e < cov) cov = e;
+        if (inner >= 0 && (e = d - inner + 128) < cov) cov = e;
+        b->share[i] = (u8)(cov <= 0 ? 0 : ((cov * alpha >> 8) + 4) >> 3);
+    }
+}
+
+/* What a ring is drawn in, for the rest of these. */
+typedef struct { u16 *fb; Rect box; int cx, cy; u16 c; u32 ink; } Put;
+
+/* The pixels of a row from x0 to x1 that are in the band; dy2, how far up
+ * or down the row is, squared. */
+HOT_NEAR static void band_row(const Put *t, int y, int x0, int x1, u32 dy2, const Band *b)
+{
+    if (x0 < t->box.x0) x0 = t->box.x0;
+    if (x1 > t->box.x1) x1 = t->box.x1;
+    u16 *p = t->fb + y * SCR_W + x0, *end = p + (x1 - x0), c = t->c;
+    u32 ink = t->ink, size = b->size;
+    int dx = x0 * 256 + 128 - t->cx, shift = b->shift, k = b->k;
+    /* (dx + 256)^2 - dx^2, and how that grows. */
+    u32 d2 = (u32)(dx * dx) + dy2 - b->from, step = (u32)(512 * dx + 65536);
+    for (; p < end; p++, d2 += step, step += 131072) {
+        if (d2 >= size) continue;
+        int share = b->share[(int)(d2 >> shift) * k >> 10];
+        if (share >= 32) *p = c;
+        else if (share) *p = blend_spread(*p, ink, share);
+    }
+}
+
+/* A run of whole pixels. */
+HOT_NEAR static void whole(const Put *t, int y, int x0, int x1, int share)
+{
+    if (x0 < t->box.x0) x0 = t->box.x0;
+    if (x1 > t->box.x1) x1 = t->box.x1;
+    if (share >= 32) { fill_rect(t->fb, (Rect){x0, y, x1, y + 1}, t->c); return; }
+    for (u16 *p = t->fb + y * SCR_W + x0, *end = p + (x1 - x0); p < end; p++) *p = blend_spread(*p, t->ink, share);
+}
+
+/* A ring of a few pixels, or with a hole of a few: its edge is not
+ * straight, and it is a root a pixel. */
+HOT_NEAR static void small_ring(const Put *t, int inner, int outer, int most, int alpha)
+{
+    u32 out2 = (u32)(outer + 128) * (u32)(outer + 128);
+    for (int y = t->box.y0; y < t->box.y1; y++)
+        for (int x = t->box.x0; x < t->box.x1; x++) {
+            int dx = x * 256 + 128 - t->cx, dy = y * 256 + 128 - t->cy;
+            u32 d2 = (u32)(dx * dx + dy * dy);
+            if (d2 >= out2) continue;
+            int d = (int)isqrt(d2), cov = most, e = outer + 128 - d;
+            if (e < cov) cov = e;
+            if (inner >= 0 && (e = d - inner + 128) < cov) cov = e;
+            if (cov <= 0) continue;
+            int share = ((cov * alpha >> 8) + 4) >> 3;
+            u16 *p = t->fb + y * SCR_W + x;
+            *p = share >= 32 ? t->c : blend_spread(*p, t->ink, share);
+        }
 }
 
 /* Row by row, only the line's own pixels: a ring the size of the screen is
- * two dozen thousand pixels of nothing round a few hundred of line. A disc
- * is a run with an edge at each end. */
+ * two dozen thousand pixels of nothing round a few hundred of line. A thin
+ * one is a band; a disc or a wide ring, a run of whole pixels with a band
+ * at each edge. */
 HOT void ring_put(u16 *fb, Rect clip, int cx, int cy, int r, int half, u16 c, int alpha)
 {
-    int outer = r + half, inner = r - half, out = outer + 128, in = inner - 128;
-    int y0 = (cy - out) >> 8, y1 = ((cy + out) >> 8) + 1, split = cx >> 8;
-    if (y0 < clip.y0) y0 = clip.y0;
-    if (y1 > clip.y1) y1 = clip.y1;
+    int outer = r + half, inner = r ? r - half : -1, out = outer + 128;
+    Put t = {fb, rect_clip((Rect){(cx - out) >> 8, (cy - out) >> 8, ((cx + out) >> 8) + 1, ((cy + out) >> 8) + 1}, clip),
+             cx, cy, c, spread(c)};
+    if (rect_empty(t.box)) return;
     /* A line thinner than a pixel is a pixel wide and fainter. */
     int most = half * 2 < 256 ? half * 2 : 256;
-    int full = most * alpha >> 8;                          /* the share of a whole pixel */
-    full = full >= 252 ? 32 : (full + 4) >> 3;
-    u32 out2 = (u32)out * (u32)out, in2 = in > 0 ? (u32)in * (u32)in : 0;
-    /* Between these it is all there. */
-    int so = outer - 128, si = inner + 128;
-    u32 so2 = so > 0 ? (u32)so * (u32)so : 0, si2 = r && si > 0 ? (u32)si * (u32)si : 0;
-    int solid = so > 0 && (!r || si <= so);
-    /* A small one's edge is not straight: that is the root's. */
-    int small = outer < 1024 || (r && inner < 1024);
-    u32 outer2 = (u32)outer * (u32)outer, inner2 = r ? (u32)inner * (u32)inner : 0;
-    int ko = small ? 0 : (1 << 23) / outer, ki = small || !r ? 0 : (1 << 23) / inner;
-    u32 ink = spread(c);
-    for (int y = y0; y < y1; y++) {
+    if (outer < 1024 || (r && inner < 1024)) { small_ring(&t, inner, outer, most, alpha); return; }
+    Band edge[2];
+    int thin = r && half <= 384, full = ((most * alpha >> 8) + 4) >> 3;
+    if (thin) band_make(&edge[0], inner - 128, out, inner, outer, most, alpha);
+    else {
+        band_make(&edge[0], outer - 128, out, -1, outer, 256, alpha);
+        if (r) band_make(&edge[1], inner - 128, inner + 128, inner, 1 << 20, 256, alpha);
+    }
+    /* Squared, where it starts, where it is whole, where it stops being and
+     * where it ends. */
+    u32 out2 = (u32)out * (u32)out, in2 = edge[r && !thin].from;
+    u32 so2 = thin ? 0 : (u32)(outer - 128) * (u32)(outer - 128);
+    u32 si2 = thin || !r ? 0 : (u32)(inner + 128) * (u32)(inner + 128);
+    for (int y = t.box.y0; y < t.box.y1; y++) {
         int dy = y * 256 + 128 - cy;
         u32 dy2 = (u32)(dy * dy);
         if (dy2 >= out2) continue;
-        int xo = (int)isqrt(out2 - dy2), xi = dy2 < in2 ? (int)isqrt(in2 - dy2) : 0;
-        u16 *row = fb + y * SCR_W;
-        /* A disc's inside, at once. */
-        int from = split, to = split;
-        if (!r && solid && dy2 < so2) {
-            int xs = (int)isqrt(so2 - dy2);
-            from = (cx - xs + 127) >> 8;
-            to = ((cx + xs - 128) >> 8) + 1;
-            if (from > to) from = to = split;
-            int a = from < clip.x0 ? clip.x0 : from, b = to > clip.x1 ? clip.x1 : to;
-            if (a < b) {
-                if (full >= 32) fill_rect(fb, (Rect){a, y, b, y + 1}, c);
-                else for (int x = a; x < b; x++) row[x] = blend_spread(row[x], ink, full);
-            }
-        }
-        for (int side = 0; side < 2; side++) {
-            int x0 = side ? (cx + xi - 128) >> 8 : (cx - xo - 128) >> 8;
-            int x1 = side ? ((cx + xo + 128) >> 8) + 1 : ((cx - xi + 128) >> 8) + 1;
-            if (side && x0 < to) x0 = to;
-            if (!side && x1 > from) x1 = from;
-            if (x0 < clip.x0) x0 = clip.x0;
-            if (x1 > clip.x1) x1 = clip.x1;
-            int dx = x0 * 256 + 128 - cx;
-            u32 d2 = (u32)(dx * dx) + dy2;
-            /* (dx + 256)^2 - dx^2, and how that grows. */
-            u32 step = (u32)(512 * dx + 65536);
-            for (u16 *p = row + x0, *end = row + x1; p < end; p++, d2 += step, step += 131072) {
-                int share = full;
-                if (!solid || d2 > so2 || d2 < si2) {
-                    if (d2 >= out2 || d2 < in2) continue;
-                    int cov = most, e;
-                    if (small) {
-                        int d = (int)isqrt(d2);
-                        e = outer + 128 - d;
-                        if (e < cov) cov = e;
-                        if (r && (e = d - inner + 128) < cov) cov = e;
-                    } else {
-                        /* Each edge near it and no further: it is not
-                         * straight for long. */
-                        if ((!solid || d2 > so2) && (e = 128 - past(d2, outer2, ko)) < cov) cov = e;
-                        if (r && (!solid || d2 < si2) && (e = 128 + past(d2, inner2, ki)) < cov) cov = e;
-                    }
-                    if (cov <= 0) continue;
-                    share = ((cov * alpha >> 8) + 4) >> 3;
-                    if (!share) continue;
+        int xo = (int)isqrt(out2 - dy2), mid = cx >> 8;
+        int l0 = (cx - xo - 128) >> 8, l1 = mid, r0 = mid, r1 = ((cx + xo + 128) >> 8) + 1;
+        if (dy2 < so2) {
+            int xs = (int)isqrt(so2 - dy2), a = (cx - xs + 127) >> 8, b = ((cx + xs - 128) >> 8) + 1;
+            if (a < b) { l1 = a; r0 = b; }
+            if (dy2 < si2) {
+                int xh = (int)isqrt(si2 - dy2), h0 = ((cx - xh - 128) >> 8) + 1, h1 = (cx + xh + 127) >> 8, i0 = mid, i1 = mid;
+                if (dy2 < in2) {
+                    int xi = (int)isqrt(in2 - dy2);
+                    i0 = ((cx - xi + 128) >> 8) + 1;
+                    i1 = (cx + xi - 128) >> 8;
                 }
-                *p = share >= 32 ? c : blend_spread(*p, ink, share);
-            }
+                whole(&t, y, a, h0, full);
+                whole(&t, y, h1, b, full);
+                band_row(&t, y, h0, i0, dy2, &edge[1]);
+                band_row(&t, y, i1, h1, dy2, &edge[1]);
+            } else whole(&t, y, a, b, full);
+        } else if (dy2 < in2) {
+            int xi = (int)isqrt(in2 - dy2);
+            l1 = ((cx - xi + 128) >> 8) + 1;
+            r0 = (cx + xi - 128) >> 8;
         }
+        band_row(&t, y, l0, l1, dy2, &edge[0]);
+        band_row(&t, y, r0, r1, dy2, &edge[0]);
     }
 }
 

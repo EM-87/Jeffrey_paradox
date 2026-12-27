@@ -247,35 +247,34 @@ static void point_on(int cx, int cy, int radius, u32 lon, int *x, int *y)
     *y = cy - mulq30(radius, sinq(lon));
 }
 
-/* Saturn's ring, an ellipse round it twice as wide as it is: worked out
- * once, in doubles, into a mask of coverage round a pixel's centre, and
- * laid over Saturn snapped to the pixel (the planet with it). */
-#define SAT_W 21
-#define SAT_H 9
-static u8 sat_mask[SAT_H][SAT_W];
-static int sat_ready;
+/* Saturn's ring, an ellipse 2.1 of its radii across and 0.55 down, 0.17
+ * thick either way, and behind the planet at the top: how much of each
+ * pixel it covers, of 256, round the one in the middle of which Saturn is.
+ * tests/test_core.c works it out again. */
+#define SAT_W 17
+#define SAT_H 6
+typedef char saturn_fits[R == 76 ? 1 : -1];
+static const u8 SAT_MASK[SAT_H][SAT_W] = {
+    {0, 0, 0, 73, 148, 0, 0, 0, 0, 0, 0, 0, 148, 73, 0, 0, 0},
+    {34, 205, 113, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 113, 205, 34},
+    {195, 69, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 69, 195},
+    {34, 205, 113, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 113, 205, 34},
+    {0, 0, 0, 73, 148, 200, 210, 210, 210, 210, 210, 200, 148, 73, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 24, 36, 24, 0, 0, 0, 0, 0, 0, 0},
+};
 
-static void saturn_ring(u16 *fb, int px, int py, double rad, u16 c)
+int orrery_saturn_ring(int dx, int dy)
 {
-    if (!sat_ready) {
-        double a = rad * 2.1, b = rad * 0.55, hw = rad * 0.17;
-        for (int j = 0; j < SAT_H; j++)
-            for (int i = 0; i < SAT_W; i++) {
-                double dx = i - SAT_W / 2, dy = j - SAT_H / 2;
-                double k = sqrt(dx * dx / (a * a) + dy * dy / (b * b));
-                double d = fabs(k - 1.0) * sqrt(dx * dx + dy * dy) / (k > 0 ? k : 1);
-                double cov = hw - d + 0.5;
-                if (dy < 0 && fabs(dx) < rad) cov = 0;      /* behind the planet */
-                sat_mask[j][i] = (u8)(cov <= 0 ? 0 : cov >= 1 ? 210 : cov * 210);
-            }
-        sat_ready = 1;
+    int i = dx + SAT_W / 2, j = dy + 2;
+    return i < 0 || i >= SAT_W || j < 0 || j >= SAT_H ? 0 : SAT_MASK[j][i];
+}
+
+static void saturn_ring(u16 *fb, int px, int py, u16 c)
+{
+    for (int j = 0; j < SAT_H; j++) {
+        u16 *p = fb + (py + j - 2) * SCR_W + px - SAT_W / 2;
+        for (int i = 0; i < SAT_W; i++) p[i] = blend(p[i], c, SAT_MASK[j][i]);
     }
-    for (int j = 0; j < SAT_H; j++)
-        for (int i = 0; i < SAT_W; i++) {
-            int x = px + i - SAT_W / 2, y = py + j - SAT_H / 2;
-            if (!sat_mask[j][i]) continue;
-            fb[y * SCR_W + x] = blend(fb[y * SCR_W + x], c, sat_mask[j][i]);
-        }
 }
 
 void orrery_draw_still(u16 *fb)
@@ -310,7 +309,7 @@ void orrery_draw(u16 *fb, const OrrerySky *s)
         if (b == OR_SATURN) {
             x = (x & ~255) + 128;          /* on a pixel's centre, with its ring */
             y = (y & ~255) + 128;
-            saturn_ring(fb, x >> 8, y >> 8, R * 0.052 * SIZE[b], COLOUR[b]);
+            saturn_ring(fb, x >> 8, y >> 8, COLOUR[b]);
         }
         disc_put(fb, box, x, y, DOT_Q8(b), COLOUR[b], 256);
         if (b == OR_EARTH) {

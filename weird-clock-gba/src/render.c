@@ -28,16 +28,24 @@ const int THEME_COUNT = sizeof THEMES / sizeof *THEMES;
 int isin(u16 a) { return SINTAB[a >> 6]; }
 int icos(u16 a) { return SINTAB[(u16)(a + 16384) >> 6]; }
 
+/* From a table of 1/sqrt, a step of Newton's, and set right by hand: a
+ * quarter of what a bit at a time took, and there is one in every row of
+ * every ring. */
 HOT u32 isqrt(u32 v)
 {
-    u32 r = 0, bit = 1u << 30;
-    while (bit > v) bit >>= 2;
-    while (bit) {
-        if (v >= r + bit) { v -= r + bit; r = (r >> 1) + bit; }
-        else r >>= 1;
-        bit >>= 2;
-    }
-    return r;
+    int s = 0;
+    if (v < 4) return v > 0;
+    if (v < 1u << 16) { v <<= 16; s = 8; }
+    if (v < 1u << 24) { v <<= 8; s += 4; }
+    if (v < 1u << 28) { v <<= 4; s += 2; }
+    if (v < 1u << 30) { v <<= 2; s += 1; }
+    u32 y = RSQRT[(v >> 24) - 64], x = (v >> 16) * y >> 8;
+    if (x > 65535) x = 65535;
+    x += (u32)(((int)(v - x * x) >> 4) * (int)y >> 21);
+    if (x > 65535) x = 65535;
+    while (x * x > v) x--;
+    while (v - x * x > 2 * x) x++;
+    return x >> s;
 }
 
 static inline __attribute__((always_inline)) int absi(int v) { return v < 0 ? -v : v; }
@@ -54,36 +62,73 @@ Rect rect_union(Rect a, Rect b)
     return u;
 }
 
-/* Two pixels at a time where it can: a store costs the same for one pixel
- * as for two. */
+typedef u32 __attribute__((may_alias)) pair;      /* two pixels, in one store */
+
+/* Sixteen pixels at a time, blocks of them: the console's processor has an
+ * instruction that stores eight registers, and one that loads them, in half
+ * the time of eight. */
+static inline __attribute__((always_inline)) pair *fill_blocks(pair *p, int blocks, u32 cc)
+{
+#ifdef __arm__
+    __asm__("mov r2, %2\n\tmov r3, r2\n\tmov r4, r2\n\tmov r5, r2\n\t"
+            "mov r6, r2\n\tmov r8, r2\n\tmov r9, r2\n\tmov r10, r2\n"
+            "1:\tstmia %0!, {r2, r3, r4, r5, r6, r8, r9, r10}\n\tsubs %1, %1, #1\n\tbne 1b"
+            : "+r"(p), "+r"(blocks) : "r"(cc) : "r2", "r3", "r4", "r5", "r6", "r8", "r9", "r10", "cc", "memory");
+#else
+    for (int i = 0; i < 8 * blocks; i++) *p++ = cc;
+#endif
+    return p;
+}
+
+static inline __attribute__((always_inline)) void copy_blocks(pair **to, const pair **from, int blocks)
+{
+    pair *d = *to;
+    const pair *s = *from;
+#ifdef __arm__
+    __asm__("1:\tldmia %1!, {r2, r3, r4, r5, r6, r8, r9, r10}\n\tstmia %0!, {r2, r3, r4, r5, r6, r8, r9, r10}\n\t"
+            "subs %2, %2, #1\n\tbne 1b"
+            : "+r"(d), "+r"(s), "+r"(blocks) : : "r2", "r3", "r4", "r5", "r6", "r8", "r9", "r10", "cc", "memory");
+#else
+    for (int i = 0; i < 8 * blocks; i++) *d++ = *s++;
+#endif
+    *to = d;
+    *from = s;
+}
+
 HOT void fill_rect(u16 *fb, Rect r, u16 c)
 {
-    typedef u32 __attribute__((may_alias)) pair;
-    pair cc = (u32)c | (u32)c << 16;
-    for (int y = r.y0; y < r.y1; y++) {
-        u16 *p = fb + y * SCR_W + r.x0, *e = fb + y * SCR_W + r.x1;
-        if (p < e && ((unsigned long)p & 2)) *p++ = c;
-        for (; p + 2 <= e; p += 2) *(pair *)p = cc;
-        if (p < e) *p = c;
+    u32 cc = (u32)c | (u32)c << 16;
+    u16 *row = fb + r.y0 * SCR_W + r.x0;
+    int wide = r.x1 - r.x0, rows = r.y1 - r.y0;
+    if (wide <= 0) return;
+    if (wide == SCR_W) { wide *= rows; rows = rows > 0; }
+    for (; rows > 0; rows--, row += SCR_W) {
+        u16 *p = row;
+        int n = wide;
+        if ((uintptr_t)p & 2) { *p++ = c; n--; }
+        pair *w = (pair *)p;
+        if (n >= 16) w = fill_blocks(w, n >> 4, cc);
+        for (n &= 15; n >= 2; n -= 2) *w++ = cc;
+        if (n) *(u16 *)w = c;
     }
 }
 
-/* In words, from IWRAM: newlib's memcpy, built small, went a byte at a
- * time, and a face's still layer took seven frames to copy. */
+/* Both have to be at the same distance from a word's start. */
 HOT void copy_rect(u16 *dst, const u16 *src, Rect r)
 {
-    if (rect_empty(r)) return;
-    for (int y = r.y0; y < r.y1; y++) {
-        u16 *d = dst + y * SCR_W + r.x0;
-        const u16 *s = src + y * SCR_W + r.x0;
-        int n = r.x1 - r.x0;
-        if (((unsigned)(uintptr_t)d & 2) && n > 0) { *d++ = *s++; n--; }
-        u32 *dw = (u32 *)d;
-        const u32 *sw = (const u32 *)s;
-        int w = n >> 1;
-        while (w >= 4) { dw[0] = sw[0]; dw[1] = sw[1]; dw[2] = sw[2]; dw[3] = sw[3]; dw += 4; sw += 4; w -= 4; }
-        while (w-- > 0) *dw++ = *sw++;
-        if (n & 1) *(u16 *)dw = *(const u16 *)sw;
+    int at = r.y0 * SCR_W + r.x0, wide = r.x1 - r.x0, rows = r.y1 - r.y0;
+    if (wide <= 0) return;
+    if (wide == SCR_W) { wide *= rows; rows = rows > 0; }
+    for (; rows > 0; rows--, at += SCR_W) {
+        u16 *d = dst + at;
+        const u16 *s = src + at;
+        int n = wide;
+        if ((uintptr_t)d & 2) { *d++ = *s++; n--; }
+        pair *dw = (pair *)d;
+        const pair *sw = (const pair *)s;
+        if (n >= 16) copy_blocks(&dw, &sw, n >> 4);
+        for (n &= 15; n >= 2; n -= 2) *dw++ = *sw++;
+        if (n) *(u16 *)dw = *(const u16 *)sw;
     }
 }
 

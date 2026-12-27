@@ -51,6 +51,8 @@ Rect orrery_rect(void);
  * a copy of still under them. */
 void orrery_draw_still(u16 *still);
 void orrery_draw(u16 *fb, const OrrerySky *s);
+/* How much of a pixel (dx, dy) from Saturn its ring covers, of 256. */
+int orrery_saturn_ring(int dx, int dy);
 /* What is written round it (around.h), of it what is not as it was; the
  * rectangles drawn into dirty, at most ORRERY_LINES; returns how many. was
  * is brought up to date; before the first time, all of it is to be 0. */

@@ -54,7 +54,7 @@ Rect sundial_plate_rect(void);
  * (the plate and its lines and the motto by day, the nocturnal's sky and
  * ring by night) into still, and then each minute that and what moves
  * over it into fb: the shadows and the gnomon, or the stars, the hours
- * and the arm. In the twilight the nocturnal is drawn whole in scratch,
+ * and the arm (still 0: it is there). In the twilight the nocturnal is drawn whole in scratch,
  * a screen, and laid over the plate as far as the twilight has gone. */
 enum { SUN_DAY, SUN_TWILIGHT, SUN_NIGHT };
 int sundial_regime(const SunSky *k);

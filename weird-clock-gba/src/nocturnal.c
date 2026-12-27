@@ -154,57 +154,40 @@ HOT static void convex_rows(u16 *fb, const int (*p)[2], int n, const int *hard, 
         }
 }
 
-static const unsigned char BAYER4[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
-
-static inline __attribute__((always_inline)) u16 dithered(unsigned rgb, int x, int y)
-{
-    int b = BAYER4[(y & 3) * 4 + (x & 3)] >> 1;      /* 0..7: under one step of 5 bits */
-    int r = ((rgb >> 16 & 255) + b) >> 3, g = ((rgb >> 8 & 255) + b) >> 3, bl = ((rgb & 255) + b) >> 3;
-    if (r > 31) r = 31;
-    if (g > 31) g = 31;
-    if (bl > 31) bl = 31;
-    return (u16)(r | g << 5 | bl << 10);
-}
-
 /* The window: the sky by each pixel's altitude, brighter to the horizon
  * by the airmass (skyPixels), and the ground under it. Facing the pole,
  * the altitude of a point of the projection is
- * (2y'·cos φ + (1 − ρ²)·|sin φ|) / (1 + ρ²). */
-HOT static void window_rows(u16 *fb, int step, int cphi, int sphi, const u16 *recip);
+ * (2y'·cos φ + (1 − ρ²)·|sin φ|) / (1 + ρ²): the same on both sides, so
+ * each row goes from the middle out, and only the dither is not. No
+ * division a pixel, and in 32 bits. */
+HOT static void window_rows(u16 *fb, int step, int cphi, int sphi)
+{
+    static const unsigned char BAYER[4][4] = {{0, 4, 1, 5}, {6, 2, 7, 3}, {1, 5, 0, 4}, {7, 3, 6, 2}};
+    const int rw2 = (int)(RW * RW * 4.0);             /* in half pixels, squared */
+    for (int y = CY - (int)RW - 1; y <= CY + (int)RW + 1; y++) {
+        int dy = 2 * y + 1 - 2 * CY, room = rw2 - dy * dy;
+        int yq = -dy * step;                           /* Q16, under 0.5 */
+        u32 yy = (u32)(yq * yq);
+        int up = (2 * yq) * cphi >> 10;
+        const unsigned char *bayer = BAYER[y & 3];
+        u16 *right = fb + y * SCR_W + CX, *left = right - 1;
+        for (int dx = 1, xq = step; dx * dx <= room; dx += 2, xq += 2 * step, right++, left--) {
+            int rho2 = (int)(((u32)(xq * xq) + yy) >> 16);
+            int num = up + ((65536 - rho2) * sphi >> 10);
+            int i = num < 0 ? 64 : num * GLOW_OVER[rho2 >> 6] >> 22;
+            const u16 *sky = SKY_GLOW[num >= 0 && i > 63 ? 63 : i];
+            *right = sky[bayer[(CX + (dx >> 1)) & 3]];
+            *left = sky[bayer[(CX - 1 - (dx >> 1)) & 3]];
+        }
+    }
+}
 
 static void draw_window(u16 *fb, double lat)
 {
-    /* 63 / (1 + ρ²), Q22, by ρ² in 64ths of the Q16: no division a pixel. */
-    static u16 recip[260];
-    for (int i = 0; i < 260; i++) recip[i] = (u16)((63u << 22) / (65536u + (u32)i * 64u + 32u));
     double t = tan(REACH / 2.0 * RAD);
     int step = (int)(t / RW * 32768.0);              /* Q16 per half pixel */
     int cphi = (int)(cos(lat * RAD) * 65536.0), sphi = (int)(fabs(sin(lat * RAD)) * 65536.0);
-    window_rows(fb, step, cphi, sphi, recip);
-}
-
-HOT static void window_rows(u16 *fb, int step, int cphi, int sphi, const u16 *recip)
-{
-    int rw2 = (int)(RW * RW * 4.0);                   /* in half pixels, squared */
-    for (int y = CY - (int)RW - 1; y <= CY + (int)RW + 1; y++) {
-        int dy = 2 * y + 1 - 2 * CY;
-        for (int x = CX - (int)RW - 1; x <= CX + (int)RW + 1; x++) {
-            int dx = 2 * x + 1 - 2 * CX;
-            if (dx * dx + dy * dy > rw2) continue;
-            /* In 32 bits: a 64-bit division a pixel would be half a
-             * second of the console's every minute. */
-            int xq = dx * step, yq = -dy * step;           /* Q16, under 0.5 */
-            int rho2 = (int)(((u32)(xq * xq) + (u32)(yq * yq)) >> 16);
-            int num = ((2 * yq) * (cphi >> 6) >> 10) + ((65536 - rho2) * (sphi >> 6) >> 10);
-            u16 *px = &fb[y * SCR_W + x];
-            if (num < 0) {
-                *px = blend(dithered(SKY_GLOW[0], x, y), HEX(0x0B0907), 226);
-                continue;
-            }
-            int i = num * recip[rho2 >> 6] >> 22;
-            *px = dithered(SKY_GLOW[i > 63 ? 63 : i], x, y);
-        }
-    }
+    window_rows(fb, step, cphi >> 6, sphi >> 6);
 }
 
 /* A star: a soft disc, the Gaussian of starLight, as wide as its
@@ -236,27 +219,13 @@ HOT static void draw_star(u16 *fb, int sx, int sy, int mag10, u16 rgb)
         }
 }
 
-/* The brass ring round the window, both its edges a line. In IWRAM, in
- * integers: a double here would be the library's, every pixel. */
-#define RWQ8 (R * 256 * 84 / 100)
-HOT static void draw_ring(u16 *fb)
+/* The brass ring round the window, both its edges a line. */
+static void draw_ring(u16 *fb)
 {
-    const int in = RWQ8, out = R * 256, line = 102;
-    const int lo = (RWQ8 - 256) * (RWQ8 - 256) >> 14, hi = (R + 2) * (R + 2) * 4;
-    for (int y = CY - R - 1; y <= CY + R + 1; y++) {
-        int dy = 2 * y + 1 - 2 * CY;
-        for (int x = CX - R - 1; x <= CX + R + 1; x++) {
-            int dx = 2 * x + 1 - 2 * CX;
-            int d2 = dx * dx + dy * dy;                    /* half pixels, squared */
-            if (d2 < lo || d2 > hi) continue;
-            int d = (int)isqrt((u32)d2 << 14);              /* Q8 pixels */
-            int ring = clamp256(out - d + 128) * clamp256(d - in + 128) >> 8;
-            int e1 = clamp256(line - (d > out ? d - out : out - d) + 128);
-            int e2 = clamp256(line - (d > in ? d - in : in - d) + 128);
-            u16 *px = &fb[y * SCR_W + x];
-            *px = blend(blend(blend(*px, RING, ring), BRASS, e1), BRASS, e2);
-        }
-    }
+    const int in = R * 256 * 84 / 100, out = R * 256;
+    ring_put(fb, SCREEN, CX * 256, CY * 256, (in + out) / 2, (out - in) / 2, RING, 256);
+    ring_put(fb, SCREEN, CX * 256, CY * 256, out, 115, BRASS, 256);
+    ring_put(fb, SCREEN, CX * 256, CY * 256, in, 115, BRASS, 256);
 }
 
 void noct_draw_still(u16 *fb, double lat)

@@ -400,6 +400,26 @@ def ring_letters(size):
     return rows, [int(round(e.wide(c) * 256)) for c in RING_LETTERS]
 
 
+MOON, MOON_AGES = (700 / 256, 15.5, 4140 / 256), 64
+
+
+def moons(r, cx, cy, steps):
+    """The calendar's: the whole of it, and then what is lit of it at each of
+    so many ages from new (render.c, draw_moon), round (cx, cy) in its cell."""
+    n, fine = 40, 16
+    g = (np.arange(n * fine) + .5) / fine
+    x, y = np.meshgrid(g - cx, g - cy)
+    w = np.sqrt(np.maximum(0, r * r - y * y))
+    disc = x * x + y * y < r * r
+    out = []
+    for k in range(-1, steps):
+        t = w * math.cos(2 * math.pi * k / steps)
+        a = disc if k < 0 else disc & (x >= t) if 2 * k < steps else disc & (x <= -t)
+        a, dx, dy = trim(a.reshape(n, fine, n, fine).mean(axis=(1, 3)))
+        out.append((pack(a), dx, -dy, a.shape[1], a.shape[0]))
+    return out
+
+
 # ---- writing it down ---------------------------------------------------------
 
 data = bytearray()
@@ -500,6 +520,8 @@ def main():
     rows = [straight("SEPTENTRIO", SERIF % "Bold", 6.72, 0, low, 0), straight("MERIDIES", SERIF % "Bold", 6.72, 0, low, 0),
             straight("CHEATER", ROBOTO % "Bold", 19.8, 0, 0, -18)]
     emit(out, "F_ENGRAVED", list(range(1, len(rows) + 1)), rows, [0] * len(rows), 1, 0)
+    rows = moons(*MOON, MOON_AGES)
+    emit(out, "F_MOON", list(range(1, len(rows) + 1)), rows, [0] * len(rows), 1, 0)
     rows, wide = ring_letters(7.03)
     line_ = "static const Glyph RING_GLYPHS[%d][%d][4] = {" % (len(RING_LETTERS), RING_TURNS + 1)
     out.append(line_)
@@ -520,9 +542,11 @@ def main():
                  "enum { %s };\nenum { %s };\nenum { %s };\n"
                  "/* The mottoes are F_MOTTO's 1 to this, for a dial of this radius. */\n"
                  "#define MOTTOES %d\n#define MOTTO_R %d\n#define RING_TURNS %d\n"
+                 "/* F_MOON's: the whole moon, and from there what is lit of it by its age. */\n"
+                 "enum { MOON_WHOLE = 1, MOON_NEW, MOON_AGES = %d };\n"
                  "enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER };\n#endif\n"
                  % (",\n       ".join(names), ",\n       ".join(keys), ",\n       ".join(bell_),
-                    len(MOTTOES), DIAL_R, RING_TURNS))
+                    len(MOTTOES), DIAL_R, RING_TURNS, MOON_AGES))
     with open(sys.argv[2], "wb") as fh:
         fh.write(bytes(data))
     print("%d bytes of coverage" % len(data))

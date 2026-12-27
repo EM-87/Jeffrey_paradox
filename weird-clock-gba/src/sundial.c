@@ -92,18 +92,10 @@ static inline __attribute__((always_inline)) void on_plate(int x, int y, int *pl
     *rim = clamp256(half - (off < 0 ? -off : off) + 128);
 }
 
-/* The pixel loops in IWRAM, in ARM: from the cartridge, in Thumb, the
- * plate and its shadow were half a second. */
-HOT static void draw_plate_disc(u16 *fb)
+static void draw_plate_disc(u16 *fb)
 {
-    for (int y = PY - R - 2; y < PY + R + 2; y++)
-        for (int x = PX - R - 2; x < PX + R + 2; x++) {
-            int p, r;
-            on_plate(x * 256 + 128, y * 256 + 128, &p, &r);
-            if (!p && !r) continue;
-            u16 *px = &fb[y * SCR_W + x];
-            *px = blend(blend(*px, PLATE, p), FACE_RIM, r);
-        }
+    disc_put(fb, SCREEN, PX * 256, PY * 256, R * 256, PLATE, 256);
+    ring_put(fb, SCREEN, PX * 256, PY * 256, R * 256, R * 35 * 128 / 1000, FACE_RIM, 256);
 }
 
 /* From the foot along a line, to the circle of RIM of the plate round its
@@ -327,7 +319,7 @@ void sundial_draw_still(u16 *fb, const SunSky *k)
 
 void sundial_draw_plate(u16 *fb, const u16 *still, u16 *scratch, const SunSky *k)
 {
-    copy_rect(fb, still, sundial_plate_rect());
+    if (still) copy_rect(fb, still, sundial_plate_rect());
     int regime = sundial_regime(k);
     NightSky ns = night_of(k);
     if (regime == SUN_NIGHT) {

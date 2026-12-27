@@ -38,7 +38,7 @@ extern const Font F_SEG, F_SEG_S;
 extern const Font F_ICON, F_DOCK, F_ICON_BIG, F_KEYS, F_BELL;
 /* What does not stand upright, as pictures drawn from the middle of its
  * dial (icon_put): the mottoes, by number from 1, and ENGRAVED_*. */
-extern const Font F_MOTTO, F_ENGRAVED;
+extern const Font F_MOTTO, F_ENGRAVED, F_MOON;
 
 /* How wide a line is, in Q8 pixels, and in whole ones, rounded up. */
 int text_wide(const Font *f, const char *s);
