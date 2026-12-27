@@ -9,7 +9,8 @@
  * time: the distance between the two is the equation of time, the place
  * inside its zone, and summer time.
  *
- * On the left, the sun's own time, the place and its sunrise and sunset.
+ * In the corners the place, the sun's own time (and the clock's, when its
+ * shadow is asked for) and when the sun comes up and goes down.
  *
  * Cut from Android: the wall and equatorial dials, the square and
  * octagonal plates (the motto wants the round one), the compass and the
@@ -41,13 +42,13 @@ double sundial_reach(double alt);                      /* of the plate's radius 
 const char *sundial_motto(int doy);
 const char *roman_hour(int h);         /* 1..12, as Roman.of writes them */
 
-/* Where the plate is: over the hands' dial, the size that leaves the
- * motto room round the rim. The nocturnal stands on it at night. */
-#define DIAL_X 163
-#define DIAL_Y 80
-#define DIAL_R 76
+/* Where the plate is: in the middle, a little low, so that the motto has
+ * room over it. The nocturnal stands on it at night. */
+#define DIAL_X 120
+#define DIAL_Y 84
+#define DIAL_R 73
 
-/* The plate, right of the panel: all of it, once a minute. */
+/* The plate and its motto. */
 Rect sundial_plate_rect(void);
 /* In two layers. What stands still for a place, a day and the regime
  * (the plate and its lines and the motto by day, the nocturnal's sky and
@@ -60,23 +61,26 @@ int sundial_regime(const SunSky *k);
 void sundial_draw_still(u16 *still, const SunSky *k);
 void sundial_draw_plate(u16 *fb, const u16 *still, u16 *scratch, const SunSky *k);
 
-/* The panel. solar: the sun's time, seconds of the day, or -1 when there
- * is no sun to tell it. rise and set: local minutes, or -1 and polar 1
- * for the midnight sun, 2 for the polar night. */
+/* What is written round it. solar: the sun's time, minutes of the day, or
+ * -1 when there is no sun to tell it. clock: the clock's, while its own
+ * shadow is shown, or -1. rise and set: local minutes; or polar, 1 for the
+ * midnight sun, 2 for the polar night. */
 typedef struct {
     const char *name;
-    int lat, lon;                  /* hundredths of a degree */
-    int solar;
+    short lat, lon;                /* hundredths of a degree */
+    int solar, clock;
     int rise, set, polar;
-} SunPanel;
+} SunNote;
 
 /* Both, for a place at a local time. The sun's declination and equation
  * of time are the costly part, so the caller keeps them, a minute old at
  * most: sun_at(place_to_utc(...)). */
-void sundial_sky(const Place *p, u32 local, SunDay sun, int civil, SunSky *k, SunPanel *pn);
+void sundial_sky(const Place *p, u32 local, SunDay sun, int civil, SunSky *k, SunNote *n);
 
-enum { SP_ALL, SP_TIME, SP_SECONDS };
-Rect sundial_panel_rect(int level);
-void sundial_draw_panel(u16 *fb, const SunPanel *p, int level);
+/* The corners (around.h), of them what is not as it was; what was drawn
+ * into dirty, at most SUN_LINES; returns how many. was is brought up to
+ * date, and is all 0 the first time. */
+#define SUN_LINES 10
+int sundial_write(u16 *fb, SunNote *was, const SunNote *now, Rect *dirty);
 
 #endif

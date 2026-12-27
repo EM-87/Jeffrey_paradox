@@ -2,8 +2,11 @@
  * horizontal, round). Geometry in doubles once a minute; the pixels in
  * integers, Q8 positions and Q14 directions. */
 #include "sundial.h"
+#include "around.h"
 #include "civil.h"
 #include "nocturnal.h"
+#include "shape.h"
+#include "words.h"
 #include <math.h>
 
 #define RAD (3.14159265358979323846 / 180.0)
@@ -54,10 +57,9 @@ const char *sundial_motto(int doy)
 
 /* ---- the plate ------------------------------------------------------------
  *
- * Centred on the hands' dial (160, 80), the size it leaves the motto room
- * round the rim: SundialView's plate is 0.42 of the view and the motto
- * stands out to 1.15 of the plate. The gnomon's foot is 0.30 of the
- * radius below the centre, so the fan opens upwards across the plate.
+ * The motto stands round the rim, as it is cut on Android's, at 1.06 of the
+ * plate. The gnomon's foot is 0.30 of the radius below the centre, so the
+ * fan opens upwards across the plate.
  */
 #define PX DIAL_X
 #define PY DIAL_Y
@@ -76,7 +78,7 @@ const char *sundial_motto(int doy)
 
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
-Rect sundial_plate_rect(void) { return (Rect){86, 0, SCR_W, SCR_H}; }
+Rect sundial_plate_rect(void) { return (Rect){PX - R - 11, 0, PX + R + 11, SCR_H}; }
 
 static int q8(double v) { return (int)floor(v * 256.0 + 0.5); }
 static inline __attribute__((always_inline)) int clamp256(int v) { return v < 0 ? 0 : v > 256 ? 256 : v; }
@@ -159,10 +161,7 @@ static void draw_hours(u16 *fb, double lat)
         double x = PX + dx * at, y = FOOT_Y + dy * at;
         if (hypot(x - PX, y - PY) > R * 0.99) continue;
         const char *s = roman_hour(((12 + h) + 11) % 12 + 1);
-        /* In the small figures, which have the three letters: the 5x7
-         * ones ran into each other round noon, where the lines close up. */
-        int w = text_width(s, FONT_3X5);
-        draw_text(fb, SCREEN, (int)floor(x - w / 2.0 + 0.5), (int)floor(y - 2.0), s, FONT_3X5, NUMERAL);
+        text_put(fb, SCREEN, q8(x) - text_wide(&F_CUT, s) / 2, (int)floor(y + 3.5), s, &F_CUT, NUMERAL, 256);
     }
     /* The half hours: short marks at the rim. */
     u16 minor = blend(PLATE, MINOR, 160);
@@ -286,14 +285,17 @@ static void draw_gnomon(u16 *fb)
     draw_stroke(fb, SCREEN, q8(PX), q8(FOOT_Y), q8(PX), q8(FOOT_Y), q8(R * 0.02), 1, TICK);
 }
 
-/* The motto round the rim, centred on the top, a letter at a time, each
- * turned to the circle (drawTextOnPath). */
+/* The motto of the day round the rim (drawEngraving). */
+static void draw_motto(u16 *fb, const SunSky *k)
+{
+    text_arc(fb, SCREEN, PX * 256, PY * 256, q8(R + 5.4), sundial_motto(k->doy), &F_SERIF, 196,
+             blend(PAGE_BG, HEX(0x8A93A8), 210), 256);
+}
 
 static void centred(u16 *fb, int y, const char *s, u16 c)
 {
-    draw_text(fb, SCREEN, PX - text_width(s, FONT_5X7) / 2, y, s, FONT_5X7, c);
+    text_mid(fb, SCREEN, PX, y, s, &F_CUT, c);
 }
-
 
 int sundial_regime(const SunSky *k)
 {
@@ -310,11 +312,13 @@ static NightSky night_of(const SunSky *k)
 
 void sundial_draw_still(u16 *fb, const SunSky *k)
 {
-    fill_rect(fb, sundial_plate_rect(), PAGE_BG);
+    fill_rect(fb, SCREEN, PAGE_BG);
+    draw_motto(fb, k);
     int dial = !sundial_collapses(k->lat);
     if (sundial_regime(k) == SUN_NIGHT) {
         /* All night: the nocturnal covers the plate, which is not drawn;
-         * the motto round it stays. */
+         * the rim round it, and the motto, stay. */
+        ring_put(fb, SCREEN, PX * 256, PY * 256, R * 256, q8(R * 0.0175), FACE_RIM, 256);
         noct_draw_still(fb, k->lat);
         return;
     }
@@ -322,11 +326,10 @@ void sundial_draw_still(u16 *fb, const SunSky *k)
     if (!dial) {
         /* "Aquí este reloj es plano": a horizontal dial at the equator has
          * every hour line on top of the noon line. */
-        centred(fb, PY - 12, "AQVI ESTE RELOJ", blend(PLATE, NUMERAL, 190));
-        centred(fb, PY - 2, "ES PLANO", blend(PLATE, NUMERAL, 190));
+        centred(fb, PY - 2, "AQVI ESTE RELOJ", blend(PLATE, NUMERAL, 190));
+        centred(fb, PY + 9, "ES PLANO", blend(PLATE, NUMERAL, 190));
         return;
     }
-    /* No motto round the rim: its room went to a larger plate. */
     draw_hours(fb, k->lat);
 }
 
@@ -363,84 +366,47 @@ void sundial_draw_plate(u16 *fb, const u16 *still, u16 *scratch, const SunSky *k
             fb[y * SCR_W + x] = blend(fb[y * SCR_W + x], scratch[y * SCR_W + x], al);
 }
 
-/* ---- the panel --------------------------------------------------------------
- *
- *   y   8  HORA SOLAR
- *      22  12:34          the sun's time, seven segments, 22 high
- *      50     56          its seconds, 12 high
- *      70  MADRID
- *      80  40°25'N
- *      89  3°42'O
- *     102  SALE    08:37
- *     112  SE PONE 17:54
- *     130  ↑↓ LUGAR
- *     140  A SOMBRA AZUL
- *     150  L R  ESFERA
- */
-#define UNLIT HEX(0x1C2030)
+/* ---- the corners ------------------------------------------------------------ */
 
-Rect sundial_panel_rect(int level)
+int sundial_write(u16 *fb, SunNote *was, const SunNote *now, Rect *dirty)
 {
-    switch (level) {
-    case SP_SECONDS: return (Rect){40, 50, 86, 62};
-    case SP_TIME: return (Rect){0, 22, 86, 62};
-    default: return (Rect){0, 0, 86, SCR_H};
+    char buf[24], *p;
+    int n = 0, all = !was->name;
+    if (was->name != now->name) {
+        dirty[n++] = around_name(fb, now->name, INK, PAGE_BG);
+        place_fmt_lat(buf, now->lat);
+        dirty[n++] = around_about(fb, 0, buf, PAGE_BG);
+        place_fmt_lon(buf, now->lon);
+        dirty[n++] = around_about(fb, 1, buf, PAGE_BG);
     }
-}
-
-static char *put2(char *p, int v) { *p++ = (char)('0' + v / 10 % 10); *p++ = (char)('0' + v % 10); return p; }
-
-static void hhmm(char *buf, int minutes)
-{
-    char *p = put2(buf, minutes / 60);
-    *p++ = ':';
-    p = put2(p, minutes % 60);
-    *p = 0;
-}
-
-void sundial_draw_panel(u16 *fb, const SunPanel *p, int level)
-{
-    Rect clip = sundial_panel_rect(level);
-    fill_rect(fb, clip, PAGE_BG);
-    char buf[24];
-    int x = 6;
-    int big = segments_width("00:00", 22);
-    if (p->solar >= 0) {
-        if (level != SP_SECONDS) {
-            hhmm(buf, p->solar / 60);
-            draw_segments(fb, clip, x, 22, 22, buf, TEXT_1, UNLIT);
+    if (all || was->solar != now->solar) {
+        if (now->solar < 0) buf[0] = 0;
+        else *w_hhmm(buf, now->solar) = 0;
+        dirty[n++] = around_line(fb, TOP_RIGHT, 3, 21, 17, buf, &F_BOLD, INK, PAGE_BG);
+        if (all || (was->solar < 0) != (now->solar < 0))
+            dirty[n++] = around_line(fb, TOP_RIGHT, 21, 30, 28, now->solar < 0 ? "" : "hora solar", &F_TINY, INK_2, PAGE_BG);
+    }
+    if (all || was->clock != now->clock) {
+        /* The clock's, in its shadow's blue. */
+        if (now->clock < 0) buf[0] = 0;
+        else *w_hhmm(buf, now->clock) = 0;
+        dirty[n++] = around_line(fb, TOP_RIGHT, 31, 43, 41, buf, &F_SMALL, HEX(0x5C8DF6), PAGE_BG);
+    }
+    if (all || was->rise != now->rise || was->set != now->set || was->polar != now->polar) {
+        for (int k = 0; k < 2; k++) {
+            if (now->polar) p = w_str(buf, now->polar == 1 ? (k ? "sol de" : "medianoche") : (k ? "noche" : "polar"));
+            else p = w_hhmm(w_str(buf, k ? "sale " : "se pone "), k ? now->rise : now->set);
+            *p = 0;
+            dirty[n++] = around_low(fb, k, buf, INK_2, PAGE_BG);
         }
-        put2(buf, p->solar % 60)[0] = 0;
-        draw_segments(fb, clip, x + big - segments_width(buf, 12), 50, 12, buf, TEXT_1, UNLIT);
-    } else if (level != SP_SECONDS) {
-        draw_segments(fb, clip, x, 22, 22, "--:--", UNLIT, UNLIT);
     }
-    if (level != SP_ALL) return;
-    draw_text(fb, clip, x, 8, "HORA SOLAR", FONT_5X7, TEXT_2);
-    draw_text(fb, clip, x, 70, p->name, FONT_5X7, TEXT_1);
-    place_fmt_lat(buf, p->lat);
-    draw_text(fb, clip, x, 80, buf, FONT_5X7, TEXT_2);
-    place_fmt_lon(buf, p->lon);
-    draw_text(fb, clip, x, 89, buf, FONT_5X7, TEXT_2);
-    if (p->polar) {
-        draw_text(fb, clip, x, 102, p->polar == 1 ? "SOL DE" : "NOCHE", FONT_5X7, TEXT_1);
-        draw_text(fb, clip, x, 112, p->polar == 1 ? "MEDIANOCHE" : "POLAR", FONT_5X7, TEXT_1);
-    } else {
-        draw_text(fb, clip, x, 102, "SALE", FONT_5X7, TEXT_2);
-        hhmm(buf, p->rise);
-        draw_text(fb, clip, x + 48, 102, buf, FONT_5X7, TEXT_1);
-        draw_text(fb, clip, x, 112, "SE PONE", FONT_5X7, TEXT_2);
-        hhmm(buf, p->set);
-        draw_text(fb, clip, x + 48, 112, buf, FONT_5X7, TEXT_1);
-    }
-    draw_text(fb, clip, x, 130, "↑↓ LUGAR", FONT_5X7, TEXT_2);
-    draw_text(fb, clip, x, 140, "A SOMBRA AZUL", FONT_5X7, TEXT_2);
-    draw_text(fb, clip, x, 150, "L R  ESFERA", FONT_5X7, TEXT_2);
+    *was = *now;
+    return n;
 }
 
 /* ---- the sky, for both --------------------------------------------------- */
 
-void sundial_sky(const Place *p, u32 local, SunDay sun, int civil, SunSky *k, SunPanel *pn)
+void sundial_sky(const Place *p, u32 local, SunDay sun, int civil, SunSky *k, SunNote *pn)
 {
     long long utc = place_to_utc(p, local);
     double lat = p->lat / 100.0, lon = p->lon / 100.0;
@@ -462,8 +428,9 @@ void sundial_sky(const Place *p, u32 local, SunDay sun, int civil, SunSky *k, Su
     pn->lon = p->lon;
     /* The sun's time: the shadow's by day, the nocturnal's by night, and
      * in the twilight between, when neither tells it, none. */
-    int solar = (int)floor((ha / 15.0 + 12.0) * 3600.0);
-    pn->solar = k->alt > 0.0 || noct_nightness(k->alt) >= 0.5 ? (solar % 86400 + 86400) % 86400 : -1;
+    int solar = (int)floor((ha / 15.0 + 12.0) * 60.0);
+    pn->solar = k->alt > 0.0 || noct_nightness(k->alt) >= 0.5 ? (solar % 1440 + 1440) % 1440 : -1;
+    pn->clock = civil && k->alt > 0.0 ? t.hour * 60 + t.min : -1;
     pn->polar = 0;
     if (!sun_rise_set(lat, lon, sun, place_offset_utc(p, utc), &pn->rise, &pn->set))
         pn->polar = (lat >= 0) == (sun.dec >= 0) ? 1 : 2;

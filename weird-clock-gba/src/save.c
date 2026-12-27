@@ -38,6 +38,7 @@ void save_defaults(SaveData *d)
     d->hemi_view = 0;
     d->rtc_zone = ZONE_UNKNOWN;
     d->theme = d->shape = d->hours24 = d->numerals = 0;
+    d->motion = d->no_date = d->no_sky = 0;
 }
 
 #define LABEL_BYTES (LABEL_LEN * 2 + 1)
@@ -101,25 +102,27 @@ int save_pack(const SaveData *d, u8 *buf)
     p = put8(p, d->shape);
     p = put8(p, d->hours24);
     p = put8(p, d->numerals);
+    p = put8(p, d->motion);
+    p = put8(p, d->no_date);
+    p = put8(p, d->no_sky);
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
 }
 
-int save_unpack(SaveData *d, const u8 *buf)
+/* Over the defaults, which is what an older version has of what it did not
+ * know. */
+static int unpack(SaveData *d, const u8 *buf)
 {
-    save_defaults(d);
     const u8 *p = buf;
     for (int i = 0; i < 4; i++) if (*p++ != MAGIC[i]) return 0;
     int version = *p++;
     if (version < 1 || version > SAVE_VERSION) return 0;
-    static SaveData t;
-    save_defaults(&t);
     u32 v;
-    p = get32(p, &v); t.rtc_offset = (int)v;
-    p = get32(p, &v); t.countdown_ms = v;
+    p = get32(p, &v); d->rtc_offset = (int)v;
+    p = get32(p, &v); d->countdown_ms = v;
     for (int i = 0; i < MAX_ALARMS; i++) {
-        Alarm *a = &t.alarms.a[i];
+        Alarm *a = &d->alarms.a[i];
         p = get8(p, &v); a->used = (u8)v;
         p = get8(p, &v); a->enabled = (u8)v;
         p = get8(p, &v); a->days = (u8)(v & ALL_DAYS);
@@ -135,7 +138,7 @@ int save_unpack(SaveData *d, const u8 *buf)
     }
     if (version >= 2)
         for (int i = 0; i < MAX_REMINDERS; i++) {
-            Reminder *r = &t.reminders.r[i];
+            Reminder *r = &d->reminders.r[i];
             p = get8(p, &v); r->used = (u8)v;
             p = get8(p, &v); r->rings = (u8)v;
             p = get8(p, &v); r->repeat = (u8)(v < REPEATS ? v : REPEAT_NEVER);
@@ -148,29 +151,40 @@ int save_unpack(SaveData *d, const u8 *buf)
             p = get_label(p, r->label);
         }
     if (version >= 3) {
-        p = get8(p, &v); t.face = (u8)(v < FACES ? v : 0);
-        p = get8(p, &v); t.digital_style = (u8)(v < 16 ? v : 0);
+        p = get8(p, &v); d->face = (u8)(v < FACES ? v : 0);
+        p = get8(p, &v); d->digital_style = (u8)(v < 16 ? v : 0);
     }
     if (version >= 4) {
-        p = get8(p, &v); t.place = (u8)(v < (u32)PLACE_COUNT ? v : PLACE_HOME);
-        p = get8(p, &v); t.sun_civil = (u8)(v ? 1 : 0);
+        p = get8(p, &v); d->place = (u8)(v < (u32)PLACE_COUNT ? v : PLACE_HOME);
+        p = get8(p, &v); d->sun_civil = (u8)(v ? 1 : 0);
     }
     if (version >= 5) {
-        p = get8(p, &v); t.hemi_view = (u8)(v < 3 ? v : 0);
+        p = get8(p, &v); d->hemi_view = (u8)(v < 3 ? v : 0);
     }
     if (version >= 6) {
-        p = get16(p, &v); t.rtc_zone = (short)(u16)v;
-        if (t.rtc_zone != ZONE_UNKNOWN && (t.rtc_zone < -840 || t.rtc_zone > 840)) t.rtc_zone = ZONE_UNKNOWN;
+        p = get16(p, &v); d->rtc_zone = (short)(u16)v;
+        if (d->rtc_zone != ZONE_UNKNOWN && (d->rtc_zone < -840 || d->rtc_zone > 840)) d->rtc_zone = ZONE_UNKNOWN;
     }
     if (version >= 7) {
-        p = get8(p, &v); t.theme = (u8)(v < 6 ? v : 0);
-        p = get8(p, &v); t.shape = (u8)(v < 5 ? v : 0);
-        p = get8(p, &v); t.hours24 = (u8)(v ? 1 : 0);
-        p = get8(p, &v); t.numerals = (u8)(v < 3 ? v : 0);
+        p = get8(p, &v); d->theme = (u8)(v < 6 ? v : 0);
+        p = get8(p, &v); d->shape = (u8)(v < 5 ? v : 0);
+        p = get8(p, &v); d->hours24 = (u8)(v ? 1 : 0);
+        p = get8(p, &v); d->numerals = (u8)(v < 3 ? v : 0);
+    }
+    if (version >= 8) {
+        p = get8(p, &v); d->motion = (u8)(v < MOTIONS ? v : 0);
+        p = get8(p, &v); d->no_date = (u8)(v ? 1 : 0);
+        p = get8(p, &v); d->no_sky = (u8)(v ? 1 : 0);
     }
     int n = (int)(p - buf);
     p = get16(p, &v);
-    if (v != checksum(buf, n)) return 0;
-    *d = t;
-    return 1;
+    return v == checksum(buf, n);
+}
+
+int save_unpack(SaveData *d, const u8 *buf)
+{
+    save_defaults(d);
+    if (unpack(d, buf)) return 1;
+    save_defaults(d);
+    return 0;
 }

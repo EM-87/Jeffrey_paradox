@@ -19,11 +19,20 @@
 #include "../src/hemisphere.h"
 #include "../src/orrery.h"
 #include <math.h>
-#include "../src/keys.h"
 #include "../src/render.h"
+#include "../src/text.h"
+#include "../src/form.h"
+#include "../src/words.h"
+#include "../src/sand.h"
+#include "../src/screens.h"
+#include "../src/settings.h"
+#include "../src/daynight.h"
+#include "../src/skyevents.h"
+#include "../src/keyboard.h"
+#include "../src/remindui.h"
+#include "../src/calendar.h"
 #include <string.h>
 #include <stdlib.h>
-#include <math.h>
 
 static int failures, checks;
 #define CHECK(cond) do { checks++; if (!(cond)) { failures++; \
@@ -32,6 +41,12 @@ static int failures, checks;
 static u32 at(int y, int mo, int d, int h, int mi, int s)
 {
     DateTime t = {y, mo, d, h, mi, s, 0};
+    return civil_to_secs(&t);
+}
+
+static long long utc_of(int y, int m, int d, int h)
+{
+    DateTime t = {y, m, d, h, 0, 0, 0};
     return civil_to_secs(&t);
 }
 
@@ -99,8 +114,9 @@ static void test_setclock(void)
     SetClock s;
     u32 t0 = at(2026, 12, 26, 10, 9, 30);
     setclock_open(&s, t0);
-    CHECK(s.secs == at(2026, 12, 26, 10, 9, 0));
+    CHECK(s.secs == at(2026, 12, 26, 10, 9, 0) && s.field == SC_TIME);
 
+    /* The time: the minute, and with A the hour. */
     hold(&s, K_UP, 1);
     CHECK(s.secs == at(2026, 12, 26, 10, 10, 0));
     hold(&s, K_DOWN, 1);
@@ -108,16 +124,29 @@ static void test_setclock(void)
     CHECK(s.secs == at(2026, 12, 26, 10, 8, 0));
     hold(&s, K_A | K_UP, 1);
     CHECK(s.secs == at(2026, 12, 26, 11, 8, 0));
-    hold(&s, K_RIGHT, 1);
+    /* The day, the month and the year, by L and R or by the cross. */
+    hold(&s, K_R, 1);
+    CHECK(s.field == SC_DAY);
+    hold(&s, K_UP, 1);
     CHECK(s.secs == at(2026, 12, 27, 11, 8, 0));
-    hold(&s, K_A | K_RIGHT, 1);
+    hold(&s, K_RIGHT, 1);
+    CHECK(s.field == SC_MONTH);
+    hold(&s, K_UP, 1);
     CHECK(s.secs == at(2027, 1, 27, 11, 8, 0));
     hold(&s, K_R, 1);
-    CHECK(s.secs == at(2028, 1, 27, 11, 8, 0));
+    hold(&s, K_UP, 1);
+    CHECK(s.field == SC_YEAR && s.secs == at(2028, 1, 27, 11, 8, 0));
+    hold(&s, K_R, 1);
+    CHECK(s.field == SC_YEAR);                   /* the last one is the last */
+    hold(&s, K_DOWN, 1);
     hold(&s, K_L, 1);
-    hold(&s, K_A | K_LEFT, 1);
+    hold(&s, K_DOWN, 1);
     hold(&s, K_LEFT, 1);
-    CHECK(s.secs == at(2026, 12, 26, 11, 8, 0));
+    hold(&s, K_DOWN, 1);
+    CHECK(s.field == SC_DAY && s.secs == at(2026, 12, 26, 11, 8, 0));
+    hold(&s, K_L, 1);
+    hold(&s, K_L, 1);
+    CHECK(s.field == SC_TIME);
 
     /* Held: once on the press, nothing until frame 24 (0.4 s: a short
      * press must not count twice), then every 6. */
@@ -142,7 +171,8 @@ static void test_setclock(void)
     CHECK(s.secs == at(2000, 1, 1, 0, 0, 0));
     setclock_open(&s, at(2099, 12, 31, 23, 59, 0));
     hold(&s, K_UP, 1);
-    hold(&s, K_RIGHT, 1);
+    hold(&s, K_R, 1);
+    hold(&s, K_UP, 1);
     CHECK(s.secs == at(2099, 12, 31, 23, 59, 0));
 
     /* A modifier change restarts the count, so A pressed mid-hold does not
@@ -399,18 +429,14 @@ static void test_countdown(void)
     CHECK(hourglass_turned(180000, 180000) == 0);
     CHECK(hourglass_turned(180000, 999999) == 0);
     CHECK(hourglass_turned(180000, -5) == 180000);
-    /* The level is the root of the fraction: a quarter left, half high. */
-    CHECK(hourglass_level(400, 100, 40) == 20 * 256);
-    CHECK(hourglass_level(400, 400, 40) == 40 * 256);
-    CHECK(hourglass_level(400, 0, 40) == 0);
 
-    char b[12];
+    char b[16];
     fmt_duration(b, 83456);
-    CHECK(!strcmp(b, "01:23:45"));
+    CHECK(!strcmp(b, "01':23\":45"));
     fmt_duration(b, 3723000);
-    CHECK(!strcmp(b, "01:02:03"));
+    CHECK(!strcmp(b, "01°:02':03\""));
     fmt_duration(b, -1500);
-    CHECK(!strcmp(b, "-00:01:50"));
+    CHECK(!strcmp(b, "-00':01\":50"));
 }
 
 
@@ -702,17 +728,16 @@ static void test_alarmui(void)
     CHECK(e.w.days == WEEKDAYS);
     edit_press(&e, K_R);
     CHECK(e.field == F_LABEL);
-    /* The name: the keyboard, B, H, then OK with START. */
+    /* The name: the keyboard, W, a, then OK with START. */
     edit_press(&e, K_A);
     CHECK(e.typing);
-    edit_press(&e, K_RIGHT); edit_press(&e, K_A);            /* B */
-    edit_press(&e, K_DOWN); edit_press(&e, K_LEFT); edit_press(&e, K_A);   /* H */
-    edit_press(&e, K_DOWN); edit_press(&e, K_LEFT); edit_press(&e, K_LEFT);
-    edit_press(&e, K_LEFT); edit_press(&e, K_LEFT); edit_press(&e, K_LEFT);
-    edit_press(&e, K_LEFT); edit_press(&e, K_A);              /* Ñ */
-    edit_press(&e, K_B);                                      /* rubbed out */
-    CHECK(e.typing && !strcmp(e.kb.text, "BH"));
-    CHECK(edit_press(&e, K_START) == AE_EDITING && !e.typing && !strcmp(e.w.label, "BH"));
+    edit_press(&e, K_RIGHT); edit_press(&e, K_A);                          /* W */
+    edit_press(&e, K_DOWN); edit_press(&e, K_LEFT); edit_press(&e, K_A);   /* a */
+    edit_press(&e, K_LEFT); edit_press(&e, K_A);                           /* ñ */
+    CHECK(!strcmp(e.kb.text, "Wañ"));
+    edit_press(&e, K_B);                                                   /* rubbed out */
+    CHECK(e.typing && !strcmp(e.kb.text, "Wa"));
+    CHECK(edit_press(&e, K_START) == AE_EDITING && !e.typing && !strcmp(e.w.label, "Wa"));
     edit_press(&e, K_R);
     edit_press(&e, K_UP);
     CHECK(e.w.snooze == 10);
@@ -725,11 +750,10 @@ static void test_alarmui(void)
     edit_press(&e, K_L);
     CHECK(e.field == F_LIMIT && e.w.id == 9 && e.w.times[0] == 480);
 
-    char buf[24];
+    char buf[48];
     alarm_label(buf, &as.a[0], wed);
-    CHECK(!strcmp(buf, "EN 20H45"));
-    alarm_note(buf, &as, wed);
-    CHECK(!strcmp(buf, "JUE 07:00"));
+    CHECK(!strcmp(buf, "dentro de 20 h 45 min"));
+    CHECK(alarm_note(buf, &as, wed) && !strcmp(buf, "07:00"));
 }
 
 
@@ -864,13 +888,410 @@ static void test_digital(void)
     for (int t = 1; t <= 540; t++) if (digital_sweep(t, 540) < digital_sweep(t - 1, 540)) ok = 0;
     CHECK(ok && digital_sweep(0, 540) == 0 && digital_sweep(540, 540) == 65536);
     CHECK(digital_sweep(54, 540) < 65536 / 20 && digital_sweep(270, 540) == 32768);
-    /* The cells sit in a row, the seconds small at the end, inside the screen. */
-    for (int i = 0; i < DCELLS; i++) {
-        Rect c = digital_cell(i);
-        CHECK(c.x0 >= 0 && c.x1 <= SCR_W && c.y0 >= 0);
-        if (i) CHECK(c.x0 > digital_cell(i - 1).x1);
+    /* The four big ones side by side, the seconds under them, on the right;
+     * all inside the screen, and the line of the date clear of them. */
+    for (int k = 0; k < DSTYLES; k++) {
+        Rect note = digital_note_rect();
+        /* The Lumitime's seconds are its star. */
+        for (int i = 0; i < (k == DS_LUMITIME ? 5 : DCELLS); i++) {
+            Rect c = k == DS_LUMITIME && i == 4 ? digital_star_rect() : digital_cell(k, i);
+            CHECK(c.x0 >= 0 && c.x1 <= SCR_W && c.y0 >= 0 && c.y1 <= SCR_H);
+            if (i && i != 4) CHECK(c.x0 >= digital_cell(k, i - 1).x1 - 1);
+            CHECK(rect_empty(rect_clip(c, note)));
+        }
+        CHECK((k == DS_LUMITIME ? digital_star_rect() : digital_cell(k, 4)).y0 >= digital_cell(k, 0).y1 - 1);
     }
-    CHECK(digital_cell(4).y1 == digital_cell(0).y1);
+}
+
+/* What a screen is made of: the same picture whether a thing is drawn at
+ * once or a frame at a time. */
+static u16 fb_a[SCR_W * SCR_H], fb_b[SCR_W * SCR_H];
+static const Rect FULL = {0, 0, SCR_W, SCR_H};
+
+static void test_digital_steps(void)
+{
+    /* Turning from one time to the next ends exactly where opening on the
+     * next would have started, in every mechanism, and never draws outside
+     * what it says it did. */
+    static Digital d, e;
+    static u16 before[SCR_W * SCR_H];
+    digital_init();
+    for (int k = 0; k < DSTYLES; k++) {
+        Rect dirty[DCELLS + 1];
+        digital_open(&d, k, &THEMES[0], "195959", fb_a);
+        int inside = 1, star = 5000;
+        for (int ms = 0; ms <= 800; ms += 16) {
+            memcpy(before, fb_a, sizeof before);
+            int n = digital_step(&d, "200000", ms, star, fb_a, dirty);
+            CHECK(n <= DCELLS + 1);
+            for (int y = 0; y < SCR_H; y++)
+                for (int x = 0; x < SCR_W; x++) {
+                    if (before[y * SCR_W + x] == fb_a[y * SCR_W + x]) continue;
+                    int in = 0;
+                    for (int i = 0; i < n; i++)
+                        in |= x >= dirty[i].x0 && x < dirty[i].x1 && y >= dirty[i].y0 && y < dirty[i].y1;
+                    if (!in) inside = 0;
+                }
+        }
+        CHECK(inside);
+        digital_open(&e, k, &THEMES[0], "200000", fb_b);
+        digital_step(&e, "200000", 0, star, fb_b, dirty);
+        CHECK(!memcmp(fb_a, fb_b, sizeof fb_a));
+    }
+}
+
+/* ---- the words, and the letters ------------------------------------------- */
+
+static void test_words(void)
+{
+    char b[64];
+    *w_in(b, 0) = 0;                       CHECK(!strcmp(b, "ahora"));
+    *w_in(b, 1) = 0;                       CHECK(!strcmp(b, "dentro de 1 min"));
+    *w_in(b, 59 * 60 + 1) = 0;             CHECK(!strcmp(b, "dentro de 1 h"));
+    *w_in(b, 7 * 3600 + 40 * 60) = 0;      CHECK(!strcmp(b, "dentro de 7 h 40 min"));
+    *w_in(b, 47 * 3600) = 0;               CHECK(!strcmp(b, "dentro de 47 h"));
+    *w_in(b, 3 * 86400) = 0;               CHECK(!strcmp(b, "dentro de 3 días"));
+    *w_num(b, 0) = 0;                      CHECK(!strcmp(b, "0"));
+    *w_num(b, -2147483647 - 1) = 0;        CHECK(!strcmp(b, "−2147483648"));
+    fmt_day(b, 2026, 12, 26, 1);           CHECK(!strcmp(b, "sáb 26 dic"));
+    fmt_day(b, 2027, 1, 1, 0);             CHECK(!strcmp(b, "1 ene"));
+    CHECK(str_same("abc", "abc") && !str_same("abc", "ab") && !str_same("", "a"));
+    strcpy(b, "uno");
+    CHECK(str_take(b, "dos") && !str_take(b, "dos") && !strcmp(b, "dos"));
+
+    /* Every name there is, and everything said in Spanish, in letters the
+     * faces have: each is wider with one more. */
+    static const char *const SAID[] = {"áéíóúñüÁÉÍÓÚÑÜ", "¡Año nuevo!", "¿Qué hora es?", "dentro de 7 h 40 min · pospuesta",
+                                       "40°25'N  3°42'O", "−1.234,5 %", "laborables, todos…"};
+    const Font *const FACE[] = {&F_TINY, &F_SMALL, &F_TEXT, &F_BOLD};
+    int ok = 1;
+    for (int f = 0; f < 4; f++)
+        for (unsigned i = 0; i < sizeof SAID / sizeof *SAID; i++) {
+            const char *q = SAID[i];
+            while (*q) {
+                char one[8] = {0};
+                const char *r = q;
+                int c = utf8_next(&r);
+                memcpy(one, q, (size_t)(r - q));
+                if (c <= 0 || text_wide(FACE[f], one) <= 0) { ok = 0; printf("no '%s' in face %d\n", one, f); }
+                q = r;
+            }
+        }
+    CHECK(ok);
+    /* A text stays inside its clip, and what is measured is what is drawn. */
+    fill_rect(fb_a, FULL, 0);
+    Rect clip = {20, 20, 60, 40};
+    int end = text_put(fb_a, clip, 5 * 256, 36, "Weird Clock", &F_BOLD, 0x7FFF, 256);
+    CHECK(end == 5 * 256 + text_wide(&F_BOLD, "Weird Clock"));
+    ok = 1;
+    for (int y = 0; y < SCR_H; y++)
+        for (int x = 0; x < SCR_W; x++)
+            if (fb_a[y * SCR_W + x] && (x < 20 || x >= 60 || y < 20 || y >= 40)) ok = 0;
+    CHECK(ok);
+    /* The buttons in a text take the room they say. */
+    const char *keys = GL GR " campo   " GSTART " guardar   " GB " salir";
+    fill_rect(fb_a, FULL, 0);
+    CHECK(keys_put(fb_a, FULL, 10, 50, keys, &F_TINY, 0x7FFF, 0x7FFF) == 10 + keys_wide(keys, &F_TINY));
+}
+
+/* ---- the sand -------------------------------------------------------------- */
+
+static void test_sand(void)
+{
+    static Sand s;
+    static const ms_t LENGTH[] = {180000, 300000, 900000, 3600000};
+    for (int k = 0; k < 4; k++) {
+        ms_t total = LENGTH[k], from = k ? 60000 : total;
+        sand_fill(&s, total, from);
+        int all = sand_count(&s, 1) + sand_count(&s, 0);
+        CHECK(all > 1000);
+        /* Run as the console would, a tenth of a second at a time: no grain
+         * is lost or made, those over the neck are what is left to run, and
+         * at the end there is none. */
+        int kept = 1, late = 0;
+        for (ms_t left = from; left > 0; left -= 100) {
+            sand_fall(&s, left, 6);
+            int up = sand_count(&s, 1), down = sand_count(&s, 0);
+            if (up + down != all) kept = 0;
+            if (abs(up - (int)(all * left / total)) > all / 60 + 2) late++;
+        }
+        CHECK(kept);
+        CHECK(late < 60);
+        for (int i = 0; i < 60; i++) sand_fall(&s, 0, 6);
+        CHECK(sand_count(&s, 1) == 0 && sand_count(&s, 0) == all);
+        /* Turned over: all of it up again. */
+        sand_turn(&s);
+        CHECK(sand_count(&s, 1) == all && sand_count(&s, 0) == 0);
+    }
+    /* Drawn a frame at a time it is as drawn afresh. */
+    static Mask rows;
+    mask_clear(&rows);
+    sand_fill(&s, 180000, 180000);
+    fill_rect(fb_a, FULL, PAGE_BG);
+    sand_draw_glass(fb_a, &THEMES[0]);
+    memcpy(fb_b, fb_a, sizeof fb_a);
+    sand_draw(fb_a, &s, &rows);
+    for (ms_t left = 180000; left > 120000; left -= 50) {
+        sand_fall(&s, left, 3);
+        sand_draw(fb_a, &s, &rows);
+    }
+    sand_undrawn(&s);
+    sand_draw(fb_b, &s, &rows);
+    int off = 0;
+    Rect g = sand_glass_rect();
+    for (int y = 0; y < SCR_H; y++)
+        for (int x = 0; x < SCR_W; x++) {
+            if (fb_a[y * SCR_W + x] != fb_b[y * SCR_W + x]) off++;
+            if (fb_a[y * SCR_W + x] != PAGE_BG && (x < g.x0 || x >= g.x1 || y < g.y0 || y >= g.y1)) off++;
+        }
+    CHECK(off == 0);
+}
+
+/* ---- the keyboard ------------------------------------------------------------ */
+
+static void tap_key(Keyboard *k, unsigned key) { kb_step(k, key, key); kb_step(k, 0, 0); }
+
+static void test_keyboard(void)
+{
+    static Keyboard k;
+    kb_open(&k, "", 6);
+    CHECK(k.shift && k.len == 0);
+    tap_key(&k, K_A);                              /* Q, as a name begins */
+    CHECK(!strcmp(k.text, "Q") && !k.shift);
+    tap_key(&k, K_A);
+    CHECK(!strcmp(k.text, "Qq"));
+    tap_key(&k, K_R);                              /* a space, and a capital after it */
+    CHECK(!strcmp(k.text, "Qq ") && k.shift);
+    tap_key(&k, K_DOWN);
+    tap_key(&k, K_LEFT);                           /* Ñ: one letter, two bytes */
+    tap_key(&k, K_A);
+    CHECK(!strcmp(k.text, "Qq Ñ") && k.len == 4);
+    tap_key(&k, K_B);
+    CHECK(!strcmp(k.text, "Qq ") && k.len == 3);
+    for (int i = 0; i < 9; i++) tap_key(&k, K_A);  /* and no more than fit */
+    CHECK(k.len == 6);
+    /* The space bar is one key wide to the cross, and types a space. */
+    kb_open(&k, "a", 6);
+    k.row = 4; k.col = 4;
+    tap_key(&k, K_RIGHT);
+    CHECK(k.col >= 5 && k.col <= 7);
+    tap_key(&k, K_A);
+    CHECK(!strcmp(k.text, "a "));
+    tap_key(&k, K_RIGHT);
+    CHECK(k.col == 8);
+    tap_key(&k, K_RIGHT);
+    kb_step(&k, 0, 0);
+    CHECK(kb_step(&k, K_A, K_A) == KB_DONE);
+}
+
+/* ---- what is on a dial --------------------------------------------------------- */
+
+static void test_daynight(void)
+{
+    static DayNight n;
+    /* Madrid, the 26th of December: up at 08:37 and gone at 17:54. */
+    daynight_of(&n, PLACE_HOME, (u32)utc_of(2026, 12, 26, 12));
+    CHECK(n.turns && n.rise == 8 * 60 + 37 && n.set == 17 * 60 + 54);
+    CHECK(n.dawn < n.rise && n.dawn > n.rise - 45 && n.dusk > n.set && n.dusk < n.set + 45);
+    CHECK(daynight_sky(&n, (u32)utc_of(2026, 12, 26, 12)).kind == SKY_SUN);
+    CHECK(daynight_sky(&n, (u32)utc_of(2026, 12, 26, 22)).kind == SKY_MOON);
+    CHECK(daynight_sky(&n, (u32)utc_of(2026, 12, 26, 3)).kind == SKY_MOON);
+    CHECK(daynight_sky(&n, (u32)utc_of(2026, 12, 26, 18)).kind == SKY_SETTING);
+    /* It only goes down in the evening, and only comes up in the morning. */
+    int last = -1, ok = 1;
+    for (int m = n.set; m < n.dusk; m++) {
+        DialSky s = daynight_sky(&n, (u32)utc_of(2026, 12, 26, 0) + (u32)m * 60);
+        if (s.kind != SKY_SETTING || s.sunk < last) ok = 0;
+        last = s.sunk;
+    }
+    CHECK(ok);
+    last = 256;
+    for (int m = n.dawn; m < n.rise; m++) {
+        DialSky s = daynight_sky(&n, (u32)utc_of(2026, 12, 26, 0) + (u32)m * 60);
+        if (s.kind != SKY_SETTING || s.sunk > last) ok = 0;
+        last = s.sunk;
+    }
+    CHECK(ok);
+    /* Longyearbyen: no sunrise in June, nor in December. */
+    int far = 0;
+    while (PLACES[far].lat < 7800 && far < PLACE_COUNT - 1) far++;
+    if (PLACES[far].lat >= 7800) {
+        daynight_of(&n, far, (u32)utc_of(2026, 6, 21, 12));
+        CHECK(!n.turns && daynight_sky(&n, (u32)utc_of(2026, 6, 21, 1)).kind == SKY_SUN);
+        daynight_of(&n, far, (u32)utc_of(2026, 12, 21, 12));
+        CHECK(!n.turns && daynight_sky(&n, (u32)utc_of(2026, 12, 21, 12)).kind == SKY_MOON);
+    }
+}
+
+static void test_skyevents(void)
+{
+    CHECK(sky_event(civil_days(2026, 8, 12)) == SKY_SUN_ECLIPSE);
+    CHECK(sky_event(civil_days(2026, 12, 14)) == SKY_METEORS);
+    CHECK(sky_event(civil_days(2026, 12, 25)) == SKY_NOTHING);
+    /* Mars opposite the sun on the 16th of January 2025, give or take a day;
+     * and at most once in two years. */
+    int seen = 0;
+    for (int d = civil_days(2025, 1, 14); d <= civil_days(2025, 1, 18); d++) seen += sky_opposed(d) == 0;
+    CHECK(seen == 1);
+    int gap = 9999, was = -9999;
+    for (int d = civil_days(2024, 1, 1); d < civil_days(2060, 1, 1); d++)
+        if (sky_opposed(d) == 0) { if (d - was < gap) gap = d - was; was = d; }
+    CHECK(gap > 700 && gap < 900);
+}
+
+static void test_dials(void)
+{
+    static Screen s;
+    DateTime t;
+    civil_from_secs((u32)utc_of(2026, 12, 26, 22), &t);
+    /* The instruments are as large as the screen lets them be, and all of
+     * them inside it. */
+    static const int DIALS[] = {MODE_CLOCK, MODE_SETTINGS, MODE_SET, MODE_ALARM_EDIT, MODE_REM_EDIT, MODE_STOPWATCH, MODE_COUNTDOWN};
+    static const int SIDES[] = {0, 6, 8, 12};
+    for (int k = 0; k < 4; k++) {
+        screen_look(SIDES[k], 12, NUM_ARABIC, 1);
+        for (unsigned i = 0; i < sizeof DIALS / sizeof *DIALS; i++) {
+            screen_init(&s, DIALS[i], &THEMES[0]);
+            int r = s.dial.r >> 8;
+            CHECK(s.dial.cx - r >= 0 && s.dial.cx + r <= SCR_W && s.dial.cy - r >= 0 && s.dial.cy + r <= SCR_H);
+        }
+    }
+    screen_look(0, 12, NUM_ARABIC, 1);
+    screen_init(&s, MODE_CLOCK, &THEMES[0]);
+    CHECK(screen_set_label(&s, &t) && !strcmp(s.label, "sáb 26 dic") && !screen_set_label(&s, &t));
+    screen_init(&s, MODE_SETTINGS, &THEMES[0]);
+    CHECK(screen_set_label(&s, &t) && !strcmp(s.label, "sáb 26"));
+    screen_look(0, 12, NUM_ARABIC, 0);
+    screen_init(&s, MODE_CLOCK, &THEMES[0]);
+    CHECK(!s.dial.label);
+    screen_look(0, 12, NUM_ARABIC, 1);
+
+    /* The hands drawn only where they were and are give the picture they
+     * would give drawn whole. */
+    static Mask m;
+    screen_init(&s, MODE_STOPWATCH, &THEMES[0]);
+    screen_prerender(fb_b, &s);
+    static u16 clean[SCR_W * SCR_H];
+    memcpy(clean, fb_b, sizeof clean);
+    memcpy(fb_a, clean, sizeof clean);
+    chrono_angles(&s.dial, 12345, s.dial.ang);
+    dial_draw_hands(fb_a, FULL, &s.dial, s.dial.ang);
+    int ok = 1;
+    for (int i = 1; i < 40; i++) {
+        u16 now[HANDS];
+        chrono_angles(&s.dial, 12345 + i * 4217, now);
+        mask_clear(&m);
+        for (int h = 0; h < HANDS; h++) {
+            hand_mask(&s.dial, h, s.dial.ang[h], &m);
+            hand_mask(&s.dial, h, now[h], &m);
+            s.dial.ang[h] = now[h];
+        }
+        for (int y = m.y0; y < m.y1; y++)
+            for (int x = m.lo[y]; x <= m.hi[y]; x++) fb_a[y * SCR_W + x] = clean[y * SCR_W + x];
+        dial_draw_hands_masked(fb_a, &m, &s.dial, s.dial.ang);
+        memcpy(fb_b, clean, sizeof clean);
+        dial_draw_hands(fb_b, FULL, &s.dial, s.dial.ang);
+        if (memcmp(fb_a, fb_b, sizeof fb_a)) ok = 0;
+    }
+    CHECK(ok);
+
+    /* The reading, redrawn from the first figure that is another. */
+    char was[READING_LEN] = {0}, b[READING_LEN];
+    fill_rect(fb_a, FULL, PAGE_BG);
+    ok = 1;
+    for (ms_t v = 59000; v < 3720000; v += 61377) {
+        fmt_duration(b, v);
+        screen_draw_reading(fb_a, was, b, 0);
+        char none[READING_LEN] = {0};
+        fill_rect(fb_b, FULL, PAGE_BG);
+        screen_draw_reading(fb_b, none, b, 0);
+        if (memcmp(fb_a, fb_b, sizeof fb_a)) ok = 0;
+    }
+    CHECK(ok);
+    fmt_glass(b, 300000);  CHECK(!strcmp(b, "05':00\""));
+    fmt_glass(b, 299999);  CHECK(!strcmp(b, "05':00\""));
+    fmt_glass(b, 1);       CHECK(!strcmp(b, "00':01\""));
+    fmt_glass(b, 0);       CHECK(!strcmp(b, "00':00\""));
+    CHECK(glass_length(300000) == 1 && glass_length(301000) == -1);
+}
+
+/* ---- the settings ----------------------------------------------------------------- */
+
+static int set_press(SettingsUI *u, unsigned key, SaveData *d)
+{
+    int r = settings_step(u, key, key, d);
+    settings_step(u, 0, 0, d);
+    return r;
+}
+
+static void test_settings(void)
+{
+    static SaveData d;
+    SettingsUI u;
+    save_defaults(&d);
+    settings_open(&u);
+    CHECK(set_press(&u, K_A, &d) == SET_CLOCK);
+    CHECK(set_press(&u, K_UP, &d) == SET_NONE && u.row == ST_TIME);
+    CHECK(set_press(&u, K_DOWN, &d) == SET_MOVED && u.row == ST_PLACE);
+    CHECK(set_press(&u, K_RIGHT, &d) == SET_PLACE && d.place == PLACE_HOME + 1);
+    CHECK(set_press(&u, K_LEFT, &d) == SET_PLACE && d.place == PLACE_HOME);
+    int rows = 0;
+    while (u.row < ST_ROWS - 1) { set_press(&u, K_DOWN, &d); rows++; }
+    CHECK(rows == ST_ROWS - 1 - ST_PLACE && set_press(&u, K_DOWN, &d) == SET_NONE);
+    CHECK(u.row == ST_SKY && set_press(&u, K_A, &d) == SET_LOOK && d.no_sky == 1);
+    set_press(&u, K_UP, &d);
+    CHECK(set_press(&u, K_LEFT, &d) == SET_LOOK && d.no_date == 1);
+    set_press(&u, K_UP, &d);
+    for (int i = 0; i < MOTIONS; i++) CHECK(set_press(&u, K_RIGHT, &d) == SET_LOOK && d.motion == (i + 1) % MOTIONS);
+    /* Every combination of them makes a dial. */
+    for (d.shape = 0; d.shape < SHAPES; d.shape++)
+        for (d.numerals = 0; d.numerals < NUMERAL_STYLES; d.numerals++)
+            for (d.hours24 = 0; d.hours24 < 2; d.hours24++) {
+                static Screen s;
+                screen_look(settings_sides(&d), settings_hours(&d), settings_numerals(&d), 1);
+                screen_init(&s, MODE_CLOCK, &THEMES[d.theme]);
+                screen_prerender(fb_a, &s);
+            }
+    screen_look(0, 12, NUM_ARABIC, 1);
+    CHECK(set_press(&u, K_B, &d) == SET_BACK);
+}
+
+/* Everything that says something is drawn, whatever it says. */
+static void test_screens(void)
+{
+    static Alarms as;
+    static AlarmList l;
+    static Reminders rs;
+    static DayList dl;
+    for (int i = 0; i < MAX_ALARMS; i++) {
+        alarm_new(&as.a[i], (u16)(i + 1), i * 97 % 1440);
+        as.a[i].days = (u8)(i * 23 & ALL_DAYS);
+        as.a[i].ntimes = (u8)(1 + i % MAX_TIMES);
+        for (int k = 1; k < as.a[i].ntimes; k++) as.a[i].times[k] = (u16)((i * 97 + 200 * k) % 1440);
+        for (int k = 0; k < i; k++) { as.a[i].label[2 * k] = (char)0xC3; as.a[i].label[2 * k + 1] = (char)0x91; }
+    }
+    list_open(&l);
+    for (int i = 0; i < MAX_ALARMS + 3; i++) {
+        int slot;
+        alarmui_draw_list(fb_a, &as, &l, (u32)utc_of(2026, 12, 26, 22));
+        list_step(&l, &as, K_DOWN, K_DOWN, (u32)utc_of(2026, 12, 26, 22), &slot);
+        list_step(&l, &as, 0, 0, (u32)utc_of(2026, 12, 26, 22), &slot);
+    }
+    CHECK(l.sel == MAX_ALARMS - 1 && l.top == MAX_ALARMS - FORM_ROWS);
+    for (int i = 0; i < 14; i++) {
+        rem_new(&rs.r[i], (u16)(i + 1), 2026, 12, 26, i * 60);
+        rs.r[i].repeat = (u8)(i % REPEATS);
+        rs.r[i].lead = (u16)(i * 700);
+    }
+    day_open(&dl, 2026, 12, 26);
+    day_draw(fb_a, &dl, &rs);
+    for (int y = 2000; y < 2100; y += 9)
+        for (int m = 1; m <= 12; m++) {
+            Month mo = {y, m, 1 + m, 0x55555555, 0x33333333};
+            cal_draw(fb_a, &mo);
+            Rect a = cal_cell(y, m, 1), b = cal_cell(y, m, civil_days_in_month(y, m)), w = cal_weeks_rect();
+            CHECK(a.x0 >= w.x0 && a.y0 >= w.y0 && b.y1 <= w.y1 && b.x1 <= w.x1);
+        }
 }
 
 /* ---- places and their clocks -------------------------------------------- */
@@ -892,26 +1313,26 @@ static int changes(const char *name, int y, int m, int d, int h, int mi, int bef
 
 static void test_place(void)
 {
-    CHECK(!strcmp(PLACES[PLACE_HOME].name, "MADRID"));
+    CHECK(!strcmp(PLACES[PLACE_HOME].name, "Madrid"));
     /* 2026's changes, from the IANA database, in UTC. */
-    CHECK(changes("MADRID", 2026, 3, 29, 1, 0, 60, 120));
-    CHECK(changes("MADRID", 2026, 10, 25, 1, 0, 120, 60));
-    CHECK(changes("LONDRES", 2026, 3, 29, 1, 0, 0, 60));
-    CHECK(changes("NUEVA YORK", 2026, 3, 8, 7, 0, -300, -240));
-    CHECK(changes("NUEVA YORK", 2026, 11, 1, 6, 0, -240, -300));
-    CHECK(changes("LOS ÁNGELES", 2026, 3, 8, 10, 0, -480, -420));
-    CHECK(changes("SÍDNEY", 2026, 4, 4, 16, 0, 660, 600));
-    CHECK(changes("SÍDNEY", 2026, 10, 3, 16, 0, 600, 660));
-    CHECK(changes("AUCKLAND", 2026, 4, 4, 14, 0, 780, 720));
-    CHECK(changes("AUCKLAND", 2026, 9, 26, 14, 0, 720, 780));
-    CHECK(changes("SANTIAGO", 2026, 4, 5, 3, 0, -180, -240));
-    CHECK(changes("SANTIAGO", 2026, 9, 6, 4, 0, -240, -180));
-    CHECK(changes("EL CAIRO", 2026, 4, 23, 22, 0, 120, 180));
-    CHECK(changes("EL CAIRO", 2026, 10, 29, 21, 0, 180, 120));
-    CHECK(changes("TOKIO", 2026, 7, 1, 0, 0, 540, 540));
-    CHECK(changes("KATMANDÚ", 2026, 1, 1, 0, 0, 345, 345));
+    CHECK(changes("Madrid", 2026, 3, 29, 1, 0, 60, 120));
+    CHECK(changes("Madrid", 2026, 10, 25, 1, 0, 120, 60));
+    CHECK(changes("Londres", 2026, 3, 29, 1, 0, 0, 60));
+    CHECK(changes("Nueva York", 2026, 3, 8, 7, 0, -300, -240));
+    CHECK(changes("Nueva York", 2026, 11, 1, 6, 0, -240, -300));
+    CHECK(changes("Los Ángeles", 2026, 3, 8, 10, 0, -480, -420));
+    CHECK(changes("Sídney", 2026, 4, 4, 16, 0, 660, 600));
+    CHECK(changes("Sídney", 2026, 10, 3, 16, 0, 600, 660));
+    CHECK(changes("Auckland", 2026, 4, 4, 14, 0, 780, 720));
+    CHECK(changes("Auckland", 2026, 9, 26, 14, 0, 720, 780));
+    CHECK(changes("Santiago", 2026, 4, 5, 3, 0, -180, -240));
+    CHECK(changes("Santiago", 2026, 9, 6, 4, 0, -240, -180));
+    CHECK(changes("El Cairo", 2026, 4, 23, 22, 0, 120, 180));
+    CHECK(changes("El Cairo", 2026, 10, 29, 21, 0, 180, 120));
+    CHECK(changes("Tokio", 2026, 7, 1, 0, 0, 540, 540));
+    CHECK(changes("Katmandú", 2026, 1, 1, 0, 0, 345, 345));
     /* Local to UTC, summer and winter; the hour shown twice is the first. */
-    const Place *mad = place_named("MADRID");
+    const Place *mad = place_named("Madrid");
     DateTime w = {2026, 12, 26, 12, 0, 0, 0}, su = {2026, 7, 1, 12, 0, 0, 0};
     CHECK(place_to_utc(mad, civil_to_secs(&w)) == (long long)civil_to_secs(&w) - 3600);
     CHECK(place_to_utc(mad, civil_to_secs(&su)) == (long long)civil_to_secs(&su) - 7200);
@@ -924,7 +1345,7 @@ static void test_place(void)
     for (int i = 0; i < PLACE_COUNT; i++) {
         const Place *p = &PLACES[i];
         if (p->lat < -9000 || p->lat > 9000 || p->lon < -18000 || p->lon > 18000) ok = 0;
-        if (p->std % 15 || p->std < -720 || p->std > 840 || text_width(p->name, FONT_5X7) > 78) ok = 0;
+        if (p->std % 15 || p->std < -720 || p->std > 840 || text_px(&F_SMALL, p->name) > 92) ok = 0;
     }
     CHECK(ok);
     char buf[16];
@@ -937,12 +1358,6 @@ static void test_place(void)
 }
 
 /* ---- the Sun ------------------------------------------------------------- */
-
-static long long utc_of(int y, int m, int d, int h)
-{
-    DateTime t = {y, m, d, h, 0, 0, 0};
-    return civil_to_secs(&t);
-}
 
 static int near(double a, double b, double tol) { return fabs(a - b) <= tol; }
 
@@ -1112,11 +1527,11 @@ static void test_hemisphere(void)
      * Capricorn; in Madrid it is a quarter of an hour before its noon. */
     DateTime t = {2026, 12, 26, 13, 0, 0, 6};
     Earth e;
-    EarthPanel pn;
+    EarthNote pn;
     hemi_sky(&PLACES[0], civil_to_secs(&t), sun_at(civil_days(2026, 12, 26) * 86400LL + 43200), HEMI_NORTH, &e, &pn);
     CHECK(fabs(e.sub_lon) < 1.0 && fabs(e.sub_lat + 23.4) < 0.3);
     CHECK(abs(pn.solar - (12 * 60 - 15)) <= 2);
-    CHECK(pn.clock == 13 * 3600 && e.month == 12);
+    CHECK(pn.clock == 13 * 60 && e.month == 12);
     CHECK(fabs(e.zone_lon - 15.0) < 1e-9);
 }
 
@@ -1129,6 +1544,15 @@ int main(void)
     test_orrery();
     test_zone();
     test_digital();
+    test_digital_steps();
+    test_words();
+    test_sand();
+    test_keyboard();
+    test_daynight();
+    test_skyevents();
+    test_dials();
+    test_settings();
+    test_screens();
     test_reminders();
     test_alarmui();
     test_save();

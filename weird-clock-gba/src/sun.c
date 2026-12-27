@@ -87,7 +87,12 @@ double sun_altitude(double lat, double hour_angle, double dec)
 
 int sun_rise_set(double lat, double lon, SunDay s, int offset_min, int *rise, int *set)
 {
-    double p = lat * RAD, d = s.dec * RAD, z = ZENITH_HORIZON * RAD;
+    return sun_crossings(lat, lon, s, offset_min, ZENITH_HORIZON, rise, set);
+}
+
+int sun_crossings(double lat, double lon, SunDay s, int offset_min, double zenith, int *rise, int *set)
+{
+    double p = lat * RAD, d = s.dec * RAD, z = zenith * RAD;
     double cos_h = (cos(z) - sin(p) * sin(d)) / (cos(p) * cos(d));
     if (cos_h > 1.0 || cos_h < -1.0) return 0;
     double half = acos(cos_h) / RAD * 4.0;

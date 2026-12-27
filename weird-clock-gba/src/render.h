@@ -55,26 +55,35 @@ enum { HAND_HOUR, HAND_MINUTE, HAND_SECOND, HAND_FAST, HANDS };
 typedef struct { short lo[SCR_H], hi[SCR_H]; int y0, y1; } Mask;
 
 typedef struct {
-    const char *name;
-    u16 face, rim, tick, minor, numeral, hour, minute, second, center, mark;
+    u16 face, rim, tick, minor, numeral, hour, minute, second, center;
     u16 decimal;         /* the chronograph's tenths hand and its scale */
+    u16 am, pm;          /* a mark of the first half of the day, and of the second */
 } Theme;
 
 enum { NUM_NONE, NUM_ARABIC, NUM_ROMAN };
-enum { FONT_5X7, FONT_3X5 };
+
+/* The sky, small, on the lower half of the dial (SkyGlyph): the sun while
+ * it is up, the moon and its phase when it is not, and in between the sun
+ * going down through the horizon, sunk 0 to 256. */
+enum { SKY_OFF, SKY_SUN, SKY_SETTING, SKY_MOON };
+typedef struct { u8 kind; short sunk; u16 phase; } DialSky;
+
+/* What a mark outside the rim is. */
+enum { MARK_ALARM, MARK_REMINDER };
 
 typedef struct {
     int cx, cy;          /* centre, pixels */
-    int r;               /* radius, Q8: the Android DIAL_FILL radius */
+    int r;               /* radius, Q8, of the round dial: a polygon's corners
+                          * are further out (ClockView.shapeBoost) */
     int sides;           /* 0 = round; otherwise a regular polygon, edge on top */
-    int hours;           /* hours on the dial: 12 or 24 in the mockup */
-    int numerals, font;
+    int hours;           /* hours on the dial: 12 or 24 */
+    int numerals;
     const Theme *theme;
-    int alarm_min;       /* minute of the day of an alarm mark, -1 none */
-    const char *label;   /* printed on the dial (the date window), or 0 */
-    int offset_min;      /* world clock: minutes added to the scene's time */
+    const char *label;   /* the date, over the centre, or 0 */
     int no_seconds;      /* hour and minute hands only (setting the time) */
     int fast;            /* the tenths hand too (the stopwatch) */
+    int watch;           /* a stopwatch's case: the crown and the two pushers */
+    DialSky sky;
     /* Kept by the renderer between frames. */
     u16 ang[HANDS];      /* hour, minute, second, tenths: one turn = 65536 */
     Rect box[HANDS];
@@ -123,40 +132,25 @@ static inline Rect rect_clip(Rect a, Rect b)
 /* A stroke from A to B (Q8) of half-width hw (Q8), round or square ends. */
 HOT void draw_stroke(u16 *fb, Rect clip, int ax, int ay, int bx, int by, int hw,
                      int round, u16 c);
-/* Text in the pixel fonts, top-left at (x, y) in pixels. UTF-8: of what is
- * not ASCII, the 5x7 font has Ñ, Á, É, Í, Ó, Ú and the four arrows ←↑→↓. */
-void draw_text(u16 *fb, Rect clip, int x, int y, const char *s, int font, u16 c);
-int text_width(const char *s, int font);
-/* The next character's seven rows in the 5x7 font (bit 4 the left
- * column); advances *s past it. */
-const unsigned char *font_rows_5x7(const char **s);
-const unsigned char *font_rows(const char **s, int font);
-/* A seven-segment number: digits and ':' only. Height h pixels. */
-void draw_segments(u16 *fb, Rect clip, int x, int y, int h, const char *s,
-                   u16 lit, u16 unlit);
-int segments_width(const char *s, int h);
-/* The same digits, drawn once and then copied: a digit is fourteen strokes
- * (lit and unlit), and the panel's clock, redrawn every frame while the
- * hands are wound, cost more than a frame in strokes. The strip is a
- * screen-wide buffer (stride SCR_W); a height's twelve glyphs (0-9, ':', '-')
- * take its rows row .. row + h - 1 and segments_strip_width(h) columns.
- * The result is what draw_segments gives over a background of bg. */
-int segments_strip_width(int h);
-void segments_cache(u16 *strip, int row, int h, u16 lit, u16 unlit, u16 bg);
-HOT void segments_blit(u16 *fb, Rect clip, int x, int y, int h, const char *s,
-                       const u16 *strip, int row);
-
-/* The dial: everything but the hands, drawn once into the cache. */
+/* The dial: everything but the hands, drawn once into the cache. Its
+ * proportions are ClockView's, on the circle that fits inside it. */
 void dial_prerender(u16 *fb, const Dial *d);
+/* How far from the centre it reaches, pixels: rim, case and marks. */
+int dial_reach(const Dial *d);
 /* Angles for a time of day; sweep = the second hand glides. */
 void dial_angles(const Dial *d, int sec_of_day, int frac_q16, int sweep, u16 out[3]);
 /* The bounding box of one hand at an angle. */
 Rect hand_box(const Dial *d, int hand, u16 ang);
-/* The date window: the rectangle it may cover (wide enough for any label
- * up to eight characters), and the label drawn there over a clean face.
- * Changing the date redraws only this, into the scene without hands. */
+/* The date: the rectangle it may cover, and the label drawn there over a
+ * clean face. Changing the date redraws only this, into the scene without
+ * hands. And the same of the little sky. */
 Rect dial_label_rect(const Dial *d);
 void dial_draw_label(u16 *fb, const Dial *d);
+Rect dial_sky_rect(const Dial *d);
+void dial_draw_sky(u16 *fb, const Dial *d);
+/* The pusher that starts and stops it, lit while it runs. */
+Rect dial_pusher_rect(const Dial *d);
+void dial_draw_pusher(u16 *fb, const Dial *d, int running);
 /* All three hands and the centre boss, clipped to clip. */
 void dial_draw_hands(u16 *fb, Rect clip, const Dial *d, const u16 ang[HANDS]);
 /* The same, drawing only inside the mask. */
@@ -166,16 +160,14 @@ int dial_has_hand(const Dial *d, int h);
 /* A lap's ghost: the three hands where they were, at alpha (of 256), as
  * Android draws them (ClockView.drawLapGhosts). No boss. */
 void dial_draw_ghost(u16 *fb, const Dial *d, const u16 ang[3], int alpha);
+/* A dot outside the rim at an angle (an alarm's hour, on the hour hand's
+ * scale): what rings in the next turn of the hour hand. A reminder's is
+ * hollow. */
+void dial_draw_mark(u16 *fb, const Dial *d, u16 ang, int kind, u16 c);
 /* The ten divisions the tenths hand runs against (drawFastScale). */
-/* A dot inside the rim at an angle (an alarm's hour, on the hour hand's
- * scale): the marks of what rings in the next turn of the hour hand. */
-void dial_draw_mark(u16 *fb, const Dial *d, u16 ang, u16 c);
 void dial_draw_fast_scale(u16 *fb, const Dial *d);
-/* Text in the 5x7 font, scale times its size, centred on (cx, cy) and
- * turned by ang (65536 a turn, clockwise), antialiased, at alpha. The
- * CHEATER stamp. */
-void draw_text_turned(u16 *fb, Rect clip, int cx, int cy, const char *s, int scale,
-                      u16 ang, u16 c, int alpha, int font);
+/* A dial the size of a coin, whole: an alarm's hour in a list. */
+void dial_draw_coin(u16 *fb, Rect clip, int cx, int cy, int r, int minute_of_day, int faint);
 /* Adds to the mask every pixel the hand at that angle can touch: what it
  * draws there is exactly what dial_draw_hands draws. */
 void hand_mask(const Dial *d, int hand, u16 ang, Mask *out);

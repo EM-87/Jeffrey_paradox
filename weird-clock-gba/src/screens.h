@@ -1,13 +1,15 @@
-/* screens.h — what is on the screen: the clock card and the screen that
- * sets the time. Both are the layout the mockup settled on (PLAN.md): a
- * 160-pixel dial on the right, the full height of the screen, and an
- * 80-pixel panel on the left.
+/* screens.h — what is on the screen: the cards that are a dial, and the
+ * hourglass (PLAN.md, "El aspecto").
  *
- * A screen is drawn in two layers, as the mockup measured: what stands
- * still (page, dial without hands, fixed text) once into a cache, and what
- * changes (hands, the panel's figures, the date window) as rectangles over
- * it. This file only draws; gba/main.c decides when.
- */
+ * Each is one instrument on an empty page, as on the phone: the clock in
+ * the middle, with nothing else; the chronographs with their readout and
+ * their laps in a column beside them; the glass with its lengths on one
+ * side and what is left on the other. What a button does is told by the
+ * hints that come and go over it (gba/hints.c), never by the card.
+ *
+ * A screen is drawn in two layers: what stands still (page, dial without
+ * hands) once into a cache, and what changes as rectangles over it. This
+ * file only draws; gba/main.c decides when. */
 #ifndef SCREENS_H
 #define SCREENS_H
 
@@ -15,74 +17,60 @@
 #include "civil.h"
 #include "chrono.h"
 
-/* The clock card, the screen that sets the time, and the chronographs'
- * row (SELECT): the stopwatch, the countdown and the hourglass. */
 enum { MODE_CLOCK, MODE_SET, MODE_ALARMS, MODE_ALARM_EDIT, MODE_RING,
        MODE_CALENDAR, MODE_DAY, MODE_REM_EDIT, MODE_DIGITAL, MODE_SUNDIAL, MODE_HEMI, MODE_ORRERY, MODE_SETTINGS,
        MODE_STOPWATCH, MODE_COUNTDOWN, MODE_HOURGLASS };
-/* The ones whose dial has no second hand: the time on them is being set. */
-#define NO_SECONDS(m) ((m) == MODE_SET || (m) == MODE_ALARMS || (m) == MODE_ALARM_EDIT || \
-                       (m) == MODE_DAY || (m) == MODE_REM_EDIT)
-#define MAX_MARKS 8
 #define IS_CHRONO(m) ((m) >= MODE_STOPWATCH)
+/* The cards with a dial and hands on it. */
+#define HAS_DIAL(m) ((m) == MODE_CLOCK || (m) == MODE_SET || (m) == MODE_ALARM_EDIT || \
+                     (m) == MODE_REM_EDIT || (m) == MODE_SETTINGS || (m) == MODE_STOPWATCH || \
+                     (m) == MODE_COUNTDOWN)
+/* The ones whose dial has no second hand: the time on them is being set. */
+#define NO_SECONDS(m) ((m) == MODE_SET || (m) == MODE_ALARM_EDIT || (m) == MODE_REM_EDIT)
+#define MAX_MARKS 8
 
-/* Where the time comes from, which the clock card says: a cartridge clock
+/* Where the time comes from, which the settings say: a cartridge clock
  * that is running, one that had lost power and is waiting to be set, or
  * none (the console's own count, set by hand at every start). */
 enum { SOURCE_RTC, SOURCE_RTC_LOST, SOURCE_SOFT };
 
 typedef struct {
-    int mode, source;
+    int mode;
     Dial dial;
-    char label[12];              /* the date window's text */
-    char note[16];               /* the clock's panel: the next alarm */
-    u16 marks[MAX_MARKS];        /* the clock's dial: what rings, hour hand angles */
+    char label[16];              /* the date on the dial */
+    u16 marks[MAX_MARKS];        /* what rings, round the dial: hour hand angles */
     int nmarks;
-    int rem_from;            /* marks from here on are reminders' */
+    int rem_from;                /* marks from here on are reminders' */
+    u32 late;                    /* a bit each: in the second half of the day */
 } Screen;
 
-/* The dial every card is to wear from now on (settings.h). */
-void screen_look(int sides, int hours, int numerals);
-void screen_init(Screen *s, int mode, int source, const Theme *theme);
-
-/* The date window's text for this date: "SAB 26". Returns whether it
- * changed (then the window needs redrawing). */
+/* The dial every card is to wear from now on (settings.h): its shape, its
+ * hours, its numerals, and whether the clock's has the date on it. */
+void screen_look(int sides, int hours, int numerals, int date);
+void screen_init(Screen *s, int mode, const Theme *theme);
+/* The date on the dial. Whether it changed (then it is to be drawn). */
 int screen_set_label(Screen *s, const DateTime *t);
-
-/* Page, dial without hands, fixed text. */
-/* The panels' big digits (22 pixels), copied from a strip drawn once:
- * digits, ':' and '-' only. */
-void screen_big_digits(u16 *fb, Rect clip, int x, int y, const char *s);
+/* Page, dial without hands, and the marks round it. */
 void screen_prerender(u16 *fb, const Screen *s);
 
-/* The panel's changing figures: all of them, or only the seconds, which is
- * all that changes most seconds. */
-/* How much of the panel to draw: all of it, the time (hours, minutes and
- * seconds), or the seconds alone. The digits are copied whole over what
- * was there, so the smaller two need no clearing; the rectangle each one
- * touches is screen_panel_rect. */
-enum { PANEL_ALL, PANEL_TIME, PANEL_SECONDS };
-Rect screen_panel_rect(const Screen *s, int level);
-Rect screen_seconds_rect(const Screen *s);
-void screen_draw_panel(u16 *fb, const Screen *s, const DateTime *t, int level);
+/* ---- the chronographs' column ------------------------------------------- */
 
-/* ---- the chronographs' panel --------------------------------------------
- * A title, the reading in seven segments (big: minutes and seconds, small:
- * hundredths; from the hour, hours and minutes and then seconds), and
- * under it the laps or what the countdown has run; the pushers at the foot.
- * The readout uses screen_panel_rect's PANEL_TIME and PANEL_SECONDS. */
-void screen_draw_readout(u16 *fb, const Screen *s, ms_t ms, int level);
-/* Which level a change from one reading to another needs, or -1. */
-int screen_readout_level(ms_t a, ms_t b);
-Rect screen_laps_rect(void);
+/* The reading in seven bars, 01':23":45 (chrono.h, fmt_duration): of it,
+ * what is not what was last drawn, which was is set to. Returns the
+ * rectangle drawn, empty if nothing was. small: the glass's, minutes and
+ * seconds. */
+#define READING_LEN 16
+Rect screen_draw_reading(u16 *fb, char was[READING_LEN], const char *now, int glass);
 /* The ladder of laps, newest first and brightest; faked ones in the second
  * hand's colour (ClockView.drawReadout). */
+#define LAPS_SHOWN 6
+Rect screen_laps_rect(void);
 void screen_draw_laps(u16 *fb, const Screen *s, const Stopwatch *w);
-/* One line under the reading: what the countdown has run. */
-void screen_draw_under(u16 *fb, const Screen *s, const char *text);
-Rect screen_help_rect(void);
-/* What the pushers do now: R starts or stops, L laps or resets. */
-void screen_draw_help(u16 *fb, const Screen *s, int running);
+/* The smaller row under the countdown's: how long it has run. */
+Rect screen_under_rect(void);
+void screen_draw_under(u16 *fb, const char *text);
+/* What the glass's reading says: minutes and seconds, or hours. */
+void fmt_glass(char *buf, ms_t left);
 
 /* The hands for a chronograph's reading (ms, below zero too): hours on the
  * dial's twelve, minutes, seconds gliding, and the tenths hand once round
@@ -95,15 +83,13 @@ void screen_draw_ghosts(u16 *fb, const Screen *s, const Stopwatch *w, ms_t now);
 #define GHOSTS 7
 
 /* ---- the hourglass --------------------------------------------------------
- * HourglassView's glass, the whole height on the right: the frame in the
- * prerender, the sand over it. The top bulb holds what is left, the bottom
- * what has run, at the levels of cones (chrono.h, hourglass_level), and a
- * stream falls between them while it runs, flickering every quarter of a
- * second. Returns the rectangle drawn. */
-Rect screen_draw_sand(u16 *fb, const Screen *s, ms_t total, ms_t remaining, int stream);
-
-/* Small formatting, with no printf on the GBA. */
-void fmt_hhmm(char *buf, int hour, int min);
-void fmt_date(char *buf, const DateTime *t);    /* "SAB 26 DIC" */
+ * The glass and its sand are sand.h's. Beside it, the lengths it comes in,
+ * the one it has lit: the app's row of four, stood on end. */
+#define LENGTHS 4
+extern const int GLASS_MINUTES[LENGTHS];
+/* Which of them a length is, or -1. */
+int glass_length(ms_t total);
+Rect screen_lengths_rect(void);
+void screen_draw_lengths(u16 *fb, ms_t total, int shown);
 
 #endif

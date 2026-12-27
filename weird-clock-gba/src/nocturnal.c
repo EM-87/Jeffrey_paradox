@@ -8,6 +8,8 @@
  */
 #include "nocturnal.h"
 #include "sundial.h"
+#include "shape.h"
+#include "text.h"
 #include "sun.h"
 #include "startab.h"
 #include <math.h>
@@ -22,7 +24,7 @@
 #define RW (R * 0.84)                       /* the window: WINDOW */
 #define REACH 50.0                          /* degrees from the pole to its edge */
 #define TICK 0.055
-#define NUMERALS ((0.84 + TICK + 1.0) / 2.0)
+#define NUMERALS ((0.84 + TICK + 1.0) / 2.0 - 0.002)
 #define DAY_HOUR 105                        /* how lit a daytime hour is, of 255 */
 
 #define BRASS  HEX(0xD8B06A)
@@ -280,8 +282,7 @@ void noct_draw_still(u16 *fb, double lat)
     draw_window(fb, lat);
     /* Which way it faces, under the pole. */
     const char *name = lat >= 0 ? "SEPTENTRIO" : "MERIDIES";
-    draw_text(fb, SCREEN, CX - text_width(name, FONT_3X5) / 2, (int)(CY + RW * 0.9) - 2, name,
-              FONT_3X5, blend(GROUND, BRASS, 150));
+    text_turned(fb, SCREEN, CX * 256, q8(CY + RW * 0.885), name, &F_SERIF, 172, 0, blend(GROUND, BRASS, 170), 256);
     draw_ring(fb);
 }
 
@@ -371,11 +372,12 @@ void noct_draw_moving(u16 *fb, const NightSky *s)
         double lit = (dusk - sa) / (dusk - dark);
         lit = lit < 0 ? 0 : lit > 1 ? 1 : lit * lit * (3.0 - 2.0 * lit);
         int alpha = (int)((DAY_HOUR + (255 - DAY_HOUR) * lit) * 256 / 255);
-        /* Upright: turned round the ring, as Android has them, figures
-         * five pixels high came out as smudges. */
+        /* Turned round the ring, their feet to the pole; and in the lower
+         * half of it the other way up, so that none is upside down. */
         const char *n = roman_hour(hour % 12 ? hour % 12 : 12);
-        draw_text(fb, SCREEN, (int)floor(x - text_width(n, FONT_3X5) / 2.0 + 0.5), (int)floor(y - 2.0),
-                  n, FONT_3X5, blend(RING, BRASS, alpha));
+        int over = a16 > 16384 && a16 < 49152;
+        text_turned(fb, SCREEN, q8(x), q8(y), n, &F_SERIF, 180, (u16)(a16 + (over ? 32768 : 0)),
+                    blend(RING, BRASS, alpha), 256);
     }
 
     /* The arm: a blade beside the line through the pointer, a boss round

@@ -1,7 +1,9 @@
 /* hemisphere.c — the earth as the clock (hemisphere.h). */
 #include "hemisphere.h"
-#include "sundial.h"
+#include "around.h"
 #include "civil.h"
+#include "shape.h"
+#include "words.h"
 #include "sintab.h"
 #include "earthtab.h"
 #include <math.h>
@@ -11,15 +13,14 @@
 #define CX EARTH_CX
 #define CY EARTH_CY
 
-#define SPACE   HEX(0x05070D)
+#define SPACE   EARTH_BG
 #define SUN     HEX(0xFFC93C)
 #define YOU     HEX(0xFF4B4B)
 #define OFFICIAL HEX(0x5AA9FF)
 #define MOON    HEX(0xD8DEEA)
-#define RIM     HEX(0x6F7F95)
+#define RIM     0x4A5163           /* the theme's */
 #define TICK    HEX(0x8A93A8)
-#define NUMERAL HEX(0xC8CDD8)
-#define UNLIT   HEX(0x1C2030)
+#define NUMERAL HEX(0xE8E8E8)
 
 /* Round the world, in pixels: at the console's size Android's
  * proportions (the ring at 1.06 of the radius, the marks and numbers at
@@ -35,13 +36,7 @@
 static int q8(double v) { return (int)floor(v * 256.0 + 0.5); }
 static double wrap(double d) { return d - 360.0 * floor((d + 180.0) / 360.0); }
 
-Rect hemi_rect(void) { return (Rect){86, 0, SCR_W, SCR_H}; }
-
-Rect hemi_panel_rect(int level)
-{
-    if (level == HP_MINUTE) return (Rect){0, 22, 86, 109};
-    return sundial_panel_rect(level);
-}
+Rect hemi_rect(void) { return (Rect){34, 0, 218, SCR_H}; }
 
 static int radius(int view) { return view == HEMI_GLOBE ? EARTH_R_GLOBE : EARTH_R_NORTH; }
 static int ringed(int view) { return view != HEMI_GLOBE; }
@@ -77,7 +72,7 @@ double hemi_cos_zenith(double lat, double lon_from_sun, double sub_lat)
     return sin(lat * RAD) * sin(sub_lat * RAD) + cos(lat * RAD) * cos(sub_lat * RAD) * cos(lon_from_sun * RAD);
 }
 
-void hemi_sky(const Place *p, u32 local, SunDay sun, int view, Earth *e, EarthPanel *pn)
+void hemi_sky(const Place *p, u32 local, SunDay sun, int view, Earth *e, EarthNote *pn)
 {
     long long utc = place_to_utc(p, local);
     DateTime t;
@@ -96,67 +91,16 @@ void hemi_sky(const Place *p, u32 local, SunDay sun, int view, Earth *e, EarthPa
     pn->name = p->name;
     pn->lat = p->lat;
     pn->lon = p->lon;
-    pn->clock = t.hour * 3600 + t.min * 60 + t.sec;
+    pn->clock = t.hour * 60 + t.min;
     double solar = 12.0 + wrap(e->lon - e->sub_lon) / 15.0;
     pn->solar = ((int)floor(solar * 60.0) % 1440 + 1440) % 1440;
-    pn->view = view;
 }
 
 /* ---- drawing -------------------------------------------------------------- */
 
-/* A round dot, antialiased, centre and radius in Q8, alpha of 256. */
-static void dot(u16 *fb, int cx, int cy, int r, u16 c, int alpha)
+static const unsigned char *day_map(int month)
 {
-    Rect box = hemi_rect();
-    for (int y = (cy - r) >> 8; y <= (cy + r) >> 8; y++) {
-        if (y < box.y0 || y >= box.y1) continue;
-        for (int x = (cx - r) >> 8; x <= (cx + r) >> 8; x++) {
-            if (x < box.x0 || x >= box.x1) continue;
-            int dx = x * 256 + 128 - cx, dy = y * 256 + 128 - cy;
-            int d = (int)isqrt((u32)(dx * dx + dy * dy));
-            int cov = r - d + 128;
-            if (cov <= 0) continue;
-            if (cov > 256) cov = 256;
-            fb[y * SCR_W + x] = blend(fb[y * SCR_W + x], c, cov * alpha >> 8);
-        }
-    }
-}
-
-/* A circle's line, half-width hw: everything Q8. Row by row, only the
- * band's pixels, in integers, in IWRAM. */
-HOT static void circle(u16 *fb, int cx, int cy, int r, int hw, u16 c, int alpha)
-{
-    Rect box = hemi_rect();
-    int out = r + hw + 256, in = r - hw - 256;
-    u32 out2 = (u32)out * (u32)out, in2 = in > 0 ? (u32)in * (u32)in : 0;
-    for (int y = (cy - out) >> 8; y <= (cy + out) >> 8; y++) {
-        if (y < box.y0 || y >= box.y1) continue;
-        int dy = y * 256 + 128 - cy;
-        u32 dy2 = (u32)(dy * dy);
-        if (dy2 > out2) continue;
-        int xo = (int)isqrt(out2 - dy2), xi = dy2 < in2 ? (int)isqrt(in2 - dy2) : -1;
-        for (int side = 0; side < 2; side++) {
-            /* The band's two pieces on this row: left, then right. */
-            int lo = side ? cx + (xi < 0 ? -xo : xi) : cx - xo;
-            int hi = side ? cx + xo : (xi < 0 ? cx - xo - 1 : cx - xi);
-            if (side == 0 && xi < 0) continue;          /* one piece: the right covers it */
-            for (int x = (lo - 128) >> 8; x <= (hi + 128) >> 8; x++) {
-                if (x < box.x0 || x >= box.x1) continue;
-                int dx = x * 256 + 128 - cx;
-                int d = (int)isqrt((u32)(dx * dx) + dy2) - r;
-                if (d < 0) d = -d;
-                int cov = hw - d + 128;
-                if (cov <= 0) continue;
-                if (cov > 256) cov = 256;
-                fb[y * SCR_W + x] = blend(fb[y * SCR_W + x], c, cov * alpha >> 8);
-            }
-        }
-    }
-}
-
-static const unsigned short *day_map(int month)
-{
-    static const unsigned short *const MAPS[12] = {
+    static const unsigned char *const MAPS[12] = {
         earth_day_01, earth_day_02, earth_day_03, earth_day_04, earth_day_05, earth_day_06,
         earth_day_07, earth_day_08, earth_day_09, earth_day_10, earth_day_11, earth_day_12};
     return MAPS[(month - 1) % 12];
@@ -165,39 +109,100 @@ static const unsigned short *day_map(int month)
 typedef struct {
     const short *spans;
     const unsigned short *turns;
-    const unsigned char *rows, *dpix, *npix;
-    const u16 *dpal, *npal;        /* the palettes, copied out of the cartridge */
-    const int *lit_a, *lit_b;      /* by the map's row: the sun's height's two terms */
+    const unsigned char *rows, *edge, *dpix, *npix;
+    const u32 *edges;              /* by an edge's code */
+    const u32 *dpal, *npal;        /* the palettes, copied out of the cartridge */
+    const short *lit_a, *lit_b;    /* by the map's row: the sun's height's two terms */
     int r, sub16;
+    int lx, ly, lz, turned;        /* the way a mirror would have to lean, and what it would give */
 } World;
 
 /* The world, pixel by pixel: the map at the pixel's row and its column,
- * which is its angle from the sun and where the sun is overhead; the day
- * or the night of it by how high the sun is there. In IWRAM, in ARM: it
- * is fifteen thousand pixels. */
+ * which is its angle from the sun and where the sun is overhead; the sun in
+ * it if it is sea, the sun's light on it, and the night over it by how high
+ * the sun is there; then the line round the world, and the air. In IWRAM,
+ * in ARM: it is eighteen thousand pixels. Worked out in eight bits and
+ * dithered to the screen's five, or the evening would be in stripes. */
 HOT static void world_rows(u16 *fb, const World *w)
 {
-    const unsigned char *dpix = w->dpix, *npix = w->npix;
-    const u16 *dpal = w->dpal, *npal = w->npal;
-    const int *lit_a = w->lit_a, *lit_b = w->lit_b;
+    static const unsigned char BAYER[4][4] = {{0, 4, 1, 5}, {6, 2, 7, 3}, {1, 5, 0, 4}, {7, 3, 6, 2}};
     const unsigned short *turns = w->turns;
-    const unsigned char *rows = w->rows;
-    int sub = w->sub16 + 32768;
-    for (int j = 0; j < 2 * w->r; j++) {
+    const unsigned char *rows = w->rows, *edge = w->edge;
+    int sub = w->sub16 + 32768, top = CY - w->r - 3;
+    for (int j = 0; j < 2 * w->r + 6; j++) {
         int x0 = w->spans[2 * j], n = w->spans[2 * j + 1];
-        u16 *px = fb + (CY - w->r + j) * SCR_W + x0;
-        for (int i = 0; i < n; i++) {
-            int t = *turns++, v = *rows++;
-            int at = v * EARTH_W + (((t + sub) & 0xFFFF) >> 7);
-            /* Android's twilight: lit down to the sun 0.03 up, in cosine,
-             * and dark from 0.10 down; 123 / 1024 is 256 / (0.13 Q14). */
-            int cz = lit_a[v] + (lit_b[v] * SINTAB[((t + 16384) & 0xFFFF) >> 6] >> 14);
-            int dark = (492 - cz) * 123 >> 10;
-            u16 c;
-            if (dark <= 0) c = dpal[dpix[at]];
-            else if (dark >= 256) c = npal[npix[at]];
-            else c = blend(dpal[dpix[at]], npal[npix[at]], dark);
-            px[i] = c;
+        u16 *px = fb + (top + j) * SCR_W + x0;
+        const unsigned char *bayer = BAYER[j & 3];
+        int lean = ((2 * (x0 - CX) + 1) * w->lx + (2 * (top + j - CY) + 1) * w->ly) >> 1;
+        for (int i = 0; i < n; i++, lean += w->lx) {
+            int t = *turns++, v = *rows++, k = *edge++;
+            u32 e = w->edges[k];
+            int r = 0, g = 0, b = 0;
+            int cz = w->lit_a[v] + (w->lit_b[v] * SINTAB[((t + 16384) & 0xFFFF) >> 6] >> 14);
+            int hi = (cz + 2048) >> 8;
+            if (hi < 0) hi = 0;
+            if (e >> 16) {
+                int at = v * EARTH_W + (((t + sub) & 0xFFFF) >> 7);
+                /* Android's twilight: lit down to the sun 0.03 up, in
+                 * cosine, and dark from 0.10 down; 123 / 1024 is 256 over
+                 * 0.13 in Q14. */
+                int dark = (492 - cz) * 123 >> 10;
+                if (dark < 256) {
+                    u32 c = w->dpal[w->dpix[at]], l = EARTH_LIGHT[hi];
+                    r = c & 255; g = c >> 8 & 255; b = c >> 16 & 255;
+                    if (c >> 24 && cz > 0) {
+                        /* The sun in the sea. */
+                        int f = k < EARTH_BESIDE ? 0 : k - EARTH_BESIDE;
+                        int far = (16384 - (lean >> 8) - (f * w->lz >> 8)) >> 5;
+                        if (far < 150) {
+                            int s = EARTH_LEAN[far < 0 ? 0 : far] * w->turned >> 8;
+                            u32 d = EARTH_DOWN[hi], u = EARTH_UP[f >> 2];
+                            int gr = s * (int)(d & 1023) * (int)(u & 1023) >> 14;
+                            int gg = s * (int)(d >> 10 & 1023) * (int)(u >> 10 & 1023) >> 14;
+                            int gb = s * (int)(d >> 20) * (int)(u >> 20) >> 14;
+                            int most = gr > gg ? gr : gg;
+                            if (gb > most) most = gb;
+                            if (most > 256) most = 256;
+                            r += ((gr > 256 ? 256 : gr) * 255 - r * most) >> 8;
+                            g += ((gg > 256 ? 256 : gg) * 255 - g * most) >> 8;
+                            b += ((gb > 256 ? 256 : gb) * 255 - b * most) >> 8;
+                        }
+                    }
+                    r = r * (int)(l & 1023) >> 8;
+                    g = g * (int)(l >> 10 & 1023) >> 8;
+                    b = b * (int)(l >> 20) >> 8;
+                }
+                if (dark > 0) {
+                    u32 c = w->npal[w->npix[at]];
+                    if (dark >= 256) { r = c & 255; g = c >> 8 & 255; b = c >> 16 & 255; }
+                    else {
+                        r += ((int)(c & 255) - r) * dark >> 8;
+                        g += ((int)(c >> 8 & 255) - g) * dark >> 8;
+                        b += ((int)(c >> 16 & 255) - b) * dark >> 8;
+                    }
+                }
+            }
+            if ((e & 0xFFFF) || (e >> 16) < 255) {
+                /* The edge: space where the world leaves off, the line. */
+                int on = (int)(e >> 16), line = e >> 8 & 255;
+                on += on >> 7;
+                r = 5 + ((r - 5) * on >> 8);
+                g = 7 + ((g - 7) * on >> 8);
+                b = 13 + ((b - 13) * on >> 8);
+                r += ((RIM >> 16) - r) * line >> 8;
+                g += ((RIM >> 8 & 255) - g) * line >> 8;
+                b += ((RIM & 255) - b) * line >> 8;
+                int a = (int)(e & 255) * EARTH_AIR_LIT[hi] >> 8;
+                if (a) {
+                    u32 c = EARTH_AIR[hi];
+                    r += ((int)(c & 1023) - r) * a >> 8;
+                    g += ((int)(c >> 10 & 1023) - g) * a >> 8;
+                    b += ((int)(c >> 20) - b) * a >> 8;
+                }
+            }
+            int d = bayer[(x0 + i) & 3];
+            r = (r + d) >> 3; g = (g + d) >> 3; b = (b + d) >> 3;
+            px[i] = (u16)((r > 31 ? 31 : r) | (g > 31 ? 31 : g) << 5 | (b > 31 ? 31 : b) << 10);
         }
     }
 }
@@ -206,34 +211,53 @@ static void draw_world(u16 *fb, const Earth *e)
 {
     World w;
     if (e->view == HEMI_GLOBE) {
-        w.spans = earth_globe_spans; w.turns = earth_globe_turns; w.rows = earth_globe_rows;
+        w.spans = earth_globe_spans; w.turns = earth_globe_turns; w.rows = earth_globe_rows; w.edge = earth_globe_edge;
     } else if (e->view == HEMI_SOUTH) {
-        w.spans = earth_south_spans; w.turns = earth_south_turns; w.rows = earth_south_rows;
+        w.spans = earth_south_spans; w.turns = earth_south_turns; w.rows = earth_south_rows; w.edge = earth_south_edge;
     } else {
-        w.spans = earth_north_spans; w.turns = earth_north_turns; w.rows = earth_north_rows;
+        w.spans = earth_north_spans; w.turns = earth_north_turns; w.rows = earth_north_rows; w.edge = earth_north_edge;
     }
     /* Out of the cartridge and onto the stack, in IWRAM, what every pixel
      * reads: the two palettes, and the sun's height's terms by row. */
-    const unsigned short *day = day_map(e->month);
-    u16 dpal[256], npal[256];
-    int lit_a[EARTH_H], lit_b[EARTH_H];
-    for (int i = 0; i < 256; i++) { dpal[i] = day[i]; npal[i] = earth_night[i]; }
+    const unsigned char *day = day_map(e->month), *night = earth_night;
+    u32 dpal[256], npal[256];
+    short lit_a[EARTH_H], lit_b[EARTH_H];
+    for (int i = 0; i < 256; i++) {
+        const unsigned char *d = day + 4 * i, *n = night + 4 * i;
+        dpal[i] = d[0] | (u32)d[1] << 8 | (u32)d[2] << 16 | (u32)d[3] << 24;
+        npal[i] = n[0] | (u32)n[1] << 8 | (u32)n[2] << 16;
+    }
     int sin_s = (int)floor(sin(e->sub_lat * RAD) * 16384.0 + 0.5);
     int cos_s = (int)floor(cos(e->sub_lat * RAD) * 16384.0 + 0.5);
     for (int v = 0; v < EARTH_H; v++) {
-        lit_a[v] = EARTH_SIN[v] * sin_s >> 14;
-        lit_b[v] = EARTH_COS[v] * cos_s >> 14;
+        lit_a[v] = (short)(EARTH_SIN[v] * sin_s >> 14);
+        lit_b[v] = (short)(EARTH_COS[v] * cos_s >> 14);
     }
-    w.dpix = (const unsigned char *)(day + 256);
-    w.npix = (const unsigned char *)(earth_night + 256);
+    w.dpix = day + 1024;
+    w.npix = night + 1024;
+    w.edges = (const u32 *)(e->view == HEMI_GLOBE ? EARTH_EDGE_BALL : EARTH_EDGE_DISC);
     w.dpal = dpal;
     w.npal = npal;
     w.lit_a = lit_a;
     w.lit_b = lit_b;
     w.r = radius(e->view);
     w.sub16 = (int)floor(e->sub_lon / 360.0 * 65536.0 + 0.5);
+    /* Half way between the sun and the eye: how a mirror has to lean; and
+     * by Fresnel, how much water gives back of a light that comes at it so
+     * (SeaGlint.paint, mirrored). */
+    double sun[3];
+    hemi_project(e->view, e->sub_lat, 0.0, sun);
+    double far = sqrt(2.0 + 2.0 * sun[2]), c = far / 2.0;
+    double in = sqrt(1.0 - (1.0 - c * c) / (1.34 * 1.34));
+    double across = (c - 1.34 * in) / (c + 1.34 * in), along = (1.34 * c - in) / (1.34 * c + in);
+    w.turned = (int)(256.0 * pow((across * across + along * along) / 2.0, 1.0 / 2.2) + 0.5);
+    w.lx = (int)floor(sun[0] / far / w.r * 4194304.0 + 0.5);            /* Q22 a pixel */
+    w.ly = (int)floor(sun[1] / far / w.r * 4194304.0 + 0.5);
+    w.lz = (int)floor((sun[2] + 1.0) / far * 16384.0 * 256.0 / (255 - EARTH_BESIDE) + 0.5);
     world_rows(fb, &w);
 }
+
+static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
 /* The beads from the middle out along a direction, from a share of the
  * radius to the rim, clear of the dot (HemisphereView.beads). */
@@ -241,7 +265,7 @@ static void beads(u16 *fb, double ux, double uy, int r, u16 c, double from, doub
 {
     for (double t = from; t < 1.0; t += BEAD_STEP) {
         if (skip > 0 && fabs(t - skip) <= BEAD_CLEAR) continue;
-        dot(fb, q8(CX + ux * r * t), q8(CY + uy * r * t), q8(0.75), c, (int)(210 * seen) * 256 / 255);
+        disc_put(fb, SCREEN, q8(CX + ux * r * t), q8(CY + uy * r * t), q8(0.72), c, (int)(230 * seen));
     }
 }
 
@@ -253,22 +277,20 @@ static void at_bearing(double deg, double dist, int *x, int *y)
 
 void hemi_draw_still(u16 *fb, int view)
 {
-    Rect box = hemi_rect();
-    fill_rect(fb, box, SPACE);
+    fill_rect(fb, SCREEN, SPACE);
     int r = radius(view), ring = ringed(view);
-    /* The globe fills the height, with no room for the sun beside it: its
-     * lit side says where the sun is, as on Android's globe opened out. */
-    if (!ring) return;
     int x, y;
     /* The sun, on the right: nailed there, where noon would be. */
-    at_bearing(0.0, r + MARKS_OUT, &x, &y);
-    dot(fb, x, y, q8(3.0), SUN, 256);
+    at_bearing(0.0, r + (ring ? MARKS_OUT : MARKS_OUT + 3), &x, &y);
+    disc_put(fb, SCREEN, x, y, q8(3.4), SUN, 256);
     for (int i = 0; i < 8; i++) {
         double a = i * 45.0 * RAD;
-        draw_stroke(fb, box, x + q8(cos(a) * 4.2), y + q8(sin(a) * 4.2),
-                    x + q8(cos(a) * 6.0), y + q8(sin(a) * 6.0), q8(0.3), 0,
+        draw_stroke(fb, SCREEN, x + q8(cos(a) * 4.7), y + q8(sin(a) * 4.7),
+                    x + q8(cos(a) * 6.5), y + q8(sin(a) * 6.5), q8(0.35), 0,
                     blend(SPACE, SUN, 150));
     }
+    /* The globe has no ring: the angle round it is no longitude. */
+    if (!ring) return;
     /* The twenty-four hours of the sun round the outside, on the views
      * from over a pole, where the angle round the disc is a longitude. */
     double rr = r + RING_IN;
@@ -276,34 +298,31 @@ void hemi_draw_still(u16 *fb, int view)
         double a = hemi_bearing(view, hour) * RAD, dx = cos(a), dy = -sin(a);
         int major = hour % 6 == 0;
         double len = major ? 3.5 : 2.0;
-        draw_stroke(fb, box, q8(CX + dx * rr), q8(CY + dy * rr), q8(CX + dx * (rr + len)),
+        draw_stroke(fb, SCREEN, q8(CX + dx * rr), q8(CY + dy * rr), q8(CX + dx * (rr + len)),
                     q8(CY + dy * (rr + len)), q8(major ? 0.45 : 0.3), 0,
                     blend(SPACE, TICK, major ? 235 : 150));
         if (hour % 3 || hour == 12) continue;
-        char s[3] = {0};
-        if (hour >= 10) { s[0] = (char)('0' + hour / 10); s[1] = (char)('0' + hour % 10); }
-        else s[0] = (char)('0' + hour);
-        double na = r + MARKS_OUT;
-        draw_text(fb, box, (int)floor(CX + dx * na - text_width(s, FONT_5X7) / 2.0 + 0.5),
-                  (int)floor(CY + dy * na - 3.0), s, FONT_5X7, NUMERAL);
+        char s[4];
+        *w_num(s, hour) = 0;
+        double na = r + MARKS_OUT + 1.0;
+        text_put(fb, SCREEN, q8(CX + dx * na) - text_wide(&F_SMALL, s) / 2, (int)floor(CY + dy * na + 3.8),
+                 s, &F_SMALL, NUMERAL, 230);
     }
 }
 
 void hemi_draw(u16 *fb, const u16 *still, const Earth *e)
 {
-    Rect box = hemi_rect();
-    copy_rect(fb, still, box);
+    copy_rect(fb, still, hemi_rect());
     int r = radius(e->view), ring = ringed(e->view);
     draw_world(fb, e);
-    /* The rim, over the world's ragged edge. */
-    circle(fb, CX * 256, CY * 256, r * 256, q8(0.45), RIM, 190 * 256 / 255);
     double marks = r + MARKS_OUT;
     int x, y;
     /* The moon, at the hour its own meridian keeps, with its phase. */
     if (ring) {
         at_bearing(hemi_bearing(e->view, 12.0 + e->moon_east / 15.0), marks, &x, &y);
-        circle(fb, x, y, q8(2.6), q8(0.35), MOON, 200);
-        draw_moon(fb, box, x, y, q8(2.6), e->moon_phase, MOON, SPACE);
+        disc_put(fb, SCREEN, x, y, q8(4.6), SPACE, 256);          /* over a number, if it is on one */
+        ring_put(fb, SCREEN, x, y, q8(3.0), q8(0.35), MOON, 120);
+        draw_moon(fb, SCREEN, x, y, q8(3.0), e->moon_phase, MOON, SPACE);
     }
 
     /* You: the dot and its ring, faint round the back of the world. */
@@ -319,57 +338,34 @@ void hemi_draw(u16 *fb, const u16 *still, const Earth *e)
         if (l2 > 1e-6) beads(fb, of[0] / l2, of[1] / l2, r, OFFICIAL, OFFICIAL_FROM, 0, seen);
     }
     int yx = q8(CX + at[0] * r), yy = q8(CY + at[1] * r);
-    dot(fb, yx, yy, q8(r * 0.024 < 1.2 ? 1.2 : r * 0.024), YOU, (int)(256 * seen));
-    circle(fb, yx, yy, q8(r * 0.055 < 3.0 ? 3.0 : r * 0.055), q8(0.4), YOU, (int)(256 * seen));
+    disc_put(fb, SCREEN, yx, yy, q8(r * 0.024 < 1.3 ? 1.3 : r * 0.024), YOU, (int)(256 * seen));
+    ring_put(fb, SCREEN, yx, yy, q8(r * 0.055 < 3.3 ? 3.3 : r * 0.055), q8(0.45), YOU, (int)(256 * seen));
 }
 
-/* ---- the panel ------------------------------------------------------------ */
+/* ---- the corners ------------------------------------------------------------ */
 
-static char *put2(char *p, int v) { *p++ = (char)('0' + v / 10 % 10); *p++ = (char)('0' + v % 10); return p; }
-
-static void hhmm(char *buf, int minutes)
+int hemi_write(u16 *fb, EarthNote *was, const EarthNote *now, Rect *dirty)
 {
-    char *p = put2(buf, minutes / 60);
-    *p++ = ':';
-    p = put2(p, minutes % 60);
-    *p = 0;
-}
-
-void hemi_draw_panel(u16 *fb, const EarthPanel *p, int level)
-{
-    Rect clip = hemi_panel_rect(level == HP_MINUTE ? SP_TIME : level);
-    fill_rect(fb, clip, PAGE_BG);
     char buf[24];
-    int x = 6;
-    int big = segments_width("00:00", 22);
-    if (level != SP_SECONDS) {
-        hhmm(buf, p->clock / 60);
-        draw_segments(fb, clip, x, 22, 22, buf, TEXT_1, UNLIT);
+    int n = 0, all = !was->name;
+    if (was->name != now->name) {
+        dirty[n++] = around_name(fb, now->name, INK, SPACE);
+        place_fmt_lat(buf, now->lat);
+        dirty[n++] = around_about(fb, 0, buf, SPACE);
+        place_fmt_lon(buf, now->lon);
+        dirty[n++] = around_about(fb, 1, buf, SPACE);
     }
-    put2(buf, p->clock % 60)[0] = 0;
-    draw_segments(fb, clip, x + big - segments_width(buf, 12), 50, 12, buf, TEXT_1, UNLIT);
-    if (level == HP_MINUTE) {
-        /* And the sun's time where you are, which changes with it. */
-        Rect sol = {x + 48, 102, hemi_panel_rect(SP_ALL).x1, 109};
-        fill_rect(fb, sol, PAGE_BG);
-        hhmm(buf, p->solar);
-        draw_text(fb, sol, x + 48, 102, buf, FONT_5X7, TEXT_1);
-        return;
+    /* The two hours, in the colours of the beads that point at them. */
+    if (all || was->clock != now->clock) {
+        *w_hhmm(buf, now->clock) = 0;
+        dirty[n++] = around_line(fb, TOP_RIGHT, 3, 21, 17, buf, &F_BOLD, INK, SPACE);
     }
-    if (level != SP_ALL) return;
-    static const char *const VIEW[HEMI_VIEWS] = {"NORTE", "SUR", "GLOBO"};
-    draw_text(fb, clip, x, 8, "HORA", FONT_5X7, TEXT_2);
-    draw_text(fb, clip, x, 70, p->name, FONT_5X7, TEXT_1);
-    place_fmt_lat(buf, p->lat);
-    draw_text(fb, clip, x, 80, buf, FONT_5X7, TEXT_2);
-    place_fmt_lon(buf, p->lon);
-    draw_text(fb, clip, x, 89, buf, FONT_5X7, TEXT_2);
-    draw_text(fb, clip, x, 102, "SOL", FONT_5X7, TEXT_2);
-    hhmm(buf, p->solar);
-    draw_text(fb, clip, x + 48, 102, buf, FONT_5X7, TEXT_1);
-    draw_text(fb, clip, x, 112, "VISTA", FONT_5X7, TEXT_2);
-    draw_text(fb, clip, x + 36, 112, VIEW[p->view], FONT_5X7, TEXT_1);
-    draw_text(fb, clip, x, 130, "↑↓ LUGAR", FONT_5X7, TEXT_2);
-    draw_text(fb, clip, x, 140, "A VISTA", FONT_5X7, TEXT_2);
-    draw_text(fb, clip, x, 150, "L R  ESFERA", FONT_5X7, TEXT_2);
+    if (all) dirty[n++] = around_line(fb, TOP_RIGHT, 21, 31, 28, "hora oficial", &F_TINY, OFFICIAL, SPACE);
+    if (all || was->solar != now->solar) {
+        *w_hhmm(buf, now->solar) = 0;
+        dirty[n++] = around_line(fb, LOW_RIGHT, 134, 148, 146, buf, &F_BOLD, INK, SPACE);
+    }
+    if (all) dirty[n++] = around_line(fb, LOW_RIGHT, 148, 158, 156, "hora solar", &F_TINY, blend(YOU, INK, 40), SPACE);
+    *was = *now;
+    return n;
 }

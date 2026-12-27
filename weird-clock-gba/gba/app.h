@@ -1,0 +1,126 @@
+/* app.h — what the cards of the console have in common (gba/): this
+ * frame's buttons and time, what is saved, and how one card gives way to
+ * another.
+ *
+ *   main.c      the frame, what rings, and which card the buttons are for
+ *   faces.c     the clock's faces: hands, digits, sundial, earth, orrery;
+ *               and its settings
+ *   watches.c   the stopwatch, the countdown and the hourglass
+ *   agenda.c    the alarms, the calendar and its days, their editors, and
+ *               what rings
+ *   help.c      what the hints say on each of them
+ *
+ * A card is a few functions: draw it all, in `back` (stage.h) and whatever
+ * else it keeps; bring it up to date; and take its buttons. One with a dial
+ * that glides from another's place also puts itself together again once it
+ * is there, from the bare dial it left in `plain`. */
+#ifndef APP_H
+#define APP_H
+
+#include "../src/screens.h"
+#include "../src/save.h"
+#include "../src/wind.h"
+#include "../src/keys.h"
+#include "../src/words.h"
+#include "../src/place.h"
+#include "clock.h"
+#include "stage.h"
+
+/* This frame. */
+typedef struct {
+    unsigned held, hit, released;    /* the buttons (keys.h) */
+    int frac;                        /* of the second, Q16 */
+    ms_t now;                        /* the chronographs' clock */
+    int frames;                      /* how many since the last pass */
+} Pass;
+extern Pass in;
+
+extern SaveData sd;
+void save_now(void);
+
+/* The card on the screen, and its dial. */
+extern Screen scr;
+extern Wind wind;
+
+typedef struct {
+    void (*draw)(void);
+    void (*update)(void);
+    void (*keys)(void);
+    void (*settle)(void);
+    u16 page;                        /* the colour behind it */
+} Card;
+extern const Card CLOCK_CARD, DIGITAL_CARD, SUNDIAL_CARD, HEMI_CARD, ORRERY_CARD, SETTINGS_CARD, SET_CARD;
+extern const Card STOPWATCH_CARD, COUNTDOWN_CARD, HOURGLASS_CARD;
+extern const Card ALARMS_CARD, ALARM_EDIT_CARD, CALENDAR_CARD, DAY_CARD, REM_EDIT_CARD, RING_CARD;
+
+/* To another card, or to the same one drawn again. At once; dissolving into
+ * the page and out of it; the hands travelling from one dial to the next's,
+ * and the dial with them if its place is another (ClockView's hand-over);
+ * or pushed out by it, from a side (stage.h, FROM_*). */
+enum { CUT = -1, DISSOLVE = -2, HAND_OVER = -3 };
+#define HAND_OVER_MS 700
+void go(int mode, int how);
+/* To a card of the six, by where it is (main.c). */
+void go_card(int col, int row, int how);
+#define IS_FACE(m) ((m) == MODE_CLOCK || (m) == MODE_DIGITAL || (m) == MODE_SUNDIAL || \
+                    (m) == MODE_HEMI || (m) == MODE_ORRERY)
+/* The mode of the clock's face, as saved. */
+int face_mode(void);
+
+/* ---- the hands ------------------------------------------------------------------
+ * Of any card with a dial: the card says where they should be, and these
+ * put them there, over the cache, where they were and are. */
+void hands_draw(const u16 at[HANDS]);         /* all of them, on a fresh dial */
+void hands_move(const u16 at[HANDS]);         /* those that are not there */
+/* Something of the dial redrawn in the cache, brought to the picture under
+ * the hands. */
+void hands_over(Rect r);
+/* While they travel: whether they do, and whether the dial does with them,
+ * which is then all there is on the card. */
+int travelling(void), gliding(void);
+
+/* A form's dial, drawn; and then, every frame, on its way to a minute of
+ * the day. And all of a form but its dial, to the screen. */
+void form_dial_draw(int minute);
+void form_dial_move(int minute);
+void form_marks(void);
+
+/* ---- what rings (agenda.c) ------------------------------------------------------ */
+#define alarms (sd.alarms)
+#define reminders (sd.reminders)
+/* What rings next, worked out again: after any change, or a new time. */
+void recompute_next(void);
+/* The next alarm, put off or not: local seconds, or NEVER. */
+u32 next_ring(void);
+extern u32 snooze_at;                /* when the one put off rings again, or NEVER */
+void snooze_forget(void);
+/* Every frame: whatever is due rings, on whatever card. */
+void ring_tick(void);
+
+/* ---- shared by the cards ------------------------------------------------------- */
+/* The dial everyone is to wear, from the save. */
+void apply_look(void);
+const Theme *theme_now(void);
+/* The place is another: the clock is taken to show its time. */
+void place_changed(void);
+/* The watches (watches.c). */
+void watches_init(void);
+void watches_tick(void);             /* every frame, whatever the card: the countdown runs out */
+u32 countdown_length(void);
+/* The calendar, to open on this month. */
+void calendar_today(void);
+/* The screen that sets the time, when there is none yet. */
+void set_clock_first(void);
+/* How far round the hourglass is, being turned over; or 0. */
+int glass_angle(u16 *angle);
+/* Whether the chronograph on the screen runs, or has nothing on it. */
+int watch_running(void), watch_at_zero(void);
+/* What the buttons do on the card there is now, as it is now (help.c); and
+ * that it has just come, or that a button does nothing on it. */
+void help_card(void);
+void help_arrived(void);
+void help_wanted(void);
+void help_winding(void);
+int calendar_on_days(void);
+
+#endif

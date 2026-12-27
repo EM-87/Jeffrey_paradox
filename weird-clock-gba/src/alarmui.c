@@ -1,28 +1,12 @@
 /* alarmui.c — see alarmui.h. */
 #include "alarmui.h"
 #include "civil.h"
+#include "form.h"
 #include "keys.h"
 #include "setclock.h"
-
-#define DIM HEX(0x3A4258)            /* a day not in the alarm */
-#define SEL_BG HEX(0x1E2436)         /* the selected row */
-
-static char *put2(char *p, int v) { *p++ = (char)('0' + v / 10 % 10); *p++ = (char)('0' + v % 10); return p; }
-static char *puts_(char *p, const char *s) { while (*s) *p++ = *s++; return p; }
-static char *putn(char *p, int v)
-{
-    char t[12];
-    int n = 0;
-    do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v);
-    while (n) *p++ = t[--n];
-    return p;
-}
-static char *hhmm(char *p, int m) { p = put2(p, m / 60); *p++ = ':'; return put2(p, m % 60); }
-
-static const char *const WDAY[] = {"DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"};
-/* Monday first, as a Spanish week: the letter and its bit. */
-static const char DAYCH[7] = {'L', 'M', 'X', 'J', 'V', 'S', 'D'};
-static int day_bit(int d) { return (d + 1) % 7; }
+#include "shape.h"
+#include "text.h"
+#include "words.h"
 
 /* ---- the card ---------------------------------------------------------- */
 
@@ -39,7 +23,7 @@ int list_selected(const AlarmList *l, const Alarms *as)
     return order[l->sel < n ? l->sel : n - 1];
 }
 
-#define ROWS 5
+#define ROWS FORM_ROWS
 
 static int free_slot(const Alarms *as)
 {
@@ -52,6 +36,7 @@ int list_step(AlarmList *l, Alarms *as, unsigned held, unsigned hit, u32 now, in
     int order[MAX_ALARMS], n = alarms_sorted(as, order);
     int res = LIST_NONE;
     if (l->sel >= n) l->sel = n ? n - 1 : 0;
+    if (l->knob) l->knob--;
     if (l->offer) {
         l->offer--;
         if (!l->offer) res = LIST_MOVED;
@@ -78,6 +63,7 @@ int list_step(AlarmList *l, Alarms *as, unsigned held, unsigned hit, u32 now, in
     Alarm *a = &as->a[i];
     if (hit & K_A) { *slot = i; return LIST_EDIT; }
     if (hit & K_L) {
+        l->knob = KNOB_FRAMES;
         if (l->offer && l->offer_id == a->id && !a->enabled) {
             alarm_skip_next(a, now);
             l->offer = 0;
@@ -201,205 +187,232 @@ int edit_step(AlarmEdit *e, unsigned held, unsigned hit, unsigned released)
     return AE_EDITING;
 }
 
-/* ---- labels ------------------------------------------------------------ */
+/* ---- what they say ------------------------------------------------------- */
 
 void alarm_label(char *buf, const Alarm *a, u32 now)
 {
     char *p = buf;
-    if (!a->enabled) { p = puts_(p, "APAGADA"); *p = 0; return; }
-    u32 d = alarm_next(a, now) - now;
-    p = puts_(p, "EN ");
-    if (d >= 2 * 86400u) { p = putn(p, (int)(d / 86400u)); p = puts_(p, " DÍAS"); }
-    else {
-        u32 m = (d + 59) / 60;
-        p = putn(p, (int)(m / 60));
-        *p++ = 'H';
-        p = put2(p, (int)(m % 60));
-    }
+    if (!a->enabled) p = w_str(p, "apagada");
+    else if (alarm_skipping(a, now)) p = w_str(p, "se salta la próxima");
+    else p = w_in(p, alarm_next(a, now) - now);
     *p = 0;
 }
 
-void alarm_note(char *buf, const Alarms *as, u32 now)
+int alarm_note(char *buf, const Alarms *as, u32 now)
 {
     u32 at;
-    char *p = buf;
-    if (alarms_next(as, now, &at) < 0) { p = puts_(p, "NINGUNA"); *p = 0; return; }
-    DateTime t;
-    civil_from_secs(at, &t);
-    p = puts_(p, WDAY[t.wday]);
-    *p++ = ' ';
-    p = hhmm(p, t.hour * 60 + t.min);
-    *p = 0;
+    buf[0] = 0;
+    if (alarms_next(as, now, &at) < 0 || at - now > 86400u) return 0;
+    *w_hhmm(buf, (int)(at % 86400u / 60)) = 0;
+    return 1;
 }
 
-/* ---- drawing ----------------------------------------------------------- */
+/* ---- the list --------------------------------------------------------------- */
 
-Rect alarmui_panel(void) { Rect r = {0, 0, 86, 152}; return r; }
+static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
-static void days_text(char *buf, int days)
+static void put_switch(u16 *fb, int row, int on, int knob)
 {
-    char *p = buf;
-    for (int d = 0; d < 7; d++) *p++ = (days >> day_bit(d) & 1) ? DAYCH[d] : '.';
-    *p = 0;
+    Rect c = form_card_rect(row);
+    int gone = 256 - 256 * knob / KNOB_FRAMES;
+    /* The knob slows as it lands. */
+    gone = 256 - (256 - gone) * (256 - gone) / 256;
+    toggle_put(fb, SCREEN, c.x1 - 30, c.y0 + 15, on ? gone : 256 - gone, 0);
 }
 
-static const char *days_name(int days)
+static int row_of(const AlarmList *l, const Alarms *as)
 {
-    return days == ALL_DAYS ? "CADA DÍA" : days == WEEKDAYS ? "LABORABLES" :
-           days == WEEKENDS ? "FIN DE SEMANA" : days == 0 ? "UNA VEZ" : "";
+    int order[MAX_ALARMS], n = alarms_sorted(as, order);
+    return (l->sel < n ? l->sel : n - 1) - l->top;
+}
+
+Rect alarmui_switch_rect(const AlarmList *l, const Alarms *as)
+{
+    Rect c = form_card_rect(row_of(l, as));
+    Rect r = {c.x1 - 31, c.y0 + 14, c.x1 - 7, c.y0 + 28};
+    return r;
+}
+
+void alarmui_draw_switch(u16 *fb, const Alarms *as, const AlarmList *l)
+{
+    int i = list_selected(l, as);
+    if (i < 0) return;
+    fill_rect(fb, alarmui_switch_rect(l, as), CARD_UP);
+    put_switch(fb, row_of(l, as), as->a[i].enabled, l->knob);
+}
+
+/* The week's letters, the days it rings on lit. */
+static int put_days(u16 *fb, int x, int y, int days, u16 lit, u16 off)
+{
+    for (int d = 0; d < 7; d++, x += 9)
+        text_mid(fb, SCREEN, x + 4, y, DAY_LETTER[d], &F_TINY, days >> day_bit(d) & 1 ? lit : off);
+    return x;
 }
 
 void alarmui_draw_list(u16 *fb, const Alarms *as, const AlarmList *l, u32 now)
 {
-    Rect r = alarmui_panel();
-    fill_rect(fb, r, PAGE_BG);
-    draw_text(fb, r, 6, 8, "ALARMAS", FONT_5X7, TEXT_2);
+    fill_rect(fb, SCREEN, PAGE_BG);
+    form_title(fb, "Alarmas");
+    form_new(fb);
     int order[MAX_ALARMS], n = alarms_sorted(as, order);
-    char buf[24];
-    if (!n) {
-        draw_text(fb, r, 6, 30, "NINGUNA", FONT_5X7, TEXT_1);
-    }
+    if (!n) form_empty(fb, ICON_ALARM, "Sin alarmas", GR " para añadir una");
+    form_scroll(fb, l->top, n);
     for (int k = 0; k < ROWS && l->top + k < n; k++) {
-        int i = order[l->top + k];
-        const Alarm *a = &as->a[i];
-        int y = 22 + 20 * k;
-        if (l->top + k == l->sel) {
-            Rect row = {0, y - 2, 86, y + 18};
-            fill_rect(fb, row, SEL_BG);
-            Rect bar = {0, y - 2, 2, y + 18};
-            fill_rect(fb, bar, ACCENT);
-        }
-        u16 c = a->enabled ? TEXT_1 : DIM;
+        const Alarm *a = &as->a[order[l->top + k]];
+        int sel = l->top + k == l->sel, on = a->enabled;
+        Rect c = form_card_rect(k);
+        form_card(fb, k, sel);
         u16 t[MAX_TIMES];
-        int nt = alarm_all_times(a, t);
-        char *p = hhmm(buf, t[0]);
-        if (nt > 1) { p = puts_(p, " +"); p = putn(p, nt - 1); }
-        *p = 0;
-        draw_text(fb, r, 6, y, buf, FONT_5X7, c);
-        /* The switch: lit or not. */
-        Rect sw = {74, y + 1, 82, y + 6};
-        fill_rect(fb, sw, a->enabled ? ACCENT : DIM);
-        if (a->enabled && alarm_skipping(a, now)) {
-            draw_text(fb, r, 6, y + 9, "SALTA LA PRÓX", FONT_5X7, ACCENT);
-        } else {
-            if (a->label[0]) draw_text(fb, r, 6, y + 9, a->label, FONT_5X7, a->enabled ? TEXT_2 : DIM);
-            else {
-                if (alarm_once(a)) puts_(buf, "UNA VEZ")[0] = 0;
-                else days_text(buf, a->days);
-                draw_text(fb, r, 6, y + 9, buf, FONT_5X7, a->enabled ? TEXT_2 : DIM);
-            }
+        int nt = alarm_all_times(a, t), x = c.x0 + 43;
+        dial_draw_coin(fb, SCREEN, c.x0 + 22, (c.y0 + c.y1) / 2, 15, t[0], !on);
+        text_fit(fb, SCREEN, x, c.y0 + 14, a->label[0] ? a->label : "Alarma", &F_TEXT, on ? INK : INK_2, 92);
+        char buf[48], *p;
+        int offer = sel && l->offer && a->id == l->offer_id && !on;
+        if (offer) keys_put(fb, SCREEN, x, c.y0 + 25, GL " saltar solo la próxima", &F_SMALL, ACCENT, ACCENT);
+        else {
+            alarm_label(buf, a, now);
+            text_left(fb, SCREEN, x, c.y0 + 25, buf, &F_SMALL, on ? ACCENT : INK_3);
         }
+        if (alarm_once(a)) x = text_put(fb, SCREEN, x * 256, c.y0 + 36, "una vez", &F_TINY, on ? INK_2 : INK_3, 256) >> 8;
+        else x = put_days(fb, x, c.y0 + 36, a->days, on ? ACCENT : INK_3, on ? INK_3 : CARD_LINE);
+        if (nt > 1) {
+            /* The other one, or how many more. */
+            p = w_str(buf, nt == 2 ? "y a las " : "y otras ");
+            p = nt == 2 ? w_hhmm(p, t[1]) : w_num(p, nt - 1);
+            *p = 0;
+            text_left(fb, SCREEN, x + 5, c.y0 + 36, buf, &F_TINY, on ? INK_2 : INK_3);
+        }
+        if (!offer) {
+            *w_hhmm(buf, t[0]) = 0;
+            text_right(fb, SCREEN, c.x1 - 49, c.y0 + 28, buf, &F_MID, on ? INK : INK_3);
+        }
+        if (sel) icon_put(fb, SCREEN, c.x1 - 39, c.y0 + 21, KEY_L, &F_KEYS, INK_2, 256);
+        put_switch(fb, k, on, sel ? l->knob : 0);
     }
-    int sel = list_selected(l, as);
-    int offer = l->offer && sel >= 0 && as->a[sel].id == l->offer_id && !as->a[sel].enabled;
-    draw_text(fb, r, 6, 124, n ? "A  EDITA" : "", FONT_5X7, TEXT_2);
-    draw_text(fb, r, 6, 134, "R  NUEVA", FONT_5X7, TEXT_2);
-    if (offer) draw_text(fb, r, 2, 144, "L SOLO PRÓXIMA", FONT_5X7, ACCENT);
-    else if (sel >= 0)
-        draw_text(fb, r, 6, 144, as->a[sel].enabled ? "L  APAGA" : "L  ENCIENDE", FONT_5X7, TEXT_2);
+}
+
+/* ---- the editor ------------------------------------------------------------- */
+
+Rect form_line(int k)
+{
+    int y = COLUMN_TOP + FORM_ROW_H * k;
+    Rect r = {COLUMN_LEFT, y, COLUMN_RIGHT, y + FORM_ROW_H};
+    return r;
+}
+
+void form_hour(u16 *fb, int minute, const char *aside, int on)
+{
+    Rect r = {COLUMN_LEFT, 20, COLUMN_RIGHT, COLUMN_TOP - 2};
+    if (on) form_cursor(fb, r);
+    if (minute >= 0) {
+        char buf[8];
+        *w_hhmm(buf, minute) = 0;
+        text_left(fb, SCREEN, r.x0 + 6, r.y0 + 21, buf, &F_MID, on ? CYAN : INK);
+    } else {
+        icon_put(fb, SCREEN, r.x0 + 13, r.y0 + 13, ICON_PLUS, &F_ICON, CYAN, 256);
+        text_left(fb, SCREEN, r.x0 + 23, r.y0 + 17, "otra hora", &F_TEXT, CYAN);
+    }
+    if (aside) text_right(fb, SCREEN, r.x1 - 7, r.y0 + 17, aside, &F_SMALL, INK_2);
+}
+
+static void draw_days(u16 *fb, const AlarmEdit *e, int y)
+{
+    for (int d = 0; d < 7; d++) {
+        int x = COLUMN_LEFT + 2 + 16 * d, in = e->w.days >> day_bit(d) & 1;
+        Rect r = {x, y, x + 15, y + 15};
+        if (in) box_round(fb, SCREEN, r, 7, PRIMARY_BOX, 256);
+        if (e->field == F_DAYS && d == e->day)
+            ring_put(fb, SCREEN, x * 256 + 1920, y * 256 + 1920, 7 * 256, 150, PRIMARY, 256);
+        text_mid(fb, SCREEN, x + 7, y + 11, DAY_LETTER[d], &F_TINY, in ? ON_BOX : INK_2);
+    }
 }
 
 void alarmui_draw_edit(u16 *fb, const AlarmEdit *e)
 {
-    if (e->typing) { kb_draw(fb, &e->kb, "NOMBRE"); return; }
-    Rect r = alarmui_panel();
-    fill_rect(fb, r, PAGE_BG);
+    if (e->typing) { kb_draw(fb, &e->kb, "Nombre de la alarma"); return; }
     const Alarm *w = &e->w;
-    char buf[24], *p;
-    draw_text(fb, r, 6, 6, e->slot >= 0 && e->slot < MAX_ALARMS ? "ALARMA" : "NUEVA ALARMA",
-              FONT_5X7, ACCENT);
-#define FC(f) (e->field == (f) ? ACCENT : TEXT_1)
-#define MARK(f, y) if (e->field == (f)) draw_text(fb, r, 0, (y), ">", FONT_5X7, ACCENT)
-    /* The hours: the one shown, which of how many, or the new one. */
-    MARK(F_TIME, 17);
-    if (e->t < w->ntimes) {
-        p = hhmm(buf, w->times[e->t]);
-        if (w->ntimes > 1) { p = puts_(p, "  "); p = putn(p, e->t + 1); *p++ = '/'; p = putn(p, w->ntimes); }
-    } else p = puts_(buf, "+ OTRA HORA");
-    *p = 0;
-    draw_text(fb, r, 8, 17, buf, FONT_5X7, FC(F_TIME));
+    char buf[32], *p;
+    fill_rect(fb, (Rect){0, 0, SCR_W, 20}, PAGE_BG);
+    fill_rect(fb, (Rect){COLUMN_LEFT - 2, 20, SCR_W, 138}, PAGE_BG);
+    form_title(fb, e->slot >= 0 && e->slot < MAX_ALARMS ? "Alarma" : "Nueva alarma");
 
-    MARK(F_DAYS, 28);
-    for (int d = 0; d < 7; d++) {
-        char ch[2] = {DAYCH[d], 0};
-        int x = 8 + 11 * d;
-        draw_text(fb, r, x, 28, ch, FONT_5X7, (w->days >> day_bit(d) & 1) ? FC(F_DAYS) : DIM);
-        if (e->field == F_DAYS && d == e->day) {
-            Rect u = {x, 36, x + 5, 37};
-            fill_rect(fb, u, ACCENT);
-        }
+    /* The hour, and which of how many; or the new one. */
+    int there = e->t < w->ntimes;
+    p = buf;
+    if (w->ntimes > 1 && there) {
+        p = w_num(p, e->t + 1);
+        p = w_str(p, " de ");
+        p = w_num(p, w->ntimes);
     }
-    draw_text(fb, r, 8, 38, days_name(w->days), FONT_5X7, TEXT_2);
-
-    MARK(F_LABEL, 50);
-    draw_text(fb, r, 8, 50, w->label[0] ? w->label : "SIN NOMBRE", FONT_5X7,
-              w->label[0] ? FC(F_LABEL) : (e->field == F_LABEL ? ACCENT : TEXT_2));
-    MARK(F_SNOOZE, 60);
-    if (w->snooze) { p = puts_(buf, "POSPONER "); p = putn(p, w->snooze); p = puts_(p, "'"); }
-    else p = puts_(buf, "SIN POSPONER");
     *p = 0;
-    draw_text(fb, r, 8, 60, buf, FONT_5X7, FC(F_SNOOZE));
-
-    MARK(F_LIMIT, 70);
-    if (w->snooze_limit) { p = puts_(buf, "HASTA "); p = putn(p, w->snooze_limit); p = puts_(p, " VECES"); }
-    else p = puts_(buf, "SIN LÍMITE");
+    form_hour(fb, there ? w->times[e->t] : -1, buf, e->field == F_TIME);
+    draw_days(fb, e, COLUMN_TOP);
+    Rect r = form_line(1);
+    r.y0 += 4; r.y1 += 4;
+#define NEXT r.y0 += FORM_ROW_H + 1, r.y1 += FORM_ROW_H + 1
+    form_row(fb, r, "Nombre", w->label[0] ? w->label : "ninguno", e->field == F_LABEL, 0);
+    NEXT;
+    p = buf;
+    if (w->snooze) { p = w_num(p, w->snooze); p = w_str(p, " min"); }
+    else p = w_str(p, "no");
     *p = 0;
-    draw_text(fb, r, 8, 70, buf, FONT_5X7, w->snooze ? FC(F_LIMIT) : DIM);
-
+    form_row(fb, r, "Posponer", buf, e->field == F_SNOOZE, 0);
+    NEXT;
+    p = buf;
+    if (w->snooze_limit) { p = w_num(p, w->snooze_limit); p = w_str(p, w->snooze_limit > 1 ? " veces" : " vez"); }
+    else p = w_str(p, "sin límite");
+    *p = 0;
+    form_row(fb, r, "Como mucho", buf, e->field == F_LIMIT, !w->snooze);
+    NEXT;
     if (nfields(e) > 5) {
-        MARK(F_DELETE, 80);
-        draw_text(fb, r, 8, 80, "BORRAR", FONT_5X7, e->field == F_DELETE ? HEX(0xFF5252) : TEXT_2);
+        if (e->field == F_DELETE) form_cursor(fb, r);
+        text_left(fb, SCREEN, r.x0 + 6, r.y0 + 11, "Eliminar", &F_SMALL, e->field == F_DELETE ? RED : INK_2);
     }
 
-    /* What the buttons do here: three lines for the field, then the rest. */
-    const char *h[3] = {"", "", ""};
+    const char *h = "";
     switch (e->field) {
     case F_TIME:
-        if (e->t < w->ntimes) {
-            h[0] = "↑↓  MINUTO"; h[1] = "A+↑↓  HORA";
-            h[2] = e->t > 0 ? "A  LA QUITA" : "←→  OTRA HORA";
-        } else { h[0] = "A  LA AÑADE"; h[1] = "←→  LAS HORAS"; }
+        if (!there) h = GA " la añade   " GLR " las horas";
+        else if (e->t > 0) h = GUD " minuto   " GA GUD " hora   " GA " la quita";
+        else h = GUD " minuto   " GA GUD " hora   " GLR " otra hora";
         break;
-    case F_DAYS: h[0] = "←→  DÍA"; h[1] = "A  SÍ / NO"; h[2] = "↑↓  SEMANA"; break;
-    case F_LABEL: h[0] = "A  ESCRIBE"; break;
-    case F_SNOOZE: case F_LIMIT: h[0] = "↑↓  CAMBIA"; break;
-    case F_DELETE: h[0] = "A  BORRA"; break;
+    case F_DAYS: h = GLR " día   " GA " sí o no   " GUD " laborables, todos…"; break;
+    case F_LABEL: h = GA " escribirlo"; break;
+    case F_SNOOZE: case F_LIMIT: h = GUD " cambiar"; break;
+    case F_DELETE: h = GA " eliminar esta alarma"; break;
     }
-    for (int i = 0; i < 3; i++) draw_text(fb, r, 6, 93 + 10 * i, h[i], FONT_5X7, TEXT_2);
-    draw_text(fb, r, 6, 124, "L R  CAMPO", FONT_5X7, TEXT_2);
-    draw_text(fb, r, 6, 134, "START  GUARDA", FONT_5X7, TEXT_2);
-    draw_text(fb, r, 6, 144, "B  SALE", FONT_5X7, TEXT_2);
+    form_legend(fb, h, GL GR " campo   " GSTART " guardar   " GB " salir");
 }
 
-void alarmui_draw_ring(u16 *fb, const char *title, const char *label, int minute_of_day,
-                       int snoozes, int snooze_min, int can_snooze)
+/* ---- ringing ------------------------------------------------------------------ */
+
+static void pill(u16 *fb, Rect r, const char *s, u16 box, u16 ink)
 {
-    Rect r = alarmui_panel();
-    fill_rect(fb, r, PAGE_BG);
-    char buf[24], *p;
-    draw_text(fb, r, 6, 8, title, FONT_5X7, ACCENT);
-    if (label && label[0]) draw_text(fb, r, 6, 56, label, FONT_5X7, TEXT_1);
-    p = hhmm(buf, minute_of_day);
-    *p = 0;
-    draw_text_turned(fb, r, 40, 36, buf, 2, 0, TEXT_1, 256, FONT_5X7);
+    box_round(fb, SCREEN, r, (r.y1 - r.y0) / 2, box, 256);
+    keys_put(fb, SCREEN, (r.x0 + r.x1 - keys_wide(s, &F_TEXT)) / 2, (r.y0 + r.y1) / 2 + 4, s, &F_TEXT, ink, ink);
+}
+
+void alarmui_draw_ring(u16 *fb, const char *label, int minute, int snoozes, int snooze_min, int can, int bell)
+{
+    fill_rect(fb, SCREEN, PAGE_BG);
+    if (bell) bell_put(fb, 120, 28);
+    char buf[48], *p;
+    *w_hhmm(buf, minute) = 0;
+    text_mid(fb, SCREEN, 120, 88, buf, &F_BIG, INK);
+    p = w_str(buf, label);
     if (snoozes) {
-        p = puts_(buf, "POSPUESTA ");
-        p = putn(p, snoozes);
-        *p = 0;
-        draw_text(fb, r, 6, 70, buf, FONT_5X7, TEXT_2);
+        p = w_str(p, " · pospuesta ");
+        p = w_num(p, snoozes);
+        p = w_str(p, snoozes > 1 ? " veces" : " vez");
     }
-    if (can_snooze) {
-        draw_text(fb, r, 6, 112, "L O R", FONT_5X7, TEXT_1);
-        p = puts_(buf, "POSPONE ");
-        p = putn(p, snooze_min);
-        p = puts_(p, " MIN");
+    *p = 0;
+    text_mid(fb, SCREEN, 120, 106, buf, &F_TEXT, INK_2);
+    if (can) {
+        p = w_str(buf, GL " " GR " Posponer ");
+        p = w_num(p, snooze_min);
+        p = w_str(p, " min");
         *p = 0;
-        draw_text(fb, r, 6, 122, buf, FONT_5X7, TEXT_2);
-        draw_text(fb, r, 6, 136, "L+R", FONT_5X7, TEXT_1);
-        draw_text(fb, r, 6, 146, "APAGA", FONT_5X7, TEXT_2);
-    } else {
-        /* Nothing to put off: either shoulder stops it. */
-        draw_text(fb, r, 6, 112, "L O R", FONT_5X7, TEXT_1);
-        draw_text(fb, r, 6, 122, "APAGA", FONT_5X7, TEXT_2);
-    }
+        pill(fb, (Rect){10, 120, 148, 148}, buf, PRIMARY, ON_PRIMARY);
+        pill(fb, (Rect){156, 120, 230, 148}, GL "+" GR " Parar", QUIET_BOX, INK);
+    } else pill(fb, (Rect){58, 120, 182, 148}, GL " " GR " Parar", PRIMARY, ON_PRIMARY);
 }

@@ -1,29 +1,15 @@
 /* remindui.c — see remindui.h. */
 #include "remindui.h"
 #include "alarmui.h"
+#include "form.h"
 #include "keys.h"
 #include "setclock.h"
+#include "shape.h"
+#include "skyevents.h"
+#include "text.h"
+#include "words.h"
 
-#define DIM HEX(0x3A4258)
-#define SEL_BG HEX(0x1E2436)
-
-static const char *const WDAY[] = {"DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"};
-static const char *const MON[] = {"ENE", "FEB", "MAR", "ABR", "MAY", "JUN",
-                                  "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"};
-
-static char *put2(char *p, int v) { *p++ = (char)('0' + v / 10 % 10); *p++ = (char)('0' + v % 10); return p; }
-static char *puts_(char *p, const char *s) { while (*s) *p++ = *s++; return p; }
-static char *hhmm(char *p, int m) { p = put2(p, m / 60); *p++ = ':'; return put2(p, m % 60); }
-
-void fmt_day(char *buf, int y, int m, int d, int weekday)
-{
-    char *p = buf;
-    if (weekday) { p = puts_(p, WDAY[civil_weekday(civil_days(y, m, d))]); *p++ = ' '; }
-    p = put2(p, d);
-    *p++ = ' ';
-    p = puts_(p, MON[m - 1]);
-    *p = 0;
-}
+static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
 /* ---- the day ----------------------------------------------------------- */
 
@@ -41,7 +27,7 @@ int day_selected(const DayList *l, const Reminders *rs)
     return idx[l->sel < n ? l->sel : n - 1];
 }
 
-#define ROWS 5
+#define ROWS FORM_ROWS
 
 int day_step(DayList *l, const Reminders *rs, unsigned held, unsigned hit, int *slot)
 {
@@ -66,39 +52,56 @@ int day_step(DayList *l, const Reminders *rs, unsigned held, unsigned hit, int *
     return res;
 }
 
-static const char *const REPEAT_SHORT[] = {"", "SEM", "MES", "AÑO"};
+static void lead_text(char *buf, int lead)
+{
+    char *p = buf;
+    if (!lead) p = w_str(p, "a la hora");
+    else if (lead < 60) { p = w_num(p, lead); p = w_str(p, " min antes"); }
+    else if (lead < 1440) { p = w_num(p, lead / 60); p = w_str(p, " h antes"); }
+    else if (lead < 10080) p = w_str(p, "el día antes");
+    else p = w_str(p, "una semana antes");
+    *p = 0;
+}
+
+static const char *const REPEAT_NAME[] = {"nunca", "cada semana", "cada mes", "cada año"};
 
 void day_draw(u16 *fb, const DayList *l, const Reminders *rs)
 {
-    Rect r = {0, 0, 86, 152};
-    fill_rect(fb, r, PAGE_BG);
-    char buf[24];
-    fmt_day(buf, l->y, l->m, l->d, 1);
-    draw_text(fb, r, 6, 8, buf, FONT_5X7, ACCENT);
+    fill_rect(fb, SCREEN, PAGE_BG);
+    char buf[64], *p = buf;
+    int day = civil_days(l->y, l->m, l->d);
+    p = w_str(p, DAY_NAMES[civil_weekday(day)]);
+    *p++ = ' ';
+    p = w_num(p, l->d);
+    p = w_str(p, " de ");
+    p = w_str(p, MONTH_NAMES[l->m - 1]);
+    *p = 0;
+    form_title(fb, buf);
+    form_new(fb);
     int idx[DAY_MAX], n = rems_on_day(rs, l->y, l->m, l->d, idx, DAY_MAX);
-    if (!n) draw_text(fb, r, 6, 30, "NADA", FONT_5X7, TEXT_2);
+    if (!n) {
+        fmt_sky(buf, day);
+        form_empty(fb, ICON_CALENDAR, buf[0] ? buf : "Nada para este día", GR " nuevo recordatorio");
+    }
+    form_scroll(fb, l->top, n);
     for (int k = 0; k < ROWS && l->top + k < n; k++) {
         const Reminder *m = &rs->r[idx[l->top + k]];
-        int y = 22 + 20 * k;
-        if (l->top + k == l->sel) {
-            Rect row = {0, y - 2, 86, y + 18};
-            fill_rect(fb, row, SEL_BG);
-            Rect bar = {0, y - 2, 2, y + 18};
-            fill_rect(fb, bar, ACCENT);
-        }
-        char *p = hhmm(buf, m->minute);
+        int sel = l->top + k == l->sel;
+        Rect c = form_card_rect(k);
+        form_card(fb, k, sel);
+        int x = c.x0 + 43, y = (c.y0 + c.y1) / 2;
+        dial_draw_coin(fb, SCREEN, c.x0 + 22, y, 15, m->minute, 0);
+        text_fit(fb, SCREEN, x, c.y0 + 18, m->label[0] ? m->label : "Recordatorio", &F_TEXT, INK, 104);
+        p = buf;
+        if (m->repeat) { p = w_str(p, REPEAT_NAME[m->repeat]); if (m->rings && m->lead) p = w_str(p, " · "); }
+        else if (!m->rings || !m->lead) p = w_str(p, m->rings ? "suena a la hora" : "solo marca el día");
         *p = 0;
-        draw_text(fb, r, 6, y, buf, FONT_5X7, TEXT_1);
-        draw_text(fb, r, 42, y, REPEAT_SHORT[m->repeat], FONT_5X7, TEXT_2);
-        /* Whether it rings: the alarms' switch. */
-        Rect sw = {74, y + 1, 82, y + 6};
-        fill_rect(fb, sw, m->rings ? ACCENT : DIM);
-        draw_text(fb, r, 6, y + 9, m->label[0] ? m->label : "SIN NOMBRE", FONT_5X7,
-                  m->label[0] ? TEXT_2 : DIM);
+        if (m->rings && m->lead) lead_text(p, m->lead);
+        text_fit(fb, SCREEN, x, c.y0 + 31, buf, &F_SMALL, m->rings ? ACCENT : INK_2, 112);
+        *w_hhmm(buf, m->minute) = 0;
+        text_right(fb, SCREEN, c.x1 - 26, y + 7, buf, &F_MID, INK);
+        icon_put(fb, SCREEN, c.x1 - 14, y, ICON_BELL, &F_ICON, m->rings ? PRIMARY : INK_3, m->rings ? 256 : 120);
     }
-    draw_text(fb, r, 6, 124, n ? "A  EDITA" : "", FONT_5X7, TEXT_2);
-    draw_text(fb, r, 6, 134, "R  NUEVO", FONT_5X7, TEXT_2);
-    draw_text(fb, r, 6, 144, "B  EL MES", FONT_5X7, TEXT_2);
 }
 
 /* ---- the editor -------------------------------------------------------- */
@@ -193,55 +196,35 @@ int rem_edit_step(RemEdit *e, unsigned held, unsigned hit, unsigned released)
     return AE_EDITING;
 }
 
-static void lead_text(char *buf, int lead)
-{
-    char *p = buf;
-    if (!lead) p = puts_(p, "A LA HORA");
-    else if (lead < 60) { p = put2(p, lead); p = puts_(p, "' ANTES"); if (buf[0] == '0') { buf[0] = ' '; } }
-    else if (lead < 1440) { *p++ = (char)('0' + lead / 60); p = puts_(p, " H ANTES"); }
-    else if (lead < 10080) p = puts_(p, "1 DÍA ANTES");
-    else p = puts_(p, "7 DÍAS ANTES");
-    *p = 0;
-}
-
-static const char *const REPEAT_NAME[] = {"UNA VEZ", "CADA SEMANA", "CADA MES", "CADA AÑO"};
-
 void rem_edit_draw(u16 *fb, const RemEdit *e)
 {
-    if (e->typing) { kb_draw(fb, &e->kb, "NOMBRE"); return; }
-    Rect r = {0, 0, 86, 152};
-    fill_rect(fb, r, PAGE_BG);
+    if (e->typing) { kb_draw(fb, &e->kb, "Nombre del recordatorio"); return; }
     const Reminder *w = &e->w;
-    char buf[24], *p;
-    draw_text(fb, r, 6, 6, e->slot >= 0 ? "RECORDATORIO" : "NUEVO", FONT_5X7, ACCENT);
-    int ys[7] = {17, 27, 37, 47, 57, 67, 79};
-#define FC(f) (e->field == (f) ? ACCENT : TEXT_1)
-    for (int f = 0; f < nfields(e); f++)
-        if (e->field == f) draw_text(fb, r, 0, ys[f], ">", FONT_5X7, ACCENT);
-    p = hhmm(buf, w->minute);
-    *p = 0;
-    draw_text(fb, r, 8, ys[R_TIME], buf, FONT_5X7, FC(R_TIME));
+    char buf[32];
+    fill_rect(fb, (Rect){0, 0, SCR_W, 20}, PAGE_BG);
+    fill_rect(fb, (Rect){COLUMN_LEFT - 2, 20, SCR_W, 138}, PAGE_BG);
+    form_title(fb, e->slot >= 0 ? "Recordatorio" : "Nuevo recordatorio");
+    form_hour(fb, w->minute, "", e->field == R_TIME);
     fmt_day(buf, w->year, w->month, w->day, 1);
-    draw_text(fb, r, 8, ys[R_DATE], buf, FONT_5X7, FC(R_DATE));
-    draw_text(fb, r, 8, ys[R_LABEL], w->label[0] ? w->label : "SIN NOMBRE", FONT_5X7,
-              w->label[0] ? FC(R_LABEL) : (e->field == R_LABEL ? ACCENT : TEXT_2));
-    draw_text(fb, r, 8, ys[R_RINGS], w->rings ? "SUENA" : "SOLO MARCA", FONT_5X7, FC(R_RINGS));
+    form_row(fb, form_line(0), "Día", buf, e->field == R_DATE, 0);
+    form_row(fb, form_line(1), "Nombre", w->label[0] ? w->label : "ninguno", e->field == R_LABEL, 0);
+    form_row(fb, form_line(2), "Suena", w->rings ? FORM_ON : FORM_OFF, e->field == R_RINGS, 0);
     lead_text(buf, w->lead);
-    draw_text(fb, r, 8, ys[R_LEAD], buf, FONT_5X7, w->rings ? FC(R_LEAD) : DIM);
-    draw_text(fb, r, 8, ys[R_REPEAT], REPEAT_NAME[w->repeat], FONT_5X7, FC(R_REPEAT));
-    if (nfields(e) > 6)
-        draw_text(fb, r, 8, ys[R_DELETE], "BORRAR", FONT_5X7, e->field == R_DELETE ? HEX(0xFF5252) : TEXT_2);
-    const char *h[3] = {"", "", ""};
-    switch (e->field) {
-    case R_TIME: h[0] = "↑↓  MINUTO"; h[1] = "A+↑↓  HORA"; break;
-    case R_DATE: h[0] = "↑↓  DÍA"; h[1] = "A+↑↓  MES"; break;
-    case R_LABEL: h[0] = "A  ESCRIBE"; break;
-    case R_RINGS: h[0] = "A  SÍ / NO"; break;
-    case R_LEAD: case R_REPEAT: h[0] = "↑↓  CAMBIA"; break;
-    case R_DELETE: h[0] = "A  BORRA"; break;
+    form_row(fb, form_line(3), "Avisa", buf, e->field == R_LEAD, !w->rings);
+    form_row(fb, form_line(4), "Se repite", REPEAT_NAME[w->repeat], e->field == R_REPEAT, 0);
+    if (nfields(e) > 6) {
+        Rect r = form_line(5);
+        if (e->field == R_DELETE) form_cursor(fb, r);
+        text_left(fb, SCREEN, r.x0 + 6, r.y0 + 11, "Eliminar", &F_SMALL, e->field == R_DELETE ? RED : INK_2);
     }
-    for (int i = 0; i < 3; i++) draw_text(fb, r, 6, 93 + 10 * i, h[i], FONT_5X7, TEXT_2);
-    draw_text(fb, r, 6, 124, "L R  CAMPO", FONT_5X7, TEXT_2);
-    draw_text(fb, r, 6, 134, "START  GUARDA", FONT_5X7, TEXT_2);
-    draw_text(fb, r, 6, 144, "B  SALE", FONT_5X7, TEXT_2);
+    const char *h = "";
+    switch (e->field) {
+    case R_TIME: h = GUD " minuto   " GA GUD " hora"; break;
+    case R_DATE: h = GUD " día   " GA GUD " mes"; break;
+    case R_LABEL: h = GA " escribirlo"; break;
+    case R_RINGS: h = GA " sí o no"; break;
+    case R_LEAD: case R_REPEAT: h = GUD " cambiar"; break;
+    case R_DELETE: h = GA " eliminar este recordatorio"; break;
+    }
+    form_legend(fb, h, GL GR " campo   " GSTART " guardar   " GB " salir");
 }

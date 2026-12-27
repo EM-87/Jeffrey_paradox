@@ -1,10 +1,16 @@
 /* setclock.c — see setclock.h. */
 #include "setclock.h"
+#include "alarmui.h"
+#include "form.h"
 #include "keys.h"
+#include "screens.h"
+#include "shape.h"
+#include "words.h"
 
 void setclock_open(SetClock *s, u32 now)
 {
     s->secs = now - now % 60;
+    s->field = SC_TIME;
     s->dir = 0;
     s->held = 0;
 }
@@ -39,25 +45,46 @@ int setclock_step(SetClock *s, unsigned held, unsigned hit)
         return SC_SAVE;
     }
     if (hit & K_B) return SC_CANCEL;
+    if (hit & (K_L | K_LEFT) && s->field > 0) s->field--;
+    if (hit & (K_R | K_RIGHT) && s->field < SC_FIELDS - 1) s->field++;
 
-    static const unsigned DIRS[] = {K_UP, K_DOWN, K_RIGHT, K_LEFT, K_R, K_L};
-    unsigned dir = 0;
-    for (unsigned i = 0; i < sizeof DIRS / sizeof *DIRS; i++)
-        if (held & DIRS[i]) { dir = DIRS[i]; break; }
+    unsigned dir = held & K_UP ? K_UP : held & K_DOWN ? K_DOWN : 0;
     if (!dir) { s->dir = 0; s->held = 0; return SC_EDITING; }
-    dir |= held & K_A;
+    if (s->field == SC_TIME) dir |= held & K_A;
     if (dir != s->dir) { s->dir = dir; s->held = 0; }
     else s->held++;
     if (!key_repeat(s->held)) return SC_EDITING;
 
-    int mod = (dir & K_A) != 0;
-    switch (dir & ~(unsigned)K_A) {
-    case K_UP:    s->secs = add(s->secs, mod ? 3600 : 60 * minute_step(s->held)); break;
-    case K_DOWN:  s->secs = add(s->secs, mod ? -3600 : -60 * minute_step(s->held)); break;
-    case K_RIGHT: s->secs = mod ? civil_add_months(s->secs, 1) : add(s->secs, 86400); break;
-    case K_LEFT:  s->secs = mod ? civil_add_months(s->secs, -1) : add(s->secs, -86400); break;
-    case K_R:     s->secs = civil_add_months(s->secs, 12); break;
-    case K_L:     s->secs = civil_add_months(s->secs, -12); break;
+    int by = dir & K_UP ? 1 : -1;
+    switch (s->field) {
+    case SC_TIME: s->secs = add(s->secs, by * (dir & K_A ? 3600 : 60 * minute_step(s->held))); break;
+    case SC_DAY: s->secs = add(s->secs, by * 86400); break;
+    case SC_MONTH: s->secs = civil_add_months(s->secs, by); break;
+    case SC_YEAR: s->secs = civil_add_months(s->secs, 12 * by); break;
     }
     return SC_EDITING;
+}
+
+void setclock_draw(u16 *fb, const SetClock *s, int source)
+{
+    DateTime t;
+    char buf[24];
+    civil_from_secs(s->secs, &t);
+    fill_rect(fb, (Rect){0, 0, SCR_W, 20}, PAGE_BG);
+    fill_rect(fb, (Rect){COLUMN_LEFT - 2, 20, SCR_W, 138}, PAGE_BG);
+    form_title(fb, "Poner en hora");
+    form_hour(fb, t.hour * 60 + t.min, DAY_NAMES[t.wday], s->field == SC_TIME);
+    *w_num(buf, t.day) = 0;
+    form_row(fb, form_line(0), "Día", buf, s->field == SC_DAY, 0);
+    form_row(fb, form_line(1), "Mes", MONTH_NAMES[t.month - 1], s->field == SC_MONTH, 0);
+    *w_num(buf, t.year) = 0;
+    form_row(fb, form_line(2), "Año", buf, s->field == SC_YEAR, 0);
+    if (source != SOURCE_RTC) {
+        Rect r = {COLUMN_LEFT, 98, SCR_W, 138};
+        int soft = source == SOURCE_SOFT;
+        text_left(fb, r, COLUMN_LEFT + 6, 114, soft ? "Este cartucho no" : "Al cartucho se le fue", &F_SMALL, RED);
+        text_left(fb, r, COLUMN_LEFT + 6, 126, soft ? "tiene reloj" : "la hora: ponla otra vez", &F_SMALL, RED);
+    }
+    form_legend(fb, s->field == SC_TIME ? GUD " minuto   " GA GUD " hora" : GUD " cambiar",
+                GL GR " campo   " GSTART " guardar   " GB " salir");
 }

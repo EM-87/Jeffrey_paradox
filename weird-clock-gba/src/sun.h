@@ -30,9 +30,14 @@ double sun_centuries(long long utc);
 double sun_hour_angle(long long utc, double lon, double eot);
 /* Degrees above the horizon, from where it stands in the sky. */
 double sun_altitude(double lat, double hour_angle, double dec);
-/* Sunrise and sunset, local minutes of the day, for a zone offset; 0 when
- * it does neither, the polar day or night. */
+/* When the sun comes up through an angle from overhead and when it goes
+ * down through it, local minutes of the day, for a zone offset; 0 when it
+ * does neither. At the horizon, sunrise and sunset, and then 0 is the polar
+ * day or night; six degrees under it, the ends of the civil twilight. */
 #define ZENITH_HORIZON 90.833
+#define ZENITH_CIVIL 96.0
+int sun_crossings(double lat, double lon, SunDay s, int offset_min, double zenith,
+                  int *up, int *down);
 int sun_rise_set(double lat, double lon, SunDay s, int offset_min,
                  int *rise, int *set);
 

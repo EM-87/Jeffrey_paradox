@@ -1,24 +1,25 @@
 /* render.c — see render.h. */
-#include "render.h"
+#include "shape.h"
+#include "text.h"
 #include <string.h>
 #include <stdint.h>
 #include "sintab.h"
 
-/* The Android app's themes (ClockTheme.kt), turned to 15-bit colour. The
- * last field is the alarm mark (sunMark there). */
+/* The Android app's themes (ClockTheme.kt), turned to 15-bit colour, in
+ * the order of Theme's fields. */
 const Theme THEMES[] = {
-    {"MIDNIGHT", HEX(0x1B1E28), HEX(0x4A5163), HEX(0xE8E8E8), HEX(0x6B7284), HEX(0xE8E8E8),
-     HEX(0xF5F5F5), HEX(0xD8DCE8), HEX(0xFF5252), HEX(0xF5F5F5), HEX(0xFFC93C), HEX(0x00E5FF)},
-    {"IVORY", HEX(0xF5EFE0), HEX(0x8A7B5C), HEX(0x3A3226), HEX(0xB0A488), HEX(0x3A3226),
-     HEX(0x2A2318), HEX(0x4A4030), HEX(0xB03A2E), HEX(0x2A2318), HEX(0xC08400), HEX(0x1F6FB2)},
-    {"NEON", HEX(0x0D0221), HEX(0xFF00E5), HEX(0x00FFC8), HEX(0x4D2B7A), HEX(0x00FFC8),
-     HEX(0xFF00E5), HEX(0x00FFC8), HEX(0xFFEB3B), HEX(0xFFFFFF), HEX(0xFFC93C), HEX(0x00B0FF)},
-    {"TERMINAL", HEX(0x041204), HEX(0x1F7A1F), HEX(0x33FF33), HEX(0x146114), HEX(0x33FF33),
-     HEX(0x33FF33), HEX(0x66FF66), HEX(0xCCFF00), HEX(0x33FF33), HEX(0xFFC93C), HEX(0x00FFAA)},
-    {"SUNSET", HEX(0x2B1B3D), HEX(0xFF8C42), HEX(0xFFD8A8), HEX(0x6E4A7E), HEX(0xFFD8A8),
-     HEX(0xFFEAD0), HEX(0xFFC58F), HEX(0xFF5E5B), HEX(0xFFEAD0), HEX(0xFFC93C), HEX(0x7FDBDA)},
-    {"DAYLIGHT", HEX(0xFFFFFF), HEX(0x9AA2B4), HEX(0x1B1E28), HEX(0x8A93A8), HEX(0x1B1E28),
-     HEX(0x10121A), HEX(0x2E3444), HEX(0xD32F2F), HEX(0x10121A), HEX(0xD09000), HEX(0x00796B)},
+    {HEX(0x1B1E28), HEX(0x4A5163), HEX(0xE8E8E8), HEX(0x6B7284), HEX(0xE8E8E8), HEX(0xF5F5F5),
+     HEX(0xD8DCE8), HEX(0xFF5252), HEX(0xF5F5F5), HEX(0x00E5FF), HEX(0x43C463), HEX(0x5C8DF6)},
+    {HEX(0xF5EFE0), HEX(0x8A7B5C), HEX(0x3A3226), HEX(0xB0A488), HEX(0x3A3226), HEX(0x2A2318),
+     HEX(0x4A4030), HEX(0xB03A2E), HEX(0x2A2318), HEX(0x1F6FB2), HEX(0x43C463), HEX(0x5C8DF6)},
+    {HEX(0x0D0221), HEX(0xFF00E5), HEX(0x00FFC8), HEX(0x4D2B7A), HEX(0x00FFC8), HEX(0xFF00E5),
+     HEX(0x00FFC8), HEX(0xFFEB3B), HEX(0xFFFFFF), HEX(0x00B0FF), HEX(0x43C463), HEX(0x5C8DF6)},
+    {HEX(0x041204), HEX(0x1F7A1F), HEX(0x33FF33), HEX(0x146114), HEX(0x33FF33), HEX(0x33FF33),
+     HEX(0x66FF66), HEX(0xCCFF00), HEX(0x33FF33), HEX(0x00FFAA), HEX(0x43C463), HEX(0x5C8DF6)},
+    {HEX(0x2B1B3D), HEX(0xFF8C42), HEX(0xFFD8A8), HEX(0x6E4A7E), HEX(0xFFD8A8), HEX(0xFFEAD0),
+     HEX(0xFFC58F), HEX(0xFF5E5B), HEX(0xFFEAD0), HEX(0x7FDBDA), HEX(0x43C463), HEX(0x5C8DF6)},
+    {HEX(0xFFFFFF), HEX(0x9AA2B4), HEX(0x1B1E28), HEX(0x8A93A8), HEX(0x1B1E28), HEX(0x10121A),
+     HEX(0x2E3444), HEX(0xD32F2F), HEX(0x10121A), HEX(0x00796B), HEX(0x43C463), HEX(0x5C8DF6)},
 };
 const int THEME_COUNT = sizeof THEMES / sizeof *THEMES;
 
@@ -39,8 +40,9 @@ HOT u32 isqrt(u32 v)
     return r;
 }
 
-static inline __attribute__((always_inline)) int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static inline __attribute__((always_inline)) int absi(int v) { return v < 0 ? -v : v; }
+static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
+
 /* ---- pixels ----------------------------------------------------------- */
 
 Rect rect_union(Rect a, Rect b)
@@ -305,173 +307,23 @@ void draw_moon(u16 *fb, Rect clip, int cx, int cy, int r, u16 phase, u16 lit, u1
     }
 }
 
-/* ---- turned text ------------------------------------------------------ */
-
-HOT void draw_text_turned(u16 *fb, Rect clip, int cx, int cy, const char *s, int scale,
-                          u16 ang, u16 c, int alpha, int font)
-{
-    /* The glyphs, side by side, in a small bitmap of the text's cells. */
-    enum { MAXC = 16 };
-    const unsigned char *rows[MAXC];
-    int n = 0;
-    while (*s && n < MAXC) rows[n++] = font_rows(&s, font);
-    int adv = font == FONT_3X5 ? 4 : 6, gw = adv - 1;
-    int tw = n * adv - 1, th = font == FONT_3X5 ? 5 : 7;
-    /* The text's own cells, flat: one bit a cell, so a sample is a shift.
-     * Rows of up to 16 glyphs of 6 columns: 96 bits, three words. */
-    u32 bits[7][3];
-    for (int y = 0; y < th; y++) {
-        bits[y][0] = bits[y][1] = bits[y][2] = 0;
-        for (int k = 0; k < n; k++)
-            for (int col = 0; col < gw; col++)
-                if (rows[k][y] & ((1 << (gw - 1)) >> col)) {
-                    int gx = k * adv + col;
-                    bits[y][gx >> 5] |= 1u << (gx & 31);
-                }
-    }
-    /* Every pixel of the turned box, back into the text's own axes, four
-     * samples a pixel. The text's coordinates are a linear function of the
-     * screen's, so they are stepped, never divided: Q16, a pixel of the
-     * screen being (cos, sin) / scale of the text's. */
-    int co = icos(ang) * 4 / scale, si = isin(ang) * 4 / scale;
-    int half = (tw * scale / 2 + th * scale / 2 + 2);
-    Rect box = rect_clip((Rect){cx - half, cy - half, cx + half + 1, cy + half + 1}, clip);
-    if (rect_empty(box)) return;
-    int ox = tw << 15, oy = th << 15;                  /* the text's centre, Q16 */
-    int hco = co / 2, hsi = si / 2;                    /* half a pixel's step */
-    /* At the box's first pixel's first sample, a quarter in. */
-    int dx0 = box.x0 - cx, dy0 = box.y0 - cy;
-    int u_row = dx0 * co + dy0 * si + (co + si) / 4 + ox;
-    int v_row = -dx0 * si + dy0 * co + (co - si) / 4 + oy;
-    int umax = tw << 16, vmax = th << 16;
-    for (int py = box.y0; py < box.y1; py++, u_row += si, v_row += co) {
-        /* Only the pixels whose samples can land on the text: where u and
-         * v, linear along the row, are within it, a pixel to spare. Two
-         * divisions a row, instead of four samples of every pixel of the
-         * box, most of it empty. */
-        int a = 0, b = box.x1 - box.x0;
-        int lim[2][3] = {{u_row, co, umax}, {v_row, -si, vmax}};
-        for (int k = 0; k < 2; k++) {
-            int s0 = lim[k][0], st = lim[k][1], lo = -65536, hi = lim[k][2] + 65536;
-            if (st == 0) { if (s0 < lo || s0 > hi) a = b; continue; }
-            /* s0 + i * st within [lo, hi]. */
-            int i0 = (lo - s0) / st, i1 = (hi - s0) / st;
-            if (i0 > i1) { int t = i0; i0 = i1; i1 = t; }
-            if (i0 - 1 > a) a = i0 - 1;
-            if (i1 + 2 < b) b = i1 + 2;
-        }
-        if (a < 0) a = 0;
-        if (a >= b) continue;
-        int u = u_row + a * co, v = v_row - a * si;
-        u16 *p = fb + py * SCR_W + box.x0 + a;
-        for (int px = a; px < b; px++, p++, u += co, v -= si) {
-            int lit = 0;
-            for (int sy = 0; sy < 2; sy++)
-                for (int sx = 0; sx < 2; sx++) {
-                    int su = u + sx * hco + sy * hsi, sv = v - sx * hsi + sy * hco;
-                    if ((unsigned)su >= (unsigned)umax || (unsigned)sv >= (unsigned)vmax) continue;
-                    int gx = su >> 16;
-                    lit += bits[sv >> 16][gx >> 5] >> (gx & 31) & 1;
-                }
-            if (lit) *p = blend(*p, c, lit * alpha >> 2);
-        }
-    }
-}
-
-/* ---- seven segments --------------------------------------------------- */
-
-/* Segments a..g of each digit, as bits g f e d c b a. */
-static const unsigned char SEG[10] = {
-    0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F };
-
-int segments_width(const char *s, int h)
-{
-    int w = h * 6 / 11, gap = h / 6 + 1, n = 0;
-    for (; *s; s++) n += (*s == ':' ? h / 4 + gap : w + gap);
-    return n - gap;
-}
-
-void draw_segments(u16 *fb, Rect clip, int x, int y, int h, const char *s,
-                   u16 lit, u16 unlit)
-{
-    int w = h * 6 / 11, gap = h / 6 + 1;
-    int hw = h * 256 / 18;               /* bar half-width, Q8 */
-    int in = hw + 128;                   /* bars stop short of the corners */
-    for (; *s; s++) {
-        int X = x * 256, Y = y * 256, W = w * 256 - 256, H = h * 256 - 256;
-        int M = Y + H / 2;
-        if (*s == ':') {
-            int cx = X + (h / 4) * 128;
-            draw_stroke(fb, clip, cx, Y + H * 3 / 10, cx, Y + H * 3 / 10, hw, 1, lit);
-            draw_stroke(fb, clip, cx, Y + H * 7 / 10, cx, Y + H * 7 / 10, hw, 1, lit);
-            x += h / 4 + gap;
-            continue;
-        }
-        int bits = (*s >= '0' && *s <= '9') ? SEG[*s - '0'] : *s == '-' ? 0x40 : 0;
-        int xl = X + hw, xr = X + W - hw, yt = Y + hw, yb = Y + H - hw;
-        int seg[7][4] = {
-            {xl + in, yt, xr - in, yt},   /* a */
-            {xr, yt + in, xr, M - in},    /* b */
-            {xr, M + in, xr, yb - in},    /* c */
-            {xl + in, yb, xr - in, yb},   /* d */
-            {xl, M + in, xl, yb - in},    /* e */
-            {xl, yt + in, xl, M - in},    /* f */
-            {xl + in, M, xr - in, M},     /* g */
-        };
-        for (int i = 0; i < 7; i++) {
-            u16 c = (bits >> i) & 1 ? lit : unlit;
-            draw_stroke(fb, clip, seg[i][0], seg[i][1], seg[i][2], seg[i][3], hw, 1, c);
-        }
-        x += w + gap;
-    }
-}
-
-/* A glyph's cell in the strip: its advance, with the glyph a pixel in from
- * the left so the antialiasing on that side is kept. */
-static int seg_cell(int h) { return h * 6 / 11 + h / 6 + 1; }
-
-int segments_strip_width(int h) { return 12 * seg_cell(h); }
-
-void segments_cache(u16 *strip, int row, int h, u16 lit, u16 unlit, u16 bg)
-{
-    Rect all = {0, row, segments_strip_width(h), row + h};
-    fill_rect(strip, all, bg);
-    static const char G[] = "0123456789:-";
-    for (int i = 0; i < 12; i++) {
-        char one[2] = {G[i], 0};
-        Rect cell = {i * seg_cell(h), row, (i + 1) * seg_cell(h), row + h};
-        draw_segments(strip, cell, cell.x0 + 1, row, h, one, lit, unlit);
-    }
-}
-
-HOT void segments_blit(u16 *fb, Rect clip, int x, int y, int h, const char *s,
-                       const u16 *strip, int row)
-{
-    int w = h * 6 / 11, gap = h / 6 + 1, cell = seg_cell(h);
-    for (; *s; s++) {
-        int colon = *s == ':';
-        int i = colon ? 10 : *s == '-' ? 11 : (*s >= '0' && *s <= '9') ? *s - '0' : -1;
-        int adv = colon ? h / 4 + gap : w + gap;
-        if (i >= 0) {
-            /* The glyph sits a pixel in, so its cell starts a pixel left. */
-            Rect dst = rect_clip((Rect){x - 1, y, x - 1 + adv, y + h}, clip);
-            for (int py = dst.y0; py < dst.y1; py++) {
-                const u16 *src = strip + (row + py - y) * SCR_W + i * cell + (dst.x0 - (x - 1));
-                u16 *out = fb + py * SCR_W + dst.x0;
-                for (int px = dst.x0; px < dst.x1; px++) *out++ = *src++;
-            }
-        }
-        x += adv;
-    }
-}
-
 /* ---- the dial --------------------------------------------------------- */
 
-/* The polygon's apothem: half the distance between opposite edges. */
+/* Where a polygon's corners are: further out than the round dial it takes
+ * the place of, or its flat sides would leave a small clock in a big hole
+ * (ClockView.shapeBoost). */
+static int corner(const Dial *d)
+{
+    int k = d->sides == 4 ? 333 : d->sides == 6 ? 287 : d->sides == 8 ? 271 : d->sides ? 262 : 256;
+    return d->r * k >> 8;
+}
+
+/* Half the distance between opposite edges: the circle everything on the
+ * face is placed by. */
 static int apothem(const Dial *d)
 {
     if (!d->sides) return d->r;
-    return (int)((long long)d->r * icos((u16)(32768 / d->sides)) >> 14);
+    return (int)((long long)corner(d) * icos((u16)(32768 / d->sides)) >> 14);
 }
 
 /* Distance from the centre to the dial's edge along an angle (Q8). */
@@ -484,11 +336,13 @@ static int boundary(const Dial *d, u16 a)
     return apothem(d) * 16384 / icos((u16)delta);
 }
 
+int dial_reach(const Dial *d) { return ((d->sides ? corner(d) : d->r) * 113 / 100 >> 8) + 2; }
+
 /* What the face fill needs to know about the dial's edge, worked out once
  * per dial and not once per pixel: the first version divided to find each
  * edge's direction at every pixel, and a hexagon took six seconds. */
 typedef struct {
-    int r, lo2, hi2, ap, sides;
+    int r, ap, sides;
     int nx[12], ny[12];
 } Edge;
 
@@ -496,9 +350,6 @@ static void edge_setup(Edge *e, const Dial *d)
 {
     e->r = d->r;
     e->sides = d->sides;
-    int lo = d->r - 512, hi = d->r + 512;
-    e->lo2 = lo > 0 ? lo * lo : 0;       /* Q16: fits, a radius is < 32768 */
-    e->hi2 = hi * hi;
     e->ap = apothem(d);
     for (int k = 0; k < d->sides && k < 12; k++) {
         u16 a = (u16)(k * 65536 / d->sides);
@@ -509,16 +360,11 @@ static void edge_setup(Edge *e, const Dial *d)
 }
 
 /* Signed distance of a point (Q8, relative to the centre) from the edge:
- * negative inside. All in 32 bits: a coordinate is under 64 pixels from
- * the centre and its square under 2^31. */
+ * negative inside. All in 32 bits: a coordinate is under 100 pixels from
+ * the centre and its square under 2^30. */
 static int edge_distance(const Edge *e, int x, int y)
 {
-    if (!e->sides) {
-        int d2 = x * x + y * y;
-        if (d2 < e->lo2) return -1024;
-        if (d2 > e->hi2) return 1024;
-        return (int)isqrt((u32)d2) - e->r;
-    }
+    if (!e->sides) return (int)isqrt((u32)(x * x + y * y)) - e->r;
     int best = -(1 << 30);
     for (int k = 0; k < e->sides; k++) {
         int dot = (x * e->nx[k] + y * e->ny[k]) >> 14;
@@ -527,119 +373,223 @@ static int edge_distance(const Edge *e, int x, int y)
     return best - e->ap;
 }
 
+/* The face and its rim. A row at a time from the left: the distance to the
+ * edge says how many pixels cannot be touching it, and those are skipped;
+ * the few on the rim are worked out, each with its mirror on the right,
+ * every shape being the same either side; and between them the face is one
+ * run. The first version asked the distance of every pixel in the box. */
+static void draw_face(u16 *fb, const Dial *d)
+{
+    const Theme *t = d->theme;
+    Edge e;
+    edge_setup(&e, d);
+    int ext = corner(d) + 512, rim = apothem(d) / 100 + 40;
+    int cx = d->cx * 256, cy = d->cy * 256;
+    int y0 = (cy - ext) >> 8, y1 = ((cy + ext) >> 8) + 1;
+    if (y0 < 0) y0 = 0;
+    if (y1 > SCR_H) y1 = SCR_H;
+    for (int py = y0; py < y1; py++) {
+        int y = py * 256 + 128 - cy, px = (cx - ext) >> 8;
+        u16 *row = fb + py * SCR_W;
+        while (px < d->cx) {
+            int sd = edge_distance(&e, px * 256 + 128 - cx, y);
+            int far = sd - rim - 128;
+            if (far >= 0) { px += far >= 256 ? far >> 8 : 1; continue; }
+            if (sd <= -rim - 128) break;
+            int face = clampi(128 - sd, 0, 256), line = band_cover(absi(sd), rim);
+            for (int k = 0; k < 2; k++) {
+                int x = k ? 2 * d->cx - 1 - px : px;
+                if (x < 0 || x >= SCR_W) continue;
+                row[x] = blend(blend(row[x], t->face, face), t->rim, line);
+            }
+            px++;
+        }
+        if (px < d->cx)
+            fill_rect(fb, (Rect){px > 0 ? px : 0, py, 2 * d->cx - px < SCR_W ? 2 * d->cx - px : SCR_W, py + 1},
+                      t->face);
+    }
+}
+
 static void polar(const Dial *d, u16 a, int dist, int *x, int *y)
 {
     *x = d->cx * 256 + (int)((long long)dist * isin(a) >> 14);
     *y = d->cy * 256 - (int)((long long)dist * icos(a) >> 14);
 }
 
-static const char *ROMAN[] = {
+/* A line outwards along an angle, from one distance to another. */
+static void spoke(u16 *fb, const Dial *d, u16 a, int from, int to, int hw, u16 c, int alpha)
+{
+    int x0, y0, x1, y1;
+    polar(d, a, from, &x0, &y0);
+    polar(d, a, to, &x1, &y1);
+    stroke(fb, SCREEN, 0, 0, x0, y0, x1, y1, hw, 0, c, alpha);
+}
+
+static const char *const ROMAN[] = {
     "XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI" };
+/* Twenty-four Roman numerals do not fit round a dial of 150 pixels (XVIII
+ * is five letters): every third hour. */
+static const char *const ROMAN_24[] = {"XXIV", "III", "VI", "IX", "XII", "XV", "XVIII", "XXI"};
+
+/* The face the numerals are set in: 0.16 of the radius, or 0.11 with
+ * twenty-four of them. */
+static const Font *numeral_face(const Dial *d)
+{
+    int px = apothem(d) * (d->hours == 12 ? 16 : 11) / 100;
+    return px >= 2790 ? &F_NUM : px >= 2300 && d->numerals == NUM_ARABIC ? &F_SMALL : &F_TINY;
+}
+
+/* A line of text with its middle at (x, y), Q8. */
+static void text_at(u16 *fb, int x, int y, const char *s, const Font *f, u16 c, int alpha)
+{
+    int top = (y - f->cap * 128 + 128) >> 8;
+    text_put(fb, SCREEN, x - text_wide(f, s) / 2, top + f->cap, s, f, c, alpha);
+}
+
+static void draw_case(u16 *fb, const Dial *d)
+{
+    /* The crown at twelve, a stub with a band on it and a jewel in the
+     * band, and the pushers at half past one and at half past ten. */
+    const Theme *t = d->theme;
+    int a = apothem(d), hw = (a * 85 / 1000 + 128) >> 8;
+    int top = d->cy - ((a * 112 / 100 + 128) >> 8), rim = d->cy - (a >> 8);
+    box_round(fb, SCREEN, (Rect){d->cx - hw, top + 1, d->cx + hw, rim + 1}, 1, t->rim, 256);
+    for (int x = d->cx - hw + 2; x < d->cx + hw - 1; x += 3)
+        fill_rect(fb, (Rect){x, top + 3, x + 1, rim}, blend(t->rim, PAGE_BG, 90));
+    box_round(fb, SCREEN, (Rect){d->cx - hw - 1, top, d->cx + hw + 1, top + 3}, 1, t->tick, 256);
+    fill_rect(fb, (Rect){d->cx - 1, top, d->cx + 1, top + 2}, t->decimal);
+    dial_draw_pusher(fb, d, 0);
+    u16 at = 57344;
+    int b = boundary(d, at);
+    spoke(fb, d, at, b + 192, b * 109 / 100, a * 42 / 1000, t->rim, 256);
+}
+
+#define PUSHER 8192                      /* an eighth of a turn */
+
+Rect dial_pusher_rect(const Dial *d)
+{
+    int x, y, b = boundary(d, PUSHER);
+    polar(d, PUSHER, b * 106 / 100, &x, &y);
+    Rect r = {(x >> 8) - 7, (y >> 8) - 7, (x >> 8) + 8, (y >> 8) + 8};
+    return rect_clip(r, SCREEN);
+}
+
+void dial_draw_pusher(u16 *fb, const Dial *d, int running)
+{
+    int a = apothem(d), b = boundary(d, PUSHER);
+    spoke(fb, d, PUSHER, b + 192, b * 111 / 100, a * 60 / 1000, running ? d->theme->second : d->theme->rim, 256);
+}
 
 void dial_prerender(u16 *fb, const Dial *d)
 {
     const Theme *t = d->theme;
-    int r = d->r, ext = r + 512;
-    Rect screen = {0, 0, SCR_W, SCR_H};
-    Rect box = { (d->cx * 256 - ext) >> 8, (d->cy * 256 - ext) >> 8,
-                 ((d->cx * 256 + ext) >> 8) + 1, ((d->cy * 256 + ext) >> 8) + 1 };
-    box = rect_clip(box, screen);
-    int rim_hw = r * 2 / 100 / 2 + 64;   /* the rim: r*0.02 wide, and never a hairline */
+    int a = apothem(d);
+    draw_face(fb, d);
 
-    /* Face and rim in one pass. */
-    Edge edge;
-    edge_setup(&edge, d);
-    for (int py = box.y0; py < box.y1; py++)
-        for (int px = box.x0; px < box.x1; px++) {
-            int x = px * 256 + 128 - d->cx * 256, y = py * 256 + 128 - d->cy * 256;
-            int sd = edge_distance(&edge, x, y);
-            u16 *p = &fb[py * SCR_W + px];
-            int face = clampi(128 - sd, 0, 256);
-            if (face) *p = blend(*p, t->face, face);
-            int rim = band_cover(absi(sd), rim_hw);
-            if (rim) *p = blend(*p, t->rim, rim);
-        }
-
-    /* Ticks: minutes on a 12-hour dial, quarters on a 24-hour one. */
-    int per_hour = d->hours == 12 ? 5 : 4, n = d->hours * per_hour;
-    for (int i = 0; i < n; i++) {
-        u16 a = (u16)(i * 65536 / n);
-        int major = i % per_hour == 0;
-        int b = boundary(d, a) * 97 / 100;
-        int len = r * (major ? 80 : 45) / 1000;
-        int hw = r * (major ? 18 : 8) / 1000 / 2 + 40;
-        int x0, y0, x1, y1;
-        polar(d, a, b - len, &x0, &y0);
-        polar(d, a, b, &x1, &y1);
-        draw_stroke(fb, screen, x0, y0, x1, y1, hw, 0, major ? t->tick : t->minor);
+    /* Sixty minutes round the edge, the hours among them longer; on a dial
+     * of twenty-four the hours do not fall on fifths, and have a ring of
+     * their own inside (ClockView.drawTicks). */
+    int out = a * 97 / 100;
+    int major = a * 18 / 2000 + 40, minor = a * 8 / 2000 + 40;
+    for (int i = 0; i < 60; i++) {
+        int hour = d->hours == 12 && i % 5 == 0;
+        spoke(fb, d, (u16)(i * 65536 / 60), out - a * (hour ? 80 : 45) / 1000, out, hour ? major : minor,
+              hour ? t->tick : t->minor, 256);
     }
+    if (d->hours != 12)
+        for (int i = 0; i < d->hours; i++)
+            spoke(fb, d, (u16)(i * 65536 / d->hours), a * 80 / 100, a * 87 / 100, major, t->tick, 256);
 
-    /* Numerals, upright, centred on their point. */
+    /* Numerals, upright, each centred on its point. */
     if (d->numerals != NUM_NONE) {
-        int gh = d->font == FONT_3X5 ? 5 : 7;
+        const Font *f = numeral_face(d);
         for (int h = 0; h < d->hours; h++) {
-            char buf[8];
+            char buf[4];
             const char *s = buf;
-            if (d->numerals == NUM_ROMAN && d->hours == 24) {
-                /* Twenty-four Roman numerals do not fit round a dial of
-                 * 150 pixels (XVIII is five letters): every third hour. */
-                static const char *const ROMAN24[8] = {"XXIV", "III", "VI", "IX", "XII", "XV", "XVIII", "XXI"};
-                if (h % 3) continue;
-                s = ROMAN24[h / 3];
-            } else if (d->numerals == NUM_ROMAN) s = ROMAN[h % 12];
-            else {
-                int v = d->hours == 12 ? (h ? h : 12) : h;
-                if (v >= 10) { buf[0] = (char)('0' + v / 10); buf[1] = (char)('0' + v % 10); buf[2] = 0; }
-                else { buf[0] = (char)('0' + v); buf[1] = 0; }
+            if (d->numerals == NUM_ROMAN) {
+                if (d->hours == 24 && h % 3) continue;
+                s = d->hours == 24 ? ROMAN_24[h / 3] : ROMAN[h % 12];
+            } else {
+                int v = d->hours == 12 ? (h ? h : 12) : h, n = 0;
+                if (v >= 10) buf[n++] = (char)('0' + v / 10);
+                buf[n++] = (char)('0' + v % 10);
+                buf[n] = 0;
             }
-            u16 a = (u16)(h * 65536 / d->hours);
-            int w = text_width(s, d->font);
-            /* The Android app puts numerals at 0.76 (or 0.68) of the
-             * radius. Kept as a fixed inset from the edge instead, so that
-             * on a polygon they stay clear of the ticks in the corners; and
-             * a wide numeral at three or nine is moved in by half its
-             * width, which a Roman VIII at 120 pixels needs. */
-            int rad = boundary(d, a) - d->r * (d->hours == 12 ? 24 : d->font == FONT_3X5 ? 17 : 32) / 100;
-            rad -= (w * 128) * absi(isin(a)) >> 14;
             int x, y;
-            polar(d, a, rad, &x, &y);
-            draw_text(fb, screen, ((x + 128) >> 8) - w / 2, ((y + 128) >> 8) - gh / 2,
-                      s, d->font, t->numeral);
+            polar(d, (u16)(h * 65536 / d->hours), a * (d->hours == 12 ? 76 : 68) / 100, &x, &y);
+            text_at(fb, x, y, s, f, t->numeral, 256);
         }
     }
-
     dial_draw_label(fb, d);
-
-    /* An alarm on the dial: a dot at its time, inside the ticks. */
-    if (d->alarm_min >= 0) {
-        u16 a = (u16)((d->alarm_min % (d->hours * 60)) * 65536 / (d->hours * 60));
-        int x, y;
-        polar(d, a, boundary(d, a) * 84 / 100, &x, &y);
-        draw_stroke(fb, screen, x, y, x, y, r * 22 / 1000 + 64, 1, t->mark);
-    }
+    dial_draw_sky(fb, d);
+    if (d->watch) draw_case(fb, d);
 }
 
-/* The date window, where the Android dial prints it. */
+/* The date, where the Android dial prints it. */
+static int label_y(const Dial *d) { return d->cy * 256 - apothem(d) * 42 / 100; }
+
 Rect dial_label_rect(const Dial *d)
 {
-    int y = d->cy - (apothem(d) * 42 / 100 >> 8) - 3;
-    Rect r = {d->cx - 24, y - 1, d->cx + 24, y + 8};
+    /* As much as a date takes, and no more: beside it, on a small dial, the
+     * ten and the two begin. */
+    int y = label_y(d) >> 8, w = d->r < 50 * 256 ? 18 : 28;
+    Rect r = {d->cx - w, y - 6, d->cx + w, y + 7};
     return r;
 }
 
 void dial_draw_label(u16 *fb, const Dial *d)
 {
     if (!d->label) return;
-    Rect r = dial_label_rect(d);
-    fill_rect(fb, r, d->theme->face);
-    draw_text(fb, r, d->cx - text_width(d->label, FONT_5X7) / 2, r.y0 + 1,
-              d->label, FONT_5X7, d->theme->numeral);
+    fill_rect(fb, dial_label_rect(d), d->theme->face);
+    text_at(fb, d->cx * 256, label_y(d), d->label, &F_TINY, d->theme->numeral, 210);
+}
+
+/* SkyGlyph's, under the centre: everything from the moon's radius. */
+static int sky_radius(const Dial *d) { return apothem(d) * 76 / 1000; }
+static int sky_y(const Dial *d) { return d->cy * 256 + apothem(d) * 45 / 100; }
+
+Rect dial_sky_rect(const Dial *d)
+{
+    int m = (sky_radius(d) * 128 / 100 >> 8) + 2, y = sky_y(d) >> 8;
+    Rect r = {d->cx - m, y - m, d->cx + m, y + m + 1};
+    return r;
+}
+
+void dial_draw_sky(u16 *fb, const Dial *d)
+{
+    if (d->sky.kind == SKY_OFF) return;
+    const Theme *t = d->theme;
+    Rect r = dial_sky_rect(d);
+    int cx = d->cx * 256, cy = sky_y(d), m = sky_radius(d);
+    u16 lit = blend(t->face, t->numeral, 235);
+    fill_rect(fb, r, t->face);
+    if (d->sky.kind == SKY_MOON) {
+        draw_moon(fb, r, cx, cy, m, d->sky.phase, lit, blend(t->face, t->minor, 90));
+        ring_put(fb, r, cx, cy, m, 90, t->minor, 256);
+        return;
+    }
+    /* The sun, or as much of it as is over the horizon. */
+    int disc = m * 62 / 100, y = cy;
+    Rect over = r;
+    if (d->sky.kind == SKY_SETTING) {
+        cy = ((cy + 128) >> 8) * 256;
+        y = cy - disc * (256 - 2 * d->sky.sunk) / 256;
+        over.y1 = cy >> 8;
+    }
+    disc_put(fb, over, cx, y, disc, lit, 256);
+    for (int i = 0; i < 8; i++) {
+        int s = isin((u16)(i * 8192)), c = icos((u16)(i * 8192));
+        int in = m * 88 / 100, out = m * 122 / 100;
+        stroke(fb, over, 0, 0, cx + (in * s >> 14), y - (in * c >> 14), cx + (out * s >> 14), y - (out * c >> 14),
+               m / 10 > 110 ? m / 10 : 110, 0, lit, 256);
+    }
+    if (d->sky.kind == SKY_SETTING)
+        fill_rect(fb, (Rect){(cx - m * 125 / 100) >> 8, cy >> 8, (cx + m * 125 / 100) >> 8, (cy >> 8) + 1}, t->minor);
 }
 
 void dial_angles(const Dial *d, int sec_of_day, int frac_q16, int sweep, u16 out[3])
 {
-    int s = sec_of_day + d->offset_min * 60;
-    s %= 86400;
+    int s = sec_of_day % 86400;
     if (s < 0) s += 86400;
     /* In 32 bits, every frame: 65536/period is 4096/(period/16), and
      * every period here is a multiple of 16. */
@@ -676,8 +626,7 @@ Rect hand_box(const Dial *d, int hand, u16 ang)
     int m = hw + 512;
     Rect b = { ((x0 < x1 ? x0 : x1) - m) >> 8, ((y0 < y1 ? y0 : y1) - m) >> 8,
                (((x0 > x1 ? x0 : x1) + m) >> 8) + 1, (((y0 > y1 ? y0 : y1) + m) >> 8) + 1 };
-    Rect screen = {0, 0, SCR_W, SCR_H};
-    return rect_clip(b, screen);
+    return rect_clip(b, SCREEN);
 }
 
 int dial_has_hand(const Dial *d, int h)
@@ -713,36 +662,46 @@ static void draw_hands(u16 *fb, Rect clip, const Mask *in, const Dial *d, const 
 
 void dial_draw_ghost(u16 *fb, const Dial *d, const u16 ang[3], int alpha)
 {
-    Rect screen = {0, 0, SCR_W, SCR_H};
     for (int h = 0; h < 3; h++) {
         if (!dial_has_hand(d, h)) continue;
         int x0, y0, x1, y1, hw;
         hand_ends(d, h, ang[h], &x0, &y0, &x1, &y1, &hw);
-        stroke(fb, screen, 0, 0, x0, y0, x1, y1, hw, 1, hand_colour(d->theme, h), alpha);
+        stroke(fb, SCREEN, 0, 0, x0, y0, x1, y1, hw, 1, hand_colour(d->theme, h), alpha);
     }
 }
 
-void dial_draw_mark(u16 *fb, const Dial *d, u16 ang, u16 c)
+void dial_draw_mark(u16 *fb, const Dial *d, u16 ang, int kind, u16 c)
 {
-    /* A dot inside the rim, where the hour hand will point when it rings:
-     * a round stroke of no length. */
-    Rect screen = {0, 0, SCR_W, SCR_H};
     int x, y;
-    polar(d, ang, apothem(d) * 88 / 100, &x, &y);
-    stroke(fb, screen, 0, 0, x, y, x, y, 640, 1, c, 256);
+    polar(d, ang, boundary(d, ang) + 1100, &x, &y);
+    if (kind == MARK_REMINDER) ring_put(fb, SCREEN, x, y, 400, 120, c, 230);
+    else disc_put(fb, SCREEN, x, y, 450, c, 230);
 }
 
 void dial_draw_fast_scale(u16 *fb, const Dial *d)
 {
-    Rect screen = {0, 0, SCR_W, SCR_H};
     int r = apothem(d), hw = r * 12 / 1000 / 2;
     if (hw < 96) hw = 96;
-    for (int i = 0; i < 10; i++) {
-        u16 a = (u16)(i * 65536 / 10);
-        int x0, y0, x1, y1;
-        polar(d, a, r * 30 / 100, &x0, &y0);
-        polar(d, a, r * 36 / 100, &x1, &y1);
-        stroke(fb, screen, 0, 0, x0, y0, x1, y1, hw, 0, d->theme->decimal, 140);
+    for (int i = 0; i < 10; i++)
+        spoke(fb, d, (u16)(i * 65536 / 10), r * 30 / 100, r * 36 / 100, hw, d->theme->decimal, 140);
+}
+
+void dial_draw_coin(u16 *fb, Rect clip, int cx, int cy, int r, int minute, int faint)
+{
+    const Theme *t = &THEMES[0];
+    int alpha = faint ? 90 : 256, X = cx * 256, Y = cy * 256, R = r * 256;
+    ring_put(fb, clip, X, Y, R - 128, 110, t->rim, faint ? 150 : 256);
+    for (int i = 0; i < 12; i++) {
+        int s = isin((u16)(i * 65536 / 12)), c = icos((u16)(i * 65536 / 12));
+        int o = R - 512, n = o - (i % 3 ? 128 : 384);
+        stroke(fb, clip, 0, 0, X + (n * s >> 14), Y - (n * c >> 14), X + (o * s >> 14), Y - (o * c >> 14),
+               110, 0, t->minor, faint ? 150 : 256);
+    }
+    u16 a[2] = {(u16)(minute % 720 * 65536 / 720), (u16)(minute % 60 * 65536 / 60)};
+    for (int h = 0; h < 2; h++) {
+        int s = isin(a[h]), c = icos(a[h]), l = R * LEN[h] / 1000, b = R * TAIL[h] / 1000;
+        stroke(fb, clip, 0, 0, X - (b * s >> 14), Y + (b * c >> 14), X + (l * s >> 14), Y - (l * c >> 14),
+               h ? 150 : 220, 1, h ? t->minute : t->hour, alpha);
     }
 }
 
@@ -761,6 +720,5 @@ void hand_mask(const Dial *d, int hand, u16 ang, Mask *out)
 {
     int x0, y0, x1, y1, hw;
     hand_ends(d, hand, ang, &x0, &y0, &x1, &y1, &hw);
-    Rect screen = {0, 0, SCR_W, SCR_H};
-    stroke(0, screen, 0, out, x0, y0, x1, y1, hw, 1, 0, 256);
+    stroke(0, SCREEN, 0, out, x0, y0, x1, y1, hw, 1, 0, 256);
 }

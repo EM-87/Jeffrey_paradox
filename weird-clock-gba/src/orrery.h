@@ -22,8 +22,8 @@
 enum { OR_MERCURY, OR_VENUS, OR_EARTH, OR_MARS, OR_JUPITER, OR_SATURN, OR_URANUS, OR_NEPTUNE,
        OR_MOON, OR_BODIES };
 
-/* The disc: on the right of the screen, as the other round faces. */
-#define ORRERY_X 163
+/* The disc: in the middle of the screen, as the other round faces. */
+#define ORRERY_X 120
 #define ORRERY_Y 80
 #define ORRERY_R 76
 
@@ -37,8 +37,8 @@ typedef struct {
 typedef struct {
     int year, month, day, wday;
     long offset;               /* days from today */
-    int aligned;               /* how many */
-} OrreryPanel;
+    unsigned aligned;          /* the planets in a line, a bit each */
+} OrreryDate;
 
 /* A body's longitude at t Julian centuries of TT from J2000 (sun.h). */
 double orrery_longitude(int body, double t);
@@ -46,14 +46,15 @@ double orrery_longitude(int body, double t);
 void orrery_sky(long long utc, OrrerySky *s);
 
 Rect orrery_rect(void);
-Rect orrery_panel_rect(int level);
-/* The face in two layers: what stands still (space, the rings, the sun)
- * into still, once; and the bodies over it, into fb, which holds a copy of
- * still under them. */
+/* The face in two layers: what stands still (the page, space, the rings,
+ * the sun) into still, once; and the bodies over it, into fb, which holds
+ * a copy of still under them. */
 void orrery_draw_still(u16 *still);
 void orrery_draw(u16 *fb, const OrrerySky *s);
-/* The panel: SP_ALL; SP_TIME the year, the date and the days; SP_SECONDS
- * the date and the days alone. */
-void orrery_draw_panel(u16 *fb, const OrreryPanel *p, int level);
+/* What is written round it (around.h), of it what is not as it was; the
+ * rectangles drawn into dirty, at most ORRERY_LINES; returns how many. was
+ * is brought up to date; before the first time, all of it is to be 0. */
+#define ORRERY_LINES 8
+int orrery_write(u16 *fb, OrreryDate *was, const OrreryDate *now, Rect *dirty);
 
 #endif

@@ -10,16 +10,18 @@
  * Three views, as Android: down on the north pole, up at the south one
  * (both orthographic, a hemisphere each, with the ring of the sun's hours
  * round them), and the globe, tipped 24° towards you. The maps are NASA's
- * Blue Marble of the month and the earth at night with its lamps, lit by
- * where the sun is overhead, with Android's twilight (from the sun 0.03
- * over the horizon, in cosine, to 0.10 under it). The moon on the rim,
- * with its phase; you, with the red beads to your hour and the blue to
- * your clock's.
+ * Blue Marble of the month and the earth at night with its lamps. It is a
+ * lit ball and not a map: the ground is darker and redder towards the
+ * evening, the sun shines in the sea, and there is blue air at the edge
+ * with the sun on it (GlobeLight, SeaGlint), all by where the sun is
+ * overhead, with Android's twilight. The moon on the rim, with its phase;
+ * you, with the red beads to your hour and the blue to your clock's.
+ *
+ * In the corners the place, and the two hours in their beads' colours.
  *
  * Cut from Android: the zoom, turning the world by hand, the clouds and
- * the satellite's photograph, the aurora, the moonlight, the air's glow,
- * the glint of the sun in the sea, the view from over you, the world
- * clock's cities and the ping round the dot.
+ * the satellite's photograph, the aurora, the moonlight, the view from
+ * over you, the world clock's cities and the ping round the dot.
  */
 #ifndef HEMISPHERE_H
 #define HEMISPHERE_H
@@ -40,21 +42,22 @@ typedef struct {
     int month;                 /* 1..12, for the map */
 } Earth;
 
-/* What the panel shows. */
+/* What is written round it. */
 typedef struct {
     const char *name;
     short lat, lon;            /* hundredths of a degree */
-    int clock;                 /* the clock's time, seconds of the day */
-    int solar;                 /* the sun's, minutes of the day, where you are */
-    int view;
-} EarthPanel;
+    int clock;                 /* the clock's time, minutes of the day */
+    int solar;                 /* the sun's, where you are */
+} EarthNote;
 
-/* The face's rectangle (the world and its ring) and the panel's. */
+/* Space is black here whatever the theme. */
+#define EARTH_BG HEX(0x05070D)
+
+/* The face's rectangle: the world and its ring. */
 Rect hemi_rect(void);
-Rect hemi_panel_rect(int level);
 
-/* The earth for a place at a local time (the RTC's), and the panel. */
-void hemi_sky(const Place *p, u32 local, SunDay sun, int view, Earth *e, EarthPanel *pn);
+/* The earth for a place at a local time (the RTC's), and what to write. */
+void hemi_sky(const Place *p, u32 local, SunDay sun, int view, Earth *e, EarthNote *n);
 
 /* Where a place lands, in units of the world's radius from its middle (y
  * down), and a third number positive on the near side
@@ -67,13 +70,14 @@ double hemi_bearing(int view, double hours);
 double hemi_cos_zenith(double lat, double lon_from_sun, double sub_lat);
 
 /* The face in two layers. What stands still for a view (space, the sun
- * and the ring of hours) into still, once; then each minute that and the
- * world over it, the moon and you, into fb. */
+ * and the ring of hours) into still, a screen, once; then each minute that
+ * and the world over it, the moon and you, into fb. */
 void hemi_draw_still(u16 *still, int view);
 void hemi_draw(u16 *fb, const u16 *still, const Earth *e);
-/* The panel, at a level as the sundial's: SP_ALL, SP_TIME, SP_SECONDS;
- * or HP_MINUTE, the time and the sun's time, which change each minute. */
-enum { HP_MINUTE = 3 };
-void hemi_draw_panel(u16 *fb, const EarthPanel *p, int level);
+/* The corners (around.h), of them what is not as it was; what was drawn
+ * into dirty, at most HEMI_LINES; returns how many. was is brought up to
+ * date, and is all 0 the first time. */
+#define HEMI_LINES 8
+int hemi_write(u16 *fb, EarthNote *was, const EarthNote *now, Rect *dirty);
 
 #endif

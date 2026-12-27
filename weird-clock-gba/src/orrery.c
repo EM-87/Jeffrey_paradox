@@ -1,11 +1,11 @@
 /* orrery.c — the solar system (orrery.h). Orrery.kt, OrreryDial.kt and the
  * Moon of Ephemeris.kt. */
 #include "orrery.h"
-#include "sundial.h"
+#include "around.h"
 #include "sun.h"
-#include "civil.h"
+#include "shape.h"
 #include "sintab.h"
-#include "screens.h"
+#include "words.h"
 #include <math.h>
 
 #define PI 3.14159265358979323846
@@ -15,7 +15,7 @@
 #define R ORRERY_R
 
 #define SPACE   HEX(0x05070D)
-#define RIM     HEX(0x6F7F95)
+#define RIM     HEX(0x4A5163)
 #define RING    HEX(0x8A93A8)
 #define SUN     HEX(0xFFC93C)
 #define LINE    HEX(0xE0533C)
@@ -222,13 +222,7 @@ void orrery_sky(long long utc, OrrerySky *s)
 
 /* ---- drawing (OrreryDial) ------------------------------------------------- */
 
-Rect orrery_rect(void) { return (Rect){86, 0, SCR_W, SCR_H}; }
-
-Rect orrery_panel_rect(int level)
-{
-    return level == SP_ALL ? (Rect){0, 0, 86, SCR_H} :
-           level == SP_TIME ? (Rect){0, 20, 86, 92} : (Rect){0, 50, 86, 92};
-}
+Rect orrery_rect(void) { return (Rect){CX - R - 2, CY - R - 2, CX + R + 2, CY + R + 2}; }
 
 static const u16 COLOUR[OR_BODIES] = {
     HEX(0x9E9689), HEX(0xE8C87A), HEX(0x4E8FD6), HEX(0xC1553A), HEX(0xCBA37A),
@@ -251,51 +245,6 @@ static void point_on(int cx, int cy, int radius, u32 lon, int *x, int *y)
 {
     *x = cx + mulq30(radius, cosq(lon));
     *y = cy - mulq30(radius, sinq(lon));
-}
-
-/* An antialiased disc, Q8, alpha of 256. */
-static void disc(u16 *fb, int cx, int cy, int r, u16 c, int alpha)
-{
-    for (int y = (cy - r) >> 8; y <= (cy + r) >> 8; y++) {
-        if (y < 0 || y >= SCR_H) continue;
-        for (int x = (cx - r) >> 8; x <= (cx + r) >> 8; x++) {
-            if (x < 86 || x >= SCR_W) continue;
-            int dx = x * 256 + 128 - cx, dy = y * 256 + 128 - cy;
-            int cov = r - (int)isqrt((u32)(dx * dx + dy * dy)) + 128;
-            if (cov <= 0) continue;
-            if (cov > 256) cov = 256;
-            fb[y * SCR_W + x] = blend(fb[y * SCR_W + x], c, cov * alpha >> 8);
-        }
-    }
-}
-
-/* A circle's line, half-width hw, Q8: only the band's rows. */
-static void ring(u16 *fb, int cx, int cy, int r, int hw, u16 c, int alpha)
-{
-    int out = r + hw + 256, in = r - hw - 256;
-    u32 out2 = (u32)out * (u32)out, in2 = in > 0 ? (u32)in * (u32)in : 0;
-    for (int y = (cy - out) >> 8; y <= (cy + out) >> 8; y++) {
-        if (y < 0 || y >= SCR_H) continue;
-        int dy = y * 256 + 128 - cy;
-        u32 dy2 = (u32)(dy * dy);
-        if (dy2 > out2) continue;
-        int xo = (int)isqrt(out2 - dy2), xi = dy2 < in2 ? (int)isqrt(in2 - dy2) : -1;
-        for (int side = 0; side < 2; side++) {
-            if (side == 0 && xi < 0) continue;
-            int lo = side ? cx + (xi < 0 ? -xo : xi) : cx - xo;
-            int hi = side ? cx + xo : cx - xi;
-            for (int x = (lo - 128) >> 8; x <= (hi + 128) >> 8; x++) {
-                if (x < 86 || x >= SCR_W) continue;
-                int dx = x * 256 + 128 - cx;
-                int d = (int)isqrt((u32)(dx * dx) + dy2) - r;
-                if (d < 0) d = -d;
-                int cov = hw - d + 128;
-                if (cov <= 0) continue;
-                if (cov > 256) cov = 256;
-                fb[y * SCR_W + x] = blend(fb[y * SCR_W + x], c, cov * alpha >> 8);
-            }
-        }
-    }
 }
 
 /* Saturn's ring, an ellipse round it twice as wide as it is: worked out
@@ -324,23 +273,23 @@ static void saturn_ring(u16 *fb, int px, int py, double rad, u16 c)
     for (int j = 0; j < SAT_H; j++)
         for (int i = 0; i < SAT_W; i++) {
             int x = px + i - SAT_W / 2, y = py + j - SAT_H / 2;
-            if (!sat_mask[j][i] || x < 86 || x >= SCR_W || y < 0 || y >= SCR_H) continue;
+            if (!sat_mask[j][i]) continue;
             fb[y * SCR_W + x] = blend(fb[y * SCR_W + x], c, sat_mask[j][i]);
         }
 }
 
 void orrery_draw_still(u16 *fb)
 {
-    fill_rect(fb, orrery_rect(), PAGE_BG);
-    disc(fb, CX * 256, CY * 256, R * 256, SPACE, 256);
-    ring(fb, CX * 256, CY * 256, R * 256, q8(0.6), RIM, 190);
-    for (int b = 0; b < 8; b++) {
-        double depth = b / 7.0;
-        ring(fb, CX * 256, CY * 256, RINGQ[b], q8(0.3), RING, (int)((90 - 40 * depth) * 1.5));
-    }
-    double sr = R * 0.055;
-    disc(fb, CX * 256, CY * 256, q8(sr * 1.75), SUN, 60);
-    disc(fb, CX * 256, CY * 256, q8(sr), SUN, 256);
+    Rect all = {0, 0, SCR_W, SCR_H};
+    fill_rect(fb, all, PAGE_BG);
+    disc_put(fb, all, CX * 256, CY * 256, R * 256, SPACE, 256);
+    ring_put(fb, all, CX * 256, CY * 256, R * 256, q8(0.7), RIM, 256);
+    for (int b = 0; b < 8; b++)
+        ring_put(fb, all, CX * 256, CY * 256, RINGQ[b], q8(0.35), RING, 96 - 44 * b / 7);
+    /* The sun, in its glow. */
+    for (int k = 3; k > 0; k--)
+        disc_put(fb, all, CX * 256, CY * 256, q8(R * (0.055 + 0.018 * k)), SUN, 34);
+    disc_put(fb, all, CX * 256, CY * 256, q8(R * 0.055), SUN, 256);
 }
 
 void orrery_draw(u16 *fb, const OrrerySky *s)
@@ -363,83 +312,56 @@ void orrery_draw(u16 *fb, const OrrerySky *s)
             y = (y & ~255) + 128;
             saturn_ring(fb, x >> 8, y >> 8, R * 0.052 * SIZE[b], COLOUR[b]);
         }
-        disc(fb, x, y, DOT_Q8(b), COLOUR[b], 256);
+        disc_put(fb, box, x, y, DOT_Q8(b), COLOUR[b], 256);
         if (b == OR_EARTH) {
             /* The Moon on its own small ring round the Earth. */
             int mx, my;
-            ring(fb, x, y, MOON_RING_Q8, 64, RING, 70);
+            ring_put(fb, box, x, y, MOON_RING_Q8, 64, RING, 90);
             point_on(x, y, MOON_RING_Q8, s->turn[OR_MOON], &mx, &my);
-            disc(fb, mx, my, 230, COLOUR[OR_MOON], 256);
+            disc_put(fb, box, mx, my, 230, COLOUR[OR_MOON], 256);
         }
     }
 }
 
-/* ---- the panel ------------------------------------------------------------ */
+/* ---- the corners ------------------------------------------------------------ */
 
-static char *put_int(char *p, long v)
+int orrery_write(u16 *fb, OrreryDate *was, const OrreryDate *now, Rect *dirty)
 {
-    char tmp[12];
+    static const char *const NAME[8] = {"Mercurio", "Venus", "Tierra", "Marte", "Júpiter", "Saturno", "Urano", "Neptuno"};
+    char buf[32], *p;
     int n = 0;
-    if (v < 0) { *p++ = '-'; v = -v; }
-    do { tmp[n++] = (char)('0' + v % 10); v /= 10; } while (v);
-    /* Thousands apart with a point, as Spanish writes them. */
-    for (int i = n - 1; i >= 0; i--) {
-        *p++ = tmp[i];
-        if (i && i % 3 == 0) *p++ = '.';
+    if (was->day != now->day || was->month != now->month || was->year != now->year) {
+        fmt_day(buf, now->year, now->month, now->day, 1);
+        dirty[n++] = around_name(fb, buf, CYAN, PAGE_BG);
+        if (was->year != now->year) {
+            *w_num(buf, now->year) = 0;
+            dirty[n++] = around_about(fb, 0, buf, PAGE_BG);
+        }
     }
-    return p;
-}
-
-void orrery_draw_panel(u16 *fb, const OrreryPanel *p, int level)
-{
-    static const char *const MONTH[12] = {"ENE", "FEB", "MAR", "ABR", "MAY", "JUN",
-                                          "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"};
-    static const char *const WDAY[7] = {"DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"};
-    Rect clip = orrery_panel_rect(level);
-    fill_rect(fb, clip, PAGE_BG);
-    char buf[24], *q;
-    int x = 6;
-    /* The year in segments: a digit is fourteen strokes, and the year
-     * changes once in a few hundred days of winding, so the date alone
-     * (SP_SECONDS) leaves it be. */
-    if (level != SP_SECONDS) {
-        char y4[8], *c = y4 + sizeof y4;
-        int v = p->year;
-        *--c = 0;
-        do { *--c = (char)('0' + v % 10); v /= 10; } while (v);
-        screen_big_digits(fb, clip, x, 22, c);
+    if (was->offset != now->offset || !was->day) {
+        /* How far from today: in days, and past a couple of years in those. */
+        long d = now->offset, a = d < 0 ? -d : d;
+        p = w_str(buf, d > 0 ? "+" : d < 0 ? "−" : "hoy");
+        if (d) {
+            if (a < 1000) { p = w_num(p, (int)a); p = w_str(p, a == 1 ? " día" : " días"); }
+            else { p = w_num(p, (int)(a * 100 / 36525)); p = w_str(p, " años"); }
+        }
+        *p = 0;
+        dirty[n++] = around_line(fb, TOP_RIGHT, 3, 17, 14, buf, &F_SMALL, INK_2, PAGE_BG);
     }
-    q = buf;
-    for (const char *c = WDAY[p->wday]; *c; c++) *q++ = *c;
-    *q++ = ' ';
-    *q++ = (char)('0' + p->day / 10);
-    *q++ = (char)('0' + p->day % 10);
-    *q++ = ' ';
-    for (const char *c = MONTH[p->month - 1]; *c; c++) *q++ = *c;
-    *q = 0;
-    draw_text(fb, clip, x, 52, buf, FONT_5X7, TEXT_1);
-    if (p->offset == 0) {
-        draw_text(fb, clip, x, 64, "HOY", FONT_5X7, TEXT_2);
-    } else {
-        q = buf;
-        if (p->offset > 0) *q++ = '+';
-        q = put_int(q, p->offset);
-        const char *d = " DÍAS";
-        while (*d) *q++ = *d++;
-        *q = 0;
-        draw_text(fb, clip, x, 64, buf, FONT_5X7, TEXT_2);
+    if (was->aligned != now->aligned) {
+        /* From the bottom up: what they are, and over it which. */
+        int row = 0, old = 0;
+        for (int b = 0; b < 8; b++) old += was->aligned >> b & 1;
+        old = old > 4 ? 4 : old;
+        old += !!old;
+        if (now->aligned) {
+            dirty[n++] = around_low(fb, row++, "alineados", INK_2, PAGE_BG);
+            for (int b = 7; b >= 0 && row < 5; b--)
+                if (now->aligned >> b & 1) dirty[n++] = around_low(fb, row++, NAME[b], blend(LINE, INK, 70), PAGE_BG);
+        }
+        for (; row < old; row++) dirty[n++] = around_low(fb, row, "", INK, PAGE_BG);
     }
-    if (p->aligned >= 3) {
-        q = buf;
-        *q++ = (char)('0' + p->aligned);
-        const char *d = " EN LÍNEA";
-        while (*d) *q++ = *d++;
-        *q = 0;
-        draw_text(fb, clip, x, 80, buf, FONT_5X7, HEX(0xE0533C));
-    }
-    if (level != SP_ALL) return;
-    draw_text(fb, clip, x, 8, "SISTEMA SOLAR", FONT_5X7, TEXT_2);
-    draw_text(fb, clip, x, 130, "↑↓ TIEMPO", FONT_5X7, TEXT_2);
-    draw_text(fb, clip, x, 140, "A HOY", FONT_5X7, TEXT_2);
-    draw_text(fb, clip, x, 150, "L R  ESFERA", FONT_5X7, TEXT_2);
+    *was = *now;
+    return n;
 }

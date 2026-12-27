@@ -1,5 +1,5 @@
 /* alarmui.h — the alarms' card, their editor and the screen that rings,
- * as buttons in and a panel out. No platform: tests/ drives it.
+ * as buttons in and a picture out. No platform: tests/ drives it.
  *
  * The card (PLAN.md, "Navegación": lists go up and down without a cursor):
  *   UP / DOWN    the alarm
@@ -38,7 +38,9 @@ typedef struct {
     int offer_id;            /* for which alarm */
     unsigned dir;
     int held;
+    int knob;                /* frames the switch's knob has left to cross */
 } AlarmList;
+#define KNOB_FRAMES 8
 
 enum { LIST_NONE, LIST_CHANGED, LIST_EDIT, LIST_NEW, LIST_MOVED };
 
@@ -72,21 +74,37 @@ int edit_step(AlarmEdit *e, unsigned held, unsigned hit, unsigned released);
 /* The minute of the day shown: the hour being edited, or the last one. */
 int edit_minute(const AlarmEdit *e);
 
-/* ---- drawing: the left panel, 86 wide -------------------------------------- */
+/* ---- drawing ------------------------------------------------------------- */
 
-Rect alarmui_panel(void);
+/* The list: a card each, three in sight (form.h), each with its hour on a
+ * dial the size of a coin, as on the phone. */
 void alarmui_draw_list(u16 *fb, const Alarms *as, const AlarmList *l, u32 now);
-void alarmui_draw_edit(u16 *fb, const AlarmEdit *e);
-/* Ringing: the alarm's hour, how many times it was put off, and whether it
- * may be put off again. */
-void alarmui_draw_ring(u16 *fb, const char *title, const char *label, int minute_of_day,
-                       int snoozes, int snooze_min, int can_snooze);
+/* The selected one's switch alone, for the frames its knob takes to cross. */
+Rect alarmui_switch_rect(const AlarmList *l, const Alarms *as);
+void alarmui_draw_switch(u16 *fb, const Alarms *as, const AlarmList *l);
 
-/* The date window's text for an alarm: when it rings from now, "EN 7H12",
- * "EN 3 DÍAS", "APAGADA". */
+/* The editor: all of it but the dial, which is on the left and keeps to its
+ * own rectangle (screens.h). */
+void alarmui_draw_edit(u16 *fb, const AlarmEdit *e);
+/* The column of a form beside the dial, and the box of the hour at its top,
+ * which the reminders' has too. */
+#define COLUMN_LEFT 118
+#define COLUMN_RIGHT 236
+#define COLUMN_TOP 48
+Rect form_line(int k);
+void form_hour(u16 *fb, int minute, const char *aside, int on);
+
+/* Ringing: the hour, what it is for, how many times it was put off, and
+ * what the shoulders do. The bell over it is the platform's, which swings
+ * it; bell says whether to draw one here, still. */
+void alarmui_draw_ring(u16 *fb, const char *label, int minute_of_day,
+                       int snoozes, int snooze_min, int can_snooze, int bell);
+
+/* What an alarm says of itself: "dentro de 7 h 40 min", "se salta la
+ * próxima", "apagada". */
 void alarm_label(char *buf, const Alarm *a, u32 now);
-/* "JUE 07:30": when the next of all of them rings, for the clock's panel;
- * "NINGUNA" when none. */
-void alarm_note(char *buf, const Alarms *as, u32 now);
+/* "07:30", when the next of all of them rings, if it is within a day: the
+ * digital face's. Whether there is one. */
+int alarm_note(char *buf, const Alarms *as, u32 now);
 
 #endif

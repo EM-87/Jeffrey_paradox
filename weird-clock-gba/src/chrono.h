@@ -103,8 +103,10 @@ int hourglass_level(ms_t total, ms_t remaining, int h);
 
 /* ---- readouts ------------------------------------------------------------ */
 
-/* Android's formatDuration: under the hour mm:ss:cc (hundredths), from
- * the hour hh:mm:ss; a minus sign when below zero. buf: 12 bytes. */
+/* Android's formatDuration with its marks (ClockView.unitsFor): under the
+ * hour minutes, seconds and hundredths, 01':23":45; from the hour hours,
+ * minutes and seconds, 02°:15':00"; a minus sign when below zero. buf: 16
+ * bytes. */
 void fmt_duration(char *buf, ms_t ms);
 
 #endif

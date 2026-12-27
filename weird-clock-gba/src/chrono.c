@@ -255,17 +255,20 @@ static char *two(char *p, long long v)
 
 void fmt_duration(char *buf, ms_t ms)
 {
+    /* In 32 bits (to 596 hours): one of these every frame, and a 64-bit
+     * division is slow on the console. */
     char *p = buf;
-    ms_t a = absl(ms);
+    ms_t whole = absl(ms);
+    int a = whole > 0x7FFFFFFF ? 0x7FFFFFFF : (int)whole;
     if (ms < 0) *p++ = '-';
     if (a < 3600000) {
-        p = two(p, a / 60000); *p++ = ':';
-        p = two(p, a / 1000 % 60); *p++ = ':';
+        p = two(p, a / 60000); *p++ = '\''; *p++ = ':';
+        p = two(p, a / 1000 % 60); *p++ = '"'; *p++ = ':';
         p = two(p, a / 10 % 100);
     } else {
-        p = two(p, a / 3600000 % 100); *p++ = ':';
-        p = two(p, a / 60000 % 60); *p++ = ':';
-        p = two(p, a / 1000 % 60);
+        p = two(p, a / 3600000 % 100); *p++ = (char)0xC2; *p++ = (char)0xB0; *p++ = ':';
+        p = two(p, a / 60000 % 60); *p++ = '\''; *p++ = ':';
+        p = two(p, a / 1000 % 60); *p++ = '"';
     }
     *p = 0;
 }

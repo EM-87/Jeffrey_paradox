@@ -1,0 +1,40 @@
+/* Written by tools/gen_fonts.py: do not edit. */
+#ifndef ICONTAB_H
+#define ICONTAB_H
+enum { ICON_CALENDAR = 33,
+       ICON_CLOCK = 34,
+       ICON_ALARM = 35,
+       ICON_HOURGLASS = 36,
+       ICON_STOPWATCH = 37,
+       ICON_TIMER = 38,
+       ICON_SETTINGS = 39,
+       ICON_DIGITAL = 40,
+       ICON_SUNDIAL = 41,
+       ICON_GLOBE = 42,
+       ICON_ORRERY = 43,
+       ICON_SNOOZE = 44,
+       ICON_BELL = 45,
+       ICON_PLAYPAUSE = 46,
+       ICON_FLAG = 47,
+       ICON_RESET = 48,
+       ICON_LEFT = 49,
+       ICON_RIGHT = 50,
+       ICON_PLUS = 51,
+       ICON_CHECK = 52,
+       ICON_TRASH = 53,
+       ICON_BACKSPACE = 54,
+       ICON_SHIFT = 55 };
+enum { KEY_A = 33,
+       KEY_B = 34,
+       KEY_L = 35,
+       KEY_R = 36,
+       KEY_START = 37,
+       KEY_SELECT = 38,
+       KEY_CROSS = 39,
+       KEY_UPDOWN = 40,
+       KEY_SIDES = 41 };
+enum { BELL_BODY = 33,
+       BELL_BAND = 34,
+       BELL_GLOW = 35,
+       BELL_CLAPPER = 36 };
+#endif

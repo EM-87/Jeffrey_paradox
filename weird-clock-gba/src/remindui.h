@@ -1,7 +1,7 @@
 /* remindui.h — a day of the calendar opened, and the reminder editor.
  *
- * The day: its reminders by the hour, on the left; the dial has a dot for
- * each and the hands at the one selected.
+ * The day: its reminders by the hour, a card each, and what there is in the
+ * sky that night, if anything (skyevents.h).
  *   UP / DOWN    the reminder;  A  edit it;  R  a new one;  B  the month.
  * The editor, a field at a time, as the alarms':
  *   L / R        the field
@@ -55,8 +55,5 @@ void rem_edit_open(RemEdit *e, const Reminders *rs, int slot, u16 id, int y, int
 /* AE_EDITING, AE_SAVE, AE_CANCEL or AE_DELETE (alarmui.h). */
 int rem_edit_step(RemEdit *e, unsigned held, unsigned hit, unsigned released);
 void rem_edit_draw(u16 *fb, const RemEdit *e);
-
-/* "26 DIC", "SÁB 26 DIC". */
-void fmt_day(char *buf, int y, int m, int d, int weekday);
 
 #endif

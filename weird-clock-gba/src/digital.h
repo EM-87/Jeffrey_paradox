@@ -1,15 +1,16 @@
 /* digital.h — the face with no hands (DigitalClockView, DigitalReadout).
  *
- * The time, big, as one of the mechanisms of Android 40.40: lit bars with
- * the unlit ones faint behind them, plain type, hinged cards that fall
- * (FLIP_MS 640), drums that turn on a spring (ROLL_MS 520), and the
- * Lumitime: neon uncovered by a turning shutter (SWEEP_MS 540), with the
- * seconds a star two pierced discs make of the light (NeonStar). Under it
- * the date and the next alarm.
+ * The time, from one side of the screen to the other on black, as one of
+ * the mechanisms of Android 40.40: lit bars with the unlit ones faint
+ * behind them, plain type, hinged cards that fall (FLIP_MS 640), drums that
+ * turn on a spring (ROLL_MS 520), and the Lumitime: neon uncovered by a
+ * turning shutter (SWEEP_MS 540), with the seconds a star two pierced discs
+ * make of the light (NeonStar). Under it the date, the next alarm in the
+ * same mechanism, small, and the seconds, half the size, on the right.
  *
- * It draws into three screens: `now` holds the face as it is to be (every
- * cell at its new number), `was` the cells that are changing as they were,
- * and `out` what is shown, put together from the two while they move.
+ * The numbers are pictures (tools/gen_digits.py) of sixteen colours, so
+ * that a card's or a drum's light is a palette a row and a frame of it is
+ * within the console's reach. It draws where it is told; nothing is kept.
  * Cut: the comet panel (its curved nine bars), bedside zoom, cities,
  * burning out bars, setting the time on the drums.
  */
@@ -28,31 +29,34 @@ typedef struct {
     char shown[DCELLS];          /* what each cell shows, or is turning to */
     char from[DCELLS];           /* and what it was */
     int t0[DCELLS];              /* when its change began, ms; -1 still */
+    u8 past[DCELLS];             /* a card: its leaf is past the hinge */
     int star_ms;                 /* the star's time, last drawn */
 } Digital;
 
-/* The cells' places. */
-Rect digital_cell(int i);
+/* The page behind it all, whatever the theme: a lamp's glass is black. */
+#define DIGITAL_BG 0
+
+/* What a cell covers, cards leaning out of it and all. */
+Rect digital_cell(int style, int i);
 /* The star's window, the Lumitime's seconds. */
 Rect digital_star_rect(void);
-/* The line with the alarm, to be written again on its own. */
+/* The line under the time, left of the seconds. */
 Rect digital_note_rect(void);
 
 /* Once, before anything: the shutter's and the star's tables. */
 void digital_init(void);
 
-/* The whole face into `now` and `out`: hhmmss the time, date and note the
- * lines under it. */
-void digital_open(Digital *d, int style, const char *hhmmss, const char *date,
-                  const char *note, u16 *now, u16 *out);
-void digital_draw_note(u16 *now, u16 *out, const char *note);
+/* The whole face: hhmmss the time, in a theme's colour. */
+void digital_open(Digital *d, int style, const Theme *theme, const char *hhmmss, u16 *fb);
+/* And the line under it: the date, and the next alarm if there is one
+ * within the day, minutes of the day, or -1. */
+void digital_draw_note(u16 *fb, const Digital *d, const char *date, int alarm);
 
 /* A frame at ms (any clock that goes on: the cells keep when they began on
  * it): cells whose number changed begin to change, those changing move.
- * What was drawn in `out` is added to dirty (at most DCELLS + 1 rects);
- * returns how many. */
-int digital_step(Digital *d, const char *hhmmss, int ms, int sec_ms,
-                 u16 *now, u16 *was, u16 *out, Rect *dirty);
+ * What was drawn is added to dirty (at most DCELLS + 1 rects); returns how
+ * many. */
+int digital_step(Digital *d, const char *hhmmss, int ms, int star_ms, u16 *fb, Rect *dirty);
 
 /* For the tests: how far over a falling leaf is (degrees x 256), and how
  * far a drum has turned (x 256, past 256 when it overshoots). */

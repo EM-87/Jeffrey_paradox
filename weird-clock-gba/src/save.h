@@ -14,11 +14,15 @@
  * face the clock card wears, and the digital one's mechanism. 4: the place
  * (place.h), and whether the sundial casts the official hour's shadow. 5:
  * the hemisphere's view. 6: the offset the RTC's local time is in. 7: the
- * dial's theme, shape, hours and numerals (settings.h). A
- * save of an older version is read, and written back as the new one. */
-#define SAVE_VERSION 7
+ * dial's theme, shape, hours and numerals (settings.h). 8: how its second
+ * hand goes, and whether it has the date and the sky's glyph. A save of an
+ * older version is read, and written back as the new one. */
+#define SAVE_VERSION 8
 #define FACES 5
 #define ZONE_UNKNOWN (-32768)
+/* A jump on the second, as quartz; eight beats a second, as a mechanical
+ * calibre's 28,800 an hour; or gliding (ClockView.SecondMotion). */
+enum { MOTION_TICK, MOTION_CALIBRE, MOTION_SMOOTH, MOTIONS };
 #define SAVE_BYTES 2560
 
 typedef struct {
@@ -33,6 +37,8 @@ typedef struct {
     u8 hemi_view;            /* HEMI_* (hemisphere.h) */
     short rtc_zone;          /* minutes east of UTC the RTC keeps; ZONE_UNKNOWN */
     u8 theme, shape, hours24, numerals;   /* the dial (settings.h) */
+    u8 motion;               /* how its second hand goes: MOTION_* */
+    u8 no_date, no_sky;      /* without the date; without the sun and the moon */
 } SaveData;
 
 void save_defaults(SaveData *d);
