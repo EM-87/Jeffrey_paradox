@@ -4,7 +4,8 @@
  *
  *   UP / DOWN     the row
  *   LEFT / RIGHT  its value, held to repeat
- *   A             the same as RIGHT; on the time, the screen that sets it
+ *   A             the same as RIGHT; on the time and the place, the screen
+ *                 that sets it
  *   B, START      back to the clock (everything is kept as it changes)
  *
  * Android's settings are thirty kilobytes of XML; here, the ones that change

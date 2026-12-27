@@ -19,10 +19,10 @@ CORE    := src/render.c src/shape.c src/text.c src/fonts.S src/words.c src/form.
            src/setclock.c src/screens.c src/wind.c src/chrono.c src/sand.c src/alarm.c src/save.c src/alarmui.c \
            src/reminder.c src/calendar.c src/skyevents.c src/keyboard.c src/remindui.c src/digital.c src/place.c \
            src/sun.c src/daynight.c src/sundial.c src/nocturnal.c src/hemisphere.c src/orrery.c src/around.c \
-           src/settings.c
+           src/settings.c src/worldmap.c src/placeui.c
 EARTH   := $(BUILD)/earth.S
 BLOBS   := assets/fonts.bin assets/digits.bin
-HDRS    := $(wildcard src/*.h) src/mechtab.h src/startab.h src/earthtab.h
+HDRS    := $(wildcard src/*.h) src/mechtab.h src/startab.h src/earthtab.h tests/placeref.h
 
 .PHONY: all test gba shots clean FORCE
 all: test $(BUILD)/png/reloj.png

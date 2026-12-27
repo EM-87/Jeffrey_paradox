@@ -48,6 +48,7 @@ typedef struct {
     short lat, lon;            /* hundredths of a degree */
     int clock;                 /* the clock's time, minutes of the day */
     int solar;                 /* the sun's, where you are */
+    int away;                  /* it is not where the clock is */
 } EarthNote;
 
 /* Space is black here whatever the theme. */
@@ -77,7 +78,7 @@ void hemi_draw(u16 *fb, const u16 *still, const Earth *e);
 /* The corners (around.h), of them what is not as it was; what was drawn
  * into dirty, at most HEMI_LINES; returns how many. was is brought up to
  * date, and is all 0 the first time. */
-#define HEMI_LINES 8
+#define HEMI_LINES 9
 int hemi_write(u16 *fb, EarthNote *was, const EarthNote *now, Rect *dirty);
 
 #endif

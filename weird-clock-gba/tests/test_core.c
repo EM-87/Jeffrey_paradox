@@ -18,6 +18,9 @@
 #include "../src/nocturnal.h"
 #include "../src/hemisphere.h"
 #include "../src/orrery.h"
+#include "../src/placeui.h"
+#include "../src/around.h"
+#include "../src/worldmap.h"
 #include <math.h>
 #include "../src/render.h"
 #include "../src/shape.h"
@@ -739,7 +742,7 @@ static void test_save(void)
         }
         CHECK(same);
         /* One from before they were kept has none of them. */
-        int before = n - 2 - (1 + 6 + 1 + 6 + 6 + 4 + 4 + 4 + 1 + 1 + MAX_LAPS * 13);
+        int before = n - 2 - (1 + 6 + 1 + 6 + 6 + 4 + 4 + 4 + 1 + 1 + MAX_LAPS * 13) - 2 - 2 * CITIES;
         buf[4] = 8;
         u32 sum = 0x5A5A;
         for (int i = 0; i < before; i++) sum = (sum * 31 + buf[i]) & 0xFFFF;
@@ -1443,8 +1446,7 @@ static void test_settings(void)
     CHECK(set_press(&u, K_A, &d) == SET_CLOCK);
     CHECK(set_press(&u, K_UP, &d) == SET_NONE && u.row == ST_TIME);
     CHECK(set_press(&u, K_DOWN, &d) == SET_MOVED && u.row == ST_PLACE);
-    CHECK(set_press(&u, K_RIGHT, &d) == SET_PLACE && d.place == PLACE_HOME + 1);
-    CHECK(set_press(&u, K_LEFT, &d) == SET_PLACE && d.place == PLACE_HOME);
+    CHECK(set_press(&u, K_RIGHT, &d) == SET_PLACE && set_press(&u, K_A, &d) == SET_PLACE && d.place == PLACE_HOME);
     int rows = 0;
     while (u.row < ST_ROWS - 1) { set_press(&u, K_DOWN, &d); rows++; }
     CHECK(rows == ST_ROWS - 1 - ST_PLACE && set_press(&u, K_DOWN, &d) == SET_NONE);
@@ -1516,6 +1518,7 @@ static SettingsUI pu;
 static Alarms pas;
 static Reminders prs;
 static SaveData psd;
+static PlaceUI pp;
 static u32 pnow;
 
 static void draw_form(u16 *fb, int which)
@@ -1527,6 +1530,7 @@ static void draw_form(u16 *fb, int which)
     case 3: day_draw(fb, &pd, &prs); break;
     case 4: setclock_draw(fb, &ps, SOURCE_RTC_LOST); break;
     case 5: settings_draw(fb, &pu, &psd, pnow, SOURCE_RTC); break;
+    case 6: placeui_draw(fb, &pp, PLACE_HOME, pnow); break;
     }
 }
 
@@ -1544,7 +1548,7 @@ static void test_only_what_changed(void)
         prs.r[i].repeat = (u8)(i % REPEATS);
     }
     u32 seed = 7;
-    for (int which = 0; which < 6; which++) {
+    for (int which = 0; which < 7; which++) {
         int differ = 0, drawn = 0;
         list_open(&pl);
         edit_open(&pe, &pas, 1, 0, 0);
@@ -1552,6 +1556,7 @@ static void test_only_what_changed(void)
         day_open(&pd, 2026, 12, 26);
         setclock_open(&ps, pnow);
         settings_open(&pu);
+        placeui_open(&pp, 14);
         memset(fb_a, 0, sizeof fb_a);
         memset(fb_b, 0, sizeof fb_b);
         form_forget();
@@ -1570,6 +1575,7 @@ static void test_only_what_changed(void)
                 case 3: day_step(&pd, &prs, held, hit, &slot); break;
                 case 4: setclock_step(&ps, held, hit); break;
                 case 5: settings_step(&pu, held, hit, &psd); break;
+                case 6: placeui_step(&pp, held, hit, PLACE_HOME, place_to_utc(&PLACES[PLACE_HOME], pnow)); break;
                 }
             }
             if (n % 40 == 39) pnow += 60;
@@ -1581,12 +1587,15 @@ static void test_only_what_changed(void)
             differ += memcmp(fb_a, fb_b, sizeof fb_a) != 0;
         }
         CHECK(differ == 0);
-        /* And it is a part of it: under a third of the screen a time. */
-        CHECK(drawn / 250 < SCR_W * SCR_H / 3);
+        /* And it is a part of it: under a third of the screen a time, or,
+         * of the list of places, which goes by, what it takes of it. */
+        CHECK(drawn / 250 < SCR_W * SCR_H / (which == 6 ? 2 : 3));
     }
 }
 
 /* ---- places and their clocks -------------------------------------------- */
+
+#include "placeref.h"
 
 static const Place *place_named(const char *name)
 {
@@ -1632,14 +1641,64 @@ static void test_place(void)
     CHECK(place_to_utc(mad, civil_to_secs(&twice)) == (long long)civil_to_secs(&twice) - 7200);
     DateTime first = {2000, 1, 1, 0, 30, 0, 0};
     CHECK(place_to_utc(mad, civil_to_secs(&first)) == -1800);
-    /* Every place on the Earth, named in the font's letters. */
+    /* All of them, against Python's reading of the same database: winter
+     * and summer, and both sides of every change of every rule for forty
+     * years. */
     int ok = 1;
+    CHECK((int)(sizeof REF_YEAR / sizeof *REF_YEAR) == PLACE_COUNT);
+    for (int i = 0; i < PLACE_COUNT; i++) {
+        const Place *p = &PLACES[i];
+        if (place_offset_utc(p, REF_JAN) != REF_YEAR[i][0] || place_offset_utc(p, REF_JUL) != REF_YEAR[i][1]) {
+            printf("offset of %s: %d %d\n", p->name, place_offset_utc(p, REF_JAN), place_offset_utc(p, REF_JUL));
+            ok = 0;
+        }
+    }
+    for (int i = 0; i < (int)(sizeof REF_CHANGE / sizeof *REF_CHANGE); i++) {
+        const Place *p = &PLACES[REF_CHANGE[i].place];
+        if (place_offset_utc(p, REF_CHANGE[i].at) != REF_CHANGE[i].is) {
+            printf("%s at %u: %d, not %d\n", p->name, (unsigned)REF_CHANGE[i].at,
+                   place_offset_utc(p, REF_CHANGE[i].at), REF_CHANGE[i].is);
+            ok = 0;
+        }
+    }
+    CHECK(ok);
+    /* Every place on the Earth, and none of them twice. */
+    ok = 1;
     for (int i = 0; i < PLACE_COUNT; i++) {
         const Place *p = &PLACES[i];
         if (p->lat < -9000 || p->lat > 9000 || p->lon < -18000 || p->lon > 18000) ok = 0;
-        if (p->std % 15 || p->std < -720 || p->std > 840 || text_px(&F_SMALL, p->name) > 92) ok = 0;
+        if (p->std % 15 || p->std < -720 || p->std > 840 || !place_land(p)[0]) ok = 0;
+        for (int k = 0; k < i; k++) if (!strcmp(PLACES[k].name, p->name)) ok = 0;
     }
     CHECK(ok);
+    /* By name: each once, and each letter's where it says. */
+    static u8 met[2000];
+    for (int i = 0; i < PLACE_COUNT; i++) met[PLACE_ORDER[i]]++;
+    for (int i = 0; i < PLACE_COUNT; i++) ok &= met[i] == 1 && PLACE_ORDER[place_rank(i)] == i;
+    CHECK(ok);
+    int letters = (int)strlen(PLACE_LETTERS);
+    CHECK(PLACE_AT[0] == 0 && PLACE_AT[letters] == PLACE_COUNT);
+    for (int l = 0; l < letters; l++) {
+        ok &= PLACE_AT[l] < PLACE_AT[l + 1];
+        for (int i = PLACE_AT[l]; i < PLACE_AT[l + 1]; i++) {
+            const char *nm = PLACES[PLACE_ORDER[i]].name;
+            if ((nm[0] & 0x80) == 0 && nm[0] != PLACE_LETTERS[l]) ok = 0;
+        }
+    }
+    CHECK(ok);
+    /* Round the world and back, the same way and the other, from anywhere. */
+    for (int home = 0; home < PLACE_COUNT; home += 97) {
+        int at = home, n = 0, west = 0, turns = 0;
+        do {
+            int to = place_tour(at, home, 1);
+            CHECK(to != at && place_tour(to, home, -1) == at);
+            if (PLACES[to].lon < PLACES[at].lon) turns++;
+            west |= PLACES[to].lon < 0;
+            at = to;
+            n++;
+        } while (at != home && n < 200);
+        CHECK(n >= 50 && n <= 51 && turns == 1 && west);
+    }
     char buf[16];
     place_fmt_lat(buf, 4042);
     CHECK(!strcmp(buf, "40°25'N"));
@@ -1647,6 +1706,112 @@ static void test_place(void)
     CHECK(!strcmp(buf, "3°42'O"));
     place_fmt_lon(buf, 15121);
     CHECK(!strcmp(buf, "151°12'E"));
+}
+
+/* Choosing one: up and down the list, by letters, and the question. */
+static int place_press(PlaceUI *u, unsigned key, long long utc)
+{
+    int r = placeui_step(u, key, key, PLACE_HOME, utc);
+    placeui_step(u, 0, 0, PLACE_HOME, utc);
+    return r;
+}
+
+static int place_index(const char *name) { return (int)(place_named(name) - PLACES); }
+
+static void test_placeui(void)
+{
+    PlaceUI u;
+    long long utc = utc_of(2026, 12, 26, 21);
+    placeui_open(&u, PLACE_HOME);
+    CHECK(placeui_place(&u) == PLACE_HOME && u.top < u.row && u.top + 3 > u.row);
+    CHECK(place_press(&u, K_A, utc) == PU_CHOSEN && place_press(&u, K_B, utc) == PU_BACK);
+    /* M's first, then L's, and round by Z; and forward. */
+    CHECK(place_press(&u, K_L, utc) == PU_MOVED && !strcmp(PLACES[placeui_place(&u)].name, "Macao") && u.top == u.row - 1);
+    CHECK(place_press(&u, K_L, utc) == PU_MOVED && PLACES[placeui_place(&u)].name[0] == 'L');
+    for (int i = 0; i < 12; i++) place_press(&u, K_L, utc);
+    CHECK(PLACES[placeui_place(&u)].name[0] == 'Z');
+    CHECK(place_press(&u, K_R, utc) == PU_MOVED && u.row == 0 && u.top == 0);
+    CHECK(place_press(&u, K_UP, utc) == PU_NONE && place_press(&u, K_LEFT, utc) == PU_NONE);
+    for (int i = 0; i < PLACE_COUNT; i++) place_press(&u, K_DOWN, utc);
+    CHECK(u.row == PLACE_COUNT - 1 && u.top == PLACE_COUNT - 4 && place_press(&u, K_RIGHT, utc) == PU_NONE);
+    /* Held, the whole list goes by in some eight seconds. */
+    int frames = 0;
+    while (u.row && frames < 1000) { placeui_step(&u, K_UP, frames ? 0 : K_UP, PLACE_HOME, utc); frames++; }
+    CHECK(u.row == 0 && frames < 500);
+    placeui_step(&u, 0, 0, PLACE_HOME, utc);
+    /* A place with this one's time is taken as it is; one with another asks. */
+    placeui_open(&u, place_index("París"));
+    CHECK(place_press(&u, K_A, utc) == PU_CHOSEN);
+    placeui_open(&u, place_index("Tokio"));
+    CHECK(place_press(&u, K_A, utc) == PU_MOVED && u.asking);
+    CHECK(place_press(&u, K_B, utc) == PU_MOVED && !u.asking);
+    place_press(&u, K_A, utc);
+    CHECK(place_press(&u, K_RIGHT, utc) == PU_MOVED && place_press(&u, K_A, utc) == PU_CHOSEN);
+    CHECK(place_press(&u, K_LEFT, utc) == PU_MOVED && place_press(&u, K_A, utc) == PU_TRAVELLED);
+    CHECK(placeui_place(&u) == place_index("Tokio"));
+}
+
+static void test_around(void)
+{
+    /* The name of every place fits in its corner, whole, and nothing that
+     * is written there is under what is put back of the disc. */
+    int ok = 1;
+    static u16 ones[SCR_W * SCR_H];
+    memset(ones, 0xFF, sizeof ones);
+    memset(fb_a, 0, sizeof fb_a);
+    for (int i = 0; i < PLACE_COUNT; i++) {
+        Rect dirty[AROUND_PLACE];
+        if (!around_place(fb_a, PLACES[i].name, PLACES[i].lat, PLACES[i].lon, 0x7FFF, 0, dirty)) {
+            printf("does not fit: %s\n", PLACES[i].name);
+            ok = 0;
+        }
+        for (int k = 0; k < AROUND_PLACE; k++) ok &= dirty[k].x1 <= SCR_W / 2 && dirty[k].y1 <= 46;
+        /* And leaves nothing of the one before it. */
+        memset(fb_b, 0, sizeof fb_b);
+        around_place(fb_b, PLACES[i].name, PLACES[i].lat, PLACES[i].lon, 0x7FFF, 0, dirty);
+        if (memcmp(fb_a, fb_b, sizeof fb_a)) { printf("something left under %s\n", PLACES[i].name); ok = 0; }
+    }
+    CHECK(ok);
+    memset(fb_a, 0, sizeof fb_a);
+    around_restore(fb_a, ones, 34, 218);
+    static const Rect SAID[] = {{0, 3, 0, 17}, {0, 17, 0, 44}, {1, 3, 0, 21}, {1, 21, 0, 31}, {1, 31, 0, 43},
+                                {2, 134, 0, 145}, {2, 145, 0, 156}};
+    for (unsigned i = 0; i < sizeof SAID / sizeof *SAID; i++) {
+        Rect r = around_room(SAID[i].x0, SAID[i].y0, SAID[i].y1);
+        if (SAID[i].y1 == 44) r = around_room(TOP_LEFT, 36, 44);
+        for (int y = r.y0; y < r.y1; y++) for (int x = r.x0; x < r.x1; x++) ok &= !fb_a[y * SCR_W + x];
+    }
+    CHECK(ok);
+    CHECK(fb_a[80 * SCR_W + 34] && fb_a[80 * SCR_W + 217] && fb_a[8 * SCR_W + 120] && fb_a[158 * SCR_W + 60]);
+}
+
+static void test_worldmap(void)
+{
+    /* Every place on the window that is shown for it, and Greenwich and the
+     * equator where they are. */
+    int ok = 1, x, y;
+    for (int i = 0; i < PLACE_COUNT; i++) {
+        int top = map_top(&PLACES[i], PU_MAP_H);
+        map_spot(&PLACES[i], 0, top, &x, &y);
+        ok &= top >= 0 && top + PU_MAP_H <= 120 && x >= 0 && x <= SCR_W * 256 && y >= 0 && y < PU_MAP_H * 256;
+    }
+    CHECK(ok);
+    Place nought = {"", 0, 0, 0, 0, 0};
+    map_spot(&nought, 0, 6, &x, &y);
+    CHECK(x == 120 * 256 && y == 54 * 256);
+    /* At noon in Greenwich in March it is day there and night across the
+     * world; half a day later, the other way. */
+    map_draw(fb_a, 0, 94, 6, utc_of(2026, 3, 20, 12));
+    map_draw(fb_b, 0, 94, 6, utc_of(2026, 3, 21, 0));
+    int bright[2][2] = {{0}};
+    for (int k = 0; k < 2; k++)
+        for (int yy = 20; yy < 80; yy++)
+            for (int xx = 0; xx < SCR_W; xx++) {
+                u16 c = (k ? fb_b : fb_a)[yy * SCR_W + xx];
+                bright[k][xx >= 60 && xx < 180] += (c & 31) + (c >> 5 & 31) + (c >> 10 & 31);
+            }
+    /* The half with the day on it is lighter than itself at night. */
+    CHECK(bright[0][1] > 2 * bright[1][1] && bright[1][0] > 2 * bright[0][0]);
 }
 
 /* ---- the Sun ------------------------------------------------------------- */
@@ -1830,6 +1995,9 @@ static void test_hemisphere(void)
 int main(void)
 {
     test_place();
+    test_placeui();
+    test_around();
+    test_worldmap();
     test_sun();
     test_nocturnal();
     test_hemisphere();

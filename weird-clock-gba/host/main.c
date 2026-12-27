@@ -12,12 +12,14 @@
 #include "../src/form.h"
 #include "../src/hemisphere.h"
 #include "../src/orrery.h"
+#include "../src/placeui.h"
 #include "../src/remindui.h"
 #include "../src/sand.h"
 #include "../src/screens.h"
 #include "../src/setclock.h"
 #include "../src/settings.h"
 #include "../src/sundial.h"
+#include "../src/worldmap.h"
 
 static u16 fb[SCR_W * SCR_H], still[SCR_W * SCR_H], scratch[SCR_W * SCR_H];
 static const Rect ALL = {0, 0, SCR_W, SCR_H};
@@ -278,6 +280,34 @@ static void agenda(void)
     save("ajustes");
 }
 
+static void place_shot(const char *name, int asking, const char *file)
+{
+    PlaceUI u;
+    int i = 0, x, y;
+    while (strcmp(PLACES[i].name, name)) i++;
+    placeui_open(&u, i);
+    u.asking = asking;
+    long long utc = place_to_utc(&PLACES[PLACE_HOME], NOW);
+    int top = map_top(&PLACES[i], PU_MAP_H);
+    map_draw(fb, 0, PU_MAP_H, top, utc);
+    map_spot(&PLACES[PLACE_HOME], 0, top, &x, &y);
+    map_dot(fb, (Rect){0, 0, SCR_W, PU_MAP_H}, x, y, HEX(0xFFFFFF));
+    map_spot(&PLACES[i], 0, top, &x, &y);
+    map_mark(fb, (Rect){0, 0, SCR_W, PU_MAP_H}, x, y, 700);
+    form_forget();
+    placeui_draw(fb, &u, PLACE_HOME, NOW);
+    save(file);
+}
+
+static void places(void)
+{
+    place_shot("Tokio", 0, "lugares");
+    place_shot("Santiago de Compostela", 0, "lugares_largo");
+    place_shot("McMurdo", 0, "lugares_sur");
+    place_shot("Nueva York", 1, "lugares_pregunta");
+    place_shot("Tokio", 1, "lugares_pregunta_dia");
+}
+
 int main(int argc, char **argv)
 {
     dir = argc > 1 ? argv[1] : ".";
@@ -286,5 +316,6 @@ int main(int argc, char **argv)
     skies();
     watches();
     agenda();
+    places();
     return 0;
 }

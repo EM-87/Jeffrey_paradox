@@ -52,6 +52,7 @@ u32 next_ring(void)
 }
 
 void snooze_forget(void) { snooze_at = NEVER; }
+void snooze_shift(int by) { if (snooze_at != NEVER) snooze_at += (u32)by; }
 static void snooze_drop(int alarm) { if (snooze_idx == alarm) snooze_at = NEVER; }
 
 /* ---- ringing ------------------------------------------------------------------------- */

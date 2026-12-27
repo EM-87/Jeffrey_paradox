@@ -70,6 +70,8 @@ typedef struct {
     short lat, lon;                /* hundredths of a degree */
     int solar, clock;
     int rise, set, polar;
+    int there;                     /* somewhere else is being looked at: the
+                                    * time it is there, minutes of the day; or -1 */
 } SunNote;
 
 /* Both, for a place at a local time. The sun's declination and equation

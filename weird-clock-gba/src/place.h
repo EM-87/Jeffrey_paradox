@@ -8,31 +8,50 @@
  * time and the sky keeps universal time. The world clocks (phase 5d) need
  * all three of other places.
  *
- * The rules are today's, from the IANA database, only as far as a list of
- * cities needs: the summer time of the European Union, of the United
- * States and Canada, of south-east Australia, of New Zealand, of Chile and
- * of Egypt, and none. Change one and every year in the RTC's range changes
+ * There are some seven hundred, made with their rules from the IANA
+ * database by tools/gen_places.py (tools/cities.txt has the list). The
+ * rules are today's: change one and every year in the RTC's range changes
  * with it, which a clock that cannot download an update has to accept.
  *
- * The list only grows at the end: the save keeps a place by its index.
+ * The list only grows at the end: the save keeps a place by its index. It
+ * is shown in the order of its names, which is another table.
  */
 #ifndef PLACE_H
 #define PLACE_H
 
 #include "types.h"
 
-enum { DST_NONE, DST_EU, DST_US, DST_AU, DST_NZ, DST_CL, DST_EG };
+/* Summer time: it starts on the w1-th d1 (0 Sunday; the fifth is the last)
+ * of month m1, t1 minutes into it by the clock there was, and ends so too;
+ * and is by minutes. Or, until they run out, at n changes written out. */
+typedef struct {
+    signed char m1, w1, d1, m2, w2, d2;
+    short t1, t2, by;
+    short from, n;
+} DstRule;
 
 typedef struct {
     const char *name;
     short lat, lon;       /* hundredths of a degree, north and east positive */
     short std;            /* standard offset from UTC, minutes east */
-    u8 dst;
+    u8 rule, land;
 } Place;
 
 extern const Place PLACES[];
 extern const int PLACE_COUNT;
 #define PLACE_HOME 0      /* Madrid, where the clock starts */
+const char *place_land(const Place *p);   /* its country */
+
+/* By name: the places in order, the letters any of them starts with, and
+ * where each letter starts in it (and, last, where it ends). */
+extern const u16 PLACE_ORDER[];
+extern const char PLACE_LETTERS[];
+extern const u16 PLACE_AT[];
+int place_rank(int place);                /* where one is in that order */
+
+/* Round the world: the next of some fifty well-known ones to the east (dir
+ * 1) or to the west (-1) of a place; home is one of them. */
+int place_tour(int place, int home, int dir);
 
 /* Minutes east of UTC at a universal time, summer time included. Times
  * are seconds since 2000-01-01 00:00, as everywhere in the clock; here

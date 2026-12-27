@@ -1,5 +1,6 @@
 /* around.c — see around.h. */
 #include "around.h"
+#include "place.h"
 #include "shape.h"
 
 #define EDGE 6                             /* from the screen's edge */
@@ -25,6 +26,66 @@ Rect around_line(u16 *fb, int corner, int y0, int y1, int y, const char *s, cons
 Rect around_name(u16 *fb, const char *s, u16 c, u16 page)
 {
     return around_line(fb, TOP_LEFT, 3, 17, 14, s, &F_TEXT, c, page);
+}
+
+/* Between a name's words: where to break it so that the first part is no
+ * wider than one, nor the second than two; or -1. */
+static int broken(const char *s, char *first, int one, int two)
+{
+    int best = -1, least = 1000;
+    for (int i = 0; s[i]; i++) {
+        first[i] = s[i];
+        if (s[i] != ' ' || i > 30) continue;
+        first[i] = 0;
+        int a = text_px(&F_SMALL, first), b = text_px(&F_SMALL, s + i + 1), worst = a > b ? a : b;
+        first[i] = ' ';
+        if (a <= one && b <= two && worst < least) { least = worst; best = i; }
+    }
+    return best;
+}
+
+int around_place(u16 *fb, const char *name, int lat, int lon, u16 c, u16 page, Rect *dirty)
+{
+    char s[64];
+    int y, fits = 1;
+    /* All the room there is, row by row: a line in it is as wide as its
+     * narrowest row lets it, and the next may be shorter. */
+    for (int i = 0; i < AROUND_PLACE; i++) {
+        int y0 = 3 + 8 * i, y1 = i == AROUND_PLACE - 1 ? 44 : y0 + 8;
+        dirty[i] = around_room(TOP_LEFT, y0, y0 + 1);
+        dirty[i].y1 = y1;
+        for (int k = y0; k < y1; k++) fill_rect(fb, around_room(TOP_LEFT, k, k + 1), page);
+    }
+    Rect line = around_room(TOP_LEFT, 3, 17), small = around_room(TOP_LEFT, 3, 15);
+    Rect one = around_room(TOP_LEFT, 3, 14), two = around_room(TOP_LEFT, 13, 24);
+    int at = -1;
+    if (text_px(&F_TEXT, name) <= line.x1 - EDGE) text_left(fb, line, EDGE, y = 14, name, &F_TEXT, c);
+    else if (text_px(&F_SMALL, name) <= small.x1 - EDGE) text_left(fb, small, EDGE, y = 12, name, &F_SMALL, c);
+    else if ((at = broken(name, s, one.x1 - EDGE, two.x1 - EDGE)) > 0) {
+        s[at] = 0;
+        text_left(fb, one, EDGE, 11, s, &F_SMALL, c);
+        text_left(fb, two, EDGE, y = 21, name + at + 1, &F_SMALL, c);
+    } else {
+        text_fit(fb, small, EDGE, y = 12, name, &F_SMALL, c, small.x1 - EDGE);
+        fits = 0;
+    }
+    place_fmt_lat(s, lat);
+    text_left(fb, around_room(TOP_LEFT, y + 3, y + 13), EDGE, y + 11, s, &F_TINY, INK_2);
+    place_fmt_lon(s, lon);
+    text_left(fb, around_room(TOP_LEFT, y + 13, y + 22), EDGE, y + 20, s, &F_TINY, INK_2);
+    return fits;
+}
+
+void around_restore(u16 *fb, const u16 *still, int x0, int x1)
+{
+    copy_rect(fb, still, (Rect){x0, 0, x1, 3});
+    for (int y = 3; y < 46; y++) {
+        Rect l = around_room(TOP_LEFT, y, y + 1), r = around_room(TOP_RIGHT, y, y + 1);
+        copy_rect(fb, still, (Rect){l.x1, y, r.x0, y + 1});
+    }
+    copy_rect(fb, still, (Rect){x0, 46, x1, 130});
+    for (int y = 130; y < 157; y++) copy_rect(fb, still, (Rect){x0, y, around_room(LOW_RIGHT, y, y + 1).x0, y + 1});
+    copy_rect(fb, still, (Rect){x0, 157, x1, SCR_H});
 }
 
 Rect around_about(u16 *fb, int n, const char *s, u16 page)

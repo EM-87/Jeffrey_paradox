@@ -212,7 +212,7 @@ static const Card *const CARDS[] = {
     [MODE_SET] = &SET_CARD, [MODE_STOPWATCH] = &STOPWATCH_CARD, [MODE_COUNTDOWN] = &COUNTDOWN_CARD,
     [MODE_HOURGLASS] = &HOURGLASS_CARD, [MODE_ALARMS] = &ALARMS_CARD, [MODE_ALARM_EDIT] = &ALARM_EDIT_CARD,
     [MODE_CALENDAR] = &CALENDAR_CARD, [MODE_DAY] = &DAY_CARD, [MODE_REM_EDIT] = &REM_EDIT_CARD,
-    [MODE_RING] = &RING_CARD,
+    [MODE_RING] = &RING_CARD, [MODE_PLACES] = &PLACES_CARD,
 };
 
 /* This moment, as of now: something long may have been drawn since. */
@@ -237,7 +237,10 @@ void go(int mode, int how)
     if (!card) { x = 120; y = 80; }
     travel.on = 0;
     card = CARDS[mode];
-    if (another) hints_none();
+    if (another) {
+        hints_none();
+        look_home();
+    }
     if (how == DISSOLVE) {
         stage_page(card->page);
         veil_drop();
@@ -312,6 +315,20 @@ static void other_row(void)
  * Once a minute: the clock is moved by an hour the minute its place changes,
  * as a phone's would be (place.h). Not while it is being set, nor before it
  * knows what time it is. */
+long long utc_now(void)
+{
+    return (long long)now_secs - (sd.rtc_zone == ZONE_UNKNOWN ? 0 : sd.rtc_zone) * 60;
+}
+
+void time_shift(int by)
+{
+    clock_shift(by);
+    snooze_shift(by);
+    recompute_next();
+    save_now();
+    look_at_clock();
+}
+
 static void zone_tick(void)
 {
     static u32 minute = 0xFFFFFFFF;
@@ -319,11 +336,8 @@ static void zone_tick(void)
     minute = now_secs / 60;
     int want, by = place_zone_fix(&PLACES[sd.place], now_secs, sd.rtc_zone, &want);
     if (!by) return;
-    clock_set(now_secs + (u32)(by * 60));
     sd.rtc_zone = (short)want;
-    save_now();
-    recompute_next();
-    look_at_clock();
+    time_shift(by * 60);
     minute = now_secs / 60;
     int col, row;
     if (card_at(scr.mode, &col, &row)) go(scr.mode, CUT);
@@ -386,6 +400,8 @@ int main(void)
         keys_read(&in.held, &in.hit, &in.released);
         in.frames = frames_gone();
         look_at_clock();
+        /* What the save has to make up for on its next reading. */
+        if (rtc_offset != sd.rtc_offset) save_now();
         zone_tick();
         ring_tick();
         watches_tick();

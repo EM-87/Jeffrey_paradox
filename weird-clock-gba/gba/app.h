@@ -50,6 +50,7 @@ typedef struct {
     u16 page;                        /* the colour behind it */
 } Card;
 extern const Card CLOCK_CARD, DIGITAL_CARD, SUNDIAL_CARD, HEMI_CARD, ORRERY_CARD, SETTINGS_CARD, SET_CARD;
+extern const Card PLACES_CARD;
 extern const Card STOPWATCH_CARD, COUNTDOWN_CARD, HOURGLASS_CARD;
 extern const Card ALARMS_CARD, ALARM_EDIT_CARD, CALENDAR_CARD, DAY_CARD, REM_EDIT_CARD, RING_CARD;
 
@@ -94,6 +95,7 @@ void recompute_next(void);
 u32 next_ring(void);
 extern u32 snooze_at;                /* when the one put off rings again, or NEVER */
 void snooze_forget(void);
+void snooze_shift(int by);
 /* Every frame: whatever is due rings, on whatever card. */
 void ring_tick(void);
 
@@ -103,6 +105,14 @@ void apply_look(void);
 const Theme *theme_now(void);
 /* The place is another: the clock is taken to show its time. */
 void place_changed(void);
+/* Universal time, seconds since 2000: what the clock says, by the offset it
+ * is known to keep. */
+long long utc_now(void);
+/* The clock says so many seconds more, and it is the same instant: what was
+ * put off is as far away as it was. */
+void time_shift(int by);
+/* The place looked at on the faces with a sky is the clock's again. */
+void look_home(void);
 /* The watches (watches.c): as the last save has them, and into the next one.
  * They go on with the console off. */
 void watches_init(void);
@@ -121,11 +131,12 @@ int glass_angle(u16 *angle);
 /* Whether the chronograph on the screen runs, or has nothing on it. */
 int watch_running(void), watch_at_zero(void);
 /* What the buttons do on the card there is now, as it is now (help.c); and
- * that it has just come, that a button does nothing on it, or that its
- * hands have been taken hold of. */
+ * that it has just come, that a button does nothing on it, that its hands
+ * have been taken hold of, or that it shows the sky of another city. */
 void help_arrived(void);
 void help_wanted(void);
 void help_winding(void);
+void help_away(void);
 int calendar_on_days(void);
 
 #endif

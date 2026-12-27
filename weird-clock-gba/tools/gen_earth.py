@@ -20,15 +20,19 @@ And what makes a ball of it, as tables: how the sun lights the ground by how
 high it is over it (GlobeLight.colour), the sun in the sea (SeaGlint) and the
 air at the edge of the world with the sun on it (GlobeLight.air).
 
-The header is small and kept in git; the binary, a megabyte and a half, is
-made at build time and put in the ROM by .incbin."""
+And the same maps again, small and flat, for the screen that chooses a city
+(src/worldmap.c): the whole world, 240 by 120, each month and the night.
+
+The header is small and kept in git; the binary, two megabytes, is made at
+build time and put in the ROM by .incbin."""
 import math, os, sys
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "assets", "earth")
 W, H = 512, 256
 CX, CY = 120, 80
+MAP_W, MAP_H = 240, 120
 VIEWS = [("NORTH", 62), ("SOUTH", 62), ("GLOBE", 76)]
 TILT = 24.0
 SCRIM = 0x75 / 255.0
@@ -55,19 +59,26 @@ def palettised(im):
     return out + bytes(p.tobytes())
 
 
-def night():
-    base = Image.open(os.path.join(ASSETS, "earth_night.webp")).convert("RGB").resize((W, H), Image.LANCZOS)
+def small(im, lift):
+    """A map for a screen: its colours a little further apart, since what
+    makes a picture of a photograph this size is where the land is."""
+    im = im.resize((MAP_W, MAP_H), Image.LANCZOS)
+    curve = [min(255, int(round(255 * (i / 255.0) ** lift))) for i in range(256)]
+    return ImageEnhance.Color(im.point(curve * 3)).enhance(1.15)
+
+
+def night(w=W, h=H):
+    base = Image.open(os.path.join(ASSETS, "earth_night.webp")).convert("RGB").resize((w, h), Image.LANCZOS)
     # The lamps are points; averaged down to a quarter they all but vanish,
     # so the brightest of each block counts as much as the mean.
     lamps = Image.open(os.path.join(ASSETS, "earth_lamps.webp")).convert("RGB")
-    mean = lamps.resize((W, H), Image.BOX).load()
-    from PIL import ImageFilter
-    peak = lamps.filter(ImageFilter.MaxFilter(3)).resize((W, H), Image.BOX).load()
+    mean = lamps.resize((w, h), Image.BOX).load()
+    peak = lamps.filter(ImageFilter.MaxFilter(3)).resize((w, h), Image.BOX).load()
     b = base.load()
-    out = Image.new("RGB", (W, H))
+    out = Image.new("RGB", (w, h))
     o = out.load()
-    for y in range(H):
-        for x in range(W):
+    for y in range(h):
+        for x in range(w):
             px = []
             for c in range(3):
                 lamp = 0.5 * mean[x, y][c] + 0.5 * peak[x, y][c]
@@ -241,11 +252,13 @@ def light_tables(h):
 
 def main():
     header, asm, binary = sys.argv[1:4]
-    pieces = []
+    pieces, flat = [], []
     for m in range(1, 13):
-        im = Image.open(os.path.join(ASSETS, "earth_day_%02d.webp" % m)).convert("RGB").resize((W, H), Image.LANCZOS)
-        pieces.append(("earth_day_%02d" % m, palettised(im)))
+        im = Image.open(os.path.join(ASSETS, "earth_day_%02d.webp" % m)).convert("RGB")
+        pieces.append(("earth_day_%02d" % m, palettised(im.resize((W, H), Image.LANCZOS))))
+        flat.append(("map_day_%02d" % m, palettised(small(im, 0.80))))
     pieces.append(("earth_night", palettised(night())))
+    pieces += flat + [("map_night", palettised(small(night(MAP_W, MAP_H), 0.85)))]
     for name, r in VIEWS:
         sp, pixels = disc(name, r)
         pieces += [("earth_%s_spans" % name.lower(), sp), ("earth_%s_pixels" % name.lower(), pixels)]
@@ -278,6 +291,11 @@ def main():
         h.write("extern const unsigned char earth_day_01[], earth_day_02[], earth_day_03[], earth_day_04[],\n"
                 "    earth_day_05[], earth_day_06[], earth_day_07[], earth_day_08[], earth_day_09[],\n"
                 "    earth_day_10[], earth_day_11[], earth_day_12[], earth_night[];\n")
+        h.write("/* The same, small and flat: the whole world, MAP_W by MAP_H. */\n")
+        h.write("#define MAP_W %d\n#define MAP_H %d\n" % (MAP_W, MAP_H))
+        h.write("extern const unsigned char map_day_01[], map_day_02[], map_day_03[], map_day_04[], map_day_05[],\n"
+                "    map_day_06[], map_day_07[], map_day_08[], map_day_09[], map_day_10[], map_day_11[],\n"
+                "    map_day_12[], map_night[];\n")
         h.write("/* Each view: for each row from EARTH_CY - r - 3, its first x and how\n"
                 " * many; then, pixel by pixel, two words: the angle from the sun and its\n"
                 " * cosine; the map's row, the edge's code, the air and whether it is on\n"

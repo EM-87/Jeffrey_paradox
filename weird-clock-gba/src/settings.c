@@ -40,6 +40,7 @@ static int turn(int v, int n, int by) { return (v + by + n) % n; }
 int settings_step(SettingsUI *u, unsigned held, unsigned hit, SaveData *d)
 {
     if (hit & (K_B | K_START)) return SET_BACK;
+    if ((hit & (K_A | K_LEFT | K_RIGHT)) && u->row == ST_PLACE) return SET_PLACE;
     if ((hit & K_A) && u->row == ST_TIME) return SET_CLOCK;
     unsigned dir = held & (K_UP | K_DOWN | K_LEFT | K_RIGHT);
     if (dir != u->dir) { u->dir = dir; u->held = 0; }
@@ -61,7 +62,6 @@ int settings_step(SettingsUI *u, unsigned held, unsigned hit, SaveData *d)
     }
     if (!by) return SET_NONE;
     switch (u->row) {
-    case ST_PLACE: d->place = (u8)turn(d->place, PLACE_COUNT, by); return SET_PLACE;
     case ST_THEME: d->theme = (u8)turn(d->theme, THEME_COUNT, by); return SET_LOOK;
     case ST_SHAPE: d->shape = (u8)turn(d->shape, SHAPES, by); return SET_LOOK;
     case ST_HOURS: d->hours24 = !d->hours24; return SET_LOOK;
@@ -125,5 +125,6 @@ void settings_draw(u16 *fb, const SettingsUI *u, const SaveData *d, u32 now, int
     }
     *p = 0;
     if (form_part(fb, n, says((u32)lost, note))) text_mid(fb, n, 191, 134, note, &F_TINY, lost ? RED : INK_2);
-    form_legend(fb, u->row == ST_TIME ? GA " poner en hora   " GB " volver" : GLR " cambiar   " GB " volver", 0);
+    form_legend(fb, u->row == ST_TIME ? GA " poner en hora   " GB " volver" :
+                    u->row == ST_PLACE ? GA " elegir   " GB " volver" : GLR " cambiar   " GB " volver", 0);
 }

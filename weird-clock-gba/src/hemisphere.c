@@ -91,6 +91,7 @@ void hemi_sky(const Place *p, u32 local, SunDay sun, int view, Earth *e, EarthNo
     pn->lat = p->lat;
     pn->lon = p->lon;
     pn->clock = t.hour * 60 + t.min;
+    pn->away = 0;
     double solar = 12.0 + wrap(e->lon - e->sub_lon) / 15.0;
     pn->solar = ((int)floor(solar * 60.0) % 1440 + 1440) % 1440;
 }
@@ -334,7 +335,7 @@ void hemi_draw_still(u16 *fb, int view)
 
 void hemi_draw(u16 *fb, const u16 *still, const Earth *e)
 {
-    if (still) copy_rect(fb, still, hemi_rect());
+    if (still) around_restore(fb, still, hemi_rect().x0, hemi_rect().x1);
     int r = radius(e->view), ring = ringed(e->view);
     draw_world(fb, e);
     double marks = r + MARKS_OUT;
@@ -371,11 +372,8 @@ int hemi_write(u16 *fb, EarthNote *was, const EarthNote *now, Rect *dirty)
     char buf[24];
     int n = 0, all = !was->name;
     if (was->name != now->name) {
-        dirty[n++] = around_name(fb, now->name, INK, SPACE);
-        place_fmt_lat(buf, now->lat);
-        dirty[n++] = around_about(fb, 0, buf, SPACE);
-        place_fmt_lon(buf, now->lon);
-        dirty[n++] = around_about(fb, 1, buf, SPACE);
+        around_place(fb, now->name, now->lat, now->lon, now->away ? CYAN : INK, SPACE, dirty);
+        n = AROUND_PLACE;
     }
     /* The two hours, in the colours of the beads that point at them. */
     if (all || was->clock != now->clock) {

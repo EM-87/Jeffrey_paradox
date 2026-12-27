@@ -319,7 +319,7 @@ void sundial_draw_still(u16 *fb, const SunSky *k)
 
 void sundial_draw_plate(u16 *fb, const u16 *still, u16 *scratch, const SunSky *k)
 {
-    if (still) copy_rect(fb, still, sundial_plate_rect());
+    if (still) around_restore(fb, still, sundial_plate_rect().x0, sundial_plate_rect().x1);
     int regime = sundial_regime(k);
     NightSky ns = night_of(k);
     if (regime == SUN_NIGHT) {
@@ -357,11 +357,8 @@ int sundial_write(u16 *fb, SunNote *was, const SunNote *now, Rect *dirty)
     char buf[24], *p;
     int n = 0, all = !was->name;
     if (was->name != now->name) {
-        dirty[n++] = around_name(fb, now->name, INK, PAGE_BG);
-        place_fmt_lat(buf, now->lat);
-        dirty[n++] = around_about(fb, 0, buf, PAGE_BG);
-        place_fmt_lon(buf, now->lon);
-        dirty[n++] = around_about(fb, 1, buf, PAGE_BG);
+        around_place(fb, now->name, now->lat, now->lon, now->there >= 0 ? CYAN : INK, PAGE_BG, dirty);
+        n = AROUND_PLACE;
     }
     if (all || was->solar != now->solar) {
         if (now->solar < 0) buf[0] = 0;
@@ -370,11 +367,15 @@ int sundial_write(u16 *fb, SunNote *was, const SunNote *now, Rect *dirty)
         if (all || (was->solar < 0) != (now->solar < 0))
             dirty[n++] = around_line(fb, TOP_RIGHT, 21, 30, 28, now->solar < 0 ? "" : "hora solar", &F_TINY, INK_2, PAGE_BG);
     }
-    if (all || was->clock != now->clock) {
-        /* The clock's, in its shadow's blue. */
-        if (now->clock < 0) buf[0] = 0;
-        else *w_hhmm(buf, now->clock) = 0;
-        dirty[n++] = around_line(fb, TOP_RIGHT, 31, 43, 41, buf, &F_SMALL, HEX(0x5C8DF6), PAGE_BG);
+    if (all || was->clock != now->clock || was->there != now->there) {
+        /* The clock's, in its shadow's blue; or, of somewhere else, whether
+         * that shadow is shown or not. */
+        int own = now->clock >= 0;
+        p = buf;
+        if (now->there >= 0) p = w_hhmm(w_str(p, own ? "" : "allí "), now->there);
+        else if (own) p = w_hhmm(p, now->clock);
+        *p = 0;
+        dirty[n++] = around_line(fb, TOP_RIGHT, 31, 43, 41, buf, &F_SMALL, own ? HEX(0x5C8DF6) : CYAN, PAGE_BG);
     }
     if (all || was->rise != now->rise || was->set != now->set || was->polar != now->polar) {
         for (int k = 0; k < 2; k++) {
@@ -415,6 +416,7 @@ void sundial_sky(const Place *p, u32 local, SunDay sun, int civil, SunSky *k, Su
     int solar = (int)floor((ha / 15.0 + 12.0) * 60.0);
     pn->solar = k->alt > 0.0 || noct_nightness(k->alt) >= 0.5 ? (solar % 1440 + 1440) % 1440 : -1;
     pn->clock = civil && k->alt > 0.0 ? t.hour * 60 + t.min : -1;
+    pn->there = -1;
     pn->polar = 0;
     if (!sun_rise_set(lat, lon, sun, place_offset_utc(p, utc), &pn->rise, &pn->set))
         pn->polar = (lat >= 0) == (sun.dec >= 0) ? 1 : 2;

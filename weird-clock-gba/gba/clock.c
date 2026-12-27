@@ -22,6 +22,7 @@ static int edge_seen;            /* and whether that was seen */
 static u32 asked;                /* cycles() when it was last asked */
 static u32 soft_last;            /* the count's last look at cycles() */
 static u32 soft_rem;             /* cycles into its second */
+static int shifted;              /* the cartridge's is to be written at its next second */
 
 u32 clock_build_time(void)
 {
@@ -46,6 +47,21 @@ void clock_init(void)
     soft_last = asked = cycles();
 }
 
+/* Into the cartridge's; and whether it took: within a second or two of what
+ * was written. */
+static void write_through(u32 secs)
+{
+    DateTime t, there;
+    civil_from_secs(secs, &t);
+    rtc_write(&t);
+    shifted = 0;
+    rtc_offset = 0;
+    if (rtc_read(&there)) {
+        int diff = (int)(secs - civil_to_secs(&there));
+        if (diff > 2 || diff < -2) rtc_offset = diff;
+    }
+}
+
 static void ask(u32 c)
 {
     DateTime t;
@@ -64,6 +80,7 @@ static void ask(u32 c)
          * stumble; or just now, if the two clocks have drifted apart. */
         edge = edge_seen && c - due < CYCLES_PER_FRAME + CYCLES_PER_FRAME / 8 ? due : c;
         edge_seen = 1;
+        if (shifted) write_through(s);
     } else if (edge_seen && gone >= CYCLES_PER_SECOND) {
         edge = due;                      /* not looked at for a while */
     } else {
@@ -99,19 +116,19 @@ void clock_set(u32 secs)
         soft_last = cycles();
         return;
     }
-    DateTime t, there;
-    civil_from_secs(secs, &t);
-    rtc_write(&t);
-    /* Did it take? Within a second or two of what was written. */
-    rtc_offset = 0;
-    if (rtc_read(&there)) {
-        int diff = (int)(secs - civil_to_secs(&there));
-        if (diff > 2 || diff < -2) rtc_offset = diff;
-    }
+    write_through(secs);
     source = SOURCE_RTC;
     now_secs = secs;
     edge = asked = cycles();
     edge_seen = 1;
+}
+
+void clock_shift(int by)
+{
+    now_secs += (u32)by;
+    if (source == SOURCE_SOFT) return;
+    rtc_offset += by;
+    shifted = 1;
 }
 
 /* The cycles are 2^24 a second, so a millisecond is a thousandth of that:

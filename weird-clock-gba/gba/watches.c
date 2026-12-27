@@ -40,8 +40,7 @@ static ms_t ahead;                   /* and how far utc() was from in.now then *
 /* This instant, by a clock that does not stop with the console. */
 static ms_t utc(void)
 {
-    int zone = sd.rtc_zone == ZONE_UNKNOWN ? 0 : sd.rtc_zone;
-    return ((ms_t)now_secs - zone * 60) * 1000 + (in.frac * 1000 >> 16);
+    return (ms_t)utc_now() * 1000 + (in.frac * 1000 >> 16);
 }
 
 void watches_init(void)

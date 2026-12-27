@@ -7,9 +7,11 @@
 #include "../src/form.h"
 #include "../src/hemisphere.h"
 #include "../src/orrery.h"
+#include "../src/placeui.h"
 #include "../src/setclock.h"
 #include "../src/settings.h"
 #include "../src/sundial.h"
+#include "../src/worldmap.h"
 
 static const Rect ALL = {0, 0, SCR_W, SCR_H};
 
@@ -254,64 +256,133 @@ const Card DIGITAL_CARD = {digital_draw, digital_update, digital_keys, 0, DIGITA
  *
  * What stands still in each of them is in `plain`, and all of it is worked
  * out once a minute, in which the shadow and the earth move a quarter of a
- * degree. The place is one for all, and up and down change it. */
+ * degree.
+ *
+ * Up and down go round the world on the first two: the sky and the time in
+ * some fifty other places, now. Only to look: the clock stays where it is,
+ * and so do these when they are come back to. */
 
+static int away = -1;            /* the place looked at, if it is not the clock's */
 static u32 sky_minute;           /* the one on the screen */
+/* What is not of the place, or the minute, there is now: the words round
+ * the face, and the face. The words come first, on their own, and with the
+ * button held they are all there is until it is let go: a face takes some
+ * ten frames. */
+static int words_due, face_due;
 
-static void step_place(void)
+void look_home(void) { away = -1; }
+
+static int place_seen(void) { return away >= 0 ? away : sd.place; }
+
+/* The time there. */
+static u32 time_seen(void)
 {
-    int by = (in.hit & K_UP) ? PLACE_COUNT - 1 : 1;
-    sd.place = (u8)((sd.place + by) % PLACE_COUNT);
-    place_changed();
-    go(scr.mode, CUT);
+    if (away < 0) return now_secs;
+    long long utc = utc_now();
+    return (u32)(utc + place_offset_utc(&PLACES[away], utc) * 60);
+}
+
+/* The sun, which is one for everywhere, and once a minute enough. */
+static SunDay sun_now(void)
+{
+    static SunDay sun;
+    static long long minute = -1;
+    long long utc = place_to_utc(&PLACES[sd.place], now_secs) / 60;
+    if (utc != minute) sun = sun_at((minute = utc) * 60);
+    return sun;
+}
+
+/* The buttons of both; whether any of them was pressed. */
+static int look_keys(void)
+{
+    static int held;
+    unsigned dir = in.held & (K_UP | K_DOWN);
+    held = (in.hit & dir) ? 0 : held + 1;
+    if (dir == K_UP || dir == K_DOWN) {
+        if (!key_repeat(held)) return held > 0;
+        if (away < 0) help_away();
+        away = place_tour(place_seen(), sd.place, dir == K_UP ? 1 : -1);
+        if (away == sd.place) away = -1;
+        words_due = 1;
+        face_due = held > 0 ? 2 : 1;             /* 2: going by */
+        return 1;
+    }
+    if (face_due == 2) face_due = 1;
+    if (!(in.hit & K_B) || away < 0) return 0;
+    away = -1;
+    words_due = face_due = 1;
+    return 1;
+}
+
+/* What there is to do this pass: the words, the face, or neither. */
+enum { WORDS = 1, FACE = 2 };
+static int look_due(void)
+{
+    if (now_secs / 60 != sky_minute) words_due = face_due = 1;
+    sky_minute = now_secs / 60;
+    if (words_due) { words_due = 0; return WORDS; }
+    if (face_due != 1) return 0;
+    face_due = 0;
+    return FACE;
+}
+
+static void look_opened(void)
+{
+    sky_minute = now_secs / 60;
+    words_due = face_due = 0;
 }
 
 static SunNote sun_said;
 static u32 sun_still;            /* what plain has: the place, the day and the regime */
 
-static void sundial_put(Rect *dirty, int *n, int first)
+static u32 sundial_now(SunSky *k, SunNote *note)
 {
-    const Place *p = &PLACES[sd.place];
-    sky_minute = now_secs / 60;
-    SunDay sun = sun_at(place_to_utc(p, sky_minute * 60));
-    SunSky k;
-    SunNote note;
-    sundial_sky(p, now_secs, sun, sd.sun_civil, &k, &note);
-    u32 key = (u32)sd.place << 16 | (u32)k.doy << 2 | (u32)sundial_regime(&k);
-    if (first) {
-        sundial_draw_still(back, &k);
-        stage_copy(plain, back, sundial_plate_rect());
-    } else if (key != sun_still) sundial_draw_still(plain, &k);
-    sun_still = key;
-    sundial_draw_plate(back, first ? 0 : plain, cache, &k);
-    *n = sundial_write(back, &sun_said, &note, dirty);
+    u32 there = time_seen();
+    sundial_sky(&PLACES[place_seen()], there, sun_now(), sd.sun_civil, k, note);
+    if (away >= 0) note->there = (int)(there % 86400 / 60);
+    return (u32)place_seen() << 16 | (u32)k->doy << 2 | (u32)sundial_regime(k);
 }
 
 static void sundial_draw(void)
 {
     Rect dirty[SUN_LINES];
-    int n;
+    SunSky k;
+    SunNote note;
+    look_opened();
+    sun_still = sundial_now(&k, &note);
+    sundial_draw_still(back, &k);
+    stage_copy(plain, back, sundial_plate_rect());
+    sundial_draw_plate(back, 0, cache, &k);
     sun_said = (SunNote){0};
-    sundial_put(dirty, &n, 1);
+    sundial_write(back, &sun_said, &note, dirty);
 }
 
 static void sundial_update(void)
 {
-    if (now_secs / 60 == sky_minute) return;
-    Rect dirty[SUN_LINES];
-    int n;
-    sundial_put(dirty, &n, 0);
+    int due = look_due();
+    if (!due) return;
+    SunSky k;
+    SunNote note;
+    u32 key = sundial_now(&k, &note);
+    if (due == WORDS) {
+        Rect dirty[SUN_LINES];
+        int n = sundial_write(back, &sun_said, &note, dirty);
+        for (int i = 0; i < n; i++) mark(dirty[i]);
+        return;
+    }
+    if (key != sun_still) sundial_draw_still(plain, &k);
+    sun_still = key;
+    sundial_draw_plate(back, plain, cache, &k);
     mark(sundial_plate_rect());
-    for (int i = 0; i < n; i++) mark(dirty[i]);
 }
 
 static void sundial_keys(void)
 {
-    if (in.hit & (K_UP | K_DOWN)) step_place();
-    else if (in.hit & K_A) {
+    if (look_keys()) return;
+    if (in.hit & K_A) {
         sd.sun_civil = !sd.sun_civil;
         save_now();
-        go(MODE_SUNDIAL, CUT);
+        words_due = face_due = 1;
     } else if (!face_keys() && (in.hit & K_B)) help_wanted();
 }
 
@@ -319,40 +390,47 @@ const Card SUNDIAL_CARD = {sundial_draw, sundial_update, sundial_keys, 0, PAGE_B
 
 static EarthNote hemi_said;
 
-static int hemi_put(Rect *dirty, int first)
+static void hemi_now(Earth *e, EarthNote *note)
 {
-    const Place *p = &PLACES[sd.place];
-    sky_minute = now_secs / 60;
-    SunDay sun = sun_at(place_to_utc(p, sky_minute * 60));
-    Earth e;
-    EarthNote note;
-    hemi_sky(p, now_secs, sun, sd.hemi_view, &e, &note);
-    hemi_draw(back, first ? 0 : plain, &e);
-    return hemi_write(back, &hemi_said, &note, dirty);
+    hemi_sky(&PLACES[place_seen()], time_seen(), sun_now(), sd.hemi_view, e, note);
+    note->away = away >= 0;
 }
 
 static void hemisphere_draw(void)
 {
     Rect dirty[HEMI_LINES];
+    Earth e;
+    EarthNote note;
+    look_opened();
     hemi_draw_still(back, sd.hemi_view);
     stage_copy(plain, back, hemi_rect());
+    hemi_now(&e, &note);
+    hemi_draw(back, 0, &e);
     hemi_said = (EarthNote){0};
-    hemi_put(dirty, 1);
+    hemi_write(back, &hemi_said, &note, dirty);
 }
 
 static void hemisphere_update(void)
 {
-    if (now_secs / 60 == sky_minute) return;
-    Rect dirty[HEMI_LINES];
-    int n = hemi_put(dirty, 0);
+    int due = look_due();
+    if (!due) return;
+    Earth e;
+    EarthNote note;
+    hemi_now(&e, &note);
+    if (due == WORDS) {
+        Rect dirty[HEMI_LINES];
+        int n = hemi_write(back, &hemi_said, &note, dirty);
+        for (int i = 0; i < n; i++) mark(dirty[i]);
+        return;
+    }
+    hemi_draw(back, plain, &e);
     mark(hemi_rect());
-    for (int i = 0; i < n; i++) mark(dirty[i]);
 }
 
 static void hemisphere_keys(void)
 {
-    if (in.hit & (K_UP | K_DOWN)) step_place();
-    else if (in.hit & K_A) {
+    if (look_keys()) return;
+    if (in.hit & K_A) {
         sd.hemi_view = (u8)((sd.hemi_view + 1) % HEMI_VIEWS);
         save_now();
         go(MODE_HEMI, DISSOLVE);
@@ -498,6 +576,7 @@ static void settings_card_update(void)
 
 static SetClock editor;
 static int set_first;            /* there is no time yet to go back to */
+static PlaceUI chooser;
 
 static void settings_card_keys(void)
 {
@@ -511,8 +590,8 @@ static void settings_card_keys(void)
         go(MODE_SET, DISSOLVE);
         break;
     case SET_PLACE:
-        place_changed();
-        list_stale = 1;
+        placeui_open(&chooser, sd.place);
+        go(MODE_PLACES, DISSOLVE);
         break;
     case SET_LOOK:
         save_now();
@@ -525,6 +604,99 @@ static void settings_card_keys(void)
 }
 
 const Card SETTINGS_CARD = {settings_card_draw, settings_card_update, settings_card_keys, 0, PAGE_BG};
+
+/* ---- choosing the place ---------------------------------------------------------------
+ *
+ * The map is in the cache, with the clock's place on it; the one under the
+ * cursor goes over it, and its rings go out from it all the while. */
+
+static const Rect MAP = {0, 0, SCR_W, PU_MAP_H};
+static u32 map_minute;
+static int map_from;             /* its first row there is */
+static Rect ping;                /* where the last rings are */
+static ms_t ping_from;
+static int ping_wait;            /* passes to the next look at them */
+static int list_moved;
+
+static void map_put(void)
+{
+    int x, y;
+    map_minute = now_secs / 60;
+    map_from = map_top(&PLACES[placeui_place(&chooser)], PU_MAP_H);
+    map_draw(cache, 0, PU_MAP_H, map_from, utc_now());
+    map_spot(&PLACES[sd.place], 0, map_from, &x, &y);
+    map_dot(cache, MAP, x, y, HEX(0xFFFFFF));
+    stage_copy(back, cache, MAP);
+}
+
+static void ping_put(void)
+{
+    int x, y;
+    stage_copy(back, cache, ping);
+    mark(ping);
+    map_spot(&PLACES[placeui_place(&chooser)], 0, map_from, &x, &y);
+    int px = x >> 8, py = y >> 8;
+    ping = rect_clip((Rect){px - MAP_PING, py - MAP_PING, px + MAP_PING + 1, py + MAP_PING + 1}, MAP);
+    map_mark(back, ping, x, y, (u32)(in.now - ping_from));
+    mark(ping);
+    ping_wait = 0;
+}
+
+static void places_draw(void)
+{
+    map_put();
+    ping = (Rect){0, 0, 0, 0};
+    ping_from = in.now;
+    ping_put();
+    form_forget();
+    placeui_draw(back, &chooser, sd.place, now_secs);
+    list_moved = 0;
+}
+
+static void places_update(void)
+{
+    int minute = now_secs / 60 != map_minute;
+    if (list_moved || minute) {
+        if (minute || map_top(&PLACES[placeui_place(&chooser)], PU_MAP_H) != map_from) {
+            map_put();
+            mark(MAP);
+        }
+        if (list_moved) ping_from = in.now;
+        list_moved = 0;
+        ping_put();
+        placeui_draw(back, &chooser, sd.place, now_secs);
+        form_marks();
+    } else if ((ping_wait += in.frames) >= 3) ping_put();
+}
+
+static void places_keys(void)
+{
+    int to = placeui_place(&chooser);
+    long long utc = utc_now();
+    switch (placeui_step(&chooser, in.held, in.hit, sd.place, utc)) {
+    case PU_NONE:
+        return;
+    case PU_MOVED:
+        list_moved = 1;
+        return;
+    case PU_TRAVELLED: {
+        /* The same instant by the clocks there. */
+        int off = place_offset_utc(&PLACES[to], utc), by = (int)((long long)now_secs - utc) / 60;
+        sd.place = (u16)to;
+        sd.rtc_zone = (short)off;
+        time_shift((off - by) * 60);
+        break;
+    }
+    case PU_CHOSEN:
+        if (to == sd.place) break;
+        sd.place = (u16)to;
+        place_changed();
+        break;
+    }
+    go(MODE_SETTINGS, DISSOLVE);
+}
+
+const Card PLACES_CARD = {places_draw, places_update, places_keys, 0, PAGE_BG};
 
 /* ---- setting the time ----------------------------------------------------------------- */
 

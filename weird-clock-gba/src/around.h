@@ -27,6 +27,15 @@ Rect around_line(u16 *fb, int corner, int y0, int y1, int y, const char *s, cons
  * it, top left; a time and what time it is, top right; and lines about it
  * from the bottom up, n = 0 the last. */
 Rect around_name(u16 *fb, const char *s, u16 c, u16 page);
+/* Or, of a place: its name, as large as there is room for, in two lines if
+ * it has to be; and under it where it is (hundredths of a degree). Drawn
+ * into AROUND_PLACE rectangles of dirty; returns whether all of it fitted. */
+#define AROUND_PLACE 5
+int around_place(u16 *fb, const char *name, int lat, int lon, u16 c, u16 page, Rect *dirty);
+/* What stands still under the disc, back in its place, without touching
+ * what is written round it: rows of still, from x0 to x1 where nothing is
+ * written, and elsewhere no further than the disc. */
+void around_restore(u16 *fb, const u16 *still, int x0, int x1);
 Rect around_about(u16 *fb, int n, const char *s, u16 page);
 Rect around_time(u16 *fb, const char *s, u16 page);
 Rect around_which(u16 *fb, const char *s, u16 page);

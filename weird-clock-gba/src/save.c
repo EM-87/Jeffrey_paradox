@@ -45,6 +45,7 @@ void save_defaults(SaveData *d)
     d->face = 0;
     d->digital_style = 0;
     d->place = PLACE_HOME;
+    for (int i = 0; i < CITIES; i++) d->city[i] = NO_CITY;
     d->sun_civil = 0;
     d->hemi_view = 0;
     d->rtc_zone = ZONE_UNKNOWN;
@@ -107,7 +108,7 @@ int save_pack(const SaveData *d, u8 *buf)
     }
     p = put8(p, d->face);
     p = put8(p, d->digital_style);
-    p = put8(p, d->place);
+    p = put8(p, d->place < 256 ? d->place : PLACE_HOME);      /* where it was */
     p = put8(p, d->sun_civil);
     p = put8(p, d->hemi_view);
     p = put16(p, (u16)d->rtc_zone);
@@ -134,6 +135,8 @@ int save_pack(const SaveData *d, u8 *buf)
         p = put8(p, (u32)w->laps[i].fake);
         for (int h = 0; h < 3; h++) p = put16(p, w->laps[i].ang[h]);
     }
+    p = put16(p, d->place);
+    for (int i = 0; i < CITIES; i++) p = put16(p, d->city[i]);
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
@@ -184,7 +187,7 @@ static int unpack(SaveData *d, const u8 *buf)
         p = get8(p, &v); d->digital_style = (u8)(v < 16 ? v : 0);
     }
     if (version >= 4) {
-        p = get8(p, &v); d->place = (u8)(v < (u32)PLACE_COUNT ? v : PLACE_HOME);
+        p = get8(p, &v); d->place = (u16)(v < (u32)PLACE_COUNT ? v : PLACE_HOME);
         p = get8(p, &v); d->sun_civil = (u8)(v ? 1 : 0);
     }
     if (version >= 5) {
@@ -223,6 +226,9 @@ static int unpack(SaveData *d, const u8 *buf)
             p = get8(p, &v); w->laps[i].fake = v != 0;
             for (int h = 0; h < 3; h++) { p = get16(p, &v); w->laps[i].ang[h] = (u16)v; }
         }
+        p = get16(p, &v); d->place = (u16)(v < (u32)PLACE_COUNT ? v : PLACE_HOME);
+        int k = 0;
+        for (int i = 0; i < CITIES; i++) { p = get16(p, &v); if (v < (u32)PLACE_COUNT) d->city[k++] = (u16)v; }
     }
     int n = (int)(p - buf);
     p = get16(p, &v);

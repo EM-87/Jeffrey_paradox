@@ -21,6 +21,10 @@ int clock_tick(void);
 int clock_exact(void);
 /* Puts it right. */
 void clock_set(u32 secs);
+/* The same instant by another reckoning, so many seconds more: nothing of
+ * the second it is in is lost. The cartridge's is written when its second
+ * next changes, and rtc_offset makes up for it until then. */
+void clock_shift(int by);
 /* The build's own date and time: where one that knows nothing starts. */
 u32 clock_build_time(void);
 /* Milliseconds on a clock that only goes forward: the chronographs'. */

@@ -17,8 +17,9 @@
  * the hemisphere's view. 6: the offset the RTC's local time is in. 7: the
  * dial's theme, shape, hours and numerals (settings.h). 8: how its second
  * hand goes, and whether it has the date and the sky's glyph. 9: the
- * stopwatch and the countdown, which go on with the console off. A save of
- * an older version is read, and written back as the new one. */
+ * stopwatch and the countdown, which go on with the console off, the place
+ * as one of more than 256, and the other cities. A save of an older version
+ * is read, and written back as the new one. */
 #define SAVE_VERSION 9
 #define FACES 5
 #define ZONE_UNKNOWN (-32768)
@@ -26,6 +27,9 @@
  * calibre's 28,800 an hour; or gliding (ClockView.SecondMotion). */
 enum { MOTION_TICK, MOTION_CALIBRE, MOTION_SMOOTH, MOTIONS };
 #define SAVE_BYTES 3072
+/* The cities whose time is shown beside this one's (WorldClocks). */
+#define CITIES 4
+#define NO_CITY 0xFFFF
 
 typedef struct {
     int rtc_offset;          /* seconds the chip is off by, if it could not be written */
@@ -34,7 +38,8 @@ typedef struct {
     Reminders reminders;
     u8 face;                 /* 0 the hands, 1 digital, 2 the sundial, 3 the earth, 4 the orrery */
     u8 digital_style;        /* DS_* (digital.h) */
-    u8 place;                /* PLACES[] (place.h) */
+    u16 place;               /* PLACES[] (place.h) */
+    u16 city[CITIES];        /* and other cities, from the first; or NO_CITY */
     u8 sun_civil;            /* the sundial's blue shadow */
     u8 hemi_view;            /* HEMI_* (hemisphere.h) */
     short rtc_zone;          /* minutes east of UTC the RTC keeps; ZONE_UNKNOWN */

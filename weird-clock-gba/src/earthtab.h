@@ -12,6 +12,12 @@
 extern const unsigned char earth_day_01[], earth_day_02[], earth_day_03[], earth_day_04[],
     earth_day_05[], earth_day_06[], earth_day_07[], earth_day_08[], earth_day_09[],
     earth_day_10[], earth_day_11[], earth_day_12[], earth_night[];
+/* The same, small and flat: the whole world, MAP_W by MAP_H. */
+#define MAP_W 240
+#define MAP_H 120
+extern const unsigned char map_day_01[], map_day_02[], map_day_03[], map_day_04[], map_day_05[],
+    map_day_06[], map_day_07[], map_day_08[], map_day_09[], map_day_10[], map_day_11[],
+    map_day_12[], map_night[];
 /* Each view: for each row from EARTH_CY - r - 3, its first x and how
  * many; then, pixel by pixel, two words: the angle from the sun and its
  * cosine; the map's row, the edge's code, the air and whether it is on
