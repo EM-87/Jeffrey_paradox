@@ -4,12 +4,13 @@
 #   make          the core's tests, then the screens as PNG (build/png/)
 #   make test     the core's tests alone
 #   make gba      build/weirdclock.gba, header fixed, boots on hardware
-#   make shots    the ROM run in mGBA under Xvfb and photographed
+#   make shots    the ROM on the bench (tools/bench/), and photographed
+#   make measure  on the bench too: how busy each card is, and the stacks
 #
 # src/ is C99 that knows nothing of the GBA; gba/ is the console. Needs
 # gcc and ImageMagick on the host, arm-none-eabi-gcc for the ROM (Ubuntu:
-# gcc-arm-none-eabi, libnewlib-arm-none-eabi), and mgba-sdl, xvfb and
-# xdotool for the shots.
+# gcc-arm-none-eabi, libnewlib-arm-none-eabi), and libmgba-dev for the
+# bench.
 
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -Wno-missing-field-initializers -O1 -g
@@ -24,7 +25,7 @@ EARTH   := $(BUILD)/earth.S
 BLOBS   := assets/fonts.bin assets/digits.bin assets/sounds.bin
 HOSTOBJ := $(patsubst %,$(BUILD)/host/%.o,$(CORE)) $(BUILD)/host/earth.o
 
-.PHONY: all test gba shots clean FORCE
+.PHONY: all test gba shots measure clean FORCE
 all: test $(BUILD)/png/reloj.png
 
 # What is being made, and not how: make V=1 says that too.
@@ -131,8 +132,19 @@ $(ROM): $(BUILD)/weirdclock.elf $(GBAFIX)
 	./$(GBAFIX) $@ -tWEIRDCLOCK -cCWCE -m00 >/dev/null
 	@echo "Built $@ ($$(wc -c < $@) bytes)"
 
-shots: $(ROM)
+# ---- the ROM on the bench ------------------------------------------------
+
+BENCH := $(BUILD)/bench
+
+$(BENCH): tools/bench/bench.c | $(BUILD)
+	$(CC) -O2 -Wall -D_GNU_SOURCE -include /usr/include/mgba/flags.h $< -lmgba -o $@
+
+shots: $(ROM) $(BENCH)
 	./tools/shots.sh $(ROM) $(BUILD)/shots
+
+measure: $(ROM) $(BENCH)
+	./tools/bench/busy.sh $(ROM)
+	./tools/bench/stack.sh $(ROM) $(BUILD)/weirdclock.elf
 
 FORCE:
 

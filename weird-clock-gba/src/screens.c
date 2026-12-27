@@ -87,6 +87,7 @@ void screen_prerender(u16 *fb, const Screen *s)
  */
 #define COLUMN_X 159
 #define READING_Y 60
+#define SIGN_W 11
 #define LAP_Y 79
 #define LAP_STEP 13
 #define GLASS_READING_X 184
@@ -104,14 +105,24 @@ Rect screen_draw_reading(u16 *fb, char was[READING_LEN], const char *now, int gl
     int longer = 0;
     while (now[longer]) longer++;
     for (int n = 0; was[n]; n++) if (n >= longer) longer = n + 1;
-    char head[READING_LEN];
-    for (int i = 0; i < k; i++) head[i] = now[i];
-    head[k] = 0;
+    /* The sign hangs out of the column, in the room the dial leaves: with
+     * it in, the figures would not fit. */
     int x0 = glass ? GLASS_READING_X : COLUMN_X, y = glass ? GLASS_READING_Y : READING_Y;
+    int sign = now[0] == '-', first = k == 0 && (sign || was[0] == '-');
+    char head[READING_LEN];
+    if (first) k = sign;
+    for (int i = sign; i < k; i++) head[i - sign] = now[i];
+    head[k - sign] = 0;
     int x = x0 * 256 + text_wide(&F_SEG, head);
     Rect r = {(x >> 8) - 1, y - 20, SCR_W, y + 1};
     fill_rect(fb, r, PAGE_BG);
     text_put(fb, r, x, y, now + k, &F_SEG, CYAN, 256);
+    if (first) {
+        Rect hung = {x0 - SIGN_W, y - 12, x0 - 1, y - 5};
+        fill_rect(fb, hung, PAGE_BG);
+        if (sign) text_put(fb, hung, x0 * 256 - text_wide(&F_SEG, "-"), y, "-", &F_SEG, CYAN, 256);
+        r.x0 = hung.x0;
+    }
     for (int i = 0; (was[i] = now[i]) != 0; i++) {}
     return r;
 }
