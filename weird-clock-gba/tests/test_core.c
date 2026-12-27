@@ -948,6 +948,24 @@ static double clampd(double v, double lo, double hi) { return v < lo ? lo : v > 
 /* White on black: how much of a pixel each shape covers, against the same
  * worked out in doubles for every pixel of the screen, so that nothing is
  * left out at a row's ends either. */
+/* Where the bodies say they are drawn is all of where they are. */
+static void test_orrery_parts(void)
+{
+    static u16 bare[SCR_W * SCR_H];
+    int left = 0;
+    orrery_draw_still(bare);
+    for (int n = 0; n < 200; n++) {
+        OrrerySky s;
+        Rect at[ORRERY_PARTS];
+        orrery_sky((long long)n * 86400 * 97 - 86400LL * 9000, &s);
+        memcpy(fb_a, bare, sizeof fb_a);
+        orrery_draw(fb_a, &s, at);
+        for (int i = 0; i < ORRERY_PARTS; i++) copy_rect(fb_a, bare, at[i]);
+        left += memcmp(fb_a, bare, sizeof fb_a) != 0;
+    }
+    CHECK(left == 0);
+}
+
 /* Saturn's ring, which the console has worked out, from what it is. */
 static void test_saturn(void)
 {
@@ -1372,6 +1390,7 @@ static void test_screens(void)
         rs.r[i].lead = (u16)(i * 700);
     }
     day_open(&dl, 2026, 12, 26);
+    form_forget();
     day_draw(fb_a, &dl, &rs);
     for (int y = 2000; y < 2100; y += 9)
         for (int m = 1; m <= 12; m++) {
@@ -1380,6 +1399,87 @@ static void test_screens(void)
             Rect a = cal_cell(y, m, 1), b = cal_cell(y, m, civil_days_in_month(y, m)), w = cal_weeks_rect();
             CHECK(a.x0 >= w.x0 && a.y0 >= w.y0 && b.y1 <= w.y1 && b.x1 <= w.x1);
         }
+}
+
+/* A form drawn only where it changed is the same picture as drawn from
+ * nothing, whatever is done to it. */
+static AlarmList pl;
+static AlarmEdit pe;
+static RemEdit pr;
+static DayList pd;
+static SetClock ps;
+static SettingsUI pu;
+static Alarms pas;
+static Reminders prs;
+static SaveData psd;
+static u32 pnow;
+
+static void draw_form(u16 *fb, int which)
+{
+    switch (which) {
+    case 0: alarmui_draw_list(fb, &pas, &pl, pnow); break;
+    case 1: alarmui_draw_edit(fb, &pe); break;
+    case 2: rem_edit_draw(fb, &pr); break;
+    case 3: day_draw(fb, &pd, &prs); break;
+    case 4: setclock_draw(fb, &ps, SOURCE_RTC_LOST); break;
+    case 5: settings_draw(fb, &pu, &psd, pnow, SOURCE_RTC); break;
+    }
+}
+
+static void test_only_what_changed(void)
+{
+    static const unsigned PRESS[] = {K_UP, K_DOWN, K_LEFT, K_RIGHT, K_L, K_R, K_A, K_UP, K_DOWN, K_R, K_L, K_A | K_UP};
+    save_defaults(&psd);
+    pnow = (u32)utc_of(2026, 12, 26, 22);
+    for (int i = 0; i < 5; i++) {
+        alarm_new(&pas.a[i], (u16)(i + 1), i * 97 % 1440);
+        pas.a[i].days = (u8)(i * 23 & ALL_DAYS);
+        pas.a[i].ntimes = (u8)(1 + i % 3);
+        for (int k = 1; k < pas.a[i].ntimes; k++) pas.a[i].times[k] = (u16)((i * 97 + 200 * k) % 1440);
+        rem_new(&prs.r[i], (u16)(i + 1), 2026, 12, 26, i * 60);
+        prs.r[i].repeat = (u8)(i % REPEATS);
+    }
+    u32 seed = 7;
+    for (int which = 0; which < 6; which++) {
+        int differ = 0, drawn = 0;
+        list_open(&pl);
+        edit_open(&pe, &pas, 1, 0, 0);
+        rem_edit_open(&pr, &prs, 1, 0, 0, 0, 0, 0);
+        day_open(&pd, 2026, 12, 26);
+        setclock_open(&ps, pnow);
+        settings_open(&pu);
+        memset(fb_a, 0, sizeof fb_a);
+        memset(fb_b, 0, sizeof fb_b);
+        form_forget();
+        draw_form(fb_a, which);
+        for (int n = 0; n < 250; n++) {
+            seed = seed * 1103515245u + 12345u;
+            unsigned hit = PRESS[(seed >> 16) % (sizeof PRESS / sizeof *PRESS)];
+            int slot;
+            for (int up = 0; up < 2; up++) {
+                unsigned held = up ? 0 : hit, rel = up ? hit : 0;
+                hit = up ? 0 : hit;
+                switch (which) {
+                case 0: list_step(&pl, &pas, held, hit & ~(unsigned)(K_A | K_R), pnow, &slot); break;
+                case 1: edit_step(&pe, held, hit, rel); break;
+                case 2: rem_edit_step(&pr, held, hit, rel); break;
+                case 3: day_step(&pd, &prs, held, hit, &slot); break;
+                case 4: setclock_step(&ps, held, hit); break;
+                case 5: settings_step(&pu, held, hit, &psd); break;
+                }
+            }
+            if (n % 40 == 39) pnow += 60;
+            pl.knob = 0;                 /* on its way it is drawn by itself */
+            draw_form(fb_a, which);
+            for (Rect r; form_changed(&r); ) drawn += (r.x1 - r.x0) * (r.y1 - r.y0);
+            form_forget();
+            draw_form(fb_b, which);
+            differ += memcmp(fb_a, fb_b, sizeof fb_a) != 0;
+        }
+        CHECK(differ == 0);
+        /* And it is a part of it: under a third of the screen a time. */
+        CHECK(drawn / 250 < SCR_W * SCR_H / 3);
+    }
 }
 
 /* ---- places and their clocks -------------------------------------------- */
@@ -1633,6 +1733,8 @@ int main(void)
     test_zone();
     test_digital();
     test_digital_steps();
+    test_only_what_changed();
+    test_orrery_parts();
     test_saturn();
     test_shapes();
     test_words();

@@ -78,10 +78,8 @@ Rect settings_note_rect(void) { Rect r = {LIST_X1 + 4, 124, SCR_W, 138}; return 
 
 void settings_draw(u16 *fb, const SettingsUI *u, const SaveData *d, u32 now, int source)
 {
-    Rect r = settings_list_rect(), n = settings_note_rect();
-    fill_rect(fb, r, PAGE_BG);
-    fill_rect(fb, n, PAGE_BG);
-    form_title(fb, "Ajustes");
+    const Rect mine[3] = {settings_list_rect(), settings_note_rect(), form_legend_rect()}, n = mine[1];
+    if (form_page(fb, mine, 3, says(3, "Ajustes"))) form_title(fb, "Ajustes");
     for (int k = 0; k < SHOWN; k++) {
         int i = u->top + k;
         char buf[24];
@@ -105,7 +103,8 @@ void settings_draw(u16 *fb, const SettingsUI *u, const SaveData *d, u32 now, int
     /* How far down it these are. */
     int y0 = ROW_Y + 2, h = SHOWN * ROW_H - 4, len = h * SHOWN / ST_ROWS;
     int at = y0 + (h - len) * u->top / (ST_ROWS - SHOWN);
-    fill_rect(fb, (Rect){LIST_X1 + 2, at, LIST_X1 + 3, at + len}, INK_3);
+    if (form_part(fb, (Rect){LIST_X1 + 2, y0, LIST_X1 + 3, y0 + h}, (u32)u->top))
+        fill_rect(fb, (Rect){LIST_X1 + 2, at, LIST_X1 + 3, at + len}, INK_3);
 
     char note[32], *p = note;
     int lost = u->row == ST_TIME && source != SOURCE_RTC;
@@ -125,6 +124,6 @@ void settings_draw(u16 *fb, const SettingsUI *u, const SaveData *d, u32 now, int
         while (*p) p++;
     }
     *p = 0;
-    text_mid(fb, n, 191, 134, note, &F_TINY, lost ? RED : INK_2);
+    if (form_part(fb, n, says((u32)lost, note))) text_mid(fb, n, 191, 134, note, &F_TINY, lost ? RED : INK_2);
     form_legend(fb, u->row == ST_TIME ? GA " poner en hora   " GB " volver" : GLR " cambiar   " GB " volver", 0);
 }

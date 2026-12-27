@@ -5,6 +5,7 @@
 #include "setclock.h"
 #include "shape.h"
 #include "text.h"
+#include "words.h"
 
 /* The keys as they are typed, small and capital. The long ones by a byte
  * no letter has: the space bar takes three places. */
@@ -97,19 +98,23 @@ int kb_step(Keyboard *k, unsigned held, unsigned hit)
 void kb_draw(u16 *fb, const Keyboard *k, const char *title)
 {
     Rect all = {0, 0, SCR_W, SCR_H};
-    fill_rect(fb, all, PAGE_BG);
-    text_left(fb, all, 9, 13, title, &F_SMALL, INK_2);
+    static const char KEYS[] = GB " borra   " GL " mayúsculas   " GR " espacio   " GSTART " listo";
+    if (form_page(fb, &all, 1, says(4, title))) {
+        text_left(fb, all, 9, 13, title, &F_SMALL, INK_2);
+        keys_put(fb, all, 120 - keys_wide(KEYS, &F_TINY) / 2, 156, KEYS, &F_TINY, INK_2, INK_2);
+    }
     /* The text so far, where the next letter goes, and how many are left. */
     Rect box = {5, 18, 235, 35};
-    box_lined(fb, all, box, 5, 256, PRIMARY, CARD);
-    int x = text_put(fb, all, 12 * 256, 31, k->text, &F_TEXT, INK, 256);
-    x = (x >> 8) + 1;
-    if (k->len < k->max) fill_rect(fb, (Rect){x, 21, x + 1, 32}, CYAN);
-    char left[4] = {0};
     int n = k->max - k->len;
-    if (n >= 10) { left[0] = (char)('0' + n / 10); left[1] = (char)('0' + n % 10); }
-    else left[0] = (char)('0' + n);
-    text_right(fb, all, 229, 30, left, &F_TINY, INK_3);
+    if (form_part(fb, box, says((u32)n, k->text))) {
+        box_lined(fb, all, box, 5, 256, PRIMARY, CARD);
+        int x = text_put(fb, all, 12 * 256, 31, k->text, &F_TEXT, INK, 256);
+        x = (x >> 8) + 1;
+        if (n > 0) fill_rect(fb, (Rect){x, 21, x + 1, 32}, CYAN);
+        char left[4] = {0};
+        *w_num(left, n) = 0;
+        text_right(fb, all, 229, 30, left, &F_TINY, INK_3);
+    }
 
     for (int r = 0; r < KB_ROWS; r++)
         for (int c = 0; c < KB_COLS; c++) {
@@ -122,6 +127,7 @@ void kb_draw(u16 *fb, const Keyboard *k, const char *title)
             int sel = r == k->row && at;
             Rect b = {5 + 23 * c, 39 + 21 * r, 5 + 23 * (c + wide) - 2, 39 + 21 * r + 19};
             int special = *key < 9 && *key > 0;
+            if (!form_part(fb, b, says((u32)(sel | (*key == *SHIFT && k->shift) << 1), key))) continue;
             box_round(fb, all, b, 4, sel ? PRIMARY : special ? QUIET_BOX : CARD_UP, 256);
             u16 ink = sel ? ON_PRIMARY : INK;
             int mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2;
@@ -131,6 +137,4 @@ void kb_draw(u16 *fb, const Keyboard *k, const char *title)
             else if (*key == ' ') fill_rect(fb, (Rect){mx - 16, my + 3, mx + 16, my + 4}, ink);
             else text_mid(fb, all, mx, my + 5, key, &F_TEXT, ink);
         }
-    static const char KEYS[] = GB " borra   " GL " mayúsculas   " GR " espacio   " GSTART " listo";
-    keys_put(fb, all, 120 - keys_wide(KEYS, &F_TINY) / 2, 156, KEYS, &F_TINY, INK_2, INK_2);
 }

@@ -28,6 +28,7 @@ static unsigned char wide(int v) { return (unsigned char)(v << 3 | v >> 2); }
 
 static void save(const char *name)
 {
+    form_forget();
     char path[512];
     snprintf(path, sizeof path, "%s/%s.ppm", dir, name);
     FILE *f = fopen(path, "wb");
@@ -140,7 +141,8 @@ static void skies(void)
     d.aligned = s.aligned;
     orrery_draw_still(still);
     memcpy(fb, still, sizeof fb);
-    orrery_draw(fb, &s);
+    Rect where[ORRERY_PARTS];
+    orrery_draw(fb, &s, where);
     orrery_write(fb, &was, &d, dirty);
     save("orrery");
 }

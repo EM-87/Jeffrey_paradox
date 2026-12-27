@@ -117,7 +117,6 @@ int glass_angle(u16 *angle);
 int watch_running(void), watch_at_zero(void);
 /* What the buttons do on the card there is now, as it is now (help.c); and
  * that it has just come, or that a button does nothing on it. */
-void help_card(void);
 void help_arrived(void);
 void help_wanted(void);
 void help_winding(void);

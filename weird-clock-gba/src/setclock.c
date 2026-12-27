@@ -70,9 +70,7 @@ void setclock_draw(u16 *fb, const SetClock *s, int source)
     DateTime t;
     char buf[24];
     civil_from_secs(s->secs, &t);
-    fill_rect(fb, (Rect){0, 0, SCR_W, 20}, PAGE_BG);
-    fill_rect(fb, (Rect){COLUMN_LEFT - 2, 20, SCR_W, 138}, PAGE_BG);
-    form_title(fb, "Poner en hora");
+    form_beside(fb, "Poner en hora");
     form_hour(fb, t.hour * 60 + t.min, DAY_NAMES[t.wday], s->field == SC_TIME);
     *w_num(buf, t.day) = 0;
     form_row(fb, form_line(0), "Día", buf, s->field == SC_DAY, 0);
@@ -82,8 +80,10 @@ void setclock_draw(u16 *fb, const SetClock *s, int source)
     if (source != SOURCE_RTC) {
         Rect r = {COLUMN_LEFT, 98, SCR_W, 138};
         int soft = source == SOURCE_SOFT;
-        text_left(fb, r, COLUMN_LEFT + 6, 114, soft ? "Este cartucho no" : "Al cartucho se le fue", &F_SMALL, RED);
-        text_left(fb, r, COLUMN_LEFT + 6, 126, soft ? "tiene reloj" : "la hora: ponla otra vez", &F_SMALL, RED);
+        if (form_part(fb, r, (u32)soft)) {
+            text_left(fb, r, COLUMN_LEFT + 6, 114, soft ? "Este cartucho no" : "Al cartucho se le fue", &F_SMALL, RED);
+            text_left(fb, r, COLUMN_LEFT + 6, 126, soft ? "tiene reloj" : "la hora: ponla otra vez", &F_SMALL, RED);
+        }
     }
     form_legend(fb, s->field == SC_TIME ? GUD " minuto   " GA GUD " hora" : GUD " cambiar",
                 GL GR " campo   " GSTART " guardar   " GB " salir");

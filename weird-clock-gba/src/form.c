@@ -76,6 +76,62 @@ int keys_plot(TextPlot text, TextPlot keys, void *to, int x, int y, const char *
     return x;
 }
 
+/* ---- only what changes --------------------------------------------------------- */
+
+#define PARTS 64
+static u32 there[PARTS] EWRAM_BSS;             /* what each part says on the screen, */
+static int known;                    /* of so many of them */
+static int part;                     /* the next */
+static int anew;                     /* all of it is being drawn */
+static Rect changed[PARTS] EWRAM_BSS;
+static int nchanged, given;
+
+u32 says_n(u32 before, int n)
+{
+    for (int i = 0; i < 4; i++, n >>= 8) before = (before ^ (u32)(n & 255)) * 16777619u;
+    return before;
+}
+
+u32 says(u32 before, const char *s)
+{
+    while (*s) before = (before ^ (unsigned char)*s++) * 16777619u;
+    return (before ^ 255u) * 16777619u;
+}
+
+void form_forget(void) { known = 0; }
+
+int form_page(u16 *fb, const Rect *areas, int n, u32 what)
+{
+    part = 1;
+    nchanged = given = 0;
+    anew = !known || there[0] != what;
+    if (!anew) return 0;
+    there[0] = what;
+    known = 1;
+    for (int i = 0; i < n; i++) fill_rect(fb, changed[nchanged++] = areas[i], PAGE_BG);
+    return 1;
+}
+
+int form_part(u16 *fb, Rect r, u32 what)
+{
+    int k = part < PARTS - 1 ? part++ : part;
+    what = says_n(says_n(what, r.x0 | r.y0 << 8), r.x1 | r.y1 << 8);
+    if (k < known && there[k] == what) return 0;
+    there[k] = what;
+    if (known <= k) known = k + 1;
+    if (anew) return 1;
+    fill_rect(fb, r, PAGE_BG);
+    changed[nchanged < PARTS ? nchanged++ : PARTS - 1] = r;
+    return 1;
+}
+
+int form_changed(Rect *r)
+{
+    if (given >= nchanged) return 0;
+    *r = changed[given++];
+    return 1;
+}
+
 /* ---- lists ------------------------------------------------------------------- */
 
 void form_title(u16 *fb, const char *s) { text_left(fb, SCREEN, 9, 15, s, &F_BOLD, INK); }
@@ -101,8 +157,9 @@ void form_card(u16 *fb, int row, int on)
 
 void form_scroll(u16 *fb, int top, int n)
 {
-    if (n <= FORM_ROWS) return;
-    int y0 = 24, h = 130, len = h * FORM_ROWS / n;
+    int y0 = 24, h = 130, over = n > FORM_ROWS;
+    if (!form_part(fb, (Rect){237, y0, 240, y0 + h}, over ? (u32)(top << 8 | n) : 0) || !over) return;
+    int len = h * FORM_ROWS / n;
     int at = y0 + (h - len) * top / (n - FORM_ROWS);
     fill_rect(fb, (Rect){238, y0, 239, y0 + h}, CARD_LINE);
     fill_rect(fb, (Rect){237, at, 240, at + len}, INK_2);
@@ -122,10 +179,13 @@ void form_cursor(u16 *fb, Rect r) { box_lined(fb, SCREEN, r, 5, 256, PRIMARY, CA
 
 void form_row(u16 *fb, Rect r, const char *name, const char *value, int on, int dim)
 {
+    u32 what = says((u32)(on | dim << 1), name);
+    int is_switch = value == FORM_ON || value == FORM_OFF;
+    if (!form_part(fb, r, is_switch ? what + 1 + (value == FORM_ON) : says(what, value))) return;
     if (on) form_cursor(fb, r);
     int y = (r.y0 + r.y1) / 2 + 4;
     int x = text_put(fb, SCREEN, (r.x0 + 6) * 256, y, name, &F_SMALL, dim ? INK_3 : on ? INK : INK_2, 256) >> 8;
-    if (value == FORM_ON || value == FORM_OFF) {
+    if (is_switch) {
         toggle_put(fb, SCREEN, r.x1 - 6 - TOGGLE_W, (r.y0 + r.y1 - TOGGLE_H) / 2, value == FORM_ON ? 256 : 0, dim);
         return;
     }
@@ -147,7 +207,10 @@ static void centred(u16 *fb, int y, const char *s, u16 c)
 
 void form_legend(u16 *fb, const char *here, const char *always)
 {
-    fill_rect(fb, form_legend_rect(), PAGE_BG);
-    centred(fb, always ? 146 : 156, here, INK_2);
-    if (always) centred(fb, 157, always, INK_3);
+    Rect r = form_legend_rect();
+    if (always) r.y1 = 149;
+    if (form_part(fb, r, says(1, here))) centred(fb, always ? 146 : 156, here, INK_2);
+    if (!always) return;
+    r = (Rect){0, 149, SCR_W, SCR_H};
+    if (form_part(fb, r, says(2, always))) centred(fb, 157, always, INK_3);
 }

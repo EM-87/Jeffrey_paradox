@@ -251,28 +251,32 @@ static int put_days(u16 *fb, int x, int y, int days, u16 lit, u16 off)
 
 void alarmui_draw_list(u16 *fb, const Alarms *as, const AlarmList *l, u32 now)
 {
-    fill_rect(fb, SCREEN, PAGE_BG);
-    form_title(fb, "Alarmas");
-    form_new(fb);
     int order[MAX_ALARMS], n = alarms_sorted(as, order);
-    if (!n) form_empty(fb, ICON_ALARM, "Sin alarmas", GR " para añadir una");
+    if (form_page(fb, &SCREEN, 1, says((u32)!n, "Alarmas"))) {
+        form_title(fb, "Alarmas");
+        form_new(fb);
+        if (!n) form_empty(fb, ICON_ALARM, "Sin alarmas", GR " para añadir una");
+    }
     form_scroll(fb, l->top, n);
-    for (int k = 0; k < ROWS && l->top + k < n; k++) {
+    for (int k = 0; k < ROWS; k++) {
+        Rect c = form_card_rect(k);
+        if (l->top + k >= n) { form_part(fb, c, 0); continue; }
         const Alarm *a = &as->a[order[l->top + k]];
         int sel = l->top + k == l->sel, on = a->enabled;
-        Rect c = form_card_rect(k);
-        form_card(fb, k, sel);
+        int offer = sel && l->offer && a->id == l->offer_id && !on;
+        char next[48];
+        alarm_label(next, a, now);
         u16 t[MAX_TIMES];
         int nt = alarm_all_times(a, t), x = c.x0 + 43;
+        /* All it says: these, and what comes of its days. */
+        u32 what = says(says((u32)(1 | sel << 1 | on << 2 | offer << 3 | a->days << 8 | nt << 16), next), a->label);
+        if (!form_part(fb, c, says_n(what, t[0] | t[nt > 1] << 16))) continue;
+        form_card(fb, k, sel);
         dial_draw_coin(fb, SCREEN, c.x0 + 22, (c.y0 + c.y1) / 2, 15, t[0], !on);
         text_fit(fb, SCREEN, x, c.y0 + 14, a->label[0] ? a->label : "Alarma", &F_TEXT, on ? INK : INK_2, 92);
         char buf[48], *p;
-        int offer = sel && l->offer && a->id == l->offer_id && !on;
         if (offer) keys_put(fb, SCREEN, x, c.y0 + 25, GL " saltar solo la próxima", &F_SMALL, ACCENT, ACCENT);
-        else {
-            alarm_label(buf, a, now);
-            text_left(fb, SCREEN, x, c.y0 + 25, buf, &F_SMALL, on ? ACCENT : INK_3);
-        }
+        else text_left(fb, SCREEN, x, c.y0 + 25, next, &F_SMALL, on ? ACCENT : INK_3);
         if (alarm_once(a)) x = text_put(fb, SCREEN, x * 256, c.y0 + 36, "una vez", &F_TINY, on ? INK_2 : INK_3, 256) >> 8;
         else x = put_days(fb, x, c.y0 + 36, a->days, on ? ACCENT : INK_3, on ? INK_3 : CARD_LINE);
         if (nt > 1) {
@@ -300,9 +304,23 @@ Rect form_line(int k)
     return r;
 }
 
+void form_beside(u16 *fb, const char *title)
+{
+    const Rect r[3] = {{0, 0, SCR_W, 20}, {COLUMN_LEFT - 2, 20, SCR_W, 138}, form_legend_rect()};
+    if (form_page(fb, r, 3, says(3, title))) form_title(fb, title);
+}
+
+void form_delete(u16 *fb, Rect r, int on)
+{
+    if (!form_part(fb, r, (u32)on)) return;
+    if (on) form_cursor(fb, r);
+    text_left(fb, SCREEN, r.x0 + 6, r.y0 + 11, "Eliminar", &F_SMALL, on ? RED : INK_2);
+}
+
 void form_hour(u16 *fb, int minute, const char *aside, int on)
 {
     Rect r = {COLUMN_LEFT, 20, COLUMN_RIGHT, COLUMN_TOP - 2};
+    if (!form_part(fb, r, says((u32)(minute + 1) << 1 | (u32)on, aside ? aside : ""))) return;
     if (on) form_cursor(fb, r);
     if (minute >= 0) {
         char buf[8];
@@ -317,6 +335,8 @@ void form_hour(u16 *fb, int minute, const char *aside, int on)
 
 static void draw_days(u16 *fb, const AlarmEdit *e, int y)
 {
+    Rect all = {COLUMN_LEFT, y - 1, COLUMN_RIGHT, y + 17};
+    if (!form_part(fb, all, (u32)(e->w.days | (e->field == F_DAYS ? e->day + 1 : 0) << 8))) return;
     for (int d = 0; d < 7; d++) {
         int x = COLUMN_LEFT + 2 + 16 * d, in = e->w.days >> day_bit(d) & 1;
         Rect r = {x, y, x + 15, y + 15};
@@ -332,9 +352,7 @@ void alarmui_draw_edit(u16 *fb, const AlarmEdit *e)
     if (e->typing) { kb_draw(fb, &e->kb, "Nombre de la alarma"); return; }
     const Alarm *w = &e->w;
     char buf[32], *p;
-    fill_rect(fb, (Rect){0, 0, SCR_W, 20}, PAGE_BG);
-    fill_rect(fb, (Rect){COLUMN_LEFT - 2, 20, SCR_W, 138}, PAGE_BG);
-    form_title(fb, e->slot >= 0 && e->slot < MAX_ALARMS ? "Alarma" : "Nueva alarma");
+    form_beside(fb, e->slot >= 0 && e->slot < MAX_ALARMS ? "Alarma" : "Nueva alarma");
 
     /* The hour, and which of how many; or the new one. */
     int there = e->t < w->ntimes;
@@ -364,10 +382,7 @@ void alarmui_draw_edit(u16 *fb, const AlarmEdit *e)
     *p = 0;
     form_row(fb, r, "Como mucho", buf, e->field == F_LIMIT, !w->snooze);
     NEXT;
-    if (nfields(e) > 5) {
-        if (e->field == F_DELETE) form_cursor(fb, r);
-        text_left(fb, SCREEN, r.x0 + 6, r.y0 + 11, "Eliminar", &F_SMALL, e->field == F_DELETE ? RED : INK_2);
-    }
+    if (nfields(e) > 5) form_delete(fb, r, e->field == F_DELETE);
 
     const char *h = "";
     switch (e->field) {

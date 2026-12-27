@@ -67,7 +67,6 @@ static const char *const REPEAT_NAME[] = {"nunca", "cada semana", "cada mes", "c
 
 void day_draw(u16 *fb, const DayList *l, const Reminders *rs)
 {
-    fill_rect(fb, SCREEN, PAGE_BG);
     char buf[64], *p = buf;
     int day = civil_days(l->y, l->m, l->d);
     p = w_str(p, DAY_NAMES[civil_weekday(day)]);
@@ -76,18 +75,23 @@ void day_draw(u16 *fb, const DayList *l, const Reminders *rs)
     p = w_str(p, " de ");
     p = w_str(p, MONTH_NAMES[l->m - 1]);
     *p = 0;
-    form_title(fb, buf);
-    form_new(fb);
     int idx[DAY_MAX], n = rems_on_day(rs, l->y, l->m, l->d, idx, DAY_MAX);
-    if (!n) {
-        fmt_sky(buf, day);
-        form_empty(fb, ICON_CALENDAR, buf[0] ? buf : "Nada para este día", GR " nuevo recordatorio");
+    if (form_page(fb, &SCREEN, 1, says(says_n((u32)!n, day), buf))) {
+        form_title(fb, buf);
+        form_new(fb);
+        if (!n) {
+            fmt_sky(buf, day);
+            form_empty(fb, ICON_CALENDAR, buf[0] ? buf : "Nada para este día", GR " nuevo recordatorio");
+        }
     }
     form_scroll(fb, l->top, n);
-    for (int k = 0; k < ROWS && l->top + k < n; k++) {
+    for (int k = 0; k < ROWS; k++) {
+        Rect c = form_card_rect(k);
+        if (l->top + k >= n) { form_part(fb, c, 0); continue; }
         const Reminder *m = &rs->r[idx[l->top + k]];
         int sel = l->top + k == l->sel;
-        Rect c = form_card_rect(k);
+        u32 what = says((u32)(1 | sel << 1 | (m->rings != 0) << 2 | m->repeat << 3), m->label);
+        if (!form_part(fb, c, says_n(what, m->minute | m->lead << 16))) continue;
         form_card(fb, k, sel);
         int x = c.x0 + 43, y = (c.y0 + c.y1) / 2;
         dial_draw_coin(fb, SCREEN, c.x0 + 22, y, 15, m->minute, 0);
@@ -201,9 +205,7 @@ void rem_edit_draw(u16 *fb, const RemEdit *e)
     if (e->typing) { kb_draw(fb, &e->kb, "Nombre del recordatorio"); return; }
     const Reminder *w = &e->w;
     char buf[32];
-    fill_rect(fb, (Rect){0, 0, SCR_W, 20}, PAGE_BG);
-    fill_rect(fb, (Rect){COLUMN_LEFT - 2, 20, SCR_W, 138}, PAGE_BG);
-    form_title(fb, e->slot >= 0 ? "Recordatorio" : "Nuevo recordatorio");
+    form_beside(fb, e->slot >= 0 ? "Recordatorio" : "Nuevo recordatorio");
     form_hour(fb, w->minute, "", e->field == R_TIME);
     fmt_day(buf, w->year, w->month, w->day, 1);
     form_row(fb, form_line(0), "Día", buf, e->field == R_DATE, 0);
@@ -212,11 +214,7 @@ void rem_edit_draw(u16 *fb, const RemEdit *e)
     lead_text(buf, w->lead);
     form_row(fb, form_line(3), "Avisa", buf, e->field == R_LEAD, !w->rings);
     form_row(fb, form_line(4), "Se repite", REPEAT_NAME[w->repeat], e->field == R_REPEAT, 0);
-    if (nfields(e) > 6) {
-        Rect r = form_line(5);
-        if (e->field == R_DELETE) form_cursor(fb, r);
-        text_left(fb, SCREEN, r.x0 + 6, r.y0 + 11, "Eliminar", &F_SMALL, e->field == R_DELETE ? RED : INK_2);
-    }
+    if (nfields(e) > 6) form_delete(fb, form_line(5), e->field == R_DELETE);
     const char *h = "";
     switch (e->field) {
     case R_TIME: h = GUD " minuto   " GA GUD " hora"; break;

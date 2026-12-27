@@ -24,9 +24,16 @@ Wind wind;
 /* ---- what is kept --------------------------------------------------------------- */
 
 static u8 save_buf[SAVE_BYTES] EWRAM_BSS;
+static int save_due;
 
-void save_now(void)
+void save_now(void) { save_due = 1; }
+
+/* At the end of the pass that asked for it: writing takes half a frame, and
+ * what was pressed for is seen first. */
+static void save_if_due(void)
 {
+    if (!save_due) return;
+    save_due = 0;
     sd.rtc_offset = rtc_offset;
     sd.countdown_ms = countdown_length();
     sram_write(0, save_buf, save_pack(&sd, save_buf));
@@ -387,6 +394,7 @@ int main(void)
         card->keys();
         card->update();
         pose.turned = glass_angle(&pose.turn);
+        save_if_due();
         u32 took = cycles() - woke;
         busy += took;
         if (took > longest) longest = took;

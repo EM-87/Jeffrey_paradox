@@ -291,9 +291,17 @@ void orrery_draw_still(u16 *fb)
     disc_put(fb, all, CX * 256, CY * 256, q8(R * 0.055), SUN, 256);
 }
 
-void orrery_draw(u16 *fb, const OrrerySky *s)
+/* What a disc of a radius takes, all Q8. */
+static Rect round_it(int x, int y, int r)
+{
+    r += 256;
+    return (Rect){(x - r) >> 8, (y - r) >> 8, ((x + r) >> 8) + 1, ((y + r) >> 8) + 1};
+}
+
+void orrery_draw(u16 *fb, const OrrerySky *s, Rect where[ORRERY_PARTS])
 {
     Rect box = orrery_rect();
+    where[8] = (Rect){0, 0, 0, 0};
     if (s->aligned) {
         int out = 0;
         for (int b = 0; b < 8; b++)
@@ -302,6 +310,7 @@ void orrery_draw(u16 *fb, const OrrerySky *s)
         int x, y;
         point_on(CX * 256, CY * 256, out, s->align_turn, &x, &y);
         draw_stroke(fb, box, CX * 256, CY * 256, x, y, 115, 0, blend(SPACE, LINE, 150));
+        where[8] = rect_union(round_it(CX * 256, CY * 256, 128), round_it(x, y, 128));
     }
     for (int b = 0; b < 8; b++) {
         int x, y;
@@ -311,6 +320,7 @@ void orrery_draw(u16 *fb, const OrrerySky *s)
             y = (y & ~255) + 128;
             saturn_ring(fb, x >> 8, y >> 8, COLOUR[b]);
         }
+        where[b] = round_it(x, y, b == OR_SATURN ? SAT_W * 128 : b == OR_EARTH ? MOON_RING_Q8 + 256 : DOT_Q8(b));
         disc_put(fb, box, x, y, DOT_Q8(b), COLOUR[b], 256);
         if (b == OR_EARTH) {
             /* The Moon on its own small ring round the Earth. */

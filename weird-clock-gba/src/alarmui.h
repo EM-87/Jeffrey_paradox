@@ -76,8 +76,9 @@ int edit_minute(const AlarmEdit *e);
 
 /* ---- drawing ------------------------------------------------------------- */
 
-/* The list: a card each, three in sight (form.h), each with its hour on a
- * dial the size of a coin, as on the phone. */
+/* The list: a card each, three in sight, each with its hour on a dial the
+ * size of a coin, as on the phone. Like every list and form, only what of it
+ * is another is drawn (form.h, form_forget). */
 void alarmui_draw_list(u16 *fb, const Alarms *as, const AlarmList *l, u32 now);
 /* The selected one's switch alone, for the frames its knob takes to cross. */
 Rect alarmui_switch_rect(const AlarmList *l, const Alarms *as);
@@ -92,7 +93,10 @@ void alarmui_draw_edit(u16 *fb, const AlarmEdit *e);
 #define COLUMN_RIGHT 236
 #define COLUMN_TOP 48
 Rect form_line(int k);
+/* All of such a form but its dial: form_page's, and its title. */
+void form_beside(u16 *fb, const char *title);
 void form_hour(u16 *fb, int minute, const char *aside, int on);
+void form_delete(u16 *fb, Rect r, int on);
 
 /* Ringing: the hour, what it is for, how many times it was put off, and
  * what the shoulders do. The bell over it is the platform's, which swings

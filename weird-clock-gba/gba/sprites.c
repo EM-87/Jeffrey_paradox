@@ -155,19 +155,32 @@ void hints_none(void)
 #define CELL_H 14
 #define PILL HEX(0x1F2430)
 
-static void dock_put(int x, int y, int c) { put((y >> 3) * 8 + (x >> 3), x, y, c); }
+/* It is put together here, as its tiles go, and copied over in one go. */
+static u8 dock[64 * 32] EWRAM_BSS;
 
-/* How much of a pixel a box with round corners has, of 15. */
-static int inside(Rect r, int rad, int x, int y)
+static void dock_put(int x, int y, int c)
 {
-    int dx = x < r.x0 + rad ? r.x0 + rad - x : x >= r.x1 - rad ? x - (r.x1 - rad - 1) : 0;
-    int dy = y < r.y0 + rad ? r.y0 + rad - y : y >= r.y1 - rad ? y - (r.y1 - rad - 1) : 0;
-    if (x < r.x0 || x >= r.x1 || y < r.y0 || y >= r.y1) return 0;
-    if (!dx || !dy) return 15;
-    dx = dx * 2 - 1; dy = dy * 2 - 1;                         /* half pixels, from the pixel's middle */
-    int d = (int)isqrt((u32)(dx * dx + dy * dy) * 1024);      /* half pixels x 32 */
-    int a = (rad * 64 + 32 - d) * 15 / 64;
-    return a < 0 ? 0 : a > 15 ? 15 : a;
+    dock[(y >> 3) * 512 + (x >> 3) * 64 + (y & 7) * 8 + (x & 7)] = (u8)c;
+}
+
+/* A box with round corners: the left half of it and its mirror at once, and
+ * a distance only where the corner is. */
+static void dock_box(Rect r, int rad, int ramp_)
+{
+    for (int y = r.y0; y < r.y1; y++) {
+        int dy = y < r.y0 + rad ? r.y0 + rad - y : y >= r.y1 - rad ? y - (r.y1 - rad - 1) : 0;
+        for (int i = 0; i < (r.x1 - r.x0 + 1) / 2; i++) {
+            int a = 15;
+            if (dy && i < rad) {
+                int dx = (rad - i) * 2 - 1, d2 = dy * 2 - 1;  /* half pixels, from the pixel's middle */
+                a = (rad * 64 + 32 - (int)isqrt((u32)(dx * dx + d2 * d2) * 1024)) * 15 / 64;
+                if (a <= 0) continue;
+                if (a > 15) a = 15;
+            }
+            dock_put(r.x0 + i, y, 16 * ramp_ + a);
+            dock_put(r.x1 - 1 - i, y, 16 * ramp_ + a);
+        }
+    }
 }
 
 static void dock_icon(void *to, int x, int y, int a)
@@ -184,16 +197,10 @@ void dock_show(int col, int row, u16 page)
     ramp(RAMP_ICON, PILL, INK_2);
     ramp(RAMP_CELL, PILL, PRIMARY_BOX);
     ramp(RAMP_CHOSEN, PRIMARY_BOX, ON_BOX);
-    dma_fill16(OBJ_TILES, 0, 32 * 32);
-    Rect all = {0, 0, DOCK_W, DOCK_H};
+    dma_fill16(dock, 0, sizeof dock / 2);
     int x0 = 3 + CELL_W * col, y0 = 2 + CELL_H * row;
-    Rect cell = {x0, y0, x0 + CELL_W - 1, y0 + CELL_H};
-    for (int y = 0; y < DOCK_H; y++)
-        for (int x = 0; x < DOCK_W; x++) {
-            int a = inside(all, 9, x, y), b = inside(cell, 5, x, y);
-            if (b) dock_put(x, y, 16 * RAMP_CELL + b);
-            else if (a) dock_put(x, y, 16 * RAMP_PILL + a);
-        }
+    dock_box((Rect){0, 0, DOCK_W, DOCK_H}, 9, RAMP_PILL);
+    dock_box((Rect){x0, y0, x0 + CELL_W - 1, y0 + CELL_H}, 5, RAMP_CELL);
     for (int r = 0; r < 2; r++)
         for (int c = 0; c < 3; c++) {
             int k = r == row && c == col ? RAMP_CHOSEN : RAMP_ICON;
@@ -202,6 +209,7 @@ void dock_show(int col, int row, u16 page)
     dock_at = frame_count() - COME;                           /* there at once */
     dock_on = 1;
     frame_wait();
+    dma_copy16(OBJ_TILES, (const u16 *)(const void *)dock, sizeof dock / 2);
     sprites_present();
 }
 

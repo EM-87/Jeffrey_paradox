@@ -19,7 +19,8 @@ static const Hint CLOCK[] = {
     L(4, 131, GUD " cuerda"), L(4, 143, GL GR " esferas"), L(4, 155, GSTART " ajustes"),
     L(3, 84, IFROM ICALENDAR), R(238, 84, IALARM ITO), R(237, 155, GSELECT " " IWATCH)};
 static const Hint WINDING[] = {L(4, 143, GA " el minutero"), L(4, 155, GB " las horas")};
-static const Hint DIGITS[] = {L(18, 158, GUD " mecanismo   " GL GR " esferas   " GSTART " ajustes")};
+static const Hint WINDING_WATCH[] = {R(237, 143, GA " el minutero"), R(237, 155, GB " las horas")};
+static const Hint DIGITS[] = {L(18, 157, GUD " mecanismo   " GL GR " esferas   " GSTART " ajustes")};
 static const Hint SUN[] = {FACE(GUD " ciudad", GA " oficial")};
 static const Hint EARTH[] = {FACE(GUD " ciudad", GA " vista")};
 static const Hint PLANETS[] = {FACE(GUD " viajar", GA " hoy")};
@@ -78,6 +79,7 @@ void help_winding(void)
     if (times >= TIMES) return;
     times++;
     u16 page = PAGE_BG;
-    SAY(WINDING);
+    if (scr.mode == MODE_STOPWATCH) SAY(WINDING_WATCH);
+    else SAY(WINDING);
     hints_show();
 }

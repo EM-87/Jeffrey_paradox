@@ -35,6 +35,25 @@ int keys_wide(const char *s, const Font *f);
 int keys_put(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u16 ink, u16 key);
 int keys_plot(TextPlot text, TextPlot keys, void *to, int x, int y, const char *s, const Font *f);
 
+/* ---- only what changes --------------------------------------------------------
+ * A list or a form says all of itself every time anything in it changes, and
+ * is drawn only where it says something else than what is on the screen. It
+ * is made of parts, always the same and in the same order, each with its
+ * rectangle and a number that stands for everything it says.
+ *
+ * form_page comes first: what of the screen is the form's, and what it says
+ * that never changes; true when that is to be drawn, and then all the rest is
+ * too. form_part: true when the part is, its rectangle cleared to the page.
+ * form_changed: what the last drawing changed, one rectangle at a time.
+ * form_forget: none of it is on the screen, whatever it was. */
+void form_forget(void);
+int form_page(u16 *fb, const Rect *areas, int n, u32 says);
+int form_part(u16 *fb, Rect r, u32 says);
+int form_changed(Rect *r);
+/* What something says: that, after what was said before. */
+u32 says(u32 before, const char *s);
+u32 says_n(u32 before, int n);
+
 /* The title of a screen, top left. */
 void form_title(u16 *fb, const char *s);
 /* And across from it what R does in a list: a new one (the app's round

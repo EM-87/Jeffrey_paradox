@@ -18,9 +18,8 @@ static u32 minute_shown;             /* and what it says of the time, as of when
 
 void form_marks(void)
 {
-    mark((Rect){0, 0, SCR_W, 20});
-    mark((Rect){COLUMN_LEFT - 2, 20, SCR_W, 138});
-    mark(form_legend_rect());
+    Rect r;
+    while (form_changed(&r)) mark(r);
 }
 
 /* The next whole hour: where a new one starts. */
@@ -160,7 +159,7 @@ static AlarmEdit ed;
 static int new_slot;                 /* where a new one goes */
 static int knob;                     /* where the switch's was drawn */
 
-static void alarms_draw(void)
+static void alarms_say(void)
 {
     stale = 0;
     minute_shown = now_secs / 60;
@@ -168,11 +167,17 @@ static void alarms_draw(void)
     alarmui_draw_list(back, &alarms, &list, now_secs);
 }
 
+static void alarms_draw(void)
+{
+    form_forget();
+    alarms_say();
+}
+
 static void alarms_update(void)
 {
     if (stale || now_secs / 60 != minute_shown) {
-        alarms_draw();
-        mark_all();
+        alarms_say();
+        form_marks();
     } else if (list.knob != knob) {
         knob = list.knob;
         alarmui_draw_switch(back, &alarms, &list);
@@ -224,8 +229,7 @@ static void editor_update(int types, int minute, void (*form)(void), void (*whol
     if (!stale) return;
     stale = 0;
     form();
-    if (typing) mark_all();
-    else form_marks();
+    form_marks();
 }
 
 /* Any button may have changed something in it. */
@@ -240,6 +244,7 @@ static void alarm_edit_draw(void)
 {
     stale = 0;
     typing = ed.typing;
+    form_forget();
     if (!typing) form_dial_draw(edit_minute(&ed));
     alarm_form();
 }
@@ -279,6 +284,7 @@ static void rem_draw(void)
 {
     stale = 0;
     typing = re.typing;
+    form_forget();
     if (!typing) form_dial_draw(re.w.minute);
     rem_form();
 }
@@ -447,14 +453,16 @@ const Card CALENDAR_CARD = {calendar_draw, calendar_update, calendar_keys, 0, PA
 static void day_list_draw(void)
 {
     stale = 0;
+    form_forget();
     day_draw(back, &dl, &reminders);
 }
 
 static void day_update(void)
 {
     if (!stale) return;
-    day_list_draw();
-    mark_all();
+    stale = 0;
+    day_draw(back, &dl, &reminders);
+    form_marks();
 }
 
 static void day_keys(void)

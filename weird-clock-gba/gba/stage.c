@@ -10,7 +10,7 @@ u16 plain[SCR_W * SCR_H] EWRAM_BSS;
 static const Rect ALL = {0, 0, SCR_W, SCR_H};
 
 Mask to_screen;
-static Rect pending[24];
+static Rect pending[40];
 static int npending;
 static int lit;                  /* the bitmap is on: something has been put on it */
 

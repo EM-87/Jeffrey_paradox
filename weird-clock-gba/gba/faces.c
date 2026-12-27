@@ -365,6 +365,7 @@ static long orr_days, orr_drawn;
 static int orr_held;             /* passes ↑ or ↓ has been held */
 static int orr_home;             /* passes since A, on the way back to today; 0 if not */
 static OrreryDate orr_said;
+static Rect orr_at[ORRERY_PARTS];    /* where the bodies are drawn */
 /* The Gregorian calendar carried back, and kept within the years 1 to 2999,
  * Standish's table's. */
 #define ORR_FIRST (-730119L)     /* 0001-01-01, days from 2000 */
@@ -382,8 +383,10 @@ static int orrery_put(Rect *dirty, int first)
     d.wday = civil_weekday((int)day);
     d.offset = orr_days;
     d.aligned = s.aligned;
-    if (!first) stage_copy(back, plain, orrery_rect());
-    orrery_draw(back, &s);
+    /* They leave where they were, and nothing else is touched. */
+    if (!first) for (int i = 0; i < ORRERY_PARTS; i++) { stage_copy(back, plain, orr_at[i]); mark(orr_at[i]); }
+    orrery_draw(back, &s, orr_at);
+    if (!first) for (int i = 0; i < ORRERY_PARTS; i++) mark(orr_at[i]);
     return orrery_write(back, &orr_said, &d, dirty);
 }
 
@@ -401,7 +404,6 @@ static void orrery_update(void)
     if (now_secs / 60 == sky_minute && orr_days == orr_drawn) return;
     Rect dirty[ORRERY_LINES];
     int n = orrery_put(dirty, 0);
-    mark(orrery_rect());
     for (int i = 0; i < n; i++) mark(dirty[i]);
 }
 
@@ -454,8 +456,34 @@ static void settings_card_draw(void)
     if (!setui_open) settings_open(&setui);
     setui_open = 1;
     clock_draw();
+    form_forget();
     settings_draw(back, &setui, &sd, now_secs, source);
     list_stale = 0;
+}
+
+static Rect dial_place(const Dial *d)
+{
+    int r = dial_reach(d);
+    return rect_clip((Rect){d->cx - r, d->cy - r, d->cx + r, d->cy + r}, ALL);
+}
+
+/* Another look for the dial: it alone is drawn again, where it is. */
+static void settings_look(void)
+{
+    u16 at[HANDS];
+    Rect was = dial_place(&scr.dial);
+    apply_look();
+    screen_init(&scr, MODE_SETTINGS, theme_now());
+    clock_reads();
+    clock_wears();
+    screen_prerender(plain, &scr);
+    Rect r = rect_union(was, dial_place(&scr.dial));
+    stage_copy(cache, plain, r);
+    stage_copy(back, cache, r);
+    clock_hands(at);
+    hands_draw(at);
+    mark(r);
+    list_stale = 1;
 }
 
 static void settings_card_update(void)
@@ -470,9 +498,7 @@ static void settings_card_update(void)
         minute = now_secs / 60;
         list_stale = 0;
         settings_draw(back, &setui, &sd, now_secs, source);
-        mark(settings_list_rect());
-        mark(settings_note_rect());
-        mark(form_legend_rect());
+        form_marks();
     }
 }
 
@@ -496,8 +522,7 @@ static void settings_card_keys(void)
         break;
     case SET_LOOK:
         save_now();
-        apply_look();
-        go(MODE_SETTINGS, CUT);
+        settings_look();
         break;
     case SET_MOVED:
         list_stale = 1;
@@ -531,6 +556,7 @@ static void set_draw(void)
     civil_from_secs(editor.secs, &t);
     screen_set_label(&scr, &t);
     form_dial_draw((int)(editor.secs % 86400u / 60));
+    form_forget();
     set_form();
 }
 

@@ -48,9 +48,11 @@ void orrery_sky(long long utc, OrrerySky *s);
 Rect orrery_rect(void);
 /* The face in two layers: what stands still (the page, space, the rings,
  * the sun) into still, once; and the bodies over it, into fb, which holds
- * a copy of still under them. */
+ * a copy of still under them. The rectangles they take, ORRERY_PARTS of
+ * them, into where. */
+#define ORRERY_PARTS 9
 void orrery_draw_still(u16 *still);
-void orrery_draw(u16 *fb, const OrrerySky *s);
+void orrery_draw(u16 *fb, const OrrerySky *s, Rect where[ORRERY_PARTS]);
 /* How much of a pixel (dx, dy) from Saturn its ring covers, of 256. */
 int orrery_saturn_ring(int dx, int dy);
 /* What is written round it (around.h), of it what is not as it was; the

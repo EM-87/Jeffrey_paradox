@@ -62,11 +62,9 @@ static void sky_mark(u16 *fb, Rect clip, int cx, int cy, int what)
     }
 }
 
-void cal_draw_day(u16 *fb, const Month *m, int d, int cursor)
+/* A day, on the card or on the cursor's box. */
+static void put_day(u16 *fb, const Month *m, int d, Rect c)
 {
-    Rect c = cal_cell(m->year, m->month, d);
-    fill_rect(fb, c, CARD);
-    if (cursor) box_lined(fb, SCREEN, c, 6, 256, PRIMARY, HEX(0x2E3546));
     int cx = (c.x0 + c.x1) * 128, day = civil_days(m->year, m->month, d);
     int sunday = c.x0 == LEFT + 6 * COL, today = d == m->today;
     if (today) ring_put(fb, c, cx, c.y0 * 256 + 2176, 2048, 140, CYAN, 256);
@@ -83,11 +81,19 @@ void cal_draw_day(u16 *fb, const Month *m, int d, int cursor)
     if (pm) disc_put(fb, c, cx + (am ? 3300 : 2700), c.y0 * 256 + 4 * 256, 380, EVENING, 256);
 }
 
+void cal_draw_day(u16 *fb, const Month *m, int d, int cursor)
+{
+    Rect c = cal_cell(m->year, m->month, d);
+    fill_rect(fb, c, CARD);
+    if (cursor) box_lined(fb, SCREEN, c, 6, 256, PRIMARY, HEX(0x2E3546));
+    put_day(fb, m, d, c);
+}
+
 void cal_draw_weeks(u16 *fb, const Month *m)
 {
     fill_rect(fb, cal_weeks_rect(), CARD);
     int days = civil_days_in_month(m->year, m->month);
-    for (int d = 1; d <= days; d++) cal_draw_day(fb, m, d, 0);
+    for (int d = 1; d <= days; d++) put_day(fb, m, d, cal_cell(m->year, m->month, d));
 }
 
 void cal_draw(u16 *fb, const Month *m)
