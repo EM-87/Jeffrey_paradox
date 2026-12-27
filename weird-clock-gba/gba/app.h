@@ -12,6 +12,7 @@
  *   help.c      what the hints say on each of them
  *   sleep.c     the console asleep, and when it goes to sleep by itself
  *   chimes.c    what the clock sounds like by itself
+ *   party.c     the last night of a year
  *
  * A card is a few functions: draw it all, in `back` (stage.h) and whatever
  * else it keeps; bring it up to date; and take its buttons. One with a dial
@@ -36,6 +37,7 @@ typedef struct {
     int frac;                        /* of the second, Q16 */
     ms_t now;                        /* the chronographs' clock */
     int frames;                      /* how many since the last pass */
+    u8 second;                       /* the clock shows another than it did */
 } Pass;
 extern Pass in;
 
@@ -70,8 +72,10 @@ void go(int mode, int how);
 void go_card(int col, int row, int how);
 #define IS_FACE(m) ((m) == MODE_CLOCK || (m) == MODE_DIGITAL || (m) == MODE_SUNDIAL || \
                     (m) == MODE_HEMI || (m) == MODE_ORRERY)
-/* The mode of the clock's face, as saved. */
+/* The mode of the clock's face, as saved; and the colour behind the card
+ * there is. */
 int face_mode(void);
+u16 card_page(void);
 /* This moment, as of now: something long may have gone by since the frame
  * began. */
 void look_at_clock(void);
@@ -139,6 +143,29 @@ void cheated(void);
 /* What the settings' row is about, and an alarm's sound, to choose by. */
 void chimes_example(int row);
 void alarm_example(int sound);
+
+/* ---- the last night of a year (party.c) ------------------------------------------
+ * The time the faces are to show, which is the clock's: or that of the end
+ * of the year, if it is being rehearsed. */
+u32 face_secs(void);
+long long face_utc(void);
+/* The time on the clock's dial, wound or not, and Q16 of its second. */
+void clock_shows(u32 *secs, int *frac);
+/* How long ago the year began, ms (src/newyear.h), with so much gone of the
+ * second, Q16; and whether it is near: from thirteen minutes before, until
+ * it is a day like any other. */
+int party_since(int frac);
+int party_near(void);
+/* A card is going, and which comes; the clock's dial has been drawn again
+ * in the cache, bare, or only that much of it; and every frame, after the
+ * card. */
+void party_leave(int mode);
+void party_dress(void);
+void party_again(Rect r);
+void party_step(void);
+void party_rehearse(void);
+int party_rehearsing(void);
+void party_over(void);
 
 /* ---- shared by the cards ------------------------------------------------------- */
 /* The settings' row that is being asked about (ST_*), or -1. */

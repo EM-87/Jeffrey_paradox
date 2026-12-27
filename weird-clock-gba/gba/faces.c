@@ -36,11 +36,12 @@ void place_changed(void)
 }
 
 /* What every face does with the buttons it has no use for: L and R the face
- * before and after, the sides the cards beside, START the settings. Whether
- * any was pressed. */
+ * before and after, the sides the cards beside, START the settings; and B,
+ * the end of a rehearsal (party.c). Whether any was pressed. */
 static int face_keys(void)
 {
-    if (in.hit & (K_L | K_R)) {
+    if (party_rehearsing() && (in.hit & K_B)) party_over();
+    else if (in.hit & (K_L | K_R)) {
         sd.face = (u8)((sd.face + ((in.hit & K_R) ? 1 : FACES - 1)) % FACES);
         save_now();
         go(face_mode(), DISSOLVE);
@@ -59,7 +60,7 @@ static long long live_was;       /* the real time at the last frame, seconds Q8 
 static DayNight sky;
 static u32 marks_key;
 
-static long long live(void) { return (long long)now_secs * 256 + (in.frac >> 8); }
+static long long live(void) { return (long long)face_secs() * 256 + (in.frac >> 8); }
 
 static void clock_reads(void)
 {
@@ -69,16 +70,32 @@ static void clock_reads(void)
     shown_frac = (int)(t & 255) << 8;
 }
 
+void clock_shows(u32 *secs, int *frac)
+{
+    *secs = shown_secs;
+    *frac = shown_frac;
+}
+
 /* The second hand jumps, beats or glides as it is told to; while they are
  * being wound, or on the way back, they all glide. */
 static void clock_hands(u16 at[HANDS])
 {
+    static u16 were[HANDS];
+    static u32 secs;
+    static int frac = -1, hours;
     int f = shown_frac, glide = 1;
     if (!wind_busy(&wind)) {
-        if (sd.motion == MOTION_TICK) glide = 0;
+        if (sd.motion == MOTION_TICK) glide = f = 0;
         else if (sd.motion == MOTION_CALIBRE) f = f >> 13 << 13;
     }
-    dial_angles(&scr.dial, (int)(shown_secs % 86400u), f, glide, at);
+    /* From one jump to the next they are where they were. */
+    if (secs != shown_secs || frac != f || hours != scr.dial.hours) {
+        secs = shown_secs;
+        frac = f;
+        hours = scr.dial.hours;
+        dial_angles(&scr.dial, (int)(shown_secs % 86400u), f, glide, were);
+    }
+    for (int h = 0; h < HANDS; h++) at[h] = were[h];
     at[HAND_FAST] = 0;
 }
 
@@ -95,9 +112,9 @@ static u16 mark_angle(u32 secs)
 static u32 clock_marks(Screen *s)
 {
     u32 r[MAX_MARKS];
-    int n = alarms_rings_between(&alarms, now_secs, 43200 - 60, now_secs, r, MAX_MARKS);
+    int n = alarms_rings_between(&alarms, face_secs(), 43200 - 60, face_secs(), r, MAX_MARKS);
     if (snooze_at != NEVER && n < MAX_MARKS) r[n++] = snooze_at;
-    int m = n + rems_rings_between(&reminders, now_secs, 43200 - 60, r + n, MAX_MARKS - n);
+    int m = n + rems_rings_between(&reminders, face_secs(), 43200 - 60, r + n, MAX_MARKS - n);
     u32 key = (u32)n;
     if (s) { s->nmarks = m; s->rem_from = n; s->late = 0; }
     for (int i = 0; i < m; i++) {
@@ -111,9 +128,11 @@ static u32 clock_marks(Screen *s)
 
 /* The date and the little sky, as they are at the time shown; which of the
  * two has changed, a bit each. */
+static u32 worn;                 /* the second they were last looked up at */
 static int clock_wears(void)
 {
     DateTime t;
+    worn = shown_secs;
     civil_from_secs(shown_secs, &t);
     int changed = scr.dial.label && screen_set_label(&scr, &t);
     if (!sd.no_sky) {
@@ -128,6 +147,7 @@ static void clock_settle(void)
 {
     u16 at[HANDS];
     stage_copy(cache, plain, ALL);
+    party_dress();
     stage_copy(back, cache, ALL);
     clock_hands(at);
     hands_draw(at);
@@ -150,19 +170,24 @@ static void clock_update(void)
     /* The next alarm comes round the dial, or one goes: once a minute, and
      * not while it is being wound. */
     static u32 minute;
-    if (now_secs / 60 != minute && !wind_busy(&wind) && !travelling()) {
-        minute = now_secs / 60;
+    if (in.second && face_secs() / 60 != minute && !wind_busy(&wind) && !travelling()) {
+        minute = face_secs() / 60;
         if (clock_marks(0) != marks_key) { go(MODE_CLOCK, CUT); return; }
     }
-    if (!gliding()) {
+    if (!gliding() && shown_secs != worn) {
         int new = clock_wears();
+        /* The bare dial in `plain` too, for whoever takes from there. */
         if (new & 1) {
+            dial_draw_label(plain, &scr.dial);
             dial_draw_label(cache, &scr.dial);
             hands_over(dial_label_rect(&scr.dial));
+            party_again(dial_label_rect(&scr.dial));
         }
         if (new & 2) {
+            dial_draw_sky(plain, &scr.dial);
             dial_draw_sky(cache, &scr.dial);
             hands_over(dial_sky_rect(&scr.dial));
+            party_again(dial_sky_rect(&scr.dial));
         }
     }
     u16 at[HANDS];
@@ -206,20 +231,21 @@ static void hhmmss(char *out, u32 secs)
     w_2(w_2(w_2(out, (int)(s / 3600)), (int)(s / 60 % 60)), (int)(s % 60));
 }
 
-/* The next alarm, minutes of the day, if it is within one; or -1. */
+/* The next alarm, minutes of the day, if it is within one; or -1. It makes
+ * room for the last night of a year, and so do the other cities. */
 static int next_minute(void)
 {
     u32 at = next_ring();
-    return at != NEVER && at - now_secs <= 86400u ? (int)(at % 86400u / 60) : -1;
+    return at != NEVER && at - now_secs <= 86400u && !party_near() ? (int)(at % 86400u / 60) : -1;
 }
 
 static void digital_note(void)
 {
     DateTime t;
     char date[16];
-    civil_from_secs(now_secs, &t);
+    civil_from_secs(face_secs(), &t);
     fmt_date(date, &t);
-    dg_day = (int)(now_secs / 86400u);
+    dg_day = (int)(face_secs() / 86400u);
     dg_alarm = next_minute();
     digital_draw_note(back, &dg, date, dg_alarm);
 }
@@ -227,8 +253,8 @@ static void digital_note(void)
 static int digital_move(Rect *dirty)
 {
     char now[DCELLS + 1];
-    hhmmss(now, now_secs);
-    int star = (int)(now_secs % 480u) * 1000 + (in.frac * 1000 >> 16);
+    hhmmss(now, face_secs());
+    int star = (int)(face_secs() % 480u) * 1000 + (in.frac * 1000 >> 16);
     int n = digital_step(&dg, now, (int)in.now, star, back, dirty);
     if (dg.style == DS_CARD && dg.began) cards_turned(dg.began);
     return n;
@@ -237,8 +263,8 @@ static int digital_move(Rect *dirty)
 /* What the other cities' clocks say; and the next of them to be drawn. */
 static void digital_ask(void)
 {
-    dg_minute = now_secs / 60;
-    dg_left = dg_cities = world_any(&sd) ? world_cities(&sd, utc_now(), now_secs, sun_now(), dg_city) : 0;
+    dg_minute = face_secs() / 60;
+    dg_left = dg_cities = world_any(&sd) && !party_near() ? world_cities(&sd, face_utc(), face_secs(), sun_now(), dg_city) : 0;
 }
 
 static Rect digital_city(void)
@@ -254,7 +280,7 @@ static void digital_draw(void)
 {
     char now[DCELLS + 1];
     Rect dirty[DCELLS + 1];
-    hhmmss(now, now_secs);
+    hhmmss(now, face_secs());
     digital_ask();
     digital_open(&dg, sd.digital_style, theme_now(), now, dg_cities, back);
     digital_note();
@@ -267,15 +293,18 @@ static void digital_update(void)
     Rect dirty[DCELLS + 1];
     int n = digital_move(dirty);
     for (int i = 0; i < n; i++) mark(dirty[i]);
-    if ((int)(now_secs / 86400u) != dg_day || (n && next_minute() != dg_alarm)) {
+    if ((int)(face_secs() / 86400u) != dg_day || (n && next_minute() != dg_alarm)) {
         digital_note();
         mark(digital_note_rect());
     }
     /* The cities' once the clock's own have turned: they take their time,
      * and so would the leaves. */
     if (digital_turning(&dg)) return;
-    if (now_secs / 60 != dg_minute) digital_ask();
-    else if (dg_left) mark(digital_city());
+    if (face_secs() / 60 != dg_minute) {
+        int had = dg_cities;
+        digital_ask();
+        if (dg_cities != had) go(MODE_DIGITAL, DISSOLVE);
+    } else if (dg_left) mark(digital_city());
 }
 
 static void digital_keys(void)
@@ -314,8 +343,8 @@ static int place_seen(void) { return away >= 0 ? away : sd.place; }
 /* The time there. */
 static u32 time_seen(void)
 {
-    if (away < 0) return now_secs;
-    long long utc = utc_now();
+    if (away < 0) return face_secs();
+    long long utc = face_utc();
     return (u32)(utc + place_offset_utc(&PLACES[away], utc) * 60);
 }
 
@@ -324,7 +353,7 @@ SunDay sun_now(void)
 {
     static SunDay sun;
     static long long hour = -1;
-    long long utc = place_to_utc(&PLACES[sd.place], now_secs) / 3600;
+    long long utc = place_to_utc(&PLACES[sd.place], face_secs()) / 3600;
     if (utc != hour) sun = sun_at((hour = utc) * 3600);
     return sun;
 }
@@ -355,8 +384,10 @@ static int look_keys(void)
 enum { WORDS = 1, FACE = 2 };
 static int look_due(void)
 {
-    if (now_secs / 60 != sky_minute) words_due = face_due = 1;
-    sky_minute = now_secs / 60;
+    if (in.second && face_secs() / 60 != sky_minute) {
+        words_due = face_due = 1;
+        sky_minute = face_secs() / 60;
+    }
     if (words_due) { words_due = 0; return WORDS; }
     if (face_due != 1) return 0;
     face_due = 0;
@@ -365,7 +396,7 @@ static int look_due(void)
 
 static void look_opened(void)
 {
-    sky_minute = now_secs / 60;
+    sky_minute = face_secs() / 60;
     words_due = face_due = 0;
 }
 
@@ -436,7 +467,7 @@ static void hemi_now(Earth *e, EarthNote *note)
 static void hemi_world(const u16 *still, const Earth *e)
 {
     City c[CITIES];
-    hemi_draw(back, still, e, c, world_cities(&sd, utc_now(), now_secs, sun_now(), c));
+    hemi_draw(back, still, e, c, world_cities(&sd, face_utc(), face_secs(), sun_now(), c));
 }
 
 static void hemisphere_draw(void)
@@ -495,11 +526,11 @@ static Rect orr_at[ORRERY_PARTS];    /* where the bodies are drawn */
 
 static int orrery_put(Rect *dirty, int first)
 {
-    sky_minute = now_secs / 60;
+    sky_minute = face_secs() / 60;
     orr_drawn = orr_days;
-    long day = (long)(now_secs / 86400) + orr_days;
+    long day = (long)(face_secs() / 86400) + orr_days;
     OrrerySky s;
-    orrery_sky(place_to_utc(&PLACES[sd.place], now_secs) + (long long)orr_days * 86400, &s);
+    orrery_sky(place_to_utc(&PLACES[sd.place], face_secs()) + (long long)orr_days * 86400, &s);
     OrreryDate d;
     civil_from_days((int)day, &d.year, &d.month, &d.day);
     d.wday = civil_weekday((int)day);
@@ -523,7 +554,7 @@ static void orrery_open(void)
 
 static void orrery_update(void)
 {
-    if (now_secs / 60 == sky_minute && orr_days == orr_drawn) return;
+    if (face_secs() / 60 == sky_minute && orr_days == orr_drawn) return;
     Rect dirty[ORRERY_LINES];
     int n = orrery_put(dirty, 0);
     for (int i = 0; i < n; i++) mark(dirty[i]);
@@ -549,7 +580,7 @@ static void orrery_keys(void)
         }
         orr_held++;
         orr_days += dir == K_UP ? step : -step;
-        long today = (long)(now_secs / 86400);
+        long today = (long)(face_secs() / 86400);
         if (today + orr_days > ORR_LAST) orr_days = ORR_LAST - today;
         if (today + orr_days < ORR_FIRST) orr_days = ORR_FIRST - today;
     } else orr_held = 0;
@@ -644,6 +675,9 @@ static void settings_card_keys(void)
         break;
     case SET_SLEEP:
         go(MODE_SLEEP, DISSOLVE);
+        break;
+    case SET_PARTY:
+        party_rehearse();
         break;
     case SET_LOOK:
         save_now();

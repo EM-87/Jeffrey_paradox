@@ -65,8 +65,8 @@ static void pose_put(void)
 static void show(void)
 {
     pose_put();
-    present();
     sprites_present();
+    present();
 }
 
 /* ---- the hands ------------------------------------------------------------------------ */
@@ -83,6 +83,9 @@ static void hands_put(const u16 at[HANDS])
      * three times. */
     static Mask hands;
     Dial *d = &scr.dial;
+    int moved = 0;
+    for (int h = 0; h < HANDS; h++) moved |= dial_has_hand(d, h) && at[h] != d->ang[h];
+    if (!moved) return;
     mask_clear(&hands);
     for (int h = 0; h < HANDS; h++) {
         if (!dial_has_hand(d, h) || at[h] == d->ang[h]) continue;
@@ -217,10 +220,15 @@ static const Card *const CARDS[] = {
     [MODE_ASLEEP] = &ASLEEP_CARD,
 };
 
+u16 card_page(void) { return card->page; }
+
 void look_at_clock(void)
 {
+    static u32 last = 0xFFFFFFFF;
     in.now = clock_ms();
     in.frac = clock_tick();
+    in.second = now_secs != last;
+    last = now_secs;
 }
 
 void go(int mode, int how)
@@ -242,6 +250,7 @@ void go(int mode, int how)
         hints_none();
         look_home();
         bubbles_leave();
+        party_leave(mode);
     }
     if (how == DISSOLVE) {
         stage_page(card->page);
@@ -334,7 +343,7 @@ void time_shift(int by)
 static void zone_tick(void)
 {
     static u32 minute = 0xFFFFFFFF;
-    if (now_secs / 60 == minute || scr.mode == MODE_SET || sd.rtc_zone == ZONE_UNKNOWN) return;
+    if (!in.second || now_secs / 60 == minute || scr.mode == MODE_SET || sd.rtc_zone == ZONE_UNKNOWN) return;
     minute = now_secs / 60;
     int want, by = place_zone_fix(&PLACES[sd.place], now_secs, sd.rtc_zone, &want);
     if (!by) return;
@@ -345,13 +354,14 @@ static void zone_tick(void)
     if (card_at(scr.mode, &col, &row)) go(scr.mode, CUT);
 }
 
-/* By night, darker; but not for what rings, which is to be seen; and as it
- * will be, while that is being chosen. */
+/* By night, darker; but not for what rings, which is to be seen, nor for
+ * the last of the year; and as it will be, while that is being chosen. */
 static void night_tick(void)
 {
+    static int night;
     int asked = settings_asked() == ST_DIM;
-    dim_to(scr.mode != MODE_RING && !watches_sounding() && (asked || settings_night(&sd, now_secs))
-           ? settings_dim(&sd) : 0);
+    if (in.second || scr.mode == MODE_SETTINGS) night = settings_night(&sd, now_secs);
+    dim_to(scr.mode != MODE_RING && !watches_sounding() && !party_near() && (asked || night) ? settings_dim(&sd) : 0);
 }
 
 /* ---- the measurements ------------------------------------------------------------------------
@@ -425,6 +435,7 @@ int main(void)
         }
         card->keys();
         card->update();
+        party_step();
         pose.turned = glass_angle(&pose.turn);
         save_if_due();
         u32 took = cycles() - woke;

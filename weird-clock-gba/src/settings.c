@@ -2,6 +2,7 @@
 #include "settings.h"
 #include "form.h"
 #include "keys.h"
+#include "newyear.h"
 #include "place.h"
 #include "screens.h"
 #include "setclock.h"
@@ -14,7 +15,7 @@ static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 static const char *const TAB_NAME[TABS] = {"Reloj", "Esfera", "Sonido", "Noche"};
 static const u8 FIRST[TABS + 1] = {ST_TIME, ST_THEME, ST_CHIMES, ST_SLEEP, ST_ROWS};
 static const char *const ROW_NAME[ST_ROWS] = {
-    "Hora", "Lugar", "Ciudad 1", "Ciudad 2", "Ciudad 3", "Ciudad 4",
+    "Hora", "Lugar", "Ciudad 1", "Ciudad 2", "Ciudad 3", "Ciudad 4", "Nochevieja",
     "Tema", "Forma", "Horas", "Números", "Segundero", "Fecha", "Sol y luna",
     "Campanadas", "Campana", "Tictac", "Bip", "Tarjetas",
     "Dormir ahora", "Dormir sola", "Atenuar", "Sonidos", "Desde las", "Hasta las"};
@@ -83,6 +84,7 @@ static int change(SettingsUI *u, SaveData *d, int by)
         return SET_KEPT;
     }
     switch (row) {
+    case ST_PARTY: d->no_party = !d->no_party; return SET_KEPT;
     case ST_THEME: d->theme = turn(d->theme, THEME_COUNT, by); return SET_LOOK;
     case ST_SHAPE: d->shape = turn(d->shape, SHAPES, by); return SET_LOOK;
     case ST_HOURS: d->hours24 = !d->hours24; return SET_LOOK;
@@ -112,6 +114,7 @@ static int opens(int row)
     case ST_PLACE: return SET_PLACE;
     case ST_CITY: case ST_CITY_2: case ST_CITY_3: case ST_CITY_4: return SET_CITY;
     case ST_SLEEP: return SET_SLEEP;
+    case ST_PARTY: return SET_PARTY;
     case ST_CHIMES: case ST_BELL: case ST_HUSH: return SET_HEAR;
     }
     return SET_NONE;
@@ -179,6 +182,7 @@ static const char *value(const SaveData *d, int row, u32 now, char *buf)
     switch (row) {
     case ST_TIME: *w_hhmm(buf, (int)(now % 86400 / 60)) = 0; return buf;
     case ST_PLACE: return PLACES[d->place].name;
+    case ST_PARTY: return d->no_party ? FORM_OFF : FORM_ON;
     case ST_THEME: return THEME_NAME[d->theme % THEME_COUNT];
     case ST_SHAPE: return SHAPE_NAME[d->shape % SHAPES];
     case ST_HOURS: return d->hours24 ? "24" : "12";
@@ -245,6 +249,12 @@ static int note(const SaveData *d, int row, u32 now, int source, char *p)
         p = w_str(p, "  ");
         place_fmt_lon(p, PLACES[d->place].lon);
         break;
+    case ST_PARTY: {
+        int days = newyear_days(now);
+        if (days < 2) *w_str(p, days ? "es mañana" : "es esta noche") = 0;
+        else *w_str(w_num(w_str(p, "faltan "), days), " días") = 0;
+        break;
+    }
     case ST_CHIMES: *w_str(p, CHIME_SAYS[d->chimes % CHIMES]) = 0; break;
     case ST_BELL: *w_str(p, BELL_SAYS[d->bell % BELLS]) = 0; break;
     case ST_TICK: *w_str(p, "con las agujas") = 0; break;
@@ -286,6 +296,7 @@ void settings_draw(u16 *fb, const SettingsUI *u, const SaveData *d, u32 now, int
                     o == SET_PLACE ? GA " elegir   " GSELECT " dormir   " GB " volver" :
                     o == SET_CITY ? GLR " poner o quitar   " GA " elegir   " GB " volver" :
                     o == SET_SLEEP ? GA " dormir   " GB " volver" :
+                    o == SET_PARTY ? GLR " cambiar   " GA " ensayar   " GB " volver" :
                     o == SET_HEAR ? GLR " cambiar   " GA " oír   " GSELECT " dormir   " GB " volver" :
                     GLR " cambiar   " GSELECT " dormir   " GB " volver", 0);
 }

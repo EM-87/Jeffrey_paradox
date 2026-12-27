@@ -25,6 +25,9 @@ static const Hint AWAY[] = {L(4, 143, GUD " otra ciudad"), L(4, 155, GB " volver
 static const Hint DIGITS[] = {L(5, 157, GUD " mecanismo   " GL GR " cara   " GSTART " ajustes")};
 /* With the other cities at the foot, in the middle of where they are. */
 static const Hint DIGITS_OVER[] = {L(27, 148, GUD " mecanismo   " GL GR " cara   " GSTART " ajustes")};
+/* While the last night of a year is rehearsed. */
+static const Hint REHEARSAL[] = {L(4, 143, GL GR " cara"), L(4, 155, GB " terminar")};
+static const Hint REHEARSAL_LINE[] = {L(5, 157, GL GR " cara   " GB " terminar")};
 static const Hint SUN[] = {FACE(GUD " ciudad", GA " oficial")};
 static const Hint EARTH[] = {FACE(GUD " ciudad", GA " vista")};
 static const Hint PLANETS[] = {FACE(GUD " viajar", GA " hoy")};
@@ -46,18 +49,21 @@ static u8 seen[MODE_HOURGLASS + 2];      /* the last is the calendar's days' */
 
 static void say(void)
 {
-    static const u16 DARK = 0;
-    u16 page = PAGE_BG;
+    u16 page = card_page();
     Rect over = {0, 0, 0, 0};
+    if (party_rehearsing()) {
+        if (scr.mode == MODE_DIGITAL) SAY(REHEARSAL_LINE);
+        else SAY(REHEARSAL);
+        return;
+    }
     switch (scr.mode) {
     case MODE_CLOCK: SAY(CLOCK); break;
     case MODE_DIGITAL:
-        page = DARK;
-        if (world_any(&sd)) { over = (Rect){0, 128, SCR_W, SCR_H}; SAY(DIGITS_OVER); }
+        if (world_any(&sd) && !party_near()) { over = (Rect){0, 128, SCR_W, SCR_H}; SAY(DIGITS_OVER); }
         else SAY(DIGITS);
         break;
     case MODE_SUNDIAL: SAY(SUN); break;
-    case MODE_HEMI: page = HEX(0x05070D); SAY(EARTH); break;
+    case MODE_HEMI: SAY(EARTH); break;
     case MODE_ORRERY: SAY(PLANETS); break;
     case MODE_STOPWATCH: SAY(WATCH); break;
     case MODE_COUNTDOWN: SAY(TIMER); break;
@@ -108,7 +114,7 @@ void help_away(void)
     static u8 times;
     if (times >= TIMES) return;
     times++;
-    u16 page = scr.mode == MODE_HEMI ? HEX(0x05070D) : PAGE_BG;
+    u16 page = card_page();
     Rect over = {0, 0, 0, 0};
     SAY(AWAY);
     show();

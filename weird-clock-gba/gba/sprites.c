@@ -3,9 +3,11 @@
  * A bitmap mode leaves the sprites sixteen kilobytes of tiles, 256 of eight
  * by eight at a byte a pixel, and they are given out for good:
  *
- *   0 .. 31    the dock, one sprite of 64 by 32
- *   0 .. 63    or the bell, one of 64 by 64: never both
- *   64 .. 255  the hints: up to 24 pieces of 32 by 16
+ *   0 .. 31     the dock, one sprite of 64 by 32
+ *   0 .. 63     or the bell, one of 64 by 64: never both
+ *   64 .. 191   the hints: up to 16 pieces of 32 by 16
+ *   192 .. 223  what is said in gold: four more
+ *   224 .. 255  the last night of a year (party.c), of half a byte a pixel
  *
  * A byte is a colour of the sprites' palette, which is ramps of sixteen
  * from what is behind to what is drawn: that is their antialiasing. What the
@@ -17,13 +19,14 @@
 #include "../src/form.h"
 #include "../src/shape.h"
 
-enum { RAMP_TEXT, RAMP_KEY, RAMP_PILL, RAMP_ICON, RAMP_CELL, RAMP_CHOSEN };
-#define BELL_COLOURS 96                  /* where the bell's own start */
+enum { RAMP_TEXT, RAMP_KEY, RAMP_PILL, RAMP_ICON, RAMP_CELL, RAMP_CHOSEN, RAMP_GOLD = 15 };
+#define BELL_COLOURS 96                  /* where the bell's own start, over the night's and the gold */
 
 #define PIECE_W 32
 #define PIECE_H 16
 #define PIECE_TILES 8
-#define PIECES 24
+#define PIECES 16
+#define GOLDS 4
 #define PIECES_AT 64
 
 /* ---- what is on ----------------------------------------------------------------- */
@@ -34,8 +37,8 @@ enum { RAMP_TEXT, RAMP_KEY, RAMP_PILL, RAMP_ICON, RAMP_CELL, RAMP_CHOSEN };
 #define GO 28
 
 typedef struct { u8 x, y; } Piece;
-static Piece piece[PIECES];
-static int npieces;
+static Piece piece[PIECES + GOLDS];      /* the gold's after the hints' */
+static int npieces, ngolds;
 static u32 hints_at, dock_at;            /* the frame each was last shown at */
 static u32 hints_late;                   /* and how much later than asked the next will be */
 static int hints_on, dock_on;
@@ -52,7 +55,7 @@ static u32 glow_at;
 static int on_screen;                    /* how many sprites there are */
 
 /* What is no longer on is taken off the screen now. */
-static void off_now(void)
+void sprites_off(void)
 {
     if (!on_screen) return;
     frame_wait();
@@ -96,6 +99,20 @@ static void key_plot(void *to, int x, int y, int a)
     line_plot(&l, x, y, a);
 }
 
+/* A line, from x and on its baseline, in as many pieces from the first as
+ * it takes; the next one's first. */
+static int line_put(int first, int most, int x, int y, int w, const char *say, const Font *f, int ramp_)
+{
+    Line l = {x, y - 11, first, (w + PIECE_W) / PIECE_W, ramp_};
+    if (first + l.n > most) l.n = most - first;
+    for (int k = 0; k < l.n; k++) {
+        piece[first + k].x = (u8)(x + k * PIECE_W);
+        piece[first + k].y = (u8)l.y0;
+    }
+    keys_plot(line_plot, key_plot, &l, x, y, say, f);
+    return first + l.n;
+}
+
 static int same(const Hint *h, int n, u16 page, Rect over)
 {
     if (n != nsaid || page != said_page) return 0;
@@ -121,14 +138,8 @@ void hints_say(const Hint *h, int n, u16 page, Rect over)
     npieces = 0;
     for (int i = 0; i < n; i++) {
         said[i] = h[i];
-        int w = keys_wide(h[i].say, &F_TINY), x = h[i].right ? h[i].x - w : h[i].x;
-        Line l = {x, h[i].y - 11, npieces, (w + PIECE_W) / PIECE_W, RAMP_TEXT};
-        if (npieces + l.n > PIECES) l.n = PIECES - npieces;
-        for (int k = 0; k < l.n; k++) {
-            piece[npieces].x = (u8)(x + k * PIECE_W);
-            piece[npieces++].y = (u8)l.y0;
-        }
-        keys_plot(line_plot, key_plot, &l, x, h[i].y, h[i].say, &F_TINY);
+        int w = keys_wide(h[i].say, &F_TINY);
+        npieces = line_put(npieces, PIECES, h[i].right ? h[i].x - w : h[i].x, h[i].y, w, h[i].say, &F_TINY, RAMP_TEXT);
     }
     if (!rect_empty(over) && npieces < PIECES)
         dma_fill16(OBJ_TILES + (PIECES_AT + npieces * PIECE_TILES) * 32, PAGE_INDEX * 0x0101, PIECE_TILES * 32);
@@ -152,12 +163,40 @@ void hints_show(void)
 void hints_after(int frames) { hints_late = (u32)frames; }
 
 int sprites_busy(void) { return hints_on || dock_on; }
+int hints_there(void) { return hints_on && frame_count() - hints_at < 0x80000000u; }
 
 void hints_none(void)
 {
     if (!hints_on) return;
     hints_on = 0;
-    off_now();
+    sprites_off();
+}
+
+/* ---- in gold ----------------------------------------------------------------------- */
+
+static u16 gold_page, gold_ink;
+static u8 gold_on;
+
+void gold_say(const Gold *g, int n, u16 page, u16 ink)
+{
+    gold_page = page;
+    gold_ink = ink;
+    ngolds = 0;
+    dma_fill16(OBJ_TILES + (PIECES_AT + PIECES * PIECE_TILES) * 32, 0, GOLDS * PIECE_TILES * 32);
+    int at = PIECES;
+    for (int i = 0; i < n; i++) {
+        int w = text_px(g[i].f, g[i].say);
+        at = line_put(at, PIECES + GOLDS, g[i].x - w * g[i].at / 2, g[i].y, w, g[i].say, g[i].f, RAMP_GOLD);
+    }
+    ngolds = at - PIECES;
+    gold_on = 0;
+}
+
+/* By its colours, which are its own: what mixes is the hints'. */
+void gold_seen(int level)
+{
+    gold_on = level > 0;
+    if (gold_on) ramp(RAMP_GOLD, gold_page, blend(gold_page, gold_ink, level * 16));
 }
 
 /* ---- the dock --------------------------------------------------------------------- */
@@ -232,7 +271,7 @@ void dock_none(void)
 {
     if (!dock_on) return;
     dock_on = 0;
-    off_now();
+    sprites_off();
 }
 
 /* ---- the bell ---------------------------------------------------------------------- */
@@ -268,7 +307,7 @@ void bell_none(void)
 {
     if (!bell_on) return;
     bell_on = 0;
-    off_now();
+    sprites_off();
 }
 
 void glow_begin(void) { glowing = 1; glow_at = frame_count(); }
@@ -331,6 +370,9 @@ void sprites_present(void)
             for (int x = said_over.x0; x < said_over.x1; x += PIECE_W)
                 obj(n++, x, y, 1, 2, PIECES_AT + npieces * PIECE_TILES, hints < 16);
     }
+    for (int i = 0; gold_on && i < ngolds; i++)
+        obj(n++, piece[PIECES + i].x, piece[PIECES + i].y, 1, 2, PIECES_AT + (PIECES + i) * PIECE_TILES, 0);
+    n = party_sprites(n);
     if (bell_on) {
         /* Hung from its top, and shaken by the beeps: four times in the
          * half second they last (sound.c), and it settles in the next. */

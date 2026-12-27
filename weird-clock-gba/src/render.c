@@ -504,6 +504,34 @@ static const Font *numeral_face(const Dial *d)
     return px >= 2790 ? &F_NUM : px >= 2300 && d->numerals == NUM_ARABIC ? &F_SMALL : &F_TINY;
 }
 
+/* What an hour has written on it, or 0: twenty-four figures need a big
+ * dial, and a small one has every other; twenty-four Roman ones, every
+ * third. */
+static const char *numeral_text(const Dial *d, int h, char buf[4])
+{
+    int by = d->hours == 24 && d->r < 60 * 256 ? 2 : 1;
+    if (d->numerals == NUM_NONE || h % by) return 0;
+    if (d->numerals == NUM_ROMAN) {
+        if (d->hours == 12) return ROMAN[h];
+        return h % (by > 1 ? 6 : 3) ? 0 : ROMAN_24[h / 3];
+    }
+    int v = d->hours == 12 && !h ? 12 : h, n = 0;
+    if (v >= 10) buf[n++] = (char)('0' + v / 10);
+    buf[n++] = (char)('0' + v % 10);
+    buf[n] = 0;
+    return buf;
+}
+
+static void numeral_at(const Dial *d, int h, int *x, int *y)
+{
+    polar(d, (u16)(h * 65536 / d->hours), apothem(d) * (d->hours == 12 ? 76 : 68) / 100, x, y);
+    /* The longest of them is on the left, XVIII: not over the mark there. */
+    char buf[4];
+    const char *s = h * 4 == d->hours * 3 ? numeral_text(d, h, buf) : 0;
+    int over = s ? d->cx * 256 - *x + text_wide(numeral_face(d), s) / 2 + 256 - dial_marks_from(d) : 0;
+    if (over > 0) *x += over;
+}
+
 /* A line of text with its middle at (x, y), Q8. */
 static void text_at(u16 *fb, int x, int y, const char *s, const Font *f, u16 c, int alpha)
 {
@@ -566,26 +594,13 @@ void dial_prerender(u16 *fb, const Dial *d)
             spoke(fb, d, (u16)(i * 65536 / d->hours), a * 80 / 100, a * 87 / 100, major, t->tick, 256);
 
     /* Numerals, upright, each centred on its point. */
-    if (d->numerals != NUM_NONE) {
-        const Font *f = numeral_face(d);
-        /* Twenty-four figures need a big dial: a small one has every other. */
-        int by = d->hours == 24 && d->r < 60 * 256 ? 2 : 1;
-        for (int h = 0; h < d->hours; h += by) {
-            char buf[4];
-            const char *s = buf;
-            if (d->numerals == NUM_ROMAN) {
-                if (d->hours == 24 && h % (by > 1 ? 6 : 3)) continue;
-                s = d->hours == 24 ? ROMAN_24[h / 3] : ROMAN[h % 12];
-            } else {
-                int v = d->hours == 12 ? (h ? h : 12) : h, n = 0;
-                if (v >= 10) buf[n++] = (char)('0' + v / 10);
-                buf[n++] = (char)('0' + v % 10);
-                buf[n] = 0;
-            }
-            int x, y;
-            polar(d, (u16)(h * 65536 / d->hours), a * (d->hours == 12 ? 76 : 68) / 100, &x, &y);
-            text_at(fb, x, y, s, f, t->numeral, 256);
-        }
+    for (int h = 0; h < d->hours; h++) {
+        char buf[4];
+        const char *s = numeral_text(d, h, buf);
+        if (!s) continue;
+        int x, y;
+        numeral_at(d, h, &x, &y);
+        text_at(fb, x, y, s, numeral_face(d), t->numeral, 256);
     }
     dial_draw_label(fb, d);
     dial_draw_sky(fb, d);
@@ -769,6 +784,81 @@ void dial_draw_coin(u16 *fb, Rect clip, int cx, int cy, int r, int minute, int f
         int s = isin(a[h]), c = icos(a[h]), l = R * LEN[h] / 1000, b = R * TAIL[h] / 1000;
         stroke(fb, clip, 0, 0, X - (b * s >> 14), Y + (b * c >> 14), X + (l * s >> 14), Y - (l * c >> 14),
                h ? 150 : 220, 1, h ? t->minute : t->hour, alpha);
+    }
+}
+
+/* ---- what else is put on it (newyear.h) -------------------------------------- */
+
+#define LEAST_BUMP 512               /* no hollow in the snow is deeper, Q8 */
+
+static int twelfth(const Dial *d, int k) { return k % 12 * d->hours / 12; }
+
+void dial_twelfth(const Dial *d, int k, int *x, int *y) { numeral_at(d, twelfth(d, k), x, y); }
+
+Rect dial_numeral_rect(const Dial *d, int k)
+{
+    char buf[4];
+    const char *s = numeral_text(d, twelfth(d, k), buf);
+    if (!s) return (Rect){0, 0, 0, 0};
+    const Font *f = numeral_face(d);
+    int x, y, w = text_wide(f, s) / 2;
+    dial_twelfth(d, k, &x, &y);
+    int top = (y - f->cap * 128 + 128) >> 8;
+    return (Rect){((x - w) >> 8) - 1, top - 1, ((x + w) >> 8) + 2, top + f->cap + 1};
+}
+
+int dial_marks_from(const Dial *d) { return apothem(d) * (d->hours == 12 ? 88 : 79) / 100; }
+
+int dial_apothem(const Dial *d) { return apothem(d); }
+
+/* Every shape is the same either side and upside down: a quarter of it. */
+void dial_room(const Dial *d, int in, u8 top[SCR_W], u8 foot[SCR_W])
+{
+    Edge e;
+    edge_setup(&e, d);
+    int far = apothem(d) / 100 + 40 + in, up = d->cy;            /* rows from the middle, up to where it is clear */
+    for (int i = 0; i < SCR_W; i++) { top[i] = 1; foot[i] = 0; }
+    for (int i = 0; i < d->cx && i < SCR_W - d->cx; i++) {
+        while (up > 0 && edge_distance(&e, i * 256 + 128, up * 256 - 128) > -far) up--;
+        if (!up) break;
+        top[d->cx + i] = top[d->cx - 1 - i] = (u8)(d->cy - up);
+        foot[d->cx + i] = foot[d->cx - 1 - i] = (u8)(d->cy + up - 1);
+    }
+}
+
+Rect dial_lying_rect(const Dial *d, int depth)
+{
+    int m = (apothem(d) * 99 / 100), half = (corner(d) >> 8) + 1;
+    Rect r = {d->cx - half, ((d->cy * 256 + m - depth) >> 8) - 2, d->cx + half, ((d->cy * 256 + m) >> 8) + 2};
+    return rect_clip(r, SCREEN);
+}
+
+/* A row at a time from the left, as the face was, each pixel on the rim with
+ * its mirror; the rim lies over the snow, and between its two sides the snow
+ * is one run, but for the few rows its top goes through. */
+void dial_draw_lying(u16 *fb, const Dial *d, int depth, const u16 shade[16], const s8 bump[64])
+{
+    Edge e;
+    edge_setup(&e, d);
+    Rect r = dial_lying_rect(d, depth);
+    int rim = apothem(d) / 100 + 40, low = d->cy * 256 + apothem(d) * 99 / 100, level = low - depth;
+    for (int py = r.y0; py < r.y1; py++) {
+        u16 *row = fb + py * SCR_W, c = shade[clampi(15 - ((low - py * 256) >> 8), 0, 15)];
+        int under = (py + 1) * 256 - level;                   /* its foot, from the top of the snow */
+        for (int x = r.x0; x < d->cx; x++) {
+            int sd = edge_distance(&e, (x - d->cx) * 256 + 128, py * 256 + 128 - d->cy * 256);
+            if (sd >= 0) { if (sd > 512) x += (sd >> 8) - 1; continue; }
+            int inside = sd <= -rim - 128, end = inside ? 2 * d->cx - x : x + 1;
+            int cover = inside ? 256 : 256 - band_cover(-sd, rim);
+            if (inside && under >= 256 + LEAST_BUMP) { fill_rect(fb, (Rect){x, py, end, py + 1}, c); break; }
+            for (int i = x; i < end; i++) {
+                int left = clampi(under + bump[(i - d->cx) & 63] * 4, 0, 256) * cover >> 8;
+                int m = 2 * d->cx - 1 - i;
+                row[i] = blend(row[i], c, left);
+                if (!inside) row[m] = blend(row[m], c, clampi(under + bump[(m - d->cx) & 63] * 4, 0, 256) * cover >> 8);
+            }
+            if (inside) break;
+        }
     }
 }
 

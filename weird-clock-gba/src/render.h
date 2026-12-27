@@ -189,6 +189,24 @@ void dial_draw_coin(u16 *fb, Rect clip, int cx, int cy, int r, int minute_of_day
  * hand; its face lighter by day. And its two hands, over it. */
 void dial_draw_mini(u16 *fb, const Dial *like, int cx, int cy, int half, int day);
 void dial_draw_mini_hands(u16 *fb, const Dial *like, int cx, int cy, int half, int minute_of_day);
+/* ---- what the last night of a year puts on it (newyear.h) ----
+ * The middle of the numeral on the k-th twelfth of the round, 0 on top, or
+ * of where it would be, Q8; what that numeral takes, or nothing if there is
+ * none; and how far from the centre the marks round the edge begin, Q8. */
+void dial_twelfth(const Dial *d, int k, int *x, int *y);
+Rect dial_numeral_rect(const Dial *d, int k);
+int dial_marks_from(const Dial *d);
+int dial_apothem(const Dial *d);
+/* Of each column of the screen, the first row and the last that are so far
+ * within the rim, Q8; or 1 and 0. */
+void dial_room(const Dial *d, int in, u8 top[SCR_W], u8 foot[SCR_W]);
+/* What lies at the bottom of the case, so deep, Q8: what it takes of the
+ * screen, and it, over everything but the rim. shade: of its rows, the
+ * lowest the last. bump: how much higher it is than level, Q6, over and
+ * over, no more than two pixels. */
+Rect dial_lying_rect(const Dial *d, int depth);
+void dial_draw_lying(u16 *fb, const Dial *d, int depth, const u16 shade[16], const s8 bump[64]);
+
 /* Adds to the mask every pixel the hand at that angle can touch: what it
  * draws there is exactly what dial_draw_hands draws. */
 void hand_mask(const Dial *d, int hand, u16 ang, Mask *out);

@@ -20,7 +20,7 @@ CORE    := src/render.c src/shape.c src/text.c src/fonts.S src/words.c src/form.
            src/setclock.c src/screens.c src/wind.c src/chrono.c src/sand.c src/alarm.c src/save.c src/alarmui.c \
            src/reminder.c src/calendar.c src/skyevents.c src/keyboard.c src/remindui.c src/digital.c src/place.c \
            src/sun.c src/daynight.c src/sundial.c src/nocturnal.c src/hemisphere.c src/orrery.c src/around.c \
-           src/settings.c src/world.c src/worldmap.c src/placeui.c src/napui.c src/mix.c src/bells.c
+           src/settings.c src/world.c src/newyear.c src/snowfall.c src/worldmap.c src/placeui.c src/napui.c src/mix.c src/bells.c
 EARTH   := $(BUILD)/earth.S
 BLOBS   := assets/fonts.bin assets/digits.bin assets/sounds.bin
 HOSTOBJ := $(patsubst %,$(BUILD)/host/%.o,$(CORE)) $(BUILD)/host/earth.o
@@ -54,9 +54,12 @@ $(EARTH): tools/gen_earth.py $(wildcard assets/earth/*.webp) | $(BUILD)
 src/mechtab.h: tools/gen_mech.py
 	python3 tools/gen_mech.py $@
 
+src/nighttab.h: tools/gen_newyear.py
+	python3 tools/gen_newyear.py $@
+
 # Every file by itself, with a note of the headers it reads; fonts.S has the
 # blobs in it.
-$(BUILD)/host/%.c.o: %.c | src/earthtab.h src/mechtab.h src/startab.h src/sintab.h
+$(BUILD)/host/%.c.o: %.c | src/earthtab.h src/mechtab.h src/startab.h src/sintab.h src/nighttab.h
 	@mkdir -p $(@D)
 	@echo "  $<"
 	$(CC) $(CFLAGS) $(SAN) -MMD -MP -c $< -o $@
@@ -93,7 +96,7 @@ ARMFLAGS := -mcpu=arm7tdmi -mthumb -mthumb-interwork -O2 -std=c99 -Wall \
             -Wno-missing-field-initializers -ffunction-sections -fdata-sections
 ARMLD    := -T gba/gba.ld -nostartfiles -Wl,--gc-sections -specs=nosys.specs
 GBASRC   := gba/crt0.s gba/main.c gba/faces.c gba/bubbles.c gba/watches.c gba/agenda.c gba/help.c gba/sleep.c gba/power.c gba/frame.c gba/stage.c \
-            gba/sprites.c gba/clock.c gba/rtc.c gba/sound.c gba/chimes.c gba/sram.c
+            gba/sprites.c gba/clock.c gba/rtc.c gba/sound.c gba/chimes.c gba/sram.c gba/party.c
 ROM      := $(BUILD)/weirdclock.gba
 GBAFIX   := $(BUILD)/gbafix
 GBAOBJ   := $(patsubst %,$(BUILD)/arm/%.o,$(GBASRC) $(CORE)) $(BUILD)/arm/earth.o
@@ -103,7 +106,7 @@ gba: $(ROM)
 $(GBAFIX): tools/gbafix/gbafix.c | $(BUILD)
 	$(CC) -O2 -w $< -o $@ -lm
 
-$(BUILD)/arm/%.c.o: %.c | src/earthtab.h src/mechtab.h src/startab.h src/sintab.h
+$(BUILD)/arm/%.c.o: %.c | src/earthtab.h src/mechtab.h src/startab.h src/sintab.h src/nighttab.h
 	@mkdir -p $(@D)
 	@echo "  $< (arm)"
 	$(ARMCC) $(ARMFLAGS) -MMD -MP -c $< -o $@

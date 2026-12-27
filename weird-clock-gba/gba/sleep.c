@@ -177,6 +177,8 @@ void sleep_tick(void)
 {
     if (scr.mode == MODE_ASLEEP) { touched = in.now; return; }
     if (scr.mode == MODE_RING || watches_sounding()) { touched = in.now; return; }
+    /* Nobody touches it while they eat their grapes. */
+    if (IS_FACE(scr.mode) && party_near()) { touched = in.now; return; }
     if (in.hit) dozing = 0;
     if (in.held || in.hit) touched = in.now;
     int after = dozing ? A_MINUTE : settings_nap(&sd) * A_MINUTE;

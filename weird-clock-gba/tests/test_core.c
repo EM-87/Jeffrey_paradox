@@ -39,6 +39,9 @@
 #include "../src/calendar.h"
 #include "../src/bells.h"
 #include "../src/mix.h"
+#include "../src/newyear.h"
+#include "../src/nighttab.h"
+#include "../src/snowfall.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -2419,8 +2422,213 @@ static void test_mix(void)
     CHECK(k == 2 && begun[0] == 0 && begun[1] == 20);
 }
 
+/* ---- the last night of a year ---------------------------------------------- */
+
+static u32 at_date(int y, int m, int d, int h, int min, int s)
+{
+    DateTime t = {y, m, d, h, min, s, 0};
+    return civil_to_secs(&t);
+}
+
+static void test_newyear(void)
+{
+    int year = 0, seen;
+    CHECK(newyear_since(at_date(2026, 12, 30, 23, 59, 59), 999, &year) == NIGHT_FAR);
+    CHECK(newyear_since(at_date(2026, 12, 31, 0, 0, 0), 0, &year) == -86400000 && year == 2027);
+    CHECK(newyear_since(at_date(2026, 12, 31, 23, 59, 59), 500, &year) == -500 && year == 2027);
+    CHECK(newyear_since(at_date(2027, 1, 1, 0, 0, 0), 0, &year) == 0 && year == 2027);
+    CHECK(newyear_since(at_date(2027, 1, 1, 0, 9, 59), 999, &year) == 599999);
+    CHECK(newyear_since(at_date(2027, 1, 1, 0, 10, 0), 0, &year) == NIGHT_FAR);
+    CHECK(newyear_since(at_date(2028, 12, 31, 12, 0, 0), 0, &year) == -43200000 && year == 2029);
+    CHECK(newyear_days(at_date(2026, 12, 27, 9, 0, 0)) == 4 && newyear_days(at_date(2026, 12, 31, 23, 0, 0)) == 0
+          && newyear_days(at_date(2027, 1, 1, 0, 0, 0)) == 364);
+    /* Rehearsed from whatever moment, it is the same one; and from the last
+     * half minute of a year, the next year's. */
+    static const u32 FROM[] = {852076800u, 851903999u, 820454400u, 852076800u - 40, 86400u * 366};
+    for (unsigned i = 0; i < sizeof FROM / sizeof *FROM; i++) {
+        int since = newyear_since(FROM[i] + newyear_ahead(FROM[i]), 0, &year);
+        CHECK(since == -34000 && !newyear_rehearsed(since));
+    }
+    u32 late = at_date(2026, 12, 31, 23, 59, 40);
+    CHECK(late + newyear_ahead(late) == at_date(2027, 12, 31, 23, 59, 26));
+    CHECK(newyear_rehearsed(LAST_STROKE + 8001) && newyear_rehearsed(NIGHT_FAR) && !newyear_rehearsed(LAST_STROKE + 7000));
+
+    /* A grape a minute; twelve of them from a minute to twelve until the
+     * first stroke; and then one less at each. */
+    for (int k = 1; k <= STROKES; k++) {
+        int comes = -12 * 60000 + (k - 1) * 60000, eaten = (k - 1) * STROKE_EVERY;
+        CHECK(!newyear_grape(k, comes) && newyear_grape(k, comes + 350) == 128 && newyear_grape(k, comes + 700) == 256);
+        CHECK(newyear_grape(k, eaten) == 256 && newyear_grape(k, eaten + 130) == 128 && !newyear_grape(k, eaten + 260));
+        CHECK(!newyear_grape(k, NIGHT_FAR));
+    }
+    for (int s = 0; s <= 256; s++) CHECK((grape_step(s) == 0) == (s == 0) && grape_step(s) <= GRAPE_STEPS);
+    CHECK(grape_step(256) == GRAPE_STEPS);
+    CHECK(newyear_ball(-60000) == 0 && newyear_ball(-59300) == 256 && newyear_ball(LAST_STROKE + 4000) == 256
+          && newyear_ball(LAST_STROKE + 4700) == 0);
+    CHECK(newyear_fall(-26800) == 0 && newyear_fall(-22300) == 2048 && newyear_fall(-17800) == 4096 && newyear_fall(5) == 4096);
+
+    char s[48], *second;
+    CHECK(newyear_said(-15000, &seen) == SAID_QUARTERS && seen == 16);
+    CHECK(newyear_said(-15790 + 250, &seen) == SAID_QUARTERS && seen == 8);
+    CHECK(newyear_said(-300, &seen) == SAID_NOTHING && seen == 0);
+    CHECK(newyear_said(LAST_STROKE + 5000, &seen) == SAID_HAPPY && seen == 16 && !newyear_said(LAST_STROKE, &seen));
+    newyear_words(s, SAID_HAPPY, 2027);
+    CHECK(!strcmp(s, "¡Feliz 2027!") && !said_split(s));
+    newyear_words(s, SAID_QUARTERS, 2027);
+    second = said_split(s);
+    CHECK(!strcmp(s, "Los cuartos:") && second && !strcmp(second, "¡todavía no!"));
+
+    CHECK(newyear_air(-86400000) == AIR_SNOW && newyear_air(LAST_STROKE + 259) == AIR_SNOW
+          && newyear_air(LAST_STROKE + 260) == AIR_PAPER && newyear_air(NIGHT_OVER) == AIR_CLEAR && newyear_air(NIGHT_FAR) == AIR_CLEAR);
+    CHECK(newyear_snows(-3600000) && newyear_snows(-3600000 + 6999) && !newyear_snows(-3600000 + 7000)
+          && newyear_snows(-12 * 60000 - 30000) && !newyear_snows(60000));
+    CHECK(newyear_lying(-86400000) == 0 && newyear_lying(-43200000) == 2048 && newyear_lying(0) == 4096
+          && newyear_lying(LAST_STROKE + 300) == 0);
+    for (int t = -86400000, was = 0; t < 0; t += 61000) { CHECK(newyear_lying(t) >= was); was = newyear_lying(t); }
+
+    /* The bells: the ball's, the four quarters of a high one and a low one,
+     * and the twelve; one after another, and the roll ends as the ball does. */
+    for (int i = 1; i < BELLS_RUNG; i++) CHECK(newyear_bell(i).at > newyear_bell(i - 1).at);
+    CHECK(newyear_bell(0).what == SND_BALL && newyear_bell(1).what == SND_HIGH && newyear_bell(2).what == SND_LOW);
+    CHECK(newyear_bell(9).at == 0 && newyear_bell(9).what == SND_HOUR && newyear_bell(BELLS_RUNG - 1).at == LAST_STROKE);
+    CHECK(abs(newyear_bell(0).at + ROLL_TURNS * BALL_TURN_BLOCKS * SOUND_BLOCK * 1000 / MIX_RATE - BALL_LANDS) <= 1);
+    CHECK(abs(mix_ms(SND_BALL_COMES) - ROLL_FIRST * mix_ms(SND_BALL)) <= ROLL_FIRST);
+}
+
+/* On every dial there is: each thing keeps to its rectangle, and what is
+ * round it stays as it was. */
+static void test_newyear_dial(void)
+{
+    static u16 bare[SCR_W * SCR_H], fb[SCR_W * SCR_H];
+    static const int SIDES[] = {0, 4, 6, 8, 12}, NUMERALS[] = {NUM_ARABIC, NUM_ROMAN, NUM_NONE};
+    for (int look = 0; look < 30; look++) {
+        Screen sc;
+        screen_look(SIDES[look % 5], look % 2 ? 24 : 12, NUMERALS[look % 3], 1);
+        screen_init(&sc, MODE_CLOCK, &THEMES[look % THEME_COUNT]);
+        const Dial *d = &sc.dial;
+        str_take(sc.label, "jue 31 dic");
+        sc.dial.sky = (DialSky){SKY_MOON, 0, 20000};
+        screen_prerender(bare, &sc);
+        int outside = 0, left = 0, marks = 0, others = 0;
+        for (int k = 1; k <= STROKES; k++) {
+            Rect r = grape_rect(d, k), all = dial_numeral_rect(d, k);
+            memcpy(fb, bare, sizeof fb);
+            grape_draw(fb, d, k, GRAPE_STEPS);
+            for (int py = 0; py < SCR_H; py++)
+                for (int px = 0; px < SCR_W; px++) {
+                    int i = py * SCR_W + px;
+                    if (fb[i] == bare[i]) {
+                        /* What is left of the numeral, where the grape is not. */
+                        if (px >= all.x0 && px < all.x1 && py >= all.y0 && py < all.y1 && bare[i] != d->theme->face
+                            && hypot(px + .5 - d->cx, py + .5 - d->cy) * 256 < dial_marks_from(d) - 400) left++;
+                        continue;
+                    }
+                    if (px < r.x0 || px >= r.x1 || py < r.y0 || py >= r.y1) outside++;
+                    if (hypot(px + .5 - d->cx, py + .5 - d->cy) * 256 > dial_marks_from(d) + 300) marks++;
+                    for (int j = 1; j <= STROKES + 2; j++) {
+                        Rect o = j > STROKES + 1 ? dial_label_rect(d) : j > STROKES ? dial_sky_rect(d) : dial_numeral_rect(d, j);
+                        if (j != k && px > o.x0 && px < o.x1 - 1 && py > o.y0 && py < o.y1 - 1 && bare[i] != d->theme->face) others++;
+                    }
+                }
+            CHECK(rect_empty(rect_clip(r, said_rect(d, SAID_QUARTERS))));
+        }
+        /* On a square, which is smaller, a grape's shadow just reaches them. */
+        CHECK(!outside && !left && marks <= (d->sides ? 16 : 0) && !others);
+        /* The snow: within the case; whole under its top; as deep as the
+         * second hand is long, no more. */
+        for (int part = 0; part <= 4096; part += 512) {
+            int depth = lying_depth(d, part), out = 0, holes = 0, ap = dial_apothem(d);
+            Rect r = dial_lying_rect(d, depth);
+            u8 top[SCR_W], foot[SCR_W];
+            dial_room(d, 0, top, foot);
+            memcpy(fb, bare, sizeof fb);
+            lying_draw(fb, d, depth);
+            for (int i = 0; i < SCR_W * SCR_H; i++) {
+                int px = i % SCR_W, py = i / SCR_W, in = px >= r.x0 && px < r.x1 && py >= r.y0 && py < r.y1;
+                if (fb[i] != bare[i] && (!in || py < top[px] || py > foot[px] + 2)) out++;
+                if (depth && py >= top[px] && py <= foot[px] && py * 256 > d->cy * 256 + ap * 99 / 100 - depth + 600
+                    && fb[i] == bare[i]) holes++;
+            }
+            CHECK(!out && !holes);
+        }
+        CHECK(abs(dial_apothem(d) * 99 / 100 - lying_depth(d, 4096) - dial_apothem(d) * 82 / 100) < 300);
+        /* What is said keeps to its place, and off the moon. */
+        for (int said = SAID_QUARTERS; said <= SAID_HAPPY; said++) {
+            int out = 0;
+            Rect s = said_rect(d, said), moon = dial_sky_rect(d);
+            memcpy(fb, bare, sizeof fb);
+            said_draw(fb, d, said, 2027, 16);
+            CHECK(memcmp(fb, bare, sizeof fb));
+            for (int i = 0; i < SCR_W * SCR_H; i++) {
+                int px = i % SCR_W, py = i / SCR_W;
+                if (fb[i] != bare[i] && (px < s.x0 || px >= s.x1 || py < s.y0 || py >= s.y1)) out++;
+                if (fb[i] != bare[i] && bare[i] != d->theme->face && px >= moon.x0 && px < moon.x1 && py >= moon.y0) out++;
+            }
+            CHECK(!out);
+        }
+    }
+    screen_look(0, 12, NUM_ARABIC, 1);
+}
+
+static void test_snowfall(void)
+{
+    static Snow s;
+    static const int SIDES[] = {0, 4, 6, 8, 12};
+    for (int k = 0; k < 6; k++) {
+        Screen sc;
+        Falling f;
+        screen_look(k < 5 ? SIDES[k] : 0, 12, NUM_ARABIC, 1);
+        screen_init(&sc, MODE_CLOCK, &THEMES[0]);
+        if (k < 5) snow_in_dial(&s, &sc.dial, 77u + (u32)k);
+        else snow_in_screen(&s, 5);
+        int level = k < 5 ? 140 * 256 : 152 * 256, out = 0, few = FLAKES, wrong = 0;
+        for (int t = 0; t < 1500; t++) {
+            snow_step(&s, 1, 1, level);
+            int n = 0;
+            for (int i = 0; i < FLAKES; i++) {
+                if (!snow_look(&s, i, &f)) continue;
+                int x = f.x + 4, y = f.y + 4;
+                n++;
+                if (x < s.x0 || x > s.x1 || y < s.top[x] - 1 || y > s.foot[x] + 1 || y > (level >> 8) + 3) out++;
+                if (f.tile < TILES_FLAKES || f.tile >= TILES_PAPER || f.hue) wrong++;
+            }
+            if (t > 700 && n < few) few = n;
+        }
+        CHECK(!out && !wrong && few > 45);
+        /* No more: what there is comes down, and that is all. */
+        int t = 0;
+        while (snow_step(&s, 0, 1, level) && t < 2000) t++;
+        CHECK(t > 100 && t < 900);
+        /* The paper goes everywhere, and all of it comes down and lies. */
+        snow_throw(&s);
+        int high = 0, lying = 0, wide[SCR_W / 16 + 1] = {0}, columns = 0;
+        for (t = 0; t < 1200; t++) {
+            snow_step(&s, 0, 1, level);
+            for (int i = 0; i < FLAKES; i++) {
+                if (!snow_look(&s, i, &f)) { wrong++; continue; }
+                int x = f.x + 4, y = f.y + 4;
+                if (x < s.x0 || x > s.x1 || y < s.top[x] || y > s.foot[x]) out++;
+                if (f.tile < TILES_PAPER || f.tile >= NIGHT_TILES || f.hue < 1 || f.hue > HUES) wrong++;
+                if (y < s.cy - s.unit / 2) high++;
+            }
+        }
+        for (int i = 0; i < FLAKES; i++) {
+            snow_look(&s, i, &f);
+            lying += f.tile >= TILES_PAPER + 16;
+            wide[(f.x + 4) / 16] = 1;
+        }
+        for (int i = 0; i <= SCR_W / 16; i++) columns += wide[i];
+        CHECK(!out && !wrong && high > 500 && lying == FLAKES && columns >= (k < 5 ? 4 : 10));
+        for (t = 0; t < FLAKES; t++) snow_step(&s, 0, 0, level);
+        CHECK(!snow_step(&s, 0, 0, level) && !snow_look(&s, 0, &f));
+    }
+}
+
 int main(void)
 {
+    test_newyear();
+    test_newyear_dial();
+    test_snowfall();
     test_bells();
     test_mix();
     test_place();

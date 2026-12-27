@@ -16,6 +16,7 @@
 #include "sound.h"
 #include "frame.h"
 #include "hw.h"
+#include "../src/newyear.h"
 #include "../src/render.h"
 
 #define SOUND1CNT_L REG16(0x04000060)
@@ -165,6 +166,19 @@ u32 sound_ring(const Ring *r, int n, int vol, u32 at)
     for (int i = 0; i < n; i++)
         sound_at(r[i].what, vol, at + r[i].at * (CYCLES_PER_SECOND / 1000), r[i].times, r[i].every);
     return at + (u32)bells_ms(r, n) * (CYCLES_PER_SECOND / 1000);
+}
+
+void sound_roll(u32 at, int turn)
+{
+    enum { TURN = BALL_TURN_BLOCKS * SOUND_BLOCK };
+    int first = turn > ROLL_FIRST ? turn : ROLL_FIRST;
+    IME = 0;
+    if (!running) start();
+    u32 from = sample_at(at);
+    if (turn == 0) mix_cue(&mixer, SND_BALL_COMES, LOUD, from, 1, 0);
+    if (first < ROLL_TURNS) mix_cue(&mixer, SND_BALL, LOUD, from + (u32)(first * TURN), ROLL_TURNS - first, TURN);
+    if (turn <= ROLL_TURNS) mix_cue(&mixer, SND_BALL_DOWN, LOUD, from + ROLL_TURNS * TURN, 1, 0);
+    IME = 1;
 }
 
 static void square_off(void)

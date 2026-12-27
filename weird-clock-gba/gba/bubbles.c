@@ -7,9 +7,9 @@
  * their way.
  *
  * Each is drawn once, in its place on an empty page in `plain`, which the
- * clock has no use for once it is still; and when its minute hand moves, from
- * a dial with no hands, the day's or the night's, kept in the middle of that
- * page. In motion it is copied from there, row by row, into `back`, and what
+ * clock has no use for in the corners once it is still; and when its minute
+ * hand moves, from a dial with no hands, the day's or the night's, kept at the
+ * sides of that page. In motion it is copied from there, row by row, into `back`, and what
  * it leaves is put back from the cache, where there are none. One at a time
  * is drawn, and nothing at all while they are still. */
 #include "app.h"
@@ -55,9 +55,8 @@ void bubbles_leave(void)
 static void ask(void)
 {
     City c[CITIES];
-    long long utc = utc_now();
-    minute = now_secs / 60;
-    count = world_any(&sd) ? world_cities(&sd, utc, now_secs, sun_now(), c) : 0;
+    minute = face_secs() / 60;
+    count = world_any(&sd) ? world_cities(&sd, face_utc(), face_secs(), sun_now(), c) : 0;
     for (int i = 0; i < count; i++) {
         Bubble *u = &b[c[i].slot];
         if (!u->there || u->city.days != c[i].days) u->stale = 2;
@@ -67,11 +66,12 @@ static void ask(void)
     }
 }
 
-/* The dial with no hands, by day or by night: where it is kept. */
+/* The dial with no hands, by day or by night: where it is kept, at the
+ * sides, clear of what is put back on the clock's from there (party.c). */
 static Rect bare_rect(int up)
 {
     Rect r = world_dial_rect(0);
-    int w = r.x1 - r.x0, h = r.y1 - r.y0, x = (SCR_W - w) / 2, y = up ? 8 : 88;
+    int w = r.x1 - r.x0, h = r.y1 - r.y0, x = up ? 1 : SCR_W - 1 - w, y = (SCR_H - h) / 2;
     return (Rect){x, y, x + w, y + h};
 }
 
@@ -214,7 +214,7 @@ void bubbles_step(void)
     if (!count) return;
     wait++;
     /* Another minute: not on the second itself, which is the hands'. */
-    if (now_secs / 60 != minute && in.frac > 8192) { ask(); return; }
+    if (face_secs() / 60 != minute && in.frac > 8192) { ask(); return; }
     int moved = 0;
     for (int k = 0; k < CITIES; k++) {
         Bubble *u = &b[k];

@@ -26,6 +26,10 @@ void sound_at(int what, int vol, u32 at, int times, int every);     /* every: ms
 void sound_now(int what, int vol);
 /* Something made of parts (bells.h), and when it is over. */
 u32 sound_ring(const Ring *r, int n, int vol, u32 at);
+/* The ball of the last night of a year (newyear.h): how it begins, so many
+ * turns and how it ends, each from the very sample the last one stops at.
+ * at: when all of it began, or would have, if it is taken up at a turn. */
+void sound_roll(u32 at, int turn);
 void sound_hush(void);               /* everything dies away */
 int sound_busy(void);                /* there is something to hear yet */
 

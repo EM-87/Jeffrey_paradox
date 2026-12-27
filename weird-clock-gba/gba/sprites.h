@@ -8,6 +8,7 @@
 #define SPRITES_H
 
 #include "../src/render.h"
+#include "../src/text.h"
 
 typedef struct {
     short x, y;                  /* where it starts, and its baseline */
@@ -30,8 +31,16 @@ void hints_after(int frames);
  * the card it lights has been drawn. */
 void dock_show(int col, int row, u16 page);
 void dock_none(void);
-/* Whether there is any of either, or there is going to be. */
+/* Whether there is any of either, or there is going to be; and whether the
+ * hints are on the screen, or coming to it. */
 int sprites_busy(void);
+int hints_there(void);
+/* Something said in gold over a card, in a face of its own, up to four pieces
+ * of thirty-two pixels: from x, ending there (2) or in the middle of it (1).
+ * It is seen as much as gold_seen says, of 16; 0, and there is none. */
+typedef struct { short x, y; u8 at; const char *say; const Font *f; } Gold;
+void gold_say(const Gold *g, int n, u16 page, u16 ink);
+void gold_seen(int level);
 /* The bell, from a picture of it (BELL_SIZE a side, its corner at 0, 0)
  * over the page's colour in fb; then its middle at (x, y), swinging. */
 void bell_take(const u16 *fb, u16 page);
@@ -40,8 +49,14 @@ void bell_none(void);
 /* The light that swells with the beeps, once a second. */
 void glow_begin(void);
 void glow_end(void);
-/* At the vertical blank, after the picture: they are put on the screen as
- * they are that frame. */
+/* At the vertical blank, and before anything long: they are put on the
+ * screen as they are that frame. And what is no longer on, taken off it now. */
 void sprites_present(void);
+void sprites_off(void);
+/* The last night of a year's (party.c), from the n-th on, which are its own
+ * tiles and colours; and how many there are then. */
+#define NIGHT_AT 448                 /* of thirty-two bytes */
+#define SPRITES 128                  /* that there can be */
+int party_sprites(int n);
 
 #endif
