@@ -17,7 +17,7 @@
 static const Rect ALL = {0, 0, SCR_W, SCR_H};
 
 Pass in;
-SaveData sd;
+SaveData sd EWRAM_BSS;
 Screen scr;
 Wind wind;
 
@@ -35,7 +35,7 @@ static void save_if_due(void)
     if (!save_due) return;
     save_due = 0;
     sd.rtc_offset = rtc_offset;
-    sd.countdown_ms = countdown_length();
+    watches_save();
     sram_write(0, save_buf, save_pack(&sd, save_buf));
 }
 
@@ -243,6 +243,7 @@ void go(int mode, int how)
         veil_drop();
     }
     screen_init(&scr, mode, theme_now());
+    watches_card(mode);
     wind_reset(&wind);
     pose = (Pose){0};
     card->draw();
@@ -370,7 +371,8 @@ int main(void)
     recompute_next();
     veil_set(0);
     /* A clock that does not know the time opens on the screen that sets it. */
-    if (source == SOURCE_RTC) go(face_mode(), DISSOLVE);
+    int left = watches_left();
+    if (source == SOURCE_RTC) go(left ? left : face_mode(), DISSOLVE);
     else {
         set_clock_first();
         go(MODE_SET, DISSOLVE);

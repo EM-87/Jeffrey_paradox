@@ -39,6 +39,7 @@ typedef struct {
     char label[LABEL_LEN * 2 + 1];  /* UTF-8 */
 } Alarm;
 
+void alarm_none(Alarm *a);
 void alarm_new(Alarm *a, u16 id, int minute_of_day);
 int alarm_once(const Alarm *a);
 int alarm_rings_on(const Alarm *a, int wday);

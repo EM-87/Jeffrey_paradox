@@ -3,10 +3,15 @@
 
 #define DAY 86400u
 
+void rem_none(Reminder *r)
+{
+    static const Reminder z;
+    *r = z;
+}
+
 void rem_new(Reminder *r, u16 id, int year, int month, int day, int minute)
 {
-    Reminder z = {0};
-    *r = z;
+    rem_none(r);
     r->used = 1;
     r->rings = 1;
     r->year = (u16)year;

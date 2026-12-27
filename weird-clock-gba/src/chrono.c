@@ -244,6 +244,56 @@ int hourglass_level(ms_t total, ms_t remaining, int h)
     return (int)(h * isqrt64(f * 65536) >> 8);
 }
 
+/* ---- with the console off -------------------------------------------------- */
+
+void watches_clear(Watches *k)
+{
+    k->at = 0;
+    k->sw_running = k->cd_running = 0;
+    k->sw_ms = k->sw_last = k->cd_ms = k->cd_total = k->cheater_ms = 0;
+    k->cheater_fade = k->nlaps = 0;
+}
+
+void watches_keep(Watches *k, const Stopwatch *s, const Countdown *c, ms_t now, ms_t utc)
+{
+    k->at = utc;
+    k->sw_running = (u8)s->running;
+    k->sw_ms = stopwatch_elapsed(s, now);
+    k->sw_last = s->last_run;
+    k->cd_running = (u8)c->running;
+    k->cd_ms = countdown_remaining(c, now);
+    k->cd_total = c->total;
+    k->cheater_ms = s->cheater_until > now ? s->cheater_until - now : 0;
+    k->cheater_fade = s->cheater_fade;
+    k->nlaps = s->nlaps;
+    for (int i = 0; i < s->nlaps; i++) k->laps[i] = s->laps[i];
+}
+
+ms_t watches_back(const Watches *k, Stopwatch *s, Countdown *c, ms_t now, ms_t utc, int known, ms_t late)
+{
+    ms_t gone = utc - k->at;
+    if (gone < 0) known = 0;                 /* the clock was put back, or lost its time */
+    if (!known) gone = 0;
+    s->nlaps = k->nlaps;
+    for (int i = 0; i < k->nlaps; i++) s->laps[i] = k->laps[i];
+    s->last_run = k->sw_last;
+    s->cheater_until = k->cheater_ms > gone ? now + k->cheater_ms - gone : 0;
+    s->cheater_fade = k->cheater_fade;
+    s->running = k->sw_running && known;
+    s->accum = k->sw_ms;
+    s->started_at = now - gone;
+    /* Stopped at nothing it is a new one, of the last length chosen. */
+    if (k->cd_ms <= 0) return 0;
+    c->total = k->cd_total;
+    c->remaining = k->cd_ms;
+    c->running = k->cd_running && known;
+    c->ends_at = now + k->cd_ms - gone;
+    if (!c->running || c->ends_at > now - late) return 0;
+    ms_t ago = now - c->ends_at;
+    countdown_reset(c);
+    return ago;
+}
+
 /* ---- readouts ------------------------------------------------------------ */
 
 static char *two(char *p, long long v)

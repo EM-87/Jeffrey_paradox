@@ -69,6 +69,11 @@ void screen_draw_laps(u16 *fb, const Screen *s, const Stopwatch *w);
 /* The smaller row under the countdown's: how long it has run. */
 Rect screen_under_rect(void);
 void screen_draw_under(u16 *fb, const char *text);
+/* When the countdown ran out, under its reading or the glass's, until it is
+ * used again: "terminó", the day if it was not today's, "a las 21:40". No
+ * at: nothing there. */
+Rect screen_ended_rect(int glass);
+void screen_draw_ended(u16 *fb, int glass, const char *day, const char *at);
 /* What the glass's reading says: minutes and seconds, or hours. */
 void fmt_glass(char *buf, ms_t left);
 

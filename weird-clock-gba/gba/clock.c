@@ -89,6 +89,8 @@ int clock_tick(void)
     return f < 0 ? 0 : f > 65535 ? 65535 : f;
 }
 
+int clock_exact(void) { return source == SOURCE_SOFT || edge_seen; }
+
 void clock_set(u32 secs)
 {
     if (source == SOURCE_SOFT) {

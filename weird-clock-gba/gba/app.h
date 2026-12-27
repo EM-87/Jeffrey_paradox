@@ -103,10 +103,15 @@ void apply_look(void);
 const Theme *theme_now(void);
 /* The place is another: the clock is taken to show its time. */
 void place_changed(void);
-/* The watches (watches.c). */
+/* The watches (watches.c): as the last save has them, and into the next one.
+ * They go on with the console off. */
 void watches_init(void);
+void watches_save(void);
 void watches_tick(void);             /* every frame, whatever the card: the countdown runs out */
-u32 countdown_length(void);
+/* The card is this one now; and the card to open on: a watch that was left
+ * running on the screen, or the clock (0). */
+void watches_card(int mode);
+int watches_left(void);
 /* The calendar, to open on this month. */
 void calendar_today(void);
 /* The screen that sets the time, when there is none yet. */

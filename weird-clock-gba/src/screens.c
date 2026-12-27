@@ -148,6 +148,24 @@ void screen_draw_under(u16 *fb, const char *text)
     text_put(fb, r, COLUMN_X * 256, LAP_Y, text, &F_SEG_S, CYAN, 170);
 }
 
+#define ENDED_STEP 12
+Rect screen_ended_rect(int glass)
+{
+    int y = glass ? GLASS_READING_Y + 18 : LAP_Y;
+    Rect r = {(glass ? GLASS_READING_X : COLUMN_X) - 1, y - 14, SCR_W, y + 2 * ENDED_STEP + 4};
+    return r;
+}
+
+void screen_draw_ended(u16 *fb, int glass, const char *day, const char *at)
+{
+    Rect r = screen_ended_rect(glass);
+    fill_rect(fb, r, PAGE_BG);
+    if (!at) return;
+    const char *line[3] = {"terminó", day && day[0] ? day : at, day && day[0] ? at : ""};
+    for (int i = 0; i < 3; i++)
+        text_left(fb, r, r.x0 + 1, r.y0 + 14 + i * ENDED_STEP, line[i], &F_SMALL, TEXT_2);
+}
+
 void fmt_glass(char *buf, ms_t left)
 {
     /* The second it is in: five minutes to the end of the first, nothing

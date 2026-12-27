@@ -32,6 +32,7 @@ typedef struct {
     Reminder r[MAX_REMINDERS];
 } Reminders;
 
+void rem_none(Reminder *r);
 void rem_new(Reminder *r, u16 id, int year, int month, int day, int minute);
 /* The date it was first set for. */
 u32 rem_first(const Reminder *r);

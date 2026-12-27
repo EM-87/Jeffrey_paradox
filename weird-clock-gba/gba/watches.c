@@ -21,7 +21,7 @@
 
 static const Rect ALL = {0, 0, SCR_W, SCR_H};
 
-static Stopwatch sw;
+static Stopwatch sw EWRAM_BSS;
 static Countdown cd;
 static Sand sand EWRAM_BSS;           /* a bit a grain: slow memory will do */
 
@@ -30,7 +30,19 @@ static int stamp_shown, laps_stale;
 static ms_t under_shown;             /* the countdown's second line, hundredths */
 static int lengths_shown;            /* the glass's, and whether they were */
 
-u32 countdown_length(void) { return (u32)cd.chosen; }
+/* ---- with the console off ------------------------------------------------------------- */
+
+static ms_t ran_out;                 /* when the countdown did, by utc(), if it is what it shows */
+static ms_t sw_from, cd_to;          /* where they were put at the start, until it is known exactly */
+static ms_t ahead;                   /* and how far utc() was from in.now then */
+#define ALARM_MS 60000               /* how long it rings */
+
+/* This instant, by a clock that does not stop with the console. */
+static ms_t utc(void)
+{
+    int zone = sd.rtc_zone == ZONE_UNKNOWN ? 0 : sd.rtc_zone;
+    return ((ms_t)now_secs - zone * 60) * 1000 + (in.frac * 1000 >> 16);
+}
 
 void watches_init(void)
 {
@@ -38,6 +50,52 @@ void watches_init(void)
     /* A new countdown starts with five minutes on it, as on the phone, or
      * with the last length chosen. */
     countdown_init(&cd, sd.countdown_ms);
+    ms_t ago = watches_back(&sd.watches, &sw, &cd, in.now, utc(), source == SOURCE_RTC, ALARM_MS);
+    if (ago) {
+        ran_out = utc() - ago;
+        save_now();
+    }
+    sw_from = sw.started_at;
+    cd_to = cd.ends_at;
+    ahead = utc() - in.now;
+}
+
+/* The cartridge says the second and not how far into it: the watches are up
+ * to one slow until it is seen to change. */
+static void watches_exact(void)
+{
+    static int done;
+    if (done || !clock_exact()) return;
+    done = 1;
+    ms_t by = utc() - in.now - ahead;
+    if (by < 0 || by >= 1000) return;            /* the time was set meanwhile */
+    if (sw.running && sw.started_at == sw_from) sw.started_at -= by;
+    if (cd.running && cd.ends_at == cd_to) cd.ends_at -= by;
+}
+
+void watches_save(void)
+{
+    sd.countdown_ms = (u32)cd.chosen;
+    watches_keep(&sd.watches, &sw, &cd, in.now, utc());
+}
+
+static int card_of(int mode)
+{
+    return mode == MODE_STOPWATCH ? 1 : mode == MODE_COUNTDOWN ? 2 : mode == MODE_HOURGLASS ? 3 : 0;
+}
+
+void watches_card(int mode)
+{
+    if (card_of(mode) == sd.on_watch) return;
+    sd.on_watch = (u8)card_of(mode);
+    if (sw.running || cd.running) save_now();
+}
+
+int watches_left(void)
+{
+    if (ran_out) return sd.on_watch == 3 ? MODE_HOURGLASS : MODE_COUNTDOWN;
+    if (sd.on_watch == 1) return sw.running ? MODE_STOPWATCH : 0;
+    return !sd.on_watch || !cd.running ? 0 : sd.on_watch == 2 ? MODE_COUNTDOWN : MODE_HOURGLASS;
 }
 
 int watch_running(void) { return scr.mode == MODE_STOPWATCH ? sw.running : cd.running; }
@@ -83,6 +141,28 @@ static void put_under(void)
     mark(screen_under_rect());
 }
 
+/* When it ran out, until it is used again. */
+static ms_t ended_shown;
+
+static void put_ended(void)
+{
+    if (ran_out == ended_shown) return;
+    ended_shown = ran_out;
+    char day[16], at[16], *p = day;
+    int glass = scr.mode == MODE_HOURGLASS, zone = sd.rtc_zone == ZONE_UNKNOWN ? 0 : sd.rtc_zone;
+    if (ran_out) {
+        u32 local = (u32)(ran_out / 1000 + zone * 60), days = now_secs / 86400 - local / 86400;
+        DateTime t;
+        civil_from_secs(local, &t);
+        if (days == 1) p = w_str(p, "ayer");
+        else if (days) { p = w_str(p, "el "); p = w_num(p, t.day); *p++ = ' '; p = w_str(p, MONTH_3[t.month - 1]); }
+        *w_hhmm(w_str(at, "a las "), t.hour * 60 + t.min) = 0;
+    }
+    *p = 0;
+    screen_draw_ended(back, glass, day, ran_out ? at : 0);
+    mark(screen_ended_rect(glass));
+}
+
 static int pusher_lit;
 
 static void put_pusher(void)
@@ -104,7 +184,7 @@ static void watch_settle(void)
     put_reading();
     laps_stale = 0;
     if (scr.mode == MODE_STOPWATCH) screen_draw_laps(back, &scr, &sw);
-    else { under_shown = -1; put_under(); }
+    else { under_shown = -1; put_under(); ended_shown = 0; put_ended(); }
 }
 
 static void watch_draw(void)
@@ -130,7 +210,7 @@ static void watch_update(void)
             laps_stale = 0;
             mark_all();
         }
-    } else put_under();
+    } else { put_under(); put_ended(); }
     if (watch_running() != pusher_lit) {
         put_pusher();
         hands_over(dial_pusher_rect(&scr.dial));
@@ -161,6 +241,8 @@ static void glass_put(void)
     reading[0] = 0;
     put_reading();
     put_lengths(!cd.running);
+    ended_shown = 0;
+    put_ended();
 }
 
 static void glass_draw(void)
@@ -209,6 +291,7 @@ static void glass_update(void)
     put_reading();
     int show = !cd.running;
     if ((show ? (int)(cd.total / 1000) : -1) != lengths_shown) put_lengths(show);
+    put_ended();
 }
 
 /* ---- the buttons ------------------------------------------------------------------------ */
@@ -226,6 +309,7 @@ static void set_countdown(void)
     if (key != set_dir) { set_dir = key; set_held = 0; }
     else set_held++;
     if (!key_repeat(set_held)) return;
+    ran_out = 0;
     int hand = (in.held & K_B) ? HAND_HOUR : (in.held & K_A) ? HAND_MINUTE : HAND_SECOND;
     countdown_set(&cd, countdown_step(cd.remaining, hand, dir == K_UP ? 1 : -1));
 }
@@ -238,7 +322,11 @@ static void pushers(void)
     if ((in.released & K_B) && crown_armed) {
         crown_armed = 0;
         if (watch) laps_stale |= stopwatch_crown(&sw, in.now);
-        else if (countdown_crown(&cd) && scr.mode == MODE_HOURGLASS) go(MODE_HOURGLASS, CUT);
+        else if (countdown_crown(&cd)) {
+            ran_out = 0;
+            if (scr.mode == MODE_HOURGLASS) go(MODE_HOURGLASS, CUT);
+        }
+        save_now();
     }
     if (in.hit & K_R) {
         if (watch) {
@@ -246,8 +334,9 @@ static void pushers(void)
             stopwatch_start_stop(&sw, in.now);
         } else {
             countdown_start_stop(&cd, in.now);
-            if (cd.chosen != (ms_t)sd.countdown_ms) save_now();
+            if (cd.running) ran_out = 0;
         }
+        save_now();
     }
     if (in.hit & K_L) {
         if (watch) {
@@ -259,8 +348,10 @@ static void pushers(void)
             if (!sw.running) wind_reset(&wind);
         } else {
             countdown_reset(&cd);
+            ran_out = 0;
             if (scr.mode == MODE_HOURGLASS) go(MODE_HOURGLASS, CUT);
         }
+        save_now();
     }
 }
 
@@ -305,11 +396,12 @@ static void hourglass_keys(void)
     pushers();
     if (scr.mode != MODE_HOURGLASS) return;
     if (in.hit & (K_UP | K_DOWN)) {
-        if (countdown_turn(&cd, in.now)) glass_turn((in.hit & K_UP) ? -1 : 1);
+        if (countdown_turn(&cd, in.now)) { glass_turn((in.hit & K_UP) ? -1 : 1); save_now(); }
         else help_wanted();
     } else if ((in.hit & K_A) && !cd.running) {
         int i = glass_length(cd.total);
         countdown_set(&cd, (ms_t)GLASS_MINUTES[(i + 1) % LENGTHS] * 60000);
+        ran_out = 0;
         go(MODE_HOURGLASS, CUT);
     }
 }
@@ -325,9 +417,11 @@ const Card HOURGLASS_CARD = {glass_draw, glass_update, hourglass_keys, 0, PAGE_B
 void watches_tick(void)
 {
     static int sounding;
+    watches_exact();
     if (!sounding && countdown_done(&cd, in.now) && scr.mode != MODE_RING) {
         sounding = 1;
-        alarm_start(in.now, 60000);
+        ran_out = utc() - (in.now - cd.ends_at);
+        alarm_start(in.now, ALARM_MS);
         if (scr.mode != MODE_COUNTDOWN && scr.mode != MODE_HOURGLASS && scr.mode != MODE_SET)
             go(MODE_COUNTDOWN, DISSOLVE);
         glow_begin();
@@ -339,6 +433,7 @@ void watches_tick(void)
         glow_end();
         sounding = 0;
         countdown_start_stop(&cd, in.now);       /* stopped, at nothing */
+        save_now();
         in.hit = in.released = 0;
     }
 }

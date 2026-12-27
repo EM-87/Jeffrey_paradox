@@ -16,6 +16,9 @@ extern u32 rtc_cost;             /* cycles one reading takes */
 void clock_init(void);
 /* Moves the time on to now; returns the fraction of the second, Q16. */
 int clock_tick(void);
+/* Whether that fraction is one yet: until the cartridge's second has been
+ * seen to change, up to a second after the start, it is just 0. */
+int clock_exact(void);
 /* Puts it right. */
 void clock_set(u32 secs);
 /* The build's own date and time: where one that knows nothing starts. */

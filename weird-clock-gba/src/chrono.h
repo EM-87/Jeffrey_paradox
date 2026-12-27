@@ -101,6 +101,30 @@ ms_t hourglass_turned(ms_t total, ms_t remaining);
  * bulbs are cones, so the level is the square root of the fraction. */
 int hourglass_level(ms_t total, ms_t remaining, int h);
 
+/* ---- with the console off -------------------------------------------------- */
+
+/* The two of them at an instant of a clock that goes on without the console
+ * (universal time, in ms), which is what is kept of them (save.h). */
+typedef struct {
+    ms_t at;
+    u8 sw_running, cd_running;
+    ms_t sw_ms, sw_last;             /* what the stopwatch had, and its last race */
+    ms_t cd_ms, cd_total;            /* what the countdown had left, and of how much */
+    ms_t cheater_ms;                 /* what the stamp had left */
+    int cheater_fade;
+    int nlaps;
+    Lap laps[MAX_LAPS];
+} Watches;
+
+void watches_clear(Watches *k);
+void watches_keep(Watches *k, const Stopwatch *s, const Countdown *c, ms_t now, ms_t utc);
+/* As they are by now, over what stopwatch_init and countdown_init left. The
+ * one that ran has run all the while, if the clock says how long that was
+ * (known); if not, it is stopped at what it had. A countdown that ran out
+ * meanwhile is left running, past its end, if that was less than late ago;
+ * or stopped at nothing, and that is what is returned: how long ago, or 0. */
+ms_t watches_back(const Watches *k, Stopwatch *s, Countdown *c, ms_t now, ms_t utc, int known, ms_t late);
+
 /* ---- readouts ------------------------------------------------------------ */
 
 /* Android's formatDuration with its marks (ClockView.unitsFor): under the

@@ -359,6 +359,68 @@ static void test_stopwatch(void)
     CHECK(stopwatch_wound(&w, 400, 200000));
 }
 
+/* What they are once the console has been off for a while. */
+static void test_watches_kept(void)
+{
+    static Watches k;
+    static Stopwatch s;
+    Countdown c;
+    const u16 at[3] = {1, 2, 3};
+    const ms_t U = 850000000000LL;                   /* an instant, by the wall */
+    stopwatch_init(&s);
+    countdown_init(&c, 300000);
+    stopwatch_start_stop(&s, 1000);
+    stopwatch_lap_or_reset(&s, 5000, 4000, at);
+    countdown_start_stop(&c, 2000);
+    watches_keep(&k, &s, &c, 11000, U);              /* 10 s run; 291 s left */
+    CHECK(k.sw_ms == 10000 && k.sw_running && k.cd_ms == 291000 && k.cd_total == 300000 && k.nlaps == 1);
+    /* An hour later, on a console that has just been switched on. */
+    stopwatch_init(&s);
+    countdown_init(&c, 60000);
+    ms_t ago = watches_back(&k, &s, &c, 50, U + 3600000, 1, 60000);
+    CHECK(s.running && stopwatch_elapsed(&s, 50) == 3610000 && stopwatch_elapsed(&s, 1050) == 3611000);
+    CHECK(s.nlaps == 1 && s.laps[0].ms == 4000 && s.laps[0].ang[1] == 2);
+    CHECK(ago == 3600000 - 291000 && !c.running && c.remaining == 0 && c.chosen == 60000);
+    /* A minute later: four of the five are left. */
+    countdown_init(&c, 60000);
+    CHECK(watches_back(&k, &s, &c, 50, U + 60000, 1, 60000) == 0);
+    CHECK(c.running && countdown_remaining(&c, 50) == 231000 && c.total == 300000);
+    /* Half a minute after it ran out: it still has to ring. */
+    countdown_init(&c, 60000);
+    CHECK(watches_back(&k, &s, &c, 50, U + 321000, 1, 60000) == 0 && countdown_done(&c, 50));
+    /* No clock, or one that went back: nobody knows. They stop. */
+    for (int i = 0; i < 2; i++) {
+        stopwatch_init(&s);
+        countdown_init(&c, 60000);
+        CHECK(watches_back(&k, &s, &c, 50, i ? U - 1 : U + 5000, i, 60000) == 0);
+        CHECK(!s.running && stopwatch_elapsed(&s, 90) == 10000 && s.nlaps == 1);
+        CHECK(!c.running && c.remaining == 291000);
+    }
+    /* Stopped, they stay as they were; and a countdown at nothing is a new
+     * one, of the last length. */
+    stopwatch_init(&s);
+    countdown_init(&c, 300000);
+    stopwatch_start_stop(&s, 0);
+    stopwatch_start_stop(&s, 700);
+    countdown_reset(&c);
+    watches_keep(&k, &s, &c, 900, U);
+    stopwatch_init(&s);
+    countdown_init(&c, 120000);
+    CHECK(watches_back(&k, &s, &c, 0, U + 99999999, 1, 60000) == 0);
+    CHECK(!s.running && stopwatch_elapsed(&s, 5) == 700 && c.remaining == 120000 && !c.running);
+    /* The stamp wears off by the wall too. */
+    stopwatch_init(&s);
+    stopwatch_start_stop(&s, 0);
+    stopwatch_lap_or_reset(&s, 1000, 9000, at);
+    watches_keep(&k, &s, &c, 1000, U);
+    CHECK(k.cheater_ms == CHEATER_MS && k.laps[0].fake);
+    stopwatch_init(&s);
+    watches_back(&k, &s, &c, 0, U + CHEATER_MS / 2, 1, 60000);
+    CHECK(stopwatch_stamp(&s, 0) > 0 && stopwatch_stamp(&s, CHEATER_MS / 2) == 0);
+    watches_back(&k, &s, &c, 0, U + CHEATER_MS, 1, 60000);
+    CHECK(stopwatch_stamp(&s, 0) == 0 && s.laps[0].fake);
+}
+
 static void test_countdown(void)
 {
     Countdown c;
@@ -647,6 +709,43 @@ static void test_save(void)
         CHECK(e.rtc_offset == -60 && e.countdown_ms == 120000);
         CHECK(e.alarms.a[1].used && e.alarms.a[1].days == WEEKDAYS && e.alarms.a[1].times[0] == 450);
         CHECK(e.alarms.a[1].id == 9 && e.alarms.a[1].label[0] == 0 && !e.reminders.r[0].used);
+    }
+    /* The watches, as they were: a year of a stopwatch, and all its laps. */
+    {
+        Watches *w = &d.watches;
+        d.on_watch = 2;
+        w->at = 900000000123LL;
+        w->sw_running = 1;
+        w->sw_ms = 366LL * A_DAY_MS + 7;
+        w->sw_last = 12345;
+        w->cd_running = 1; w->cd_ms = 240000; w->cd_total = 300000;
+        w->cheater_ms = 60001; w->cheater_fade = 3;
+        w->nlaps = MAX_LAPS;
+        for (int i = 0; i < MAX_LAPS; i++) {
+            Lap l = {i * 1000003LL, i & 1, {(u16)(i * 11), (u16)(i * 1700), (u16)(65535 - i)}};
+            w->laps[i] = l;
+        }
+        for (int i = 0; i < MAX_ALARMS; i++) alarm_new(&d.alarms.a[i], (u16)i, i);
+        n = save_pack(&d, buf);
+        CHECK(n <= SAVE_BYTES && save_unpack(&e, buf));
+        const Watches *b = &e.watches;
+        CHECK(e.on_watch == 2 && b->at == w->at && b->sw_running && b->sw_ms == w->sw_ms && b->sw_last == 12345);
+        CHECK(b->cd_running && b->cd_ms == 240000 && b->cd_total == 300000);
+        CHECK(b->cheater_ms == 60001 && b->cheater_fade == 3 && b->nlaps == MAX_LAPS);
+        int same = 1;
+        for (int i = 0; i < MAX_LAPS; i++) {
+            same &= b->laps[i].ms == w->laps[i].ms && b->laps[i].fake == w->laps[i].fake;
+            for (int h = 0; h < 3; h++) same &= b->laps[i].ang[h] == w->laps[i].ang[h];
+        }
+        CHECK(same);
+        /* One from before they were kept has none of them. */
+        int before = n - 2 - (1 + 6 + 1 + 6 + 6 + 4 + 4 + 4 + 1 + 1 + MAX_LAPS * 13);
+        buf[4] = 8;
+        u32 sum = 0x5A5A;
+        for (int i = 0; i < before; i++) sum = (sum * 31 + buf[i]) & 0xFFFF;
+        buf[before] = (u8)sum; buf[before + 1] = (u8)(sum >> 8);
+        CHECK(save_unpack(&e, buf) && e.hemi_view == 2 && !e.on_watch);
+        CHECK(!e.watches.sw_running && !e.watches.cd_running && !e.watches.nlaps && !e.watches.sw_ms);
     }
     n = save_pack(&d, buf);
     /* A byte changed, a blank save: the defaults. */
@@ -1756,6 +1855,7 @@ int main(void)
     test_alarms();
     test_stopwatch();
     test_countdown();
+    test_watches_kept();
     test_civil();
     test_setclock();
     test_spring();

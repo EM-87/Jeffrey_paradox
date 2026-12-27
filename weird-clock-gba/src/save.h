@@ -8,6 +8,7 @@
 #define SAVE_H
 
 #include "alarm.h"
+#include "chrono.h"
 #include "reminder.h"
 
 /* 1: the alarms without labels. 2: labels, and the reminders. 3: which
@@ -15,15 +16,16 @@
  * (place.h), and whether the sundial casts the official hour's shadow. 5:
  * the hemisphere's view. 6: the offset the RTC's local time is in. 7: the
  * dial's theme, shape, hours and numerals (settings.h). 8: how its second
- * hand goes, and whether it has the date and the sky's glyph. A save of an
- * older version is read, and written back as the new one. */
-#define SAVE_VERSION 8
+ * hand goes, and whether it has the date and the sky's glyph. 9: the
+ * stopwatch and the countdown, which go on with the console off. A save of
+ * an older version is read, and written back as the new one. */
+#define SAVE_VERSION 9
 #define FACES 5
 #define ZONE_UNKNOWN (-32768)
 /* A jump on the second, as quartz; eight beats a second, as a mechanical
  * calibre's 28,800 an hour; or gliding (ClockView.SecondMotion). */
 enum { MOTION_TICK, MOTION_CALIBRE, MOTION_SMOOTH, MOTIONS };
-#define SAVE_BYTES 2560
+#define SAVE_BYTES 3072
 
 typedef struct {
     int rtc_offset;          /* seconds the chip is off by, if it could not be written */
@@ -39,6 +41,8 @@ typedef struct {
     u8 theme, shape, hours24, numerals;   /* the dial (settings.h) */
     u8 motion;               /* how its second hand goes: MOTION_* */
     u8 no_date, no_sky;      /* without the date; without the sun and the moon */
+    u8 on_watch;             /* the card it was on: 1 the stopwatch, 2 the countdown, 3 the glass */
+    Watches watches;         /* and what those had (chrono.h) */
 } SaveData;
 
 void save_defaults(SaveData *d);

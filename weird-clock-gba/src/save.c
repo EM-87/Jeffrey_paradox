@@ -7,6 +7,7 @@ static const u8 MAGIC[4] = {'W', 'C', 'L', 'K'};
 static u8 *put8(u8 *p, u32 v) { *p++ = (u8)v; return p; }
 static u8 *put16(u8 *p, u32 v) { p = put8(p, v); return put8(p, v >> 8); }
 static u8 *put32(u8 *p, u32 v) { p = put16(p, v); return put16(p, v >> 16); }
+static u8 *put48(u8 *p, ms_t v) { p = put32(p, (u32)v); return put16(p, (u32)(v >> 32)); }
 static const u8 *get8(const u8 *p, u32 *v) { *v = *p++; return p; }
 static const u8 *get16(const u8 *p, u32 *v) { *v = (u32)p[0] | (u32)p[1] << 8; return p + 2; }
 static const u8 *get32(const u8 *p, u32 *v)
@@ -15,6 +16,16 @@ static const u8 *get32(const u8 *p, u32 *v)
     p = get16(p, &lo);
     p = get16(p, &hi);
     *v = lo | hi << 16;
+    return p;
+}
+
+/* A time: never below nothing. */
+static const u8 *get48(const u8 *p, ms_t *v)
+{
+    u32 lo, hi;
+    p = get32(p, &lo);
+    p = get16(p, &hi);
+    *v = (ms_t)lo | (ms_t)hi << 32;
     return p;
 }
 
@@ -29,8 +40,8 @@ void save_defaults(SaveData *d)
 {
     d->rtc_offset = 0;
     d->countdown_ms = 5 * 60000;
-    for (int i = 0; i < MAX_ALARMS; i++) d->alarms.a[i].used = 0;
-    for (int i = 0; i < MAX_REMINDERS; i++) d->reminders.r[i].used = 0;
+    for (int i = 0; i < MAX_ALARMS; i++) alarm_none(&d->alarms.a[i]);
+    for (int i = 0; i < MAX_REMINDERS; i++) rem_none(&d->reminders.r[i]);
     d->face = 0;
     d->digital_style = 0;
     d->place = PLACE_HOME;
@@ -39,6 +50,8 @@ void save_defaults(SaveData *d)
     d->rtc_zone = ZONE_UNKNOWN;
     d->theme = d->shape = d->hours24 = d->numerals = 0;
     d->motion = d->no_date = d->no_sky = 0;
+    d->on_watch = 0;
+    watches_clear(&d->watches);
 }
 
 #define LABEL_BYTES (LABEL_LEN * 2 + 1)
@@ -105,6 +118,22 @@ int save_pack(const SaveData *d, u8 *buf)
     p = put8(p, d->motion);
     p = put8(p, d->no_date);
     p = put8(p, d->no_sky);
+    const Watches *w = &d->watches;
+    p = put8(p, d->on_watch);
+    p = put48(p, w->at);
+    p = put8(p, (u32)(w->sw_running | w->cd_running << 1));
+    p = put48(p, w->sw_ms);
+    p = put48(p, w->sw_last);
+    p = put32(p, (u32)w->cd_ms);
+    p = put32(p, (u32)w->cd_total);
+    p = put32(p, (u32)w->cheater_ms);
+    p = put8(p, (u32)w->cheater_fade);
+    p = put8(p, (u32)w->nlaps);
+    for (int i = 0; i < w->nlaps; i++) {
+        p = put48(p, w->laps[i].ms);
+        p = put8(p, (u32)w->laps[i].fake);
+        for (int h = 0; h < 3; h++) p = put16(p, w->laps[i].ang[h]);
+    }
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
@@ -175,6 +204,25 @@ static int unpack(SaveData *d, const u8 *buf)
         p = get8(p, &v); d->motion = (u8)(v < MOTIONS ? v : 0);
         p = get8(p, &v); d->no_date = (u8)(v ? 1 : 0);
         p = get8(p, &v); d->no_sky = (u8)(v ? 1 : 0);
+    }
+    if (version >= 9) {
+        Watches *w = &d->watches;
+        p = get8(p, &v); d->on_watch = (u8)(v < 4 ? v : 0);
+        p = get48(p, &w->at);
+        p = get8(p, &v); w->sw_running = (u8)(v & 1); w->cd_running = (u8)(v >> 1 & 1);
+        p = get48(p, &w->sw_ms);
+        p = get48(p, &w->sw_last);
+        p = get32(p, &v); w->cd_ms = v <= A_DAY_MS ? v : 0;
+        p = get32(p, &v); w->cd_total = v >= 1000 && v <= A_DAY_MS ? v : 1000;
+        if (w->cd_total < w->cd_ms) w->cd_total = w->cd_ms;
+        p = get32(p, &v); w->cheater_ms = v <= CHEATER_MS ? v : 0;
+        p = get8(p, &v); w->cheater_fade = (int)(v <= 10 ? v : 0);
+        p = get8(p, &v); w->nlaps = (int)(v <= MAX_LAPS ? v : 0);
+        for (int i = 0; i < w->nlaps; i++) {
+            p = get48(p, &w->laps[i].ms);
+            p = get8(p, &v); w->laps[i].fake = v != 0;
+            for (int h = 0; h < 3; h++) { p = get16(p, &v); w->laps[i].ang[h] = (u16)v; }
+        }
     }
     int n = (int)(p - buf);
     p = get16(p, &v);

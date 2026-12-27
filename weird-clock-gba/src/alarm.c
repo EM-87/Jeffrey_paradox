@@ -4,10 +4,15 @@
 
 #define DAY 86400u
 
+void alarm_none(Alarm *a)
+{
+    static const Alarm z;
+    *a = z;
+}
+
 void alarm_new(Alarm *a, u16 id, int minute_of_day)
 {
-    Alarm z = {0};
-    *a = z;
+    alarm_none(a);
     a->used = 1;
     a->enabled = 1;
     a->days = ALL_DAYS;
