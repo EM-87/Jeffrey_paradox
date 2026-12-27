@@ -83,14 +83,14 @@ SECTIONS
         __bss_end = .;
     } > iwram
 
-    /* Stacks grow down from the top of IWRAM. The IRQ stack is 256 bytes,
-     * which is all the serial handler in gba/link.c needs on top of the six
-     * registers the BIOS pushes before calling it; the rest is the system
-     * stack. It stops at $03007F00 deliberately: the BIOS keeps its own
-     * variables in the 256 bytes above that, including the interrupt vector
-     * the handler is installed through. */
+    /* Stacks grow down from the top of IWRAM. The IRQ stack is 320 bytes, of
+     * which the sound's interrupt (gba/sound.c), the longest there is, was
+     * seen to take 132, the six registers the BIOS pushes before calling it
+     * among them; the rest is the system stack. It stops at $03007F00 deliberately:
+     * the BIOS keeps its own variables in the 256 bytes above that,
+     * including the interrupt vector the handler is installed through. */
     __sp_irq = ORIGIN(iwram) + LENGTH(iwram) - 0x100;
-    __sp_usr = __sp_irq - 0x100;
+    __sp_usr = __sp_irq - 0x140;
     /* THE USER STACK GROWS DOWN FROM __sp_usr INTO WHATEVER IS LEFT ABOVE
      * .bss. Nothing would say so if that space ran out — the stack would
      * simply start writing over the last variables — so the link refuses a

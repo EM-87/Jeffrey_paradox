@@ -31,6 +31,7 @@
 #define WAITCNT   REG16(0x04000204)
 #define IME       REG16(0x04000208)
 #define IRQ_VBLANK 0x0001
+#define IRQ_TIMER1 0x0010
 #define IRQ_KEYS   0x1000
 #define IRQ_PAK    0x2000        /* the cartridge's line, pin 31 */
 /* What the BIOS keeps at the top of its memory: which interrupts have been
@@ -48,14 +49,26 @@
 #define CYCLES_PER_SECOND 16777216u
 
 /* Copying with DMA 3, sixteen bits at a time; back: from the last one down,
- * for a move that overlaps itself. */
+ * for a move that overlaps itself. The processor waits for it, and with it
+ * the sound, which cannot for long (sound.c): so many at a time at most,
+ * some five thousand cycles. */
+#define DMA_MOST 800
+
 static inline void dma_copy16(void *dst, const void *src, int n)
 {
-    DMA3SAD = (unsigned int)src;
-    DMA3DAD = (unsigned int)dst;
+    const unsigned short *from = (const unsigned short *)src;
+    unsigned short *to = (unsigned short *)dst;
+    for (; n > DMA_MOST; n -= DMA_MOST, from += DMA_MOST, to += DMA_MOST) {
+        DMA3SAD = (unsigned int)from;
+        DMA3DAD = (unsigned int)to;
+        DMA3CNT = DMA_MOST | 0x80000000u;
+    }
+    DMA3SAD = (unsigned int)from;
+    DMA3DAD = (unsigned int)to;
     DMA3CNT = (unsigned int)n | 0x80000000u;
 }
 
+/* A row at most. */
 static inline void dma_copy16_back(void *dst, const void *src, int n)
 {
     DMA3SAD = (unsigned int)((const unsigned short *)src + n - 1);
@@ -66,9 +79,12 @@ static inline void dma_copy16_back(void *dst, const void *src, int n)
 static inline void dma_fill16(void *dst, unsigned short v, int n)
 {
     volatile unsigned short from = v;
-    DMA3SAD = (unsigned int)&from;
-    DMA3DAD = (unsigned int)dst;
-    DMA3CNT = (unsigned int)n | 0x81000000u;
+    unsigned short *to = (unsigned short *)dst;
+    for (; n > 0; n -= DMA_MOST, to += DMA_MOST) {
+        DMA3SAD = (unsigned int)&from;
+        DMA3DAD = (unsigned int)to;
+        DMA3CNT = (unsigned int)(n < DMA_MOST ? n : DMA_MOST) | 0x81000000u;
+    }
 }
 
 #endif

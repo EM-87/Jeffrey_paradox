@@ -295,6 +295,7 @@ static void glass_update(void)
         if (in.now - turned_at < TURN_MS) return;
         /* The other way up: the same grains, and time to fall again. */
         turning = 0;
+        click(1);
         sand_turn(&sand);
         glass_put();
         mark_all();
@@ -324,6 +325,7 @@ static void set_countdown(void)
     if (!key_repeat(set_held)) return;
     ran_out = 0;
     int hand = (in.held & K_B) ? HAND_HOUR : (in.held & K_A) ? HAND_MINUTE : HAND_SECOND;
+    click(1);
     countdown_set(&cd, countdown_step(cd.remaining, hand, dir == K_UP ? 1 : -1));
 }
 
@@ -334,11 +336,14 @@ static void pushers(void)
     if (in.held & (K_UP | K_DOWN | K_A | K_L | K_R)) crown_armed = 0;
     if ((in.released & K_B) && crown_armed) {
         crown_armed = 0;
-        if (watch) laps_stale |= stopwatch_crown(&sw, in.now);
-        else if (countdown_crown(&cd)) {
+        int did = watch ? stopwatch_crown(&sw, in.now) : countdown_crown(&cd);
+        if (watch) laps_stale |= did;
+        else if (did) {
             ran_out = 0;
             if (scr.mode == MODE_HOURGLASS) go(MODE_HOURGLASS, CUT);
         }
+        if (did) cuckoo();
+        else click(1);
         save_now();
     }
     if (in.hit & K_R) {
@@ -349,6 +354,7 @@ static void pushers(void)
             countdown_start_stop(&cd, in.now);
             if (cd.running) ran_out = 0;
         }
+        click(watch_running() ? 1 : 2);
         save_now();
     }
     if (in.hit & K_L) {
@@ -356,10 +362,12 @@ static void pushers(void)
             u16 a[HANDS];
             ms_t v = shown();
             chrono_angles(&scr.dial, v, a);
+            click(sw.running ? 1 : 3);
             stopwatch_lap_or_reset(&sw, in.now, v, a);
             laps_stale = 1;
             if (!sw.running) wind_reset(&wind);
         } else {
+            click(3);
             countdown_reset(&cd);
             ran_out = 0;
             if (scr.mode == MODE_HOURGLASS) go(MODE_HOURGLASS, CUT);
@@ -388,11 +396,15 @@ static void stopwatch_keys(void)
      * a running watch is cheating. */
     ms_t live = truth() * 256 / 1000;
     static ms_t was;
+    long long shown_was = was + wind.x;
     for (int i = 0; i < in.frames; i++)
         wind_step(&wind, in.held, i ? 0 : (int)(live - was), scr.dial.hours);
     was = live;
+    if (wind_busy(&wind)) hands_wound(shown_was, live + wind.x, wind.hand);
     if (wind.grabbed) { wind.grabbed = 0; stopwatch_grab(&sw); }
+    int honest = !sw.cheater_flagged;
     if (wind.winding) stopwatch_wound(&sw, in.now, wind.turns);
+    if (honest && sw.cheater_flagged) cheated();
 }
 
 static void countdown_keys(void)
@@ -413,6 +425,7 @@ static void hourglass_keys(void)
         else help_wanted();
     } else if ((in.hit & K_A) && !cd.running) {
         int i = glass_length(cd.total);
+        click(1);
         countdown_set(&cd, (ms_t)GLASS_MINUTES[(i + 1) % LENGTHS] * 60000);
         ran_out = 0;
         go(MODE_HOURGLASS, CUT);
@@ -435,7 +448,7 @@ void watches_tick(void)
         sounding = 1;
         over = scr.mode == MODE_ASLEEP;
         ran_out = utc() - (in.now - cd.ends_at);
-        alarm_start(in.now, ALARM_MS);
+        alarm_start(SOUND_RING, in.now, ALARM_MS);
         if (scr.mode != MODE_COUNTDOWN && scr.mode != MODE_HOURGLASS && scr.mode != MODE_SET)
             go(MODE_COUNTDOWN, DISSOLVE);
         glow_begin();
@@ -448,6 +461,8 @@ void watches_tick(void)
         sounding = 0;
         countdown_start_stop(&cd, in.now);       /* stopped, at nothing */
         save_now();
+        /* Rung out over the dark, with nobody there: to be told when there is. */
+        if (over && !in.hit) missed = 1;
         if (over) sleep_heard(in.hit != 0);
         in.hit = in.released = 0;
     }

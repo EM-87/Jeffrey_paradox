@@ -10,12 +10,13 @@
 
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
-static const char *const TAB_NAME[TABS] = {"Reloj", "Esfera", "Noche"};
-static const u8 FIRST[TABS + 1] = {ST_TIME, ST_THEME, ST_SLEEP, ST_ROWS};
+static const char *const TAB_NAME[TABS] = {"Reloj", "Esfera", "Sonido", "Noche"};
+static const u8 FIRST[TABS + 1] = {ST_TIME, ST_THEME, ST_CHIMES, ST_SLEEP, ST_ROWS};
 static const char *const ROW_NAME[ST_ROWS] = {
     "Hora", "Lugar",
     "Tema", "Forma", "Horas", "Números", "Segundero", "Fecha", "Sol y luna",
-    "Dormir ahora", "Dormir sola", "Atenuar", "Desde las", "Hasta las"};
+    "Campanadas", "Campana", "Tictac", "Bip", "Tarjetas",
+    "Dormir ahora", "Dormir sola", "Atenuar", "Sonidos", "Desde las", "Hasta las"};
 
 static const char *const THEME_NAME[] = {"Medianoche", "Marfil", "Neón", "Terminal", "Atardecer", "Día"};
 static const char *const SHAPE_NAME[SHAPES] = {"Redonda", "Cuadrada", "Hexágono", "Octógono", "Dodecágono"};
@@ -23,6 +24,14 @@ static const u8 SIDES[SHAPES] = {0, 4, 6, 8, 12};
 static const char *const NUMERAL_NAME[NUMERAL_STYLES] = {"Arábigos", "Romanos", "Ninguno"};
 static const u8 NUMERALS[NUMERAL_STYLES] = {NUM_ARABIC, NUM_ROMAN, NUM_NONE};
 static const char *const MOTION_NAME[MOTIONS] = {"Cuarzo", "Mecánico", "Continuo"};
+static const char *const CHIME_NAME[CHIMES] = {"No", "La hora", "Y la media", "Y los cuartos"};
+static const char *const CHIME_SAYS[CHIMES] = {"", "a la hora en punto", "cada media hora", "cada cuarto de hora"};
+static const char *const BELL_NAME[BELLS] = {"De pared", "De barco", "Gong", "Pitidos", "Cuerno"};
+static const char *const BELL_SAYS[BELLS] = {"una por hora", "guardias de 4 horas", "un golpe", "uno por hora", "y el último, largo"};
+#define BEEPS 3
+static const char *const BEEP_NAME[BEEPS] = {"No", "Uno", "Doble"};
+#define HUSHES 3
+static const char *const HUSH_NAME[HUSHES] = {"Igual", "Bajos", "Ninguno"};
 static const char *const NAP_NAME[NAPS] = {"Nunca", "1 min", "5 min", "15 min", "1 hora"};
 static const u8 NAP_MIN[NAPS] = {0, 1, 5, 15, 60};
 #define DIMS 3
@@ -69,6 +78,12 @@ static int change(SaveData *d, int row, int by)
     case ST_SECONDS: d->motion = turn(d->motion, MOTIONS, by); return SET_LOOK;
     case ST_DATE: d->no_date = !d->no_date; return SET_LOOK;
     case ST_SKY: d->no_sky = !d->no_sky; return SET_LOOK;
+    case ST_CHIMES: d->chimes = turn(d->chimes, CHIMES, by); return SET_HEARD;
+    case ST_BELL: d->bell = turn(d->bell, BELLS, by); return SET_HEARD;
+    case ST_TICK: d->tick = !d->tick; return SET_KEPT;
+    case ST_BEEP: d->beep = turn(d->beep, BEEPS, by); return SET_KEPT;
+    case ST_FLIPS: d->flips = !d->flips; return SET_HEARD;
+    case ST_HUSH: d->hush = turn(d->hush, HUSHES, by); return SET_HEARD;
     case ST_NAP: d->nap = turn(d->nap, NAPS, by); return SET_KEPT;
     case ST_DIM: d->dim = turn(d->dim, DIMS, by); return SET_KEPT;
     case ST_FROM: d->night_from = turn(d->night_from, 24, by); return SET_KEPT;
@@ -77,10 +92,16 @@ static int change(SaveData *d, int row, int by)
     return SET_NONE;
 }
 
-/* What A opens on it, if it does. */
+/* What A opens on it, if it does; or just sounds. */
 static int opens(int row)
 {
-    return row == ST_TIME ? SET_CLOCK : row == ST_PLACE ? SET_PLACE : row == ST_SLEEP ? SET_SLEEP : SET_NONE;
+    switch (row) {
+    case ST_TIME: return SET_CLOCK;
+    case ST_PLACE: return SET_PLACE;
+    case ST_SLEEP: return SET_SLEEP;
+    case ST_CHIMES: case ST_BELL: case ST_HUSH: return SET_HEAR;
+    }
+    return SET_NONE;
 }
 
 int settings_step(SettingsUI *u, unsigned held, unsigned hit, SaveData *d)
@@ -125,7 +146,7 @@ static void draw_tabs(u16 *fb, int on)
 {
     static const Rect ALL = {0, 0, SCR_W, TABS_H};
     if (!form_part(fb, ALL, (u32)on)) return;
-    int wide = 0, gap = 22, x;
+    int wide = 0, gap = 17, x;
     for (int t = 0; t < TABS; t++) wide += text_px(&F_TEXT, TAB_NAME[t]) + (t ? gap : 0);
     x = (SCR_W - wide) / 2;
     icon_put(fb, SCREEN, x - 20, 10, KEY_L, &F_KEYS, INK_2, 256);
@@ -150,6 +171,12 @@ static const char *value(const SaveData *d, int row, u32 now, char *buf)
     case ST_SECONDS: return MOTION_NAME[d->motion % MOTIONS];
     case ST_DATE: return d->no_date ? FORM_OFF : FORM_ON;
     case ST_SKY: return d->no_sky ? FORM_OFF : FORM_ON;
+    case ST_CHIMES: return CHIME_NAME[d->chimes % CHIMES];
+    case ST_BELL: return BELL_NAME[d->bell % BELLS];
+    case ST_TICK: return d->tick ? FORM_ON : FORM_OFF;
+    case ST_BEEP: return BEEP_NAME[d->beep % BEEPS];
+    case ST_FLIPS: return d->flips ? FORM_ON : FORM_OFF;
+    case ST_HUSH: return HUSH_NAME[d->hush % HUSHES];
     case ST_NAP: return NAP_NAME[d->nap % NAPS];
     case ST_DIM: return DIM_NAME[d->dim % DIMS];
     case ST_FROM: *w_hhmm(buf, d->night_from * 60) = 0; return buf;
@@ -161,7 +188,7 @@ static const char *value(const SaveData *d, int row, u32 now, char *buf)
 /* It does not count, as things are. */
 static int idle(const SaveData *d, int row)
 {
-    return (row == ST_FROM || row == ST_TO) && !d->dim;
+    return row == ST_BELL ? !d->chimes : (row == ST_FROM || row == ST_TO) && !d->dim && !d->hush;
 }
 
 /* What there is to say of a row; and whether it is something wrong. */
@@ -187,8 +214,14 @@ static int note(const SaveData *d, int row, u32 now, int source, char *p)
         p = w_str(p, "  ");
         place_fmt_lon(p, PLACES[d->place].lon);
         break;
+    case ST_CHIMES: *w_str(p, CHIME_SAYS[d->chimes % CHIMES]) = 0; break;
+    case ST_BELL: *w_str(p, BELL_SAYS[d->bell % BELLS]) = 0; break;
+    case ST_TICK: *w_str(p, "con las agujas") = 0; break;
+    case ST_BEEP: *w_str(p, "con los dígitos") = 0; break;
+    case ST_FLIPS: *w_str(p, "de los dígitos") = 0; break;
     case ST_NAP: *w_str(p, "si nadie la toca") = 0; break;
     case ST_DIM: *w_str(p, "por la noche") = 0; break;
+    case ST_HUSH: *w_str(p, "del reloj, de noche") = 0; break;
     case ST_FROM: case ST_TO:
         if (d->night_from == d->night_to) *w_str(p, "sin noche") = 0;
         else {
@@ -221,5 +254,6 @@ void settings_draw(u16 *fb, const SettingsUI *u, const SaveData *d, u32 now, int
     form_legend(fb, o == SET_CLOCK ? GA " poner en hora   " GSELECT " dormir   " GB " volver" :
                     o == SET_PLACE ? GA " elegir   " GSELECT " dormir   " GB " volver" :
                     o == SET_SLEEP ? GA " dormir   " GB " volver" :
+                    o == SET_HEAR ? GLR " cambiar   " GA " oír   " GSELECT " dormir   " GB " volver" :
                     GLR " cambiar   " GSELECT " dormir   " GB " volver", 0);
 }

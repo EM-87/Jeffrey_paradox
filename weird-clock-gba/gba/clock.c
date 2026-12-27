@@ -107,6 +107,7 @@ int clock_tick(void)
 }
 
 int clock_exact(void) { return source == SOURCE_SOFT || edge_seen; }
+u32 clock_edge(void) { return source == SOURCE_SOFT ? soft_last - soft_rem : edge; }
 int clock_settled(void) { return source == SOURCE_RTC && edge_seen && !shifted; }
 
 void clock_woke(void)

@@ -19,6 +19,8 @@ int clock_tick(void);
 /* Whether that fraction is one yet: until the cartridge's second has been
  * seen to change, up to a second after the start, it is just 0. */
 int clock_exact(void);
+/* And cycles() when the second it is began. */
+u32 clock_edge(void);
 /* Whether the console can be stopped now and the clock be found again: its
  * second has been seen, and what the cartridge has to be told, told. */
 int clock_settled(void);

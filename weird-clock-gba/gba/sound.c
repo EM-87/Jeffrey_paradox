@@ -1,60 +1,219 @@
-/* sound.c — see sound.h. */
+/* sound.c — see sound.h.
+ *
+ * Timer 0 turns 32,768 times a second, which is what the converter does, and
+ * each time a sample goes out of a queue of 32 in the hardware; DMA 1 puts
+ * sixteen more in it whenever it is half empty. They come from a ring of two
+ * lots. Timer 1 counts the samples and interrupts at the end of each lot,
+ * after its last sixteen have been taken, so that it can be mixed again
+ * while the other one sounds; and at the end of the ring DMA 1, which would
+ * go on past it, is sent back to its beginning, for which there is until it
+ * is asked for the next sixteen: a third of a millisecond.
+ *
+ * Copying the picture stops the processor, and so it is done in pieces
+ * shorter than that (hw.h). Should it be late all the same, what the queue
+ * has been taking meanwhile is right: the ring's beginning is kept again
+ * after its end. */
 #include "sound.h"
+#include "frame.h"
+#include "hw.h"
+#include "../src/render.h"
 
-#define REG16(a) (*(volatile unsigned short *)(a))
 #define SOUND1CNT_L REG16(0x04000060)
 #define SOUND1CNT_H REG16(0x04000062)
 #define SOUND1CNT_X REG16(0x04000064)
 #define SOUNDCNT_L  REG16(0x04000080)
 #define SOUNDCNT_H  REG16(0x04000082)
 #define SOUNDCNT_X  REG16(0x04000084)
+#define DMA1SAD     REG32(0x040000BC)
+#define DMA1DAD     REG32(0x040000C0)
+#define DMA1CNT_L   REG16(0x040000C4)
+#define DMA1CNT_H   REG16(0x040000C6)
+#define TM0D        REG16(0x04000100)
+#define TM0CNT      REG16(0x04000102)
+#define TM1D        REG16(0x04000104)
+#define TM1CNT      REG16(0x04000106)
+#define FIFO_A      0x040000A0u
 
-#define BEEP_HZ 2048
-static long long length;          /* how long it sounds, ms */
+#define SPARE 48
+static Mixer mixer;
+static s8 ring[2 * MIX_OUT + SPARE] __attribute__((aligned(4)));
+static u8 lot;                       /* the one the interrupt finds free */
+static volatile u8 running;
 
-static long long started = -1;
-static int beeps;                 /* how many have been started */
+/* The queue starts empty: sixteen are taken at the first sample and sixteen
+ * at the second or the third, and then each sixteen samples: the last of a
+ * lot at its 226th or 227th, and the next at the 242nd or 243rd. The
+ * interrupts come at a third of the way, well clear of both. */
+#define FIRST 232
+#define NEXT (243 - FIRST)
+/* What there is from a sample's place in the count to its being heard: the
+ * lot that is sounding when its own is mixed, and what is left in the queue
+ * then of the one before. */
+#define AHEAD (MIX_N + (MIX_OUT - FIRST + 2) / 2)
 
 void sound_init(void)
 {
-    SOUNDCNT_X = 0x80;            /* sound on */
-    SOUNDCNT_L = 0x1177;          /* channel 1, both sides, full volume */
-    SOUNDCNT_H = 0x0002;          /* the square channels at 100 % */
+    SOUNDCNT_X = 0x80;               /* the sound is on */
+    SOUNDCNT_L = 0x1177;             /* the square wave on both sides, as loud as it goes */
+    SOUNDCNT_H = 0x0002;
 }
 
-void sound_off(void) { SOUNDCNT_X = 0; }
+static void start(void)
+{
+    u32 *r = (u32 *)ring;
+    for (unsigned i = 0; i < sizeof ring / 4; i++) r[i] = 0;
+    lot = 0;
+    mixer.quiet = 0;
+    running = 1;
+    SOUNDCNT_H = 0x0B06;             /* A whole, on both sides, by timer 0, its queue emptied */
+    DMA1SAD = (u32)ring;
+    DMA1DAD = FIFO_A;
+    DMA1CNT_L = 4;
+    DMA1CNT_H = 0xB640;
+    TM1D = (u16)-FIRST;
+    TM1CNT = 0x00C4;                 /* timer 0's turns, and an interrupt */
+    TM1D = (u16)-MIX_OUT;            /* from the first on */
+    IE |= IRQ_TIMER1;
+    TM0D = (u16)-512;
+    TM0CNT = 0x0080;
+}
+
+/* Nothing sounds, or it is not to: the last samples were zeros. */
+HOT_NEAR static void halt(void)
+{
+    TM0CNT = 0;
+    TM1CNT = 0;
+    DMA1CNT_H = 0;
+    IE &= (u16)~IRQ_TIMER1;
+    IF = IRQ_TIMER1;
+    SOUNDCNT_H = 0x0802;
+    running = 0;
+}
+
+void sound_off(void)
+{
+    IME = 0;
+    if (running) halt();
+    for (int i = 0; i < CUES; i++) mixer.cue[i].times = 0;
+    for (int i = 0; i < VOICES; i++) mixer.voice[i].at = 0;
+    IME = 1;
+    SOUNDCNT_X = 0;
+}
+
 void sound_on(void) { sound_init(); }
 
-static void beep(void)
+/* ---- the interrupt ------------------------------------------------------------- */
+
+HOT void sound_turned(void)
 {
-    SOUND1CNT_L = 0x0008;                         /* no sweep */
-    /* Full volume, no envelope, half duty; 70 ms: (64 - 46) / 256 s. */
-    SOUND1CNT_H = (unsigned short)(0xF000 | (2 << 6) | 46);
-    SOUND1CNT_X = (unsigned short)((2048 - 131072 / BEEP_HZ) | 0x4000 | 0x8000);
+    if (!lot) return;
+    /* How many samples ago it should have been, nearly always none: not
+     * just as the queue is being filled, and from where that got to. */
+    u32 late;
+    do late = (u16)(TM1D + MIX_OUT); while (((late + 16 - NEXT + 2) & 15) < 4);
+    DMA1CNT_H = 0;
+    DMA1SAD = (u32)ring + ((late + 16 - NEXT) & ~15u);
+    DMA1CNT_H = 0xB640;
 }
 
-void alarm_start(long long now, long long ms)
+/* A digital watch's pip and an alarm clock's, on the square wave: their
+ * pitch, and how long it lasts by itself. */
+HOT_NEAR static void square(int which, int vol)
 {
-    started = now;
-    length = ms;
-    beeps = 0;
+    static const struct { u16 hz, length; } NOTE[] = {{2048 - 31, 64 - 14}, {2048 - 70, 64 - 23}};
+    int v = vol * 15 >> 8;
+    SOUND1CNT_L = 0x0008;            /* it stays where it is */
+    SOUND1CNT_H = (u16)((v < 1 ? 1 : v) << 12 | 2 << 6 | NOTE[which].length);
+    SOUND1CNT_X = (u16)(0xC000 | NOTE[which].hz);
+}
+
+HOT void sound_mix(void)
+{
+    s8 *to = ring + (lot ? MIX_OUT : 0);
+    int more = mix_run(&mixer, to);
+    if (mixer.pip) square(mixer.pip - 1, mixer.pip_vol);
+    if (!lot) for (int i = 0; i < SPARE / 4; i++) ((u32 *)(ring + 2 * MIX_OUT))[i] = ((u32 *)ring)[i];
+    lot ^= 1;
+    if (!more) halt();
+}
+
+/* ---- asking for them ------------------------------------------------------------ */
+
+/* The sample that will be heard at that moment. With the interrupts off. */
+static u32 sample_at(u32 at)
+{
+    u32 gone = TM1D;
+    u32 now = mixer.now;
+    if (IF & IRQ_TIMER1) { gone = TM1D; now += MIX_N; }      /* one is waiting for this */
+    gone = (gone + MIX_OUT) & 0xFFFF;
+    return now - MIX_N + gone / 2 - AHEAD + (u32)((int)(at - cycles()) >> 10);
+}
+
+void sound_at(int what, int vol, u32 at, int times, int every)
+{
+    if (vol <= 0 || times <= 0) return;
+    IME = 0;
+    if (!running) start();
+    mix_cue(&mixer, what, vol, sample_at(at), times, MIX_MS(every));
+    IME = 1;
+}
+
+void sound_now(int what, int vol) { sound_at(what, vol, cycles() + SOUND_LAG, 1, 0); }
+
+u32 sound_ring(const Ring *r, int n, int vol, u32 at)
+{
+    for (int i = 0; i < n; i++)
+        sound_at(r[i].what, vol, at + r[i].at * (CYCLES_PER_SECOND / 1000), r[i].times, r[i].every);
+    return at + (u32)bells_ms(r, n) * (CYCLES_PER_SECOND / 1000);
+}
+
+static void square_off(void)
+{
+    SOUND1CNT_H = 0;                 /* no louder than nothing */
+    SOUND1CNT_X = 0x8000;
+}
+
+void sound_hush(void)
+{
+    IME = 0;
+    mix_hush(&mixer);
+    IME = 1;
+    square_off();
+}
+
+int sound_busy(void) { return running; }
+
+/* ---- what rings ------------------------------------------------------------------- */
+
+static struct { int on, sound; ms_t until; u32 next; } alarm;
+
+void alarm_start(int sound, ms_t now, ms_t ms)
+{
+    sound_hush();
+    alarm.on = 1;
+    alarm.sound = sound;
+    alarm.until = now + ms;
+    alarm.next = cycles() + SOUND_LAG;
+    alarm_update(now);
 }
 
 void alarm_stop(void)
 {
-    started = -1;
-    SOUND1CNT_H = 0;              /* volume nothing */
-    SOUND1CNT_X = 0x8000;
+    if (!alarm.on) return;
+    alarm.on = 0;
+    sound_hush();
 }
 
-int alarm_update(long long now)
+int alarm_update(ms_t now)
 {
-    if (started < 0) return 0;
-    long long t = now - started;
-    if (t >= length) { alarm_stop(); return 0; }
-    /* Four in the first half of every second: at 0, 125, 250 and 375 ms. */
-    long long second = t / 1000, in = t % 1000;
-    int due = (int)(second * 4 + (in < 500 ? in / 125 + 1 : 4));
-    if (due > beeps) { beeps = due; beep(); }
+    if (!alarm.on) return 0;
+    if (now >= alarm.until) { alarm_stop(); return 0; }
+    /* Its next go half a second before: a card takes less to draw. */
+    if ((int)(alarm.next - cycles()) < (int)(CYCLES_PER_SECOND / 2)) {
+        Ring r[RINGS];
+        int again, n = bells_alarm(alarm.sound, r, &again);
+        sound_ring(r, n, LOUD, alarm.next);
+        alarm.next += (u32)again * (CYCLES_PER_SECOND / 1000);
+    }
     return 1;
 }

@@ -31,6 +31,7 @@ typedef struct {
     int t0[DCELLS];              /* when its change began, ms; -1 still */
     u8 past[DCELLS];             /* a card: its leaf is past the hinge */
     int star_ms;                 /* the star's time, last drawn */
+    unsigned began;              /* the cells whose change began in the last step, a bit each */
 } Digital;
 
 /* The page behind it all, whatever the theme: a lamp's glass is black. */

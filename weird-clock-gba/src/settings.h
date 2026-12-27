@@ -5,7 +5,8 @@
  *   L / R         the page
  *   UP / DOWN     the row
  *   LEFT / RIGHT  its value, held to repeat
- *   A             the same as RIGHT; on a row that opens a screen, that
+ *   A             the same as RIGHT; on a row that opens a screen, that;
+ *                 and on the bells, to hear them
  *   SELECT        the console to sleep, from any of them
  *   B, START      back to the clock (everything is kept as it changes)
  *
@@ -20,12 +21,14 @@
 
 enum { ST_TIME, ST_PLACE,
        ST_THEME, ST_SHAPE, ST_HOURS, ST_NUMERALS, ST_SECONDS, ST_DATE, ST_SKY,
-       ST_SLEEP, ST_NAP, ST_DIM, ST_FROM, ST_TO,
+       ST_CHIMES, ST_BELL, ST_TICK, ST_BEEP, ST_FLIPS,
+       ST_SLEEP, ST_NAP, ST_DIM, ST_HUSH, ST_FROM, ST_TO,
        ST_ROWS };
-enum { TAB_CLOCK, TAB_DIAL, TAB_NIGHT, TABS };
+enum { TAB_CLOCK, TAB_DIAL, TAB_SOUND, TAB_NIGHT, TABS };
 /* What came of a button: nothing; another row; another dial; something else
- * was changed; a screen to open; or back. */
-enum { SET_NONE, SET_MOVED, SET_LOOK, SET_KEPT, SET_PLACE, SET_CLOCK, SET_SLEEP, SET_BACK };
+ * was changed; the same, and it is to be heard; only to be heard; a screen
+ * to open; or back. */
+enum { SET_NONE, SET_MOVED, SET_LOOK, SET_KEPT, SET_HEARD, SET_HEAR, SET_PLACE, SET_CLOCK, SET_SLEEP, SET_BACK };
 
 #define SHAPES 5
 #define NUMERAL_STYLES 3

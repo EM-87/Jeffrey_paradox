@@ -10,6 +10,7 @@
  *               what rings
  *   help.c      what the hints say on each of them
  *   sleep.c     the console asleep, and when it goes to sleep by itself
+ *   chimes.c    what the clock sounds like by itself
  *
  * A card is a few functions: draw it all, in `back` (stage.h) and whatever
  * else it keeps; bring it up to date; and take its buttons. One with a dial
@@ -116,9 +117,21 @@ void sleep_tick(void);
 void sleep_rung(void);
 void sleep_heard(int by_hand);
 
+/* ---- what is heard (chimes.c) ---------------------------------------------------- */
+/* Every frame: the hours, the tick and the beep, each on its second. */
+void chimes_tick(void);
+void cards_turned(unsigned cells);   /* the digits' that begin to, a bit each */
+void hands_wound(long long before, long long after, int hand);     /* seconds Q8; WIND_* */
+void click(int times);
+void cuckoo(void);
+void cheated(void);
+/* What the settings' row is about, and an alarm's sound, to choose by. */
+void chimes_example(int row);
+void alarm_example(int sound);
+
 /* ---- shared by the cards ------------------------------------------------------- */
-/* The settings are on the row that says how dark the night is. */
-int settings_asks_dark(void);
+/* The settings' row that is being asked about (ST_*), or -1. */
+int settings_asked(void);
 /* The dial everyone is to wear, from the save. */
 void apply_look(void);
 const Theme *theme_now(void);

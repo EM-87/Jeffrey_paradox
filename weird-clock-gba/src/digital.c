@@ -567,6 +567,7 @@ void digital_open(Digital *d, int style, const Theme *theme, const char *hhmmss,
 int digital_step(Digital *d, const char *hhmmss, int ms, int star_ms, u16 *fb, Rect *dirty)
 {
     int n = 0, style = d->style, of = CHANGE_MS[style];
+    d->began = 0;
     for (int i = 0; i < DCELLS; i++) {
         if (style == DS_LUMITIME && i >= 4) continue;
         Rect c = digital_cell(style, i);
@@ -575,6 +576,7 @@ int digital_step(Digital *d, const char *hhmmss, int ms, int star_ms, u16 *fb, R
             d->shown[i] = hhmmss[i];
             d->t0[i] = ms;
             d->past[i] = 0;
+            d->began |= 1u << i;
         }
         if (d->t0[i] < 0) continue;
         int t = ms - d->t0[i], from = d->from[i], to = d->shown[i];

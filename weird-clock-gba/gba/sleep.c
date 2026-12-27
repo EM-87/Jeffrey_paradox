@@ -12,6 +12,7 @@
 #include "app.h"
 #include "frame.h"
 #include "power.h"
+#include "sound.h"
 #include "../src/napui.h"
 #include "../src/settings.h"
 
@@ -130,7 +131,7 @@ static void asleep_update(void)
     if (!deep) return;
     still = in.held ? 0 : still + in.frames;
     if (wait > 0) { wait -= in.frames; return; }
-    if (still < 12 || failed >= 8 || veil_busy() || !clock_settled()) return;
+    if (still < 12 || failed >= 8 || veil_busy() || sound_busy() || !clock_settled()) return;
     u32 at = next_due(), before;
     if (at != NEVER && at < now_secs + SOON) return;
     watches_save();

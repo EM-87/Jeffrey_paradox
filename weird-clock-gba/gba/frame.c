@@ -1,6 +1,7 @@
 /* frame.c — see frame.h. */
 #include "frame.h"
 #include "hw.h"
+#include "sound.h"
 #include "../src/render.h"
 
 static volatile u32 vblanks;
@@ -12,14 +13,8 @@ static volatile signed char dim, dim_end;
  * (stage.c). */
 #define MIX(v) (u16)((v) * (16 - dim) / 16 | (16 - (v)) << 8)
 
-/* From internal memory, as ARM code: the BIOS calls it with the processor's
- * state saved, on the interrupts' stack. */
-__attribute__((section(".iwram"), target("arm"), noinline))
-static void on_vblank(void)
+HOT_NEAR static void on_vblank(void)
 {
-    u16 f = (u16)(IE & IF);
-    IF = f;
-    BIOS_IF |= f;
     vblanks++;
     u16 k = (u16)(~KEYINPUT & 0x3FF);
     key_hit |= (u16)(k & ~key_was);
@@ -34,15 +29,28 @@ static void on_vblank(void)
     if (dim != dim_end && !(vblanks & 3)) dim = (signed char)(dim + (dim < dim_end ? 1 : -1));
 }
 
+/* From internal memory, as ARM code: the BIOS calls it with the processor's
+ * state saved, on the interrupts' stack. The sound's comes with a hurry and
+ * with some work, and the picture's goes between the two. */
+HOT_NEAR static void on_interrupt(void)
+{
+    u16 f = (u16)(IE & IF);
+    IF = f;
+    BIOS_IF |= f;
+    if (f & IRQ_TIMER1) sound_turned();
+    if (f & IRQ_VBLANK) on_vblank();
+    if (f & IRQ_TIMER1) sound_mix();
+}
+
 void frame_init(void)
 {
     TM2CNT = 0; TM3CNT = 0;
     TM2D = 0; TM3D = 0;
     TM3CNT = 0x84;                       /* counts timer 2's turns */
     TM2CNT = 0x80;                       /* every cycle */
-    BIOS_IRQ = (u32)on_vblank;
+    BIOS_IRQ = (u32)on_interrupt;
     DISPSTAT = 0x0008;                   /* an interrupt each vertical blank */
-    IE = 1;
+    IE = IRQ_VBLANK;
     IME = 1;
 }
 

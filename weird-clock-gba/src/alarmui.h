@@ -18,6 +18,7 @@
  *   days         LEFT / RIGHT the day, A puts it in or out; UP / DOWN every
  *                day, weekdays, weekends, once
  *   name         A: the keyboard (keyboard.h)
+ *   sound        UP / DOWN which, and A again
  *   snooze       UP / DOWN: none, 5 or 10 minutes
  *   limit        UP / DOWN: as often as liked, or 1, 2, 3, 5, 10 times
  *   delete       A (not on a new one)
@@ -53,8 +54,9 @@ int list_selected(const AlarmList *l, const Alarms *as);
 
 /* ---- the editor -------------------------------------------------------- */
 
-enum { F_TIME, F_DAYS, F_LABEL, F_SNOOZE, F_LIMIT, F_DELETE };
-enum { AE_EDITING, AE_SAVE, AE_CANCEL, AE_DELETE };
+enum { F_TIME, F_DAYS, F_LABEL, F_SOUND, F_SNOOZE, F_LIMIT, F_DELETE };
+/* AE_HEAR: still editing, and its sound is to be heard. */
+enum { AE_EDITING, AE_SAVE, AE_CANCEL, AE_DELETE, AE_HEAR };
 
 typedef struct {
     Alarm w;                 /* the alarm being edited */

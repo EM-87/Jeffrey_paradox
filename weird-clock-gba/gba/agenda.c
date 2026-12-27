@@ -95,7 +95,7 @@ static void begin(int idx, int rem, int minute, int snoozes)
     ring.minute = minute;
     ring.snoozes = snoozes;
     ring.waiting = 0;
-    alarm_start(in.now, RING_MS);
+    alarm_start(rem ? SOUND_BELLS : alarms.a[idx].sound, in.now, RING_MS);
     dock_none();
     go(MODE_RING, DISSOLVE);
     in.hit = in.released = 0;
@@ -254,6 +254,8 @@ static void editor_touched(void)
     if (in.hit || in.released || (in.held & (K_UP | K_DOWN | K_LEFT | K_RIGHT))) stale = 1;
 }
 
+static int heard;                    /* its sound was asked for, and may be sounding yet */
+
 static void alarm_form(void) { alarmui_draw_edit(back, &ed); }
 
 static void alarm_edit_draw(void)
@@ -269,8 +271,11 @@ static void alarm_edit_update(void) { editor_update(ed.typing, edit_minute(&ed),
 
 static void alarm_edit_keys(void)
 {
-    int res = edit_step(&ed, in.held, in.hit, in.released);
-    if (res == AE_EDITING) { editor_touched(); return; }
+    int res = edit_step(&ed, in.held, in.hit, in.released), hearing = ed.field == F_SOUND;
+    if (res == AE_HEAR) alarm_example(ed.w.sound);
+    else if (in.hit && heard) sound_hush();
+    heard = hearing && (res == AE_HEAR || (heard && !in.hit));
+    if (res == AE_EDITING || res == AE_HEAR) { editor_touched(); return; }
     int at = ed.slot >= 0 ? ed.slot : new_slot;
     if (res == AE_SAVE) {
         /* Kept, and on: whoever edits an alarm means it to ring. */

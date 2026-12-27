@@ -348,7 +348,7 @@ static void zone_tick(void)
  * will be, while that is being chosen. */
 static void night_tick(void)
 {
-    int asked = settings_asks_dark();
+    int asked = settings_asked() == ST_DIM;
     dim_to(scr.mode != MODE_RING && !watches_sounding() && (asked || settings_night(&sd, now_secs))
            ? settings_dim(&sd) : 0);
 }
@@ -415,6 +415,7 @@ int main(void)
         zone_tick();
         ring_tick();
         watches_tick();
+        chimes_tick();
         night_tick();
         sleep_tick();
         if (in.hit & K_SELECT) {

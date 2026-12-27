@@ -20,9 +20,6 @@ static int called(void)
 
 int power_wakes(void)
 {
-#ifdef WAKES                                 /* for a bench that has no such cartridge */
-    return WAKES;
-#endif
     DateTime was, is;
     for (int i = 0; i < 2; i++) {
         if (!rtc_read(&was)) return WAKE_NO;

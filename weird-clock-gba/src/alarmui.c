@@ -99,11 +99,13 @@ int edit_minute(const AlarmEdit *e)
     return e->w.times[t];
 }
 
-static int nfields(const AlarmEdit *e) { return e->slot >= 0 && e->slot < MAX_ALARMS ? 6 : 5; }
+static int nfields(const AlarmEdit *e) { return e->slot >= 0 && e->slot < MAX_ALARMS ? 7 : 6; }
 
 static const int SNOOZES[] = {0, 5, 10};
 static const int LIMITS[] = {0, 1, 2, 3, 5, 10};
 static const int PRESETS[] = {ALL_DAYS, WEEKDAYS, WEEKENDS, 0};
+static const char *const SOUND_NAME[ALARM_SOUNDS] = {
+    "Campanas", "Pitido", "Ring", "Gallo", "Serpiente", "Lobos", "Perro", "Bebé"};
 
 static int step_in(const int *v, int n, int cur, int d)
 {
@@ -173,6 +175,10 @@ int edit_step(AlarmEdit *e, unsigned held, unsigned hit, unsigned released)
         break;
     case F_LABEL:
         if (tap) { kb_open(&e->kb, w->label, LABEL_LEN); e->typing = 1; }
+        break;
+    case F_SOUND:
+        if (fire && ud) w->sound = (u8)((w->sound + ALARM_SOUNDS - ud) % ALARM_SOUNDS);
+        if ((fire && ud) || tap) return AE_HEAR;
         break;
     case F_SNOOZE:
         if (fire && ud) w->snooze = (u8)step_in(SNOOZES, 3, w->snooze, ud);
@@ -377,10 +383,13 @@ void alarmui_draw_edit(u16 *fb, const AlarmEdit *e)
     *p = 0;
     form_hour(fb, there ? w->times[e->t] : -1, buf, e->field == F_TIME);
     draw_days(fb, e, COLUMN_TOP);
-    Rect r = form_line(1);
-    r.y0 += 4; r.y1 += 4;
-#define NEXT r.y0 += FORM_ROW_H + 1, r.y1 += FORM_ROW_H + 1
+    /* Five rows between the days and the foot. */
+#define ROW 14
+    Rect r = {COLUMN_LEFT, COLUMN_TOP + 19, COLUMN_RIGHT, COLUMN_TOP + 19 + ROW};
+#define NEXT r.y0 += ROW, r.y1 += ROW
     form_row(fb, r, "Nombre", w->label[0] ? w->label : "ninguno", e->field == F_LABEL, 0);
+    NEXT;
+    form_row(fb, r, "Sonido", SOUND_NAME[w->sound % ALARM_SOUNDS], e->field == F_SOUND, 0);
     NEXT;
     p = buf;
     if (w->snooze) { p = w_num(p, w->snooze); p = w_str(p, " min"); }
@@ -394,7 +403,7 @@ void alarmui_draw_edit(u16 *fb, const AlarmEdit *e)
     *p = 0;
     form_row(fb, r, "Como mucho", buf, e->field == F_LIMIT, !w->snooze);
     NEXT;
-    if (nfields(e) > 5) form_delete(fb, r, e->field == F_DELETE);
+    if (nfields(e) > 6) form_delete(fb, r, e->field == F_DELETE);
 
     const char *h = "";
     switch (e->field) {
@@ -405,6 +414,7 @@ void alarmui_draw_edit(u16 *fb, const AlarmEdit *e)
         break;
     case F_DAYS: h = GLR " día   " GA " sí o no   " GUD " laborables, todos…"; break;
     case F_LABEL: h = GA " escribirlo"; break;
+    case F_SOUND: h = GUD " cambiar   " GA " oírlo"; break;
     case F_SNOOZE: case F_LIMIT: h = GUD " cambiar"; break;
     case F_DELETE: h = GA " eliminar esta alarma"; break;
     }

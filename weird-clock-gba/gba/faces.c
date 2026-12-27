@@ -175,10 +175,11 @@ static void clock_keys(void)
     /* Once for every frame that went by: when drawing takes longer than one
      * (the hour hand wound fast), the hands still turn, and the spring still
      * swings, at their own speed. */
-    long long t = live();
+    long long t = live(), was = live_was + wind.x;
     for (int i = 0; i < in.frames; i++)
         wind_step(&wind, in.held, i ? 0 : (int)(t - live_was), scr.dial.hours);
     live_was = t;
+    if (wind_busy(&wind)) hands_wound(was, t + wind.x, wind.hand);
 }
 
 const Card CLOCK_CARD = {clock_draw, clock_update, clock_keys, clock_settle, PAGE_BG};
@@ -217,7 +218,9 @@ static int digital_move(Rect *dirty)
     char now[DCELLS + 1];
     hhmmss(now, now_secs);
     int star = (int)(now_secs % 480u) * 1000 + (in.frac * 1000 >> 16);
-    return digital_step(&dg, now, (int)in.now, star, back, dirty);
+    int n = digital_step(&dg, now, (int)in.now, star, back, dirty);
+    if (dg.style == DS_CARD && dg.began) cards_turned(dg.began);
+    return n;
 }
 
 static void digital_draw(void)
@@ -530,7 +533,7 @@ static SettingsUI setui;
 static int setui_open;           /* they have been opened, and not closed since */
 static int list_stale;
 
-int settings_asks_dark(void) { return scr.mode == MODE_SETTINGS && setui.row == ST_DIM; }
+int settings_asked(void) { return scr.mode == MODE_SETTINGS ? setui.row : -1; }
 
 static void settings_card_draw(void)
 {
@@ -605,6 +608,13 @@ static void settings_card_keys(void)
     case SET_KEPT:
         save_now();
         list_stale = 1;
+        break;
+    case SET_HEARD:
+        save_now();
+        list_stale = 1;
+        /* fall through */
+    case SET_HEAR:
+        chimes_example(setui.row);
         break;
     case SET_MOVED:
         list_stale = 1;

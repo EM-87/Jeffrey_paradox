@@ -36,6 +36,8 @@
 #include "../src/keyboard.h"
 #include "../src/remindui.h"
 #include "../src/calendar.h"
+#include "../src/bells.h"
+#include "../src/mix.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -862,9 +864,18 @@ static void test_alarmui(void)
     CHECK(e.typing && !strcmp(e.kb.text, "Wa"));
     CHECK(edit_press(&e, K_START) == AE_EDITING && !e.typing && !strcmp(e.w.label, "Wa"));
     edit_press(&e, K_R);
+    /* What it sounds like: heard as it is chosen, and again with A. */
+    CHECK(e.field == F_SOUND && e.w.sound == SOUND_BELLS);
+    CHECK(edit_step(&e, K_UP, K_UP, 0) == AE_HEAR && e.w.sound == SOUND_BABY);
+    edit_step(&e, 0, 0, K_UP);
+    CHECK(edit_step(&e, K_DOWN, K_DOWN, 0) == AE_HEAR && e.w.sound == SOUND_BELLS);
+    edit_step(&e, 0, 0, K_DOWN);
+    edit_step(&e, K_A, K_A, 0);
+    CHECK(edit_step(&e, 0, 0, K_A) == AE_HEAR && e.w.sound == SOUND_BELLS);
+    edit_press(&e, K_R);
     edit_press(&e, K_UP);
     CHECK(e.w.snooze == 10);
-    edit_press(&e, K_L); edit_press(&e, K_L); edit_press(&e, K_L); edit_press(&e, K_L);
+    edit_press(&e, K_L); edit_press(&e, K_L); edit_press(&e, K_L); edit_press(&e, K_L); edit_press(&e, K_L);
     CHECK(e.field == F_DELETE);
     CHECK(edit_press(&e, K_A) == AE_DELETE);
     CHECK(edit_press(&e, K_START) == AE_SAVE);
@@ -1490,6 +1501,14 @@ static void test_settings(void)
     set_press(&u, K_UP, &d);
     CHECK(u.row == ST_NAP && !settings_nap(&d) && set_press(&u, K_A, &d) == SET_KEPT && settings_nap(&d) == 1);
     CHECK(set_press(&u, K_LEFT, &d) == SET_KEPT && set_press(&u, K_LEFT, &d) == SET_KEPT && settings_nap(&d) == 60);
+    /* What sounds is heard as it is chosen, and A only hears it again. */
+    u.row = ST_CHIMES;
+    CHECK(set_press(&u, K_LEFT, &d) == SET_HEARD && d.chimes == CHIME_QUARTERS);
+    CHECK(set_press(&u, K_A, &d) == SET_HEAR && d.chimes == CHIME_QUARTERS);
+    set_press(&u, K_DOWN, &d);
+    for (int i = 0; i < BELLS; i++) CHECK(set_press(&u, K_RIGHT, &d) == SET_HEARD && d.bell == (i + 1) % BELLS);
+    set_press(&u, K_DOWN, &d);
+    CHECK(set_press(&u, K_A, &d) == SET_KEPT && d.tick == 1);
     u.row = ST_SKY;
     CHECK(set_press(&u, K_DOWN, &d) == SET_NONE);
     CHECK(set_press(&u, K_A, &d) == SET_LOOK && d.no_sky == 1);
@@ -2087,8 +2106,150 @@ static void test_hemisphere(void)
     CHECK(fabs(e.zone_lon - 15.0) < 1e-9);
 }
 
+/* ---- what is heard ------------------------------------------------------------- */
+
+/* The strokes of a peal, in all, and when the last begins. */
+static int strokes(int bell, int chimes, int hour, int minute, int *last)
+{
+    Ring r[RINGS];
+    int n = bells_peal(bell, chimes, hour, minute, r), all = 0;
+    *last = 0;
+    for (int i = 0; i < n; i++) {
+        int at = r[i].at + (r[i].times - 1) * r[i].every;
+        all += r[i].times;
+        if (at > *last) *last = at;
+    }
+    return all;
+}
+
+static void test_bells(void)
+{
+    int last;
+    Ring r[RINGS];
+    /* Nothing, unless it is asked for; and then only at its minutes. */
+    for (int b = 0; b < BELLS; b++) {
+        CHECK(!bells_peal(b, CHIME_NONE, 12, 0, r));
+        for (int m = 0; m < 60; m++) {
+            CHECK(!bells_peal(b, CHIME_HOURS, 5, m, r) == (m != 0 && !(b == BELL_SHIP && m == 30)));
+            CHECK(!bells_peal(b, CHIME_HALVES, 5, m, r) == (m % 30 != 0));
+            CHECK(!bells_peal(b, CHIME_QUARTERS, 5, m, r) == (m % (b == BELL_SHIP ? 30 : 15) != 0));
+        }
+    }
+    /* A wall clock counts to twelve, and strikes the half once. */
+    CHECK(strokes(BELL_COUNT, CHIME_HOURS, 0, 0, &last) == 12 && last == 11 * 1300);
+    CHECK(strokes(BELL_COUNT, CHIME_HOURS, 12, 0, &last) == 12);
+    CHECK(strokes(BELL_COUNT, CHIME_HOURS, 13, 0, &last) == 1 && last == 0);
+    CHECK(strokes(BELL_COUNT, CHIME_HALVES, 13, 30, &last) == 1);
+    /* The quarters are pairs, one the first and three the last. */
+    CHECK(strokes(BELL_COUNT, CHIME_QUARTERS, 9, 15, &last) == 2 && last == 170);
+    CHECK(strokes(BELL_COUNT, CHIME_QUARTERS, 9, 45, &last) == 6 && last == 2 * 620 + 170);
+    /* A ship's: eight at noon, at four and at eight; one at half past twelve
+     * and seven at half past three, in pairs and one alone. */
+    CHECK(strokes(BELL_SHIP, CHIME_HOURS, 12, 0, &last) == 8 && last == 3 * 1500 + 400);
+    CHECK(strokes(BELL_SHIP, CHIME_HOURS, 16, 0, &last) == 8);
+    CHECK(strokes(BELL_SHIP, CHIME_HOURS, 20, 0, &last) == 8);
+    CHECK(strokes(BELL_SHIP, CHIME_HOURS, 12, 30, &last) == 1);
+    CHECK(strokes(BELL_SHIP, CHIME_HOURS, 15, 30, &last) == 7 && last == 3 * 1500);
+    CHECK(strokes(BELL_GONG, CHIME_HOURS, 11, 0, &last) == 1);
+    /* The horn's last is the long one, even when it is the only one. */
+    CHECK(bells_peal(BELL_HORN, CHIME_HOURS, 1, 0, r) == 1 && r[0].what == SND_HORN_LAST);
+    CHECK(bells_peal(BELL_HORN, CHIME_HOURS, 3, 0, r) == 2 && r[0].what == SND_HORN && r[0].times == 2);
+    CHECK(r[1].what == SND_HORN_LAST && r[1].at == 1900);
+    CHECK(strokes(BELL_BEEP, CHIME_HOURS, 23, 0, &last) == 11 && last == 2000);
+    /* An alarm's is over before it begins again. */
+    for (int s = 0; s < ALARM_SOUNDS; s++) {
+        int again, n = bells_alarm(s, r, &again);
+        CHECK(n >= 1 && bells_ms(r, n) < again && again < bells_ms(r, n) + 3200);
+    }
+}
+
+static s8 heard[1 << 19];
+
+/* All there is to hear, from now on: how many samples until it is over. */
+static int hear(Mixer *m)
+{
+    int n = 0, more;
+    do {
+        more = mix_run(m, heard + n);
+        n += MIX_OUT;
+    } while (more && n + MIX_OUT <= (int)sizeof heard);
+    return n;
+}
+
+static int first_sound(int from, int n)
+{
+    while (from < n && heard[from] < 3 && heard[from] > -3) from++;
+    return from;
+}
+
+static void test_mix(void)
+{
+    static Mixer m;
+    memset(&m, 0, sizeof m);
+    /* Nothing to hear is nothing, and says so at once. */
+    int n = hear(&m), top = 0;
+    CHECK(n == 3 * MIX_OUT);
+    for (int i = 0; i < n; i++) CHECK(!heard[i]);
+    /* A tick at its sample, and the next ones to the sample; the picture's
+     * own time in between is nobody's. */
+    mix_cue(&m, SND_TICK, 256, m.now + 1000, 3, MIX_MS(100));
+    n = hear(&m);
+    int a = first_sound(0, n), b = first_sound(a + 2000, n), c = first_sound(b + 2000, n);
+    CHECK(a >= 2000 && a <= 2016);
+    CHECK(b - a == (MIX_MS(100) & ~1) * 2 && c - b == b - a);
+    /* What is asked for too late sounds with the next lot. */
+    mix_cue(&m, SND_TICK, 256, m.now - 5000, 1, 0);
+    n = hear(&m);
+    CHECK(first_sound(0, n) < 16);
+    /* Each by itself: as long as it says, as loud as it can be told, not cut
+     * at the top, and silence after it. */
+    for (int s = 0; s < SOUNDS; s++) {
+        mix_cue(&m, s, 256, m.now, 1, 0);
+        n = hear(&m);
+        int most = 0, cut = 0, ms = mix_ms(s);
+        for (int i = 0; i < n; i++) { if (abs(heard[i]) > most) most = abs(heard[i]); cut += abs(heard[i]) >= 127; }
+        CHECK(most >= 9 && cut < 40);
+        CHECK(abs(n * 1000 / (2 * MIX_RATE) - ms) < 40);
+        CHECK(!heard[n - 1] && !heard[n - 200]);
+        if (most > top) top = most;
+    }
+    CHECK(top > 120);
+    /* Half as loud is half. */
+    int loud[2];
+    for (int k = 0; k < 2; k++) {
+        mix_cue(&m, SND_GONG, k ? 128 : 256, m.now, 1, 0);
+        n = hear(&m);
+        loud[k] = 0;
+        for (int i = 0; i < n; i++) loud[k] += abs(heard[i]);
+    }
+    CHECK(abs(loud[0] - 2 * loud[1]) < loud[0] / 20);
+    /* Hushed, it dies away in a moment, and what was to come does not. */
+    mix_cue(&m, SND_GONG, 256, m.now, 1, 0);
+    mix_cue(&m, SND_GONG, 256, m.now + 8000, 1, 0);
+    for (int i = 0; i < 20; i++) mix_run(&m, heard);
+    mix_hush(&m);
+    n = hear(&m);
+    CHECK(n < 2 * MIX_RATE / 10);
+    /* More at a time than there are voices: the one with the least to say
+     * makes way, and nothing breaks. */
+    for (int i = 0; i < CUES; i++) mix_cue(&m, i & 1 ? SND_TICK : SND_COUNT, 60, m.now + (u32)i * 40, 1, 0);
+    n = hear(&m);
+    CHECK(abs(n * 1000 / (2 * MIX_RATE) - mix_ms(SND_COUNT)) < 80);
+    /* The square wave's: only that it begins, and with which. */
+    mix_cue(&m, SND_PULSE, 200, m.now + 5, 2, MIX_MS(160));
+    int begun[2] = {-1, -1}, k = 0, lot = 0;
+    do {
+        n = mix_run(&m, heard);
+        if (m.pip && k < 2) { CHECK(m.pip == SND_PULSE - SOUNDS + 1 && m.pip_vol == 200); begun[k++] = lot; }
+        lot++;
+    } while (n);
+    CHECK(k == 2 && begun[0] == 0 && begun[1] == 20);
+}
+
 int main(void)
 {
+    test_bells();
+    test_mix();
     test_place();
     test_placeui();
     test_around();
