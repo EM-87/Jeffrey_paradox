@@ -3,7 +3,6 @@
 #include "frame.h"
 #include "hw.h"
 #include "rtc.h"
-#include "sound.h"
 
 #define MS (CYCLES_PER_SECOND / 1000)
 
@@ -48,20 +47,20 @@ int power_wakes(void)
 static unsigned stop(int cartridge)
 {
     u16 shown = DISPCNT, enabled = IE;
-    sound_off();
-    frame_wait();                        /* between two pictures: the blank is not seen */
+    frame_wait();
     DISPCNT = 0x0080;                    /* a stopped picture would go on spending */
     KEYCNT = 0x43FF;                     /* any of the ten */
     IE = (u16)(IRQ_KEYS | (cartridge ? IRQ_PAK : 0));
     IF = 0xFFFF;
     __asm__ volatile("swi 3" ::: "r0", "r1", "r2", "r3", "cc", "memory");
+    /* It goes on from the same line, between two pictures. Without one the
+     * screen is white: left so for a frame it would be a flash in the dark,
+     * every minute for some. */
+    DISPCNT = shown;
     unsigned keys = ~KEYINPUT & 0x3FFu;
     KEYCNT = 0;
     IF = 0xFFFF;
     IE = enabled;
-    sound_on();
-    frame_wait();
-    DISPCNT = shown;
     return keys;
 }
 

@@ -65,6 +65,9 @@ void form_new(u16 *fb);
 Rect form_card_rect(int row);
 void form_card(u16 *fb, int row, int on);
 void form_scroll(u16 *fb, int top, int n);
+/* The same for the rows of a form, so many in sight from a height to
+ * another. */
+void form_bar(u16 *fb, int y0, int y1, int top, int shown, int n);
 /* Nothing in it: an icon and a line in the middle. */
 void form_empty(u16 *fb, int icon, const char *line, const char *how);
 

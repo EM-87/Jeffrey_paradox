@@ -13,8 +13,8 @@
  *
  * Without the inverter the pin goes up when the alarm is let go, which is
  * no use; but the same chip can pull it down and let it go every minute, and
- * then the console wakes once a minute, for two frames, to see whether it
- * is time: a wire and a resistor are enough. */
+ * then the console wakes once a minute, for a frame, to see whether it is
+ * time: a wire and a resistor are enough. */
 #ifndef POWER_H
 #define POWER_H
 
@@ -25,7 +25,8 @@ int power_wakes(void);
 
 /* Asleep, now, until a button is pressed; or, if the cartridge is to call,
  * until it does: at that minute of the day (by its own clock), or before.
- * Every button has to be up. The buttons down as it woke, or 0: some
+ * Every button has to be up, the sound off (sound_off) and the screen as it
+ * is to be seen on waking: black. The buttons down as it woke, or 0: some
  * emulators and flash cartridges come back at once. */
 unsigned power_stop(void);
 unsigned power_stop_until(int how, int minute_of_day);

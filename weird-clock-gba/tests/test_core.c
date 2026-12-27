@@ -42,6 +42,8 @@
 #include "../src/newyear.h"
 #include "../src/nighttab.h"
 #include "../src/snowfall.h"
+#include "../src/dawn.h"
+#include "../src/mission.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -759,7 +761,7 @@ static void test_save(void)
         }
         CHECK(same);
         /* One from before they were kept has none of them. */
-        int ten = 11 + MAX_ALARMS;
+        int eleven = 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
         int before = n - 2 - ten - (1 + 6 + 1 + 6 + 6 + 4 + 4 + 4 + 1 + 1 + MAX_LAPS * 13) - 2 - 2 * CITIES;
         CHECK(as_version(buf, 8, before) && save_unpack(&e, buf) && e.hemi_view == 2 && !e.on_watch);
         CHECK(!e.watches.sw_running && !e.watches.cd_running && !e.watches.nlaps && !e.watches.sw_ms);
@@ -767,11 +769,19 @@ static void test_save(void)
         d.nap = 3; d.dim = 2; d.night_from = 0; d.night_to = 23; d.chimes = CHIME_QUARTERS; d.bell = BELL_HORN;
         d.hush = 2; d.tick = d.flips = d.no_party = 1; d.beep = 2;
         d.alarms.a[4].sound = SOUND_ROOSTER;
+        d.no_rise = 1;
+        for (int i = 0; i < MAX_ALARMS; i++) { d.alarms.a[i].dawn = (u8)(i % DAWNS); d.alarms.a[i].mission = (u8)(i % (MISSION_LEVELS + 1)); }
         n = save_pack(&d, buf);
         CHECK(n <= SAVE_BYTES && save_unpack(&e, buf));
+        CHECK(e.no_rise == 1);
+        for (int i = 0; i < MAX_ALARMS; i++) CHECK(e.alarms.a[i].dawn == i % DAWNS && e.alarms.a[i].mission == i % (MISSION_LEVELS + 1));
         CHECK(e.nap == 3 && e.dim == 2 && e.night_from == 0 && e.night_to == 23 && e.chimes == CHIME_QUARTERS);
         CHECK(e.bell == BELL_HORN && e.hush == 2 && e.tick && e.flips && e.no_party && e.beep == 2);
         CHECK(e.alarms.a[4].sound == SOUND_ROOSTER && !e.alarms.a[5].sound && e.on_watch == 2);
+        /* From before the dawns and the sums: it had neither, and it rises. */
+        CHECK(as_version(buf, 10, n - 2 - eleven) && save_unpack(&e, buf));
+        CHECK(e.nap == 3 && e.beep == 2 && e.alarms.a[4].sound == SOUND_ROOSTER && !e.no_rise);
+        for (int i = 0; i < MAX_ALARMS; i++) CHECK(!e.alarms.a[i].dawn && !e.alarms.a[i].mission);
         CHECK(as_version(buf, 9, n - 2 - ten) && save_unpack(&e, buf));
         CHECK(!e.nap && !e.dim && e.night_from == 22 && e.night_to == 7 && !e.chimes && !e.alarms.a[4].sound);
         CHECK(e.on_watch == 2 && e.watches.nlaps == MAX_LAPS && e.alarms.a[11].used);
@@ -831,6 +841,15 @@ static void test_alarmui(void)
     CHECK(!as.a[1].enabled && !l.offer);
     CHECK(list_press(&l, &as, K_A, wed, &slot) == LIST_EDIT && slot == 1);
     CHECK(list_press(&l, &as, K_R, wed, &slot) == LIST_NEW && slot == 2);
+    /* One that comes back: the first L calls that off, and nothing else; the
+     * next is the switch's again. Of another, L is its switch from the start. */
+    list_press(&l, &as, K_L, wed, &slot);
+    CHECK(as.a[1].enabled);
+    l.again = 1; l.again_at = wed + 300;
+    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED && l.again == -1 && as.a[1].enabled && !l.offer);
+    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED && !as.a[1].enabled);
+    l.again = 0;
+    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED && as.a[1].enabled && l.again == 0);
 
     /* The editor. */
     AlarmEdit e;
@@ -876,17 +895,36 @@ static void test_alarmui(void)
     edit_step(&e, 0, 0, K_DOWN);
     edit_step(&e, K_A, K_A, 0);
     CHECK(edit_step(&e, 0, 0, K_A) == AE_HEAR && e.w.sound == SOUND_BELLS);
+    /* The day that breaks before it: with one, A shows it. */
+    edit_press(&e, K_R);
+    CHECK(e.field == F_DAWN && !e.w.dawn && edit_press(&e, K_A) == AE_EDITING);
+    edit_press(&e, K_DOWN);
+    CHECK(!e.w.dawn);
+    for (int i = 0; i < DAWNS + 2; i++) edit_press(&e, K_UP);
+    CHECK(e.w.dawn == DAWNS - 1 && edit_press(&e, K_A) == AE_SEE);
     edit_press(&e, K_R);
     edit_press(&e, K_UP);
-    CHECK(e.w.snooze == 10);
-    edit_press(&e, K_L); edit_press(&e, K_L); edit_press(&e, K_L); edit_press(&e, K_L); edit_press(&e, K_L);
+    CHECK(e.field == F_SNOOZE && e.w.snooze == 10);
+    /* And the sum that stops it, the same. */
+    edit_press(&e, K_R); edit_press(&e, K_R);
+    CHECK(e.field == F_MISSION && !e.w.mission && edit_press(&e, K_A) == AE_EDITING);
+    for (int i = 0; i < MISSION_LEVELS + 2; i++) edit_press(&e, K_UP);
+    CHECK(e.w.mission == MISSION_LEVELS && edit_press(&e, K_A) == AE_TRY);
+    edit_press(&e, K_R);
+    CHECK(e.field == F_DELETE);
+    /* Whichever it is, it is in sight; and from the last to the first. */
+    for (int i = 0; i < 2 * (F_DELETE + 1); i++) {
+        CHECK(e.top >= 0 && e.top <= F_DELETE - F_LABEL + 1 - 5);
+        CHECK(e.field < F_LABEL || (e.field - F_LABEL >= e.top && e.field - F_LABEL < e.top + 5));
+        edit_press(&e, i < F_DELETE + 1 ? K_R : K_L);
+    }
     CHECK(e.field == F_DELETE);
     CHECK(edit_press(&e, K_A) == AE_DELETE);
     CHECK(edit_press(&e, K_START) == AE_SAVE);
     /* A new one has no delete. */
     edit_open(&e, &as, -1, 9, 8 * 60);
     edit_press(&e, K_L);
-    CHECK(e.field == F_LIMIT && e.w.id == 9 && e.w.times[0] == 480);
+    CHECK(e.field == F_MISSION && e.w.id == 9 && e.w.times[0] == 480 && !e.w.dawn && !e.w.mission);
 
     char buf[48];
     alarm_label(buf, &as.a[0], wed);
@@ -1691,6 +1729,7 @@ static Alarms pas;
 static Reminders prs;
 static SaveData psd;
 static PlaceUI pp;
+static Mission pm;
 static u32 pnow;
 
 static void draw_form(u16 *fb, int which)
@@ -1703,6 +1742,7 @@ static void draw_form(u16 *fb, int which)
     case 4: setclock_draw(fb, &ps, SOURCE_RTC_LOST); break;
     case 5: settings_draw(fb, &pu, &psd, pnow, SOURCE_RTC); break;
     case 6: placeui_draw(fb, &pp, PLACE_HOME, pnow); break;
+    case 7: mission_draw(fb, &pm, "Medicinas · 07:00"); break;
     }
 }
 
@@ -1720,7 +1760,7 @@ static void test_only_what_changed(void)
         prs.r[i].repeat = (u8)(i % REPEATS);
     }
     u32 seed = 7;
-    for (int which = 0; which < 7; which++) {
+    for (int which = 0; which < 8; which++) {
         int differ = 0, drawn = 0;
         list_open(&pl);
         edit_open(&pe, &pas, 1, 0, 0);
@@ -1728,6 +1768,7 @@ static void test_only_what_changed(void)
         day_open(&pd, 2026, 12, 26);
         setclock_open(&ps, pnow);
         settings_open(&pu);
+        mission_open(&pm, 5, 99);
         { static SaveData at; save_defaults(&at); at.place = 14; at.city[1] = 3; placeui_open(&pp, &at, -1); }
         memset(fb_a, 0, sizeof fb_a);
         memset(fb_b, 0, sizeof fb_b);
@@ -1748,6 +1789,7 @@ static void test_only_what_changed(void)
                 case 4: setclock_step(&ps, held, hit); break;
                 case 5: settings_step(&pu, held, hit, &psd); break;
                 case 6: placeui_step(&pp, held, hit, PLACE_HOME, place_to_utc(&PLACES[PLACE_HOME], pnow)); break;
+                case 7: mission_step(&pm, held, hit); mission_pass(&pm, 1 + (int)(seed >> 24) % 9); pm.yes = 0; break;
                 }
             }
             if (n % 40 == 39) pnow += 60;
@@ -2624,8 +2666,192 @@ static void test_snowfall(void)
     }
 }
 
+/* How well one colour reads on another: what the web asks of a text (WCAG),
+ * from 1, not at all, to 21. */
+static double light_of(u16 c)
+{
+    double l = 0;
+    static const double SHARE[3] = {.2126, .7152, .0722};
+    for (int i = 0; i < 3; i++) {
+        double v = (c >> 5 * i & 31) / 31.0;
+        l += SHARE[i] * (v <= .04045 ? v / 12.92 : pow((v + .055) / 1.055, 2.4));
+    }
+    return l + .05;
+}
+static double reads(u16 a, u16 b) { double p = light_of(a), q = light_of(b); return p > q ? p / q : q / p; }
+
+static void test_dawn(void)
+{
+    static const int MIN[] = {0, 1, 3, 5, 10};
+    for (int i = 0; i < DAWNS; i++) CHECK(dawn_minutes(i) == MIN[i]);
+    CHECK(!dawn_minutes(-1) && !dawn_minutes(DAWNS) && !dawn_minutes(200));
+    /* It only gets lighter, from none to all of it, and slowly at first. */
+    for (int i = 1; i < DAWNS; i++) {
+        ms_t of = MIN[i] * 60000LL;
+        int last = 0, back = 0, jump = 0;
+        CHECK(dawn_light(-5, of) == 0 && dawn_light(0, of) == 0 && dawn_light(of, of) == DAYLIGHT && dawn_light(of * 9, of) == DAYLIGHT);
+        CHECK(dawn_light(of / 4, of) < DAYLIGHT / 6 && dawn_light(of / 2, of) < DAYLIGHT / 2 - DAYLIGHT / 10);
+        for (ms_t t = 0; t <= of; t += of / 1000) {
+            int l = dawn_light(t, of);
+            back += l < last;
+            if (l - last > jump) jump = l - last;
+            last = l;
+        }
+        CHECK(!back && jump <= 4);
+    }
+    /* So does the sky, all over; it is the same on both sides, but for the
+     * chequer; and what is written on it can be read, once there is light. */
+    double was[3] = {0, 0, 0}, time = 99, less = 99;
+    int darker = 0, uneven = 0;
+    for (int l = 0; l <= DAYLIGHT; l += 16) {
+        dawn_sky(fb_a, l);
+        for (int part = 0; part < 3; part++) {
+            double sum = 0;
+            for (int y = part * 54; y < part * 54 + 52; y++) for (int x = 0; x < SCR_W; x++) sum += light_of(fb_a[y * SCR_W + x]);
+            darker += sum < was[part] - 1;
+            was[part] = sum;
+        }
+        for (int y = 0; y < SCR_H; y++) for (int x = 0; x < 119; x++) {
+            u16 p = fb_a[y * SCR_W + 119 - x], q = fb_a[y * SCR_W + 120 + x];
+            for (int c = 0; c < 15; c += 5) uneven += abs((p >> c & 31) - (q >> c & 31)) > 2;
+        }
+        if (l < 160) continue;
+        for (int y = 62; y < 94; y++) for (int x = 64; x < 176; x++) { double r = reads(dawn_ink(l), fb_a[y * SCR_W + x]); if (r < time) time = r; }
+        for (int y = 98; y < 110; y++) for (int x = 78; x < 162; x++) { double r = reads(dawn_less(l), fb_a[y * SCR_W + x]); if (r < less) less = r; }
+    }
+    CHECK(!darker && !uneven);
+    CHECK(time > 2.5 && less > 2.5);
+    dawn_sky(fb_a, 0);
+    CHECK(light_of(fb_a[80 * SCR_W + 120]) < .055 && light_of(fb_a[159 * SCR_W + 120]) < .055);
+    dawn_sky(fb_a, DAYLIGHT + 50);
+    CHECK(fb_a[DAWN_SUN_Y * SCR_W + 120] == DAWN_SUN && light_of(fb_a[159 * SCR_W + 5]) > .8);
+}
+
+/* What is asked, worked out again from what it says. */
+static int worked_out(const Problem *p)
+{
+    const char *s = p->text;
+    char op = 0;
+    int v[3] = {0, 0, 0}, n = 0;
+    if ((u8)s[0] == 0xE2) {                                  /* a root */
+        int x = atoi(s + 3), r = 0;
+        while (r * r < x) r++;
+        return r * r == x ? r : -1;
+    }
+    for (; *s; s++) {
+        if (*s >= '0' && *s <= '9') v[n] = v[n] * 10 + *s - '0';
+        else if ((*s == '+' || *s == 'x') && !op) { op = *s; n++; }
+        else if ((u8)*s == 0xC3) { op = '*'; n++; }          /* times */
+    }
+    if (op == '+') return v[0] + v[1];
+    if (op == '*') return v[0] * v[1];
+    v[2] = atoi(p->more + 2);
+    return (v[2] - v[1]) % v[0] ? -1 : (v[2] - v[1]) / v[0];
+}
+
+/* From key to key to that one, and pressed. */
+static int pad(Mission *m, int key)
+{
+    int r = MS_NONE;
+    while (m->key % 3 != key % 3) { mission_step(m, K_RIGHT, K_RIGHT); mission_step(m, 0, 0); }
+    while (m->key / 3 != key / 3) { mission_step(m, K_DOWN, K_DOWN); mission_step(m, 0, 0); }
+    r = mission_step(m, K_A, K_A);
+    mission_step(m, 0, 0);
+    return r;
+}
+static int type_in(Mission *m, int v)
+{
+    char s[12];
+    snprintf(s, sizeof s, "%d", v);
+    for (char *c = s; *c; c++) if (pad(m, *c == '0' ? 10 : *c - '1') != MS_MOVED) return 0;
+    return !strcmp(m->typed, s);
+}
+
+static void test_mission(void)
+{
+    static const int MOST[] = {0, 9, 96, 171, 361, 31};
+    for (int level = 1; level <= MISSION_LEVELS; level++) {
+        u32 seed = (u32)level * 77u;
+        int wrong = 0, out = 0, wide = 0, two = 0, same = 0;
+        char last[12] = "";
+        for (int i = 0; i < 3000; i++) {
+            Problem p;
+            mission_problem(&p, level, &seed);
+            wrong += worked_out(&p) != p.answer;
+            out += p.answer < 1 || p.answer > MOST[level];
+            wide += text_px(&F_MID, p.text) > 124 || text_px(&F_MID, p.more) > 124;
+            two += p.more[0] != 0;
+            same += !strcmp(p.text, last);
+            strcpy(last, p.text);
+        }
+        CHECK(!wrong && !out && !wide);
+        CHECK(level < 5 ? !two : two > 1200 && two < 1800);
+        CHECK(same < 3000 / 8);
+    }
+    /* Answered on the pad: right; wrong, and another; rubbed out; left. */
+    for (int level = 1; level <= MISSION_LEVELS; level++) {
+        Mission m;
+        mission_open(&m, level, 1234u);
+        CHECK(m.key == 4 && !m.typed[0]);
+        CHECK(type_in(&m, m.p.answer) && mission_step(&m, K_START, K_START) == MS_RIGHT && m.yes);
+        CHECK(mission_step(&m, K_B, K_B) == MS_NONE);           /* there is nothing left to press */
+        mission_open(&m, level, 4321u);
+        CHECK(type_in(&m, m.p.answer) && pad(&m, 11) == MS_RIGHT);
+        mission_open(&m, level, 4321u);
+        Problem was = m.p;
+        CHECK(type_in(&m, was.answer + 1) && pad(&m, 11) == MS_WRONG && m.no == NO_FRAMES);
+        CHECK(mission_step(&m, K_A, K_A) == MS_NONE);
+        int n = 0;
+        while (mission_pass(&m, 1)) n++;
+        CHECK(n == NO_FRAMES && !m.no && !m.typed[0]);
+        CHECK(strcmp(m.p.text, was.text) || strcmp(m.p.more, was.more));
+        CHECK(worked_out(&m.p) == m.p.answer);
+    }
+    Mission m;
+    mission_open(&m, 3, 5u);
+    CHECK(mission_step(&m, K_START, K_START) == MS_WRONG);      /* nothing is not an answer */
+    mission_pass(&m, NO_FRAMES);
+    CHECK(type_in(&m, 9071) && pad(&m, 0) == MS_NONE && !strcmp(m.typed, "9071"));
+    CHECK(pad(&m, 9) == MS_MOVED && !strcmp(m.typed, "907"));
+    mission_step(&m, 0, 0);
+    for (int i = 0; i < 3; i++) CHECK(mission_step(&m, K_B, K_B) == MS_MOVED);
+    CHECK(!m.typed[0] && mission_step(&m, K_B, K_B) == MS_LEFT);
+    /* The cross, held, goes on, and round the edges. */
+    m.key = 0;
+    mission_step(&m, K_LEFT, K_LEFT); mission_step(&m, 0, 0);
+    CHECK(m.key == 2);
+    mission_step(&m, K_UP, K_UP); mission_step(&m, 0, 0);
+    CHECK(m.key == 11);
+    int moved = 0;
+    for (int i = 0; i < 120; i++) moved += mission_step(&m, K_DOWN, i ? 0 : K_DOWN) == MS_MOVED;
+    CHECK(moved > 6 && moved < 60);
+}
+
+/* What rings has room for all it says, in its worst case, by night and by
+ * day. */
+static void test_ringing(void)
+{
+    for (int k = 0; k < 8; k++) {
+        RingLook r = {"ÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑ", 1438, k & 1 ? 12 : 0, k & 2 ? 10 : 0, k & 4 ? 3 : 0, 0, 1};
+        alarmui_draw_ring(fb_a, &r);
+        int clean = 1;
+        for (int y = 0; y < SCR_H; y++)
+            for (int x = 0; x < 2; x++) clean &= fb_a[y * SCR_W + x] == PAGE_BG && fb_a[y * SCR_W + 239 - x] == PAGE_BG;
+        CHECK(clean);
+        r.day = 1;
+        alarmui_draw_ring(fb_b, &r);
+        dawn_sky(fb_a, DAYLIGHT);
+        for (int y = 0; y < SCR_H; y++)
+            for (int x = 0; x < 2; x++) clean &= fb_a[y * SCR_W + x] == fb_b[y * SCR_W + x] && fb_a[y * SCR_W + 239 - x] == fb_b[y * SCR_W + 239 - x];
+        CHECK(clean && memcmp(fb_a, fb_b, sizeof fb_a));
+    }
+}
+
 int main(void)
 {
+    test_dawn();
+    test_mission();
+    test_ringing();
     test_newyear();
     test_newyear_dial();
     test_snowfall();

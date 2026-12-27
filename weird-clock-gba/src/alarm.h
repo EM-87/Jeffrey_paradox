@@ -6,10 +6,10 @@
  * that can happen four times), the days of the week or none (a one-shot,
  * which rings at each of its hours once and then switches itself off),
  * one occurrence let off ("not tomorrow"), snooze of 5 or 10 minutes or
- * none, and how many times it may be put off.
- * Cut: sound files, vibration, the
- * torch, missions, the gradual sunrise, notes, the hand-arranged order (the
- * list is by the clock), the duration wedge.
+ * none, how many times it may be put off, the day breaking on the screen
+ * (dawn.h) and the sum that stops it (mission.h).
+ * Cut: sound files, vibration, the torch, shaking it, notes, the
+ * hand-arranged order (the list is by the clock), the duration wedge.
  *
  * Android's one second of grace is kept, in seconds.
  */
@@ -38,6 +38,8 @@ typedef struct {
     u8 snooze;           /* minutes: 0, 5 or 10 */
     u8 snooze_limit;     /* times it may be put off; 0 as often as liked */
     u8 sound;            /* what it sounds like: SOUND_* */
+    u8 dawn;             /* how long the day takes to break before it: which of DAWNS */
+    u8 mission;          /* the rung of the sum that stops it, or 0 */
     u16 id;
     u32 skipped;         /* the occurrence let off, or 0 */
     u32 armed;           /* since when a one-shot is armed, or 0 */

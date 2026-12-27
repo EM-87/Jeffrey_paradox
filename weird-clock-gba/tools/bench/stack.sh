@@ -16,4 +16,9 @@ W="400 $(T R 60) $(T R 90) $(T R 90) $(T R 90) $(T u 200) $(T R 60) \
  $(T b 100) $(T s 100) $(T R 60) $(T L 60) $(T l 100) $(T R 60) $(T u 60) $(T r 60) $(T r 100) $(T s 100) $(T l 100) $(T t 60) $(T d 20) $(T r 60) $(T R 60) $(T r 60) $(T R 60) $(T r 60) $(T s 60)"
 go 2026-12-26T22:59:30 $W &
 go 2026-06-21T14:14:00 400 $(T R 60) $(T R 90) $(T a 90) $(T R 90) $(T a 90) $(T a 90) &
+# An alarm's day, tried and then in earnest, and its sum; and a year's end.
+N="$(T R 12)"
+go 2026-12-26T22:57:20 400 $(T r 200) $(T R 60) $N $N $N $N $(T u 12) $(T a 700) $N $N $N $(T u 12) $(T u 12) $(T a 100) $(T a 12) $(T t 80) \
+    $(T b 100) $(T t 60) $(T l 100) 7800 +L +R 8 -R -L 100 $(T a 60) $(T b 100) $(T L 150) &
+go 2026-12-31T23:59:42 100 3600 $(T R 200) $(T R 200) $(T R 200) $(T R 200) &
 wait

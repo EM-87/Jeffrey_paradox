@@ -113,7 +113,9 @@ static u32 clock_marks(Screen *s)
 {
     u32 r[MAX_MARKS];
     int n = alarms_rings_between(&alarms, face_secs(), 43200 - 60, face_secs(), r, MAX_MARKS);
-    if (snooze_at != NEVER && n < MAX_MARKS) r[n++] = snooze_at;
+    int which;
+    u32 again = snooze_due(&which);
+    if (again != NEVER && n < MAX_MARKS) r[n++] = again;
     int m = n + rems_rings_between(&reminders, face_secs(), 43200 - 60, r + n, MAX_MARKS - n);
     u32 key = (u32)n;
     if (s) { s->nmarks = m; s->rem_from = n; s->late = 0; }

@@ -25,6 +25,7 @@ static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? 
 #define RED          HEX(0xFF5252)     /* Sundays, and what is wrong */
 #define MORNING      HEX(0x43C463)     /* a mark of the first half of the day */
 #define EVENING      HEX(0x5C8DF6)     /* and of the second */
+#define AMBER        HEX(0xFFB74D)     /* what has not been seen to yet */
 
 /* A box with round corners, rad pixels, filled, alpha of 256. */
 void box_round(u16 *fb, Rect clip, Rect r, int rad, u16 c, int alpha);

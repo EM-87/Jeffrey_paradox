@@ -259,7 +259,7 @@ void noct_draw_moving(u16 *fb, const NightSky *s)
     const int rwq4 = (int)(RW * RW * 256.0);
 
     /* Where each star is on the screen, Q8; 0x7FFF off it or underground. */
-    static short at_x[STARS], at_y[STARS];
+    static short at_x[STARS] EWRAM_BSS, at_y[STARS] EWRAM_BSS;
     for (int i = 0; i < STARS; i++) {
         const short *v0 = STAR_XYZ[i];
         int vx = (mq[0] * v0[0] + mq[1] * v0[1] + mq[2] * v0[2]) >> 14;

@@ -1,5 +1,7 @@
 /* save.c — see save.h. */
 #include "save.h"
+#include "dawn.h"
+#include "mission.h"
 #include "place.h"
 
 static const u8 MAGIC[4] = {'W', 'C', 'L', 'K'};
@@ -57,7 +59,7 @@ void save_defaults(SaveData *d)
     d->chimes = d->bell = 0;
     d->hush = 1;
     d->tick = d->beep = d->flips = 0;
-    d->no_party = 0;
+    d->no_party = d->no_rise = 0;
     d->on_watch = 0;
     watches_clear(&d->watches);
 }
@@ -156,6 +158,8 @@ int save_pack(const SaveData *d, u8 *buf)
     p = put8(p, d->flips);
     p = put8(p, d->no_party);
     for (int i = 0; i < MAX_ALARMS; i++) p = put8(p, d->alarms.a[i].sound);
+    p = put8(p, d->no_rise);
+    for (int i = 0; i < MAX_ALARMS; i++) p = put8(p, (u32)(d->alarms.a[i].dawn | d->alarms.a[i].mission << 4));
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
@@ -264,6 +268,14 @@ static int unpack(SaveData *d, const u8 *buf)
         for (int i = 0; i < MAX_ALARMS; i++) {
             p = get8(p, &v);
             d->alarms.a[i].sound = (u8)(v < ALARM_SOUNDS ? v : 0);
+        }
+    }
+    if (version >= 11) {
+        p = get8(p, &v); d->no_rise = (u8)(v ? 1 : 0);
+        for (int i = 0; i < MAX_ALARMS; i++) {
+            p = get8(p, &v);
+            d->alarms.a[i].dawn = (u8)((v & 15) < DAWNS ? v & 15 : 0);
+            d->alarms.a[i].mission = (u8)(v >> 4 <= MISSION_LEVELS ? v >> 4 : 0);
         }
     }
     int n = (int)(p - buf);

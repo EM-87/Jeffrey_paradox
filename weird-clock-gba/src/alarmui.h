@@ -8,7 +8,8 @@
  *   L            on / off. A repeating alarm just switched off offers,
  *                for a few seconds, to come back on with only the next
  *                occurrence let off: L again takes it (on Android, the
- *                bubble after the switch).
+ *                bubble after the switch). On one that has been put off,
+ *                first that is called off, and nothing else.
  *
  * The editor, a field at a time (the editor of the time works the same):
  *   L / R        the field
@@ -19,8 +20,10 @@
  *                day, weekdays, weekends, once
  *   name         A: the keyboard (keyboard.h)
  *   sound        UP / DOWN which, and A again
+ *   dawn         UP / DOWN: none, 1, 3, 5 or 10 minutes; A to see it
  *   snooze       UP / DOWN: none, 5 or 10 minutes
  *   limit        UP / DOWN: as often as liked, or 1, 2, 3, 5, 10 times
+ *   mission      UP / DOWN: none, or how hard; A to try it
  *   delete       A (not on a new one)
  *   START keeps it, B leaves it as it was.
  */
@@ -40,6 +43,8 @@ typedef struct {
     unsigned dir;
     int held;
     int knob;                /* frames the switch's knob has left to cross */
+    int again;               /* the one that rings again without having been set to, or -1 */
+    u32 again_at;            /* and when */
 } AlarmList;
 #define KNOB_FRAMES 8
 
@@ -54,14 +59,16 @@ int list_selected(const AlarmList *l, const Alarms *as);
 
 /* ---- the editor -------------------------------------------------------- */
 
-enum { F_TIME, F_DAYS, F_LABEL, F_SOUND, F_SNOOZE, F_LIMIT, F_DELETE };
-/* AE_HEAR: still editing, and its sound is to be heard. */
-enum { AE_EDITING, AE_SAVE, AE_CANCEL, AE_DELETE, AE_HEAR };
+enum { F_TIME, F_DAYS, F_LABEL, F_SOUND, F_DAWN, F_SNOOZE, F_LIMIT, F_MISSION, F_DELETE };
+/* AE_HEAR: still editing, and its sound is to be heard; AE_SEE, its dawn to
+ * be seen; AE_TRY, its sum to be tried. */
+enum { AE_EDITING, AE_SAVE, AE_CANCEL, AE_DELETE, AE_HEAR, AE_SEE, AE_TRY };
 
 typedef struct {
     Alarm w;                 /* the alarm being edited */
     int slot;                /* where it lives in the Alarms, or -1 when new */
     int field;
+    int top;                 /* the first in sight of the rows under the days */
     int t;                   /* which of its hours; w.ntimes is "a new one" */
     int day;                 /* 0 Monday .. 6 Sunday */
     unsigned dir;
@@ -103,8 +110,19 @@ void form_delete(u16 *fb, Rect r, int on);
 /* Ringing: the hour, what it is for, how many times it was put off, and
  * what the shoulders do. The bell over it is the platform's, which swings
  * it; bell says whether to draw one here, still. */
-void alarmui_draw_ring(u16 *fb, const char *label, int minute_of_day,
-                       int snoozes, int snooze_min, int can_snooze, int bell);
+typedef struct {
+    const char *label;
+    int minute;              /* of the day */
+    int snoozes;             /* the times it has been put off */
+    int snooze_min;          /* and for how long it can be again, or 0 */
+    int mission;             /* it takes a sum to stop it */
+    int day;                 /* the day has broken for it: dawn.h's sky */
+    int bell;
+} RingLook;
+void alarmui_draw_ring(u16 *fb, const RingLook *r);
+/* And before it, the day as it breaks: how light it is (dawn.h), the time,
+ * and what it is for. */
+void alarmui_draw_dawn(u16 *fb, int light, int minute, const char *label, int rings_at);
 
 /* What an alarm says of itself: "dentro de 7 h 40 min", "se salta la
  * próxima", "apagada". */

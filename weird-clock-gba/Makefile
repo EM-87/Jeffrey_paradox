@@ -6,6 +6,7 @@
 #   make gba      build/weirdclock.gba, header fixed, boots on hardware
 #   make shots    the ROM on the bench (tools/bench/), and photographed
 #   make measure  on the bench too: how busy each card is, and the stacks
+#   make wakes    and there again: asleep, whether it is up for what rings
 #
 # src/ is C99 that knows nothing of the GBA; gba/ is the console. Needs
 # gcc and ImageMagick on the host, arm-none-eabi-gcc for the ROM (Ubuntu:
@@ -20,12 +21,13 @@ CORE    := src/render.c src/shape.c src/text.c src/fonts.S src/words.c src/form.
            src/setclock.c src/screens.c src/wind.c src/chrono.c src/sand.c src/alarm.c src/save.c src/alarmui.c \
            src/reminder.c src/calendar.c src/skyevents.c src/keyboard.c src/remindui.c src/digital.c src/place.c \
            src/sun.c src/daynight.c src/sundial.c src/nocturnal.c src/hemisphere.c src/orrery.c src/around.c \
-           src/settings.c src/world.c src/newyear.c src/snowfall.c src/worldmap.c src/placeui.c src/napui.c src/mix.c src/bells.c
+           src/settings.c src/world.c src/newyear.c src/snowfall.c src/worldmap.c src/placeui.c src/napui.c src/mix.c src/bells.c \
+           src/dawn.c src/mission.c
 EARTH   := $(BUILD)/earth.S
 BLOBS   := assets/fonts.bin assets/digits.bin assets/sounds.bin
 HOSTOBJ := $(patsubst %,$(BUILD)/host/%.o,$(CORE)) $(BUILD)/host/earth.o
 
-.PHONY: all test gba shots measure clean FORCE
+.PHONY: all test gba shots measure wakes clean FORCE
 all: test $(BUILD)/png/reloj.png
 
 # What is being made, and not how: make V=1 says that too.
@@ -95,7 +97,7 @@ ARMCOPY  := arm-none-eabi-objcopy
 ARMFLAGS := -mcpu=arm7tdmi -mthumb -mthumb-interwork -O2 -std=c99 -Wall \
             -Wno-missing-field-initializers -ffunction-sections -fdata-sections
 ARMLD    := -T gba/gba.ld -nostartfiles -Wl,--gc-sections -specs=nosys.specs
-GBASRC   := gba/crt0.s gba/main.c gba/faces.c gba/bubbles.c gba/watches.c gba/agenda.c gba/help.c gba/sleep.c gba/power.c gba/frame.c gba/stage.c \
+GBASRC   := gba/crt0.s gba/main.c gba/faces.c gba/bubbles.c gba/watches.c gba/agenda.c gba/ringing.c gba/help.c gba/sleep.c gba/power.c gba/frame.c gba/stage.c \
             gba/sprites.c gba/clock.c gba/rtc.c gba/sound.c gba/chimes.c gba/sram.c gba/party.c
 ROM      := $(BUILD)/weirdclock.gba
 GBAFIX   := $(BUILD)/gbafix
@@ -148,6 +150,9 @@ shots: $(ROM) $(BENCH)
 measure: $(ROM) $(BENCH)
 	./tools/bench/busy.sh $(ROM)
 	./tools/bench/stack.sh $(ROM) $(BUILD)/weirdclock.elf
+
+wakes: $(ROM) $(BENCH)
+	./tools/bench/wakes.sh $(ROM)
 
 FORCE:
 

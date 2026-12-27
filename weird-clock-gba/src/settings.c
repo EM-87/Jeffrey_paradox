@@ -17,7 +17,7 @@ static const u8 FIRST[TABS + 1] = {ST_TIME, ST_THEME, ST_CHIMES, ST_SLEEP, ST_RO
 static const char *const ROW_NAME[ST_ROWS] = {
     "Hora", "Lugar", "Ciudad 1", "Ciudad 2", "Ciudad 3", "Ciudad 4", "Nochevieja",
     "Tema", "Forma", "Horas", "Números", "Segundero", "Fecha", "Sol y luna",
-    "Campanadas", "Campana", "Tictac", "Bip", "Tarjetas",
+    "Campanadas", "Campana", "Tictac", "Bip", "Tarjetas", "Alarmas",
     "Dormir ahora", "Dormir sola", "Atenuar", "Sonidos", "Desde las", "Hasta las"};
 
 static const char *const THEME_NAME[] = {"Medianoche", "Marfil", "Neón", "Terminal", "Atardecer", "Día"};
@@ -32,6 +32,7 @@ static const char *const BELL_NAME[BELLS] = {"De pared", "De barco", "Gong", "Pi
 static const char *const BELL_SAYS[BELLS] = {"una por hora", "guardias de 4 horas", "un golpe", "uno por hora", "y el último, largo"};
 #define BEEPS 3
 static const char *const BEEP_NAME[BEEPS] = {"No", "Uno", "Doble"};
+static const char *const RISE_NAME[] = {"Crecientes", "De golpe"};
 #define HUSHES 3
 static const char *const HUSH_NAME[HUSHES] = {"Igual", "Bajos", "Ninguno"};
 static const char *const NAP_NAME[NAPS] = {"Nunca", "1 min", "5 min", "15 min", "1 hora"};
@@ -97,6 +98,7 @@ static int change(SettingsUI *u, SaveData *d, int by)
     case ST_TICK: d->tick = !d->tick; return SET_KEPT;
     case ST_BEEP: d->beep = turn(d->beep, BEEPS, by); return SET_KEPT;
     case ST_FLIPS: d->flips = !d->flips; return SET_HEARD;
+    case ST_RISE: d->no_rise = !d->no_rise; return SET_KEPT;
     case ST_HUSH: d->hush = turn(d->hush, HUSHES, by); return SET_HEARD;
     case ST_NAP: d->nap = turn(d->nap, NAPS, by); return SET_KEPT;
     case ST_DIM: d->dim = turn(d->dim, DIMS, by); return SET_KEPT;
@@ -195,6 +197,7 @@ static const char *value(const SaveData *d, int row, u32 now, char *buf)
     case ST_TICK: return d->tick ? FORM_ON : FORM_OFF;
     case ST_BEEP: return BEEP_NAME[d->beep % BEEPS];
     case ST_FLIPS: return d->flips ? FORM_ON : FORM_OFF;
+    case ST_RISE: return RISE_NAME[d->no_rise & 1];
     case ST_HUSH: return HUSH_NAME[d->hush % HUSHES];
     case ST_NAP: return NAP_NAME[d->nap % NAPS];
     case ST_DIM: return DIM_NAME[d->dim % DIMS];
@@ -260,6 +263,7 @@ static int note(const SaveData *d, int row, u32 now, int source, char *p)
     case ST_TICK: *w_str(p, "con las agujas") = 0; break;
     case ST_BEEP: *w_str(p, "con los dígitos") = 0; break;
     case ST_FLIPS: *w_str(p, "de los dígitos") = 0; break;
+    case ST_RISE: *w_str(p, d->no_rise ? "fuertes desde ya" : "suben en un minuto") = 0; break;
     case ST_NAP: *w_str(p, "si nadie la toca") = 0; break;
     case ST_DIM: *w_str(p, "por la noche") = 0; break;
     case ST_HUSH: *w_str(p, "del reloj, de noche") = 0; break;

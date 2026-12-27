@@ -29,6 +29,12 @@ scene cuerda $NIGHT +u 60 @1_segundero 60 -u 12 @2_muelle 200 +b +u 80 @3_horari
 scene alarmas $NIGHT $(T r 200) @1_ninguna $(T R 80) @2_nueva $(T R 20) $(T a 20) $(T r 20) $(T a 20) $(T R 20) $(T a 60) @3_teclado \
     $(T a 20) $(T r 20) $(T a 20) $(T t 60) $(T R 30) $(T d 30) $(T d 30) $(T d 60) @4_sonido $(T t 80) @5_lista $(T L 20) @6_apagar 200 $(T a 80) $(T L 40) @7_borrar
 scene suena rtc=2026-12-26T22:59:30 400 $(T r 200) $(T R 60) $(T t 60) $(T l 100) 1300 @1 8 @2 8 @3 40 @4 $(T L 200) @5_pospuesta
+# An alarm with a day that breaks before it and a sum to stop it: tried from
+# its editor, and then in earnest, put off, and called off from the list.
+TO="$(T R 12)" UP="$(T u 12)" BOTH="+L +R 8 -R -L"
+scene despertar rtc=2026-12-26T22:57:20 400 $(T r 200) $(T R 60) $TO $TO $TO $TO $UP @1_amanecer $(T a 170) @2_prueba 130 @3_prueba 130 @4_prueba 320 \
+    $TO $TO $TO $UP $UP @5_mision $(T a 100) @6_prueba $(T a 12) $(T l 12) $(T a 12) @7_escrita $(T t 14) @8_mal 60 $(T b 100) $(T t 60) $(T l 100) \
+    4500 @9_amanece 900 @a_amanece 900 @b_amanece 1300 @c_suena $BOTH 100 @d_cuenta $(T b 100) $(T L 150) $(T r 200) @e_vuelve $(T L 60) @f_quitada
 scene calendario $NIGHT $(T l 200) @1_mes $(T a 40) @2_dias $(T a 80) @3_dia $(T R 80) @4_nuevo $(T R 20) $(T u 20) @5_fecha $(T t 80) @6_guardado $(T b 80) @7_marcado
 scene cronometro $NIGHT $(T s 200) @1_parado $(T R 150) $(T L 130) $(T L 120) @2_vueltas +a +u 200 -u -a 100 $(T L 60) @3_tramposo $(T R 60) $(T b 60) @4_corona
 scene cuenta $NIGHT $(T s 200) $(T r 200) @1_puesta $(TT a d 20) $(TT a d 20) $(TT a d 20) $(TT a d 20) $(T R 200) @2_marcha 3400 @3_suena 8 @4_suena $(T a 100) @5_termino

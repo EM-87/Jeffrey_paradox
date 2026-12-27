@@ -6,8 +6,9 @@
  *   faces.c     the clock's faces: hands, digits, sundial, earth, orrery;
  *               and its settings
  *   watches.c   the stopwatch, the countdown and the hourglass
- *   agenda.c    the alarms, the calendar and its days, their editors, and
- *               what rings
+ *   agenda.c    the alarms, the calendar and its days, and their editors
+ *   ringing.c   what rings, and when: the day that breaks before it, and the
+ *               sum that stops it
  *   bubbles.c   the other cities' small dials, round the clock's
  *   help.c      what the hints say on each of them
  *   sleep.c     the console asleep, and when it goes to sleep by itself
@@ -59,7 +60,7 @@ extern const Card CLOCK_CARD, DIGITAL_CARD, SUNDIAL_CARD, HEMI_CARD, ORRERY_CARD
 extern const Card PLACES_CARD;
 extern const Card STOPWATCH_CARD, COUNTDOWN_CARD, HOURGLASS_CARD;
 extern const Card ALARMS_CARD, ALARM_EDIT_CARD, CALENDAR_CARD, DAY_CARD, REM_EDIT_CARD, RING_CARD;
-extern const Card SLEEP_CARD, ASLEEP_CARD;
+extern const Card SLEEP_CARD, ASLEEP_CARD, DAWN_CARD, MISSION_CARD;
 
 /* To another card, or to the same one drawn again. At once; dissolving into
  * the page and out of it; the hands travelling from one dial to the next's,
@@ -107,7 +108,7 @@ void bubbles_again(void);
 void bubbles_step(void);
 int bubbles_sink(void);
 
-/* ---- what rings (agenda.c) ------------------------------------------------------ */
+/* ---- what rings (ringing.c) ----------------------------------------------------- */
 #define alarms (sd.alarms)
 #define reminders (sd.reminders)
 /* What rings next, worked out again: after any change, or a new time. */
@@ -117,15 +118,29 @@ u32 next_ring(void);
 /* What will sound next of all there is, the reminders and the countdown
  * too, and what it is called. */
 u32 ring_next(const char **what);
-extern u32 snooze_at;                /* when the one put off rings again, or NEVER */
+/* When there has to be somebody to see to it: then, or before, if the day
+ * is to break for it. */
+u32 ring_wake(const char **what);
+/* When an alarm rings again without having been set to, for it was put off
+ * or has a sum to be done: or NEVER; and which, or -1. It is not to; the
+ * clock says so many seconds more; and that alarm is another now. */
+u32 snooze_due(int *which);
 void snooze_forget(void);
 void snooze_shift(int by);
+void snooze_drop(int alarm);
 /* Every frame: whatever is due rings, on whatever card. */
 void ring_tick(void);
+/* An alarm does now, and has not been stopped. */
+int ringing(void);
+/* An editor's, to see and to try. */
+void dawn_try(const Alarm *a);
+void mission_try(const Alarm *a);
 
 /* ---- the console asleep (sleep.c) ----------------------------------------------- */
 /* Every frame: whether nobody has touched it for long enough. */
 void sleep_tick(void);
+/* Nobody has touched it for a minute, nor is looking at it that we know. */
+int left_alone(void);
 /* An alarm rang over the dark and a button stopped it: the card there was,
  * and back to sleep in a minute. The countdown did, and is on the screen
  * itself: by a button as well; or it rang itself out, and it is dark again. */

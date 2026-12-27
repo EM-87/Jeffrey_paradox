@@ -444,11 +444,11 @@ void watches_tick(void)
 {
     static int over;                 /* the dark was there when it did */
     watches_exact();
-    if (!sounding && countdown_done(&cd, in.now) && scr.mode != MODE_RING) {
+    if (!sounding && countdown_done(&cd, in.now) && !ringing()) {
         sounding = 1;
         over = scr.mode == MODE_ASLEEP;
         ran_out = utc() - (in.now - cd.ends_at);
-        alarm_start(SOUND_RING, in.now, ALARM_MS);
+        alarm_start(SOUND_RING, in.now, ALARM_MS, 0);
         if (scr.mode != MODE_COUNTDOWN && scr.mode != MODE_HOURGLASS && scr.mode != MODE_SET)
             go(MODE_COUNTDOWN, DISSOLVE);
         glow_begin();

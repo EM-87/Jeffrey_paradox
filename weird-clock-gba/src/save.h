@@ -20,9 +20,10 @@
  * stopwatch and the countdown, which go on with the console off, the place
  * as one of more than 256, and the other cities. 10: what it does by night,
  * when it sleeps by itself, all that sounds, and what each alarm sounds
- * like. A save of an older version is read, and written back as the new
- * one. */
-#define SAVE_VERSION 10
+ * like. 11: each alarm's dawn and mission, and whether they are loud from
+ * the start. A save of an older version is read, and written back as the
+ * new one. */
+#define SAVE_VERSION 11
 #define FACES 5
 #define ZONE_UNKNOWN (-32768)
 /* A jump on the second, as quartz; eight beats a second, as a mechanical
@@ -58,6 +59,7 @@ typedef struct {
     u8 hush;                 /* and by night: the same, softer, or not at all */
     u8 tick, beep, flips;    /* the tick, a digital beep (or two), the cards' clack */
     u8 no_party;             /* nothing on New Year's Eve */
+    u8 no_rise;              /* the alarms as loud as they go from the start */
     u8 on_watch;             /* the card it was on: 1 the stopwatch, 2 the countdown, 3 the glass */
     Watches watches;         /* and what those had (chrono.h) */
 } SaveData;

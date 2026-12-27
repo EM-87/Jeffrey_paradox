@@ -217,7 +217,7 @@ static const Card *const CARDS[] = {
     [MODE_HOURGLASS] = &HOURGLASS_CARD, [MODE_ALARMS] = &ALARMS_CARD, [MODE_ALARM_EDIT] = &ALARM_EDIT_CARD,
     [MODE_CALENDAR] = &CALENDAR_CARD, [MODE_DAY] = &DAY_CARD, [MODE_REM_EDIT] = &REM_EDIT_CARD,
     [MODE_RING] = &RING_CARD, [MODE_PLACES] = &PLACES_CARD, [MODE_SLEEP] = &SLEEP_CARD,
-    [MODE_ASLEEP] = &ASLEEP_CARD,
+    [MODE_ASLEEP] = &ASLEEP_CARD, [MODE_DAWN] = &DAWN_CARD, [MODE_MISSION] = &MISSION_CARD,
 };
 
 u16 card_page(void) { return card->page; }
@@ -361,7 +361,7 @@ static void night_tick(void)
     static int night;
     int asked = settings_asked() == ST_DIM;
     if (in.second || scr.mode == MODE_SETTINGS) night = settings_night(&sd, now_secs);
-    dim_to(scr.mode != MODE_RING && !watches_sounding() && !party_near() && (asked || night) ? settings_dim(&sd) : 0);
+    dim_to(!ringing() && scr.mode != MODE_DAWN && !watches_sounding() && !party_near() && (asked || night) ? settings_dim(&sd) : 0);
 }
 
 /* ---- the measurements ------------------------------------------------------------------------

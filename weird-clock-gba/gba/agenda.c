@@ -1,9 +1,8 @@
-/* agenda.c — the alarms and the calendar, their days and editors, and what
- * rings (app.h). The cards themselves are src/'s: buttons in, a picture
- * out; this is when, and what comes of it. */
+/* agenda.c — the alarms and the calendar, their days and editors (app.h).
+ * The cards themselves are src/'s: buttons in, a picture out; this is when,
+ * and what comes of it. */
 #include "app.h"
 #include "sound.h"
-#include "sprites.h"
 #include "../src/alarmui.h"
 #include "../src/calendar.h"
 #include "../src/form.h"
@@ -25,152 +24,9 @@ void form_marks(void)
 /* The next whole hour: where a new one starts. */
 static int next_hour(void) { return (int)((now_secs % 86400u / 3600 + 1) % 24) * 60; }
 
-/* ---- what rings next --------------------------------------------------------------- */
-
-static u32 next_at = NEVER;
-static int next_idx = -1;
-static u32 rem_at = NEVER;
-static int rem_idx = -1;
-u32 snooze_at = NEVER;
-static int snooze_idx = -1, snooze_count, snooze_minute;
-
-void recompute_next(void)
-{
-    int changed = 0;
-    for (int i = 0; i < MAX_ALARMS; i++)
-        if (alarms.a[i].used) changed |= alarm_since_when(&alarms.a[i], now_secs);
-    changed |= rems_purge(&reminders, now_secs);
-    if (changed) save_now();
-    next_idx = alarms_next(&alarms, now_secs, &next_at);
-    rem_idx = rems_next_ring(&reminders, now_secs, &rem_at);
-}
-
-u32 next_ring(void)
-{
-    u32 at = next_idx >= 0 ? next_at : NEVER;
-    return snooze_at < at ? snooze_at : at;
-}
-
-static const char *name_of(int idx, int rem)
-{
-    const char *name = rem ? reminders.r[idx].label : alarms.a[idx].label;
-    return name[0] ? name : rem ? "Recordatorio" : "Alarma";
-}
-
-u32 ring_next(const char **what)
-{
-    u32 at = next_ring(), watch = watches_due();
-    if (at != NEVER) *what = name_of(at == snooze_at ? snooze_idx : next_idx, 0);
-    if (rem_idx >= 0 && rem_at < at) { at = rem_at; *what = name_of(rem_idx, 1); }
-    if (watch < at) { at = watch; *what = "Cuenta atrás"; }
-    return at;
-}
-
-void snooze_forget(void) { snooze_at = NEVER; }
-void snooze_shift(int by) { if (snooze_at != NEVER) snooze_at += (u32)by; }
-static void snooze_drop(int alarm) { if (snooze_idx == alarm) snooze_at = NEVER; }
-
-/* ---- ringing ------------------------------------------------------------------------- */
-
-#define RING_MS (3 * 60000)
-static struct {
-    int idx, rem;                    /* which, and of which list: a reminder */
-    int minute, snoozes;
-    int before;                      /* the card it came over */
-    int waiting;                     /* frames left to see if the other shoulder comes */
-} ring;
-
-/* Whether it can be put off once more. */
-static int can_snooze(void)
-{
-    const Alarm *a = &alarms.a[ring.idx];
-    return !ring.rem && a->snooze && (!a->snooze_limit || ring.snoozes < a->snooze_limit);
-}
-
-static void begin(int idx, int rem, int minute, int snoozes)
-{
-    ring.before = scr.mode;
-    ring.idx = idx;
-    ring.rem = rem;
-    ring.minute = minute;
-    ring.snoozes = snoozes;
-    ring.waiting = 0;
-    alarm_start(rem ? SOUND_BELLS : alarms.a[idx].sound, in.now, RING_MS);
-    dock_none();
-    go(MODE_RING, DISSOLVE);
-    in.hit = in.released = 0;
-}
-
-/* Looked at when the second changes. An alarm more than a minute late (the
- * time was set past it) does not ring: the next one is found. */
-void ring_tick(void)
-{
-    static u32 last;
-    if (now_secs == last) return;
-    last = now_secs;
-    if (scr.mode == MODE_RING) return;
-    if (snooze_at != NEVER && now_secs >= snooze_at) {
-        u32 late = now_secs - snooze_at;
-        snooze_at = NEVER;
-        if (late < 60 && alarms.a[snooze_idx].used) begin(snooze_idx, 0, snooze_minute, snooze_count);
-    } else if (next_idx >= 0 && now_secs >= next_at) {
-        int idx = next_idx, minute = (int)(next_at % 86400u / 60), due = now_secs - next_at < 60;
-        if (due) { alarm_rang(&alarms.a[idx], now_secs); save_now(); }
-        recompute_next();
-        if (due) begin(idx, 0, minute, 0);
-    } else if (rem_idx >= 0 && now_secs >= rem_at) {
-        /* A reminder may be as late as an alarm takes to ring out, so that
-         * one at the same minute as an alarm still rings. */
-        int idx = rem_idx, due = now_secs - rem_at < 60 + RING_MS / 1000;
-        recompute_next();
-        if (due) begin(idx, 1, reminders.r[idx].minute, 0);
-    }
-}
-
-static void ring_draw(void)
-{
-    Rect corner = {0, 0, BELL_SIZE, BELL_SIZE};
-    fill_rect(plain, corner, PAGE_BG);
-    bell_put(plain, BELL_SIZE / 2, BELL_SIZE / 2);
-    bell_take(plain, PAGE_BG);
-    const Alarm *a = &alarms.a[ring.rem ? 0 : ring.idx];
-    alarmui_draw_ring(back, name_of(ring.idx, ring.rem), ring.minute, ring.snoozes, a->snooze, can_snooze(), 0);
-    bell_swing(120, 28);
-    glow_begin();
-}
-
-static void ring_update(void) {}
-
-/* L or R puts it off, L and R together stop it. A shoulder alone waits nine
- * frames (150 ms) for the other, or someone half asleep pressing both a
- * moment apart would put it off instead of stopping it. */
-static void ring_keys(void)
-{
-    int sounding = alarm_update(in.now), can = can_snooze(), stop = 0, put_off = 0;
-    if ((in.held & (K_L | K_R)) == (K_L | K_R)) stop = 1;
-    else if (in.hit & (K_L | K_R)) { if (can) ring.waiting = 9; else stop = 1; }
-    else if (ring.waiting && (ring.waiting -= in.frames) <= 0) put_off = 1;
-    if (!sounding) stop = 1;                         /* it has rung itself out */
-    if (!stop && !put_off) return;
-    alarm_stop();
-    glow_end();
-    bell_none();
-    if (put_off && !stop) {
-        snooze_at = now_secs + (u32)alarms.a[ring.idx].snooze * 60;
-        snooze_idx = ring.idx;
-        snooze_count = ring.snoozes + 1;
-        snooze_minute = ring.minute;
-    } else if (!ring.rem) snooze_drop(ring.idx);
-    /* Rung over the dark and stopped by somebody: they are awake too. */
-    if (ring.before == MODE_ASLEEP && stop && sounding) sleep_rung();
-    else go(ring.before, DISSOLVE);
-}
-
-const Card RING_CARD = {ring_draw, ring_update, ring_keys, 0, PAGE_BG};
-
 /* ---- the alarms' list ------------------------------------------------------------------- */
 
-static AlarmList list;
+static AlarmList list = {.again = -1};
 static AlarmEdit ed;
 static int new_slot;                 /* where a new one goes */
 static int knob;                     /* where the switch's was drawn */
@@ -180,6 +36,7 @@ static void alarms_say(void)
     stale = 0;
     minute_shown = now_secs / 60;
     knob = list.knob;
+    list.again_at = snooze_due(&list.again);
     alarmui_draw_list(back, &alarms, &list, now_secs);
 }
 
@@ -204,9 +61,12 @@ static void alarms_update(void)
 static void alarms_keys(void)
 {
     if (in.hit & (K_LEFT | K_B)) { go_card(1, 0, FROM_LEFT); return; }
-    int slot = -1;
+    int slot = -1, again;
+    list.again_at = snooze_due(&again);
+    list.again = again;
     switch (list_step(&list, &alarms, in.held, in.hit, now_secs, &slot)) {
     case LIST_CHANGED:
+        if (list.again != again) snooze_forget();
         save_now();
         recompute_next();
         stale = 1;
@@ -275,6 +135,8 @@ static void alarm_edit_keys(void)
     if (res == AE_HEAR) alarm_example(ed.w.sound);
     else if (in.hit && heard) sound_hush();
     heard = hearing && (res == AE_HEAR || (heard && !in.hit));
+    if (res == AE_SEE) { dawn_try(&ed.w); return; }
+    if (res == AE_TRY) { mission_try(&ed.w); return; }
     if (res == AE_EDITING || res == AE_HEAR) { editor_touched(); return; }
     int at = ed.slot >= 0 ? ed.slot : new_slot;
     if (res == AE_SAVE) {

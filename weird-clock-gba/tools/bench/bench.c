@@ -25,6 +25,8 @@
  *   irq+  irq?   the same two for the interrupts' stack
  *   sram:file    the cartridge's memory, to a file; sav=file starts with it
  *   clock        what the cartridge's clock says
+ *   lit:n        until there is something on the screen, n frames at the
+ *   heard:n      most, or to be heard: and what that clock says then
  *   io  hex:adr  the display's registers; 512 bytes from there
  *   tap:s,k      the next time it is stopped (the BIOS's Stop) for s seconds
  *                with nothing to wake it, key k does
@@ -166,7 +168,7 @@ static void on_sleep(void *c)
 #define HEARD 32768
 static FILE *wav;
 static uint32_t wav_n;
-static int wav_top;
+static int wav_top, loud;                /* the peak of the recording, and of the last frame */
 static void put32(FILE *f, uint32_t v) { for (int i = 0; i < 4; i++) fputc(v >> 8 * i & 255, f); }
 
 static void hear(void)
@@ -174,10 +176,12 @@ static void hear(void)
     static short out[8192];
     struct blip_t *l = core->getAudioChannel(core, 0);
     int k;
+    loud = 0;
     while ((k = blip_read_samples(l, out, 8192, 0)) > 0) {
+        for (int i = 0; i < k; i++) if (abs(out[i]) > loud) loud = abs(out[i]);
         if (!wav) continue;
         fwrite(out, 2, (size_t)k, wav);
-        for (int i = 0; i < k; i++) if (abs(out[i]) > wav_top) wav_top = abs(out[i]);
+        if (loud > wav_top) wav_top = loud;
         wav_n += (uint32_t)k;
     }
     blip_clear(core->getAudioChannel(core, 1));
@@ -220,6 +224,12 @@ static void run(int n)
         if (line()) GBARaiseIRQ(board, GBA_IRQ_GAMEPAK, 0);
         hear();
     }
+}
+
+static int is_lit(void)
+{
+    for (int y = 0; y < 160; y++) for (int x = 0; x < 240; x++) if (buf[y * stride + x] & 0xF8F8F8) return 1;
+    return 0;
 }
 
 static void dump(const char *name)
@@ -305,6 +315,11 @@ int main(int argc, char **argv)
         } else if (!strncmp(c, "clock", 5)) {
             int64_t t = chip_secs();
             printf("frame %u, the chip says %02d:%02d:%02d\n", core->frameCounter(core), (int)(t / 3600 % 24), (int)(t / 60 % 60), (int)(t % 60));
+        } else if (!strncmp(c, "lit:", 4) || !strncmp(c, "heard:", 6)) {
+            int lit = c[0] == 'l', left = atoi(strchr(c, ':') + 1), got = 0;
+            for (; left > 0 && !got; left--) { run(1); got = lit ? is_lit() : loud > 100; }
+            int64_t t = chip_secs();
+            printf(got ? "%s at %02d:%02d:%02d\n" : "never %s, by %02d:%02d:%02d\n", lit ? "lit" : "heard", (int)(t / 3600 % 24), (int)(t / 60 % 60), (int)(t % 60));
         } else if (!strncmp(c, "rec:", 4)) {
             char nm[200]; int n;
             if (sscanf(c + 4, "%150[^:]:%d", nm, &n) != 2) return 6;

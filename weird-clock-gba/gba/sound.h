@@ -34,8 +34,9 @@ void sound_hush(void);               /* everything dies away */
 int sound_busy(void);                /* there is something to hear yet */
 
 /* An alarm's sound (alarm.h, SOUND_*), again and again for so long at most:
- * a minute for the countdown, three for an alarm. */
-void alarm_start(int sound, ms_t now, ms_t ms);
+ * a minute for the countdown, three for an alarm. Rising, it begins at a
+ * seventh of its loudness and gets to all of it in a minute. */
+void alarm_start(int sound, ms_t now, ms_t ms, int rising);
 void alarm_stop(void);
 /* Every frame. Whether it is still sounding. */
 int alarm_update(ms_t now);

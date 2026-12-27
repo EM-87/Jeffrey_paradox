@@ -155,15 +155,17 @@ void form_card(u16 *fb, int row, int on)
     box_lined(fb, SCREEN, form_card_rect(row), 8, on ? 320 : 256, on ? PRIMARY : CARD_LINE, on ? CARD_UP : CARD);
 }
 
-void form_scroll(u16 *fb, int top, int n)
+void form_bar(u16 *fb, int y0, int y1, int top, int shown, int n)
 {
-    int y0 = 24, h = 130, over = n > FORM_ROWS;
-    if (!form_part(fb, (Rect){237, y0, 240, y0 + h}, over ? (u32)(top << 8 | n) : 0) || !over) return;
-    int len = h * FORM_ROWS / n;
-    int at = y0 + (h - len) * top / (n - FORM_ROWS);
-    fill_rect(fb, (Rect){238, y0, 239, y0 + h}, CARD_LINE);
+    int over = n > shown, h = y1 - y0;
+    if (!form_part(fb, (Rect){237, y0, 240, y1}, over ? (u32)(top << 8 | n) : 0) || !over) return;
+    int len = h * shown / n;
+    int at = y0 + (h - len) * top / (n - shown);
+    fill_rect(fb, (Rect){238, y0, 239, y1}, CARD_LINE);
     fill_rect(fb, (Rect){237, at, 240, at + len}, INK_2);
 }
+
+void form_scroll(u16 *fb, int top, int n) { form_bar(fb, 24, 154, top, FORM_ROWS, n); }
 
 void form_empty(u16 *fb, int icon, const char *line, const char *how)
 {

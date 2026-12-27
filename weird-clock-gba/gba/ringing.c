@@ -1,0 +1,376 @@
+/* ringing.c — what rings (app.h): which of all there is comes next; the day
+ * that breaks on the screen before an alarm that asks for it (src/dawn.h);
+ * the card while it rings; and the sum that stops it, if it has to be got
+ * right (src/mission.h). */
+#include "app.h"
+#include "frame.h"
+#include "sound.h"
+#include "sprites.h"
+#include "../src/alarmui.h"
+#include "../src/dawn.h"
+#include "../src/form.h"
+#include "../src/mission.h"
+#include "../src/shape.h"
+
+#define A_MINUTE 60
+
+/* ---- what is next ------------------------------------------------------------------- */
+
+static u32 next_at = NEVER;
+static int next_idx = -1;
+static u32 rem_at = NEVER;
+static int rem_idx = -1;
+
+/* The one that comes back without having been set to: put off by somebody,
+ * so many times; or by nobody, and it has rung itself out so many times
+ * with its sum undone (Nag.kt). When, which, and the minute it was for. */
+static struct { u32 at; int idx, count, rounds, minute; } again = {NEVER, -1, 0, 0, 0};
+
+void recompute_next(void)
+{
+    int changed = 0;
+    for (int i = 0; i < MAX_ALARMS; i++)
+        if (alarms.a[i].used) changed |= alarm_since_when(&alarms.a[i], now_secs);
+    changed |= rems_purge(&reminders, now_secs);
+    if (changed) save_now();
+    next_idx = alarms_next(&alarms, now_secs, &next_at);
+    rem_idx = rems_next_ring(&reminders, now_secs, &rem_at);
+}
+
+u32 next_ring(void)
+{
+    u32 at = next_idx >= 0 ? next_at : NEVER;
+    return again.at < at ? again.at : at;
+}
+
+static const char *name_of(int idx, int rem)
+{
+    const char *name = rem ? reminders.r[idx].label : alarms.a[idx].label;
+    return name[0] ? name : rem ? "Recordatorio" : "Alarma";
+}
+
+u32 ring_next(const char **what)
+{
+    u32 at = next_ring(), watch = watches_due();
+    if (at != NEVER) *what = name_of(at == again.at ? again.idx : next_idx, 0);
+    if (rem_idx >= 0 && rem_at < at) { at = rem_at; *what = name_of(rem_idx, 1); }
+    if (watch < at) { at = watch; *what = "Cuenta atrás"; }
+    return at;
+}
+
+u32 snooze_due(int *which)
+{
+    *which = again.at == NEVER ? -1 : again.idx;
+    return again.at;
+}
+
+void snooze_forget(void) { again.at = NEVER; }
+void snooze_shift(int by) { if (again.at != NEVER) again.at += (u32)by; }
+void snooze_drop(int alarm) { if (again.idx == alarm) again.at = NEVER; }
+
+static void come_back(int idx, int minutes, int count, int rounds, int minute)
+{
+    again.at = now_secs + (u32)minutes * A_MINUTE;
+    again.idx = idx;
+    again.count = count;
+    again.rounds = rounds;
+    again.minute = minute;
+}
+
+/* ---- the day before it --------------------------------------------------------------- */
+
+static struct {
+    int before;                      /* the card it came over */
+    u32 at;                          /* when it is over, and that rings */
+    ms_t of;                         /* how long it takes */
+    int light, minute;               /* what is on the screen */
+    int alarm_minute;
+    const char *label;
+    int tried;                       /* only to be seen: then, since when, */
+    ms_t began;
+    int minutes;                     /* and as if it were so many minutes */
+} dawn;
+static u32 sent_away = NEVER;        /* the ring whose day a button did not want */
+
+/* When the next alarm's begins, or NEVER. */
+static u32 dawn_due(void)
+{
+    int minutes = next_idx < 0 || next_at == sent_away ? 0 : dawn_minutes(alarms.a[next_idx].dawn);
+    return minutes ? next_at - (u32)minutes * A_MINUTE : NEVER;
+}
+
+u32 ring_wake(const char **what)
+{
+    u32 at = ring_next(what), day = dawn_due();
+    return day < at ? day : at;
+}
+
+static void dawn_now(int *light, int *minute)
+{
+    ms_t gone;
+    if (dawn.tried) {
+        gone = in.now - dawn.began;
+        int m = (int)((gone < dawn.of ? gone : dawn.of) * dawn.minutes / dawn.of);
+        *minute = (dawn.alarm_minute - dawn.minutes + m + 1440) % 1440;
+    } else {
+        gone = dawn.of - (ms_t)(int)(dawn.at - now_secs) * 1000 + (in.frac * 1000 >> 16);
+        *minute = (int)(now_secs % 86400u / 60);
+    }
+    *light = dawn_light(gone, dawn.of);
+}
+
+static void dawn_put(void) { alarmui_draw_dawn(back, dawn.light, dawn.minute, dawn.label, dawn.alarm_minute); }
+
+static void dawn_draw(void)
+{
+    dawn_now(&dawn.light, &dawn.minute);
+    dawn_put();
+}
+
+static void dawn_begin(void)
+{
+    dawn.before = scr.mode;
+    dawn.at = next_at;
+    dawn.of = (ms_t)(next_at - dawn_due()) * 1000;
+    dawn.label = name_of(next_idx, 0);
+    dawn.alarm_minute = (int)(next_at % 86400u / 60);
+    dawn.tried = 0;
+    dock_none();
+    go(MODE_DAWN, DISSOLVE);
+    in.hit = in.released = 0;
+}
+
+/* An editor's, in a few seconds. */
+void dawn_try(const Alarm *a)
+{
+    dawn.before = scr.mode;
+    dawn.label = a->label[0] ? a->label : "Alarma";
+    dawn.alarm_minute = a->times[0];
+    dawn.tried = 1;
+    dawn.minutes = dawn_minutes(a->dawn);
+    dawn.of = 8000;
+    look_at_clock();
+    dawn.began = in.now + 300;
+    go(MODE_DAWN, DISSOLVE);
+}
+
+/* Drawn again when there is as much more light as makes a colour another,
+ * or moves the sun by a row. */
+static void dawn_update(void)
+{
+    int light, minute;
+    dawn_now(&light, &minute);
+    if (light >> 2 == dawn.light >> 2 && minute == dawn.minute) return;
+    dawn.light = light;
+    dawn.minute = minute;
+    dawn_put();
+    mark_all();
+}
+
+/* Any button: whoever is there is awake already, and it rings at its time
+ * all the same. */
+static void dawn_keys(void)
+{
+    int over = dawn.tried ? in.now - dawn.began > dawn.of + 1500 : now_secs > dawn.at + 1;
+    if (!in.hit && !over) return;
+    if (!dawn.tried) sent_away = dawn.at;
+    in.hit = in.released = 0;
+    if (dawn.before == MODE_ASLEEP) sleep_rung();
+    else go(dawn.before, DISSOLVE);
+}
+
+const Card DAWN_CARD = {dawn_draw, dawn_update, dawn_keys, 0, 0};
+
+/* ---- ringing -------------------------------------------------------------------------- */
+
+#define RING_MS (3 * 60000)
+#define ROUNDS 12                    /* an hour of it, and it gives up (Nag.kt) */
+#define ROUND_MIN 5
+static struct {
+    int idx, rem;                    /* which, and of which list: a reminder */
+    int minute, snoozes, rounds;
+    int before;                      /* the card it came over */
+    int waiting;                     /* frames left to see if the other shoulder comes */
+} ring;
+
+static Mission sum;
+static int trying;                   /* it is only an editor's: that rung */
+
+int ringing(void) { return scr.mode == MODE_RING || (scr.mode == MODE_MISSION && !trying); }
+
+static const Alarm *it(void) { return &alarms.a[ring.idx]; }
+
+/* For how long it can be put off once more, minutes, or 0. */
+static int can_snooze(void)
+{
+    if (ring.rem || (it()->snooze_limit && ring.snoozes >= it()->snooze_limit)) return 0;
+    return it()->snooze;
+}
+
+static void begin(int idx, int rem, int minute, int snoozes, int rounds)
+{
+    /* Out of the day that broke for it, which goes on being day. */
+    int day = scr.mode == MODE_DAWN && !dawn.tried;
+    ring.before = scr.mode == MODE_DAWN ? dawn.before : scr.mode == MODE_MISSION ? MODE_ALARM_EDIT : scr.mode;
+    ring.idx = idx;
+    ring.rem = rem;
+    ring.minute = minute;
+    ring.snoozes = snoozes;
+    ring.rounds = rounds;
+    ring.waiting = 0;
+    trying = 0;
+    alarm_start(rem ? SOUND_BELLS : alarms.a[idx].sound, in.now, RING_MS, !sd.no_rise);
+    dock_none();
+    go(MODE_RING, day && !rem && it()->dawn ? CUT : DISSOLVE);
+    in.hit = in.released = 0;
+}
+
+/* Looked at when the second changes. An alarm more than a minute late (the
+ * time was set past it) does not ring: the next one is found. */
+void ring_tick(void)
+{
+    static u32 last;
+    if (now_secs == last) return;
+    last = now_secs;
+    if (ringing()) return;
+    if (again.at != NEVER && now_secs >= again.at) {
+        u32 late = now_secs - again.at;
+        again.at = NEVER;
+        if (late < 60 && alarms.a[again.idx].used) begin(again.idx, 0, again.minute, again.count, again.rounds);
+    } else if (next_idx >= 0 && now_secs >= next_at) {
+        int idx = next_idx, minute = (int)(next_at % 86400u / 60), due = now_secs - next_at < 60;
+        if (due) { alarm_rang(&alarms.a[idx], now_secs); save_now(); }
+        recompute_next();
+        if (due) begin(idx, 0, minute, 0, 0);
+    } else if (rem_idx >= 0 && now_secs >= rem_at) {
+        /* A reminder may be as late as an alarm takes to ring out, so that
+         * one at the same minute as an alarm still rings. */
+        int idx = rem_idx, due = now_secs - rem_at < 60 + RING_MS / 1000;
+        recompute_next();
+        if (due) begin(idx, 1, reminders.r[idx].minute, 0, 0);
+    } else if (scr.mode != MODE_DAWN && now_secs >= dawn_due() && left_alone() && !party_near()) dawn_begin();
+}
+
+static void ring_draw(void)
+{
+    Rect corner = {0, 0, BELL_SIZE, BELL_SIZE};
+    int day = !ring.rem && it()->dawn;
+    u16 under = day ? DAWN_SUN : PAGE_BG;
+    fill_rect(plain, corner, under);
+    bell_put(plain, BELL_SIZE / 2, BELL_SIZE / 2);
+    bell_take(plain, under);
+    RingLook look = {name_of(ring.idx, ring.rem), ring.minute, ring.snoozes, can_snooze(), !ring.rem && it()->mission, day, 0};
+    alarmui_draw_ring(back, &look);
+    bell_swing(120, 28);
+    glow_begin();
+}
+
+static void ring_update(void) {}
+
+static void bell_gone(void)
+{
+    glow_end();
+    bell_none();
+}
+
+/* It is over, by a button or by itself. */
+static void rung(int by_hand)
+{
+    alarm_stop();
+    bell_gone();
+    /* Rung over the dark and stopped by somebody: they are awake too. */
+    if (ring.before == MODE_ASLEEP && by_hand) sleep_rung();
+    else go(ring.before, DISSOLVE);
+}
+
+/* Nobody came. One with a sum comes back in a while: or it would be enough
+ * to let it ring. */
+static void rung_out(void)
+{
+    if (ring.rem) {}
+    else if (it()->mission && ring.rounds < ROUNDS) come_back(ring.idx, ROUND_MIN, ring.snoozes, ring.rounds + 1, ring.minute);
+    else snooze_drop(ring.idx);
+    rung(0);
+}
+
+/* L or R puts it off, L and R together stop it. A shoulder alone waits nine
+ * frames (150 ms) for the other, or someone half asleep pressing both a
+ * moment apart would put it off instead of stopping it. */
+static void ring_keys(void)
+{
+    int can = can_snooze(), stop = 0, put_off = 0;
+    if (!alarm_update(in.now)) { rung_out(); return; }
+    if ((in.held & (K_L | K_R)) == (K_L | K_R)) stop = 1;
+    else if (in.hit & (K_L | K_R)) { if (can) ring.waiting = 9; else stop = 1; }
+    else if (ring.waiting && (ring.waiting -= in.frames) <= 0) put_off = 1;
+    if (stop && !ring.rem && it()->mission) {
+        ring.waiting = 0;
+        bell_gone();
+        mission_open(&sum, it()->mission, cycles());
+        go(MODE_MISSION, DISSOLVE);
+        return;
+    }
+    if (put_off) {
+        come_back(ring.idx, can, ring.snoozes + 1, 0, ring.minute);
+        alarm_stop();
+        bell_gone();
+        go(ring.before, DISSOLVE);
+        return;
+    }
+    if (!stop) return;
+    if (!ring.rem) snooze_drop(ring.idx);
+    rung(1);
+}
+
+const Card RING_CARD = {ring_draw, ring_update, ring_keys, 0, PAGE_BG};
+
+/* ---- the sum --------------------------------------------------------------------------------- */
+
+static char about[LABEL_LEN * 2 + 16];
+
+void mission_try(const Alarm *a)
+{
+    trying = 1;
+    mission_open(&sum, a->mission, cycles());
+    go(MODE_MISSION, DISSOLVE);
+}
+
+static void sum_draw(void)
+{
+    char *p = w_str(about, trying ? "De prueba" : name_of(ring.idx, 0));
+    if (!trying) p = w_hhmm(w_str(p, " · "), ring.minute);
+    *p = 0;
+    form_forget();
+    mission_draw(back, &sum, about);
+}
+
+static void sum_update(void)
+{
+    if (!mission_pass(&sum, in.frames)) return;
+    mission_draw(back, &sum, about);
+    form_marks();
+}
+
+static void sum_over(void)
+{
+    if (trying) { trying = 0; go(MODE_ALARM_EDIT, DISSOLVE); return; }
+    snooze_drop(ring.idx);
+    rung(1);
+}
+
+/* It goes on ringing until it is right, and is quiet as soon as it is. */
+static void sum_keys(void)
+{
+    if (!trying && !sum.yes && !alarm_update(in.now)) { rung_out(); return; }
+    if (sum.yes > YES_FRAMES) { sum_over(); return; }
+    switch (mission_step(&sum, in.held, in.hit)) {
+    case MS_NONE: return;
+    case MS_LEFT: go(trying ? MODE_ALARM_EDIT : MODE_RING, DISSOLVE); trying = 0; return;
+    case MS_RIGHT: if (!trying) alarm_stop(); break;
+    case MS_WRONG: click(1); break;
+    }
+    mission_draw(back, &sum, about);
+    form_marks();
+}
+
+const Card MISSION_CARD = {sum_draw, sum_update, sum_keys, 0, PAGE_BG};

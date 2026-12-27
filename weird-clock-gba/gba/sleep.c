@@ -23,7 +23,9 @@ static int wakes = -1;               /* WAKE_*, once it has been asked */
 static Nap nap;
 static u32 minute_shown;
 static int back_to;                  /* the card a button brings back */
-static ms_t touched;                 /* when a button last was */
+static ms_t touched;                 /* when a button last was, or what counts as one */
+static ms_t pressed;                 /* and when it was a button: the time stopped is not in either */
+static int unseen;                   /* the cartridge brought it back, and there has been none since */
 static int dozing;                   /* it was woken to ring: it goes back after a minute */
 static int deep;                     /* stopped, or only dark */
 static int still;                    /* frames with nothing down */
@@ -118,8 +120,8 @@ static void wake(void)
 static u32 next_due(void)
 {
     const char *what;
-    u32 at = can_wake() == WAKE_NO ? NEVER : ring_next(&what);
-    if (at == NEVER) return at;
+    u32 at = can_wake() == WAKE_NO ? NEVER : ring_wake(&what);
+    if (at == NEVER || (int)(at - now_secs) <= 0) return at;
     /* The clock has to be moved to summer time on the way, or what rings
      * after would ring an hour off. */
     long long utc = utc_now(), change = place_next_change(&PLACES[sd.place], utc, utc + 370 * 86400LL) - utc;
@@ -133,16 +135,19 @@ static void asleep_update(void)
     if (wait > 0) { wait -= in.frames; return; }
     if (still < 12 || failed >= 8 || veil_busy() || sound_busy() || !clock_settled()) return;
     u32 at = next_due(), before;
-    if (at != NEVER && at < now_secs + SOON) return;
+    if (at != NEVER && (int)(at - now_secs) < SOON) return;
     watches_save();
+    sound_off();                         /* until it is up for good: it may click */
     unsigned keys;
     do {
         before = now_secs;
         keys = at == NEVER ? power_stop() : power_stop_until(wakes, calling_minute(at));
         clock_woke();
         look_at_clock();
+        if (!keys && now_secs > before + 2) unseen = 1;
         /* Called on the way there, it goes straight back. */
     } while (!keys && at != NEVER && now_secs > before + 2 && now_secs + SOON <= at);
+    sound_on();
     watches_init();
     frames_forget();
     if (keys) { wake(); return; }
@@ -173,18 +178,25 @@ void sleep_heard(int by_hand)
 
 /* ---- by itself ------------------------------------------------------------------------ */
 
+/* Somebody may be looking at a watch that runs. */
+static int watched(void)
+{
+    return (scr.mode == MODE_STOPWATCH || scr.mode == MODE_COUNTDOWN || scr.mode == MODE_HOURGLASS) && watch_running();
+}
+
+int left_alone(void) { return unseen || (pressed && in.now - pressed > A_MINUTE && !watched()); }
+
 void sleep_tick(void)
 {
-    if (scr.mode == MODE_ASLEEP) { touched = in.now; return; }
-    if (scr.mode == MODE_RING || watches_sounding()) { touched = in.now; return; }
+    if (in.held || !pressed) { pressed = in.now; unseen = 0; }
+    if (scr.mode == MODE_ASLEEP || scr.mode == MODE_DAWN || ringing() || watches_sounding()) { touched = in.now; return; }
     /* Nobody touches it while they eat their grapes. */
     if (IS_FACE(scr.mode) && party_near()) { touched = in.now; return; }
     if (in.hit) dozing = 0;
     if (in.held || in.hit) touched = in.now;
     int after = dozing ? A_MINUTE : settings_nap(&sd) * A_MINUTE;
     if (!after || in.now - touched < after) return;
-    /* Somebody may be looking at a watch that runs. */
-    if ((scr.mode == MODE_STOPWATCH || scr.mode == MODE_COUNTDOWN || scr.mode == MODE_HOURGLASS) && watch_running()) return;
+    if (watched()) return;
     look();
     nap_open(&nap);
     sleep_now(nap.deep, scr.mode == MODE_SLEEP ? face_mode() : scr.mode);

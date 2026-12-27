@@ -199,15 +199,23 @@ int sound_busy(void) { return running; }
 
 /* ---- what rings ------------------------------------------------------------------- */
 
-static struct { int on, sound; ms_t until; u32 next; } alarm;
+static struct { int on, sound, rising; ms_t until; u32 first, next; } alarm;
 
-void alarm_start(int sound, ms_t now, ms_t ms)
+/* A step every two seconds (AlarmService.rampLoop). */
+static int loud_at(u32 at)
+{
+    u32 step = (at - alarm.first) / (2 * CYCLES_PER_SECOND);
+    return !alarm.rising || step >= 30 ? LOUD : LOUD * 15 / 100 + LOUD * 85 / 100 * (int)step / 30;
+}
+
+void alarm_start(int sound, ms_t now, ms_t ms, int rising)
 {
     sound_hush();
     alarm.on = 1;
     alarm.sound = sound;
     alarm.until = now + ms;
-    alarm.next = cycles() + SOUND_LAG;
+    alarm.rising = rising;
+    alarm.first = alarm.next = cycles() + SOUND_LAG;
     alarm_update(now);
 }
 
@@ -226,7 +234,7 @@ int alarm_update(ms_t now)
     if ((int)(alarm.next - cycles()) < (int)(CYCLES_PER_SECOND / 2)) {
         Ring r[RINGS];
         int again, n = bells_alarm(alarm.sound, r, &again);
-        sound_ring(r, n, LOUD, alarm.next);
+        for (int i = 0; i < n; i++) sound_ring(r + i, 1, loud_at(alarm.next + r[i].at * (CYCLES_PER_SECOND / 1000)), alarm.next);
         alarm.next += (u32)again * (CYCLES_PER_SECOND / 1000);
     }
     return 1;

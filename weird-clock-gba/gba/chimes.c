@@ -1,7 +1,7 @@
 /* chimes.c — what the clock sounds like by itself (app.h): the hours it
  * strikes, its tick, the digits' beep and the clack of their cards, the
  * hands being wound and the pushers; and the bells of the last night of a
- * year. What rings is agenda.c's and watches.c's.
+ * year. What rings is ringing.c's and watches.c's.
  *
  * What goes with a second is asked for a little before it begins, so that
  * it falls on it whatever is being drawn, and is heard when the hand is
@@ -25,7 +25,7 @@ static int own(void) { return settings_night(&sd, now_secs) ? by_night() : LOUD;
 /* Something rings, or the time is being set, or nobody is there. */
 static int quiet_card(void)
 {
-    return scr.mode == MODE_RING || scr.mode == MODE_ASLEEP || scr.mode == MODE_SET || watches_sounding();
+    return ringing() || scr.mode == MODE_DAWN || scr.mode == MODE_ASLEEP || scr.mode == MODE_SET || watches_sounding();
 }
 
 static void strike(int chimes, int hour, int minute, int vol, u32 at)

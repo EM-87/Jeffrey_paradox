@@ -56,8 +56,9 @@ FACES = [
     ("F_BOLD", ROBOTO % "Bold", 12.66, 4, ALL),
     # The dial's: numerals of 0.16 of a radius of 74 pixels, as Android.
     ("F_NUM", ROBOTO % "Regular", 12.0, 4, DIGITS + "IVX"),
-    # Times one reads from across the table.
-    ("F_MID", ROBOTO % "Regular", 21.1, 4, DIGITS + ":-.,'\"hms "),
+    # Times one reads from across the table; and the sums of an alarm that
+    # has to be earned.
+    ("F_MID", ROBOTO % "Regular", 21.1, 4, DIGITS + ":-.,'\"hms +×√=x?"),
     ("F_BIG", ROBOTO % "Regular", 45.0, 1, DIGITS + ":- "),
     # What is cut in stone, upright: the sundial's hours.
     ("F_CUT", SERIF % "Bold", 8.0, 4, "ABCDEFGHIJKLMNOPQRSTUVWXYZ "),
