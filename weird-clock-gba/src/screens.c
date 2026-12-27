@@ -183,8 +183,7 @@ void screen_draw_ghosts(u16 *fb, const Screen *s, const Stopwatch *w, ms_t now)
     /* The stamp: in the second hand's red, a quarter of the radius high,
      * turned 18 degrees back, over the middle of the dial. */
     if (a)
-        text_turned(fb, SCREEN, s->dial.cx * 256, s->dial.cy * 256, "CHEATER", &F_BOLD, 400,
-                    (u16)(65536 - 65536 * 18 / 360), s->dial.theme->second, a);
+        icon_put(fb, SCREEN, s->dial.cx, s->dial.cy, ENGRAVED_CHEATER, &F_ENGRAVED, s->dial.theme->second, a);
 }
 
 /* ---- the glass's lengths --------------------------------------------------- */

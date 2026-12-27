@@ -20,6 +20,7 @@
 #include "../src/orrery.h"
 #include <math.h>
 #include "../src/render.h"
+#include "../src/shape.h"
 #include "../src/text.h"
 #include "../src/form.h"
 #include "../src/words.h"
@@ -915,7 +916,6 @@ static void test_digital_steps(void)
      * what it says it did. */
     static Digital d, e;
     static u16 before[SCR_W * SCR_H];
-    digital_init();
     for (int k = 0; k < DSTYLES; k++) {
         Rect dirty[DCELLS + 1];
         digital_open(&d, k, &THEMES[0], "195959", fb_a);
@@ -938,6 +938,76 @@ static void test_digital_steps(void)
         digital_step(&e, "200000", 0, star, fb_b, dirty);
         CHECK(!memcmp(fb_a, fb_b, sizeof fb_a));
     }
+}
+
+/* ---- what everything is drawn with --------------------------------------- */
+
+static int within(double v, double lo, double hi) { return v < lo ? 0 : v > hi ? 0 : 1; }
+static double clampd(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+/* White on black: how much of a pixel each shape covers, against the same
+ * worked out in doubles for every pixel of the screen, so that nothing is
+ * left out at a row's ends either. */
+static void test_shapes(void)
+{
+    u32 seed = 12345;
+#define RND(n) ((int)((seed = seed * 1103515245u + 12345u) >> 8) % (n))
+    int worst = 0;
+    for (int n = 0; n < 300; n++) {
+        int ax = RND(300 * 256) - 30 * 256, ay = RND(220 * 256) - 30 * 256;
+        int bx = ax + RND(180 * 256) - 90 * 256, by = ay + RND(180 * 256) - 90 * 256;
+        int hw = 60 + RND(1400), round = n & 1;
+        if (n % 11 == 0) bx = ax;
+        if (n % 13 == 0) by = ay;
+        fill_rect(fb_a, FULL, 0);
+        draw_stroke(fb_a, FULL, ax, ay, bx, by, hw, round, 0x7FFF);
+        double dx = bx - ax, dy = by - ay, len = sqrt(dx * dx + dy * dy);
+        double ux = len > 0 ? dx / len : 1, uy = len > 0 ? dy / len : 0;
+        for (int y = 0; y < SCR_H; y++)
+            for (int x = 0; x < SCR_W; x++) {
+                double px = x * 256 + 128 - ax, py = y * 256 + 128 - ay;
+                double t = px * ux + py * uy, d = fabs(px * uy - py * ux), cov;
+                double e = t < 0 ? -t : t > len ? t - len : 0, most = hw * 2 < 256 ? hw * 2 : 256;
+                if (round) cov = clampd(hw + 128 - hypot(e, d), 0, most);
+                else {
+                    cov = clampd(hw + 128 - d, 0, most);
+                    cov = fmin(cov, fmin(clampd(t + 128, 0, 256), clampd(len - t + 128, 0, 256)));
+                }
+                int off = abs((fb_a[y * SCR_W + x] & 31) - (int)(cov * 31 / 256 + 0.5));
+                if (off > worst) worst = off;
+            }
+    }
+    CHECK(worst <= 2);
+    worst = 0;
+    for (int n = 0; n < 300; n++) {
+        int cx = RND(240 * 256), cy = RND(160 * 256), disc = n & 1;
+        int r = disc ? 0 : 300 + RND(80 * 256), half = disc ? 100 + RND(n % 3 ? 1500 : 80 * 256) : 40 + RND(n % 5 ? 300 : 2500);
+        if (half > r && !disc) half = r;
+        fill_rect(fb_a, FULL, 0);
+        ring_put(fb_a, FULL, cx, cy, r, half, 0x7FFF, 256);
+        double most = half * 2 < 256 ? half * 2 : 256;
+        for (int y = 0; y < SCR_H; y++)
+            for (int x = 0; x < SCR_W; x++) {
+                double d = hypot(x * 256 + 128 - cx, y * 256 + 128 - cy);
+                double cov = clampd(half + 128 - fabs(d - r), 0, most);
+                int off = abs((fb_a[y * SCR_W + x] & 31) - (int)(cov * 31 / 256 + 0.5));
+                if (off > worst) worst = off;
+            }
+    }
+    CHECK(worst <= 2);
+    /* A blend is between the two, at either end one of them, and never
+     * spills from one channel into another. */
+    int ok = 1;
+    for (int n = 0; n < 200000; n++) {
+        u16 a = (u16)RND(32768), b = (u16)RND(32768);
+        int t = RND(257);
+        u16 c = blend(a, b, t);
+        for (int k = 0; k < 15; k += 5) {
+            int x = a >> k & 31, y = b >> k & 31, z = c >> k & 31;
+            if (!within(z, x < y ? x : y, x < y ? y : x) || !within(z - (x + (y - x) * t / 256.0), -1.1, 1.1)) ok = 0;
+        }
+    }
+    CHECK(ok && blend(0x1234, 0x7FFF, 256) == 0x7FFF && blend(0x1234, 0x7FFF, 0) == 0x1234);
 }
 
 /* ---- the words, and the letters ------------------------------------------- */
@@ -1545,6 +1615,7 @@ int main(void)
     test_zone();
     test_digital();
     test_digital_steps();
+    test_shapes();
     test_words();
     test_sand();
     test_keyboard();

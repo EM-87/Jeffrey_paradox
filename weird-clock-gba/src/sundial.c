@@ -43,17 +43,9 @@ double sundial_reach(double alt)
     return r < 0.28 ? 0.28 : r > 1.0 ? 1.0 : r;
 }
 
-static const char *const MOTTOES[] = {
-    "HORAS NON NVMERO NISI SERENAS", "VLTIMA LATET", "TEMPVS FVGIT",
-    "SOL ME PROBAT VNVM", "VMBRA SVMVS", "SINE SOLE SILEO",
-    "HORA FVGIT STAT IVS", "LENTE HORA CELERITER ANNI", "DVM SPECTAS FVGIO",
-    "SERIVS EST QVAM COGITAS", "NVNC EST BIBENDVM", "VITA IN MOTV",
-};
-
-const char *sundial_motto(int doy)
-{
-    return MOTTOES[(doy < 1 ? 0 : doy - 1) % 12];
-}
+/* One a day, in the order Android has them (Sundial.MOTTOES); they are
+ * pictures, bent to the rim (tools/gen_fonts.py). */
+int sundial_motto(int doy) { return (doy < 1 ? 0 : doy - 1) % MOTTOES + 1; }
 
 /* ---- the plate ------------------------------------------------------------
  *
@@ -77,6 +69,7 @@ const char *sundial_motto(int doy)
 #define CLOCK_SHADOW HEX(0x2D6CDF)
 
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
+typedef char motto_fits[DIAL_R == MOTTO_R ? 1 : -1];      /* else draw them again */
 
 Rect sundial_plate_rect(void) { return (Rect){PX - R - 11, 0, PX + R + 11, SCR_H}; }
 
@@ -288,8 +281,7 @@ static void draw_gnomon(u16 *fb)
 /* The motto of the day round the rim (drawEngraving). */
 static void draw_motto(u16 *fb, const SunSky *k)
 {
-    text_arc(fb, SCREEN, PX * 256, PY * 256, q8(R + 5.4), sundial_motto(k->doy), &F_SERIF, 196,
-             blend(PAGE_BG, HEX(0x8A93A8), 210), 256);
+    icon_put(fb, SCREEN, PX, PY, sundial_motto(k->doy), &F_MOTTO, blend(PAGE_BG, HEX(0x8A93A8), 210), 256);
 }
 
 static void centred(u16 *fb, int y, const char *s, u16 c)

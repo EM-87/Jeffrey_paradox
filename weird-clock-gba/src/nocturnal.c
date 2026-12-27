@@ -209,33 +209,15 @@ HOT static void window_rows(u16 *fb, int step, int cphi, int sphi, const u16 *re
 
 /* A star: a soft disc, the Gaussian of starLight, as wide as its
  * magnitude makes it and at least a pixel, the colour of its
- * temperature. Its size and how bright, by tenths of magnitude. */
-#define MAG_LO (-20)                     /* tenths: Sirius is -1.46 */
-#define MAGS 90
-static short halo_q8[MAGS], alpha_of[MAGS];
-
-static void star_sizes(void)
-{
-    if (halo_q8[0]) return;
-    for (int m = 0; m < MAGS; m++) {
-        double v = (m + MAG_LO) / 10.0;
-        double size = RW * 0.0105 * pow(10.0, -0.2 * (v - 1.0));
-        if (size < RW * 0.0032) size = RW * 0.0032;
-        if (size > RW * 0.016) size = RW * 0.016;
-        double halo = size * 2.6;
-        if (halo < 1.1) halo = 1.1;      /* at least a pixel: the faintest are under one */
-        int alpha = (int)(256.0 * (1.0 - 0.1 * (v - 1.0)));
-        alpha_of[m] = (short)(alpha < 140 ? 140 : alpha > 256 ? 256 : alpha);
-        halo_q8[m] = (short)q8(halo);
-    }
-}
+ * temperature (tools/gen_stars.py). */
+typedef char stars_fit[STAR_DIAL_R == DIAL_R ? 1 : -1];
 
 HOT static void draw_star(u16 *fb, int sx, int sy, int mag10, u16 rgb)
 {
     int m = mag10 - MAG_LO;
     m = m < 0 ? 0 : m >= MAGS ? MAGS - 1 : m;
-    int alpha = alpha_of[m];
-    int hr = halo_q8[m], hr2 = hr * hr >> 8;                   /* Q8 */
+    int alpha = STAR_ALPHA[m];
+    int hr = STAR_HALO[m], hr2 = hr * hr >> 8;                   /* Q8 */
     for (int y = (sy - hr) >> 8; y <= (sy + hr) >> 8; y++)
         for (int x = (sx - hr) >> 8; x <= (sx + hr) >> 8; x++) {
             int dx = x * 256 + 128 - sx, dy = y * 256 + 128 - sy;
@@ -281,8 +263,8 @@ void noct_draw_still(u16 *fb, double lat)
 {
     draw_window(fb, lat);
     /* Which way it faces, under the pole. */
-    const char *name = lat >= 0 ? "SEPTENTRIO" : "MERIDIES";
-    text_turned(fb, SCREEN, CX * 256, q8(CY + RW * 0.885), name, &F_SERIF, 172, 0, blend(GROUND, BRASS, 170), 256);
+    icon_put(fb, SCREEN, CX, CY, lat >= 0 ? ENGRAVED_NORTH : ENGRAVED_SOUTH, &F_ENGRAVED,
+             blend(GROUND, BRASS, 170), 256);
     draw_ring(fb);
 }
 
@@ -306,8 +288,6 @@ void noct_draw_moving(u16 *fb, const NightSky *s)
     int gq = q8(glass);
     const int edge = q14(cos((REACH + 1.0) * RAD));
     const int rwq4 = (int)(RW * RW * 256.0);
-
-    star_sizes();
 
     /* Where each star is on the screen, Q8; 0x7FFF off it or underground. */
     static short at_x[STARS], at_y[STARS];
@@ -376,8 +356,7 @@ void noct_draw_moving(u16 *fb, const NightSky *s)
          * half of it the other way up, so that none is upside down. */
         const char *n = roman_hour(hour % 12 ? hour % 12 : 12);
         int over = a16 > 16384 && a16 < 49152;
-        text_turned(fb, SCREEN, q8(x), q8(y), n, &F_SERIF, 180, (u16)(a16 + (over ? 32768 : 0)),
-                    blend(RING, BRASS, alpha), 256);
+        numeral_turned(fb, SCREEN, q8(x), q8(y), n, (u16)(a16 + (over ? 32768 : 0)), blend(RING, BRASS, alpha));
     }
 
     /* The arm: a blade beside the line through the pointer, a boss round

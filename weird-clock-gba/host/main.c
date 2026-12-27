@@ -97,7 +97,6 @@ static void digits(void)
         "digital_segmentos", "digital_liso", "digital_paletas", "digital_rodillos", "digital_lumitime"};
     static Digital d;
     Rect dirty[DCELLS + 1];
-    digital_init();
     for (int k = 0; k < DSTYLES; k++) {
         digital_open(&d, k, &THEMES[0], "221436", fb);
         digital_draw_note(fb, &d, "sáb 26 dic", 7 * 60 + 30);

@@ -39,7 +39,7 @@ double sundial_readable(double lat);
 double sundial_line_angle(double lat, double hours);   /* degrees, clockwise from noon */
 int sundial_shadow(double lat, double hours, double alt, double *angle);
 double sundial_reach(double alt);                      /* of the plate's radius */
-const char *sundial_motto(int doy);
+int sundial_motto(int doy);            /* its number, from 1 */
 const char *roman_hour(int h);         /* 1..12, as Roman.of writes them */
 
 /* Where the plate is: in the middle, a little low, so that the motto has

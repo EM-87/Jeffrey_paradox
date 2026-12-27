@@ -29,7 +29,8 @@ SECTIONS
     } > rom
 
     .text : {
-        *(EXCLUDE_FILE(*libgcc.a:_divsi3.o *libgcc.a:_udivsi3.o) .text .text.*)
+        *(EXCLUDE_FILE(*libgcc.a:_divsi3.o *libgcc.a:_udivsi3.o *libgcc.a:_arm_addsubdf3.o
+                       *libgcc.a:_arm_muldivdf3.o *libgcc.a:_arm_cmpdf2.o *libgcc.a:_arm_fixdfsi.o) .text .text.*)
         *(.gnu.linkonce.t.*)
         . = ALIGN(4);
     } > rom
@@ -48,6 +49,12 @@ SECTIONS
          * an instruction; the hands' strokes divide a dozen times each. */
         *libgcc.a:_divsi3.o(.text .text.*)
         *libgcc.a:_udivsi3.o(.text .text.*)
+        /* And the doubles, ARM code as well: the sun, the stars and the
+         * planets are some thousands of them each time they are drawn. */
+        *libgcc.a:_arm_addsubdf3.o(.text .text.*)
+        *libgcc.a:_arm_muldivdf3.o(.text .text.*)
+        *libgcc.a:_arm_cmpdf2.o(.text .text.*)
+        *libgcc.a:_arm_fixdfsi.o(.text .text.*)
         . = ALIGN(4);
         __iwram_end = .;
     } > iwram AT> rom
@@ -87,8 +94,8 @@ SECTIONS
     /* THE USER STACK GROWS DOWN FROM __sp_usr INTO WHATEVER IS LEFT ABOVE
      * .bss. Nothing would say so if that space ran out — the stack would
      * simply start writing over the last variables — so the link refuses a
-     * layout that leaves it less than 4KB. Today it has about 10.7KB. */
-    ASSERT(__sp_usr - __bss_end >= 0x1000,
+     * layout that leaves it less than 4KB. */
+    ASSERT(__sp_usr - __bss_end >= 0x1400,
            "IWRAM: less than 4KB left for the stack above .bss")
 
     /DISCARD/ : { *(.ARM.exidx*) *(.ARM.extab*) *(.comment) }

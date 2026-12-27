@@ -52,7 +52,7 @@ enum { HAND_HOUR, HAND_MINUTE, HAND_SECOND, HAND_FAST, HANDS };
  * move every frame across most of the dial, and their bounding rectangle
  * is twenty thousand pixels to restore and copy where the hands are two
  * thousand. */
-typedef struct { short lo[SCR_H], hi[SCR_H]; int y0, y1; } Mask;
+typedef struct { short lo[SCR_H], hi[SCR_H]; int y0, y1; } __attribute__((aligned(4))) Mask;
 
 typedef struct {
     u16 face, rim, tick, minor, numeral, hour, minute, second, center;
@@ -101,16 +101,26 @@ extern const int THEME_COUNT;
 /* Pixels and rectangles. */
 HOT void fill_rect(u16 *fb, Rect r, u16 c);
 /* a and b mixed: t of 256 of b. */
-/* always_inline: the stroke loop runs from IWRAM, and a blend left behind
- * on the cartridge was a long call out of it for every antialiased pixel. */
+/* All three channels in one multiplication: red and blue in the low half of
+ * a word and green in the high one, with five free bits over each, and the
+ * share in thirty-seconds, which is all that a channel of five bits can
+ * tell. always_inline: the stroke loop runs from IWRAM, and a blend left
+ * behind on the cartridge was a long call out of it for every antialiased
+ * pixel. */
+#define SPREAD 0x03E07C1Fu
+static inline __attribute__((always_inline)) u32 spread(u16 c) { return (c | (u32)c << 16) & SPREAD; }
+/* share: 0..32, of ink, which is a colour spread. */
+static inline __attribute__((always_inline)) u16 blend_spread(u16 dst, u32 ink, int share)
+{
+    u32 d = spread(dst);
+    d = (d + (((ink - d) * (u32)share + 0x02004010u) >> 5)) & SPREAD;      /* and a half, each */
+    return (u16)(d | d >> 16);
+}
 static inline __attribute__((always_inline)) u16 blend(u16 dst, u16 src, int a) /* a: 0..256 */
 {
-    if (a >= 256) return src;
-    if (a <= 0) return dst;
-    int r = (dst & 31) + ((((src & 31) - (dst & 31)) * a) >> 8);
-    int g = ((dst >> 5) & 31) + (((((src >> 5) & 31) - ((dst >> 5) & 31)) * a) >> 8);
-    int b = ((dst >> 10) & 31) + (((((src >> 10) & 31) - ((dst >> 10) & 31)) * a) >> 8);
-    return (u16)(r | (g << 5) | (b << 10));
+    if (a >= 252) return src;
+    if (a < 4) return dst;
+    return blend_spread(dst, spread(src), (a + 4) >> 3);
 }
 u16 mix(u16 a, u16 b, int t);
 /* The moon's age as a fraction of the month, Q16 (0 new, 32768 full). */
@@ -172,7 +182,7 @@ void dial_draw_coin(u16 *fb, Rect clip, int cx, int cy, int r, int minute_of_day
  * draws there is exactly what dial_draw_hands draws. */
 void hand_mask(const Dial *d, int hand, u16 ang, Mask *out);
 
-void mask_clear(Mask *m);
+HOT void mask_clear(Mask *m);
 void mask_add_rect(Mask *m, Rect r);
 Rect mask_box(const Mask *m);
 

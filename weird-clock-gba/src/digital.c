@@ -82,15 +82,11 @@ int digital_leaf_angle(int t, int of) { return interp(LEAF, t, of); }
 int digital_drum_turn(int t, int of) { return interp(DRUM, t, of); }
 int digital_sweep(int t, int of) { return interp(SWEEP, t, of); }
 
-/* The angle round a lamp's middle of every pixel of its picture, clockwise
- * from twelve, 0..255: the shutter's edge passes them in this order. And
- * for the star's window, each pixel's angle and its distance from the
- * middle. */
+/* A lamp's picture and what tools/gen_digits.py works out about each of its
+ * pixels: the angle, clockwise from twelve and 0..255, at which the
+ * shutter's edge passes it. */
 #define NEON_W 55
 #define NEON_H 90
-static u8 sweep_map[NEON_W * NEON_H] EWRAM_BSS;
-static u16 star_ang[STAR_W * STAR_W] EWRAM_BSS;
-static u16 star_rad[STAR_W * STAR_W] EWRAM_BSS;     /* pixels, Q8 */
 
 /* What the numbers are drawn in: sixteen colours; and a card's or a drum's
  * a row, twice, for the even columns and the odd, because their light runs
@@ -98,41 +94,6 @@ static u16 star_rad[STAR_W * STAR_W] EWRAM_BSS;     /* pixels, Q8 */
 static u16 flat[16];
 static u16 lit_c, card_c[3];                      /* the lamp; a card's r, g, b */
 static u16 row_pal[2][78][32] EWRAM_BSS;
-
-static void star_init(void);
-
-/* An angle from (x, y), 65536 a turn, counterclockwise from +x as usual.
- * Only for the tables: it divides. */
-static u16 atan2_(int y, int x)
-{
-    if (!x && !y) return 0;
-    int ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
-    int t = ax >= ay ? (ay << 15) / ax : (ax << 15) / ay;         /* Q15, 0..1 */
-    /* atan t ~ pi/4 t + 0.273 t (1 - t), in a turn of 65536 */
-    int a = (8192 * t >> 15) + (int)((long long)2847 * t * (32768 - t) >> 30);
-    if (ay > ax) a = 16384 - a;
-    if (x < 0) a = 32768 - a;
-    if (y < 0) a = -a;
-    return (u16)a;
-}
-
-void digital_init(void)
-{
-    for (int y = 0; y < NEON_H; y++)
-        for (int x = 0; x < NEON_W; x++) {
-            int dx = 2 * x + 1 - NEON_W, dy = 2 * y + 1 - NEON_H;
-            /* clockwise from twelve: atan2 of (x, -y) turned */
-            sweep_map[y * NEON_W + x] = (u8)((u16)(16384 - atan2_(-dy, dx)) >> 8);
-        }
-    for (int y = 0; y < STAR_W; y++)
-        for (int x = 0; x < STAR_W; x++) {
-            int dx = 2 * x + 1 - STAR_W, dy = 2 * y + 1 - STAR_W;    /* half pixels */
-            star_ang[y * STAR_W + x] = (u16)(16384 - atan2_(-dy, dx));
-            /* isqrt of (2d)^2 << 14 is 2d << 7: d in Q8. */
-            star_rad[y * STAR_W + x] = (u16)isqrt((u32)(dx * dx + dy * dy) << 14);
-        }
-    star_init();
-}
 
 /* ---- the colours ------------------------------------------------------------ */
 
@@ -462,7 +423,7 @@ static void drum(u16 *fb, int i, int from, int to, int turn)
 /* What its edge has passed, clockwise from twelve, is new. */
 HOT static void shutter(u16 *o, const u8 *was, const u8 *now, const u16 *pal, int edge)
 {
-    const u8 *m = sweep_map;
+    const u8 *m = DIGIT_PIX + SWEEP_OFF;
     for (int y = 0; y < NEON_H; y++, o += SCR_W - NEON_W)
         for (int x = 0; x < NEON_W; x += 2) {
             int n = *now++, w = *was++;
@@ -473,63 +434,14 @@ HOT static void shutter(u16 *o, const u8 *was, const u8 *now, const u16 *pal, in
 
 /* ---- the star ------------------------------------------------------------- */
 
-/* The plate does not move: what light it lets through each pixel is
- * worked out once. The disc turns, and what it lets through depends on a
- * pixel's angle against it and its distance from the middle: the tears'
- * widths at each distance, and how many pixels an angle is there, are
- * kept by the quarter pixel. A frame then has no division in it. */
-static u8 star_plate[STAR_W * STAR_W] EWRAM_BSS;
-#define RQ 112
-static u16 half_long[RQ], half_short[RQ];  /* angle units each side; 0 none */
-static int ppa[RQ];                         /* pixels per angle unit, Q16 */
+/* The plate does not move: what light it lets through at each pixel is a
+ * table. The disc turns, and what it lets through depends on a pixel's
+ * angle against it and its distance from the middle: the tears' widths at
+ * each distance, and how many pixels an angle is there, are tables too, by
+ * the quarter pixel (tools/gen_digits.py). A frame has no division in it. */
 #define STAR_R (STAR_W / 2)
 #define RING_R (STAR_R * 256 * 89 / 100)    /* the holes' ring, Q8 px */
 #define HOLE (STAR_R * 256 * 65 / 1000)     /* a hole's radius, Q8 px */
-
-static int tear_half(int rad, int inner, int strip, int end, int round)
-{
-    const int R = STAR_R;
-    int r = rad * 100 / R;
-    if (r < inner * 256 || r > (end + round) * 256) return -1;
-    if (r <= end * 256) {
-        int t = (r - inner * 256) / (end - inner);
-        return (strip * 256 + (round - strip) * t) * R / 100;
-    }
-    int along = (r - end * 256) * R / 100, rp = round * R * 256 / 100;
-    int q = rp * rp - along * along;
-    return q > 0 ? (int)isqrt((u32)q) : 0;
-}
-
-static void star_init(void)
-{
-    const int R = STAR_R;
-    for (int q = 0; q < RQ; q++) {
-        int rad = q * 64 + 32;
-        ppa[q] = (int)((long long)rad * 256 / 10430);
-        int hl = tear_half(rad, 4, 1, 62, 3), hs = tear_half(rad, 24, 1, 45, 3);
-        half_long[q] = (u16)(hl < 0 ? 0 : hl * 10430 / rad + 1);
-        half_short[q] = (u16)(hs < 0 ? 0 : hs * 10430 / rad + 1);
-    }
-    for (int i = 0; i < STAR_W * STAR_W; i++) {
-        int rad = star_rad[i];
-        u16 a = star_ang[i];
-        int j = (int)(((u32)a * 14 + 32768) >> 16) % 14;
-        int poff = (int)a - (int)((u32)j * 65536 / 14);
-        if (poff > 32768) poff -= 65536;
-        if (poff < 0) poff = -poff;
-        int h = j & 1 ? tear_half(rad, 24, 1, 45, 2) : tear_half(rad, 4, 1, 62, 3);
-        int across = (int)((long long)poff * rad / 10430);
-        int pl = h < 0 ? 0 : h - across + 128;
-        /* and the plate's hole at each hour */
-        int hp = (int)(((u32)a * 12 + 32768) >> 16) % 12;
-        int ho = (short)(u16)(a - (u16)(hp * 65536 / 12));
-        int ap = (int)((long long)(ho < 0 ? -ho : ho) * rad / 10430), dr = rad - RING_R;
-        int ep = HOLE - (int)isqrt((u32)(ap * ap + dr * dr)) + 128;
-        if (ep > pl) pl = ep;
-        if (rad < R * 256 * 6 / 100) pl = 256;              /* the lit hub */
-        star_plate[i] = (u8)(pl < 0 ? 0 : pl > 255 ? 255 : pl);
-    }
-}
 
 HOT static void star(u16 *fb, int ms)
 {
@@ -537,8 +449,9 @@ HOT static void star(u16 *fb, int ms)
     const int R = STAR_R;
     /* The disc a turn in eight minutes, from a long slot at twelve. */
     u16 disc = (u16)((long long)(ms % 480000) * 65536 / 480000);
-    const u16 *ang = star_ang, *rr = star_rad;
-    const u8 *plate = star_plate;
+    const u16 *ang = (const u16 *)(const void *)(DIGIT_PIX + STAR_ANG_OFF);
+    const u16 *rr = (const u16 *)(const void *)(DIGIT_PIX + STAR_RAD_OFF);
+    const u8 *plate = DIGIT_PIX + STAR_PLATE_OFF;
     for (int y = 0; y < STAR_W; y++) {
         u16 *p = fb + (w.y0 + y) * SCR_W + w.x0;
         for (int x = 0; x < STAR_W; x++, p++, ang++, rr++, plate++) {
@@ -549,15 +462,15 @@ HOT static void star(u16 *fb, int ms)
             int k = (rel + 2048) >> 12;
             int off = (short)(u16)(rel - (k << 12));
             if (off < 0) off = -off;
-            int h = k & 1 ? half_short[q] : half_long[q];
-            int d = h ? ((h - off) * ppa[q] >> 8) + 128 : 0;
+            int h = k & 1 ? HALF_SHORT[q] : HALF_LONG[q];
+            int d = h ? ((h - off) * PPA[q] >> 8) + 128 : 0;
             int dr = rad - RING_R;
             if (dr > -HOLE * 2 && dr < HOLE * 2) {
                 /* the disc's forty holes */
                 int hd = (int)(((u32)rel * 40 + 32768) >> 16);
                 int hdo = (int)rel - (int)((u32)hd * 65536 / 40);
                 if (hdo < 0) hdo = -hdo;
-                int ap = hdo * ppa[q] >> 8, ar = dr < 0 ? -dr : dr;
+                int ap = hdo * PPA[q] >> 8, ar = dr < 0 ? -dr : dr;
                 int dist = ap > ar ? ap + (ar >> 1) - (ar >> 3) : ar + (ap >> 1) - (ap >> 3);
                 int ed = HOLE - dist + 128;
                 if (ed > d) d = ed;

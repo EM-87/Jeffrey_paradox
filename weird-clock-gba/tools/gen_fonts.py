@@ -59,8 +59,7 @@ FACES = [
     # Times one reads from across the table.
     ("F_MID", ROBOTO % "Regular", 21.1, 4, DIGITS + ":-.,'\"hms "),
     ("F_BIG", ROBOTO % "Regular", 45.0, 1, DIGITS + ":- "),
-    # What is cut in stone or in brass: the sundial and the nocturnal.
-    ("F_SERIF", SERIF % "Bold", 10.0, 4, "ABCDEFGHIJKLMNOPQRSTUVWXYZ .·"),
+    # What is cut in stone, upright: the sundial's hours.
     ("F_CUT", SERIF % "Bold", 8.0, 4, "ABCDEFGHIJKLMNOPQRSTUVWXYZ "),
 ]
 
@@ -303,6 +302,104 @@ def readout_table(H, thick):
     return codes, rows, [a & 0xFFFF for a in advs], 4, int(round(H + s))
 
 
+# ---- what is engraved ----------------------------------------------------------
+# Letters that do not stand upright: turning them on the console, pixel by
+# pixel, was most of a second for a nocturnal. The mottoes round the
+# sundial's rim, the nocturnal's cardinal points and the cheat's stamp are
+# whole pictures, each drawn from where it goes on its dial's middle; the
+# numerals of the nocturnal's ring, which turns with the date, are their
+# three letters at every orientation they can have.
+
+DIAL_R = 73                      # src/sundial.h
+MOTTOES = [
+    "HORAS NON NVMERO NISI SERENAS", "VLTIMA LATET", "TEMPVS FVGIT",
+    "SOL ME PROBAT VNVM", "VMBRA SVMVS", "SINE SOLE SILEO",
+    "HORA FVGIT STAT IVS", "LENTE HORA CELERITER ANNI", "DVM SPECTAS FVGIO",
+    "SERIVS EST QVAM COGITAS", "NVNC EST BIBENDVM", "VITA IN MOTV",
+]
+RING_TURNS = 64                  # over the half turn they can lean
+RING_LETTERS = "IVX"
+
+
+class Engraver:
+    """A face at a size, whose letters go anywhere at any angle."""
+
+    def __init__(self, path, size):
+        self.f = freetype.Face(path)
+        self.f.set_char_size(int(round(size * 64)))
+        self.f.load_char("H", freetype.FT_LOAD_NO_HINTING)
+        self.cap = self.f.glyph.metrics.horiBearingY / 64
+
+    def wide(self, ch):
+        self.f.set_transform(freetype.Matrix(0x10000, 0, 0, 0x10000), freetype.Vector(0, 0))
+        self.f.load_char(ch, freetype.FT_LOAD_NO_HINTING)
+        return self.f.glyph.linearHoriAdvance / 65536
+
+    def put(self, to, ch, x, y, degrees):
+        """The middle of a letter (of its width and of a capital's height)
+        at (x, y) from the middle of to, y down, turned clockwise."""
+        a = math.radians(degrees)
+        co, si = math.cos(a), math.sin(a)
+        mx, my = self.wide(ch) / 2, self.cap / 2
+        q = lambda v: int(round(v * 65536))
+        self.f.set_transform(freetype.Matrix(q(co), q(si), q(-si), q(co)),
+                             freetype.Vector(int(round((x - co * mx - si * my) * 64)),
+                                             int(round((-y + si * mx - co * my) * 64))))
+        self.f.load_char(ch, freetype.FT_LOAD_NO_HINTING | freetype.FT_LOAD_RENDER)
+        b = self.f.glyph.bitmap
+        if not b.rows:
+            return
+        c = np.array(b.buffer, dtype=float).reshape(b.rows, b.pitch)[:, :b.width] / 255
+        h = to.shape[0] // 2
+        y0, x0 = h - self.f.glyph.bitmap_top, h + self.f.glyph.bitmap_left
+        to[y0:y0 + b.rows, x0:x0 + b.width] = np.minimum(1, to[y0:y0 + b.rows, x0:x0 + b.width] + c)
+
+
+def picture(draw):
+    """What is drawn from the middle of a square, as a glyph: its box's left
+    from the middle, and how far its top is over it."""
+    big = np.zeros((256, 256))
+    draw(big)
+    a, dx, dy = trim(big)
+    return pack(a), int(dx) - 128, 128 - int(dy), a.shape[1], a.shape[0]
+
+
+def round_rim(text, r, size):
+    e = Engraver(SERIF % "Bold", size)
+
+    def draw(big):
+        at = -sum(e.wide(c) for c in text) / 2
+        for c in text:
+            w = e.wide(c)
+            t = (at + w / 2) / r
+            e.put(big, c, r * math.sin(t), -r * math.cos(t), math.degrees(t))
+            at += w
+    return picture(draw)
+
+
+def straight(text, path, size, x, y, degrees):
+    e = Engraver(path, size)
+
+    def draw(big):
+        a, at = math.radians(degrees), -sum(e.wide(c) for c in text) / 2
+        for c in text:
+            w = e.wide(c)
+            e.put(big, c, x + (at + w / 2) * math.cos(a), y + (at + w / 2) * math.sin(a), degrees)
+            at += w
+    return picture(draw)
+
+
+def ring_letters(size):
+    """I, V and X, by orientation from a quarter turn left to a quarter turn
+    right, and by half pixels across and down."""
+    e, rows = Engraver(SERIF % "Bold", size), []
+    for c in RING_LETTERS:
+        for k in range(RING_TURNS + 1):
+            for p in range(4):
+                rows.append(picture(lambda big: e.put(big, c, (p & 1) / 2, (p >> 1) / 2, -90 + 180 * k / RING_TURNS)))
+    return rows, [int(round(e.wide(c) * 256)) for c in RING_LETTERS]
+
+
 # ---- writing it down ---------------------------------------------------------
 
 data = bytearray()
@@ -396,6 +493,23 @@ def main():
         advs.append(a.shape[1] * 64)
         codes.append(33 + i)
     emit(out, "F_KEYS", codes, rows, advs, 1, 11)
+    # What is engraved: codes from 1.
+    rows = [round_rim(m, DIAL_R + 5.4, 7.66) for m in MOTTOES]
+    emit(out, "F_MOTTO", list(range(1, len(rows) + 1)), rows, [0] * len(rows), 1, 0)
+    low = DIAL_R * .84 * .885
+    rows = [straight("SEPTENTRIO", SERIF % "Bold", 6.72, 0, low, 0), straight("MERIDIES", SERIF % "Bold", 6.72, 0, low, 0),
+            straight("CHEATER", ROBOTO % "Bold", 19.8, 0, 0, -18)]
+    emit(out, "F_ENGRAVED", list(range(1, len(rows) + 1)), rows, [0] * len(rows), 1, 0)
+    rows, wide = ring_letters(7.03)
+    line_ = "static const Glyph RING_GLYPHS[%d][%d][4] = {" % (len(RING_LETTERS), RING_TURNS + 1)
+    out.append(line_)
+    for i in range(len(RING_LETTERS)):
+        out.append("{")
+        for k in range(RING_TURNS + 1):
+            out.append("{" + ",".join("{%d,%d,%d,%d,%d}" % r for r in rows[(i * (RING_TURNS + 1) + k) * 4:][:4]) + "},")
+        out.append("},")
+    out.append("};")
+    out.append("static const u16 RING_ADV[%d] = {%s};" % (len(wide), ",".join(map(str, wide))))
     names = ["ICON_%s = %d" % (n, 33 + i) for i, (n, _) in enumerate(DRAWN)]
     keys = ["%s = %d" % (n, 33 + i) for i, (n, _) in enumerate(KEYS)]
     bell_ = ["%s = %d" % (n, 33 + i) for i, (n, _) in enumerate(BELL)]
@@ -403,8 +517,12 @@ def main():
         fh.write("\n".join(out) + "\n")
     with open(os.path.join(os.path.dirname(sys.argv[1]), "icontab.h"), "w") as fh:
         fh.write("/* Written by tools/gen_fonts.py: do not edit. */\n#ifndef ICONTAB_H\n#define ICONTAB_H\n"
-                 "enum { %s };\nenum { %s };\nenum { %s };\n#endif\n"
-                 % (",\n       ".join(names), ",\n       ".join(keys), ",\n       ".join(bell_)))
+                 "enum { %s };\nenum { %s };\nenum { %s };\n"
+                 "/* The mottoes are F_MOTTO's 1 to this, for a dial of this radius. */\n"
+                 "#define MOTTOES %d\n#define MOTTO_R %d\n#define RING_TURNS %d\n"
+                 "enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER };\n#endif\n"
+                 % (",\n       ".join(names), ",\n       ".join(keys), ",\n       ".join(bell_),
+                    len(MOTTOES), DIAL_R, RING_TURNS))
     with open(sys.argv[2], "wb") as fh:
         fh.write(bytes(data))
     print("%d bytes of coverage" % len(data))

@@ -66,42 +66,88 @@ void disc_put(u16 *fb, Rect clip, int cx, int cy, int r, u16 c, int alpha)
     ring_put(fb, clip, cx, cy, 0, r, c, alpha);
 }
 
+/* How far from an edge at distance e (Q8) a point at d2 is, from the
+ * squares alone: within the pixel where it matters the root is as good as
+ * straight. k is 2^24 / 2e. */
+static inline __attribute__((always_inline)) int past(u32 d2, u32 e2, int k)
+{
+    return (((int)(d2 - e2) >> 4) * k) >> 20;
+}
+
 /* Row by row, only the line's own pixels: a ring the size of the screen is
- * two dozen thousand pixels of nothing round a few hundred of line. */
+ * two dozen thousand pixels of nothing round a few hundred of line. A disc
+ * is a run with an edge at each end. */
 HOT void ring_put(u16 *fb, Rect clip, int cx, int cy, int r, int half, u16 c, int alpha)
 {
-    int out = r + half + 128, in = r - half - 128;
+    int outer = r + half, inner = r - half, out = outer + 128, in = inner - 128;
     int y0 = (cy - out) >> 8, y1 = ((cy + out) >> 8) + 1, split = cx >> 8;
     if (y0 < clip.y0) y0 = clip.y0;
     if (y1 > clip.y1) y1 = clip.y1;
     /* A line thinner than a pixel is a pixel wide and fainter. */
     int most = half * 2 < 256 ? half * 2 : 256;
+    int full = most * alpha >> 8;                          /* the share of a whole pixel */
+    full = full >= 252 ? 32 : (full + 4) >> 3;
     u32 out2 = (u32)out * (u32)out, in2 = in > 0 ? (u32)in * (u32)in : 0;
-    u32 whole2 = !r && half > 128 ? (u32)(half - 128) * (u32)(half - 128) : 0;    /* inside a disc */
+    /* Between these it is all there. */
+    int so = outer - 128, si = inner + 128;
+    u32 so2 = so > 0 ? (u32)so * (u32)so : 0, si2 = r && si > 0 ? (u32)si * (u32)si : 0;
+    int solid = so > 0 && (!r || si <= so);
+    /* A small one's edge is not straight: that is the root's. */
+    int small = outer < 1024 || (r && inner < 1024);
+    u32 outer2 = (u32)outer * (u32)outer, inner2 = r ? (u32)inner * (u32)inner : 0;
+    int ko = small ? 0 : (1 << 23) / outer, ki = small || !r ? 0 : (1 << 23) / inner;
+    u32 ink = spread(c);
     for (int y = y0; y < y1; y++) {
         int dy = y * 256 + 128 - cy;
         u32 dy2 = (u32)(dy * dy);
         if (dy2 >= out2) continue;
         int xo = (int)isqrt(out2 - dy2), xi = dy2 < in2 ? (int)isqrt(in2 - dy2) : 0;
-        u16 *p = fb + y * SCR_W;
+        u16 *row = fb + y * SCR_W;
+        /* A disc's inside, at once. */
+        int from = split, to = split;
+        if (!r && solid && dy2 < so2) {
+            int xs = (int)isqrt(so2 - dy2);
+            from = (cx - xs + 127) >> 8;
+            to = ((cx + xs - 128) >> 8) + 1;
+            if (from > to) from = to = split;
+            int a = from < clip.x0 ? clip.x0 : from, b = to > clip.x1 ? clip.x1 : to;
+            if (a < b) {
+                if (full >= 32) fill_rect(fb, (Rect){a, y, b, y + 1}, c);
+                else for (int x = a; x < b; x++) row[x] = blend_spread(row[x], ink, full);
+            }
+        }
         for (int side = 0; side < 2; side++) {
             int x0 = side ? (cx + xi - 128) >> 8 : (cx - xo - 128) >> 8;
             int x1 = side ? ((cx + xo + 128) >> 8) + 1 : ((cx - xi + 128) >> 8) + 1;
-            if (side && x0 < split) x0 = split;
-            if (!side && x1 > split) x1 = split;
+            if (side && x0 < to) x0 = to;
+            if (!side && x1 > from) x1 = from;
             if (x0 < clip.x0) x0 = clip.x0;
             if (x1 > clip.x1) x1 = clip.x1;
-            for (int x = x0; x < x1; x++) {
-                int dx = x * 256 + 128 - cx;
-                u32 d2 = (u32)(dx * dx) + dy2;
-                int cov = most;
-                if (d2 > whole2 || !whole2) {
+            int dx = x0 * 256 + 128 - cx;
+            u32 d2 = (u32)(dx * dx) + dy2;
+            /* (dx + 256)^2 - dx^2, and how that grows. */
+            u32 step = (u32)(512 * dx + 65536);
+            for (u16 *p = row + x0, *end = row + x1; p < end; p++, d2 += step, step += 131072) {
+                int share = full;
+                if (!solid || d2 > so2 || d2 < si2) {
                     if (d2 >= out2 || d2 < in2) continue;
-                    int d = (int)isqrt(d2) - r;
-                    int e = half + 128 - (d < 0 ? -d : d);
-                    if (e < cov) cov = e;
+                    int cov = most, e;
+                    if (small) {
+                        int d = (int)isqrt(d2);
+                        e = outer + 128 - d;
+                        if (e < cov) cov = e;
+                        if (r && (e = d - inner + 128) < cov) cov = e;
+                    } else {
+                        /* Each edge near it and no further: it is not
+                         * straight for long. */
+                        if ((!solid || d2 > so2) && (e = 128 - past(d2, outer2, ko)) < cov) cov = e;
+                        if (r && (!solid || d2 < si2) && (e = 128 + past(d2, inner2, ki)) < cov) cov = e;
+                    }
+                    if (cov <= 0) continue;
+                    share = ((cov * alpha >> 8) + 4) >> 3;
+                    if (!share) continue;
                 }
-                if (cov > 0) p[x] = blend(p[x], c, cov * alpha >> 8);
+                *p = share >= 32 ? c : blend_spread(*p, ink, share);
             }
         }
     }

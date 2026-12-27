@@ -11,8 +11,7 @@
  *   F_BOLD   capitals of 9: the title of a screen
  *   F_NUM    the dial's numerals (Arabic and Roman)
  *   F_MID, F_BIG  times: digits, and little else
- *   F_SERIF  what is cut in stone or brass (capitals only)
- *   F_CUT    the same, smaller: a sundial's hours
+ *   F_CUT    what is cut in stone: a sundial's hours (capitals only)
  *   F_SEG, F_SEG_S  the chronographs' seven bars, 01':23":45
  *
  * and the icons, which are glyphs like any other (icontab.h): F_ICON at 11
@@ -34,9 +33,12 @@ typedef struct {
     u8 phases, cap;              /* the height of a capital */
 } Font;
 
-extern const Font F_TINY, F_SMALL, F_TEXT, F_BOLD, F_NUM, F_MID, F_BIG, F_SERIF, F_CUT;
+extern const Font F_TINY, F_SMALL, F_TEXT, F_BOLD, F_NUM, F_MID, F_BIG, F_CUT;
 extern const Font F_SEG, F_SEG_S;
 extern const Font F_ICON, F_DOCK, F_ICON_BIG, F_KEYS, F_BELL;
+/* What does not stand upright, as pictures drawn from the middle of its
+ * dial (icon_put): the mottoes, by number from 1, and ENGRAVED_*. */
+extern const Font F_MOTTO, F_ENGRAVED;
 
 /* How wide a line is, in Q8 pixels, and in whole ones, rounded up. */
 int text_wide(const Font *f, const char *s);
@@ -57,17 +59,10 @@ void text_fit(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u1
 /* One icon (icontab.h), its box centred on (cx, cy). */
 void icon_put(u16 *fb, Rect clip, int cx, int cy, int icon, const Font *f, u16 c, int alpha);
 
-/* A line turned by ang (65536 a turn, clockwise), its middle at (cx, cy),
- * Q8, both along it and up and down (the middle of a capital), scale of
- * 256 its size; sampled from the face's own coverage. For what is engraved
- * round a ring, and drawn once. */
-void text_turned(u16 *fb, Rect clip, int cx, int cy, const char *s, const Font *f,
-                 int scale, u16 ang, u16 c, int alpha);
-
-/* A line round the top of a circle, a letter at a time, each turned to it:
- * r (Q8) is where the middle of the capitals goes. */
-void text_arc(u16 *fb, Rect clip, int cx, int cy, int r, const char *s, const Font *f,
-              int scale, u16 c, int alpha);
+/* A numeral of the nocturnal's ring (I, V, X), its middle at (cx, cy), Q8,
+ * leaning ang clockwise (65536 a turn), a quarter of one at most either way:
+ * every letter is kept at every orientation (tools/gen_fonts.py). */
+void numeral_turned(u16 *fb, Rect clip, int cx, int cy, const char *s, u16 ang, u16 c);
 
 /* The same coverage handed out pixel by pixel instead of blended: for the
  * hints, which are sprites (gba/hints.c). a is 1 to 15. */

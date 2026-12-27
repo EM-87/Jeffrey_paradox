@@ -37,4 +37,9 @@ enum { BELL_BODY = 33,
        BELL_BAND = 34,
        BELL_GLOW = 35,
        BELL_CLAPPER = 36 };
+/* The mottoes are F_MOTTO's 1 to this, for a dial of this radius. */
+#define MOTTOES 12
+#define MOTTO_R 73
+#define RING_TURNS 64
+enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER };
 #endif

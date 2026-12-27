@@ -43,9 +43,6 @@ Rect digital_star_rect(void);
 /* The line under the time, left of the seconds. */
 Rect digital_note_rect(void);
 
-/* Once, before anything: the shutter's and the star's tables. */
-void digital_init(void);
-
 /* The whole face: hhmmss the time, in a theme's colour. */
 void digital_open(Digital *d, int style, const Theme *theme, const char *hhmmss, u16 *fb);
 /* And the line under it: the date, and the next alarm if there is one

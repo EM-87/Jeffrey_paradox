@@ -233,6 +233,77 @@ def drum(name, h, tall):
     out.append("#define %s_PITCH %d   /* from a number to the next, Q8 */" % (name, round(tall * SPACING * 256)))
 
 
+# ---- the Lumitime's shutter and star ---------------------------------------------
+
+NEON_CELL = (55, 90)          # a lamp's picture, NEON_BIG with its glow
+STAR_W = 37                   # the star's window
+
+
+def tear(rad, inner, strip, end, round_):
+    """Half the width of a tear-shaped slot at a distance from the middle
+    (all of them of a hundred of the star's radius); negative outside."""
+    R = STAR_W // 2
+    r = rad * 100 / R
+    if r < inner or r > end + round_:
+        return -1.0
+    if r <= end:
+        return (strip + (round_ - strip) * (r - inner) / (end - inner)) * R / 100
+    return math.sqrt(max((round_ * R / 100) ** 2 - ((r - end) * R / 100) ** 2, 0))
+
+
+def shutter_and_star():
+    """The tables that would be thousands of arctangents on the console: the
+    angle, clockwise from twelve, that uncovers each pixel of a lamp; and of
+    each pixel of the star its angle, its distance from the middle and how
+    much of it the plate that does not turn lets through."""
+    turn = lambda dx, dy: math.atan2(dx, -dy) / (2 * math.pi) % 1.0
+    w, h = NEON_CELL
+    sweep = [int(turn(2 * x + 1 - w, 2 * y + 1 - h) * 256) & 255 for y in range(h) for x in range(w)]
+    ang, rad, plate = [], [], []
+    R = STAR_W // 2
+    for y in range(STAR_W):
+        for x in range(STAR_W):
+            dx, dy = x + .5 - STAR_W / 2, y + .5 - STAR_W / 2
+            a, r = turn(dx, dy), math.hypot(dx, dy)
+            ang.append(round(a * 65536) & 0xFFFF)
+            rad.append(round(r * 256))
+            # Fourteen tears, long and short by turns, and a hole at each hour.
+            j = round(a * 14) % 14
+            across = abs((a - j / 14 + .5) % 1 - .5) * 2 * math.pi * r
+            half = tear(r, 24, 1, 45, 2) if j & 1 else tear(r, 4, 1, 62, 3)
+            light = half - across + .5 if half >= 0 else 0
+            k = round(a * 12) % 12
+            ap = ((a - k / 12 + .5) % 1 - .5) * 2 * math.pi * r
+            light = max(light, R * .065 - math.hypot(ap, r - R * .89) + .5)
+            if r < R * .06:
+                light = 1
+            plate.append(min(max(int(light * 256), 0), 255))
+    # The disc that turns: its tears' halves in angle, and how many pixels an
+    # angle is, by the quarter pixel out from the middle.
+    longs, shorts, ppa = [], [], []
+    for q in range(112):
+        r = (q * 64 + 32) / 256
+        for to, half in ((longs, tear(r, 4, 1, 62, 3)), (shorts, tear(r, 24, 1, 45, 3))):
+            to.append(0 if half < 0 else min(int(half / (2 * math.pi * r) * 65536) + 1, 65535))
+        ppa.append(int(r * 256 * 256 * 2 * math.pi / 65536))
+    assert len(sweep) % 2 == 0
+    out.append("#define SWEEP_OFF %d   /* a byte a pixel of a lamp */" % len(data))
+    data.extend(sweep)
+    for name, v in (("STAR_ANG_OFF", ang), ("STAR_RAD_OFF", rad)):
+        if len(data) & 1:
+            data.append(0)
+        out.append("#define %s %d" % (name, len(data)))
+        for n in v:
+            data.extend((n & 255, n >> 8))
+    out.append("#define STAR_PLATE_OFF %d" % len(data))
+    data.extend(plate)
+    for name, v in (("HALF_LONG", longs), ("HALF_SHORT", shorts), ("PPA", ppa)):
+        out.append("static const unsigned short %s[%d] = {" % (name, len(v)))
+        for i in range(0, len(v), 14):
+            out.append("    " + ", ".join(map(str, v[i:i + 14])) + ",")
+        out.append("};")
+
+
 def main():
     out.append("/* Written by tools/gen_digits.py: do not edit. The images are in")
     out.append(" * assets/digits.bin. Roboto is Google's, under the Apache licence 2.0. */")
@@ -250,6 +321,7 @@ def main():
     drum("DRUM_BIG", 78, tall[0])
     drum("DRUM_MID", 34, tall[1])
     drum("DRUM_LOW", 19, tall[2])
+    shutter_and_star()
     c = lambda v: int(v[0]) >> 3 | (int(v[1]) >> 3) << 5 | (int(v[2]) >> 3) << 10
     out.append("static const unsigned short NEON_RAMP[16] = {%s};" % ", ".join("0x%04X" % c(v) for v in RAMP))
     out.append("#endif")

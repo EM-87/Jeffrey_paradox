@@ -219,10 +219,8 @@ static int digital_move(Rect *dirty)
 
 static void digital_draw(void)
 {
-    static int ready;
     char now[DCELLS + 1];
     Rect dirty[DCELLS + 1];
-    if (!ready) { digital_init(); ready = 1; }
     hhmmss(now, now_secs);
     digital_open(&dg, sd.digital_style, theme_now(), now, back);
     digital_note();

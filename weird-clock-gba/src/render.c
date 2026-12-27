@@ -115,7 +115,7 @@ HOT static void stroke(u16 *fb, Rect clip, const Mask *in, Mask *out,
     int ux, uy;
     if (len == 0) { ux = 16384; uy = 0; }
     else { ux = dx * 16384 / len; uy = dy * 16384 / len; }
-    int m = hw + 256;                      /* reach, with a pixel of fringe */
+    int m = hw + 128;                      /* where its coverage ends */
 
     /* The box with >> 8 rather than a division: shifting a negative number
      * right floors it on every compiler this builds with. */
@@ -129,26 +129,28 @@ HOT static void stroke(u16 *fb, Rect clip, const Mask *in, Mask *out,
      * fixed step from one row to the next: one division per stroke for
      * each, never one per row. The GBA has no divide instruction and the
      * first version, dividing four times a row, spent eight frames on a
-     * single tick of the second hand. Each interval is widened by a pixel
-     * on both sides so that the rounding of the steps can never cut a
-     * pixel off; the coverage below decides what is really drawn. All of
-     * it in 32 bits: a 64-bit division is thousands of cycles in software,
-     * and the 1/256-pixel it would have kept is inside that margin. */
+     * single tick of the second hand. Each interval is widened by a
+     * sixteenth of a pixel on both sides, which is more than the rounding
+     * of the steps can come to in the length of a hand; the coverage below
+     * decides what is really drawn. All of it in 32 bits: a 64-bit division
+     * is thousands of cycles in software. Half a pixel is taken off here,
+     * so that a position is that of a pixel's centre. */
     int ry0 = box.y0 * 256 + 128 - ay;
     int across = absi(uy) >= 256, along = absi(ux) >= 256;
     int a_lo = 0, a_hi = 0, a_step = 0, t_lo = 0, t_hi = 0, t_step = 0;
+    enum { SLACK = 65536 / 16 };
     if (across) {
         int M = m * 16384, k = ry0 * ux;
         int lo = (k - M) / uy * 256, hi = (k + M) / uy * 256;
         if (lo > hi) { int t = lo; lo = hi; hi = t; }
-        a_lo = ax * 256 + lo - 65536; a_hi = ax * 256 + hi + 65536;
+        a_lo = ax * 256 - 32768 + lo - SLACK; a_hi = ax * 256 - 32768 + hi + SLACK;
         a_step = ux * 65536 / uy;
     }
     if (along) {
         int k = ry0 * uy;
         int lo = (-m * 16384 - k) / ux * 256, hi = ((len + m) * 16384 - k) / ux * 256;
         if (lo > hi) { int t = lo; lo = hi; hi = t; }
-        t_lo = ax * 256 + lo - 65536; t_hi = ax * 256 + hi + 65536;
+        t_lo = ax * 256 - 32768 + lo - SLACK; t_hi = ax * 256 - 32768 + hi + SLACK;
         t_step = -uy * 65536 / ux;
     }
     /* Moving one pixel right moves t and d by exactly this, before the
@@ -156,18 +158,25 @@ HOT static void stroke(u16 *fb, Rect clip, const Mask *in, Mask *out,
     int tdx = ux * 256, ddx = uy * 256;
     int fr = hw + 128, nr = hw - 128;
     u32 far2 = (u32)(fr * fr), near2 = nr > 0 ? (u32)(nr * nr) : 0;
+    /* Where the pixel is all inside: so far across, and from here to there
+     * along (a round end is, up to its centre); one comparison each. */
+    int in_from = round ? 0 : 128 * 16384, in_to = (round ? len : len - 128) * 16384;
+    int solid = nr >= 0 && in_to >= in_from;
+    u32 half = solid ? (u32)nr << 14 : 0, run = solid ? (u32)(in_to - in_from) : 0;
+    u32 ink = spread(c);
+    int whole = alpha >= 252 ? 32 : (alpha + 4) >> 3;
 
     for (int py = box.y0; py < box.y1; py++) {
         int ry = py * 256 + 128 - ay;
         int x0 = box.x0, x1 = box.x1 - 1;
         if (across) {
-            int lo = (a_lo - 32768) >> 16, hi = ((a_hi - 32768) >> 16) + 1;
+            int lo = (a_lo + 65535) >> 16, hi = a_hi >> 16;
             if (lo > x0) x0 = lo;
             if (hi < x1) x1 = hi;
             a_lo += a_step; a_hi += a_step;
         }
         if (along) {
-            int lo = (t_lo - 32768) >> 16, hi = ((t_hi - 32768) >> 16) + 1;
+            int lo = (t_lo + 65535) >> 16, hi = t_hi >> 16;
             if (lo > x0) x0 = lo;
             if (hi < x1) x1 = hi;
             t_lo += t_step; t_hi += t_step;
@@ -186,32 +195,37 @@ HOT static void stroke(u16 *fb, Rect clip, const Mask *in, Mask *out,
             if (in->hi[py] < x1) x1 = in->hi[py];
         }
         if (x0 > x1) continue;
-        u16 *row = fb + py * SCR_W;
+        u16 *p = fb + py * SCR_W + x0, *end = p + (x1 - x0);
         int rx = x0 * 256 + 128 - ax;
         int T = rx * ux + ry * uy, SD = rx * uy - ry * ux;
-        for (int px = x0; px <= x1; px++, T += tdx, SD += ddx) {
-            int t = T >> 14, d = absi(SD >> 14);
-            int cov;
-            if (round) {
-                int dist = d, e = t < 0 ? -t : t > len ? t - len : 0;
-                /* In a round end the distance needs a square root, but only
-                 * in the pixel-wide ring where it decides the coverage:
-                 * inside it the pixel is covered and outside it is not. */
-                if (e) {
-                    u32 d2 = (u32)(e * e + d * d);
-                    if (d2 >= far2) continue;
-                    dist = d2 <= near2 ? 0 : (int)isqrt(d2);
+        for (; p <= end; p++, T += tdx, SD += ddx) {
+            int share = whole;
+            if (!solid || (u32)(SD + (int)half) > 2 * half || (u32)(T - in_from) > run) {
+                int t = T >> 14, d = absi(SD >> 14), cov;
+                if (round) {
+                    int dist = d, e = t < 0 ? -t : t > len ? t - len : 0;
+                    /* In a round end the distance needs a square root, but
+                     * only in the pixel-wide ring where it decides the
+                     * coverage: inside it the pixel is covered and outside
+                     * it is not. */
+                    if (e) {
+                        u32 d2 = (u32)(e * e + d * d);
+                        if (d2 >= far2) continue;
+                        dist = d2 <= near2 ? 0 : (int)isqrt(d2);
+                    }
+                    cov = band_cover(dist, hw);
+                } else {
+                    cov = band_cover(d, hw);
+                    int e = clampi(t + 128, 0, 256);
+                    int f = clampi(len - t + 128, 0, 256);
+                    if (e < cov) cov = e;
+                    if (f < cov) cov = f;
                 }
-                cov = band_cover(dist, hw);
-            } else {
-                cov = band_cover(d, hw);
-                int e = clampi(t + 128, 0, 256);
-                int f = clampi(len - t + 128, 0, 256);
-                if (e < cov) cov = e;
-                if (f < cov) cov = f;
+                if (alpha < 256) cov = cov * alpha >> 8;
+                share = (cov + 4) >> 3;
+                if (!share) continue;
             }
-            if (alpha < 256) cov = cov * alpha >> 8;
-            if (cov) row[px] = blend(row[px], c, cov);
+            *p = share >= 32 ? c : blend_spread(*p, ink, share);
         }
     }
 }
@@ -222,9 +236,15 @@ HOT void draw_stroke(u16 *fb, Rect clip, int ax, int ay, int bx, int by, int hw,
     stroke(fb, clip, 0, 0, ax, ay, bx, by, hw, round, c, 256);
 }
 
-void mask_clear(Mask *m)
+/* Several a frame, so in words: two rows at a time. */
+HOT void mask_clear(Mask *m)
 {
-    for (int y = 0; y < SCR_H; y++) { m->lo[y] = SCR_W; m->hi[y] = -1; }
+    typedef u32 __attribute__((may_alias)) pair;
+    pair *lo = (pair *)m->lo, *hi = (pair *)m->hi;
+    for (int i = 0; i < SCR_H / 2; i += 4) {
+        lo[i] = lo[i + 1] = lo[i + 2] = lo[i + 3] = (u32)SCR_W << 16 | SCR_W;
+        hi[i] = hi[i + 1] = hi[i + 2] = hi[i + 3] = 0xFFFFFFFFu;
+    }
     m->y0 = SCR_H;
     m->y1 = 0;
 }

@@ -74,6 +74,23 @@ out.write("static const unsigned short FIGURE[FIGURE_LINES][2] = {\n")
 for i in range(0, len(FIGURES), 2):
     out.write("    {%d, %d},\n" % (index[FIGURES[i]], index[FIGURES[i + 1]]))
 out.write("};\n#define NORTH_POINTER %d\n#define SOUTH_POINTER %d\n" % (index[NORTH_POINTER], index[SOUTH_POINTER]))
+# A star's soft disc by its magnitude (Nocturnal.starLight), in tenths from
+# MAG_LO: how far it reaches, Q8 pixels, on a dial of STAR_R (src/sundial.h),
+# at least a pixel; and how bright it is, of 256.
+R, MAG_LO, MAGS = 73, -20, 90
+window = R * 0.84
+halo, alpha = [], []
+for m in range(MAGS):
+    v = (m + MAG_LO) / 10.0
+    size = min(max(window * 0.0105 * 10.0 ** (-0.2 * (v - 1.0)), window * 0.0032), window * 0.016)
+    halo.append(math.floor(max(size * 2.6, 1.1) * 256 + 0.5))
+    alpha.append(min(max(int(256.0 * (1.0 - 0.1 * (v - 1.0))), 140), 256))
+out.write("#define STAR_DIAL_R %d\n#define MAG_LO (%d)\n#define MAGS %d\n" % (R, MAG_LO, MAGS))
+for name, table in (("STAR_HALO", halo), ("STAR_ALPHA", alpha)):
+    out.write("static const short %s[MAGS] = {\n" % name)
+    for i in range(0, MAGS, 16):
+        out.write("    " + ", ".join(map(str, table[i:i + 16])) + ",\n")
+    out.write("};\n")
 most = glow(0.0)
 out.write("/* The sky by the sine of the altitude, 64 steps, 0x00RRGGBB. */\n")
 out.write("static const unsigned SKY_GLOW[64] = {\n")
