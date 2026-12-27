@@ -8,7 +8,9 @@
  *   64 .. 255  the hints: up to 24 pieces of 32 by 16
  *
  * A byte is a colour of the sprites' palette, which is ramps of sixteen
- * from what is behind to what is drawn: that is their antialiasing. */
+ * from what is behind to what is drawn: that is their antialiasing. What the
+ * hints are said over goes from the screen while they are there: as many
+ * copies as it takes of a piece that is all of the page's colour. */
 #include "sprites.h"
 #include "frame.h"
 #include "hw.h"
@@ -35,10 +37,13 @@ typedef struct { u8 x, y; } Piece;
 static Piece piece[PIECES];
 static int npieces;
 static u32 hints_at, dock_at;            /* the frame each was last shown at */
+static u32 hints_late;                   /* and how much later than asked the next will be */
 static int hints_on, dock_on;
 static Hint said[HINTS_MAX];
 static int nsaid;
 static u16 said_page;
+static Rect said_over;
+#define PAGE_INDEX 16                    /* the page itself, where a ramp has nothing */
 
 static int bell_on, bell_x, bell_y;
 static u32 bell_at;
@@ -91,21 +96,24 @@ static void key_plot(void *to, int x, int y, int a)
     line_plot(&l, x, y, a);
 }
 
-static int same(const Hint *h, int n, u16 page)
+static int same(const Hint *h, int n, u16 page, Rect over)
 {
     if (n != nsaid || page != said_page) return 0;
+    if (over.x0 != said_over.x0 || over.y0 != said_over.y0 || over.x1 != said_over.x1 || over.y1 != said_over.y1) return 0;
     for (int i = 0; i < n; i++)
         if (h[i].x != said[i].x || h[i].y != said[i].y || h[i].right != said[i].right || h[i].say != said[i].say) return 0;
     return 1;
 }
 
-void hints_say(const Hint *h, int n, u16 page)
+void hints_say(const Hint *h, int n, u16 page, Rect over)
 {
-    if (same(h, n, page)) return;
+    if (same(h, n, page, over)) return;
     /* They are drawn where the last ones may still be on the screen. */
     int shown = hints_on;
     if (shown) hints_none();
     said_page = page;
+    said_over = over;
+    OBJ_PALETTE[PAGE_INDEX] = page;
     nsaid = n;
     ramp(RAMP_TEXT, page, INK_2);
     ramp(RAMP_KEY, page, INK_2);
@@ -122,6 +130,8 @@ void hints_say(const Hint *h, int n, u16 page)
         }
         keys_plot(line_plot, key_plot, &l, x, h[i].y, h[i].say, &F_TINY);
     }
+    if (!rect_empty(over) && npieces < PIECES)
+        dma_fill16(OBJ_TILES + (PIECES_AT + npieces * PIECE_TILES) * 32, PAGE_INDEX * 0x0101, PIECE_TILES * 32);
     if (shown) hints_show();
 }
 
@@ -134,9 +144,14 @@ void hints_show(void)
     }
     /* One thing at a time: after the dock has gone. */
     u32 docked = dock_on ? dock_at + COME + DOCK_STAY + GO - now : 0;
-    hints_at = now + (docked < 200 ? docked : 0);
+    hints_at = now + (docked < 200 ? docked : 0) + hints_late;
+    hints_late = 0;
     hints_on = nsaid > 0;
 }
+
+void hints_after(int frames) { hints_late = (u32)frames; }
+
+int sprites_busy(void) { return hints_on || dock_on; }
 
 void hints_none(void)
 {
@@ -309,9 +324,13 @@ void sprites_present(void)
         BLDY = (u16)dim;
     }
     if (dock) obj(n++, DOCK_X, DOCK_Y, 1, 3, 0, dock < 16);
-    if (hints)
+    if (hints) {
         for (int i = 0; i < npieces; i++)
             obj(n++, piece[i].x, piece[i].y, 1, 2, PIECES_AT + i * PIECE_TILES, hints < 16);
+        for (int y = said_over.y0; y < said_over.y1; y += PIECE_H)
+            for (int x = said_over.x0; x < said_over.x1; x += PIECE_W)
+                obj(n++, x, y, 1, 2, PIECES_AT + npieces * PIECE_TILES, hints < 16);
+    }
     if (bell_on) {
         /* Hung from its top, and shaken by the beeps: four times in the
          * half second they last (sound.c), and it settles in the next. */

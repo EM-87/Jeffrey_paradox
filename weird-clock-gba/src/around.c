@@ -76,16 +76,20 @@ int around_place(u16 *fb, const char *name, int lat, int lon, u16 c, u16 page, R
     return fits;
 }
 
+Rect around_row(int y, int x0, int x1)
+{
+    if (y >= 3 && y < 46) {
+        x0 = around_room(TOP_LEFT, y, y + 1).x1;
+        x1 = around_room(TOP_RIGHT, y, y + 1).x0;
+    } else if (y >= 130 && y < 157) x1 = around_room(LOW_RIGHT, y, y + 1).x0;
+    return (Rect){x0, y, x1, y + 1};
+}
+
 void around_restore(u16 *fb, const u16 *still, int x0, int x1)
 {
-    copy_rect(fb, still, (Rect){x0, 0, x1, 3});
-    for (int y = 3; y < 46; y++) {
-        Rect l = around_room(TOP_LEFT, y, y + 1), r = around_room(TOP_RIGHT, y, y + 1);
-        copy_rect(fb, still, (Rect){l.x1, y, r.x0, y + 1});
-    }
+    for (int y = 0; y < 46; y++) copy_rect(fb, still, around_row(y, x0, x1));
     copy_rect(fb, still, (Rect){x0, 46, x1, 130});
-    for (int y = 130; y < 157; y++) copy_rect(fb, still, (Rect){x0, y, around_room(LOW_RIGHT, y, y + 1).x0, y + 1});
-    copy_rect(fb, still, (Rect){x0, 157, x1, SCR_H});
+    for (int y = 130; y < SCR_H; y++) copy_rect(fb, still, around_row(y, x0, x1));
 }
 
 Rect around_about(u16 *fb, int n, const char *s, u16 page)

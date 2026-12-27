@@ -184,6 +184,11 @@ void dial_draw_mark(u16 *fb, const Dial *d, u16 ang, int kind, u16 c);
 void dial_draw_fast_scale(u16 *fb, const Dial *d);
 /* A dial the size of a coin, whole: an alarm's hour in a list. */
 void dial_draw_coin(u16 *fb, Rect clip, int cx, int cy, int r, int minute_of_day, int faint);
+/* Another clock's, beside the clock's own: of its theme, its shape and its
+ * hours, half pixels either side of (cx, cy), with no figures and no second
+ * hand; its face lighter by day. And its two hands, over it. */
+void dial_draw_mini(u16 *fb, const Dial *like, int cx, int cy, int half, int day);
+void dial_draw_mini_hands(u16 *fb, const Dial *like, int cx, int cy, int half, int minute_of_day);
 /* Adds to the mask every pixel the hand at that angle can touch: what it
  * draws there is exactly what dial_draw_hands draws. */
 void hand_mask(const Dial *d, int hand, u16 ang, Mask *out);

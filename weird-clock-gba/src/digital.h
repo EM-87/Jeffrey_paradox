@@ -11,8 +11,10 @@
  * The numbers are pictures (tools/gen_digits.py) of sixteen colours, so
  * that a card's or a drum's light is a palette a row and a frame of it is
  * within the console's reach. It draws where it is told; nothing is kept.
- * Cut: the comet panel (its curved nine bars), bedside zoom, cities,
- * burning out bars, setting the time on the drums.
+ * With other cities (world.h) all of it moves up, and under it there is a row
+ * of theirs, each its name and its time in the same mechanism.
+ * Cut: the comet panel (its curved nine bars), bedside zoom, burning out
+ * bars, setting the time on the drums.
  */
 #ifndef DIGITAL_H
 #define DIGITAL_H
@@ -44,8 +46,14 @@ Rect digital_star_rect(void);
 /* The line under the time, left of the seconds. */
 Rect digital_note_rect(void);
 
-/* The whole face: hhmmss the time, in a theme's colour. */
-void digital_open(Digital *d, int style, const Theme *theme, const char *hhmmss, u16 *fb);
+/* The whole face: hhmmss the time, in a theme's colour; with room at the
+ * foot for the cities', or none. */
+void digital_open(Digital *d, int style, const Theme *theme, const char *hhmmss, int cities, u16 *fb);
+/* Whether any of its numbers is turning. */
+int digital_turning(const Digital *d);
+/* One of those, the i-th of n: what it takes, and it. */
+Rect digital_city_rect(int i, int n);
+void digital_draw_city(u16 *fb, const Digital *d, int i, int n, const char *name, int minute);
 /* And the line under it: the date, and the next alarm if there is one
  * within the day, minutes of the day, or -1. */
 void digital_draw_note(u16 *fb, const Digital *d, const char *date, int alarm);

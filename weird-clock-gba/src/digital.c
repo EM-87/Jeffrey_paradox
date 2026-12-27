@@ -32,18 +32,30 @@ static const Row SECS[DSTYLES] = {
     {18, 34, 115, {189, 213}}, {18, 34, 115, {190, 213}}, {18, 34, 115, {188, 211}},
     {18, 34, 115, {190, 213}}, {18, 34, 115, {189, 213}},
 };
-static const Row NEXT[DSTYLES] = {
-    {10, 18, 123, {104, 117, 134, 147}}, {10, 18, 123, {104, 117, 134, 147}}, {10, 18, 123, {104, 117, 134, 147}},
-    {10, 19, 122, {104, 117, 134, 147}}, {10, 18, 123, {104, 117, 134, 147}},
-};
 #define COLON_X 120
-#define NEXT_COLON_X 130                         /* and a half */
 #define STAR_W 37
+/* The alarm's, and a city's: a number 10 pixels wide and 18 high, four of
+ * them and their colon. The cities' are closer, so that four of those are
+ * four and not one line: bars, which are half outside, less than the rest. */
+#define LOW_H 18
+typedef struct { u8 at[4]; u8 wide; } Low;
+static const Low ALARM = {{0, 13, 30, 43}, 53}, CITY = {{0, 11, 26, 37}, 47}, CITY_BARS = {{0, 12, 27, 39}, 49};
+#define NEXT_X 104
+#define NEXT_Y 123
+#define CITY_Y 139
+#define CITY_WIDE 60
+
+/* How much further up the time is when there are cities under it, and the
+ * rest; and the star, which has the glow of the numbers over it. */
+static int up_time, up_rest, up_star;
 
 static const Row *place(int style, int i, int *k)
 {
+    static Row r;
     *k = i < 4 ? i : i - 4;
-    return i < 4 ? &TIME[style] : &SECS[style];
+    r = i < 4 ? TIME[style] : SECS[style];
+    r.y = (u8)(r.y - (i < 4 ? up_time : up_rest));
+    return &r;
 }
 
 /* How far out of its card a leaf comes at its nearest, and the pins. */
@@ -64,8 +76,13 @@ Rect digital_cell(int style, int i)
     return b;
 }
 
-Rect digital_star_rect(void) { Rect r = {195, 113, 195 + STAR_W, 113 + STAR_W}; return r; }
-Rect digital_note_rect(void) { Rect r = {0, 112, 184, 152}; return r; }
+Rect digital_star_rect(void) { Rect r = {195, 113 - up_star, 195 + STAR_W, 113 + STAR_W - up_star}; return r; }
+Rect digital_note_rect(void) { Rect r = {0, 112 - up_rest, 184, 152 - up_rest}; return r; }
+Rect digital_city_rect(int i, int n)
+{
+    int x = (SCR_W - n * CITY_WIDE) / 2 + i * CITY_WIDE;
+    return (Rect){x, CITY_Y - 11, x + CITY_WIDE, SCR_H};
+}
 
 /* ---- the tables ---------------------------------------------------------- */
 
@@ -94,6 +111,8 @@ int digital_sweep(int t, int of) { return interp(SWEEP, t, of); }
 static u16 flat[16];
 static u16 lit_c, card_c[3];                      /* the lamp; a card's r, g, b */
 static u16 row_pal[2][78][32] EWRAM_BSS;
+/* The small ones', after the seconds'. */
+#define LOW_PAL (row_pal[1] + 40)
 
 /* ---- the colours ------------------------------------------------------------ */
 
@@ -169,6 +188,10 @@ static void colours(int style, const Theme *t)
                 if (style == DS_CARD) card_light(row_pal[k][y], y, row->h);
                 if (style == DS_ROLLER) drum_light(row_pal[k][y], (k ? DRUM_MID : DRUM_BIG) + y, y);
             }
+        }
+        for (int y = 0; y < LOW_H + 1; y++) {
+            if (style == DS_CARD && y < LOW_H) card_light(LOW_PAL[y], y, LOW_H);
+            if (style == DS_ROLLER) drum_light(LOW_PAL[y], &DRUM_LOW[y], y);
         }
     }
 }
@@ -511,49 +534,76 @@ static void colon(u16 *fb, int cx, int y, int h, int r, u16 c)
     disc_put(fb, SCREEN, cx, y * 256 + h * 256 * 68 / 100, r, c, 256);
 }
 
-void digital_draw_note(u16 *fb, const Digital *d, const char *date, int alarm)
+/* One of them whose glow, or whose margin, is on the next one: the brighter
+ * of the two. The sixteen colours go from black up, so as numbers too. */
+static void put_beside(u16 *fb, const DigitSet *s, int x, int y, int ch)
 {
-    fill_rect(fb, digital_note_rect(), DIGITAL_BG);
-    text_left(fb, digital_note_rect(), 8, 136, date, &F_TEXT, blend(DIGITAL_BG, lit_c, 150));
-    if (alarm < 0) return;
-    const Row *r = &NEXT[d->style];
-    icon_put(fb, digital_note_rect(), 92, 132, ICON_BELL, &F_DOCK, lit_c, 256);
-    colon(fb, NEXT_COLON_X * 256 + 128, 123, 18, 260, lit_c);
+    const u8 *from = picture(s, ch);
+    u16 *p = fb + (y - s->y) * SCR_W + x - s->x;
+    for (int k = 0; k < s->h; k++, p += SCR_W, from += (s->w + 1) / 2)
+        for (int i = 0; i < s->w; i++) {
+            u16 c = flat[from[i >> 1] >> (i & 1) * 4 & 15];
+            if (c > p[i]) p[i] = c;
+        }
+}
+
+/* A time of the small ones, from (x, y). */
+static void low(u16 *fb, int style, const Low *l, int x, int y, int minute)
+{
     char t[8];
-    *w_hhmm(t, alarm) = 0;
+    *w_hhmm(t, minute) = 0;
+    colon(fb, x * 256 + l->wide * 128, y, LOW_H, 260, lit_c);
     for (int k = 0; k < 4; k++) {
-        int ch = t[k < 2 ? k : k + 1], x = r->x[k];
-        switch (d->style) {
-        case DS_SEGMENT: put_at(fb, &SEG_LOW, x, r->y, ch); break;
-        case DS_LUMITIME: put_at(fb, &NEON_LOW, x, r->y, ch); break;
-        case DS_PLAIN: put_at(fb, &TYPE_LOW, x + r->w / 2, r->y + r->h / 2, ch); break;
-        case DS_CARD: case DS_ROLLER: {
-            u16 pal[19][32];
-            for (int y = 0; y < r->h; y++) {
-                if (d->style == DS_CARD) card_light(pal[y], y, r->h);
-                else drum_light(pal[y], &DRUM_LOW[y], y);
-            }
-            if (d->style == DS_CARD) {
-                Card c = {x, r->y, r->w, r->h, 0, &TYPE_LOW, (const u16 (*)[32])pal};
-                card_still(fb, &c, ch);
-            } else {
-                Drum m = {x, r->y, r->w, r->h, DRUM_LOW_PITCH, TYPE_LOW.w, TYPE_LOW.h, (TYPE_LOW.w + 1) / 2, DRUM_LOW,
-                          (const u16 (*)[32])pal, {picture(&TYPE_LOW, step_on(ch, -1, 9)), picture(&TYPE_LOW, ch),
-                          picture(&TYPE_LOW, step_on(ch, 1, 9)), 0}};
-                drum_rows(fb, &m, 0);
-            }
+        int ch = t[k < 2 ? k : k + 1], at = x + l->at[k];
+        switch (style) {
+        case DS_SEGMENT: put_beside(fb, &SEG_LOW, at, y, ch); break;
+        case DS_LUMITIME: put_beside(fb, &NEON_LOW, at, y, ch); break;
+        case DS_PLAIN: put_at(fb, &TYPE_LOW, at + 5, y + LOW_H / 2, ch); break;
+        case DS_CARD: {
+            Card c = {at, y, 10, LOW_H, 0, &TYPE_LOW, (const u16 (*)[32])LOW_PAL};
+            card_still(fb, &c, ch);
+        } break;
+        case DS_ROLLER: {
+            Drum m = {at, y - 1, 10, LOW_H + 1, DRUM_LOW_PITCH, TYPE_LOW.w, TYPE_LOW.h, (TYPE_LOW.w + 1) / 2, DRUM_LOW,
+                      (const u16 (*)[32])LOW_PAL, {picture(&TYPE_LOW, step_on(ch, -1, 9)), picture(&TYPE_LOW, ch),
+                      picture(&TYPE_LOW, step_on(ch, 1, 9)), 0}};
+            drum_rows(fb, &m, 0);
         } break;
         }
     }
 }
 
-void digital_open(Digital *d, int style, const Theme *theme, const char *hhmmss, u16 *fb)
+void digital_draw_note(u16 *fb, const Digital *d, const char *date, int alarm)
+{
+    Rect r = digital_note_rect();
+    fill_rect(fb, r, DIGITAL_BG);
+    text_left(fb, r, 8, r.y0 + 24, date, &F_TEXT, blend(DIGITAL_BG, lit_c, 150));
+    if (alarm < 0) return;
+    icon_put(fb, r, 92, r.y0 + 20, ICON_BELL, &F_DOCK, lit_c, 256);
+    low(fb, d->style, &ALARM, NEXT_X, NEXT_Y - up_rest, alarm);
+}
+
+void digital_draw_city(u16 *fb, const Digital *d, int i, int n, const char *name, int minute)
+{
+    Rect r = digital_city_rect(i, n);
+    int mid = (r.x0 + r.x1) / 2, w = text_px(&F_TINY, name), room = CITY_WIDE - 3;
+    fill_rect(fb, r, DIGITAL_BG);
+    if (w <= room) text_mid(fb, r, mid, CITY_Y - 4, name, &F_TINY, INK_2);
+    else text_fit(fb, r, r.x0 + 2, CITY_Y - 4, name, &F_TINY, INK_2, room);
+    const Low *l = d->style == DS_SEGMENT || d->style == DS_LUMITIME ? &CITY_BARS : &CITY;
+    low(fb, d->style, l, mid - l->wide / 2, CITY_Y, minute);
+}
+
+void digital_open(Digital *d, int style, const Theme *theme, const char *hhmmss, int cities, u16 *fb)
 {
     d->style = style;
     d->star_ms = -1;
+    up_time = cities ? 12 : 0;
+    up_rest = cities ? 25 : 0;
+    up_star = cities ? 22 : 0;
     colours(style, theme);
     fill_rect(fb, SCREEN, DIGITAL_BG);
-    colon(fb, COLON_X * 256, 18, 78, 900, lit_c);
+    colon(fb, COLON_X * 256, 18 - up_time, 78, 900, lit_c);
     for (int i = 0; i < DCELLS; i++) {
         d->shown[i] = d->from[i] = hhmmss[i];
         d->t0[i] = -1;
@@ -608,4 +658,10 @@ int digital_step(Digital *d, const char *hhmmss, int ms, int star_ms, u16 *fb, R
         dirty[n++] = digital_star_rect();
     }
     return n;
+}
+
+int digital_turning(const Digital *d)
+{
+    for (int i = 0; i < DCELLS; i++) if (d->t0[i] >= 0) return 1;
+    return 0;
 }

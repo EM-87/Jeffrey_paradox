@@ -36,6 +36,8 @@ int around_place(u16 *fb, const char *name, int lat, int lon, u16 c, u16 page, R
  * what is written round it: rows of still, from x0 to x1 where nothing is
  * written, and elsewhere no further than the disc. */
 void around_restore(u16 *fb, const u16 *still, int x0, int x1);
+/* Of a row, what that puts back: whatever moves is to be kept within it. */
+Rect around_row(int y, int x0, int x1);
 Rect around_about(u16 *fb, int n, const char *s, u16 page);
 Rect around_time(u16 *fb, const char *s, u16 page);
 Rect around_which(u16 *fb, const char *s, u16 page);

@@ -102,7 +102,7 @@ static void digits(void)
     static Digital d;
     Rect dirty[DCELLS + 1];
     for (int k = 0; k < DSTYLES; k++) {
-        digital_open(&d, k, &THEMES[0], "221436", fb);
+        digital_open(&d, k, &THEMES[0], "221436", 0, fb);
         digital_draw_note(fb, &d, "sáb 26 dic", 7 * 60 + 30);
         /* And the last figure on its way to the next. */
         for (int ms = 0; ms <= 208; ms += 16) digital_step(&d, "221437", ms, 1500 + ms, fb, dirty);
@@ -134,7 +134,7 @@ static void skies(void)
         hemi_sky(p, NOW, sun_at(place_to_utc(p, NOW)), v, &e, &note);
         hemi_draw_still(still, v);
         memcpy(fb, still, sizeof fb);
-        hemi_draw(fb, still, &e);
+        hemi_draw(fb, still, &e, 0, 0);
         hemi_write(fb, &was, &note, dirty);
         save(EARTH[v]);
     }
@@ -300,10 +300,13 @@ static void agenda(void)
 
 static void place_shot(const char *name, int asking, const char *file)
 {
+    static SaveData d;
     PlaceUI u;
     int i = 0, x, y;
     while (strcmp(PLACES[i].name, name)) i++;
-    placeui_open(&u, i);
+    save_defaults(&d);
+    d.place = (u16)i;
+    placeui_open(&u, &d, -1);
     u.asking = asking;
     long long utc = place_to_utc(&PLACES[PLACE_HOME], NOW);
     int top = map_top(&PLACES[i], PU_MAP_H);

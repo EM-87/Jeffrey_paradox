@@ -63,8 +63,8 @@ void map_draw(u16 *fb, int y0, int y1, int top, long long utc)
 
 void map_dot(u16 *fb, Rect clip, int x, int y, u16 c)
 {
-    disc_put(fb, clip, x, y, 560, HEX(0x05070D), 150);
-    disc_put(fb, clip, x, y, 330, c, 256);
+    disc_put(fb, clip, x, y, 680, HEX(0x05070D), 170);
+    disc_put(fb, clip, x, y, 440, c, 256);
 }
 
 void map_mark(u16 *fb, Rect clip, int x, int y, u32 ms)

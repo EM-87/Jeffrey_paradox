@@ -18,15 +18,20 @@ typedef struct {
 
 void sprites_init(void);
 /* What to say on this card, over this colour; not shown yet. The same ones
- * again cost nothing. */
-void hints_say(const Hint *h, int n, u16 page);
+ * again cost nothing. Under them, and gone while they are there, whatever
+ * is in a rectangle. */
+void hints_say(const Hint *h, int n, u16 page, Rect over);
 /* It is: it comes, stays some four seconds and goes. */
 void hints_show(void);
 void hints_none(void);           /* at once: the card is going */
+/* They are to wait so many frames before they come, this time. */
+void hints_after(int frames);
 /* The six cards, with this one lit, for a second and a half: at once, before
  * the card it lights has been drawn. */
 void dock_show(int col, int row, u16 page);
 void dock_none(void);
+/* Whether there is any of either, or there is going to be. */
+int sprites_busy(void);
 /* The bell, from a picture of it (BELL_SIZE a side, its corner at 0, 0)
  * over the page's colour in fb; then its middle at (x, y), swinging. */
 void bell_take(const u16 *fb, u16 page);

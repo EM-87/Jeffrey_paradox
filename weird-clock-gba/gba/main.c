@@ -241,6 +241,7 @@ void go(int mode, int how)
     if (another) {
         hints_none();
         look_home();
+        bubbles_leave();
     }
     if (how == DISSOLVE) {
         stage_page(card->page);

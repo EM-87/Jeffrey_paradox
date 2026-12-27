@@ -18,10 +18,12 @@
  * you, with the red beads to your hour and the blue to your clock's.
  *
  * In the corners the place, and the two hours in their beads' colours.
+ * The world clock's cities are each a dot of its own colour, with its name
+ * and what its clocks say beside it.
  *
  * Cut from Android: the zoom, turning the world by hand, the clouds and
  * the satellite's photograph, the aurora, the moonlight, the view from
- * over you, the world clock's cities and the ping round the dot.
+ * over you, the beads of the cities and the ping round the dot.
  */
 #ifndef HEMISPHERE_H
 #define HEMISPHERE_H
@@ -29,6 +31,7 @@
 #include "render.h"
 #include "place.h"
 #include "sun.h"
+#include "world.h"
 
 enum { HEMI_NORTH, HEMI_SOUTH, HEMI_GLOBE, HEMI_VIEWS };
 
@@ -72,9 +75,12 @@ double hemi_cos_zenith(double lat, double lon_from_sun, double sub_lat);
 
 /* The face in two layers. What stands still for a view (space, the sun
  * and the ring of hours) into still, a screen, once; then each minute that
- * and the world over it, the moon and you, into fb (still 0: it is there). */
+ * and the world over it, the moon, the n cities and you, into fb (still 0:
+ * it is there). */
 void hemi_draw_still(u16 *still, int view);
-void hemi_draw(u16 *fb, const u16 *still, const Earth *e);
+void hemi_draw(u16 *fb, const u16 *still, const Earth *e, const City *city, int n);
+/* Where a city's word went, the last time. */
+Rect hemi_word(int slot);
 /* The corners (around.h), of them what is not as it was; what was drawn
  * into dirty, at most HEMI_LINES; returns how many. was is brought up to
  * date, and is all 0 the first time. */

@@ -11,6 +11,7 @@
 #include "../src/setclock.h"
 #include "../src/settings.h"
 #include "../src/sundial.h"
+#include "../src/world.h"
 #include "../src/worldmap.h"
 
 static const Rect ALL = {0, 0, SCR_W, SCR_H};
@@ -140,6 +141,7 @@ static void clock_draw(void)
     marks_key = clock_marks(&scr);
     screen_prerender(plain, &scr);
     clock_settle();
+    bubbles_again();
 }
 
 static void clock_update(void)
@@ -166,11 +168,17 @@ static void clock_update(void)
     u16 at[HANDS];
     clock_hands(at);
     hands_move(at);
+    bubbles_step();
 }
 
 static void clock_keys(void)
 {
+    /* A and B are held to wind another hand: pressed and let go, they ask. */
+    static int alone;
     if (face_keys()) return;
+    if (in.hit & (K_A | K_B)) alone = 1;
+    if (in.held & (K_UP | K_DOWN)) alone = 0;
+    if (alone && in.released & (K_A | K_B)) { alone = 0; help_wanted(); }
     if (in.hit & (K_UP | K_DOWN)) help_winding();
     /* Once for every frame that went by: when drawing takes longer than one
      * (the hour hand wound fast), the hands still turn, and the spring still
@@ -188,6 +196,9 @@ const Card CLOCK_CARD = {clock_draw, clock_update, clock_keys, clock_settle, PAG
 
 static Digital dg;
 static int dg_day, dg_alarm;
+static City dg_city[CITIES];
+static int dg_cities, dg_left;   /* how many there are; and are yet to be drawn */
+static u32 dg_minute;
 
 static void hhmmss(char *out, u32 secs)
 {
@@ -223,14 +234,32 @@ static int digital_move(Rect *dirty)
     return n;
 }
 
+/* What the other cities' clocks say; and the next of them to be drawn. */
+static void digital_ask(void)
+{
+    dg_minute = now_secs / 60;
+    dg_left = dg_cities = world_any(&sd) ? world_cities(&sd, utc_now(), now_secs, sun_now(), dg_city) : 0;
+}
+
+static Rect digital_city(void)
+{
+    int i = dg_cities - dg_left--;
+    char name[48];
+    *world_say(name, &dg_city[i]) = 0;
+    digital_draw_city(back, &dg, i, dg_cities, name, dg_city[i].minute);
+    return digital_city_rect(i, dg_cities);
+}
+
 static void digital_draw(void)
 {
     char now[DCELLS + 1];
     Rect dirty[DCELLS + 1];
     hhmmss(now, now_secs);
-    digital_open(&dg, sd.digital_style, theme_now(), now, back);
+    digital_ask();
+    digital_open(&dg, sd.digital_style, theme_now(), now, dg_cities, back);
     digital_note();
     digital_move(dirty);
+    while (dg_left) digital_city();
 }
 
 static void digital_update(void)
@@ -242,6 +271,11 @@ static void digital_update(void)
         digital_note();
         mark(digital_note_rect());
     }
+    /* The cities' once the clock's own have turned: they take their time,
+     * and so would the leaves. */
+    if (digital_turning(&dg)) return;
+    if (now_secs / 60 != dg_minute) digital_ask();
+    else if (dg_left) mark(digital_city());
 }
 
 static void digital_keys(void)
@@ -285,13 +319,13 @@ static u32 time_seen(void)
     return (u32)(utc + place_offset_utc(&PLACES[away], utc) * 60);
 }
 
-/* The sun, which is one for everywhere, and once a minute enough. */
-static SunDay sun_now(void)
+/* Worked out once an hour, and it takes a frame and a half. */
+SunDay sun_now(void)
 {
     static SunDay sun;
-    static long long minute = -1;
-    long long utc = place_to_utc(&PLACES[sd.place], now_secs) / 60;
-    if (utc != minute) sun = sun_at((minute = utc) * 60);
+    static long long hour = -1;
+    long long utc = place_to_utc(&PLACES[sd.place], now_secs) / 3600;
+    if (utc != hour) sun = sun_at((hour = utc) * 3600);
     return sun;
 }
 
@@ -399,6 +433,12 @@ static void hemi_now(Earth *e, EarthNote *note)
     note->away = away >= 0;
 }
 
+static void hemi_world(const u16 *still, const Earth *e)
+{
+    City c[CITIES];
+    hemi_draw(back, still, e, c, world_cities(&sd, utc_now(), now_secs, sun_now(), c));
+}
+
 static void hemisphere_draw(void)
 {
     Rect dirty[HEMI_LINES];
@@ -408,7 +448,7 @@ static void hemisphere_draw(void)
     hemi_draw_still(back, sd.hemi_view);
     stage_copy(plain, back, hemi_rect());
     hemi_now(&e, &note);
-    hemi_draw(back, 0, &e);
+    hemi_world(0, &e);
     hemi_said = (EarthNote){0};
     hemi_write(back, &hemi_said, &note, dirty);
 }
@@ -426,7 +466,7 @@ static void hemisphere_update(void)
         for (int i = 0; i < n; i++) mark(dirty[i]);
         return;
     }
-    hemi_draw(back, plain, &e);
+    hemi_world(plain, &e);
     mark(hemi_rect());
 }
 
@@ -595,7 +635,11 @@ static void settings_card_keys(void)
         go(MODE_SET, DISSOLVE);
         break;
     case SET_PLACE:
-        placeui_open(&chooser, sd.place);
+        placeui_open(&chooser, &sd, -1);
+        go(MODE_PLACES, DISSOLVE);
+        break;
+    case SET_CITY:
+        placeui_open(&chooser, &sd, setui.row - ST_CITY);
         go(MODE_PLACES, DISSOLVE);
         break;
     case SET_SLEEP:
@@ -626,7 +670,8 @@ const Card SETTINGS_CARD = {settings_card_draw, settings_card_update, settings_c
 
 /* ---- choosing the place ---------------------------------------------------------------
  *
- * The map is in the cache, with the clock's place on it; the one under the
+ * The clock's, or another city's. The map is in the cache, with the clock's
+ * place on it, and the other cities, each in its colour; the one under the
  * cursor goes over it, and its rings go out from it all the while. */
 
 static const Rect MAP = {0, 0, SCR_W, PU_MAP_H};
@@ -643,6 +688,11 @@ static void map_put(void)
     map_minute = now_secs / 60;
     map_from = map_top(&PLACES[placeui_place(&chooser)], PU_MAP_H);
     map_draw(cache, 0, PU_MAP_H, map_from, utc_now());
+    for (int i = 0; i < CITIES; i++) {
+        if (sd.city[i] >= PLACE_COUNT) continue;
+        map_spot(&PLACES[sd.city[i]], 0, map_from, &x, &y);
+        map_dot(cache, MAP, x, y, world_colour(i));
+    }
     map_spot(&PLACES[sd.place], 0, map_from, &x, &y);
     map_dot(cache, MAP, x, y, HEX(0xFFFFFF));
     stage_copy(back, cache, MAP);
@@ -707,6 +757,7 @@ static void places_keys(void)
         break;
     }
     case PU_CHOSEN:
+        if (chooser.slot >= 0) { world_put(&sd, chooser.slot, to); save_now(); break; }
         if (to == sd.place) break;
         sd.place = (u16)to;
         place_changed();

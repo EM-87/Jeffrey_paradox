@@ -19,6 +19,7 @@
 #include "../src/hemisphere.h"
 #include "../src/orrery.h"
 #include "../src/placeui.h"
+#include "../src/world.h"
 #include "../src/around.h"
 #include "../src/worldmap.h"
 #include <math.h>
@@ -1051,7 +1052,24 @@ static void test_digital_steps(void)
     static u16 before[SCR_W * SCR_H];
     for (int k = 0; k < DSTYLES; k++) {
         Rect dirty[DCELLS + 1];
-        digital_open(&d, k, &THEMES[0], "195959", fb_a);
+        /* The other cities at the foot, or not: they are on nothing else. */
+        int cities = k & 1 ? 0 : CITIES;
+        digital_open(&d, k, &THEMES[0], "195959", cities, fb_a);
+        for (int i = 0; i < CITIES; i++) {
+            digital_open(&e, k, &THEMES[0], "195959", CITIES, fb_b);
+            Rect c = digital_city_rect(i, CITIES), all = digital_note_rect();
+            for (int j = 0; j < (k == DS_LUMITIME ? 4 : DCELLS); j++) all = rect_union(all, digital_cell(k, j));
+            if (k == DS_LUMITIME) all = rect_union(all, digital_star_rect());
+            CHECK(rect_empty(rect_clip(c, all)) && all.y0 >= 0 && c.x0 >= 0 && c.x1 <= SCR_W);
+            memcpy(before, fb_b, sizeof before);
+            digital_draw_city(fb_b, &e, i, CITIES, "San Francisco +1", 1439 - i);
+            int out = 0;
+            for (int y = 0; y < SCR_H; y++)
+                for (int x = 0; x < SCR_W; x++)
+                    out += before[y * SCR_W + x] != fb_b[y * SCR_W + x] && (x < c.x0 || x >= c.x1 || y < c.y0 || y >= c.y1);
+            CHECK(!out);
+        }
+        digital_open(&d, k, &THEMES[0], "195959", cities, fb_a);
         int inside = 1, star = 5000;
         for (int ms = 0; ms <= 800; ms += 16) {
             memcpy(before, fb_a, sizeof before);
@@ -1067,7 +1085,7 @@ static void test_digital_steps(void)
                 }
         }
         CHECK(inside);
-        digital_open(&e, k, &THEMES[0], "200000", fb_b);
+        digital_open(&e, k, &THEMES[0], "200000", cities, fb_b);
         digital_step(&e, "200000", 0, star, fb_b, dirty);
         CHECK(!memcmp(fb_a, fb_b, sizeof fb_a));
     }
@@ -1459,6 +1477,45 @@ static void test_dials(void)
     CHECK(glass_length(300000) == 1 && glass_length(301000) == -1);
 }
 
+/* The earth with cities on it: what each one says keeps clear of what is
+ * written in the corners, is all inside the screen, and goes with the next
+ * drawing. */
+static void test_earth_cities(void)
+{
+    static u16 still[SCR_W * SCR_H], bare[SCR_W * SCR_H];
+    int bad = 0, left = 0;
+    for (int n = 0; n < 60; n++) {
+        Earth e;
+        EarthNote pn, was = {0};
+        Rect dirty[HEMI_LINES];
+        City c[CITIES];
+        const Place *p = &PLACES[n * 97 % PLACE_COUNT];
+        u32 now = (u32)utc_of(2026, 1 + n % 12, 26, n % 24) + (u32)n * 61;
+        hemi_sky(p, now, sun_at(now), n % HEMI_VIEWS, &e, &pn);
+        for (int i = 0; i < CITIES; i++) c[i] = (City){i, (n * 131 + i * i * 37) % PLACE_COUNT, n * 7 % 1440, i % 3 - 1, 0, 0};
+        hemi_draw_still(still, n % HEMI_VIEWS);
+        memcpy(bare, still, sizeof bare);
+        hemi_write(bare, &was, &pn, dirty);
+        hemi_draw(bare, still, &e, 0, 0);
+        memcpy(fb_b, bare, sizeof fb_b);
+        hemi_draw(fb_b, still, &e, c, CITIES);
+        for (int i = 0; i < CITIES; i++) {
+            Rect w = hemi_word(i);
+            bad += w.x0 < 0 || w.x1 > SCR_W || w.y0 < 0 || w.y1 > SCR_H;
+        }
+        hemi_draw(fb_b, still, &e, 0, 0);
+        left += memcmp(fb_b, bare, sizeof bare) != 0;
+        if (memcmp(fb_b, bare, sizeof bare)) {
+            int x0 = 999, x1 = 0, y0 = 999, y1 = 0, k = 0;
+            for (int i = 0; i < SCR_W * SCR_H; i++) if (fb_b[i] != bare[i]) { int x = i % SCR_W, y = i / SCR_W; k++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+            printf("n %d view %d: %d pixels %d..%d %d..%d;", n, n % HEMI_VIEWS, k, x0, x1, y0, y1);
+            for (int i = 0; i < CITIES; i++) { Rect w = hemi_word(i); printf(" (%d %d %d %d)", w.x0, w.y0, w.x1, w.y1); }
+            printf("\n");
+        }
+    }
+    CHECK(!bad && !left);
+}
+
 /* ---- the settings ----------------------------------------------------------------- */
 
 static int set_press(SettingsUI *u, unsigned key, SaveData *d)
@@ -1478,8 +1535,16 @@ static void test_settings(void)
     CHECK(set_press(&u, K_UP, &d) == SET_NONE && u.row == ST_TIME);
     CHECK(set_press(&u, K_DOWN, &d) == SET_MOVED && u.row == ST_PLACE);
     CHECK(set_press(&u, K_A, &d) == SET_PLACE && d.place == PLACE_HOME);
-    CHECK(set_press(&u, K_DOWN, &d) == SET_NONE && u.row == ST_PLACE);
     CHECK(set_press(&u, K_SELECT, &d) == SET_SLEEP);
+    /* Another city: there or not; and A, to choose it. */
+    CHECK(set_press(&u, K_DOWN, &d) == SET_MOVED && u.row == ST_CITY && d.city[0] == NO_CITY);
+    CHECK(set_press(&u, K_RIGHT, &d) == SET_KEPT && d.city[0] < PLACE_COUNT);
+    CHECK(set_press(&u, K_LEFT, &d) == SET_KEPT && d.city[0] == NO_CITY && set_press(&u, K_A, &d) == SET_CITY);
+    d.city[0] = 77;
+    set_press(&u, K_LEFT, &d);
+    CHECK(d.city[0] == NO_CITY && set_press(&u, K_LEFT, &d) == SET_KEPT && d.city[0] == 77);
+    d.city[0] = NO_CITY;
+    set_press(&u, K_UP, &d);
     /* Round the pages, each where it was left; and none longer than the
      * screen. */
     int rows[TABS] = {0};
@@ -1660,7 +1725,7 @@ static void test_only_what_changed(void)
         day_open(&pd, 2026, 12, 26);
         setclock_open(&ps, pnow);
         settings_open(&pu);
-        placeui_open(&pp, 14);
+        { static SaveData at; save_defaults(&at); at.place = 14; at.city[1] = 3; placeui_open(&pp, &at, -1); }
         memset(fb_a, 0, sizeof fb_a);
         memset(fb_b, 0, sizeof fb_b);
         form_forget();
@@ -1832,11 +1897,19 @@ static int place_press(PlaceUI *u, unsigned key, long long utc)
 
 static int place_index(const char *name) { return (int)(place_named(name) - PLACES); }
 
+static void place_open(PlaceUI *u, int place)
+{
+    static SaveData d;
+    save_defaults(&d);
+    d.place = (u16)place;
+    placeui_open(u, &d, -1);
+}
+
 static void test_placeui(void)
 {
     PlaceUI u;
     long long utc = utc_of(2026, 12, 26, 21);
-    placeui_open(&u, PLACE_HOME);
+    place_open(&u, PLACE_HOME);
     CHECK(placeui_place(&u) == PLACE_HOME && u.top < u.row && u.top + 3 > u.row);
     CHECK(place_press(&u, K_A, utc) == PU_CHOSEN && place_press(&u, K_B, utc) == PU_BACK);
     /* M's first, then L's, and round by Z; and forward. */
@@ -1854,15 +1927,115 @@ static void test_placeui(void)
     CHECK(u.row == 0 && frames < 500);
     placeui_step(&u, 0, 0, PLACE_HOME, utc);
     /* A place with this one's time is taken as it is; one with another asks. */
-    placeui_open(&u, place_index("París"));
+    place_open(&u, place_index("París"));
     CHECK(place_press(&u, K_A, utc) == PU_CHOSEN);
-    placeui_open(&u, place_index("Tokio"));
+    place_open(&u, place_index("Tokio"));
     CHECK(place_press(&u, K_A, utc) == PU_MOVED && u.asking);
     CHECK(place_press(&u, K_B, utc) == PU_MOVED && !u.asking);
     place_press(&u, K_A, utc);
     CHECK(place_press(&u, K_RIGHT, utc) == PU_MOVED && place_press(&u, K_A, utc) == PU_CHOSEN);
     CHECK(place_press(&u, K_LEFT, utc) == PU_MOVED && place_press(&u, K_A, utc) == PU_TRAVELLED);
     CHECK(placeui_place(&u) == place_index("Tokio"));
+    /* One for the world clock is just taken, whatever its time; and where
+     * there is none, one is offered. */
+    static SaveData d;
+    save_defaults(&d);
+    placeui_open(&u, &d, 2);
+    CHECK(placeui_place(&u) == place_index("Nueva York") && place_press(&u, K_A, utc) == PU_CHOSEN);
+    d.city[2] = (u16)place_index("Lima");
+    placeui_open(&u, &d, 2);
+    CHECK(placeui_place(&u) == place_index("Lima"));
+}
+
+/* ---- the world clock ---------------------------------------------------------------- */
+
+static void test_world(void)
+{
+    static SaveData d;
+    City c[CITIES];
+    save_defaults(&d);
+    CHECK(!world_any(&d) && !world_cities(&d, 0, 0, sun_at(0), c));
+    static const char *const NAMES[CITIES] = {"Nueva York", "Tokio", "Londres", "Sídney"};
+    for (int i = 0; i < CITIES; i++) world_put(&d, i, place_index(NAMES[i]));
+    /* A quarter past ten at night in Madrid, the day after Christmas: in New
+     * York the sun is about to set, and in Tokyo to rise. */
+    static const int MINUTE[CITIES] = {16 * 60 + 14, 6 * 60 + 14, 21 * 60 + 14, 8 * 60 + 14};
+    static const int DAYS[CITIES] = {0, 1, 0, 1}, UP[CITIES] = {1, 0, 0, 1};
+    u32 local = (u32)utc_of(2026, 12, 26, 22) + 14 * 60;
+    long long utc = place_to_utc(&PLACES[PLACE_HOME], local);
+    CHECK(world_cities(&d, utc, local, sun_at(utc), c) == CITIES);
+    for (int i = 0; i < CITIES; i++)
+        CHECK(c[i].slot == i && c[i].minute == MINUTE[i] && c[i].days == DAYS[i] && c[i].up == UP[i]);
+    char s[48];
+    *world_say(s, &c[1]) = 0;
+    CHECK(!strcmp(s, "Tokio +1"));
+    /* The first night there is, seen from the other side of the world. */
+    CHECK(world_cities(&d, 1800, 5400, sun_at(1800), c) == CITIES && c[0].days == -1
+          && c[0].minute == 19 * 60 + 30);
+    /* The sun is up by integers where it is by doubles, but for a few
+     * minutes either side of its rising. */
+    int wrong = 0;
+    for (int k = 0; k < 2000; k++) {
+        long long at = 852076800LL + (long long)k * 127931;
+        SunDay sun = sun_at(at);
+        d.city[0] = (u16)(k * 37 % PLACE_COUNT);
+        world_cities(&d, at, (u32)at, sun, c);
+        const Place *p = &PLACES[d.city[0]];
+        double high = sun_altitude(p->lat / 100.0, sun_hour_angle(at, p->lon / 100.0, sun.eot), sun.dec);
+        if (high > -0.6 || high < -1.1) wrong += c[0].up != (high > -0.833);
+    }
+    CHECK(!wrong);
+    /* A city is in one place only; what is offered is not there yet, and
+     * has another time. */
+    save_defaults(&d);
+    for (int i = 0; i < CITIES; i++) {
+        int k = world_offer(&d);
+        CHECK(PLACES[k].std != PLACES[d.place].std);
+        for (int j = 0; j < i; j++) CHECK(d.city[j] != k);
+        world_put(&d, i, k);
+    }
+    world_put(&d, 3, d.city[0]);
+    CHECK(d.city[0] == NO_CITY && d.city[3] == place_index("Nueva York"));
+    char *e = world_ahead(s, -210);
+    *e = 0;
+    CHECK(!strcmp(s, "-3:30 h"));
+    /* Whatever the shape, the small dials and their names touch neither the
+     * big one nor what rings round it, and keep to their rectangles. (Round
+     * a square, which goes further up, a name does where it is longer than
+     * its dial.) */
+    static u16 big[SCR_W * SCR_H], small[SCR_W * SCR_H];
+    static const int SIDES[] = {0, 4, 6, 8, 12};
+    for (int k = 0; k < 5; k++) {
+        Screen sc;
+        screen_look(SIDES[k], 12, NUM_ARABIC, 1);
+        screen_init(&sc, MODE_CLOCK, &THEMES[k]);
+        fill_rect(big, (Rect){0, 0, SCR_W, SCR_H}, PAGE_BG);
+        fill_rect(small, (Rect){0, 0, SCR_W, SCR_H}, PAGE_BG);
+        dial_prerender(big, &sc.dial);
+        for (int a = 0; a < 65536; a += 256) dial_draw_mark(big, &sc.dial, (u16)a, MARK_ALARM, 0x7FFF);
+        for (int i = 0; i < CITIES; i++) {
+            Rect r = world_dial_rect(i);
+            City t = {i, place_index("Santiago de Compostela"), 754, -1, 60, i & 1};
+            world_name(small, &t);
+            world_dial(small, &sc.dial, (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, t.up);
+            world_hands(small, &sc.dial, &t);
+        }
+        int both = 0, out = 0;
+        for (int y = 0; y < SCR_H; y++)
+            for (int x = 0; x < SCR_W; x++) {
+                int at = y * SCR_W + x, in = 0;
+                if (small[at] == PAGE_BG) continue;
+                both += big[at] != PAGE_BG && (SIDES[k] != 4 || (y > 11 && y < SCR_H - 11));
+                for (int i = 0; i < CITIES; i++) {
+                    Rect r = world_rect(i);
+                    in |= x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1;
+                }
+                out += !in;
+            }
+        if (both || out) printf("shape %d: both %d out %d\n", SIDES[k], both, out);
+        CHECK(!both && !out);
+    }
+    screen_look(0, 12, NUM_ARABIC, 1);
 }
 
 static void test_around(void)
@@ -2252,6 +2425,8 @@ int main(void)
     test_mix();
     test_place();
     test_placeui();
+    test_world();
+    test_earth_cities();
     test_around();
     test_worldmap();
     test_sun();

@@ -19,7 +19,7 @@
 #include "render.h"
 #include "save.h"
 
-enum { ST_TIME, ST_PLACE,
+enum { ST_TIME, ST_PLACE, ST_CITY, ST_CITY_2, ST_CITY_3, ST_CITY_4,
        ST_THEME, ST_SHAPE, ST_HOURS, ST_NUMERALS, ST_SECONDS, ST_DATE, ST_SKY,
        ST_CHIMES, ST_BELL, ST_TICK, ST_BEEP, ST_FLIPS,
        ST_SLEEP, ST_NAP, ST_DIM, ST_HUSH, ST_FROM, ST_TO,
@@ -28,7 +28,7 @@ enum { TAB_CLOCK, TAB_DIAL, TAB_SOUND, TAB_NIGHT, TABS };
 /* What came of a button: nothing; another row; another dial; something else
  * was changed; the same, and it is to be heard; only to be heard; a screen
  * to open; or back. */
-enum { SET_NONE, SET_MOVED, SET_LOOK, SET_KEPT, SET_HEARD, SET_HEAR, SET_PLACE, SET_CLOCK, SET_SLEEP, SET_BACK };
+enum { SET_NONE, SET_MOVED, SET_LOOK, SET_KEPT, SET_HEARD, SET_HEAR, SET_PLACE, SET_CITY, SET_CLOCK, SET_SLEEP, SET_BACK };
 
 #define SHAPES 5
 #define NUMERAL_STYLES 3
@@ -36,6 +36,7 @@ enum { SET_NONE, SET_MOVED, SET_LOOK, SET_KEPT, SET_HEARD, SET_HEAR, SET_PLACE, 
 typedef struct {
     int row;
     u8 at[TABS];                 /* the row each page was left at */
+    u16 gone[CITIES];            /* a city taken away, to be put back */
     unsigned dir;
     int held;
 } SettingsUI;

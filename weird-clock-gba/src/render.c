@@ -772,6 +772,45 @@ void dial_draw_coin(u16 *fb, Rect clip, int cx, int cy, int r, int minute, int f
     }
 }
 
+/* As wide as that whatever its shape: a hexagon stands on a side, and has a
+ * corner to the left and to the right. */
+static Dial mini(const Dial *like, int cx, int cy, int half)
+{
+    Dial d = {.cx = cx, .cy = cy, .r = half * 256, .sides = like->sides, .hours = like->hours, .theme = like->theme};
+    d.r = d.r * (half * 256) / (d.sides == 6 ? corner(&d) : apothem(&d));
+    return d;
+}
+
+void dial_draw_mini(u16 *fb, const Dial *like, int cx, int cy, int half, int day)
+{
+    Theme t = *like->theme;
+    /* The lighter of the two is the day: on a dark dial, not its own. */
+    int dark = (t.face >> 5 & 31) < (t.numeral >> 5 & 31);
+    if (dark == !!day) t.face = blend(t.face, t.numeral, dark ? 44 : 62);
+    Dial d = mini(like, cx, cy, half);
+    d.theme = &t;
+    draw_face(fb, &d);
+    int a = apothem(&d), out = a * 91 / 100;
+    for (int i = 0; i < 12; i++) {
+        int main = i % 3 == 0;
+        spoke(fb, &d, (u16)(i * 65536 / 12), out - a * (main ? 20 : 11) / 100, out, main ? 150 : 110,
+              main ? t.tick : t.minor, 256);
+    }
+}
+
+void dial_draw_mini_hands(u16 *fb, const Dial *like, int cx, int cy, int half, int minute)
+{
+    Dial d = mini(like, cx, cy, half);
+    int a = apothem(&d), turn = d.hours * 60;
+    u16 at[2] = {(u16)(minute % turn * 65536 / turn), (u16)(minute % 60 * 65536 / 60)};
+    for (int h = 0; h < 2; h++) {
+        int x0, y0, x1, y1;
+        polar(&d, (u16)(at[h] + 32768), a * TAIL[h] / 1000, &x0, &y0);
+        polar(&d, at[h], a * (h ? 760 : LEN[h]) / 1000, &x1, &y1);
+        stroke(fb, SCREEN, 0, 0, x0, y0, x1, y1, h ? 195 : 310, 1, h ? d.theme->minute : d.theme->hour, 256);
+    }
+}
+
 void dial_draw_hands(u16 *fb, Rect clip, const Dial *d, const u16 ang[HANDS])
 {
     draw_hands(fb, clip, 0, d, ang);

@@ -6,6 +6,7 @@
 #include "app.h"
 #include "sprites.h"
 #include "../src/form.h"
+#include "../src/world.h"
 
 /* From the left; ending at. */
 #define L(x, y, s) {x, y, 0, s}
@@ -22,6 +23,8 @@ static const Hint WINDING[] = {L(4, 143, GA " el minutero"), L(4, 155, GB " las 
 static const Hint WINDING_WATCH[] = {R(237, 143, GA " el minutero"), R(237, 155, GB " las horas")};
 static const Hint AWAY[] = {L(4, 143, GUD " otra ciudad"), L(4, 155, GB " volver")};
 static const Hint DIGITS[] = {L(5, 157, GUD " mecanismo   " GL GR " cara   " GSTART " ajustes")};
+/* With the other cities at the foot, in the middle of where they are. */
+static const Hint DIGITS_OVER[] = {L(27, 148, GUD " mecanismo   " GL GR " cara   " GSTART " ajustes")};
 static const Hint SUN[] = {FACE(GUD " ciudad", GA " oficial")};
 static const Hint EARTH[] = {FACE(GUD " ciudad", GA " vista")};
 static const Hint PLANETS[] = {FACE(GUD " viajar", GA " hoy")};
@@ -36,7 +39,7 @@ static const Hint GLASS[] = {
 static const Hint MONTHS[] = {R(230, 152, GUD " mes   " GA " día   " GSTART " hoy")};
 static const Hint DAYS[] = {R(230, 152, GA " abrir   " GB " meses   " GSTART " hoy")};
 
-#define SAY(h) hints_say(h, (int)(sizeof h / sizeof *h), page)
+#define SAY(h) hints_say(h, (int)(sizeof h / sizeof *h), page, over)
 
 static u8 seen[MODE_HOURGLASS + 2];      /* the last is the calendar's days' */
 #define TIMES 3                          /* that it is shown by itself */
@@ -45,9 +48,14 @@ static void say(void)
 {
     static const u16 DARK = 0;
     u16 page = PAGE_BG;
+    Rect over = {0, 0, 0, 0};
     switch (scr.mode) {
     case MODE_CLOCK: SAY(CLOCK); break;
-    case MODE_DIGITAL: page = DARK; SAY(DIGITS); break;
+    case MODE_DIGITAL:
+        page = DARK;
+        if (world_any(&sd)) { over = (Rect){0, 128, SCR_W, SCR_H}; SAY(DIGITS_OVER); }
+        else SAY(DIGITS);
+        break;
     case MODE_SUNDIAL: SAY(SUN); break;
     case MODE_HEMI: page = HEX(0x05070D); SAY(EARTH); break;
     case MODE_ORRERY: SAY(PLANETS); break;
@@ -55,8 +63,15 @@ static void say(void)
     case MODE_COUNTDOWN: SAY(TIMER); break;
     case MODE_HOURGLASS: SAY(GLASS); break;
     case MODE_CALENDAR: page = HEX(0x1B1E28); if (calendar_on_days()) SAY(DAYS); else SAY(MONTHS); break;
-    default: hints_say(0, 0, page); break;
+    default: hints_say(0, 0, page, over); break;
     }
+}
+
+/* Where a city's dial stands, once it has sunk (bubbles.c). */
+static void show(void)
+{
+    if (scr.mode == MODE_CLOCK) hints_after(bubbles_sink());
+    hints_show();
 }
 
 void help_arrived(void)
@@ -65,13 +80,13 @@ void help_arrived(void)
     say();
     if (seen[k] >= TIMES) return;
     seen[k]++;
-    hints_show();
+    show();
 }
 
 void help_wanted(void)
 {
     say();
-    hints_show();
+    show();
 }
 
 /* The hands have been taken hold of: what else winds them, the first times. */
@@ -81,9 +96,10 @@ void help_winding(void)
     if (times >= TIMES) return;
     times++;
     u16 page = PAGE_BG;
+    Rect over = {0, 0, 0, 0};
     if (scr.mode == MODE_STOPWATCH) SAY(WINDING_WATCH);
     else SAY(WINDING);
-    hints_show();
+    show();
 }
 
 /* Somewhere else is being looked at: and the way back. */
@@ -93,6 +109,7 @@ void help_away(void)
     if (times >= TIMES) return;
     times++;
     u16 page = scr.mode == MODE_HEMI ? HEX(0x05070D) : PAGE_BG;
+    Rect over = {0, 0, 0, 0};
     SAY(AWAY);
-    hints_show();
+    show();
 }

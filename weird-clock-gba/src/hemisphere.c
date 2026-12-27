@@ -245,7 +245,9 @@ HOT static void world_rows(u16 *fb, const World *w, const short *spans, const u3
     }
 }
 
-static void draw_world(u16 *fb, const Earth *e)
+/* Three thousand and a half bytes of stack, and not while anything else is
+ * there: hence apart, and the cities. */
+__attribute__((noinline)) static void draw_world(u16 *fb, const Earth *e)
 {
     World w;
     const short *spans = e->view == HEMI_GLOBE ? earth_globe_spans : e->view == HEMI_SOUTH ? earth_south_spans : earth_north_spans;
@@ -292,6 +294,19 @@ static void beads(u16 *fb, double ux, double uy, int r, u16 c, double from, doub
     }
 }
 
+/* A dot with its ring, by rows: at the world's edge it goes over it, and is
+ * no wider than what is put back the next time. */
+static void spot(u16 *fb, double cx, double cy, double dot, double ring, double half, u16 c, double seen)
+{
+    int x = q8(cx), y = q8(cy), out = (int)(ring + half) + 2, a = (int)(256 * seen);
+    for (int k = (y >> 8) - out; k <= (y >> 8) + out; k++) {
+        if (k < 0 || k >= SCR_H) continue;
+        Rect row = around_row(k, hemi_rect().x0, hemi_rect().x1);
+        disc_put(fb, row, x, y, q8(dot), c, a);
+        ring_put(fb, row, x, y, q8(ring), q8(half), c, a);
+    }
+}
+
 static void at_bearing(double deg, double dist, int *x, int *y)
 {
     *x = q8(CX + cos(deg * RAD) * dist);
@@ -333,7 +348,118 @@ void hemi_draw_still(u16 *fb, int view)
     }
 }
 
-void hemi_draw(u16 *fb, const u16 *still, const Earth *e)
+/* ---- the world clock's cities ------------------------------------------------- */
+
+#define CITY_R 1.4                 /* the dot, and the ring round it, */
+#define CITY_RING 2.9              /* which are smaller than yours */
+#define WORD_H 11
+#define WORD_NAME 60               /* a name's room in it */
+#define WORD_BEHIND 0.65           /* one round the back is fainter, and still to be read */
+#define SIDES 8                    /* of a dot: right, left, under, over, and between */
+
+typedef struct { int x, y, w, clear; } Dot;      /* pixels; its word is that wide */
+static Rect word[CITIES];
+static u8 side_of[CITIES];
+
+Rect hemi_word(int slot) { return word[slot]; }
+
+/* What there is for a word whose top is at y, between what is written in the
+ * corners: how wide, and from where. */
+static int between(int y, int *x0)
+{
+    Rect h = hemi_rect(), top = around_row(y, h.x0, h.x1), foot = around_row(y + WORD_H - 1, h.x0, h.x1);
+    *x0 = top.x0 > foot.x0 ? top.x0 : foot.x0;
+    return (top.x1 < foot.x1 ? top.x1 : foot.x1) - *x0;
+}
+
+/* Where a word is, on a side of its dot: slid along until all of it is
+ * where it can be, and towards the middle if it is wider than there is room
+ * for (HemisphereView.wordAt). */
+static Rect word_at(int side, const Dot *d)
+{
+    int across = side == 0 || side == 4 || side == 6 ? 1 : side == 1 || side == 5 || side == 7 ? -1 : 0;
+    int down = side == 2 || side == 4 || side == 5 ? 1 : side == 3 || side == 6 || side == 7 ? -1 : 0;
+    int reach = across && down ? d->clear * 7 / 10 : d->clear;
+    int x = across > 0 ? d->x + reach : across < 0 ? d->x - reach - d->w : d->x - d->w / 2;
+    int y = down > 0 ? d->y + reach : down < 0 ? d->y - reach - WORD_H : d->y - WORD_H / 2;
+    y = clampi(y, 3, 157 - WORD_H);
+    int from, wide;
+    while ((wide = between(y, &from)) < d->w) y += y < CY ? 1 : -1;
+    x = clampi(x, from, from + wide - d->w);
+    return (Rect){x, y, x + d->w, y + WORD_H};
+}
+
+/* How much of each other two of them cover. */
+static int covers(Rect a, Rect b)
+{
+    Rect c = rect_clip(a, b);
+    return rect_empty(c) ? 0 : (c.x1 - c.x0) * (c.y1 - c.y0);
+}
+
+static Rect about(int x, int y, int half) { return (Rect){x - half, y - half, x + half + 1, y + half + 1}; }
+
+/* Each city's dot; and its name and its clocks' time, on whichever side of
+ * the dot covers least of the others, of you and of what they say; on the
+ * one it was on, unless another is better by more than a sliver
+ * (HemisphereView.sideFor). The ring's numbers and the moon are to be seen
+ * too, if they can. */
+__attribute__((noinline)) static void draw_cities(u16 *fb, const Earth *e, const City *city, int n, const double you[3])
+{
+    Dot dot[CITIES];
+    Rect round_it[9];
+    int marks = 0;
+    double seen[CITIES];
+    char said[CITIES][16];
+    int r = radius(e->view), yx = (int)floor(CX + you[0] * r), yy = (int)floor(CY + you[1] * r);
+    for (int hour = 0; hour <= 24 && ringed(e->view); hour += 3) {
+        double a = hemi_bearing(e->view, hour < 24 ? hour : 12.0 + e->moon_east / 15.0) * RAD, at = r + MARKS_OUT;
+        round_it[marks++] = about((int)(CX + cos(a) * at), (int)(CY - sin(a) * at), 5);
+    }
+    for (int i = 0; i < n; i++) {
+        const Place *p = &PLACES[city[i].place];
+        u16 c = world_colour(city[i].slot);
+        double at[3];
+        hemi_project(e->view, p->lat / 100.0, wrap(p->lon / 100.0 - e->sub_lon), at);
+        double x = CX + at[0] * r, y = CY + at[1] * r;
+        seen[i] = at[2] < 0 ? BEHIND : 1.0;
+        spot(fb, x, y, CITY_R, CITY_RING, 0.4, c, seen[i]);
+        char *q = w_hhmm(said[i], city[i].minute);
+        if (city[i].days) q = w_str(q, city[i].days < 0 ? " -1" : " +1");
+        *q = 0;
+        int name = text_px(&F_TINY, p->name);
+        dot[i] = (Dot){(int)floor(x), (int)floor(y),
+                       (name > WORD_NAME ? WORD_NAME : name) + 4 + text_px(&F_TINY, said[i]) + 6, 5};
+        word[city[i].slot] = word_at(side_of[city[i].slot], &dot[i]);
+    }
+    /* Twice round: the first put down did not know where the last would
+     * have to go. */
+    for (int k = 0; k < 2 * n; k++) {
+        int i = k % n, slot = city[i].slot, best = side_of[slot], least = 1 << 30;
+        for (int side = 0; side < SIDES; side++) {
+            Rect w = word_at(side, &dot[i]);
+            int cost = 100 * covers(w, about(yx, yy, 4)) + side;
+            for (int j = 0; j < marks; j++) cost += 60 * covers(w, round_it[j]);
+            for (int j = 0; j < n; j++) {
+                cost += 100 * covers(w, about(dot[j].x, dot[j].y, 3));
+                if (j != i) cost += 100 * covers(w, word[city[j].slot]);
+            }
+            if (side == side_of[slot]) cost -= 100 * WORD_H * WORD_H / 5;
+            if (cost < least) { least = cost; best = side; }
+        }
+        side_of[slot] = (u8)best;
+        word[slot] = word_at(best, &dot[i]);
+    }
+    for (int i = 0; i < n; i++) {
+        Rect w = word[city[i].slot];
+        int k = (int)(256 * (seen[i] < 1.0 ? WORD_BEHIND : 1.0)), name = dot[i].w - 10 - text_px(&F_TINY, said[i]);
+        u16 c = blend(0, world_colour(city[i].slot), k);
+        box_round(fb, SCREEN, w, 4, 0, 160 * k >> 8);
+        text_fit(fb, w, w.x0 + 3, w.y1 - 2, PLACES[city[i].place].name, &F_TINY, c, name);
+        text_put(fb, w, (w.x0 + 7 + name) * 256, w.y1 - 2, said[i], &F_TINY, INK, k);
+    }
+}
+
+void hemi_draw(u16 *fb, const u16 *still, const Earth *e, const City *city, int n)
 {
     if (still) around_restore(fb, still, hemi_rect().x0, hemi_rect().x1);
     int r = radius(e->view), ring = ringed(e->view);
@@ -352,6 +478,7 @@ void hemi_draw(u16 *fb, const u16 *still, const Earth *e)
     double at[3];
     hemi_project(e->view, e->lat, wrap(e->lon - e->sub_lon), at);
     double seen = at[2] < 0 ? BEHIND : 1.0;
+    if (n) draw_cities(fb, e, city, n, at);
     if (ring) {
         double len = hypot(at[0], at[1]);
         if (len > 0.02) beads(fb, at[0] / len, at[1] / len, r, YOU, YOURS_FROM, len, seen);
@@ -360,9 +487,8 @@ void hemi_draw(u16 *fb, const u16 *still, const Earth *e)
         double l2 = hypot(of[0], of[1]);
         if (l2 > 1e-6) beads(fb, of[0] / l2, of[1] / l2, r, OFFICIAL, OFFICIAL_FROM, 0, seen);
     }
-    int yx = q8(CX + at[0] * r), yy = q8(CY + at[1] * r);
-    disc_put(fb, SCREEN, yx, yy, q8(r * 0.024 < 1.3 ? 1.3 : r * 0.024), YOU, (int)(256 * seen));
-    ring_put(fb, SCREEN, yx, yy, q8(r * 0.055 < 3.3 ? 3.3 : r * 0.055), q8(0.45), YOU, (int)(256 * seen));
+    spot(fb, CX + at[0] * r, CY + at[1] * r, r * 0.024 < 1.3 ? 1.3 : r * 0.024, r * 0.055 < 3.3 ? 3.3 : r * 0.055, 0.45,
+         YOU, seen);
 }
 
 /* ---- the corners ------------------------------------------------------------ */

@@ -5,6 +5,7 @@
 #include "setclock.h"
 #include "shape.h"
 #include "words.h"
+#include "world.h"
 
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
@@ -24,8 +25,11 @@ static void look(PlaceUI *u)
     if (u->top < 0) u->top = 0;
 }
 
-void placeui_open(PlaceUI *u, int place)
+void placeui_open(PlaceUI *u, const SaveData *d, int slot)
 {
+    int place = slot < 0 ? d->place : d->city[slot] < PLACE_COUNT ? d->city[slot] : world_offer(d);
+    u->slot = slot;
+    for (int i = 0; i < CITIES; i++) u->city[i] = d->city[i];
     u->row = place_rank(place);
     u->top = u->row - 1;
     u->asking = u->right = 0;
@@ -57,6 +61,7 @@ int placeui_step(PlaceUI *u, unsigned held, unsigned hit, int home, long long ut
     if (hit & (K_B | K_START)) return PU_BACK;
     if (hit & K_A) {
         int to = placeui_place(u);
+        if (u->slot >= 0) return PU_CHOSEN;
         if (place_offset_utc(&PLACES[to], utc) == place_offset_utc(&PLACES[home], utc)) return PU_CHOSEN;
         u->asking = 1;
         u->right = 0;
@@ -106,16 +111,6 @@ static void letters_put(u16 *fb, int at)
     }
 }
 
-/* "+8 h", "-3:30 h": another place's clocks from this one's. */
-static char *ahead(char *p, int min)
-{
-    *p++ = min < 0 ? '-' : '+';
-    if (min < 0) min = -min;
-    p = w_num(p, min / 60);
-    if (min % 60) { *p++ = ':'; p = w_2(p, min % 60); }
-    return w_str(p, " h");
-}
-
 static void row_put(u16 *fb, int k, const PlaceUI *u, int home, long long utc, u32 now)
 {
     Rect r = {3, ROW_Y + k * ROW_H, SCR_W - 3, ROW_Y + (k + 1) * ROW_H};
@@ -138,7 +133,7 @@ static void row_put(u16 *fb, int k, const PlaceUI *u, int home, long long utc, u
     else {
         if (days) q = w_str(q, days < 0 ? "ayer  " : "mañana  ");
         int by = off - (int)((long long)now - utc) / 60;
-        if (by) q = ahead(q, by);
+        if (by) q = world_ahead(q, by);
     }
     *q = 0;
     right -= 7;
@@ -149,6 +144,12 @@ static void row_put(u16 *fb, int k, const PlaceUI *u, int home, long long utc, u
     /* The country, if there is room for enough of it, and it is not the
      * same word again. */
     x += w + 6;
+    for (int i = 0; i < CITIES; i++) {
+        if (u->city[i] != place) continue;
+        disc_put(fb, SCREEN, x * 256 + 512, (r.y0 + r.y1) * 128, 600, world_colour(i), 256);
+        x += 10;
+        break;
+    }
     room = right - x;
     const char *land = place_land(p);
     if (room >= 24 && !str_same(land, p->name)) text_fit(fb, SCREEN, x, y, land, &F_TINY, on ? INK_2 : INK_3, room);

@@ -8,6 +8,7 @@
  *   watches.c   the stopwatch, the countdown and the hourglass
  *   agenda.c    the alarms, the calendar and its days, their editors, and
  *               what rings
+ *   bubbles.c   the other cities' small dials, round the clock's
  *   help.c      what the hints say on each of them
  *   sleep.c     the console asleep, and when it goes to sleep by itself
  *   chimes.c    what the clock sounds like by itself
@@ -25,6 +26,7 @@
 #include "../src/keys.h"
 #include "../src/words.h"
 #include "../src/place.h"
+#include "../src/sun.h"
 #include "clock.h"
 #include "stage.h"
 
@@ -92,6 +94,15 @@ void form_dial_draw(int minute);
 void form_dial_move(int minute);
 void form_marks(void);
 
+/* ---- the other cities' dials (bubbles.c) ----------------------------------------
+ * The clock's card has come, or gone; it has been drawn again, with them on
+ * it; a pass of them; and the ones at the foot are to make way for what is
+ * said there: in how many frames they will have. */
+void bubbles_leave(void);
+void bubbles_again(void);
+void bubbles_step(void);
+int bubbles_sink(void);
+
 /* ---- what rings (agenda.c) ------------------------------------------------------ */
 #define alarms (sd.alarms)
 #define reminders (sd.reminders)
@@ -143,6 +154,9 @@ long long utc_now(void);
 /* The clock says so many seconds more, and it is the same instant: what was
  * put off is as far away as it was. */
 void time_shift(int by);
+/* The sun, which is one for everywhere (sun.h): of this hour, in which it
+ * does not move a fiftieth of a degree. */
+SunDay sun_now(void);
 /* The place looked at on the faces with a sky is the clock's again. */
 void look_home(void);
 /* The watches (watches.c): as the last save has them, and into the next one.

@@ -35,6 +35,8 @@ scene cuenta $NIGHT $(T s 200) $(T r 200) @1_puesta $(TT a d 20) $(TT a d 20) $(
 scene arena $NIGHT $(T s 200) $(T l 200) @1_parado $(T R 900) @2_marcha +u 8 @3_vuelta 7 @4_vuelta 7 @5_vuelta -u 60 @6_del_otro
 scene ajustes $NIGHT $(T t 200) @1_reloj $(T R 60) @2_esfera $(T r 40) $(T d 20) $(T r 40) @3_forma $(T d 20) $(T d 20) $(T r 40) @4_romanos $(T R 60) $(T r 60) @5_sonido \
     $(T R 60) $(T d 20) $(T d 40) @6_noche $(T s 120) @7_dormir $(T b 80) $(T R 60) $(T a 120) @8_en_hora $(T b 100) $(T d 30) $(T a 200) @9_lugares $(T b 100) $(T b 200) @a_agujas
+scene ciudades $NIGHT $(T t 120) $(T d 20) $(T d 20) $(T r 20) $(T d 20) $(T r 20) $(T d 20) $(T r 20) $(T d 20) $(T r 60) @1_ajustes $(T a 160) @2_mapa $(T b 100) \
+    $(T b 60) @3_pistas 500 @4_agujas $(T R 60) @5_pistas 400 @6_digitos $(T d 400) $(T d 400) @7_paletas $(T R 250) $(T R 400) @8_tierra $(T a 400) @9_tierra_sur $(T a 400) @a_globo
 scene sin_reloj rtc=none 200 @1 $(T t 300) @2 $(T t 100) $(T s 120) @3_dormir
 wait
 echo "$(ls "$OUT"/*.png | wc -l) photographs in $OUT"

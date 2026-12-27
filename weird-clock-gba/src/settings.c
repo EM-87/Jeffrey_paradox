@@ -7,13 +7,14 @@
 #include "setclock.h"
 #include "shape.h"
 #include "words.h"
+#include "world.h"
 
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
 static const char *const TAB_NAME[TABS] = {"Reloj", "Esfera", "Sonido", "Noche"};
 static const u8 FIRST[TABS + 1] = {ST_TIME, ST_THEME, ST_CHIMES, ST_SLEEP, ST_ROWS};
 static const char *const ROW_NAME[ST_ROWS] = {
-    "Hora", "Lugar",
+    "Hora", "Lugar", "Ciudad 1", "Ciudad 2", "Ciudad 3", "Ciudad 4",
     "Tema", "Forma", "Horas", "Números", "Segundero", "Fecha", "Sol y luna",
     "Campanadas", "Campana", "Tictac", "Bip", "Tarjetas",
     "Dormir ahora", "Dormir sola", "Atenuar", "Sonidos", "Desde las", "Hasta las"};
@@ -61,15 +62,26 @@ void settings_open(SettingsUI *u)
 {
     u->row = ST_TIME;
     for (int t = 0; t < TABS; t++) u->at[t] = FIRST[t];
+    for (int k = 0; k < CITIES; k++) u->gone[k] = NO_CITY;
     u->dir = 0;
     u->held = 0;
 }
 
 static u8 turn(int v, int n, int by) { return (u8)((v + by + n) % n); }
 
+/* Which of the other cities a row is, or -1. */
+static int city_row(int row) { return row >= ST_CITY && row < ST_CITY + CITIES ? row - ST_CITY : -1; }
+
 /* A row's value, the next or the one before. */
-static int change(SaveData *d, int row, int by)
+static int change(SettingsUI *u, SaveData *d, int by)
 {
+    int row = u->row, k = city_row(row);
+    if (k >= 0) {
+        /* Taken away; or put back, or the first one there is to offer. */
+        if (d->city[k] < PLACE_COUNT) { u->gone[k] = d->city[k]; d->city[k] = NO_CITY; }
+        else world_put(d, k, u->gone[k] < PLACE_COUNT ? u->gone[k] : world_offer(d));
+        return SET_KEPT;
+    }
     switch (row) {
     case ST_THEME: d->theme = turn(d->theme, THEME_COUNT, by); return SET_LOOK;
     case ST_SHAPE: d->shape = turn(d->shape, SHAPES, by); return SET_LOOK;
@@ -98,6 +110,7 @@ static int opens(int row)
     switch (row) {
     case ST_TIME: return SET_CLOCK;
     case ST_PLACE: return SET_PLACE;
+    case ST_CITY: case ST_CITY_2: case ST_CITY_3: case ST_CITY_4: return SET_CITY;
     case ST_SLEEP: return SET_SLEEP;
     case ST_CHIMES: case ST_BELL: case ST_HUSH: return SET_HEAR;
     }
@@ -115,7 +128,7 @@ int settings_step(SettingsUI *u, unsigned held, unsigned hit, SaveData *d)
         u->row = u->at[t];
         return SET_MOVED;
     }
-    if (hit & K_A) return opens(u->row) ? opens(u->row) : change(d, u->row, 1);
+    if (hit & K_A) return opens(u->row) ? opens(u->row) : change(u, d, 1);
     unsigned dir = held & (K_UP | K_DOWN | K_LEFT | K_RIGHT);
     if (dir != u->dir) { u->dir = dir; u->held = 0; }
     else if (dir) u->held++;
@@ -126,7 +139,7 @@ int settings_step(SettingsUI *u, unsigned held, unsigned hit, SaveData *d)
         u->row = r;
         return SET_MOVED;
     }
-    return dir == K_RIGHT ? change(d, u->row, 1) : dir == K_LEFT ? change(d, u->row, -1) : SET_NONE;
+    return dir == K_RIGHT ? change(u, d, 1) : dir == K_LEFT ? change(u, d, -1) : SET_NONE;
 }
 
 /* ---- drawing ---------------------------------------------------------------- */
@@ -161,6 +174,8 @@ static void draw_tabs(u16 *fb, int on)
 
 static const char *value(const SaveData *d, int row, u32 now, char *buf)
 {
+    int k = city_row(row);
+    if (k >= 0) return d->city[k] < PLACE_COUNT ? PLACES[d->city[k]].name : "No";
     switch (row) {
     case ST_TIME: *w_hhmm(buf, (int)(now % 86400 / 60)) = 0; return buf;
     case ST_PLACE: return PLACES[d->place].name;
@@ -188,6 +203,8 @@ static const char *value(const SaveData *d, int row, u32 now, char *buf)
 /* It does not count, as things are. */
 static int idle(const SaveData *d, int row)
 {
+    int k = city_row(row);
+    if (k >= 0) return d->city[k] >= PLACE_COUNT;
     return row == ST_BELL ? !d->chimes : (row == ST_FROM || row == ST_TO) && !d->dim && !d->hush;
 }
 
@@ -195,6 +212,20 @@ static int idle(const SaveData *d, int row)
 static int note(const SaveData *d, int row, u32 now, int source, char *p)
 {
     *p = 0;
+    int k = city_row(row);
+    if (k >= 0) {
+        /* "06:14 mañana, +8 h" */
+        if (d->city[k] >= PLACE_COUNT) return 0;
+        long long utc = place_to_utc(&PLACES[d->place], now);
+        int off = place_offset_utc(&PLACES[d->city[k]], utc), by = off - (int)((long long)now - utc) / 60;
+        long long there = utc + off * 60 + 86400;
+        int days = (int)(there / 86400) - 1 - (int)(now / 86400u);
+        p = w_hhmm(p, (int)(there % 86400 / 60));
+        if (days) p = w_str(p, days < 0 ? " ayer" : " mañana");
+        p = w_str(p, ", ");
+        *(by ? world_ahead(p, by) : w_str(p, "como aquí")) = 0;
+        return 0;
+    }
     switch (row) {
     case ST_TIME:
         if (source != SOURCE_RTC) {
@@ -253,6 +284,7 @@ void settings_draw(u16 *fb, const SettingsUI *u, const SaveData *d, u32 now, int
     int o = opens(u->row);
     form_legend(fb, o == SET_CLOCK ? GA " poner en hora   " GSELECT " dormir   " GB " volver" :
                     o == SET_PLACE ? GA " elegir   " GSELECT " dormir   " GB " volver" :
+                    o == SET_CITY ? GLR " poner o quitar   " GA " elegir   " GB " volver" :
                     o == SET_SLEEP ? GA " dormir   " GB " volver" :
                     o == SET_HEAR ? GLR " cambiar   " GA " oír   " GSELECT " dormir   " GB " volver" :
                     GLR " cambiar   " GSELECT " dormir   " GB " volver", 0);
