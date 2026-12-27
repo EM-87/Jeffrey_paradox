@@ -20,17 +20,20 @@ enum { TOP_LEFT, TOP_RIGHT, LOW_RIGHT };
 
 /* The room for a line between two rows, clear of the disc. */
 Rect around_room(int corner, int y0, int y1);
-/* A line there: s on its baseline y in f, over the page's colour; between
- * rows y0 and y1, which are what it clears. Returns the rectangle. */
+/* A line there: s on its baseline y in f, over the page's colour, cut if it
+ * does not fit; between rows y0 and y1, which are what it clears. Returns
+ * the rectangle. */
 Rect around_line(u16 *fb, int corner, int y0, int y1, int y, const char *s, const Font *f, u16 c, u16 page);
-/* The three it is always made of: the name of the thing and two lines about
- * it, top left; a time and what time it is, top right; and lines about it
- * from the bottom up, n = 0 the last. */
+/* What it is mostly made of: the name of the thing and two lines about it,
+ * top left; and lines about it at the bottom right, from the last, n = 0,
+ * up. */
 Rect around_name(u16 *fb, const char *s, u16 c, u16 page);
-/* Or, of a place: its name, as large as there is room for, in two lines if
- * it has to be; and under it where it is (hundredths of a degree). Drawn
- * into AROUND_PLACE rectangles of dirty; returns whether all of it fitted. */
+/* The same with a name as large as there is room for, in two lines if it has
+ * to be, and two lines about it under it, whatever that takes. Drawn into
+ * AROUND_PLACE rectangles of dirty; returns whether all of it fitted. */
 #define AROUND_PLACE 5
+int around_title(u16 *fb, const char *name, const char *one, const char *two, u16 c, u16 page, Rect *dirty);
+/* Of a place: its name, and where it is (hundredths of a degree). */
 int around_place(u16 *fb, const char *name, int lat, int lon, u16 c, u16 page, Rect *dirty);
 /* What stands still under the disc, back in its place, without touching
  * what is written round it: rows of still, from x0 to x1 where nothing is
@@ -39,8 +42,6 @@ void around_restore(u16 *fb, const u16 *still, int x0, int x1);
 /* Of a row, what that puts back: whatever moves is to be kept within it. */
 Rect around_row(int y, int x0, int x1);
 Rect around_about(u16 *fb, int n, const char *s, u16 page);
-Rect around_time(u16 *fb, const char *s, u16 page);
-Rect around_which(u16 *fb, const char *s, u16 page);
 Rect around_low(u16 *fb, int n, const char *s, u16 c, u16 page);
 
 #endif

@@ -44,6 +44,7 @@
 #include "../src/snowfall.h"
 #include "../src/dawn.h"
 #include "../src/mission.h"
+#include "../src/moon.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -2287,6 +2288,185 @@ static void test_orrery(void)
     CHECK(n == 0 || n >= 3);
 }
 
+static long long utc_min(int y, int mo, int d, int h, int mi) { return utc_of(y, mo, d, h) + 60 * mi; }
+
+/* The Moon against another's ephemeris (PyEphem, of the VSOP87 and the
+ * ELP2000): when and where; how far from the Sun along the ecliptic, how
+ * much of it is lit, how high and where it is, how far, what it shows of its
+ * sides, and when it comes up next and goes down. */
+static void test_moonsky(void)
+{
+    static const struct { int utc, lat, lon; double phase, lit, alt, az, km, side, top; int rise, set; } REF[] = {
+        {1337671202, 4042, -370, 37.5, 10.5, 1.08, 53.96, 378931, 6.05, -6.42, 1337760728, 1337728547},
+        {548563996, -3460, -5838, 283.1, 38.8, -21.09, 115.72, 382669, -7.90, 1.55, 548570492, 548617337},
+        {1592975436, 3757, 12700, 55.3, 21.7, 47.84, 128.77, 404190, 0.45, 6.67, 1593049182, 1593006527},
+        {1707665179, -3393, 1842, 31.5, 7.4, 44.25, 303.73, 400524, -4.96, 1.89, 1707722810, 1707679002},
+        {1482723311, 130, 10385, 343.3, 2.2, 61.91, 172.22, 372493, 4.06, 4.14, 1482792042, 1482746630},
+        {1807131032, 6442, -2195, 31.8, 7.6, 16.77, 265.66, 402180, 1.90, 4.88, 1807169625, 1807141943},
+        {1588920084, 4042, -370, 196.3, 98.0, -6.73, 248.87, 382683, -5.20, -1.51, 1588971944, 1589007508},
+        {1400227407, -3460, -5838, 216.7, 90.0, 68.21, 280.39, 405725, -1.02, 6.43, 1400283260, 1400249137},
+        {1138251922, 3757, 12700, 336.0, 4.4, 17.81, 225.69, 406424, 1.53, -4.78, 1138311292, 1138258973},
+        {62288247, 6978, -1899, 79.7, 41.3, 2.58, 232.39, 404536, -1.15, 6.83, 62345746, 62291234},
+        {1804633855, -3393, 1842, 41.4, 12.7, -47.58, 239.90, 397348, 3.57, 6.20, 1804666650, 1804707764},
+        {999917037, 130, 10385, 263.7, 55.6, 23.69, 291.76, 398114, 5.30, 2.04, 999968016, 999923522},
+        {1666358331, 6442, -2195, 336.5, 4.2, 20.69, 205.41, 393828, 5.31, 0.06, 1666421804, 1666373440},
+        {534836507, 4042, -370, 154.9, 95.2, -5.31, 293.01, 358966, -1.23, 6.42, 534873446, 534925624},
+    };
+    MoonSky s;
+    long long rise, set;
+    for (unsigned i = 0; i < sizeof REF / sizeof *REF; i++) {
+        moon_sky(REF[i].utc, REF[i].lat, REF[i].lon, &s);
+        CHECK(orr_apart(s.phase * 360.0 / 65536, REF[i].phase) < 0.08);
+        CHECK(fabs(s.lit - REF[i].lit) < 0.7);
+        CHECK(fabs(s.alt - REF[i].alt) < 0.8 && orr_apart(s.az, REF[i].az) < 1.0);
+        CHECK(fabs(s.km - REF[i].km) < 40);
+        /* The middle of its disc, on its own ground. */
+        double top = asin(s.north[2] / 16384.0), side = asin(s.east[2] / 16384.0 / cos(top));
+        CHECK(fabs(top * 57.29578 - REF[i].top) < 0.1 && fabs(side * 57.29578 - REF[i].side) < 0.1);
+        moon_rise_set(REF[i].utc, REF[i].lat, REF[i].lon, &rise, &set);
+        CHECK(llabs(rise - REF[i].rise) < 45 && llabs(set - REF[i].set) < 45);
+    }
+    /* Meeus, examples 47.a, 48.a and 53.a, 12 April 1992: its distance; the
+     * angle of its axis from the north, and of the middle of its lit edge,
+     * towards the east, which is to the left. */
+    moon_sky(utc_min(2000, 1, 1, 0, 0) - 2820 * 86400LL - 59, 4500, 0, &s);
+    CHECK(abs(s.km - 368410) < 40 && s.lit == 68);
+    CHECK(orr_apart(atan2(-s.north[0], s.north[1]) * 57.29578, 15.08) < 0.1);
+    CHECK(orr_apart(atan2(-s.sun[0], s.sun[1]) * 57.29578, 285.0) < 0.1);
+    /* December 2026: new, a quarter, full and the last, UTC. */
+    CHECK(orr_apart(moon_phase((u32)utc_min(2026, 12, 9, 0, 52)) / 65536.0 * 360, 0) < 0.05);
+    CHECK(orr_apart(moon_phase((u32)utc_min(2026, 12, 17, 5, 43)) / 65536.0 * 360, 90) < 0.05);
+    CHECK(orr_apart(moon_phase((u32)utc_min(2026, 12, 24, 1, 28)) / 65536.0 * 360, 180) < 0.05);
+    CHECK(orr_apart(moon_phase((u32)utc_min(2026, 12, 30, 18, 59)) / 65536.0 * 360, 270) < 0.05);
+    /* In Spitsbergen, all day up at Christmas and never two weeks before. */
+    moon_rise_set(utc_min(2026, 12, 24, 0, 0), 7822, 1565, &rise, &set);
+    moon_sky(utc_min(2026, 12, 24, 0, 0), 7822, 1565, &s);
+    CHECK(rise == NEVER_MOON && set == NEVER_MOON && s.alt > 30);
+    moon_rise_set(utc_min(2026, 12, 9, 0, 0), 7822, 1565, &rise, &set);
+    moon_sky(utc_min(2026, 12, 9, 0, 0), 7822, 1565, &s);
+    CHECK(rise == NEVER_MOON && set == NEVER_MOON && s.alt < -30);
+    /* It comes up leaning back, stands up at its highest and goes down leaning
+     * forward: the other way in the south, where it is upside down. */
+    for (int south = 0; south < 2; south++) {
+        int lat = south ? -4042 : 4042, lean[9], ok = 1;
+        moon_rise_set(utc_min(2026, 12, 20, 0, 0), lat, -370, &rise, &set);
+        if (set < rise) moon_rise_set(rise - 60, lat, -370, &rise, &set);
+        for (int k = 0; k <= 8; k++) {
+            moon_sky(rise + (set - rise) * k / 8, lat, -370, &s);
+            lean[k] = (short)s.lean * (south ? -1 : 1);
+            ok &= south ? s.north[1] < -14000 : s.north[1] > 14000;
+        }
+        for (int k = 0; k < 4; k++) ok &= lean[k] < -2000 && abs(lean[k] + lean[8 - k]) < 1000;
+        CHECK(ok && abs(lean[4]) < 900);
+    }
+}
+
+/* At any time and wherever it is, overhead too, a direction is as long as
+ * another, or it would be drawn stretched. */
+static void test_moonsky_anywhere(void)
+{
+    static const int WHERE[][2] = {{4042, -370}, {130, 10385}, {-120, 3682}, {1943, -9913}, {-7785, 16667}, {9000, 0}};
+    MoonSky s;
+    double worst = 0;
+    int lit = 1;
+    for (int i = 0; i < 6000; i++) {
+        moon_sky(i * 525949LL + i * 7, WHERE[i % 6][0], WHERE[i % 6][1], &s);
+        const short *v[3] = {s.sun, s.east, s.north};
+        for (int k = 0; k < 3; k++) {
+            double off = fabs(sqrt((double)v[k][0] * v[k][0] + (double)v[k][1] * v[k][1] + (double)v[k][2] * v[k][2]) / 16384 - 1);
+            if (off > worst) worst = off;
+        }
+        lit &= fabs(s.lit - 50 * (1 - cos(s.phase * 6.2831853 / 65536))) < 1.5;
+    }
+    CHECK(worst < 0.001 && lit);
+}
+
+static long moon_light(const u16 *fb, int x0, int x1)
+{
+    long sum = 0;
+    for (int y = MOON_Y - 40; y < MOON_Y + 40; y++) for (int x = x0; x < x1; x++) sum += fb[y * SCR_W + x] >> 5 & 31;
+    return sum;
+}
+
+static void test_moon(void)
+{
+    /* What each phase is called, on the day nearest and between them. */
+    CHECK(moon_name(0) == 0 && moon_name(65000) == 0 && moon_name(1000) == 0 && moon_name(1200) == 1);
+    CHECK(moon_name(16384) == 2 && moon_name(20000) == 3 && moon_name(32768) == 4 && moon_name(31700) == 4);
+    CHECK(moon_name(40000) == 5 && moon_name(49152) == 6 && moon_name(60000) == 7 && moon_name(64000) == 7);
+    MoonSky s;
+    /* Of a lunation, at every turn it may be held: nothing outside its place,
+     * and the page round it whole. */
+    static u16 blank[SCR_W * SCR_H];
+    for (int i = 0; i < SCR_W * SCR_H; i++) blank[i] = MOON_PAGE;
+    Rect r = moon_rect();
+    int out = 0, holes = 0;
+    long most = 0, least = 1L << 30;
+    for (int d = 0; d < 30; d++) {
+        moon_sky(utc_min(2026, 12, 9, 12, 0) + d * 86400LL, 4042, -370, &s);
+        memcpy(fb_a, blank, sizeof fb_a);
+        moon_draw(fb_a, &s, (u16)(d * 9173));
+        for (int y = 0; y < SCR_H; y++) for (int x = 0; x < SCR_W; x++) {
+            int far = (x - MOON_X) * (x - MOON_X) + (y - MOON_Y) * (y - MOON_Y), page = fb_a[y * SCR_W + x] == MOON_PAGE;
+            if ((x < r.x0 || x >= r.x1 || y < r.y0 || y >= r.y1 || far > MOON_R * (MOON_R + 1)) && !page) out++;
+        }
+        /* Drawn over another, the same: it leaves none of it. */
+        moon_draw(fb_a, &s, 0);
+        memcpy(fb_b, blank, sizeof fb_b);
+        moon_draw(fb_b, &s, 0);
+        holes += memcmp(fb_a, fb_b, sizeof fb_a) != 0;
+        long left = moon_light(fb_b, MOON_X - 60, MOON_X), right = moon_light(fb_b, MOON_X, MOON_X + 60);
+        if (left + right > most) most = left + right;
+        if (left + right < least) least = left + right;
+        /* Waxing it is lit on the right, and waning on the left. */
+        int age = s.phase >> 8;
+        if (age > 45 && age < 83) CHECK(right > 2 * left);
+        if (age > 173 && age < 211) CHECK(left > 2 * right);
+    }
+    CHECK(!out && !holes);
+    CHECK(most > 9600 * 12 && least < 9600 * 3);
+    /* Down south the other way round. */
+    moon_sky(utc_min(2026, 12, 17, 12, 0), -3460, -5838, &s);
+    moon_draw(fb_b, &s, 0);
+    CHECK(moon_light(fb_b, MOON_X - 60, MOON_X) > 2 * moon_light(fb_b, MOON_X, MOON_X + 60));
+
+    /* What is said, from one thing to another, is as if said from nothing; it
+     * keeps out of the disc, and there is no line but what is cleared. */
+    static const MoonNote SAY[] = {
+        {"Madrid", 5, 88, 37, 90, 30, 0, 2026, 12, 27, 0, 1337, 679, 0},
+        {"Madrid", 5, 88, 37, 90, 31, 0, 2026, 12, 27, 0, 1337, 679, 0},
+        {"Madrid", 5, 79, 0, 0, 31, 1, 2026, 12, 28, 0, MOON_UNSAID, MOON_UNSAID, -1},
+        {"Madrid", 6, 48, 0, 0, 31, 2, 2026, 12, 29, 0, 39, 730, -1},
+        {"Madrid", 0, 0, 0, 0, 31, 12, 2027, 1, 8, 1, MOON_UNSAID, MOON_UNSAID, -1},
+        {"Madrid", 7, 3, 0, 0, 31, 370, 2028, 1, 1, 1, 600, MOON_NEVER, -1},
+        {"Madrid", 2, 50, 0, 0, 31, -1, 2026, 12, 26, 0, MOON_NEVER, 1439, -1},
+        {"Santiago de Compostela", 4, 100, 88, 315, 1439, 0, 2026, 12, 27, 0, 1, 1200, 1},
+        {"Santiago de Compostela", 3, 77, 0, 0, 0, 0, 2026, 12, 28, 0, 1, 1200, 1},
+        {"Madrid", 1, 5, 9, 225, 0, 0, 2026, 12, 28, 0, MOON_NEVER, MOON_NEVER, -1},
+    };
+    MoonNote was = {0};
+    Rect dirty[MOON_LINES];
+    int same = 1, within = 1, few = 1;
+    memcpy(fb_a, blank, sizeof fb_a);
+    for (unsigned i = 0; i < sizeof SAY / sizeof *SAY; i++) {
+        memcpy(fb_b, fb_a, sizeof fb_b);
+        int n = moon_write(fb_a, &was, &SAY[i], dirty);
+        few &= n <= MOON_LINES;
+        for (int k = 0; k < SCR_W * SCR_H; k++) if (fb_a[k] != fb_b[k]) {
+            int x = k % SCR_W, y = k / SCR_W, in = 0;
+            for (int j = 0; j < n; j++) in |= x >= dirty[j].x0 && x < dirty[j].x1 && y >= dirty[j].y0 && y < dirty[j].y1;
+            within &= in && (x - MOON_X) * (x - MOON_X) + (y - MOON_Y) * (y - MOON_Y) > MOON_R * (MOON_R + 1);
+        }
+        MoonNote none = {0};
+        memcpy(fb_b, blank, sizeof fb_b);
+        moon_write(fb_b, &none, &SAY[i], dirty);
+        if (memcmp(fb_a, fb_b, sizeof fb_a)) { printf("something else said at %u\n", i); same = 0; }
+        if (i == 0) few &= moon_write(fb_a, &was, &SAY[i], dirty) == 0;
+        if (i == 1) few &= n == 1;                       /* a minute: the time alone */
+    }
+    CHECK(same && within && few);
+}
+
 static void test_hemisphere(void)
 {
     /* The hours round the rim: noon under the sun, on the right; six in
@@ -2867,6 +3047,9 @@ int main(void)
     test_nocturnal();
     test_hemisphere();
     test_orrery();
+    test_moonsky();
+    test_moonsky_anywhere();
+    test_moon();
     test_zone();
     test_digital();
     test_digital_steps();

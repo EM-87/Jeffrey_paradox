@@ -1,6 +1,7 @@
 /* calendar.c — see calendar.h. */
 #include "calendar.h"
 #include "civil.h"
+#include "moonsky.h"
 #include "shape.h"
 #include "skyevents.h"
 #include "text.h"

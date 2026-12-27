@@ -22,10 +22,11 @@ CORE    := src/render.c src/shape.c src/text.c src/fonts.S src/words.c src/form.
            src/reminder.c src/calendar.c src/skyevents.c src/keyboard.c src/remindui.c src/digital.c src/place.c \
            src/sun.c src/daynight.c src/sundial.c src/nocturnal.c src/hemisphere.c src/orrery.c src/around.c \
            src/settings.c src/world.c src/newyear.c src/snowfall.c src/worldmap.c src/placeui.c src/napui.c src/mix.c src/bells.c \
-           src/dawn.c src/mission.c
+           src/dawn.c src/mission.c src/turns.c src/moonsky.c src/moon.c
 EARTH   := $(BUILD)/earth.S
+MOON    := $(BUILD)/moon.S
 BLOBS   := assets/fonts.bin assets/digits.bin assets/sounds.bin
-HOSTOBJ := $(patsubst %,$(BUILD)/host/%.o,$(CORE)) $(BUILD)/host/earth.o
+HOSTOBJ := $(patsubst %,$(BUILD)/host/%.o,$(CORE)) $(BUILD)/host/earth.o $(BUILD)/host/moon.o
 
 .PHONY: all test gba shots measure wakes clean FORCE
 all: test $(BUILD)/png/reloj.png
@@ -53,6 +54,10 @@ src/startab.h: tools/gen_stars.py tools/stars.txt
 $(EARTH): tools/gen_earth.py $(wildcard assets/earth/*.webp) | $(BUILD)
 	python3 tools/gen_earth.py src/earthtab.h $@ $(BUILD)/earth.bin
 
+# The Moon's the same way, a hundred kilobytes.
+$(MOON): tools/gen_moon.py $(wildcard assets/moon/*.jpg) | $(BUILD)
+	python3 tools/gen_moon.py $@ $(BUILD)/moon.bin
+
 src/mechtab.h: tools/gen_mech.py
 	python3 tools/gen_mech.py $@
 
@@ -70,7 +75,7 @@ $(BUILD)/host/%.S.o: %.S $(BLOBS)
 	@mkdir -p $(@D)
 	$(CC) -c $< -o $@
 
-$(BUILD)/host/earth.o: $(EARTH)
+$(BUILD)/host/earth.o $(BUILD)/host/moon.o: $(BUILD)/host/%.o: $(BUILD)/%.S
 	@mkdir -p $(@D)
 	$(CC) -c $< -o $@
 
@@ -101,7 +106,7 @@ GBASRC   := gba/crt0.s gba/main.c gba/faces.c gba/bubbles.c gba/watches.c gba/ag
             gba/sprites.c gba/clock.c gba/rtc.c gba/sound.c gba/chimes.c gba/sram.c gba/party.c
 ROM      := $(BUILD)/weirdclock.gba
 GBAFIX   := $(BUILD)/gbafix
-GBAOBJ   := $(patsubst %,$(BUILD)/arm/%.o,$(GBASRC) $(CORE)) $(BUILD)/arm/earth.o
+GBAOBJ   := $(patsubst %,$(BUILD)/arm/%.o,$(GBASRC) $(CORE)) $(BUILD)/arm/earth.o $(BUILD)/arm/moon.o
 
 gba: $(ROM)
 
@@ -121,7 +126,7 @@ $(BUILD)/arm/%.s.o: %.s
 	@mkdir -p $(@D)
 	$(ARMCC) $(ARMFLAGS) -c $< -o $@
 
-$(BUILD)/arm/earth.o: $(EARTH)
+$(BUILD)/arm/earth.o $(BUILD)/arm/moon.o: $(BUILD)/arm/%.o: $(BUILD)/%.S
 	@mkdir -p $(@D)
 	$(ARMCC) $(ARMFLAGS) -c $< -o $@
 

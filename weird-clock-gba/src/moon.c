@@ -1,0 +1,214 @@
+/* moon.c — see moon.h. */
+#include "moon.h"
+#include "shape.h"
+#include "words.h"
+
+/* ---- its ground, and its light ----------------------------------------------------
+ *
+ * All that is the same in every picture is worked out beforehand, and in the
+ * cartridge (tools/gen_moon.py): the near side as from very far away, north
+ * up, a halfword a texel, how light the ground is (six bits), its tint (two)
+ * and how it leans to the east and to the south (four each); the ink of each
+ * tint and how light, over the page's colour, two of them, for a chequer;
+ * and what comes of so much light. */
+#define TEX_W 256
+#define TEX_H 228
+#define TEX_R 111
+#define LEVELS 64
+#define GLOWS 256
+#define SOFT 1024                    /* so that a peak's first light is not all of it */
+#define OVERS 208                    /* a full sun, on a slope of the steepest, seen straight on */
+#define FAR_SHIFT 6
+#define FARS ((MOON_R * MOON_R >> FAR_SHIFT) + 4)
+extern const u16 moon_ground[TEX_H * TEX_W];
+extern const u32 moon_ink[4 * LEVELS];
+extern const int moon_over[OVERS];               /* 1 / x, Q15 of x by 256 */
+extern const u8 moon_glow[GLOWS];                /* what is seen of so much light, 64 all */
+extern const short moon_lean[16];                /* what the places of a leaning stand for, by 1/256 */
+extern const u16 moon_up[FARS];                  /* how much a ball faces us, by how far from its middle: Q14 */
+extern const u8 moon_half[2 * MOON_R + 1][2];    /* of each row: how far it goes, and how far whole */
+
+/* A picture's, on the stack, where it is at hand. */
+typedef struct {
+    int facing;                      /* how much of the sun a smooth ball gets there, and, in the
+                                      * lower half, how much it faces us, and SOFT: Q14 */
+    u32 nod;                         /* where its nodding takes the ground, as `at` */
+} Far;
+
+typedef struct {
+    int lean[256];                   /* what light a leaning gives or takes */
+    u32 ink[4 * LEVELS];
+    int over[OVERS];
+    Far by[FARS];
+    u8 glow[GLOWS];
+    u32 at, step;                    /* where on the ground: down and across, Q8 texels, in a word */
+    int lit, dlit;                   /* the rest of the light of a smooth ball, Q20 */
+    int far, dfar;                   /* from the middle, squared, and to the next */
+} Row;
+
+/* The ink of the pixel at a place on the ground. As dust is lit: when it is
+ * full, as brightly all over. No light is none, and not less. */
+static inline __attribute__((always_inline)) u32 ink_at(const Row *w, const u16 *ground, u32 at, int smooth, int up)
+{
+    u32 line = at >> 24;
+    unsigned t = *(const u16 *)((const u8 *)ground + (line << 9) + ((at & 0xFF00) >> 7));
+    int sun = smooth + w->lean[t & 255];
+    sun = sun > 0 ? sun : 0;
+    int glow = w->glow[(unsigned)(sun * w->over[(sun + up) >> 8]) >> 15];
+    return w->ink[((t & 0x300) >> 2) + ((t >> 10) * glow >> 6)];
+}
+
+/* Two at a time, which are as far from the middle, or nearly, and face us as
+ * much. */
+HOT static void moon_row(u16 *to, int pairs, const Row *w, const u16 *ground)
+{
+    u32 at = w->at, step = w->step;
+    int lit = w->lit, far = w->far, dfar = w->dfar;
+    do {
+        const Far *f = &w->by[far >> FAR_SHIFT];
+        u32 nod = f->nod;
+        int facing = f->facing, smooth = (facing >> 16) + (lit >> 6), up = facing & 0xFFFF;
+        *to++ = (u16)ink_at(w, ground, at + nod, smooth, up);
+        at += step;
+        *to++ = (u16)(ink_at(w, ground, at + nod, smooth, up) >> 16);
+        at += step;
+        lit += w->dlit;
+        far += dfar; dfar += 8;
+    } while (--pairs);
+}
+
+static int dot3(const short *a, const short *b) { return (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) >> 14; }
+
+/* Turned clockwise, as it is looked at. */
+static void turned(short *to, const short *v, int sn, int cs)
+{
+    to[0] = (short)((v[0] * cs + v[1] * sn) >> 14);
+    to[1] = (short)((v[1] * cs - v[0] * sn) >> 14);
+    to[2] = v[2];
+}
+
+/* The two in a word, to be added as one: what is across borrows, when it is
+ * less than nothing, what it gives back when it is added to a place. */
+static u32 packed(int across, int down) { return ((u32)down << 16) + (u32)across; }
+
+/* All of it but where a row begins. */
+static void prepare(Row *w, const short *sun, const short *east, const short *north)
+{
+    /* What the slopes to the east and to the south do with the light. */
+    int se = dot3(sun, east), so = -dot3(sun, north), to_south[16];
+    for (int i = 0; i < 16; i++) to_south[i] = moon_lean[i] * so;
+    for (int i = 0; i < 256; i++) w->lean[i] = (moon_lean[i >> 4] * se + to_south[i & 15]) >> 8;
+    for (int i = 0; i < FARS; i++) {
+        int up = moon_up[i];
+        w->by[i].facing = (int)((u32)(up * sun[2] >> 14) << 16) | (up + SOFT);
+        w->by[i].nod = packed((up * east[2] >> 14) * TEX_R >> 6, -((up * north[2] >> 14) * TEX_R >> 6));
+    }
+    for (int i = 0; i < OVERS; i++) w->over[i] = moon_over[i];
+    for (int i = 0; i < 4 * LEVELS; i++) w->ink[i] = moon_ink[i];
+    /* What the Earth lights of the dark part: all of it when it is full there,
+     * which is when the Moon is new here. */
+    int earth = 1 + (10 * (16384 - sun[2]) >> 15);
+    for (int i = 0; i < GLOWS; i++) w->glow[i] = (u8)(earth + ((64 - earth) * moon_glow[i] >> 6));
+}
+
+void moon_draw(u16 *fb, const MoonSky *s, u16 turn)
+{
+    Row w;
+    short sun[3], east[3], north[3];
+    int sn = isin(turn), cs = icos(turn);
+    turned(sun, s->sun, sn, cs);
+    turned(east, s->east, sn, cs);
+    turned(north, s->north, sn, cs);
+    prepare(&w, sun, east, north);
+
+    /* From a pixel to the next, on the ground: Q8 texels, and rounded, so the
+     * row's start is worked out for its middle. */
+    int eu = east[0] * TEX_R / (MOON_R * 64), ev = -north[0] * TEX_R / (MOON_R * 64);
+    int du = -east[1] * TEX_R / (MOON_R * 4), dv = north[1] * TEX_R / (MOON_R * 4);
+    int across = sun[0] * 64 / MOON_R, down = -sun[1] * 64 / MOON_R;
+    w.step = packed(eu, ev);
+    w.dlit = 2 * across;
+    const int out = MOON_R * MOON_R + MOON_R;
+    for (int y = -MOON_R; y <= MOON_R; y++) {
+        int half = moon_half[y + MOON_R][0];
+        u16 *row = fb + (MOON_Y + y) * SCR_W + MOON_X, *from = row - half;
+        /* From an even pixel of the chequer. */
+        int x = -half - ((y + half) & 1);
+        w.at = packed((TEX_W << 7) + (y * du >> 4) + x * eu, (TEX_H << 7) + (y * dv >> 4) + x * ev);
+        w.lit = y * down + x * across;
+        w.far = x * (x + 1) + y * y;
+        w.dfar = 4 * x + 6;
+        u16 before = from[-1];
+        moon_row(row + x, (half - x + 2) >> 1, &w, moon_ground);
+        from[-1] = before;
+        row[half + 1] = MOON_PAGE;
+        /* Its edge, by how much of each pixel it covers. */
+        for (x = moon_half[y + MOON_R][1]; x <= half; x++) {
+            int a = (out - x * x - y * y) * (65536 / (2 * MOON_R)) >> 8;
+            row[x] = blend(MOON_PAGE, row[x], a);
+            if (x) row[-x] = blend(MOON_PAGE, row[-x], a);
+        }
+    }
+}
+
+Rect moon_rect(void) { return (Rect){MOON_X - MOON_R - 1, MOON_Y - MOON_R - 1, MOON_X + MOON_R + 2, MOON_Y + MOON_R + 2}; }
+
+/* ---- what is said round it ------------------------------------------------------ */
+
+int moon_name(u16 phase)
+{
+    /* It goes a thirtieth of a turn in a day: the day nearest the instant. */
+    const int DAY = 65536 / 59;
+    int quarter = (u16)(phase + 8192) >> 14;
+    int off = (short)(phase - (quarter << 14));
+    if (off > -DAY && off < DAY) return quarter * 2;
+    return (quarter * 2 + (off < 0 ? 7 : 1)) & 7;
+}
+
+int moon_write(u16 *fb, MoonNote *was, const MoonNote *now, Rect *dirty)
+{
+    const u16 page = MOON_PAGE;
+    static const char *const NAME[8] = {"Luna nueva", "Creciente", "Cuarto creciente", "Gibosa creciente",
+                                        "Luna llena", "Gibosa menguante", "Cuarto menguante", "Menguante"};
+    static const char *const WIND[8] = {"N", "NE", "E", "SE", "S", "SO", "O", "NO"};
+    char buf[32], *p;
+    int n = 0, all = !was->place;
+    if (all || was->phase != now->phase || was->lit != now->lit || was->alt != now->alt || was->az != now->az) {
+        char lit[8], where[16];
+        *w_str(w_num(lit, now->lit), " %") = 0;
+        p = where;
+        if (now->alt > 0) p = w_str(w_str(w_num(p, now->alt), "° al "), WIND[(now->az * 2 + 45) / 90 & 7]);
+        *p = 0;
+        around_title(fb, NAME[now->phase], lit, where, INK, page, dirty);
+        n = AROUND_PLACE;
+    }
+    int another = now->day != was->day || now->month != was->month || now->year != was->year;
+    if (all || !was->days != !now->days || (now->days ? another : was->minute != now->minute)) {
+        if (now->days) fmt_day(buf, now->year, now->month, now->day, 1);
+        else *w_hhmm(buf, now->minute) = 0;
+        dirty[n++] = around_line(fb, TOP_RIGHT, 3, 21, 17, buf, now->days ? &F_TEXT : &F_BOLD, now->days ? CYAN : INK, page);
+    }
+    if (all || was->days != now->days || was->place != now->place) {
+        /* Which day that is, or whose sky it is. */
+        int d = now->days < 0 ? -now->days : now->days;
+        p = w_str(buf, now->days > 0 ? "+" : "−");
+        p = w_str(w_num(p, d), d == 1 ? " día" : " días");
+        *p = 0;
+        dirty[n++] = around_line(fb, TOP_RIGHT, 21, 31, 28, now->days ? buf : now->place, &F_TINY, INK_2, page);
+    }
+    if (all || was->other_year != now->other_year || (now->other_year && was->year != now->year)) {
+        *w_num(buf, now->year) = 0;
+        dirty[n++] = around_line(fb, TOP_RIGHT, 31, 41, 38, now->other_year ? buf : "", &F_TINY, INK_2, page);
+    }
+    if (all || was->rise != now->rise || was->set != now->set || was->next != now->next)
+        for (int k = 0; k < 2; k++) {
+            int at = k ? now->rise : now->set;
+            p = buf;
+            if (at >= 0) p = w_hhmm(w_str(p, k ? "sale " : "se pone "), at);
+            else if (at == MOON_NEVER) p = w_str(p, k ? "no sale" : "no se pone");
+            *p = 0;
+            dirty[n++] = around_low(fb, k, buf, now->next == k ? INK : INK_2, page);
+        }
+    *was = *now;
+    return n;
+}

@@ -2,6 +2,7 @@
 #include "hemisphere.h"
 #include "around.h"
 #include "civil.h"
+#include "moonsky.h"
 #include "shape.h"
 #include "words.h"
 #include "earthtab.h"

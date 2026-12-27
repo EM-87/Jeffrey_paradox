@@ -3,8 +3,8 @@
  * another.
  *
  *   main.c      the frame, what rings, and which card the buttons are for
- *   faces.c     the clock's faces: hands, digits, sundial, earth, orrery;
- *               and its settings
+ *   faces.c     the clock's faces: hands, digits, sundial, earth, moon,
+ *               orrery; and its settings
  *   watches.c   the stopwatch, the countdown and the hourglass
  *   agenda.c    the alarms, the calendar and its days, and their editors
  *   ringing.c   what rings, and when: the day that breaks before it, and the
@@ -56,7 +56,7 @@ typedef struct {
     void (*settle)(void);
     u16 page;                        /* the colour behind it */
 } Card;
-extern const Card CLOCK_CARD, DIGITAL_CARD, SUNDIAL_CARD, HEMI_CARD, ORRERY_CARD, SETTINGS_CARD, SET_CARD;
+extern const Card CLOCK_CARD, DIGITAL_CARD, SUNDIAL_CARD, HEMI_CARD, MOON_CARD, ORRERY_CARD, SETTINGS_CARD, SET_CARD;
 extern const Card PLACES_CARD;
 extern const Card STOPWATCH_CARD, COUNTDOWN_CARD, HOURGLASS_CARD;
 extern const Card ALARMS_CARD, ALARM_EDIT_CARD, CALENDAR_CARD, DAY_CARD, REM_EDIT_CARD, RING_CARD;
@@ -72,7 +72,7 @@ void go(int mode, int how);
 /* To a card of the six, by where it is (main.c). */
 void go_card(int col, int row, int how);
 #define IS_FACE(m) ((m) == MODE_CLOCK || (m) == MODE_DIGITAL || (m) == MODE_SUNDIAL || \
-                    (m) == MODE_HEMI || (m) == MODE_ORRERY)
+                    (m) == MODE_HEMI || (m) == MODE_MOON || (m) == MODE_ORRERY)
 /* The mode of the clock's face, as saved; and the colour behind the card
  * there is. */
 int face_mode(void);

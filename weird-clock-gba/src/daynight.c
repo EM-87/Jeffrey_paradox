@@ -1,5 +1,6 @@
 /* daynight.c — see daynight.h. */
 #include "daynight.h"
+#include "moonsky.h"
 #include "sun.h"
 
 void daynight_of(DayNight *n, int place, u32 local)

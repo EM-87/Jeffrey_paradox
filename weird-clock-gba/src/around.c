@@ -18,7 +18,9 @@ Rect around_line(u16 *fb, int corner, int y0, int y1, int y, const char *s, cons
 {
     Rect r = around_room(corner, y0, y1);
     fill_rect(fb, r, page);
-    if (corner == TOP_LEFT) text_left(fb, r, EDGE, y, s, f, c);
+    int wide = r.x1 - r.x0 - EDGE;
+    if (corner == TOP_LEFT) text_fit(fb, r, EDGE, y, s, f, c, wide);
+    else if (text_px(f, s) > wide) text_fit(fb, r, r.x0, y, s, f, c, wide);
     else text_right(fb, r, SCR_W - EDGE, y, s, f, c);
     return r;
 }
@@ -44,7 +46,7 @@ static int broken(const char *s, char *first, int one, int two)
     return best;
 }
 
-int around_place(u16 *fb, const char *name, int lat, int lon, u16 c, u16 page, Rect *dirty)
+int around_title(u16 *fb, const char *name, const char *first, const char *second, u16 c, u16 page, Rect *dirty)
 {
     char s[64];
     int y, fits = 1;
@@ -69,11 +71,17 @@ int around_place(u16 *fb, const char *name, int lat, int lon, u16 c, u16 page, R
         text_fit(fb, small, EDGE, y = 12, name, &F_SMALL, c, small.x1 - EDGE);
         fits = 0;
     }
-    place_fmt_lat(s, lat);
-    text_left(fb, around_room(TOP_LEFT, y + 3, y + 13), EDGE, y + 11, s, &F_TINY, INK_2);
-    place_fmt_lon(s, lon);
-    text_left(fb, around_room(TOP_LEFT, y + 13, y + 22), EDGE, y + 20, s, &F_TINY, INK_2);
+    text_left(fb, around_room(TOP_LEFT, y + 3, y + 13), EDGE, y + 11, first, &F_TINY, INK_2);
+    text_left(fb, around_room(TOP_LEFT, y + 13, y + 22), EDGE, y + 20, second, &F_TINY, INK_2);
     return fits;
+}
+
+int around_place(u16 *fb, const char *name, int lat, int lon, u16 c, u16 page, Rect *dirty)
+{
+    char where[2][16];
+    place_fmt_lat(where[0], lat);
+    place_fmt_lon(where[1], lon);
+    return around_title(fb, name, where[0], where[1], c, page, dirty);
 }
 
 Rect around_row(int y, int x0, int x1)
@@ -95,16 +103,6 @@ void around_restore(u16 *fb, const u16 *still, int x0, int x1)
 Rect around_about(u16 *fb, int n, const char *s, u16 page)
 {
     return around_line(fb, TOP_LEFT, 18 + 9 * n, 27 + 9 * n, 25 + 9 * n, s, &F_TINY, INK_2, page);
-}
-
-Rect around_time(u16 *fb, const char *s, u16 page)
-{
-    return around_line(fb, TOP_RIGHT, 3, 21, 20, s, &F_MID, INK, page);
-}
-
-Rect around_which(u16 *fb, const char *s, u16 page)
-{
-    return around_line(fb, TOP_RIGHT, 22, 31, 29, s, &F_TINY, INK_2, page);
 }
 
 Rect around_low(u16 *fb, int n, const char *s, u16 c, u16 page)

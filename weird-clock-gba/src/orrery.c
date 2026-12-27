@@ -4,7 +4,8 @@
 #include "around.h"
 #include "sun.h"
 #include "shape.h"
-#include "sintab.h"
+#include "moonsky.h"
+#include "turns.h"
 #include "words.h"
 #include <math.h>
 
@@ -20,67 +21,9 @@
 #define SUN     HEX(0xFFC93C)
 #define LINE    HEX(0xE0533C)
 
-/* ---- arithmetic ------------------------------------------------------------
- *
- * In integers. The console has no floating point, and in software doubles,
- * from ROM, the nine bodies took five frames, which is no way to wind a
- * solar system. So an angle is a u32 of a turn, which wraps by itself; a
- * sine is the dial's table, interpolated (Q30, to some 3e-5); an
- * arctangent is CORDIC's; and the mean longitudes, the one place where a
- * millionth matters (Mercury goes round four thousand times in a
- * thousand years), are 64-bit products of whole days and a rate in 2^-40
- * of a turn a day. The slow terms — an eccentricity, a perihelion, the
- * giants' inequalities — move a fraction of a degree a century, and are
- * done in single floats, a handful of them. */
-
-typedef long long s64;
-
-#define TURN(deg) ((u32)(s64)((deg) / 360.0 * 4294967296.0))
-#define RATE40(per_century) ((s64)((per_century) / 36525.0 / 360.0 * 1099511627776.0))
-#define Q30 1073741824.0f
-
-static int sinq(u32 a)                 /* Q30 */
-{
-    u32 i = a >> 22;
-    int f = (int)((a >> 6) & 0xFFFF);
-    int s0 = SINTAB[i], s1 = SINTAB[(i + 1) & 1023];
-    return s0 * 65536 + (s1 - s0) * f;
-}
-
-static int cosq(u32 a) { return sinq(a + 0x40000000u); }
-
-static int mulq30(int a, int b) { return (int)(((s64)a * b) >> 30); }
-
-/* atan(2^-i), in turns. */
-static const u32 ATAN[28] = {
-    0x20000000, 0x12E4051E, 0x09FB385B, 0x051111D4, 0x028B0D43, 0x0145D7E1, 0x00A2F61E,
-    0x00517C55, 0x0028BE53, 0x00145F2F, 0x000A2F98, 0x000517CC, 0x00028BE6, 0x000145F3,
-    0x0000A2FA, 0x0000517D, 0x000028BE, 0x0000145F, 0x00000A30, 0x00000518, 0x0000028C,
-    0x00000146, 0x000000A3, 0x00000051, 0x00000029, 0x00000014, 0x0000000A, 0x00000005,
-};
-
-/* The angle of (x, y), in turns, for x and y under 2^29. */
-static u32 atan2q(int y, int x)
-{
-    u32 a = 0;
-    if (x < 0) { x = -x; y = -y; a = 0x80000000u; }
-    for (int i = 0; i < 28; i++) {
-        int dx = y >> i, dy = x >> i;
-        if (y > 0) { x += dx; y -= dy; a += ATAN[i]; }
-        else       { x -= dx; y += dy; a -= ATAN[i]; }
-    }
-    return a;
-}
-
-/* A mean longitude, at d days (Q16) from J2000. */
-static u32 mean_at(u32 at_epoch, s64 rate40, s64 d)
-{
-    s64 whole = d >> 16, frac = d & 0xFFFF;
-    s64 acc = rate40 * whole + ((rate40 * frac) >> 16);
-    return at_epoch + (u32)(acc >> 8);
-}
-
-static u32 turn_of(float deg) { return (u32)(int)(deg * (4294967296.0f / 360.0f)); }
+/* The angles in integers (turns.h). The slow terms — an eccentricity, a
+ * perihelion, the giants' inequalities — move a fraction of a degree a
+ * century, and are done in single floats, a handful of them. */
 static double degrees(u32 a) { return a * (360.0 / 4294967296.0); }
 
 /* ---- where they are (Orrery) ---------------------------------------------- */
@@ -118,35 +61,6 @@ static const Turn TURNS[8] = {
        -0.10162547f, 7.67025000f),
 };
 
-/* The Moon's longest wanderings in longitude (Meeus, chapter 47): the
- * multiples of D, M, M' and F, and the amplitude, in turns. */
-#define W_(d, m, mp, f, amp) {d, m, mp, f, (int)((amp) / 360.0 * 4294967296.0)}
-static const struct { signed char d, m, mp, f; int amp; } ALONG[13] = {
-    W_(0, 0, 1, 0, 6.288774), W_(2, 0, -1, 0, 1.274027), W_(2, 0, 0, 0, 0.658314),
-    W_(0, 0, 2, 0, 0.213618), W_(0, 1, 0, 0, -0.185116), W_(0, 0, 0, 2, -0.114332),
-    W_(2, 0, -2, 0, 0.058793), W_(2, -1, -1, 0, 0.057066), W_(2, 0, 1, 0, 0.053322),
-    W_(2, -1, 0, 0, 0.045758), W_(0, 1, -1, 0, -0.040923), W_(1, 0, 0, 0, -0.034720),
-    W_(0, 1, 1, 0, -0.030383),
-};
-
-static u32 moon_turn(s64 d, float t)
-{
-    /* The square terms, a degree in six centuries, in floats. */
-    float t2 = t * t;
-    u32 mean = mean_at(TURN(218.3164477), RATE40(481267.88123421), d) + turn_of(-0.0015786f * t2);
-    u32 dd = mean_at(TURN(297.8501921), RATE40(445267.1114034), d) + turn_of(-0.0018819f * t2);
-    u32 m = mean_at(TURN(357.5291092), RATE40(35999.0502909), d) + turn_of(-0.0001536f * t2);
-    u32 mp = mean_at(TURN(134.9633964), RATE40(477198.8675055), d) + turn_of(0.0087414f * t2);
-    u32 f = mean_at(TURN(93.2720950), RATE40(483202.0175233), d) + turn_of(-0.0036539f * t2);
-    u32 sum = 0;
-    for (int i = 0; i < 13; i++) {
-        u32 arg = ALONG[i].d * dd + ALONG[i].m * m + ALONG[i].mp * mp + ALONG[i].f * f;
-        sum += (u32)mulq30(ALONG[i].amp, sinq(arg));
-    }
-    /* From the equinox of the date back to J2000's, where the planets are. */
-    return mean + sum - turn_of((5029.0966f * t + 1.11113f * t2) / 3600.0f);
-}
-
 static u32 planet_turn(int body, s64 d, float t)
 {
     const Turn *k = &TURNS[body];
@@ -183,7 +97,8 @@ static void sky_turns(double t, u32 *out)
     s64 d = (s64)floor(t * 36525.0 * 65536.0);
     float tf = (float)t;
     for (int b = 0; b < 8; b++) out[b] = planet_turn(b, d, tf);
-    out[OR_MOON] = moon_turn(d, tf);
+    /* From the equinox of the date back to J2000's, where the planets are. */
+    out[OR_MOON] = moon_longitude(d, tf) - turn_of((5029.0966f * tf + 1.11113f * tf * tf) / 3600.0f);
 }
 
 double orrery_longitude(int body, double t)

@@ -1,0 +1,53 @@
+/* moon.h — the Moon as it is tonight: the side of it that is seen, lit by
+ * the sun of that moment, craters and all.
+ *
+ * Its ground is a picture of NASA's (tools/gen_moon.py) and the light is
+ * worked out for every pixel from where the Sun, the Moon and the clock's
+ * place are (moonsky.h): so its mountains catch the light along the edge of
+ * the night, the dark part shows by the Earth's, it nods and shakes its
+ * head with the weeks, and in the south it is upside down. */
+#ifndef MOON_H
+#define MOON_H
+
+#include "around.h"
+#include "moonsky.h"
+#include "render.h"
+
+#define MOON_X 120
+#define MOON_Y 80
+#define MOON_R 76                    /* these two are tools/gen_moon.py's too */
+#define MOON_PAGE HEX(0x05070D)
+
+/* The disc, over the page, turned clockwise by so much from how it is at its
+ * highest. */
+void moon_draw(u16 *fb, const MoonSky *s, u16 turn);
+Rect moon_rect(void);
+
+/* What is said round it (around.h): what the phase is called, how much of it
+ * is lit, and where in the sky it is to be looked for; the time and the
+ * place, or the day if it is another; when it next comes up there and goes
+ * down. */
+typedef struct {
+    const char *place;
+    int phase;                   /* moon_name's */
+    int lit;                     /* hundredths */
+    int alt, az;                 /* degrees; not up, or not now: 0 */
+    int minute;                  /* of the day, on the clock */
+    int days;                    /* from today */
+    int year, month, day;        /* of the day shown */
+    int other_year;              /* it is not this one */
+    int rise, set;               /* minutes of the day, or MOON_NEVER, or MOON_UNSAID */
+    int next;                    /* which of them is first: 1 it comes up, 0 it goes down, or -1 */
+} MoonNote;
+#define MOON_NEVER (-1)
+#define MOON_UNSAID (-2)
+/* What a phase is called: 0 new, 2 the first quarter, 4 full, 6 the last,
+ * each on the day nearest its instant; and what is between them. */
+int moon_name(u16 phase);
+
+#define MOON_LINES (AROUND_PLACE + 5)
+/* As the others': of it, what is not as it was, the rectangles into dirty;
+ * before the first time, all of was is to be 0. */
+int moon_write(u16 *fb, MoonNote *was, const MoonNote *now, Rect *dirty);
+
+#endif

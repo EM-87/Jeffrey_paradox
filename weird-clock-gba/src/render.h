@@ -129,9 +129,8 @@ static inline __attribute__((always_inline)) u16 blend(u16 dst, u16 src, int a) 
     return blend_spread(dst, spread(src), (a + 4) >> 3);
 }
 u16 mix(u16 a, u16 b, int t);
-/* The moon's age as a fraction of the month, Q16 (0 new, 32768 full). */
-u16 moon_phase(u32 secs);
-/* A small moon at (cx, cy), radius r, all Q8: lit and dark parts. */
+/* A small moon at (cx, cy), radius r, all Q8, in a phase (moonsky.h): lit
+ * and dark parts. */
 void draw_moon(u16 *fb, Rect clip, int cx, int cy, int r, u16 phase, u16 lit, u16 dark);
 void copy_rect(u16 *dst, const u16 *src, Rect r);
 Rect rect_union(Rect a, Rect b);

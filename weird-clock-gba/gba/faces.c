@@ -1,4 +1,4 @@
-/* faces.c — the clock's card: its five faces, and what is behind START, the
+/* faces.c — the clock's card: its six faces, and what is behind START, the
  * settings and the screen that sets the time (app.h). */
 #include "app.h"
 #include "sprites.h"
@@ -6,6 +6,7 @@
 #include "../src/digital.h"
 #include "../src/form.h"
 #include "../src/hemisphere.h"
+#include "../src/moon.h"
 #include "../src/orrery.h"
 #include "../src/placeui.h"
 #include "../src/setclock.h"
@@ -16,10 +17,18 @@
 
 static const Rect ALL = {0, 0, SCR_W, SCR_H};
 
+/* By the number that is saved: the Moon came last, and stands between the
+ * earth and the planets. */
 int face_mode(void)
 {
-    static const u8 MODE[FACES] = {MODE_CLOCK, MODE_DIGITAL, MODE_SUNDIAL, MODE_HEMI, MODE_ORRERY};
+    static const u8 MODE[FACES] = {MODE_CLOCK, MODE_DIGITAL, MODE_SUNDIAL, MODE_HEMI, MODE_ORRERY, MODE_MOON};
     return MODE[sd.face % FACES];
+}
+
+static int face_beside(int face, int by)
+{
+    static const u8 AT[FACES] = {0, 1, 2, 3, 5, 4};        /* and the other way round it is the same */
+    return AT[(AT[face % FACES] + by + FACES) % FACES];
 }
 
 void apply_look(void)
@@ -42,7 +51,7 @@ static int face_keys(void)
 {
     if (party_rehearsing() && (in.hit & K_B)) party_over();
     else if (in.hit & (K_L | K_R)) {
-        sd.face = (u8)((sd.face + ((in.hit & K_R) ? 1 : FACES - 1)) % FACES);
+        sd.face = (u8)face_beside(sd.face, (in.hit & K_R) ? 1 : -1);
         save_now();
         go(face_mode(), DISSOLVE);
     } else if (in.hit & K_LEFT) go_card(0, 0, FROM_LEFT);
@@ -325,7 +334,7 @@ static void digital_keys(void)
 
 const Card DIGITAL_CARD = {digital_draw, digital_update, digital_keys, 0, DIGITAL_BG};
 
-/* ---- the three that look at the sky ------------------------------------------------
+/* ---- the four that look at the sky -------------------------------------------------
  *
  * What stands still in each of them is in `plain`, and all of it is worked
  * out once a minute, in which the shadow and the earth move a quarter of a
@@ -520,10 +529,147 @@ static void hemisphere_keys(void)
 
 const Card HEMI_CARD = {hemisphere_draw, hemisphere_update, hemisphere_keys, 0, EARTH_BG};
 
-/* The planets, today plus as many days as the years have been wound. */
-static long orr_days, orr_drawn;
-static int orr_held;             /* passes ↑ or ↓ has been held */
-static int orr_home;             /* passes since A, on the way back to today; 0 if not */
+/* And on the other two they wind the days: as many from today. A day a
+ * press, and held, a day a pass, doubling every so many passes up to a
+ * most; and A today, wound back the same way: from a day a pass, doubling
+ * every three, and slowing to a quarter of what is left, so that it gathers
+ * speed and comes in to land. */
+typedef struct {
+    long days;
+    int held;                    /* passes ↑ or ↓ has been held */
+    int home;                    /* passes since A, on the way back to today; 0 if not */
+} Trip;
+
+static long today(void) { return (long)(face_secs() / 86400); }
+
+static void trip_keys(Trip *t, long first, long last, int passes, int most)
+{
+    unsigned dir = in.held & (K_UP | K_DOWN);
+    if (dir == K_UP || dir == K_DOWN) {
+        t->home = 0;
+        long step = 0;
+        if (t->held == 0) step = 1;
+        else if (t->held >= 10) {
+            int k = (t->held - 10) / passes;
+            step = 1L << (k > most ? most : k);
+        }
+        t->held++;
+        t->days += dir == K_UP ? step : -step;
+        if (today() + t->days > last) t->days = last - today();
+        if (today() + t->days < first) t->days = first - today();
+    } else t->held = 0;
+    if ((in.hit & K_A) && t->days) t->home = 1;
+    if (t->home && !dir && !starting()) {
+        long left = t->days < 0 ? -t->days : t->days;
+        long speed = 1L << (t->home / 3 > 13 ? 13 : t->home / 3);
+        long landing = (left + 3) / 4;
+        long step = speed < landing ? speed : landing;
+        t->days += t->days > 0 ? -step : step;
+        t->home = t->days ? t->home + 1 : 0;
+    }
+    if (in.hit & K_B) help_wanted();
+}
+
+/* The Moon: as it is held in the sky while it is up, and as at its highest
+ * otherwise, or on another day. A picture of it takes some six frames, and
+ * so many a second are to be seen while it turns or the days go by; when
+ * they no longer do it is worked out when it comes up and goes down. */
+static Trip moon_trip;
+static long moon_drawn;          /* the day that is on the screen */
+static MoonSky moon_seen;
+static u16 moon_turn;            /* as it is held there */
+static MoonNote moon_said;
+
+/* The years the cartridge's clock counts, days from 2000. */
+#define MOON_FIRST 0L
+#define MOON_LAST 36524L
+
+static long long moon_when(void) { return place_to_utc(&PLACES[sd.place], face_secs()) + (long long)moon_trip.days * 86400; }
+
+static u16 moon_held(void) { return !moon_trip.days && moon_seen.alt > 0 ? moon_seen.lean : 0; }
+
+static int moon_minute(long long utc)
+{
+    if (utc == NEVER_MOON) return MOON_NEVER;
+    return (int)((utc + 30) / 60 + place_offset_utc(&PLACES[sd.place], utc)) % 1440;
+}
+
+static int moon_words(int times, Rect *dirty)
+{
+    const Place *p = &PLACES[sd.place];
+    MoonNote m = {p->name, moon_name(moon_seen.phase), moon_seen.lit};
+    DateTime t;
+    m.days = (int)moon_trip.days;
+    if (!m.days) { m.alt = moon_seen.alt; m.az = moon_seen.az; }
+    m.minute = (int)(face_secs() % 86400 / 60);
+    civil_from_days((int)today(), &t.year, &t.month, &t.day);
+    civil_from_days((int)(today() + m.days), &m.year, &m.month, &m.day);
+    m.other_year = m.year != t.year;
+    m.rise = moon_said.rise;
+    m.set = moon_said.set;
+    m.next = moon_said.next;
+    if (!times) { m.rise = m.set = MOON_UNSAID; m.next = -1; }
+    else if (times > 0) {
+        /* The next ones, or of another day, the ones of that day. */
+        long long up, down;
+        moon_rise_set(m.days ? place_to_utc(p, (u32)(today() + m.days) * 86400u) : moon_when(), p->lat, p->lon, &up, &down);
+        m.rise = moon_minute(up);
+        m.set = moon_minute(down);
+        m.next = m.days || up == down ? -1 : up != NEVER_MOON && (down == NEVER_MOON || up < down);
+    }
+    return moon_write(back, &moon_said, &m, dirty);
+}
+
+static void moon_picture(void)
+{
+    moon_sky(moon_when(), PLACES[sd.place].lat, PLACES[sd.place].lon, &moon_seen);
+    moon_drawn = moon_trip.days;
+    sky_minute = face_secs() / 60;
+}
+
+static void moon_open(void)
+{
+    Rect dirty[MOON_LINES];
+    /* Switched on, from a month ago. */
+    if (starting()) { moon_trip.days = -29; moon_trip.home = 1; }
+    fill_rect(back, ALL, MOON_PAGE);
+    moon_picture();
+    moon_turn = moon_held();
+    moon_draw(back, &moon_seen, moon_turn);
+    moon_said = (MoonNote){0};
+    moon_words(!moon_trip.home, dirty);
+}
+
+static void moon_update(void)
+{
+    int minute = face_secs() / 60 != sky_minute, gone = moon_trip.days != moon_drawn;
+    int still = !moon_trip.home && !(in.held & (K_UP | K_DOWN));
+    int times = moon_said.rise == MOON_UNSAID;
+    if (!minute && !gone && moon_turn == moon_held() && !(times && still)) return;
+    Rect dirty[MOON_LINES];
+    int n = 0;
+    if (minute || gone || moon_turn != moon_held()) {
+        if (minute || gone) moon_picture();
+        /* Round to how it is held there: a third of the way at a time. */
+        int left = (short)(moon_held() - moon_turn);
+        moon_turn = (u16)(left > -400 && left < 400 ? moon_held() : moon_turn + left / 3);
+        moon_draw(back, &moon_seen, moon_turn);
+        mark(moon_rect());
+        n = moon_words(gone ? 0 : minute && still ? 1 : -1, dirty);
+    } else n = moon_words(1, dirty);
+    for (int i = 0; i < n; i++) mark(dirty[i]);
+}
+
+static void moon_keys(void)
+{
+    if (!face_keys()) trip_keys(&moon_trip, MOON_FIRST, MOON_LAST, 24, 2);
+}
+
+const Card MOON_CARD = {moon_open, moon_update, moon_keys, 0, MOON_PAGE};
+
+/* The planets. */
+static Trip orr_trip;
+static long orr_drawn;
 static OrreryDate orr_said;
 static Rect orr_at[ORRERY_PARTS];    /* where the bodies are drawn */
 /* The Gregorian calendar carried back, and kept within the years 1 to 2999,
@@ -534,14 +680,14 @@ static Rect orr_at[ORRERY_PARTS];    /* where the bodies are drawn */
 static int orrery_put(Rect *dirty, int first)
 {
     sky_minute = face_secs() / 60;
-    orr_drawn = orr_days;
-    long day = (long)(face_secs() / 86400) + orr_days;
+    orr_drawn = orr_trip.days;
+    long day = today() + orr_trip.days;
     OrrerySky s;
-    orrery_sky(place_to_utc(&PLACES[sd.place], face_secs()) + (long long)orr_days * 86400, &s);
+    orrery_sky(place_to_utc(&PLACES[sd.place], face_secs()) + (long long)orr_trip.days * 86400, &s);
     OrreryDate d;
     civil_from_days((int)day, &d.year, &d.month, &d.day);
     d.wday = civil_weekday((int)day);
-    d.offset = orr_days;
+    d.offset = orr_trip.days;
     d.aligned = s.aligned;
     /* They leave where they were, and nothing else is touched. */
     if (!first) for (int i = 0; i < ORRERY_PARTS; i++) { stage_copy(back, plain, orr_at[i]); mark(orr_at[i]); }
@@ -554,7 +700,7 @@ static void orrery_open(void)
 {
     Rect dirty[ORRERY_LINES];
     /* Switched on, from a year ago: once round for us, and here. */
-    if (starting()) { orr_days = -365; orr_home = 1; }
+    if (starting()) { orr_trip.days = -365; orr_trip.home = 1; }
     orrery_draw_still(back);
     stage_copy(plain, back, orrery_rect());
     orr_said = (OrreryDate){0};
@@ -563,46 +709,17 @@ static void orrery_open(void)
 
 static void orrery_update(void)
 {
-    if (face_secs() / 60 == sky_minute && orr_days == orr_drawn) return;
+    if (face_secs() / 60 == sky_minute && orr_trip.days == orr_drawn) return;
     Rect dirty[ORRERY_LINES];
     int n = orrery_put(dirty, 0);
     for (int i = 0; i < n; i++) mark(dirty[i]);
 }
 
+/* Held, to some twenty years a pass, which is some three frames: a month in
+ * three seconds, a century in six. */
 static void orrery_keys(void)
 {
-    if (face_keys()) return;
-    /* Up and down wind the years: a day a press, and held, a day a pass
-     * doubling every eight passes (a pass is some three frames), to some
-     * twenty years a pass: a month in three seconds, a century in six. A
-     * today, wound back the same way: from a day a pass, doubling every
-     * three, and slowing to a quarter of what is left, so that it gathers
-     * speed and comes in to land. */
-    unsigned dir = in.held & (K_UP | K_DOWN);
-    if (dir == K_UP || dir == K_DOWN) {
-        orr_home = 0;
-        long step = 0;
-        if (orr_held == 0) step = 1;
-        else if (orr_held >= 10) {
-            int k = (orr_held - 10) / 8;
-            step = 1L << (k > 13 ? 13 : k);
-        }
-        orr_held++;
-        orr_days += dir == K_UP ? step : -step;
-        long today = (long)(face_secs() / 86400);
-        if (today + orr_days > ORR_LAST) orr_days = ORR_LAST - today;
-        if (today + orr_days < ORR_FIRST) orr_days = ORR_FIRST - today;
-    } else orr_held = 0;
-    if ((in.hit & K_A) && orr_days) orr_home = 1;
-    if (orr_home && !dir && !starting()) {
-        long left = orr_days < 0 ? -orr_days : orr_days;
-        long speed = 1L << (orr_home / 3 > 13 ? 13 : orr_home / 3);
-        long landing = (left + 3) / 4;
-        long step = speed < landing ? speed : landing;
-        orr_days += orr_days > 0 ? -step : step;
-        orr_home = orr_days ? orr_home + 1 : 0;
-    }
-    if (in.hit & K_B) help_wanted();
+    if (!face_keys()) trip_keys(&orr_trip, ORR_FIRST, ORR_LAST, 8, 13);
 }
 
 const Card ORRERY_CARD = {orrery_open, orrery_update, orrery_keys, 0, PAGE_BG};

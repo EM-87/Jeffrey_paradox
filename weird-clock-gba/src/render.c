@@ -318,19 +318,6 @@ Rect mask_box(const Mask *m)
 
 u16 mix(u16 a, u16 b, int t) { return blend(a, b, t); }
 
-u16 moon_phase(u32 secs)
-{
-    /* CalendarPageView.drawMiniMoon: the mean synodic month from the new
-     * moon of 6 January 2000, 18:14. Local seconds for UTC: an error of
-     * hours, a fraction of a pixel on a moon this size. */
-    const u32 SYNODIC = 2551443;                 /* 29.530588853 days */
-    const u32 EPOCH = 497664;                    /* 5.76 days after 2000-01-01 */
-    long long t = (long long)secs - EPOCH;
-    long long m = t % SYNODIC;
-    if (m < 0) m += SYNODIC;
-    return (u16)(m * 65536 / SYNODIC);
-}
-
 void draw_moon(u16 *fb, Rect clip, int cx, int cy, int r, u16 phase, u16 lit, u16 dark)
 {
     /* Row by row, four rows a pixel: the chord of the disc at that height,

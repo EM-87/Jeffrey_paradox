@@ -24,7 +24,7 @@
  * the start. A save of an older version is read, and written back as the
  * new one. */
 #define SAVE_VERSION 11
-#define FACES 5
+#define FACES 6
 #define ZONE_UNKNOWN (-32768)
 /* A jump on the second, as quartz; eight beats a second, as a mechanical
  * calibre's 28,800 an hour; or gliding (ClockView.SecondMotion). */

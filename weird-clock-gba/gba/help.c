@@ -30,7 +30,7 @@ static const Hint REHEARSAL[] = {L(4, 143, GL GR " cara"), L(4, 155, GB " termin
 static const Hint REHEARSAL_LINE[] = {L(5, 157, GL GR " cara   " GB " terminar")};
 static const Hint SUN[] = {FACE(GUD " ciudad", GA " oficial")};
 static const Hint EARTH[] = {FACE(GUD " ciudad", GA " vista")};
-static const Hint PLANETS[] = {FACE(GUD " viajar", GA " hoy")};
+static const Hint TRIP[] = {FACE(GUD " viajar", GA " hoy")};
 static const Hint WATCH[] = {
     L(4, 13, GL " " IFLAG), L(4, 25, GL " " IRESET), L(136, 13, GR " " IPLAY), R(237, 155, GUD " dar cuerda"),
     R(237, 143, GB " corona")};
@@ -64,7 +64,7 @@ static void say(void)
         break;
     case MODE_SUNDIAL: SAY(SUN); break;
     case MODE_HEMI: SAY(EARTH); break;
-    case MODE_ORRERY: SAY(PLANETS); break;
+    case MODE_MOON: case MODE_ORRERY: SAY(TRIP); break;
     case MODE_STOPWATCH: SAY(WATCH); break;
     case MODE_COUNTDOWN: SAY(TIMER); break;
     case MODE_HOURGLASS: SAY(GLASS); break;
