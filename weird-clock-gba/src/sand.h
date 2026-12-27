@@ -48,8 +48,9 @@ int sand_count(const Sand *s, int upper);
 void sand_draw_glass(u16 *fb, const Theme *t);
 Rect sand_glass_rect(void);
 /* The grains: those that moved since they were last drawn (all of them
- * after sand_fill), their rows added to dirty. */
-void sand_draw(u16 *fb, Sand *s, Mask *dirty);
+ * after sand_fill), their rows added to dirty. Where there is none any more
+ * there is what bare has, the glass with nothing in it. */
+void sand_draw(u16 *fb, const u16 *bare, Sand *s, Mask *dirty);
 /* Forget what was drawn: the buffer has only the glass in it. */
 void sand_undrawn(Sand *s);
 

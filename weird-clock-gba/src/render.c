@@ -568,11 +568,13 @@ void dial_prerender(u16 *fb, const Dial *d)
     /* Numerals, upright, each centred on its point. */
     if (d->numerals != NUM_NONE) {
         const Font *f = numeral_face(d);
-        for (int h = 0; h < d->hours; h++) {
+        /* Twenty-four figures need a big dial: a small one has every other. */
+        int by = d->hours == 24 && d->r < 60 * 256 ? 2 : 1;
+        for (int h = 0; h < d->hours; h += by) {
             char buf[4];
             const char *s = buf;
             if (d->numerals == NUM_ROMAN) {
-                if (d->hours == 24 && h % 3) continue;
+                if (d->hours == 24 && h % (by > 1 ? 6 : 3)) continue;
                 s = d->hours == 24 ? ROMAN_24[h / 3] : ROMAN[h % 12];
             } else {
                 int v = d->hours == 12 ? (h ? h : 12) : h, n = 0;

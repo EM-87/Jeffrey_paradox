@@ -186,7 +186,8 @@ static void watches(void)
     for (ms_t left = 300000; left > 190000; left -= 100) sand_fall(&sand, left, 6);
     static Mask rows;
     mask_clear(&rows);
-    sand_draw(fb, &sand, &rows);
+    memcpy(still, fb, sizeof fb);
+    sand_draw(fb, still, &sand, &rows);
     char was[READING_LEN] = {0}, now[READING_LEN];
     fmt_glass(now, 190000);
     screen_draw_reading(fb, was, now, 1);

@@ -169,6 +169,7 @@ static void clock_update(void)
 static void clock_keys(void)
 {
     if (face_keys()) return;
+    if (in.hit & (K_UP | K_DOWN)) help_winding();
     /* Once for every frame that went by: when drawing takes longer than one
      * (the hour hand wound fast), the hands still turn, and the spring still
      * swings, at their own speed. */
@@ -461,23 +462,16 @@ static void settings_card_draw(void)
     list_stale = 0;
 }
 
-static Rect dial_place(const Dial *d)
-{
-    int r = dial_reach(d);
-    return rect_clip((Rect){d->cx - r, d->cy - r, d->cx + r, d->cy + r}, ALL);
-}
-
-/* Another look for the dial: it alone is drawn again, where it is. */
+/* Another look for the dial: it alone is drawn again, beside the list. */
 static void settings_look(void)
 {
     u16 at[HANDS];
-    Rect was = dial_place(&scr.dial);
+    Rect r = {settings_list_rect().x1, 0, SCR_W, settings_note_rect().y0};
     apply_look();
     screen_init(&scr, MODE_SETTINGS, theme_now());
     clock_reads();
     clock_wears();
     screen_prerender(plain, &scr);
-    Rect r = rect_union(was, dial_place(&scr.dial));
     stage_copy(cache, plain, r);
     stage_copy(back, cache, r);
     clock_hands(at);

@@ -157,7 +157,7 @@ static void glass_put(void)
 {
     stage_copy(back, cache, ALL);
     sand_undrawn(&sand);
-    sand_draw(back, &sand, &to_screen);
+    sand_draw(back, cache, &sand, &to_screen);
     reading[0] = 0;
     put_reading();
     put_lengths(!cd.running);
@@ -180,7 +180,7 @@ static void glass_turn(int way)
     turned_shown = 0;
     stage_copy(back, cache, ALL);
     sand_undrawn(&sand);
-    sand_draw(back, &sand, &to_screen);
+    sand_draw(back, cache, &sand, &to_screen);
     mark_all();
 }
 
@@ -205,7 +205,7 @@ static void glass_update(void)
         mark_all();
         return;
     }
-    if (sand_fall(&sand, truth(), in.frames)) sand_draw(back, &sand, &to_screen);
+    if (sand_fall(&sand, truth(), in.frames)) sand_draw(back, cache, &sand, &to_screen);
     put_reading();
     int show = !cd.running;
     if ((show ? (int)(cd.total / 1000) : -1) != lengths_shown) put_lengths(show);
@@ -279,6 +279,7 @@ static void stopwatch_keys(void)
 {
     if (beside()) return;
     pushers();
+    if (in.hit & (K_UP | K_DOWN)) help_winding();
     /* Winding, with the spring, as on the clock; and a full turn forward on
      * a running watch is cheating. */
     ms_t live = truth() * 256 / 1000;

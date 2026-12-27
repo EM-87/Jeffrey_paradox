@@ -222,7 +222,7 @@ static inline __attribute__((always_inline)) u16 speckle(int i, int j)
     return SHADE[n < 10 ? 0 : n < 45 ? 1 : n < 96 ? 2 : 3];
 }
 
-void sand_draw(u16 *fb, Sand *s, Mask *dirty)
+void sand_draw(u16 *fb, const u16 *bare, Sand *s, Mask *dirty)
 {
     for (int j = 0; j < GLASS_H; j++) {
         int lo = SCR_W, hi = -1, y = GLASS_Y + j;
@@ -230,12 +230,14 @@ void sand_draw(u16 *fb, Sand *s, Mask *dirty)
             u32 is = s->grain[j][w], v = is ^ s->drawn[j][w];
             if (!v) continue;
             s->drawn[j][w] = is;
-            u16 *row = fb + y * SCR_W + GLASS_X + w * 32;
+            int at = y * SCR_W + GLASS_X + w * 32;
+            u16 *row = fb + at;
+            const u16 *none = bare + at;
             int k = 0;
             while (v) {
                 if (!(v & 0xFF)) { v >>= 8; is >>= 8; k += 8; continue; }
                 if (v & 1) {
-                    row[k] = is & 1 ? speckle(w * 32 + k, j) : PAGE_BG;
+                    row[k] = is & 1 ? speckle(w * 32 + k, j) : none[k];
                     int x = GLASS_X + w * 32 + k;
                     if (x < lo) lo = x;
                     if (x > hi) hi = x;
@@ -274,7 +276,9 @@ void sand_draw_glass(u16 *fb, const Theme *t)
             px = x; py = y;
         }
     }
-    int cap = BULB * 118 / 100;
-    draw_stroke(fb, screen, CX - cap, CY - HALF_H - 128, CX + cap, CY - HALF_H - 128, 330, 1, t->tick);
-    draw_stroke(fb, screen, CX - cap, CY + HALF_H + 128, CX + cap, CY + HALF_H + 128, 330, 1, t->tick);
+    /* The two plates it stands between, their edges on the first row of
+     * grains and on the last. */
+    int cap = BULB * 118 / 100, away = HALF_H + 330;
+    draw_stroke(fb, screen, CX - cap, CY - away, CX + cap, CY - away, 330, 1, t->tick);
+    draw_stroke(fb, screen, CX - cap, CY + away, CX + cap, CY + away, 330, 1, t->tick);
 }

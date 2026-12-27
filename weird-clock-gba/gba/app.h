@@ -116,7 +116,8 @@ int glass_angle(u16 *angle);
 /* Whether the chronograph on the screen runs, or has nothing on it. */
 int watch_running(void), watch_at_zero(void);
 /* What the buttons do on the card there is now, as it is now (help.c); and
- * that it has just come, or that a button does nothing on it. */
+ * that it has just come, that a button does nothing on it, or that its
+ * hands have been taken hold of. */
 void help_arrived(void);
 void help_wanted(void);
 void help_winding(void);

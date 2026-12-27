@@ -20,7 +20,7 @@ static const Hint CLOCK[] = {
     L(3, 84, IFROM ICALENDAR), R(238, 84, IALARM ITO), R(237, 155, GSELECT " " IWATCH)};
 static const Hint WINDING[] = {L(4, 143, GA " el minutero"), L(4, 155, GB " las horas")};
 static const Hint WINDING_WATCH[] = {R(237, 143, GA " el minutero"), R(237, 155, GB " las horas")};
-static const Hint DIGITS[] = {L(18, 157, GUD " mecanismo   " GL GR " esferas   " GSTART " ajustes")};
+static const Hint DIGITS[] = {L(5, 157, GUD " mecanismo   " GL GR " esferas   " GSTART " ajustes")};
 static const Hint SUN[] = {FACE(GUD " ciudad", GA " oficial")};
 static const Hint EARTH[] = {FACE(GUD " ciudad", GA " vista")};
 static const Hint PLANETS[] = {FACE(GUD " viajar", GA " hoy")};
@@ -37,7 +37,7 @@ static const Hint DAYS[] = {R(230, 152, GA " abrir   " GB " meses   " GSTART " h
 
 #define SAY(h) hints_say(h, (int)(sizeof h / sizeof *h), page)
 
-static u8 seen[MODE_HOURGLASS + 1];
+static u8 seen[MODE_HOURGLASS + 2];      /* the last is the calendar's days' */
 #define TIMES 3                          /* that it is shown by itself */
 
 static void say(void)
@@ -60,9 +60,10 @@ static void say(void)
 
 void help_arrived(void)
 {
+    int k = scr.mode == MODE_CALENDAR && calendar_on_days() ? MODE_HOURGLASS + 1 : scr.mode;
     say();
-    if (seen[scr.mode] >= TIMES) return;
-    seen[scr.mode]++;
+    if (seen[k] >= TIMES) return;
+    seen[k]++;
     hints_show();
 }
 

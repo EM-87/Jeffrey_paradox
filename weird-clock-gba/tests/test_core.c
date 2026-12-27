@@ -1129,28 +1129,33 @@ static void test_sand(void)
         sand_turn(&s);
         CHECK(sand_count(&s, 1) == all && sand_count(&s, 0) == 0);
     }
-    /* Drawn a frame at a time it is as drawn afresh. */
+    /* Drawn a frame at a time it is as drawn afresh; and once it is all
+     * gone, the glass is as it was. */
     static Mask rows;
+    static u16 glass[SCR_W * SCR_H];
     mask_clear(&rows);
+    memset(glass, 0, sizeof glass);
+    sand_draw_glass(glass, &THEMES[0]);
+    memcpy(fb_a, glass, sizeof glass);
+    memcpy(fb_b, glass, sizeof glass);
     sand_fill(&s, 180000, 180000);
-    fill_rect(fb_a, FULL, PAGE_BG);
-    sand_draw_glass(fb_a, &THEMES[0]);
-    memcpy(fb_b, fb_a, sizeof fb_a);
-    sand_draw(fb_a, &s, &rows);
-    for (ms_t left = 180000; left > 120000; left -= 50) {
-        sand_fall(&s, left, 3);
-        sand_draw(fb_a, &s, &rows);
+    sand_draw(fb_a, glass, &s, &rows);
+    for (ms_t left = 180000; left > 120000; left -= 17) {
+        sand_fall(&s, left, 1);
+        sand_draw(fb_a, glass, &s, &rows);
     }
     sand_undrawn(&s);
-    sand_draw(fb_b, &s, &rows);
+    sand_draw(fb_b, glass, &s, &rows);
+    CHECK(!memcmp(fb_a, fb_b, sizeof fb_a));
     int off = 0;
     Rect g = sand_glass_rect();
     for (int y = 0; y < SCR_H; y++)
-        for (int x = 0; x < SCR_W; x++) {
-            if (fb_a[y * SCR_W + x] != fb_b[y * SCR_W + x]) off++;
-            if (fb_a[y * SCR_W + x] != PAGE_BG && (x < g.x0 || x >= g.x1 || y < g.y0 || y >= g.y1)) off++;
-        }
+        for (int x = 0; x < SCR_W; x++)
+            if (fb_a[y * SCR_W + x] && (x < g.x0 || x >= g.x1 || y < g.y0 || y >= g.y1)) off++;
     CHECK(off == 0);
+    memset(s.grain, 0, sizeof s.grain);
+    sand_draw(fb_a, glass, &s, &rows);
+    CHECK(!memcmp(fb_a, glass, sizeof fb_a));
 }
 
 /* ---- the keyboard ------------------------------------------------------------ */

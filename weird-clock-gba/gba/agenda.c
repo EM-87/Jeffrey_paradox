@@ -395,8 +395,9 @@ static void calendar_update(void)
 static void calendar_keys(void)
 {
     if (in.hit & K_B) {
-        if (cal_cross) cal_cross = 0;
-        else go_card(1, 0, FROM_RIGHT);
+        if (!cal_cross) { go_card(1, 0, FROM_RIGHT); return; }
+        cal_cross = 0;
+        help_arrived();
         return;
     }
     if (in.hit & K_A) {
@@ -406,6 +407,7 @@ static void calendar_keys(void)
         } else {
             cal_cross = 1;
             cal_dir = WAIT_RELEASE;
+            help_arrived();
         }
         return;
     }
