@@ -241,6 +241,18 @@ void alarmui_draw_switch(u16 *fb, const Alarms *as, const AlarmList *l)
     put_switch(fb, row_of(l, as), as->a[i].enabled, l->knob);
 }
 
+/* What it says of itself, beside its hour: "en 6 h 50 min" when there is no
+ * room for "dentro de". */
+#define SAY_ROOM 84
+static const char *shorter(char *next)
+{
+    static const char LONG[] = "dentro de ";
+    if (text_px(&F_SMALL, next) <= SAY_ROOM) return next;
+    for (int i = 0; LONG[i]; i++) if (next[i] != LONG[i]) return next;
+    next[7] = 'e'; next[8] = 'n';
+    return next + 7;
+}
+
 /* The week's letters, the days it rings on lit. */
 static int put_days(u16 *fb, int x, int y, int days, u16 lit, u16 off)
 {
@@ -276,7 +288,7 @@ void alarmui_draw_list(u16 *fb, const Alarms *as, const AlarmList *l, u32 now)
         text_fit(fb, SCREEN, x, c.y0 + 14, a->label[0] ? a->label : "Alarma", &F_TEXT, on ? INK : INK_2, 92);
         char buf[48], *p;
         if (offer) keys_put(fb, SCREEN, x, c.y0 + 25, GL " saltar solo la próxima", &F_SMALL, ACCENT, ACCENT);
-        else text_left(fb, SCREEN, x, c.y0 + 25, next, &F_SMALL, on ? ACCENT : INK_3);
+        else text_left(fb, SCREEN, x, c.y0 + 25, shorter(next), &F_SMALL, on ? ACCENT : INK_3);
         if (alarm_once(a)) x = text_put(fb, SCREEN, x * 256, c.y0 + 36, "una vez", &F_TINY, on ? INK_2 : INK_3, 256) >> 8;
         else x = put_days(fb, x, c.y0 + 36, a->days, on ? ACCENT : INK_3, on ? INK_3 : CARD_LINE);
         if (nt > 1) {

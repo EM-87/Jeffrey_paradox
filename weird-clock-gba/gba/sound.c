@@ -22,6 +22,9 @@ void sound_init(void)
     SOUNDCNT_H = 0x0002;          /* the square channels at 100 % */
 }
 
+void sound_off(void) { SOUNDCNT_X = 0; }
+void sound_on(void) { sound_init(); }
+
 static void beep(void)
 {
     SOUND1CNT_L = 0x0008;                         /* no sweep */

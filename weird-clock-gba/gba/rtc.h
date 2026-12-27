@@ -24,4 +24,12 @@ int rtc_read(DateTime *t);
  * the Pokémon games never set the chip (they keep an offset in the save). */
 void rtc_write(const DateTime *t);
 
+/* Its alarm: at a minute of the day it pulls down a line of its own, and
+ * holds it until it is told off. Where that line goes is the cartridge's
+ * business (power.h). */
+void rtc_alarm(int minute_of_day);
+void rtc_alarm_off(void);
+/* Or, every minute, down for the first half of it and up for the second. */
+void rtc_minutes(void);
+
 #endif

@@ -51,6 +51,21 @@ u32 next_ring(void)
     return snooze_at < at ? snooze_at : at;
 }
 
+static const char *name_of(int idx, int rem)
+{
+    const char *name = rem ? reminders.r[idx].label : alarms.a[idx].label;
+    return name[0] ? name : rem ? "Recordatorio" : "Alarma";
+}
+
+u32 ring_next(const char **what)
+{
+    u32 at = next_ring(), watch = watches_due();
+    if (at != NEVER) *what = name_of(at == snooze_at ? snooze_idx : next_idx, 0);
+    if (rem_idx >= 0 && rem_at < at) { at = rem_at; *what = name_of(rem_idx, 1); }
+    if (watch < at) { at = watch; *what = "Cuenta atrás"; }
+    return at;
+}
+
 void snooze_forget(void) { snooze_at = NEVER; }
 void snooze_shift(int by) { if (snooze_at != NEVER) snooze_at += (u32)by; }
 static void snooze_drop(int alarm) { if (snooze_idx == alarm) snooze_at = NEVER; }
@@ -119,9 +134,7 @@ static void ring_draw(void)
     bell_put(plain, BELL_SIZE / 2, BELL_SIZE / 2);
     bell_take(plain, PAGE_BG);
     const Alarm *a = &alarms.a[ring.rem ? 0 : ring.idx];
-    const char *name = ring.rem ? reminders.r[ring.idx].label : a->label;
-    if (!name[0]) name = ring.rem ? "Recordatorio" : "Alarma";
-    alarmui_draw_ring(back, name, ring.minute, ring.snoozes, a->snooze, can_snooze(), 0);
+    alarmui_draw_ring(back, name_of(ring.idx, ring.rem), ring.minute, ring.snoozes, a->snooze, can_snooze(), 0);
     bell_swing(120, 28);
     glow_begin();
 }
@@ -148,7 +161,9 @@ static void ring_keys(void)
         snooze_count = ring.snoozes + 1;
         snooze_minute = ring.minute;
     } else if (!ring.rem) snooze_drop(ring.idx);
-    go(ring.before, DISSOLVE);
+    /* Rung over the dark and stopped by somebody: they are awake too. */
+    if (ring.before == MODE_ASLEEP && stop && sounding) sleep_rung();
+    else go(ring.before, DISSOLVE);
 }
 
 const Card RING_CARD = {ring_draw, ring_update, ring_keys, 0, PAGE_BG};

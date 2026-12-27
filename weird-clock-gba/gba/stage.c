@@ -24,7 +24,17 @@ void stage_init(u16 page)
     DISPCNT = 0x0003;            /* mode 3, and only what is behind it */
 }
 
-void stage_page(u16 page) { BG_PALETTE[0] = page; }
+/* What is behind the bitmap is seen while it dissolves and where it is not:
+ * as dark as the rest. */
+static u16 behind;
+static int behind_dim;
+
+void stage_page(u16 page)
+{
+    behind = page;
+    behind_dim = dim_now();
+    BG_PALETTE[0] = blend(page, 0, behind_dim * 16);
+}
 
 void mark(Rect r)
 {
@@ -60,6 +70,7 @@ void stage_shift(u16 *dst, const u16 *src, int dx, int dy, u16 page)
 
 void present(void)
 {
+    if (dim_now() != behind_dim) stage_page(behind);
     for (int i = 0; i < npending; i++) stage_copy(VRAM, back, pending[i]);
     npending = 0;
     if (to_screen.y0 < to_screen.y1) {

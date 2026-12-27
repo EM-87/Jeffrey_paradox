@@ -8,123 +8,218 @@
 #include "shape.h"
 #include "words.h"
 
+static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
+
+static const char *const TAB_NAME[TABS] = {"Reloj", "Esfera", "Noche"};
+static const u8 FIRST[TABS + 1] = {ST_TIME, ST_THEME, ST_SLEEP, ST_ROWS};
 static const char *const ROW_NAME[ST_ROWS] = {
-    "Hora", "Lugar", "Tema", "Forma", "Horas", "Números", "Segundero", "Fecha", "Sol y luna"};
+    "Hora", "Lugar",
+    "Tema", "Forma", "Horas", "Números", "Segundero", "Fecha", "Sol y luna",
+    "Dormir ahora", "Dormir sola", "Atenuar", "Desde las", "Hasta las"};
+
 static const char *const THEME_NAME[] = {"Medianoche", "Marfil", "Neón", "Terminal", "Atardecer", "Día"};
 static const char *const SHAPE_NAME[SHAPES] = {"Redonda", "Cuadrada", "Hexágono", "Octógono", "Dodecágono"};
 static const u8 SIDES[SHAPES] = {0, 4, 6, 8, 12};
 static const char *const NUMERAL_NAME[NUMERAL_STYLES] = {"Arábigos", "Romanos", "Ninguno"};
-static const char *const MOTION_NAME[MOTIONS] = {"Cuarzo", "Mecánico", "Continuo"};
 static const u8 NUMERALS[NUMERAL_STYLES] = {NUM_ARABIC, NUM_ROMAN, NUM_NONE};
+static const char *const MOTION_NAME[MOTIONS] = {"Cuarzo", "Mecánico", "Continuo"};
+static const char *const NAP_NAME[NAPS] = {"Nunca", "1 min", "5 min", "15 min", "1 hora"};
+static const u8 NAP_MIN[NAPS] = {0, 1, 5, 15, 60};
+#define DIMS 3
+static const char *const DIM_NAME[DIMS] = {"No", "Un poco", "Mucho"};
+static const u8 DIM_BY[DIMS] = {0, 6, 10};
 
 int settings_sides(const SaveData *d) { return SIDES[d->shape % SHAPES]; }
 int settings_hours(const SaveData *d) { return d->hours24 ? 24 : 12; }
 int settings_numerals(const SaveData *d) { return NUMERALS[d->numerals % NUMERAL_STYLES]; }
+int settings_dim(const SaveData *d) { return DIM_BY[d->dim % DIMS]; }
+int settings_nap(const SaveData *d) { return NAP_MIN[d->nap % NAPS]; }
+
+int settings_night(const SaveData *d, u32 now)
+{
+    int h = (int)(now % 86400u / 3600), from = d->night_from, to = d->night_to;
+    return from < to ? h >= from && h < to : from > to && (h >= from || h < to);
+}
+
+int settings_tab(int row)
+{
+    int t = 0;
+    while (row >= FIRST[t + 1]) t++;
+    return t;
+}
 
 void settings_open(SettingsUI *u)
 {
     u->row = ST_TIME;
-    u->top = 0;
+    for (int t = 0; t < TABS; t++) u->at[t] = FIRST[t];
     u->dir = 0;
     u->held = 0;
 }
 
-/* The list: seven rows of the nine. */
-#define ROW_H 16
-#define ROW_Y 23
-#define SHOWN 7
-#define LIST_X1 140
+static u8 turn(int v, int n, int by) { return (u8)((v + by + n) % n); }
 
-static int turn(int v, int n, int by) { return (v + by + n) % n; }
-
-int settings_step(SettingsUI *u, unsigned held, unsigned hit, SaveData *d)
+/* A row's value, the next or the one before. */
+static int change(SaveData *d, int row, int by)
 {
-    if (hit & (K_B | K_START)) return SET_BACK;
-    if ((hit & (K_A | K_LEFT | K_RIGHT)) && u->row == ST_PLACE) return SET_PLACE;
-    if ((hit & K_A) && u->row == ST_TIME) return SET_CLOCK;
-    unsigned dir = held & (K_UP | K_DOWN | K_LEFT | K_RIGHT);
-    if (dir != u->dir) { u->dir = dir; u->held = 0; }
-    else if (dir) u->held++;
-    int by = 0;
-    if (hit & K_A) by = 1;
-    else {
-        if (!dir || !key_repeat(u->held)) return SET_NONE;
-        if (dir == K_UP || dir == K_DOWN) {
-            int r = u->row + (dir == K_DOWN ? 1 : -1);
-            if (r < 0 || r >= ST_ROWS) return SET_NONE;
-            u->row = r;
-            /* A row in sight either side of it, while there is one. */
-            if (r <= u->top) u->top = r > 0 ? r - 1 : 0;
-            if (r >= u->top + SHOWN - 1) u->top = r + 2 > ST_ROWS ? ST_ROWS - SHOWN : r + 2 - SHOWN;
-            return SET_MOVED;
-        }
-        by = dir == K_RIGHT ? 1 : dir == K_LEFT ? -1 : 0;
-    }
-    if (!by) return SET_NONE;
-    switch (u->row) {
-    case ST_THEME: d->theme = (u8)turn(d->theme, THEME_COUNT, by); return SET_LOOK;
-    case ST_SHAPE: d->shape = (u8)turn(d->shape, SHAPES, by); return SET_LOOK;
+    switch (row) {
+    case ST_THEME: d->theme = turn(d->theme, THEME_COUNT, by); return SET_LOOK;
+    case ST_SHAPE: d->shape = turn(d->shape, SHAPES, by); return SET_LOOK;
     case ST_HOURS: d->hours24 = !d->hours24; return SET_LOOK;
-    case ST_NUMERALS: d->numerals = (u8)turn(d->numerals, NUMERAL_STYLES, by); return SET_LOOK;
-    case ST_SECONDS: d->motion = (u8)turn(d->motion, MOTIONS, by); return SET_LOOK;
+    case ST_NUMERALS: d->numerals = turn(d->numerals, NUMERAL_STYLES, by); return SET_LOOK;
+    case ST_SECONDS: d->motion = turn(d->motion, MOTIONS, by); return SET_LOOK;
     case ST_DATE: d->no_date = !d->no_date; return SET_LOOK;
     case ST_SKY: d->no_sky = !d->no_sky; return SET_LOOK;
+    case ST_NAP: d->nap = turn(d->nap, NAPS, by); return SET_KEPT;
+    case ST_DIM: d->dim = turn(d->dim, DIMS, by); return SET_KEPT;
+    case ST_FROM: d->night_from = turn(d->night_from, 24, by); return SET_KEPT;
+    case ST_TO: d->night_to = turn(d->night_to, 24, by); return SET_KEPT;
     }
     return SET_NONE;
 }
 
-Rect settings_list_rect(void) { Rect r = {0, 0, LIST_X1 + 4, 138}; return r; }
+/* What A opens on it, if it does. */
+static int opens(int row)
+{
+    return row == ST_TIME ? SET_CLOCK : row == ST_PLACE ? SET_PLACE : row == ST_SLEEP ? SET_SLEEP : SET_NONE;
+}
+
+int settings_step(SettingsUI *u, unsigned held, unsigned hit, SaveData *d)
+{
+    if (hit & (K_B | K_START)) return SET_BACK;
+    if (hit & K_SELECT) return SET_SLEEP;
+    int t = settings_tab(u->row);
+    if (hit & (K_L | K_R)) {
+        u->at[t] = (u8)u->row;
+        t = turn(t, TABS, (hit & K_R) ? 1 : -1);
+        u->row = u->at[t];
+        return SET_MOVED;
+    }
+    if (hit & K_A) return opens(u->row) ? opens(u->row) : change(d, u->row, 1);
+    unsigned dir = held & (K_UP | K_DOWN | K_LEFT | K_RIGHT);
+    if (dir != u->dir) { u->dir = dir; u->held = 0; }
+    else if (dir) u->held++;
+    if (!dir || !key_repeat(u->held)) return SET_NONE;
+    if (dir == K_UP || dir == K_DOWN) {
+        int r = u->row + (dir == K_DOWN ? 1 : -1);
+        if (r < FIRST[t] || r >= FIRST[t + 1]) return SET_NONE;
+        u->row = r;
+        return SET_MOVED;
+    }
+    return dir == K_RIGHT ? change(d, u->row, 1) : dir == K_LEFT ? change(d, u->row, -1) : SET_NONE;
+}
+
+/* ---- drawing ---------------------------------------------------------------- */
+
+#define TABS_H 20
+#define ROW_H 16
+#define ROW_Y 24
+#define SHOWN 7
+#define LIST_X1 140
+
+Rect settings_list_rect(void) { Rect r = {0, TABS_H, LIST_X1 + 4, 138}; return r; }
 Rect settings_note_rect(void) { Rect r = {LIST_X1 + 4, 124, SCR_W, 138}; return r; }
 
-void settings_draw(u16 *fb, const SettingsUI *u, const SaveData *d, u32 now, int source)
+/* The pages' names, the one there is with a line under it, and the buttons
+ * that change it at both ends. */
+static void draw_tabs(u16 *fb, int on)
 {
-    const Rect mine[3] = {settings_list_rect(), settings_note_rect(), form_legend_rect()}, n = mine[1];
-    if (form_page(fb, mine, 3, says(3, "Ajustes"))) form_title(fb, "Ajustes");
-    for (int k = 0; k < SHOWN; k++) {
-        int i = u->top + k;
-        char buf[24];
-        const char *v = buf;
-        switch (i) {
-        case ST_TIME:
-            *w_hhmm(buf, (int)(now % 86400 / 60)) = 0;
-            break;
-        case ST_PLACE: v = PLACES[d->place].name; break;
-        case ST_THEME: v = THEME_NAME[d->theme % THEME_COUNT]; break;
-        case ST_SHAPE: v = SHAPE_NAME[d->shape % SHAPES]; break;
-        case ST_HOURS: v = d->hours24 ? "24" : "12"; break;
-        case ST_NUMERALS: v = NUMERAL_NAME[d->numerals % NUMERAL_STYLES]; break;
-        case ST_SECONDS: v = MOTION_NAME[d->motion % MOTIONS]; break;
-        case ST_DATE: v = d->no_date ? FORM_OFF : FORM_ON; break;
-        case ST_SKY: v = d->no_sky ? FORM_OFF : FORM_ON; break;
-        }
-        Rect row = {4, ROW_Y + k * ROW_H, LIST_X1, ROW_Y + k * ROW_H + ROW_H};
-        form_row(fb, row, ROW_NAME[i], v, i == u->row, 0);
+    static const Rect ALL = {0, 0, SCR_W, TABS_H};
+    if (!form_part(fb, ALL, (u32)on)) return;
+    int wide = 0, gap = 22, x;
+    for (int t = 0; t < TABS; t++) wide += text_px(&F_TEXT, TAB_NAME[t]) + (t ? gap : 0);
+    x = (SCR_W - wide) / 2;
+    icon_put(fb, SCREEN, x - 20, 10, KEY_L, &F_KEYS, INK_2, 256);
+    icon_put(fb, SCREEN, x + wide + 20, 10, KEY_R, &F_KEYS, INK_2, 256);
+    for (int t = 0; t < TABS; t++) {
+        int w = text_px(&F_TEXT, TAB_NAME[t]);
+        text_left(fb, SCREEN, x, 14, TAB_NAME[t], &F_TEXT, t == on ? INK : INK_3);
+        if (t == on) box_round(fb, SCREEN, (Rect){x - 2, 17, x + w + 2, 19}, 1, PRIMARY, 256);
+        x += w + gap;
     }
-    /* How far down it these are. */
-    int y0 = ROW_Y + 2, h = SHOWN * ROW_H - 4, len = h * SHOWN / ST_ROWS;
-    int at = y0 + (h - len) * u->top / (ST_ROWS - SHOWN);
-    if (form_part(fb, (Rect){LIST_X1 + 2, y0, LIST_X1 + 3, y0 + h}, (u32)u->top))
-        fill_rect(fb, (Rect){LIST_X1 + 2, at, LIST_X1 + 3, at + len}, INK_3);
+}
 
-    char note[32], *p = note;
-    int lost = u->row == ST_TIME && source != SOURCE_RTC;
-    if (lost) p = w_str(p, source == SOURCE_SOFT ? "Cartucho sin reloj" : "Perdió la hora");
-    else if (u->row == ST_TIME) {
+static const char *value(const SaveData *d, int row, u32 now, char *buf)
+{
+    switch (row) {
+    case ST_TIME: *w_hhmm(buf, (int)(now % 86400 / 60)) = 0; return buf;
+    case ST_PLACE: return PLACES[d->place].name;
+    case ST_THEME: return THEME_NAME[d->theme % THEME_COUNT];
+    case ST_SHAPE: return SHAPE_NAME[d->shape % SHAPES];
+    case ST_HOURS: return d->hours24 ? "24" : "12";
+    case ST_NUMERALS: return NUMERAL_NAME[d->numerals % NUMERAL_STYLES];
+    case ST_SECONDS: return MOTION_NAME[d->motion % MOTIONS];
+    case ST_DATE: return d->no_date ? FORM_OFF : FORM_ON;
+    case ST_SKY: return d->no_sky ? FORM_OFF : FORM_ON;
+    case ST_NAP: return NAP_NAME[d->nap % NAPS];
+    case ST_DIM: return DIM_NAME[d->dim % DIMS];
+    case ST_FROM: *w_hhmm(buf, d->night_from * 60) = 0; return buf;
+    case ST_TO: *w_hhmm(buf, d->night_to * 60) = 0; return buf;
+    }
+    return "";
+}
+
+/* It does not count, as things are. */
+static int idle(const SaveData *d, int row)
+{
+    return (row == ST_FROM || row == ST_TO) && !d->dim;
+}
+
+/* What there is to say of a row; and whether it is something wrong. */
+static int note(const SaveData *d, int row, u32 now, int source, char *p)
+{
+    *p = 0;
+    switch (row) {
+    case ST_TIME:
+        if (source != SOURCE_RTC) {
+            *w_str(p, source == SOURCE_SOFT ? "Cartucho sin reloj" : "Perdió la hora") = 0;
+            return 1;
+        }
         DateTime t;
         civil_from_secs(now, &t);
-        fmt_date(note, &t);
+        fmt_date(p, &t);
         while (*p) p++;
         *p++ = ' ';
-        p = w_num(p, t.year);
-    } else if (u->row == ST_PLACE) {
+        *w_num(p, t.year) = 0;
+        break;
+    case ST_PLACE:
         place_fmt_lat(p, PLACES[d->place].lat);
         while (*p) p++;
         p = w_str(p, "  ");
         place_fmt_lon(p, PLACES[d->place].lon);
-        while (*p) p++;
+        break;
+    case ST_NAP: *w_str(p, "si nadie la toca") = 0; break;
+    case ST_DIM: *w_str(p, "por la noche") = 0; break;
+    case ST_FROM: case ST_TO:
+        if (d->night_from == d->night_to) *w_str(p, "sin noche") = 0;
+        else {
+            p = w_num(p, (d->night_to - d->night_from + 24) % 24);
+            *w_str(p, " horas de noche") = 0;
+        }
+        break;
     }
-    *p = 0;
-    if (form_part(fb, n, says((u32)lost, note))) text_mid(fb, n, 191, 134, note, &F_TINY, lost ? RED : INK_2);
-    form_legend(fb, u->row == ST_TIME ? GA " poner en hora   " GB " volver" :
-                    u->row == ST_PLACE ? GA " elegir   " GB " volver" : GLR " cambiar   " GB " volver", 0);
+    return 0;
+}
+
+void settings_draw(u16 *fb, const SettingsUI *u, const SaveData *d, u32 now, int source)
+{
+    const Rect mine[4] = {{0, 0, SCR_W, TABS_H}, settings_list_rect(), settings_note_rect(), form_legend_rect()};
+    int t = settings_tab(u->row);
+    form_page(fb, mine, 4, 3);
+    draw_tabs(fb, t);
+    for (int k = 0; k < SHOWN; k++) {
+        int i = FIRST[t] + k;
+        char buf[24];
+        Rect row = {4, ROW_Y + k * ROW_H, LIST_X1, ROW_Y + k * ROW_H + ROW_H};
+        if (i < FIRST[t + 1]) form_row(fb, row, ROW_NAME[i], value(d, i, now, buf), i == u->row, idle(d, i));
+        else form_part(fb, row, 0);
+    }
+    char say[40];
+    int wrong = note(d, u->row, now, source, say);
+    Rect n = settings_note_rect();
+    if (form_part(fb, n, says((u32)wrong, say))) text_mid(fb, n, 191, 134, say, &F_TINY, wrong ? RED : INK_2);
+    int o = opens(u->row);
+    form_legend(fb, o == SET_CLOCK ? GA " poner en hora   " GSELECT " dormir   " GB " volver" :
+                    o == SET_PLACE ? GA " elegir   " GSELECT " dormir   " GB " volver" :
+                    o == SET_SLEEP ? GA " dormir   " GB " volver" :
+                    GLR " cambiar   " GSELECT " dormir   " GB " volver", 0);
 }

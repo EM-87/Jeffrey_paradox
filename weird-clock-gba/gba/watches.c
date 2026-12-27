@@ -35,6 +35,9 @@ static int lengths_shown;            /* the glass's, and whether they were */
 static ms_t ran_out;                 /* when the countdown did, by utc(), if it is what it shows */
 static ms_t sw_from, cd_to;          /* where they were put at the start, until it is known exactly */
 static ms_t ahead;                   /* and how far utc() was from in.now then */
+static int exact;                    /* it is known */
+static int missed;                   /* the countdown ran out with nobody to hear it, and has not been seen */
+static int sounding;                 /* the countdown has run out, and beeps */
 #define ALARM_MS 60000               /* how long it rings */
 
 /* This instant, by a clock that does not stop with the console. */
@@ -52,20 +55,21 @@ void watches_init(void)
     ms_t ago = watches_back(&sd.watches, &sw, &cd, in.now, utc(), source == SOURCE_RTC, ALARM_MS);
     if (ago) {
         ran_out = utc() - ago;
+        missed = 1;
         save_now();
     }
     sw_from = sw.started_at;
     cd_to = cd.ends_at;
     ahead = utc() - in.now;
+    exact = 0;
 }
 
 /* The cartridge says the second and not how far into it: the watches are up
  * to one slow until it is seen to change. */
 static void watches_exact(void)
 {
-    static int done;
-    if (done || !clock_exact()) return;
-    done = 1;
+    if (exact || !clock_exact()) return;
+    exact = 1;
     ms_t by = utc() - in.now - ahead;
     if (by < 0 || by >= 1000) return;            /* the time was set meanwhile */
     if (sw.running && sw.started_at == sw_from) sw.started_at -= by;
@@ -85,14 +89,23 @@ static int card_of(int mode)
 
 void watches_card(int mode)
 {
+    if (card_of(mode) >= 2) missed = 0;
     if (card_of(mode) == sd.on_watch) return;
     sd.on_watch = (u8)card_of(mode);
     if (sw.running || cd.running) save_now();
 }
 
+u32 watches_due(void)
+{
+    return cd.running ? now_secs + (u32)((countdown_remaining(&cd, in.now) + 999) / 1000) : NEVER;
+}
+
+int watches_sounding(void) { return sounding; }
+int watches_missed(void) { return !missed ? 0 : sd.on_watch == 3 ? MODE_HOURGLASS : MODE_COUNTDOWN; }
+
 int watches_left(void)
 {
-    if (ran_out) return sd.on_watch == 3 ? MODE_HOURGLASS : MODE_COUNTDOWN;
+    if (missed) return watches_missed();
     if (sd.on_watch == 1) return sw.running ? MODE_STOPWATCH : 0;
     return !sd.on_watch || !cd.running ? 0 : sd.on_watch == 2 ? MODE_COUNTDOWN : MODE_HOURGLASS;
 }
@@ -131,7 +144,8 @@ static void put_ghosts(void)
 static void put_under(void)
 {
     char buf[READING_LEN];
-    ms_t run = cd.running ? cd.total - countdown_remaining(&cd, in.now) : 0;
+    /* Once it has run out, when it did is what is said there. */
+    ms_t run = cd.running && !ran_out ? cd.total - countdown_remaining(&cd, in.now) : 0;
     if (run / 10 == under_shown) return;
     under_shown = run / 10;
     if (run) fmt_duration(buf, run);
@@ -415,10 +429,11 @@ const Card HOURGLASS_CARD = {glass_draw, glass_update, hourglass_keys, 0, PAGE_B
  * and does nothing else. */
 void watches_tick(void)
 {
-    static int sounding;
+    static int over;                 /* the dark was there when it did */
     watches_exact();
     if (!sounding && countdown_done(&cd, in.now) && scr.mode != MODE_RING) {
         sounding = 1;
+        over = scr.mode == MODE_ASLEEP;
         ran_out = utc() - (in.now - cd.ends_at);
         alarm_start(in.now, ALARM_MS);
         if (scr.mode != MODE_COUNTDOWN && scr.mode != MODE_HOURGLASS && scr.mode != MODE_SET)
@@ -433,6 +448,7 @@ void watches_tick(void)
         sounding = 0;
         countdown_start_stop(&cd, in.now);       /* stopped, at nothing */
         save_now();
+        if (over) sleep_heard(in.hit != 0);
         in.hit = in.released = 0;
     }
 }

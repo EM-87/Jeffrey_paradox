@@ -28,10 +28,13 @@
 #define CMD_RESET    0x60
 #define CMD_STATUS   0x62
 #define CMD_DATETIME 0x64
+#define CMD_ALARM    0x68
 #define RD 1
 
 #define STATUS_POWER 0x80        /* it lost power since the flag was cleared */
 #define STATUS_24H   0x40
+#define STATUS_ALARM 0x20        /* INTAE: its output is the alarm's */
+#define STATUS_MINUTES 0x0A      /* INTME and INTFE: or the minutes' */
 
 /* The lines are made outputs FIRST: a write to the data register only
  * reaches the lines set as outputs, and the chip starts a transfer when it
@@ -150,6 +153,22 @@ void rtc_write(const DateTime *t)
     end();
 }
 
+void rtc_alarm(int minute_of_day)
+{
+    int hour = minute_of_day / 60;
+    /* The bit for the afternoon has to be right even counting to 24, or
+     * the hour never matches (the data sheet, "INT register"). */
+    begin();
+    send_command(CMD_ALARM);
+    send_byte(civil_to_bcd(hour) | (hour >= 12 ? 0x80 : 0));
+    send_byte(civil_to_bcd(minute_of_day % 60));
+    end();
+    write_status(STATUS_24H | STATUS_ALARM);
+}
+
+void rtc_alarm_off(void) { write_status(STATUS_24H); }
+void rtc_minutes(void) { write_status(STATUS_24H | STATUS_MINUTES); }
+
 int rtc_init(void)
 {
     GPIO_CTRL = 1;
@@ -163,6 +182,8 @@ int rtc_init(void)
         lost = 1;
         s = read_status();
     }
+    /* Switched off while it slept: the line may be held yet. */
+    if (s & (STATUS_ALARM | STATUS_MINUTES)) rtc_alarm_off();
     /* A chip that will not hold the 24-hour flag is not there. */
     if (!(s & STATUS_24H) || (s & STATUS_POWER)) return RTC_NONE;
     DateTime t;

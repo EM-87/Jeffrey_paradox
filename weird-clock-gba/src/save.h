@@ -18,15 +18,20 @@
  * dial's theme, shape, hours and numerals (settings.h). 8: how its second
  * hand goes, and whether it has the date and the sky's glyph. 9: the
  * stopwatch and the countdown, which go on with the console off, the place
- * as one of more than 256, and the other cities. A save of an older version
- * is read, and written back as the new one. */
-#define SAVE_VERSION 9
+ * as one of more than 256, and the other cities. 10: what it does by night,
+ * when it sleeps by itself, all that sounds, and what each alarm sounds
+ * like. A save of an older version is read, and written back as the new
+ * one. */
+#define SAVE_VERSION 10
 #define FACES 5
 #define ZONE_UNKNOWN (-32768)
 /* A jump on the second, as quartz; eight beats a second, as a mechanical
  * calibre's 28,800 an hour; or gliding (ClockView.SecondMotion). */
 enum { MOTION_TICK, MOTION_CALIBRE, MOTION_SMOOTH, MOTIONS };
 #define SAVE_BYTES 3072
+enum { CHIME_NONE, CHIME_HOURS, CHIME_HALVES, CHIME_QUARTERS, CHIMES };
+enum { BELL_COUNT, BELL_SHIP, BELL_GONG, BELL_BEEP, BELL_HORN, BELLS };
+#define NAPS 5
 /* The cities whose time is shown beside this one's (WorldClocks). */
 #define CITIES 4
 #define NO_CITY 0xFFFF
@@ -46,6 +51,13 @@ typedef struct {
     u8 theme, shape, hours24, numerals;   /* the dial (settings.h) */
     u8 motion;               /* how its second hand goes: MOTION_* */
     u8 no_date, no_sky;      /* without the date; without the sun and the moon */
+    u8 nap;                  /* asleep by itself, after settings_nap(); 0 never */
+    u8 dim;                  /* by night: 0 as by day, or darker, or darker yet */
+    u8 night_from, night_to; /* the night's hours; none, if they are the same */
+    u8 chimes, bell;         /* what is struck of the hour, CHIME_*; and how, BELL_* */
+    u8 hush;                 /* and by night: the same, softer, or not at all */
+    u8 tick, beep, flips;    /* the tick, a digital beep (or two), the cards' clack */
+    u8 no_party;             /* nothing on New Year's Eve */
     u8 on_watch;             /* the card it was on: 1 the stopwatch, 2 the countdown, 3 the glass */
     Watches watches;         /* and what those had (chrono.h) */
 } SaveData;

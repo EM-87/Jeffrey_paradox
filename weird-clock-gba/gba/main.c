@@ -12,6 +12,7 @@
 #include "sound.h"
 #include "sprites.h"
 #include "sram.h"
+#include "../src/settings.h"
 #include "../src/text.h"
 
 static const Rect ALL = {0, 0, SCR_W, SCR_H};
@@ -212,11 +213,11 @@ static const Card *const CARDS[] = {
     [MODE_SET] = &SET_CARD, [MODE_STOPWATCH] = &STOPWATCH_CARD, [MODE_COUNTDOWN] = &COUNTDOWN_CARD,
     [MODE_HOURGLASS] = &HOURGLASS_CARD, [MODE_ALARMS] = &ALARMS_CARD, [MODE_ALARM_EDIT] = &ALARM_EDIT_CARD,
     [MODE_CALENDAR] = &CALENDAR_CARD, [MODE_DAY] = &DAY_CARD, [MODE_REM_EDIT] = &REM_EDIT_CARD,
-    [MODE_RING] = &RING_CARD, [MODE_PLACES] = &PLACES_CARD,
+    [MODE_RING] = &RING_CARD, [MODE_PLACES] = &PLACES_CARD, [MODE_SLEEP] = &SLEEP_CARD,
+    [MODE_ASLEEP] = &ASLEEP_CARD,
 };
 
-/* This moment, as of now: something long may have been drawn since. */
-static void look_at_clock(void)
+void look_at_clock(void)
 {
     in.now = clock_ms();
     in.frac = clock_tick();
@@ -343,6 +344,15 @@ static void zone_tick(void)
     if (card_at(scr.mode, &col, &row)) go(scr.mode, CUT);
 }
 
+/* By night, darker; but not for what rings, which is to be seen; and as it
+ * will be, while that is being chosen. */
+static void night_tick(void)
+{
+    int asked = settings_asks_dark();
+    dim_to(scr.mode != MODE_RING && !watches_sounding() && (asked || settings_night(&sd, now_secs))
+           ? settings_dim(&sd) : 0);
+}
+
 /* ---- the measurements ------------------------------------------------------------------------
  * A and B held, SELECT: how much of the time the processor is awake, the
  * longest pass of the last second and what a reading of the cartridge's
@@ -405,8 +415,10 @@ int main(void)
         zone_tick();
         ring_tick();
         watches_tick();
+        night_tick();
+        sleep_tick();
         if (in.hit & K_SELECT) {
-            if ((in.held & (K_A | K_B)) == (K_A | K_B)) { measuring = !measuring; go(scr.mode, CUT); }
+            if ((in.held & (K_A | K_B)) == (K_A | K_B)) { measuring = !measuring; go(scr.mode, CUT); in.hit = 0; }
             else if (scr.mode != MODE_RING) other_row();
         }
         card->keys();

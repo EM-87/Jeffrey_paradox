@@ -19,6 +19,12 @@ int clock_tick(void);
 /* Whether that fraction is one yet: until the cartridge's second has been
  * seen to change, up to a second after the start, it is just 0. */
 int clock_exact(void);
+/* Whether the console can be stopped now and the clock be found again: its
+ * second has been seen, and what the cartridge has to be told, told. */
+int clock_settled(void);
+/* The console has been stopped, and the count of cycles with it: asked
+ * again, from nothing. */
+void clock_woke(void);
 /* Puts it right. */
 void clock_set(u32 secs);
 /* The same instant by another reckoning, so many seconds more: nothing of

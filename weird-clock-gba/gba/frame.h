@@ -24,6 +24,8 @@ u32 cycles(void);
 void keys_read(unsigned *held, unsigned *hit, unsigned *released);
 /* What is down now counts as already seen. */
 void keys_forget(void);
+/* And does not count at all until it is let go. */
+void keys_swallow(void);
 
 /* The veil. The blending unit mixes the picture with the colour behind it
  * (the first of the palette, which is the page's), a step each frame, by
@@ -34,5 +36,12 @@ void veil_lift(void);            /* it comes, in 8 */
 void veil_wait(void);            /* until it has */
 /* Whether the blending unit is the veil's now, or free. */
 int veil_busy(void);
+
+/* How much darker the screen is than what is drawn, of 16: by night. It
+ * goes there little by little. While the veil has the blending unit it sees
+ * to it; the rest of the time whoever has it does (sprites.c), and the
+ * page's colour is stage.c's. */
+void dim_to(int level);
+int dim_now(void);
 
 #endif

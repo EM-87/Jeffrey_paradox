@@ -30,6 +30,7 @@
 #include "../src/sand.h"
 #include "../src/screens.h"
 #include "../src/settings.h"
+#include "../src/napui.h"
 #include "../src/daynight.h"
 #include "../src/skyevents.h"
 #include "../src/keyboard.h"
@@ -648,6 +649,16 @@ static void test_alarms(void)
 }
 
 
+/* A save as an older version wrote it: the first n bytes, and their sum. */
+static int as_version(u8 *buf, int version, int n)
+{
+    u32 sum = 0x5A5A;
+    buf[4] = (u8)version;
+    for (int i = 0; i < n; i++) sum = (sum * 31 + buf[i]) & 0xFFFF;
+    buf[n] = (u8)sum; buf[n + 1] = (u8)(sum >> 8);
+    return 1;
+}
+
 static void test_save(void)
 {
     static SaveData d, e;
@@ -742,13 +753,22 @@ static void test_save(void)
         }
         CHECK(same);
         /* One from before they were kept has none of them. */
-        int before = n - 2 - (1 + 6 + 1 + 6 + 6 + 4 + 4 + 4 + 1 + 1 + MAX_LAPS * 13) - 2 - 2 * CITIES;
-        buf[4] = 8;
-        u32 sum = 0x5A5A;
-        for (int i = 0; i < before; i++) sum = (sum * 31 + buf[i]) & 0xFFFF;
-        buf[before] = (u8)sum; buf[before + 1] = (u8)(sum >> 8);
-        CHECK(save_unpack(&e, buf) && e.hemi_view == 2 && !e.on_watch);
+        int ten = 11 + MAX_ALARMS;
+        int before = n - 2 - ten - (1 + 6 + 1 + 6 + 6 + 4 + 4 + 4 + 1 + 1 + MAX_LAPS * 13) - 2 - 2 * CITIES;
+        CHECK(as_version(buf, 8, before) && save_unpack(&e, buf) && e.hemi_view == 2 && !e.on_watch);
         CHECK(!e.watches.sw_running && !e.watches.cd_running && !e.watches.nlaps && !e.watches.sw_ms);
+        /* Nor has one from before the nights what was chosen of them. */
+        d.nap = 3; d.dim = 2; d.night_from = 0; d.night_to = 23; d.chimes = CHIME_QUARTERS; d.bell = BELL_HORN;
+        d.hush = 2; d.tick = d.flips = d.no_party = 1; d.beep = 2;
+        d.alarms.a[4].sound = SOUND_ROOSTER;
+        n = save_pack(&d, buf);
+        CHECK(n <= SAVE_BYTES && save_unpack(&e, buf));
+        CHECK(e.nap == 3 && e.dim == 2 && e.night_from == 0 && e.night_to == 23 && e.chimes == CHIME_QUARTERS);
+        CHECK(e.bell == BELL_HORN && e.hush == 2 && e.tick && e.flips && e.no_party && e.beep == 2);
+        CHECK(e.alarms.a[4].sound == SOUND_ROOSTER && !e.alarms.a[5].sound && e.on_watch == 2);
+        CHECK(as_version(buf, 9, n - 2 - ten) && save_unpack(&e, buf));
+        CHECK(!e.nap && !e.dim && e.night_from == 22 && e.night_to == 7 && !e.chimes && !e.alarms.a[4].sound);
+        CHECK(e.on_watch == 2 && e.watches.nlaps == MAX_LAPS && e.alarms.a[11].used);
     }
     n = save_pack(&d, buf);
     /* A byte changed, a blank save: the defaults. */
@@ -1446,11 +1466,33 @@ static void test_settings(void)
     CHECK(set_press(&u, K_A, &d) == SET_CLOCK);
     CHECK(set_press(&u, K_UP, &d) == SET_NONE && u.row == ST_TIME);
     CHECK(set_press(&u, K_DOWN, &d) == SET_MOVED && u.row == ST_PLACE);
-    CHECK(set_press(&u, K_RIGHT, &d) == SET_PLACE && set_press(&u, K_A, &d) == SET_PLACE && d.place == PLACE_HOME);
-    int rows = 0;
-    while (u.row < ST_ROWS - 1) { set_press(&u, K_DOWN, &d); rows++; }
-    CHECK(rows == ST_ROWS - 1 - ST_PLACE && set_press(&u, K_DOWN, &d) == SET_NONE);
-    CHECK(u.row == ST_SKY && set_press(&u, K_A, &d) == SET_LOOK && d.no_sky == 1);
+    CHECK(set_press(&u, K_A, &d) == SET_PLACE && d.place == PLACE_HOME);
+    CHECK(set_press(&u, K_DOWN, &d) == SET_NONE && u.row == ST_PLACE);
+    CHECK(set_press(&u, K_SELECT, &d) == SET_SLEEP);
+    /* Round the pages, each where it was left; and none longer than the
+     * screen. */
+    int rows[TABS] = {0};
+    for (int i = 0; i < ST_ROWS; i++) rows[settings_tab(i)]++;
+    for (int t = 0; t < TABS; t++) {
+        CHECK(rows[t] >= 1 && rows[t] <= 7);
+        CHECK(set_press(&u, K_R, &d) == SET_MOVED && settings_tab(u.row) == (t + 1) % TABS);
+    }
+    CHECK(u.row == ST_PLACE);
+    CHECK(set_press(&u, K_L, &d) == SET_MOVED && settings_tab(u.row) == TABS - 1);
+    while (u.row < ST_DIM) set_press(&u, K_DOWN, &d);
+    CHECK(!settings_dim(&d) && set_press(&u, K_RIGHT, &d) == SET_KEPT && settings_dim(&d) > 0);
+    CHECK(settings_night(&d, 23 * 3600) && settings_night(&d, 86400 * 5) && !settings_night(&d, 7 * 3600)
+          && settings_night(&d, 7 * 3600 - 1) && !settings_night(&d, 22 * 3600 - 1));
+    d.night_from = 1; d.night_to = 6;
+    CHECK(settings_night(&d, 3600) && !settings_night(&d, 0) && !settings_night(&d, 6 * 3600));
+    d.night_to = 1;
+    for (int h = 0; h < 24; h++) CHECK(!settings_night(&d, (u32)h * 3600));
+    set_press(&u, K_UP, &d);
+    CHECK(u.row == ST_NAP && !settings_nap(&d) && set_press(&u, K_A, &d) == SET_KEPT && settings_nap(&d) == 1);
+    CHECK(set_press(&u, K_LEFT, &d) == SET_KEPT && set_press(&u, K_LEFT, &d) == SET_KEPT && settings_nap(&d) == 60);
+    u.row = ST_SKY;
+    CHECK(set_press(&u, K_DOWN, &d) == SET_NONE);
+    CHECK(set_press(&u, K_A, &d) == SET_LOOK && d.no_sky == 1);
     set_press(&u, K_UP, &d);
     CHECK(set_press(&u, K_LEFT, &d) == SET_LOOK && d.no_date == 1);
     set_press(&u, K_UP, &d);
@@ -1466,6 +1508,35 @@ static void test_settings(void)
             }
     screen_look(0, 12, NUM_ARABIC, 1);
     CHECK(set_press(&u, K_B, &d) == SET_BACK);
+}
+
+/* The card that puts the console to sleep: only without the wire, and with
+ * something to ring, is there anything to choose, and what loses nothing is
+ * what is offered. */
+static void test_nap(void)
+{
+    u32 now = (u32)utc_of(2026, 12, 27, 23), at = (u32)utc_of(2026, 12, 28, 7);
+    static const char *const LONG = "ÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑ";
+    for (int k = 0; k < 8; k++) {
+        Nap n = {k & 1, k >> 1 & 1, k & 4 ? at : NEVER, "Medicinas", 9};
+        if (n.wakes && !n.clock) continue;
+        nap_open(&n);
+        int rings = n.at != NEVER, choice = n.clock && !n.wakes && rings;
+        CHECK(nap_choice(&n) == choice);
+        CHECK(n.deep == (n.clock && (n.wakes || !rings)));
+        int was = n.deep;
+        CHECK(nap_step(&n, K_RIGHT) == (choice ? NAP_MOVED : NAP_NONE) && n.deep == (choice ? !was : was));
+        CHECK(nap_step(&n, K_A) == NAP_GO && nap_step(&n, K_B) == NAP_BACK && nap_step(&n, 0) == NAP_NONE);
+        nap_draw(fb_a, &n, now);
+        n.at = rings ? now + 86400 * 20 : NEVER;
+        n.what = LONG;
+        nap_draw(fb_a, &n, now);
+        /* Nothing touches the sides. */
+        int clean = 1;
+        for (int y = 0; y < SCR_H; y++)
+            for (int x = 0; x < 3; x++) clean &= fb_a[y * SCR_W + x] == PAGE_BG && fb_a[y * SCR_W + 239 - x] == PAGE_BG;
+        CHECK(clean);
+    }
 }
 
 /* Everything that says something is drawn, whatever it says. */
@@ -1490,6 +1561,20 @@ static void test_screens(void)
         list_step(&l, &as, 0, 0, (u32)utc_of(2026, 12, 26, 22), &slot);
     }
     CHECK(l.sel == MAX_ALARMS - 1 && l.top == MAX_ALARMS - FORM_ROWS);
+    /* What an alarm says of itself never reaches its hour, which is the same
+     * wherever it is: the column before it is empty. */
+    {
+        static Alarms one;
+        int clean = 1;
+        for (int i = 0; i < 1440; i += 7) {
+            alarm_new(&one.a[0], 1, i);
+            list_open(&l);
+            form_forget();
+            alarmui_draw_list(fb_a, &one, &l, (u32)utc_of(2026, 12, 26, 22));
+            for (int y = 36; y < 50; y++) clean &= fb_a[y * SCR_W + 133] == CARD_UP;
+        }
+        CHECK(clean);
+    }
     for (int i = 0; i < 14; i++) {
         rem_new(&rs.r[i], (u16)(i + 1), 2026, 12, 26, i * 60);
         rs.r[i].repeat = (u8)(i % REPEATS);
@@ -1614,6 +1699,16 @@ static int changes(const char *name, int y, int m, int d, int h, int mi, int bef
 
 static void test_place(void)
 {
+    /* The next change, to the second; and none where there is none. */
+    {
+        const Place *m = &PLACES[PLACE_HOME];
+        DateTime a = {2026, 12, 27, 7, 0, 0, 0}, b = {2027, 3, 28, 1, 0, 0, 0}, c = {2027, 10, 31, 1, 0, 0, 0};
+        long long from = civil_to_secs(&a), first = civil_to_secs(&b), second = civil_to_secs(&c);
+        CHECK(place_next_change(m, from, from + 400 * 86400LL) == first);
+        CHECK(place_next_change(m, first, first + 400 * 86400LL) == second);
+        CHECK(place_next_change(m, from, from + 86400) == from + 86400);
+        CHECK(place_next_change(place_named("Tokio"), from, from + 400 * 86400LL) == from + 400 * 86400LL);
+    }
     CHECK(!strcmp(PLACES[PLACE_HOME].name, "Madrid"));
     /* 2026's changes, from the IANA database, in UTC. */
     CHECK(changes("Madrid", 2026, 3, 29, 1, 0, 60, 120));
@@ -2016,6 +2111,7 @@ int main(void)
     test_skyevents();
     test_dials();
     test_settings();
+    test_nap();
     test_screens();
     test_reminders();
     test_alarmui();

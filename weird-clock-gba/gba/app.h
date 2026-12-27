@@ -9,6 +9,7 @@
  *   agenda.c    the alarms, the calendar and its days, their editors, and
  *               what rings
  *   help.c      what the hints say on each of them
+ *   sleep.c     the console asleep, and when it goes to sleep by itself
  *
  * A card is a few functions: draw it all, in `back` (stage.h) and whatever
  * else it keeps; bring it up to date; and take its buttons. One with a dial
@@ -53,6 +54,7 @@ extern const Card CLOCK_CARD, DIGITAL_CARD, SUNDIAL_CARD, HEMI_CARD, ORRERY_CARD
 extern const Card PLACES_CARD;
 extern const Card STOPWATCH_CARD, COUNTDOWN_CARD, HOURGLASS_CARD;
 extern const Card ALARMS_CARD, ALARM_EDIT_CARD, CALENDAR_CARD, DAY_CARD, REM_EDIT_CARD, RING_CARD;
+extern const Card SLEEP_CARD, ASLEEP_CARD;
 
 /* To another card, or to the same one drawn again. At once; dissolving into
  * the page and out of it; the hands travelling from one dial to the next's,
@@ -67,6 +69,9 @@ void go_card(int col, int row, int how);
                     (m) == MODE_HEMI || (m) == MODE_ORRERY)
 /* The mode of the clock's face, as saved. */
 int face_mode(void);
+/* This moment, as of now: something long may have gone by since the frame
+ * began. */
+void look_at_clock(void);
 
 /* ---- the hands ------------------------------------------------------------------
  * Of any card with a dial: the card says where they should be, and these
@@ -93,13 +98,27 @@ void form_marks(void);
 void recompute_next(void);
 /* The next alarm, put off or not: local seconds, or NEVER. */
 u32 next_ring(void);
+/* What will sound next of all there is, the reminders and the countdown
+ * too, and what it is called. */
+u32 ring_next(const char **what);
 extern u32 snooze_at;                /* when the one put off rings again, or NEVER */
 void snooze_forget(void);
 void snooze_shift(int by);
 /* Every frame: whatever is due rings, on whatever card. */
 void ring_tick(void);
 
+/* ---- the console asleep (sleep.c) ----------------------------------------------- */
+/* Every frame: whether nobody has touched it for long enough. */
+void sleep_tick(void);
+/* An alarm rang over the dark and a button stopped it: the card there was,
+ * and back to sleep in a minute. The countdown did, and is on the screen
+ * itself: by a button as well; or it rang itself out, and it is dark again. */
+void sleep_rung(void);
+void sleep_heard(int by_hand);
+
 /* ---- shared by the cards ------------------------------------------------------- */
+/* The settings are on the row that says how dark the night is. */
+int settings_asks_dark(void);
 /* The dial everyone is to wear, from the save. */
 void apply_look(void);
 const Theme *theme_now(void);
@@ -118,6 +137,9 @@ void look_home(void);
 void watches_init(void);
 void watches_save(void);
 void watches_tick(void);             /* every frame, whatever the card: the countdown runs out */
+u32 watches_due(void);               /* when it will, local seconds, or NEVER */
+int watches_sounding(void);          /* it has, and beeps */
+int watches_missed(void);            /* the card to say so on, if it did unheard; or 0 */
 /* The card is this one now; and the card to open on: a watch that was left
  * running on the screen, or the clock (0). */
 void watches_card(int mode);

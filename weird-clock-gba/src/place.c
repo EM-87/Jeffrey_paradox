@@ -83,6 +83,22 @@ int place_zone_fix(const Place *p, u32 local, int zone, int *want)
     return *want - zone;
 }
 
+long long place_next_change(const Place *p, long long utc, long long until)
+{
+    int was = place_offset_utc(p, utc);
+    for (long long lo = utc, hi; lo < until; lo = hi) {
+        hi = lo + 86400 < until ? lo + 86400 : until;
+        if (place_offset_utc(p, hi) == was) continue;
+        while (hi - lo > 1) {
+            long long mid = lo + (hi - lo) / 2;
+            if (place_offset_utc(p, mid) == was) lo = mid;
+            else hi = mid;
+        }
+        return hi;
+    }
+    return until;
+}
+
 int place_zone_of(const Place *p, u32 local)
 {
     return place_offset_utc(p, place_to_utc(p, local));

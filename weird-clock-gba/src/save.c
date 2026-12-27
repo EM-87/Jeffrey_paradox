@@ -51,6 +51,13 @@ void save_defaults(SaveData *d)
     d->rtc_zone = ZONE_UNKNOWN;
     d->theme = d->shape = d->hours24 = d->numerals = 0;
     d->motion = d->no_date = d->no_sky = 0;
+    d->nap = d->dim = 0;
+    d->night_from = 22;
+    d->night_to = 7;
+    d->chimes = d->bell = 0;
+    d->hush = 1;
+    d->tick = d->beep = d->flips = 0;
+    d->no_party = 0;
     d->on_watch = 0;
     watches_clear(&d->watches);
 }
@@ -137,6 +144,18 @@ int save_pack(const SaveData *d, u8 *buf)
     }
     p = put16(p, d->place);
     for (int i = 0; i < CITIES; i++) p = put16(p, d->city[i]);
+    p = put8(p, d->nap);
+    p = put8(p, d->dim);
+    p = put8(p, d->night_from);
+    p = put8(p, d->night_to);
+    p = put8(p, d->chimes);
+    p = put8(p, d->bell);
+    p = put8(p, d->hush);
+    p = put8(p, d->tick);
+    p = put8(p, d->beep);
+    p = put8(p, d->flips);
+    p = put8(p, d->no_party);
+    for (int i = 0; i < MAX_ALARMS; i++) p = put8(p, d->alarms.a[i].sound);
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
@@ -229,6 +248,23 @@ static int unpack(SaveData *d, const u8 *buf)
         p = get16(p, &v); d->place = (u16)(v < (u32)PLACE_COUNT ? v : PLACE_HOME);
         int k = 0;
         for (int i = 0; i < CITIES; i++) { p = get16(p, &v); if (v < (u32)PLACE_COUNT) d->city[k++] = (u16)v; }
+    }
+    if (version >= 10) {
+        p = get8(p, &v); d->nap = (u8)(v < NAPS ? v : 0);
+        p = get8(p, &v); d->dim = (u8)(v < 3 ? v : 0);
+        p = get8(p, &v); d->night_from = (u8)(v < 24 ? v : 22);
+        p = get8(p, &v); d->night_to = (u8)(v < 24 ? v : 7);
+        p = get8(p, &v); d->chimes = (u8)(v < CHIMES ? v : 0);
+        p = get8(p, &v); d->bell = (u8)(v < BELLS ? v : 0);
+        p = get8(p, &v); d->hush = (u8)(v < 3 ? v : 1);
+        p = get8(p, &v); d->tick = (u8)(v ? 1 : 0);
+        p = get8(p, &v); d->beep = (u8)(v < 3 ? v : 0);
+        p = get8(p, &v); d->flips = (u8)(v ? 1 : 0);
+        p = get8(p, &v); d->no_party = (u8)(v ? 1 : 0);
+        for (int i = 0; i < MAX_ALARMS; i++) {
+            p = get8(p, &v);
+            d->alarms.a[i].sound = (u8)(v < ALARM_SOUNDS ? v : 0);
+        }
     }
     int n = (int)(p - buf);
     p = get16(p, &v);

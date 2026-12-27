@@ -66,6 +66,9 @@ long long place_to_utc(const Place *p, u32 local);
  * place should be in then: the minutes to move the clock by, 0 most of the
  * time, ±60 the minute after a change. *want gets the offset to keep. */
 int place_zone_fix(const Place *p, u32 local, int zone, int *want);
+/* When that will next be wanted: the first instant after utc at which the
+ * offset is another, or until, if there is none before it. */
+long long place_next_change(const Place *p, long long utc, long long until);
 /* The offset a place's local time is in, for a clock just set to it. */
 int place_zone_of(const Place *p, u32 local);
 

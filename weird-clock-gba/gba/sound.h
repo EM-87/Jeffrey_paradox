@@ -5,6 +5,8 @@
 #define SOUND_H
 
 void sound_init(void);
+void sound_off(void);                /* the whole of it: before the console sleeps */
+void sound_on(void);
 /* Starts beeping at now (milliseconds), for ms at most: a minute for the
  * countdown, three for an alarm (AlarmService.RING_TIMEOUT_MS). */
 void alarm_start(long long now, long long ms);

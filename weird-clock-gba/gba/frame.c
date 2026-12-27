@@ -6,6 +6,11 @@
 static volatile u32 vblanks;
 static volatile u16 key_was, key_hit;
 static volatile signed char veil = 16, veil_by;
+static volatile signed char dim, dim_end;
+
+/* The mix, by how dark it is as well: the page behind is darkened already
+ * (stage.c). */
+#define MIX(v) (u16)((v) * (16 - dim) / 16 | (16 - (v)) << 8)
 
 /* From internal memory, as ARM code: the BIOS calls it with the processor's
  * state saved, on the interrupts' stack. */
@@ -24,8 +29,9 @@ static void on_vblank(void)
         if (v <= 0) { v = 0; veil_by = 0; }
         if (v >= 16) { v = 16; veil_by = 0; }
         veil = (signed char)v;
-        BLDALPHA = (u16)(v | (16 - v) << 8);
+        BLDALPHA = MIX(v);
     }
+    if (dim != dim_end && !(vblanks & 3)) dim = (signed char)(dim + (dim < dim_end ? 1 : -1));
 }
 
 void frame_init(void)
@@ -66,7 +72,7 @@ u32 cycles(void)
     return hi << 16 | lo;
 }
 
-static unsigned was;
+static unsigned was, swallowed;
 
 void keys_read(unsigned *held, unsigned *hit, unsigned *released)
 {
@@ -74,6 +80,9 @@ void keys_read(unsigned *held, unsigned *hit, unsigned *released)
     unsigned h = key_was, p = key_hit;
     key_hit = 0;
     IME = 1;
+    swallowed &= h;
+    h &= ~swallowed;
+    p &= ~swallowed;
     *held = h;
     *hit = p | (h & ~was);
     *released = (was | p) & ~h;
@@ -86,13 +95,19 @@ void keys_forget(void)
     keys_read(&a, &b, &c);
 }
 
+void keys_swallow(void)
+{
+    keys_forget();
+    swallowed = (unsigned)(~KEYINPUT & 0x3FF);
+}
+
 /* ---- the veil ---------------------------------------------------------------- */
 
 #define VEIL 0x2044                      /* the bitmap over the backdrop, mixed */
 
 static void mixed(void)
 {
-    BLDALPHA = (u16)(veil | (16 - veil) << 8);
+    BLDALPHA = MIX(veil);
     BLDCNT = VEIL;
 }
 
@@ -107,3 +122,6 @@ void veil_drop(void) { mixed(); veil_by = -3; }
 void veil_lift(void) { mixed(); veil_by = 2; }
 void veil_wait(void) { while (veil_by) frame_wait(); }
 int veil_busy(void) { return veil_by || veil < 16; }
+
+void dim_to(int level) { dim_end = (signed char)level; }
+int dim_now(void) { return dim; }

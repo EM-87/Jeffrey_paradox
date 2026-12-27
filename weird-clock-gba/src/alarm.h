@@ -25,6 +25,10 @@
 #define WEEKENDS 0x41
 #define NEVER 0xFFFFFFFFu
 
+/* As the phone's, but for the recordings: those it makes itself. */
+enum { SOUND_BELLS, SOUND_DIGITAL, SOUND_RING, SOUND_ROOSTER, SOUND_RATTLE, SOUND_WOLF, SOUND_DOG, SOUND_BABY,
+       ALARM_SOUNDS };
+
 typedef struct {
     u8 used;
     u8 enabled;
@@ -33,6 +37,7 @@ typedef struct {
     u16 times[MAX_TIMES];/* minutes past midnight; [0] is the alarm's own */
     u8 snooze;           /* minutes: 0, 5 or 10 */
     u8 snooze_limit;     /* times it may be put off; 0 as often as liked */
+    u8 sound;            /* what it sounds like: SOUND_* */
     u16 id;
     u32 skipped;         /* the occurrence let off, or 0 */
     u32 armed;           /* since when a one-shot is armed, or 0 */

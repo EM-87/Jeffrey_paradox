@@ -25,10 +25,14 @@
 #define TM3D      REG16(0x0400010C)
 #define TM3CNT    REG16(0x0400010E)
 #define KEYINPUT  REG16(0x04000130)
+#define KEYCNT    REG16(0x04000132)
 #define IE        REG16(0x04000200)
 #define IF        REG16(0x04000202)
 #define WAITCNT   REG16(0x04000204)
 #define IME       REG16(0x04000208)
+#define IRQ_VBLANK 0x0001
+#define IRQ_KEYS   0x1000
+#define IRQ_PAK    0x2000        /* the cartridge's line, pin 31 */
 /* What the BIOS keeps at the top of its memory: which interrupts have been
  * seen, for its own waits, and where the handler is. */
 #define BIOS_IF   REG16(0x03007FF8)

@@ -530,6 +530,8 @@ static SettingsUI setui;
 static int setui_open;           /* they have been opened, and not closed since */
 static int list_stale;
 
+int settings_asks_dark(void) { return scr.mode == MODE_SETTINGS && setui.row == ST_DIM; }
+
 static void settings_card_draw(void)
 {
     if (!setui_open) settings_open(&setui);
@@ -544,7 +546,7 @@ static void settings_card_draw(void)
 static void settings_look(void)
 {
     u16 at[HANDS];
-    Rect r = {settings_list_rect().x1, 0, SCR_W, settings_note_rect().y0};
+    Rect r = {settings_list_rect().x1, settings_list_rect().y0, SCR_W, settings_note_rect().y0};
     apply_look();
     screen_init(&scr, MODE_SETTINGS, theme_now());
     clock_reads();
@@ -593,9 +595,16 @@ static void settings_card_keys(void)
         placeui_open(&chooser, sd.place);
         go(MODE_PLACES, DISSOLVE);
         break;
+    case SET_SLEEP:
+        go(MODE_SLEEP, DISSOLVE);
+        break;
     case SET_LOOK:
         save_now();
         settings_look();
+        break;
+    case SET_KEPT:
+        save_now();
+        list_stale = 1;
         break;
     case SET_MOVED:
         list_stale = 1;

@@ -18,6 +18,7 @@
 #include "../src/screens.h"
 #include "../src/setclock.h"
 #include "../src/settings.h"
+#include "../src/napui.h"
 #include "../src/sundial.h"
 #include "../src/worldmap.h"
 
@@ -273,11 +274,28 @@ static void agenda(void)
     SettingsUI u;
     save_defaults(&d);
     settings_open(&u);
-    u.row = ST_THEME;
-    screen_init(&scr, MODE_SETTINGS, &THEMES[0]);
-    dial(MODE_SETTINGS, NOW);
-    settings_draw(fb, &u, &d, NOW, SOURCE_RTC);
-    save("ajustes");
+    static const struct { int row; const char *file; } PAGES[] = {
+        {ST_TIME, "ajustes_reloj"}, {ST_THEME, "ajustes"}, {ST_NAP, "ajustes_noche"}};
+    d.nap = 2;
+    d.dim = 1;
+    for (unsigned i = 0; i < sizeof PAGES / sizeof *PAGES; i++) {
+        u.row = PAGES[i].row;
+        screen_init(&scr, MODE_SETTINGS, &THEMES[0]);
+        dial(MODE_SETTINGS, NOW);
+        form_forget();
+        settings_draw(fb, &u, &d, NOW, SOURCE_RTC);
+        save(PAGES[i].file);
+    }
+    /* To sleep: with a cartridge that wakes it, with one that does not, with
+     * nothing to wake for, and without a clock. */
+    static const struct { int wakes, clock, rings; const char *file; } NAPS_[] = {
+        {1, 1, 1, "dormir"}, {0, 1, 1, "dormir_elegir"}, {0, 1, 0, "dormir_nada"}, {0, 0, 1, "dormir_sin_reloj"}};
+    for (unsigned i = 0; i < sizeof NAPS_ / sizeof *NAPS_; i++) {
+        Nap n = {NAPS_[i].wakes, NAPS_[i].clock, NAPS_[i].rings ? NOW + 9 * 3600 + 16 * 60 : NEVER, "Medicinas", 0};
+        nap_open(&n);
+        nap_draw(fb, &n, NOW);
+        save(NAPS_[i].file);
+    }
 }
 
 static void place_shot(const char *name, int asking, const char *file)

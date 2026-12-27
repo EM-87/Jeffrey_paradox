@@ -300,10 +300,13 @@ void sprites_present(void)
         BLDCNT = 0x0094;
         BLDY = (u16)((s * s >> 14) * 5 >> 14);
     } else if (!veil_busy()) {
-        /* One of the two at a time is coming or going, or both together. */
-        int a = hints && hints < 16 ? hints : dock;
-        BLDCNT = 0x0400;
-        BLDALPHA = (u16)(a | (16 - a) << 8);
+        /* One of the two at a time is coming or going, or both together.
+         * What mixes is let off the darkening the rest is under by night:
+         * it is made up for in its share. */
+        int a = hints && hints < 16 ? hints : dock, dim = dim_now();
+        BLDCNT = dim ? 0x04D4 : 0x0400;
+        BLDALPHA = (u16)(a * (16 - dim) / 16 | (16 - a) << 8);
+        BLDY = (u16)dim;
     }
     if (dock) obj(n++, DOCK_X, DOCK_Y, 1, 3, 0, dock < 16);
     if (hints)

@@ -107,6 +107,14 @@ int clock_tick(void)
 }
 
 int clock_exact(void) { return source == SOURCE_SOFT || edge_seen; }
+int clock_settled(void) { return source == SOURCE_RTC && edge_seen && !shifted; }
+
+void clock_woke(void)
+{
+    edge_seen = 0;
+    asked = cycles() - 3 * CYCLES_PER_FRAME;
+    ask(cycles());
+}
 
 void clock_set(u32 secs)
 {
