@@ -5,8 +5,10 @@
 #   make test     the core's tests alone
 #   make gba      build/weirdclock.gba, header fixed, boots on hardware
 #   make shots    the ROM on the bench (tools/bench/), and photographed
+#   make film     and filmed there, with its sound: build/weirdclock.mp4
 #   make measure  on the bench too: how busy each card is, and the stacks
 #   make wakes    and there again: asleep, whether it is up for what rings
+#   make sky      the table of oppositions, src/skytab.h, which is kept in git
 #
 # src/ is C99 that knows nothing of the GBA; gba/ is the console. Needs
 # gcc and ImageMagick on the host, arm-none-eabi-gcc for the ROM (Ubuntu:
@@ -28,7 +30,7 @@ MOON    := $(BUILD)/moon.S
 BLOBS   := assets/fonts.bin assets/digits.bin assets/sounds.bin
 HOSTOBJ := $(patsubst %,$(BUILD)/host/%.o,$(CORE)) $(BUILD)/host/earth.o $(BUILD)/host/moon.o
 
-.PHONY: all test gba shots measure wakes clean FORCE
+.PHONY: all test gba shots film measure wakes sky clean FORCE
 all: test $(BUILD)/png/reloj.png
 
 # What is being made, and not how: make V=1 says that too.
@@ -86,6 +88,12 @@ $(BUILD)/test_core: $(HOSTOBJ) $(BUILD)/host/tests/test_core.c.o
 
 test: $(BUILD)/test_core
 	./$(BUILD)/test_core
+
+$(BUILD)/gen_sky: $(HOSTOBJ) $(BUILD)/host/tools/gen_sky.c.o
+	$(CC) $(SAN) $^ -o $@ -lm
+
+sky: $(BUILD)/gen_sky
+	./$(BUILD)/gen_sky > $(BUILD)/skytab.h && cp $(BUILD)/skytab.h src/skytab.h
 
 $(BUILD)/weirdclock_host: $(HOSTOBJ) $(BUILD)/host/host/main.c.o
 	$(CC) $(SAN) $^ -o $@ -lm
@@ -149,8 +157,14 @@ BENCH := $(BUILD)/bench
 $(BENCH): tools/bench/bench.c | $(BUILD)
 	$(CC) -O2 -Wall -D_GNU_SOURCE -include /usr/include/mgba/flags.h $< -lmgba -o $@
 
+$(BUILD)/mksav: $(HOSTOBJ) $(BUILD)/host/tools/bench/mksav.c.o
+	$(CC) $(SAN) $^ -o $@ -lm
+
 shots: $(ROM) $(BENCH)
 	./tools/shots.sh $(ROM) $(BUILD)/shots
+
+film: $(ROM) $(BENCH) $(BUILD)/mksav
+	./tools/film.sh $(ROM) $(BUILD)/weirdclock.elf $(BUILD)/weirdclock.mp4
 
 measure: $(ROM) $(BENCH)
 	./tools/bench/busy.sh $(ROM)
@@ -161,7 +175,8 @@ wakes: $(ROM) $(BENCH)
 
 FORCE:
 
--include $(patsubst %.o,%.d,$(HOSTOBJ) $(GBAOBJ)) $(BUILD)/host/tests/test_core.c.d $(BUILD)/host/host/main.c.d
+-include $(patsubst %.o,%.d,$(HOSTOBJ) $(GBAOBJ)) $(BUILD)/host/tests/test_core.c.d $(BUILD)/host/host/main.c.d $(BUILD)/host/tools/gen_sky.c.d \
+         $(BUILD)/host/tools/bench/mksav.c.d
 
 clean:
 	rm -r -f build

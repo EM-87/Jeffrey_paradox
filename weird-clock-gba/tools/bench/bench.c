@@ -15,6 +15,9 @@
  *   wav:name:n   the next n frames as they sound, to OUTDIR/name.wav (32,768
  *                a second, 16 bits), and how loud they get; without n, all
  *                there is from here to a wav: alone
+ *   film:name    all there is from here on, to name.rgb and name.wav, and the
+ *                keys that are held on each frame, two bytes, to name.keys;
+ *                film: alone, until here (film.sh makes a film of them)
  *   busy:n       n frames: how busy the processor is on each, %
  *   diff:n       n frames: how many pixels change on each
  *   prof:name:n  n frames: the cycles spent at each address, to name.prof
@@ -28,6 +31,7 @@
  *   lit:n        until there is something on the screen, n frames at the
  *   heard:n      most, or to be heard: and what that clock says then
  *   io  hex:adr  the display's registers; 512 bytes from there
+ *   peek:adr     the word that is there, as a number
  *   tap:s,k      the next time it is stopped (the BIOS's Stop) for s seconds
  *                with nothing to wake it, key k does
  *
@@ -212,17 +216,58 @@ static void wav_begin(const char *name)
     blip_clear(core->getAudioChannel(core, 1));
 }
 
+/* ---- what is seen ------------------------------------------------------------------ */
+
+static void put_picture(FILE *f)
+{
+    static unsigned char t[160 * 240 * 3];
+    unsigned char *p = t;
+    for (int y = 0; y < 160; y++)
+        for (int x = 0; x < 240; x++) {
+            uint32_t c = buf[y * stride + x];
+            *p++ = (unsigned char)c; *p++ = (unsigned char)(c >> 8); *p++ = (unsigned char)(c >> 16);
+        }
+    fwrite(t, 1, sizeof t, f);
+}
+
+static FILE *film, *pressed;
+
+static void film_end(void)
+{
+    if (!film) return;
+    fclose(film); fclose(pressed);
+    film = pressed = 0;
+    wav_end();
+}
+
+static void film_begin(const char *name)
+{
+    char p[600];
+    film_end();
+    snprintf(p, sizeof p, "%s/%s.rgb", outdir, name);
+    film = fopen(p, "wb");
+    snprintf(p, sizeof p, "%s/%s.keys", outdir, name);
+    pressed = fopen(p, "wb");
+    if (!film || !pressed) { perror(p); exit(1); }
+    wav_begin(name);
+}
+
 static int stack_top = 0x7DC0;
 
 static void run(int n)
 {
     while (n-- > 0) {
         core->setKeys(core, keys);
-        if (!wired) { core->runFrame(core); hear(); continue; }
-        uint32_t f0 = core->frameCounter(core);
-        while (core->frameCounter(core) == f0) { core->step(core); chip_look(); }
-        if (line()) GBARaiseIRQ(board, GBA_IRQ_GAMEPAK, 0);
+        if (!wired) core->runFrame(core);
+        else {
+            uint32_t f0 = core->frameCounter(core);
+            while (core->frameCounter(core) == f0) { core->step(core); chip_look(); }
+            if (line()) GBARaiseIRQ(board, GBA_IRQ_GAMEPAK, 0);
+        }
         hear();
+        if (!film) continue;
+        put_picture(film);
+        fputc((int)(keys & 255), pressed); fputc((int)(keys >> 8), pressed);
     }
 }
 
@@ -239,12 +284,7 @@ static void dump(const char *name)
     FILE *f = fopen(p, "wb");
     if (!f) { perror(p); exit(1); }
     fprintf(f, "P6\n240 160\n255\n");
-    for (int y = 0; y < 160; y++)
-        for (int x = 0; x < 240; x++) {
-            uint32_t c = buf[y * stride + x];
-            unsigned char t[3] = {(unsigned char)c, (unsigned char)(c >> 8), (unsigned char)(c >> 16)};
-            fwrite(t, 1, 3, f);
-        }
+    put_picture(f);
     fclose(f);
 }
 
@@ -308,6 +348,9 @@ int main(int argc, char **argv)
             wav_begin(nm);
             if (n) { run(n); wav_end(); }
         }
+        else if (!strcmp(c, "film:")) film_end();
+        else if (!strncmp(c, "film:", 5)) film_begin(c + 5);
+        else if (!strncmp(c, "peek:", 5)) printf("%d\n", (int)core->busRead32(core, (uint32_t)strtoul(c + 5, 0, 16)));
         else if (!strncmp(c, "tap:", 4)) {
             char k; long long secs;
             if (sscanf(c + 4, "%lld,%c", &secs, &k) != 2) return 6;
@@ -425,6 +468,7 @@ int main(int argc, char **argv)
         }
         fflush(stdout);
     }
+    film_end();
     wav_end();
     core->deinit(core);
     return 0;

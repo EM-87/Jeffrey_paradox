@@ -42,7 +42,7 @@ typedef struct {
     u32 countdown_ms;        /* the countdown's last length chosen */
     Alarms alarms;
     Reminders reminders;
-    u8 face;                 /* 0 the hands, 1 digital, 2 the sundial, 3 the earth, 4 the orrery */
+    u8 face;                 /* 0 the hands, 1 digital, 2 the sundial, 3 the earth, 4 the orrery, 5 the Moon */
     u8 digital_style;        /* DS_* (digital.h) */
     u16 place;               /* PLACES[] (place.h) */
     u16 city[CITIES];        /* and other cities, from the first; or NO_CITY */
