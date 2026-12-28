@@ -18,7 +18,8 @@ import java.io.File
  * turning of a photograph into a veil is [SatelliteClouds.field], which
  * is done here once for a day's picture, with the day before's to fill
  * the places the satellite did not pass over, and can be changed without
- * going back to the network.
+ * going back to the network. And between one day's and the next the globe
+ * wears what is between them, by the wind there was — see [DaySky].
  *
  * The keeping itself is [DailyImageStore] now, which the night lights
  * share; what is left here is which switch it hangs off, which picture it

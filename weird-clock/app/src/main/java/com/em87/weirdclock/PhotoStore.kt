@@ -5,7 +5,9 @@ import android.content.Context
 /**
  * A week of [SatellitePhoto]'s daily photographs, kept the way the
  * veil's are — see [DailyImageStore] and [CloudStore] — and handed to
- * the globe ready to be laid over its map.
+ * the globe ready to be laid over its map: at an instant between two of
+ * them the newer as far as its day has come, and the older on the rest —
+ * see [PhotoDays].
  *
  * Only with the weather switch on, the clouds on, and this kind chosen:
  * it is a hundred and fifty kilobytes a day, twice the veil's, and the

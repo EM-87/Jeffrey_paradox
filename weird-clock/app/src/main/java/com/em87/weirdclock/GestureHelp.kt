@@ -300,6 +300,7 @@ internal object GestureHelp {
         world.theme = themeOf(context, prefs)
         world.hourRing = prefs.getBoolean(Prefs.HEMISPHERE_RING, true)
         world.hourNumbers = prefs.getBoolean(Prefs.HEMISPHERE_NUMBERS, true)
+        world.stars = prefs.getBoolean(Prefs.HEMISPHERE_STARS, true)
         world.lookUp = HemisphereView.ELSEWHERE
         DayNight.configure(context)
         world.latitude = if (DayNight.hasFix()) DayNight.latitudeNow() else 40.0

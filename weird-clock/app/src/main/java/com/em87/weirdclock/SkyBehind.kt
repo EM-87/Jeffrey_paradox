@@ -19,7 +19,7 @@ import android.graphics.Canvas
  * month, lit from where the world is lit from.
  *
  * No camera would have them in the picture. Beside a world in the sun a star
- * is a million times too faint, and an eye would see them with the world hid
+ * is thousands of times too faint, and an eye would see them with the world hid
  * by a hand. They are faint here, and they do not twinkle, for there is no
  * air to look at them through.
  */

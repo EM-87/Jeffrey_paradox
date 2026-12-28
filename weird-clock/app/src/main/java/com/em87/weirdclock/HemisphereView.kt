@@ -107,7 +107,7 @@ class HemisphereView @JvmOverloads constructor(
      * not change with the time: nought on the two views down a pole,
      * which turn the finished picture instead, and the place's own
      * longitude from over it, where nothing turns. Null on the ball,
-     * which is painted turned at every step of its turn.
+     * which is painted turned — see [turnFor].
      */
     private fun steadyTurn(): Double? = when (view) {
         Hemisphere.View.NORTH, Hemisphere.View.SOUTH -> 0.0
@@ -1328,8 +1328,10 @@ class HemisphereView @JvmOverloads constructor(
      * something to do sixty times a second, and does not need to be: the
      * map does not change when the time does. On the flat views the turn
      * is a rotation of the finished disc; on the globe it is not, so
-     * those are redrawn when the world has moved a degree and a half,
-     * which is six minutes.
+     * those are painted again when the world has moved a degree and a half,
+     * which is six minutes, and for a finger that moves it faster every
+     * four and a half: what it has gone on since is made up for as it is
+     * drawn — see [BallTurn].
      */
     private var dayDisc: Bitmap? = null
     private var nightDisc: Bitmap? = null
@@ -2160,8 +2162,8 @@ class HemisphereView @JvmOverloads constructor(
     /**
      * A map's pixels, read out once rather than once per bake.
      *
-     * Two maps, half a million pixels each, copied out of their bitmaps
-     * every time the world turned a degree and a half. Kept by identity:
+     * Two maps, half a million pixels each, that were copied out of their
+     * bitmaps every time the ball was painted. Kept by identity:
      * the day map is a different bitmap when the month has turned. The
      * night map's are kept for the whole process, taken apart — see
      * [nightParts].
@@ -2236,7 +2238,7 @@ class HemisphereView @JvmOverloads constructor(
      * see [SatellitePhoto.over] — or the map's own where there is no
      * photograph, or none its size. Kept for as long as it is the same
      * photograph over the same map: laying one is half a million pixels,
-     * and a bake is every degree and a half of a turning ball.
+     * and a ball that is turning is painted again every few degrees.
      */
     private var groundHeld: IntArray? = null
     private var groundMap: Bitmap? = null
@@ -2309,16 +2311,17 @@ class HemisphereView @JvmOverloads constructor(
     internal fun projectionsForTest(): Int = projections
 
     /**
-     * The globe is redrawn every degree and a half, which is six minutes.
+     * What the ball is painted turned by: a step of a degree and a half,
+     * which is six minutes.
      *
-     * It used to be every six degrees while the world was moving, because
-     * a projection of a quarter of a million points cost more than a frame
-     * and sixty of them a second was not something the thread that draws
-     * could afford: the world stuttered exactly while it was being moved,
-     * and came home through a series of stills. The projection is kept
-     * now — see [DiscProjection] — and a frame of spin is a subtraction
-     * per pixel, so the moving world is drawn at the same step as the
-     * still one.
+     * It was six degrees while the world was moving, because a projection
+     * of a quarter of a million points cost more than a frame: the world
+     * stuttered exactly while it was being moved, and came home through a
+     * series of stills. The projection was kept then — see
+     * [DiscProjection] — which left a subtraction per pixel, and it went at
+     * a degree and a half like the still one: a dozen points of the glass
+     * at a time. What it goes by now is in between — see [turnFor] — for
+     * where it is painted is no longer where it has to be drawn.
      */
     private fun quantise(spinDeg: Double): Double = Math.round(spinDeg / STEP_DEG).toDouble() * STEP_DEG
 

@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * For painting the world: a quarter of a million points of up to five
  * discs, on the thread that draws, since the frame it is for is waiting.
- * That is at every step of a turn when the ball is what is looked at, and
+ * That is every few degrees of a turn when the ball is what is looked at, and
  * all at once on coming back to a world that has been sent its cloud and
  * its lights while another card was in front of it.
  */

@@ -26,6 +26,11 @@ import java.net.URL
  * is not handed the hour by halves; if it cannot be had, the hour is
  * the infrared's alone.
  *
+ * What the globe is given is neither hour but the minute it is showing:
+ * the cloud of the one before carried on by the wind and of the one after
+ * carried back, and past the last there is, on as it was going — see
+ * [HourSky] and [CloudWind].
+ *
  * Only with the weather switch on, the clouds on, and this kind of
  * cloud chosen: forty-five kilobytes an hour for as long as the globe
  * is on the screen is a thing to be asked for.

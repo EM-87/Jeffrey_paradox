@@ -100,10 +100,10 @@ object Hemisphere {
      *
      * Between, on the two views from over a pole: they are painted once
      * and then only turned, so what it costs is paid once. Not on the
-     * ball, which is painted again for every degree and a half it is
-     * spun through, sixty times a second under a finger: measured, the
-     * smoother reading is seven times the arithmetic, and that is the
-     * difference between a frame and a frame missed.
+     * ball, which is painted again every few degrees it is spun through,
+     * under a finger that does not wait for it: measured, the smoother
+     * reading is seven times the arithmetic, and that is the difference
+     * between a frame and a frame missed.
      */
     fun smoothMaps(view: View): Boolean = view != View.GLOBE
 
@@ -780,10 +780,10 @@ object Hemisphere {
      *
      * It also happens to be what makes the globe affordable. That view is
      * a sphere, so turning it is not turning a finished picture — the map
-     * has to be projected again, a quarter of a million points of it, and
-     * it is already only redrawn every degree and a half. Handing it a raw
-     * compass would have it doing that several times a second for as long
-     * as the phone is in a hand.
+     * has to be projected again, a quarter of a million points of it,
+     * every few degrees — see [BallTurn]. Handing it a raw compass would
+     * have it doing that several times a second for as long as the phone
+     * is in a hand.
      */
     const val STEADY = 5.0
 

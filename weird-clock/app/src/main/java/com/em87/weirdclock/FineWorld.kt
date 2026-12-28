@@ -8,16 +8,18 @@ import android.graphics.BitmapFactory
  * The world as fine as the glass it is on, for as long as it stands still.
  *
  * "Nitidez: con mapas del doble de tamaño se vería mejor." The ball is
- * painted afresh at every degree and a half of its turn, sixty times a
- * second under a finger, and what there is time for in a frame is a world
- * half as fine each way as the screen of a phone. Nobody can see that of a
+ * painted afresh every few degrees of its turn — see [BallTurn] for what
+ * is done between — with a finger on it that does not wait, and what there
+ * is time for in a frame is a world half as fine each way as the screen of
+ * a phone. Nobody can see that of a
  * thing that is moving; and nearly always it is not. So once it has stood
  * for a moment it is painted again, somewhere else, off maps twice the size
  * and a point of it to a point of the glass, and comes into focus; and one
  * that is taken hold of again is, there and then, the one that keeps up
  * with the finger.
  *
- * Its ground by day, and the lights on it by night: what has an edge. The
+ * Its ground by day with the sun on its mountains, and the lights on it by
+ * night: what has an edge. The
  * clouds are as they were, for there is no more in their picture than is
  * seen already; and so is the ground by night, which three times as bright
  * as it is could not be told from a finer one.

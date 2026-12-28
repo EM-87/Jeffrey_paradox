@@ -279,7 +279,7 @@ object AuroraOval {
      * much of the map as there is [from] this far down it [until] that far —
      * see [DiscProjection.rows] — and none on the rest.
      *
-     * It is worked out again at every step of a turn of the world, on the
+     * It is worked out again every few degrees of a turn of the world, on the
      * thread that draws: so not for the pole that is out of sight, and by
      * reading each place's edges off the clock rather than working them
      * out for it. On the emulated phone it was three fifths of every frame.
