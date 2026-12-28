@@ -2263,6 +2263,94 @@ static int any(int n)
     return (int)(seed >> 16) % n;
 }
 
+/* The cartridge's memory, and how many bytes more can be written before the
+ * console is switched off. */
+static u8 chip[32768];
+static int power;
+static void chip_read(unsigned at, u8 *buf, int n) { memcpy(buf, chip + at, (size_t)n); }
+static void chip_write(unsigned at, const u8 *buf, int n)
+{
+    for (int i = 0; i < n; i++)
+        if (chip[at + (unsigned)i] != buf[i] && power > 0) { chip[at + (unsigned)i] = buf[i]; power--; }
+}
+
+/* Something to be told by which save it is: all over it, and of another length. */
+static void nth_save(SaveData *d, int n)
+{
+    save_defaults(d);
+    d->countdown_ms = (u32)n * 1000;
+    alarm_new(&d->alarms.a[n % MAX_ALARMS], (u16)n, n % 1440);
+    d->watches.nlaps = n % 7;
+    d->night_to = (u8)(n % 24);
+}
+static int is_nth(const SaveData *d, int n)
+{
+    static SaveData e;
+    static u8 a[SAVE_BYTES], b[SAVE_BYTES];
+    nth_save(&e, n);
+    save_pack(&e, a);
+    if (!save_unpack(&e, a)) return 0;           /* as it comes back: some of it is put right */
+    int len = save_pack(&e, a);
+    return save_pack(d, b) == len && !memcmp(a, b, (size_t)len);
+}
+
+/* Switched off at any moment, there is a save: the one it was writing, or
+ * the one before. */
+static void test_twice_kept(void)
+{
+    static SaveData d, e;
+    static u8 buf[SAVE_BYTES], was[sizeof chip];
+    static const u8 BLANK[] = {0xFF, 0, 0x57};
+    Kept k, l;
+    for (int blank = 0; blank < 3; blank++) {
+        /* New, or as other programs leave it. */
+        memset(chip, BLANK[blank], sizeof chip);
+        CHECK(!save_load(&k, &d, buf, chip_read) && d.countdown_ms == 300000);
+        power = 1 << 30;
+        int all = 1;
+        for (int n = 1; n <= 600; n++) {
+            nth_save(&d, n);
+            save_store(&k, &d, buf, chip_write);
+            all &= save_load(&l, &e, buf, chip_read) && is_nth(&e, n) && l.slot == k.slot && l.number == k.number;
+        }
+        CHECK(all);
+        /* The only one of the versions before, and the first save after it. */
+        memset(chip, BLANK[blank], sizeof chip);
+        nth_save(&d, 7);
+        save_pack(&d, chip);
+        CHECK(save_load(&k, &e, buf, chip_read) && is_nth(&e, 7));
+        int old = 7;
+        for (int round = 0; round < 3; round++) {
+            /* Cut at every byte there is to write. */
+            memcpy(was, chip, sizeof chip);
+            Kept from = k;
+            int cut = 0, lost = 0, news = 0, stuck = 0;
+            for (;; cut++) {
+                memcpy(chip, was, sizeof chip);
+                k = from;
+                power = cut;
+                nth_save(&d, old + 20);
+                save_store(&k, &d, buf, chip_write);
+                int whole = power > 0, any = save_load(&l, &e, buf, chip_read);
+                int new = any && is_nth(&e, old + 20);
+                lost += !any || (!new && !is_nth(&e, old)) || (whole && !new);
+                news += new;
+                /* And it goes on from there. */
+                power = 1 << 30;
+                nth_save(&d, 3);
+                save_store(&l, &d, buf, chip_write);
+                stuck += !save_load(&l, &e, buf, chip_read) || !is_nth(&e, 3);
+                if (whole) break;
+            }
+            CHECK(cut > 10 && !lost && !stuck && news >= 1 && news <= 3);
+            memcpy(chip, was, sizeof chip);
+            k = from;
+            nth_save(&d, old += 20);
+            save_store(&k, &d, buf, chip_write);
+        }
+    }
+}
+
 /* The clock through some days, as the program keeps it: it jumps when its
  * place does, and whatever is due rings, there and then. */
 typedef struct { long long utc; int rem, idx; } Rung;
@@ -3266,6 +3354,7 @@ int main(void)
     test_moon();
     test_zone();
     test_nextring();
+    test_twice_kept();
     test_digital();
     test_digital_steps();
     test_only_what_changed();

@@ -290,3 +290,31 @@ int save_unpack(SaveData *d, const u8 *buf)
     save_defaults(d);
     return 0;
 }
+
+int save_load(Kept *k, SaveData *d, u8 *buf, void (*read)(unsigned at, u8 *buf, int n))
+{
+    u8 number[2];
+    for (unsigned i = 0; i < 2; i++) read(i * SAVE_SLOT + SAVE_BYTES, &number[i], 1);
+    unsigned last = (s8)(number[1] - number[0]) > 0;
+    for (unsigned i = 0; i < 2; i++) {
+        unsigned slot = last ^ i;
+        read(slot * SAVE_SLOT, buf, SAVE_BYTES);
+        *k = (Kept){(u8)slot, number[slot]};
+        if (save_unpack(d, buf)) return 1;
+    }
+    *k = (Kept){1, 0};
+    return 0;
+}
+
+void save_store(Kept *k, const SaveData *d, u8 *buf, void (*write)(unsigned at, const u8 *buf, int n))
+{
+    static const u8 NONE = 0;
+    *k = (Kept){!k->slot, (u8)(k->number + 1)};
+    unsigned at = k->slot * SAVE_SLOT;
+    int n = save_pack(d, buf);
+    /* It is not one until all of it is there, nor the last until it is one. */
+    write(at, &NONE, 1);
+    write(at + 1, buf + 1, n - 1);
+    write(at, buf, 1);
+    write(at + SAVE_BYTES, &k->number, 1);
+}

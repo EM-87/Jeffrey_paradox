@@ -70,4 +70,15 @@ int save_pack(const SaveData *d, u8 *buf);
 /* From buf: 1 if it was a save of ours, else d gets the defaults. */
 int save_unpack(SaveData *d, const u8 *buf);
 
+/* On the cartridge there are two of them, written by turns, and after each a
+ * number that goes up by one: so that if the console is switched off while
+ * one is being written there is the other, which is as things were before.
+ * The first is where the only one was. */
+#define SAVE_SLOT 0x1000
+typedef struct { u8 slot, number; } Kept;    /* where the last one went */
+/* The last there is, or the defaults: whether there was any. buf:
+ * SAVE_BYTES, to work in. */
+int save_load(Kept *k, SaveData *d, u8 *buf, void (*read)(unsigned at, u8 *buf, int n));
+void save_store(Kept *k, const SaveData *d, u8 *buf, void (*write)(unsigned at, const u8 *buf, int n));
+
 #endif

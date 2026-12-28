@@ -25,6 +25,7 @@ Wind wind;
 /* ---- what is kept --------------------------------------------------------------- */
 
 static u8 save_buf[SAVE_BYTES] EWRAM_BSS;
+static Kept kept;
 static int save_due;
 
 void save_now(void) { save_due = 1; }
@@ -37,13 +38,12 @@ static void save_if_due(void)
     save_due = 0;
     sd.rtc_offset = rtc_offset;
     watches_save();
-    sram_write(0, save_buf, save_pack(&sd, save_buf));
+    save_store(&kept, &sd, save_buf, sram_write);
 }
 
 static void load_save(void)
 {
-    sram_read(0, save_buf, SAVE_BYTES);
-    save_unpack(&sd, save_buf);          /* the defaults, if it is not ours */
+    save_load(&kept, &sd, save_buf, sram_read);
     rtc_offset = sd.rtc_offset;
 }
 
