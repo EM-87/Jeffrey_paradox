@@ -2754,3 +2754,64 @@ Lo que queda, y lo que conviene saber:
 - **Lo siguiente, encargado ya**: las nubes que cambian de mapa sin salto, el globo a la altura del salvapantallas del
   iPhone, y el planetario desde el nacimiento del universo hasta su final. Mirando lo primero ha aparecido otra cosa: el
   globo llevado hacia atrás se pone las nubes de un día antes del que enseña. Se arregla con ello.
+
+## Nubes que viajan y un globo con bulto: la 40.43 (28 de diciembre)
+
+> Intenta hacer transiciones en las nubes cuando cambie de mapa, en los 90 se puso de moda una técnica llamada
+> morphing para «cambiar la cara de una persona a otra», podría venir muy bien para transformar un mapa de nubes a
+> otro sin salto, especialmente útil en el modo horario ya que los mapas se parecen bastante y conseguirías un
+> desarrollo bastante aproximado al real.
+
+- **Entre una hora y la siguiente, las nubes van con su viento.** Se busca adónde ha ido cada banco de una foto a otra
+  y se lleva hasta el minuto que enseña el reloj; pasada la última foto, siguen como iban. Comprobado quitando una hora
+  y rehaciéndola con las de al lado: se equivoca en 7 de 255, y un fundido en 10. Dejar la hora anterior, en 16.
+- **Entre un día y el siguiente también**, con las fotos diarias. Con «la propia foto de ayer», el día nuevo entra con
+  la noche: cada sitio lleva la foto que se le hizo más cerca de ese instante.
+- **El globo parado cambia de nubes en un segundo**, y no de golpe.
+- **Un fallo que salió mirando esto**: llevado a un día pasado se ponía la foto del día anterior. Ya lleva la suya.
+- **Lo que ya está hecho se conserva** al actualizar la app, y por wifi se bajan todas las horas de una vez.
+
+> Si se te ocurre alguna mejora que pueda poner a la altura el globo con el salvapantallas del iPhone […] te he visto
+> haciendo tantos trucos que te veo capaz de incluir algún detalle aún no considerado.
+
+- **Gira con el dedo y no a saltos.** Se pintaba cada grado y medio, seis puntos de pantalla cada vez. Lo pintado se
+  estira ahora sobre una red, que es lo que hacen los cascos de realidad virtual cuando la imagen siguiente llega
+  tarde: 1,4 puntos como mucho, y nueve pinturas donde había veintisiete.
+- **Montañas con el sol de verdad.** Alturas de la NOAA (ETOPO1) y luz según por dónde da el sol: al amanecer brilla una
+  ladera de los Andes y al atardecer la otra. Están exageradas ocho veces, como en un globo en relieve; a escala no se
+  vería ninguna.
+- **El borde es aire.** De día, azul. De noche, en vez de la línea gris, la luz verde que da el aire por sí solo a cien
+  kilómetros, la de las fotos de la estación espacial. Junto al lado de día es muchísimo más viva que en la realidad.
+- **Detrás están las estrellas que hay**: las novecientas del noctulabio, cada una donde está ese día y de su color.
+  El mundo gira por delante y ellas no. La Luna pasa por detrás una vez al mes, con su fase. Con su interruptor,
+  «Estrellas detrás del mundo», encendido de fábrica. Ninguna cámara las sacaría con el mundo al sol: son miles de
+  veces más débiles que él.
+
+Y un fallo que ha salido haciendo la hoja de aspectos para el tráiler, y que llevaba ahí desde agosto: **con «Sombras en
+las agujas» encendida, una esfera con lados tenía un disco gris por fuera**. La luz del vientre y del bisel se pintaba
+siempre redonda y antes de recortar a la forma: en la triangular caían por fuera más del doble de puntos que por dentro, y
+en el widget lo mismo. Ahora cada lado tiene su propio bisel, con la luz que le toca por hacia dónde mira.
+
+Rotas a propósito 58 cosas de lo nuevo. Cinco no las notaba ninguna prueba al principio y ya tienen la suya; y una da
+igual rota, porque el mundo se pinta encima.
+
+Suite entera: 3018 pruebas. Cuatro no pasaron a la primera, y dos de ellas acertaban: **con el planetario al lado, en
+horizontal, el globo llenaba de estrellas solo su mitad**, y eso vuelve a pintar por el medio la raya que se quitó en su
+día. Con el planetario al lado ya no las tiene. Las otras dos describían el globo de antes, sin montañas y sin luz de
+noche. Después de corregirlas se han repetido las 48 clases de pruebas que tocan el globo, y tras lo del bisel las 19 que
+pintan esferas y widgets; no la suite entera.
+
+Lint: 0 errores y 117 avisos, como en la 40.42. APK 40.43 (versión 224), 9 661 203 bytes (337 557 más que la 40.42, casi
+todo el mapa de alturas), md5 `f448d7892dfca1cf3f581095a2972ab2`, firmado con la misma clave de siempre (CN=Weird Clock,
+O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **Aún no la ha visto ningún teléfono.** Aquí, cada paso del globo cuesta medio milisegundo más que antes, como mucho;
+  en el M31 está por medir.
+- **La primera vez, «En directo» por wifi baja todas las horas de una vez.** Con datos, de tres en tres, como hasta ahora.
+- **De noche, sobre el océano del Sur**, más de la cuarta parte de las nubes bajas siguen sin verse en «En directo»:
+  el satélite no las distingue del mar.
+- **Los widgets** no llevan estrellas ni luz de noche: detrás tienen el fondo de pantalla, no el espacio.
+- **Lo siguiente**: el informe para el tráiler (de dónde sale la hora y qué animaciones van por su cuenta), que es solo
+  leer. Después, el planetario desde el nacimiento del universo hasta su final.
