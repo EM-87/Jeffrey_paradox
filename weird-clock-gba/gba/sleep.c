@@ -106,12 +106,18 @@ static int calling_minute(u32 at)
     return (int)((there % 1440 == now % 1440 ? there + 1439 : there) % 1440);
 }
 
-static void wake(void)
+/* The card that is brought back: the one there was, or what was missed. */
+static int card_back(void)
 {
     int watch = watches_missed();
+    return watch ? watch : back_to;
+}
+
+static void wake(void)
+{
     dozing = 0;
     touched = in.now;
-    go(watch ? watch : back_to, DISSOLVE);
+    go(card_back(), DISSOLVE);
     keys_swallow();
     in.held = in.hit = in.released = 0;
 }
@@ -166,7 +172,7 @@ const Card ASLEEP_CARD = {asleep_draw, asleep_update, asleep_keys, 0, 0};
 
 void sleep_rung(void)
 {
-    go(back_to, DISSOLVE);
+    go(card_back(), DISSOLVE);
     dozing = 1;
 }
 

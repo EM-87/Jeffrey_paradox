@@ -133,12 +133,12 @@ u32 ring_next(const char **what);
  * is to break for it. */
 u32 ring_wake(const char **what);
 /* When an alarm rings again without having been set to, for it was put off
- * or has a sum to be done: or NEVER; and which, or -1. It is not to; the
- * clock says so many seconds more; and that alarm is another now. */
-u32 snooze_due(int *which);
+ * or has a sum to be done; or 0. It is not to; none is; and the clock says
+ * so many seconds more. */
+u32 snooze_due(int alarm);
+void snooze_drop(int alarm);
 void snooze_forget(void);
 void snooze_shift(int by);
-void snooze_drop(int alarm);
 /* Every frame: whatever is due rings, on whatever card. */
 void ring_tick(void);
 /* An alarm does now, and has not been stopped. */
@@ -219,6 +219,7 @@ void watches_save(void);
 void watches_tick(void);             /* every frame, whatever the card: the countdown runs out */
 u32 watches_due(void);               /* when it will, local seconds, or NEVER */
 int watches_sounding(void);          /* it has, and beeps */
+int watches_hush(void);              /* no more, for an alarm rings: whether it was over the dark */
 int watches_missed(void);            /* the card to say so on, if it did unheard; or 0 */
 /* The card is this one now; and the card to open on: a watch that was left
  * running on the screen, or the clock (0). */

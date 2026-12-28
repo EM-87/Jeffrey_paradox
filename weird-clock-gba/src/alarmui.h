@@ -43,8 +43,7 @@ typedef struct {
     unsigned dir;
     int held;
     int knob;                /* frames the switch's knob has left to cross */
-    int again;               /* the one that rings again without having been set to, or -1 */
-    u32 again_at;            /* and when */
+    u32 back[MAX_ALARMS];    /* when each rings again without having been set to, or 0 */
     u32 in[MAX_ALARMS];      /* in how many seconds each rings (nextring.h) */
 } AlarmList;
 #define KNOB_FRAMES 8

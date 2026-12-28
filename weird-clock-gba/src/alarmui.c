@@ -14,7 +14,7 @@
 
 void list_open(AlarmList *l)
 {
-    AlarmList z = {.again = -1};
+    AlarmList z = {0};
     *l = z;
 }
 
@@ -64,8 +64,8 @@ int list_step(AlarmList *l, Alarms *as, unsigned held, unsigned hit, u32 now, in
     int i = order[l->sel];
     Alarm *a = &as->a[i];
     if (hit & K_A) { *slot = i; return LIST_EDIT; }
-    if ((hit & K_L) && l->again == i) {
-        l->again = -1;
+    if ((hit & K_L) && l->back[i]) {
+        l->back[i] = 0;
         return LIST_CHANGED;
     }
     if (hit & K_L) {
@@ -302,9 +302,10 @@ void alarmui_draw_list(u16 *fb, const Alarms *as, const AlarmList *l, u32 now)
         int sel = l->top + k == l->sel, on = a->enabled;
         int offer = sel && l->offer && a->id == l->offer_id && !on;
         /* One that comes back says so, on or off: rung once, it is off. */
-        int again = order[l->top + k] == l->again;
+        u32 back = l->back[order[l->top + k]];
+        int again = back != 0;
         char next[48];
-        if (again) *w_hhmm(w_str(next, "vuelve a las "), (int)(l->again_at % 86400 / 60)) = 0;
+        if (again) *w_hhmm(w_str(next, "vuelve a las "), (int)(back % 86400 / 60)) = 0;
         else alarm_label(next, a, now, l->in[order[l->top + k]]);
         u16 t[MAX_TIMES];
         int nt = alarm_all_times(a, t), x = c.x0 + 43;

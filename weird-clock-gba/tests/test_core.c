@@ -870,11 +870,11 @@ static void test_alarmui(void)
      * next is the switch's again. Of another, L is its switch from the start. */
     list_press(&l, &as, K_L, wed, &slot);
     CHECK(as.a[1].enabled);
-    l.again = 1; l.again_at = wed + 300;
-    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED && l.again == -1 && as.a[1].enabled && !l.offer);
+    l.back[1] = wed + 300;
+    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED && !l.back[1] && as.a[1].enabled && !l.offer);
     CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED && !as.a[1].enabled);
-    l.again = 0;
-    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED && as.a[1].enabled && l.again == 0);
+    l.back[0] = wed + 300;
+    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED && as.a[1].enabled && l.back[0]);
 
     /* The editor. */
     AlarmEdit e;

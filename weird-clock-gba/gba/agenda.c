@@ -26,7 +26,7 @@ static int next_hour(void) { return (int)((now_secs % 86400u / 3600 + 1) % 24) *
 
 /* ---- the alarms' list ------------------------------------------------------------------- */
 
-static AlarmList list = {.again = -1};
+static AlarmList list;
 static AlarmEdit ed;
 static int new_slot;                 /* where a new one goes */
 static int knob;                     /* where the switch's was drawn */
@@ -36,8 +36,10 @@ static void alarms_say(void)
     stale = 0;
     minute_shown = now_secs / 60;
     knob = list.knob;
-    list.again_at = snooze_due(&list.again);
-    for (int i = 0; i < MAX_ALARMS; i++) if (alarms.a[i].used) list.in[i] = rings_in(i);
+    for (int i = 0; i < MAX_ALARMS; i++) {
+        if (alarms.a[i].used) list.in[i] = rings_in(i);
+        list.back[i] = snooze_due(i);
+    }
     alarmui_draw_list(back, &alarms, &list, now_secs);
 }
 
@@ -62,12 +64,11 @@ static void alarms_update(void)
 static void alarms_keys(void)
 {
     if (in.hit & (K_LEFT | K_B)) { go_card(1, 0, FROM_LEFT); return; }
-    int slot = -1, again;
-    list.again_at = snooze_due(&again);
-    list.again = again;
+    int slot = -1;
+    for (int i = 0; i < MAX_ALARMS; i++) list.back[i] = snooze_due(i);
     switch (list_step(&list, &alarms, in.held, in.hit, now_secs, &slot)) {
     case LIST_CHANGED:
-        if (list.again != again) snooze_forget();
+        for (int i = 0; i < MAX_ALARMS; i++) if (!list.back[i]) snooze_drop(i);
         save_now();
         recompute_next();
         stale = 1;

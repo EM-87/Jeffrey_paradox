@@ -1,8 +1,9 @@
 #!/bin/bash
 # wakes.sh ROM: asleep, with each kind of cartridge, whether it is up in time
 # for what rings and for the day that breaks before it, and whether it is
-# heard; and the two nights that the clocks are changed. Of all this program
-# does, what a bedside clock cannot get wrong.
+# heard; the two nights that the clocks are changed; and, awake, things that
+# ring one on top of another. Of all this program does, what a bedside clock
+# cannot get wrong.
 ROM=$1
 B=$(dirname $0)/../../build
 O=$(mktemp -d)
@@ -15,7 +16,8 @@ DAWN="$TO $TO $TO $TO $(T u 12)" SUM="$TO $TO $TO $TO $TO $TO $TO $(T u 12)"
 SLEEP="$(T t 150) $(T s 150) $(T a 30)"
 BOTH="+L +R 8 -R -L"
 # what: the name, the clock when it is put on, what is to be said, the wire,
-# and what is done; night, with what was set (mksav) before what is done.
+# and what is done; with, with what was set (mksav) before what is done; and
+# night, asleep as well.
 run() {
     n=$((n + 1))
     ( got=$($B/bench "$ROM" $O rtc=$at save=sram wire=$wire "$@" | grep -E "^((never )?(lit|heard)|clock)" | tr '\n' ',')
@@ -24,11 +26,12 @@ run() {
     while [ $(jobs -rp | wc -l) -ge $(nproc) ]; do sleep 0.02; done
 }
 what() { name=$1 at=2026-12-27T$2 want=$3 wire=$4; shift 4; run "$@"; }
-night() {
+with() {
     name=$1 at=$2 want=$3 wire=$4; local sav=$O/set$n.sav set=$5; shift 5
     $B/mksav $sav $set || exit 1
-    run sav=$sav 200 $SLEEP "$@"
+    run sav=$sav 200 "$@"
 }
+night() { local a=("${@:1:5}"); shift 5; with "${a[@]}" $SLEEP "$@"; }
 for w in alarm minutes; do
     what "$w: at its time" 02:10:00 "lit at 03:00:0[0-2],heard at 03:00:0[0-2]," $w $NEW $KEEP $SLEEP lit:9000 heard:300
     what "$w: the day before it" 02:10:00 "lit at 02:59:0[0-4],heard at 03:00:0[0-2]," $w $NEW $DAWN $KEEP $SLEEP lit:9000 heard:5000
@@ -42,6 +45,12 @@ for w in alarm minutes; do
     night "$w: only on Tuesdays" 2026-12-27T02:10:00 "heard at 03:00:0[0-2],clock 2026-12-29 .*," $w "alarm=0300 days=4 face=5" heard:9000 clock
     night "$w: and a reminder with it" 2026-12-27T02:10:00 "heard at 03:00:0[0-2],never heard, by .*,heard at 03:00:.*," $w "alarm=0300 rem=202612270300" heard:9000 60 $BOTH 8 heard:12 heard:300
 done
+# Two a minute apart, and the first left to ring for two; both put off; and one
+# put off that began while the countdown was sounding.
+with "one while another rings" 2026-12-27T06:59:40 "heard at 07:00:0[0-2],heard at 07:02:1.," none "alarm=0700 alarm=0701" heard:3000 7800 $BOTH 60 heard:600
+with "two put off" 2026-12-27T06:59:40 "heard at 07:00:0[0-2],heard at 07:04:0[0-2],heard at 07:05:0[0-3],heard at 07:09:0[0-3]," none "alarm=0700 alarm=0704" \
+    heard:3000 $(T L 60) heard:20000 $(T L 60) heard:20000 $BOTH 60 heard:20000
+with "put off over the countdown" 2026-12-27T06:54:30 "heard at 06:59:4.,heard at 07:05:[01].," none "alarm=0700" 300 $(T s 200) $(T r 200) $(T R 60) heard:20000 1500 $(T L 60) heard:20000
 what "without a wire, in the dark" 02:58:10 "lit at 03:00:0[0-2],heard at 03:00:0[0-2]," none $NEW $KEEP $SLEEP lit:9000 heard:300
 what "without it, the day before" 02:58:10 "lit at 02:59:[0-4][0-9],heard at 03:00:0[0-2]," none $NEW $DAWN $KEEP $SLEEP lit:9000 heard:5000
 wait

@@ -38,6 +38,7 @@ static ms_t ahead;                   /* and how far utc() was from in.now then *
 static int exact;                    /* it is known */
 static int missed;                   /* the countdown ran out with nobody to hear it, and has not been seen */
 static int sounding;                 /* the countdown has run out, and beeps */
+static int over;                     /* and the dark was there when it did */
 #define ALARM_MS 60000               /* how long it rings */
 
 /* This instant, by a clock that does not stop with the console. */
@@ -438,11 +439,29 @@ const Card HOURGLASS_CARD = {glass_draw, glass_update, hourglass_keys, 0, PAGE_B
 
 /* ---- every frame, on whatever card --------------------------------------------------- */
 
+/* It has said so: stopped, at nothing. */
+static void told(void)
+{
+    alarm_stop();
+    glow_end();
+    sounding = 0;
+    countdown_start_stop(&cd, in.now);
+    save_now();
+}
+
+/* Told over the dark and to nobody, it is to be said when there is. */
+int watches_hush(void)
+{
+    if (!sounding) return 0;
+    told();
+    if (over) missed = 1;
+    return over;
+}
+
 /* The countdown runs out: it beeps, and shows itself. Any button stops it,
  * and does nothing else. */
 void watches_tick(void)
 {
-    static int over;                 /* the dark was there when it did */
     watches_exact();
     if (!sounding && countdown_done(&cd, in.now) && !ringing()) {
         sounding = 1;
@@ -456,12 +475,7 @@ void watches_tick(void)
     if (!sounding) return;
     int still = alarm_update(in.now);
     if (in.hit || !still) {
-        alarm_stop();
-        glow_end();
-        sounding = 0;
-        countdown_start_stop(&cd, in.now);       /* stopped, at nothing */
-        save_now();
-        /* Rung out over the dark, with nobody there: to be told when there is. */
+        told();
         if (over && !in.hit) missed = 1;
         if (over) sleep_heard(in.hit != 0);
         in.hit = in.released = 0;

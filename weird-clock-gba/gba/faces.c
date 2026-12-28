@@ -115,16 +115,14 @@ static u16 mark_angle(u32 secs)
     return (u16)((unsigned long long)(secs % turn) * 65536u / turn);
 }
 
-/* What rings while the hour hand goes round once: alarms, the one put off,
+/* What rings while the hour hand goes round once: alarms, those put off,
  * and then the reminders that ring. Returns a number that is another when
  * any of it is. */
 static u32 clock_marks(Screen *s)
 {
     u32 r[MAX_MARKS];
     int n = alarms_rings_between(&alarms, face_secs(), 43200 - 60, face_secs(), r, MAX_MARKS);
-    int which;
-    u32 again = snooze_due(&which);
-    if (again != NEVER && n < MAX_MARKS) r[n++] = again;
+    for (int i = 0; i < MAX_ALARMS && n < MAX_MARKS; i++) if (snooze_due(i)) r[n++] = snooze_due(i);
     int m = n + rems_rings_between(&reminders, face_secs(), 43200 - 60, r + n, MAX_MARKS - n);
     u32 key = (u32)n;
     if (s) { s->nmarks = m; s->rem_from = n; s->late = 0; }

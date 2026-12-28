@@ -19,10 +19,19 @@
 
 static NextRing next = {.alarm = -1, .rem = -1, .alarm_at = NEVER, .rem_at = NEVER};
 
-/* The one that comes back without having been set to: put off by somebody,
- * so many times; or by nobody, and it has rung itself out so many times
- * with its sum undone (Nag.kt). When, which, and the minute it was for. */
-static struct { u32 at; int idx, count, rounds, minute; } again = {NEVER, -1, 0, 0, 0};
+/* Those that come back without having been set to: put off by somebody, so
+ * many times; or by nobody, and rung out so many times with their sum undone
+ * (Nag.kt). When, or 0; and the minute it was for. */
+static struct { u32 at; u16 minute; u8 count, rounds; } again[MAX_ALARMS];
+
+/* Which of them is first, or -1. */
+static int first_back(void)
+{
+    int f = -1;
+    for (int i = 0; i < MAX_ALARMS; i++)
+        if (again[i].at && (f < 0 || again[i].at < again[f].at)) f = i;
+    return f;
+}
 
 void recompute_next(void) { if (next_find(&next, &alarms, &reminders, now_secs)) save_now(); }
 
@@ -45,7 +54,8 @@ u32 rings_in(int alarm)
 
 u32 next_ring(void)
 {
-    return again.at < next.alarm_at ? again.at : next.alarm_at;
+    int back = first_back();
+    return back >= 0 && again[back].at < next.alarm_at ? again[back].at : next.alarm_at;
 }
 
 static const char *name_of(int idx, int rem)
@@ -57,29 +67,23 @@ static const char *name_of(int idx, int rem)
 u32 ring_next(const char **what)
 {
     u32 at = next_ring(), watch = watches_due();
-    if (at != NEVER) *what = name_of(at == again.at ? again.idx : next.alarm, 0);
+    if (at != NEVER) *what = name_of(at < next.alarm_at ? first_back() : next.alarm, 0);
     if (next.rem_at < at) { at = next.rem_at; *what = name_of(next.rem, 1); }
     if (watch < at) { at = watch; *what = "Cuenta atrás"; }
     return at;
 }
 
-u32 snooze_due(int *which)
-{
-    *which = again.at == NEVER ? -1 : again.idx;
-    return again.at;
-}
-
-void snooze_forget(void) { again.at = NEVER; }
-void snooze_shift(int by) { if (again.at != NEVER) again.at += (u32)by; }
-void snooze_drop(int alarm) { if (again.idx == alarm) again.at = NEVER; }
+u32 snooze_due(int alarm) { return again[alarm].at; }
+void snooze_drop(int alarm) { again[alarm].at = 0; }
+void snooze_forget(void) { for (int i = 0; i < MAX_ALARMS; i++) snooze_drop(i); }
+void snooze_shift(int by) { for (int i = 0; i < MAX_ALARMS; i++) if (again[i].at) again[i].at += (u32)by; }
 
 static void come_back(int idx, int minutes, int count, int rounds, int minute)
 {
-    again.at = now_secs + (u32)minutes * A_MINUTE;
-    again.idx = idx;
-    again.count = count;
-    again.rounds = rounds;
-    again.minute = minute;
+    again[idx].at = now_secs + (u32)minutes * A_MINUTE;
+    again[idx].minute = (u16)minute;
+    again[idx].count = (u8)count;
+    again[idx].rounds = (u8)rounds;
 }
 
 /* ---- the day before it --------------------------------------------------------------- */
@@ -214,9 +218,10 @@ static int can_snooze(void)
 
 static void begin(int idx, int rem, int minute, int snoozes, int rounds)
 {
-    /* Out of the day that broke for it, which goes on being day. */
-    int day = scr.mode == MODE_DAWN && !dawn.tried;
-    ring.before = scr.mode == MODE_DAWN ? dawn.before : scr.mode == MODE_MISSION ? MODE_ALARM_EDIT : scr.mode;
+    /* Out of the day that broke for it, which goes on being day; or of the
+     * dark, that the countdown was sounding over. */
+    int day = scr.mode == MODE_DAWN && !dawn.tried, dark = watches_hush();
+    ring.before = dark ? MODE_ASLEEP : scr.mode == MODE_DAWN ? dawn.before : scr.mode == MODE_MISSION ? MODE_ALARM_EDIT : scr.mode;
     ring.idx = idx;
     ring.rem = rem;
     ring.minute = minute;
@@ -230,28 +235,32 @@ static void begin(int idx, int rem, int minute, int snoozes, int rounds)
     in.hit = in.released = 0;
 }
 
-/* Looked at when the second changes. An alarm more than a minute late (the
- * time was set past it) does not ring: the next one is found. */
+/* Whether it is too late for something: the console was asleep with nobody
+ * to call it. Not if it has been waiting for another to stop ringing, which
+ * was until then. */
+static u32 rang_to;
+static int too_late(u32 at) { return (int)(now_secs - (at > rang_to ? at : rang_to)) >= A_MINUTE; }
+
+/* Looked at when the second changes. */
 void ring_tick(void)
 {
     static u32 last;
     if (now_secs == last) return;
     last = now_secs;
-    if (ringing()) return;
-    if (again.at != NEVER && now_secs >= again.at) {
-        u32 late = now_secs - again.at;
-        again.at = NEVER;
-        if (late < 60 && alarms.a[again.idx].used) begin(again.idx, 0, again.minute, again.count, again.rounds);
+    if (ringing()) { rang_to = now_secs; return; }
+    int back = first_back();
+    if (back >= 0 && now_secs >= again[back].at) {
+        int late = too_late(again[back].at);
+        snooze_drop(back);
+        if (!late && alarms.a[back].used) begin(back, 0, again[back].minute, again[back].count, again[back].rounds);
     } else if (next.alarm >= 0 && now_secs >= next.alarm_at) {
         int idx = next.alarm, minute = (int)(next.alarm_at % 86400u / 60);
-        if (now_secs - next.alarm_at >= 60) { recompute_next(); return; }
+        if (too_late(next.alarm_at)) { recompute_next(); return; }
         if (next_rang(&next, &alarms, &reminders, now_secs, 0)) save_now();
         begin(idx, 0, minute, 0, 0);
     } else if (next.rem >= 0 && now_secs >= next.rem_at) {
-        /* A reminder may be as late as an alarm takes to ring out, so that
-         * one at the same minute as an alarm still rings. */
         int idx = next.rem;
-        if (now_secs - next.rem_at >= 60 + RING_MS / 1000) { recompute_next(); return; }
+        if (too_late(next.rem_at)) { recompute_next(); return; }
         if (next_rang(&next, &alarms, &reminders, now_secs, 1)) save_now();
         begin(idx, 1, reminders.r[idx].minute, 0, 0);
     } else if (scr.mode != MODE_DAWN && now_secs >= dawn_due() && left_alone() && !party_near()) dawn_begin();
