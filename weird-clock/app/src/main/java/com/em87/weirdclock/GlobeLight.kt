@@ -12,6 +12,8 @@ package com.em87.weirdclock
  * a map. These three things are most of the difference, and none of
  * them needs the earth drawn any other way than it is: each is one more
  * picture laid over the disc, worked out once for where the sun stands.
+ * The mountains came after, the same way — see [GroundLight] — and with
+ * them the light the air has of its own on the night side: see [glow].
  *
  * Everything here is asked in the frame the globe is drawn in — the
  * middle of the disc at nought, its edge at one, the far side behind —
@@ -207,12 +209,12 @@ object GlobeLight {
      * Thickest at the edge and the same on both sides of it, so that the
      * edge is not a seam: thinning inward as the ground turns to face
      * the eye, and outward to nothing at [AIR_REACH]. None on the night
-     * side. The air there is as thick and nothing lights it.
+     * side. The air there is as thick and nothing lights it — but for what
+     * it has by itself: see [limb].
      */
     fun air(rho: Double, cosZenith: Double): Int {
         // Half the world, and the power below is the dear part of this.
         if (cosZenith <= AIR_DARK) return AIR
-        val lit = ((cosZenith - AIR_DARK) / (AIR_LIT - AIR_DARK)).coerceIn(0.0, 1.0)
         val depth = if (rho <= 1.0) {
             val facing = Math.sqrt((1.0 - rho * rho).coerceAtLeast(0.0))
             Math.pow(1.0 - facing, AIR_INWARD)
@@ -220,15 +222,108 @@ object GlobeLight {
             val out = ((rho - 1.0) / AIR_REACH).coerceIn(0.0, 1.0)
             (1.0 - out) * (1.0 - out)
         }
-        val share = AIR_THICKEST * depth * lit * lit * (3.0 - 2.0 * lit)
-        val low = ((AIR_BLUE - cosZenith) / (AIR_BLUE - AIR_DARK)).coerceIn(0.0, 1.0)
-        var out = Math.round(share * 255.0).toInt()
+        return veil(AIR_THICKEST * depth * airLit(cosZenith), airColour(cosZenith))
+    }
+
+    /** All of the air at the edge of a world that hangs in space: what the sun makes of it, and its own light where there is less of the sun's. */
+    fun limb(rho: Double, cosZenith: Double): Int {
+        val sunlit = air(rho, cosZenith)
+        val own = GLOW_SHARE * haze(rho) * (1.0 - airLit(cosZenith))
+        if (own <= 0.0) return sunlit
+        val share = (sunlit ushr 24) / 255.0
+        return veil(share + own, between(sunlit and 0xFFFFFF, GLOW, own / (share + own)))
+    }
+
+    /** How much of its light the air at the edge of the world has with the sun [cosZenith] high there, from nought to one. */
+    private fun airLit(cosZenith: Double): Double {
+        val lit = ((cosZenith - AIR_DARK) / (AIR_LIT - AIR_DARK)).coerceIn(0.0, 1.0)
+        return lit * lit * (3.0 - 2.0 * lit)
+    }
+
+    /** What colour the sun makes the air there. */
+    private fun airColour(cosZenith: Double): Int =
+        between(AIR, AIR_LOW, ((AIR_BLUE - cosZenith) / (AIR_BLUE - AIR_DARK)).coerceIn(0.0, 1.0))
+
+    private fun between(from: Int, to: Int, share: Double): Int {
+        var out = 0
         for (shift in intArrayOf(16, 8, 0)) {
-            val high = (AIR shr shift) and 0xFF
-            out = (out shl 8) or Math.round(high + (((AIR_LOW shr shift) and 0xFF) - high) * low).toInt()
+            val a = (from shr shift) and 0xFF
+            out = (out shl 8) or Math.round(a + (((to shr shift) and 0xFF) - a) * share).toInt()
         }
         return out
     }
+
+    private fun veil(share: Double, colour: Int): Int = (Math.round(share * 255.0).toInt() shl 24) or colour
+
+    // ------------------------------------------------- the edge of the world
+
+    /**
+     * The light the air has of its own.
+     *
+     * Sixty miles up, where the sun has taken the oxygen apart by day, it
+     * goes together again by night and gives back what that took, in green;
+     * there is sodium under it, from the meteors, that shines yellow, and
+     * the two of them are the thin line round the night side in every
+     * photograph from the space station. The edge of the world was a grey
+     * line, as wide by day as by night, that nobody had seen there. This is
+     * where it is seen: an earth's edge with nothing on it, and a hundredth
+     * and a half of the radius out from it the shell, edge on.
+     */
+    const val GLOW = 0xA8E8B0
+
+    /** Where the shell is, from its foot to its top, in radii of the world: from fifty-six to sixty-two miles. */
+    private const val GLOW_FOOT = 1.0 + 90.0 / 6371.0
+    private const val GLOW_TOP = 1.0 + 100.0 / 6371.0
+
+    /** How far out it is seen the brightest. */
+    const val GLOW_AT = GLOW_FOOT
+
+    /**
+     * How much of its colour the line is laid with, and the rest of the shell:
+     * about as bright as the grey line was, which was there to be seen. Beside
+     * a world in the sun it is a good deal less.
+     */
+    const val GLOW_MOST = 0.6
+    private const val GLOW_SHARE = 0.75
+
+    /**
+     * How bright the shell is, seen [rho] from the middle of the world, out
+     * of one for the brightest: as much as the way through it is long. Twice
+     * over outside the world, where it is gone through on the near side and
+     * on the far, and on this side of it once. Looking straight down on it
+     * there is a seventieth of what there is along it.
+     */
+    fun glow(rho: Double): Double {
+        val way = Math.sqrt(maxOf(0.0, GLOW_TOP * GLOW_TOP - rho * rho)) - Math.sqrt(maxOf(0.0, GLOW_FOOT * GLOW_FOOT - rho * rho))
+        return (if (rho < 1.0) 0.5 else 1.0) * way / Math.sqrt(GLOW_TOP * GLOW_TOP - GLOW_FOOT * GLOW_FOOT)
+    }
+
+    /** That but for the line itself, which is thinner than a point of the picture of the air and is drawn by itself: from its foot outward it fades. */
+    private fun haze(rho: Double): Double =
+        if (rho <= HAZE_AT) glow(rho) else HAZE_MOST * maxOf(0.0, 1.0 - (rho - HAZE_AT) / HAZE_FADES)
+
+    private const val HAZE_AT = GLOW_FOOT - 0.004
+    private const val HAZE_FADES = 0.012
+    private val HAZE_MOST = glow(HAZE_AT)
+
+    /** The colour of the shell's own line with the sun [cosZenith] high at that edge of the world: none of it by day, when there is the blue. */
+    fun shell(cosZenith: Double): Int = veil(GLOW_MOST * (1.0 - airLit(cosZenith)), GLOW)
+
+    /**
+     * And of the edge itself. By day it is the air's; and by night there is
+     * none to be seen, so it is as dark as what is on both sides of it: with
+     * nothing there the last of the pictures' own points were, one in ten of
+     * them with a bit of the day in it from under the night.
+     */
+    fun edge(cosZenith: Double): Int {
+        val day = EDGE_DAY * airLit(cosZenith)
+        val night = EDGE_NIGHT * (1.0 - airLit(cosZenith))
+        return veil(day + night, between(airColour(cosZenith), DARK, night / (day + night)))
+    }
+
+    private const val EDGE_DAY = 0.6
+    private const val EDGE_NIGHT = 0.95
+    private const val DARK = 0x04060F
 
     // ---------------------------------------------------------- the shadow
 

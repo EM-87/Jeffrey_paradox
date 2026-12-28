@@ -761,6 +761,8 @@
     <string name="pref_hemisphere_moon_summary">A la hora que lleva su meridiano, con la fase de esta noche</string>
     <string name="pref_hemisphere_moonlight_title">Velo lunar</string>
     <string name="pref_hemisphere_moonlight_summary">Un velo frío sobre la mitad de la noche que tiene la Luna encima, tan fuerte como llena esté y ausente en luna nueva. Solo de la efeméride: sin datos ni red</string>
+    <string name="pref_hemisphere_stars_title">Estrellas detrás del mundo</string>
+    <string name="pref_hemisphere_stars_summary">Las de verdad: las que hay al otro lado, cada una en su sitio y de su color. La Luna pasa por detrás una vez al mes, con su fase</string>
     <string name="lights_moon_summary">Luna iluminada al %1$d%%, suelo medido %2$d</string>
     <string name="lights_moon_summary_unmeasured">Luna iluminada al %1$d%%</string>
     <string name="pref_hemisphere_alarms_title">Alarmas en la corona</string>

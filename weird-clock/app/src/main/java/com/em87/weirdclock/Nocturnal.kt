@@ -926,15 +926,7 @@ internal object Nocturnal {
         // and laid on it stereographically, each as far from the middle as
         // the tangent of half its distance from straight ahead. Standing,
         // that is the pole, and the stars far from it are not asked for.
-        if (!(Math.abs(sky.t - p.directionsAt) < A_DAY)) {
-            for (i in 0 until everywhere) {
-                meanPlace(i, sky.t, p.place)
-                p.directions[3 * i] = (Math.cos(p.place[1]) * Math.cos(p.place[0])).toFloat()
-                p.directions[3 * i + 1] = (Math.cos(p.place[1]) * Math.sin(p.place[0])).toFloat()
-                p.directions[3 * i + 2] = Math.sin(p.place[1]).toFloat()
-            }
-            p.directionsAt = sky.t
-        }
+        findStars(sky.t, p)
         sky.turnedTo(axes, p.turn)
         val glass = rw / Math.tan(Math.toRadians(REACH_DEG) / 2.0)
         val many = if (inHand == null) count else everywhere
@@ -961,15 +953,7 @@ internal object Nocturnal {
         // it is at half its height.
         for (i in 0 until many) {
             if (!p.shown[i]) continue
-            val v = magnitude(i)
-            val shader = p.stars[i] ?: starLight(i, p).also { p.stars[i] = it }
-            val reach = p.sizes[i] * HALO
-            p.starMatrix.setScale(reach, reach)
-            p.starMatrix.postTranslate(p.xs[i], p.ys[i])
-            shader.setLocalMatrix(p.starMatrix)
-            p.star.shader = shader
-            p.star.alpha = (255.0 * (1.0 - 0.1 * (v - 1.0))).toInt().coerceIn(140, 255)
-            canvas.drawCircle(p.xs[i], p.ys[i], reach, p.star)
+            drawStar(canvas, i, p.xs[i], p.ys[i], p.sizes[i], (255.0 * (1.0 - 0.1 * (magnitude(i) - 1.0))).toInt().coerceIn(140, 255), p)
         }
         p.star.shader = null
         if (live > 0f) {
@@ -1136,6 +1120,30 @@ internal object Nocturnal {
         }
     }
 
+    /** Which way every star is at [t], into [Paints.directions]: worked out when a day has gone by. */
+    internal fun findStars(t: Double, p: Paints) {
+        if (Math.abs(t - p.directionsAt) < A_DAY) return
+        for (i in 0 until everywhere) {
+            meanPlace(i, t, p.place)
+            p.directions[3 * i] = (Math.cos(p.place[1]) * Math.cos(p.place[0])).toFloat()
+            p.directions[3 * i + 1] = (Math.cos(p.place[1]) * Math.sin(p.place[0])).toFloat()
+            p.directions[3 * i + 2] = Math.sin(p.place[1]).toFloat()
+        }
+        p.directionsAt = t
+    }
+
+    /** One star on a sky, [x] across and [y] down: [size] of it to where it is half as bright as in its middle, and [alpha] of it out of 255. */
+    internal fun drawStar(canvas: Canvas, i: Int, x: Float, y: Float, size: Float, alpha: Int, p: Paints) {
+        val shader = p.stars[i] ?: starLight(i, p).also { p.stars[i] = it }
+        val reach = size * HALO
+        p.starMatrix.setScale(reach, reach)
+        p.starMatrix.postTranslate(x, y)
+        shader.setLocalMatrix(p.starMatrix)
+        p.star.shader = shader
+        p.star.alpha = alpha
+        canvas.drawCircle(x, y, reach, p.star)
+    }
+
     /** The window's sky as the instrument stands, brighter towards the horizon by its own light: made once for a latitude and a size. */
     private fun drawSky(canvas: Canvas, cx: Float, cy: Float, rw: Float, latitudeDeg: Double, p: Paints) {
         val size = Math.ceil(2.0 * rw).toInt().coerceAtLeast(2)
@@ -1195,7 +1203,7 @@ internal object Nocturnal {
      * times as large as it would be among these stars, which are larger
      * than they are themselves.
      */
-    private fun drawMoon(canvas: Canvas, cx: Float, cy: Float, size: Float, ms: Long, wide: Double, live: Float, p: Paints) {
+    internal fun drawMoon(canvas: Canvas, cx: Float, cy: Float, size: Float, ms: Long, wide: Double, live: Float, p: Paints) {
         fun turned(ra: Double, dec: Double, out: DoubleArray) {
             val x = Math.cos(dec) * Math.cos(ra)
             val y = Math.cos(dec) * Math.sin(ra)

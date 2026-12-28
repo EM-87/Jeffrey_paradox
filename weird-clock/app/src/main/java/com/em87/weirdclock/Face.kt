@@ -482,6 +482,7 @@ object FaceOptions {
         Prefs.HEMISPHERE_SUN,
         Prefs.HEMISPHERE_MOON,
         Prefs.HEMISPHERE_MOONLIGHT,
+        Prefs.HEMISPHERE_STARS,
         Prefs.HEMISPHERE_ALARMS,
         Prefs.HEMISPHERE_CLOUDS,
         Prefs.HEMISPHERE_CLOUDS_KIND,

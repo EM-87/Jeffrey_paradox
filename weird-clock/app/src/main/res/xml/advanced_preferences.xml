@@ -186,6 +186,12 @@
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
+            android:key="pref_hemisphere_stars"
+            android:summary="@string/pref_hemisphere_stars_summary"
+            android:title="@string/pref_hemisphere_stars_title" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
             android:key="pref_hemisphere_alarms"
             android:summary="@string/pref_hemisphere_alarms_summary"
             android:title="@string/pref_hemisphere_alarms_title" />

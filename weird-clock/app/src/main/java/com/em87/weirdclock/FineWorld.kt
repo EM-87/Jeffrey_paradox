@@ -33,20 +33,30 @@ class FineWorld(private val resources: Resources) {
         val photo: SatellitePhoto.Ground?,
         val lights: NightLightStore.Sky?,
         /** How far the one photograph has given way to the next — see [PhotoDays]. */
-        val step: Long = 0L
+        val step: Long = 0L,
+        /** How high the ground stands, and the way to the sun that is on it — see [GroundLight] — or null for as flat as the map. */
+        val hills: ByteArray? = null,
+        val sun: DoubleArray? = null
     ) {
-        fun same(other: Of?): Boolean = nearly(other) && turn == other?.turn && step == other.step
+        fun same(other: Of?): Boolean = nearly(other) && turn == other?.turn && step == other.step &&
+            hills === other.hills && sun.contentEquals(other.sun)
 
-        /** Whether it is the same but for a little of the ball's turn, which can be made up for — see [BallTurn] — or a step of the day going round it. */
+        /**
+         * Whether it is the same but for a little of the ball's turn, which
+         * can be made up for — see [BallTurn] — or a step of the day going
+         * round it, or where the sun is, which only its mountains know.
+         */
         fun nearly(other: Of?): Boolean = other != null && view == other.view && hereLat == other.hereLat &&
             month == other.month && photo === other.photo && lights === other.lights &&
             kotlin.math.abs(Hemisphere.wrap(turn - other.turn)) <= BallTurn.MOST_DEG
     }
 
     /** The pictures a world is drawn from, [SIZE] points across each: see [HemisphereView]'s own, which these are for. */
-    class Discs(val of: Of, val day: Bitmap, val lamps: Bitmap, val land: Bitmap?, val lights: Bitmap?) {
+    class Discs(
+        val of: Of, val day: Bitmap, val lamps: Bitmap, val land: Bitmap?, val lights: Bitmap?, val relief: Bitmap?
+    ) {
         fun recycle() {
-            for (one in listOfNotNull(day, lamps, land, lights)) one.recycle()
+            for (one in listOfNotNull(day, lamps, land, lights, relief)) one.recycle()
         }
     }
 
@@ -54,6 +64,9 @@ class FineWorld(private val resources: Resources) {
     private var dayMap: IntArray? = null
     private var dayMonth = 0
     private var lampMap: IntArray? = null
+
+    /** How high the ground is at each point of the last disc there was, written over for the next. */
+    private var metresHeld: ShortArray? = null
 
     /** Where each point of the disc is on the earth, which on the ball does not change with its turn. */
     private var projection: DiscProjection? = null
@@ -74,11 +87,14 @@ class FineWorld(private val resources: Resources) {
             ?: DiscProjection(of.view, SIZE, of.hereLat).also { projection = it }
         val sky = of.lights
         val steadyLights = sky?.clean
+        val hills = of.hills?.takeIf { laid == null && of.sun != null }
         val made = Discs(
             of, picture(), picture(),
             if (laid == null) Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ALPHA_8) else null,
-            if (sky != null) picture() else null
+            if (sky != null) picture() else null,
+            if (hills != null) picture() else null
         )
+        val metres = if (hills != null) metresHeld ?: ShortArray(SIZE * SIZE).also { metresHeld = it } else null
         val day = IntArray(SIZE * ROWS)
         val lamps = IntArray(SIZE * ROWS)
         val lights = if (sky != null) IntArray(SIZE * ROWS) else null
@@ -102,6 +118,7 @@ class FineWorld(private val resources: Resources) {
                     val here = Hemisphere.between(ground, groundWidth, groundHeight, u, v)
                     day[to] = here
                     if (land != null && !SeaGlint.water(here)) land[at] = -1
+                    if (metres != null && hills != null) metres[at] = EarthHeights.over(hills, u, v).toInt().toShort()
                     lamps[to] = Hemisphere.between(lampsOnMap, MAP_WIDTH, MAP_WIDTH / 2, u, v)
                     if (lights != null && sky != null) {
                         val steady = steadyLights?.at(u, v) ?: 0
@@ -116,8 +133,19 @@ class FineWorld(private val resources: Resources) {
             if (lights != null) made.lights?.setPixels(lights, 0, SIZE, 0, top, SIZE, ROWS)
         }
         if (land != null) made.land?.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(land))
+        // The sun on the mountains when they are all there, for a slope is
+        // told by the points round it.
+        if (metres != null && of.sun != null) for (top in 0 until SIZE step ROWS) {
+            if (!wanted()) {
+                made.recycle()
+                return null
+            }
+            made.day.getPixels(day, 0, SIZE, 0, top, SIZE, ROWS)
+            GroundLight.paint(disc, metres, day, of.sun, lamps, 1, top, ROWS)
+            made.relief?.setPixels(lamps, 0, SIZE, 0, top, SIZE, ROWS)
+        }
         // Handed to whoever draws it now, and not at the frame it is first in.
-        for (one in listOfNotNull(made.day, made.lamps, made.lights)) one.prepareToDraw()
+        for (one in listOfNotNull(made.day, made.lamps, made.lights, made.relief)) one.prepareToDraw()
         return made
     }
 

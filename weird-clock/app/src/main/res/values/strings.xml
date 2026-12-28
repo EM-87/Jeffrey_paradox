@@ -914,6 +914,8 @@
     <string name="pref_hemisphere_moon_summary">At the hour its own meridian keeps, carrying tonight\'s phase</string>
     <string name="pref_hemisphere_moonlight_title">Moonlight</string>
     <string name="pref_hemisphere_moonlight_summary">A cold veil over the half of the night the moon is above, as strong as the moon is full and gone at the new. From the ephemeris alone: no data, no network</string>
+    <string name="pref_hemisphere_stars_title">Stars behind the world</string>
+    <string name="pref_hemisphere_stars_summary">The real ones: those on the far side of it, each in its place and of its colour. The moon goes by behind it once a month, in its phase</string>
     <string name="lights_moon_summary">Moon %1$d%% lit, measured floor %2$d</string>
     <string name="lights_moon_summary_unmeasured">Moon %1$d%% lit</string>
     <string name="pref_hemisphere_alarms_title">Alarms on the ring</string>

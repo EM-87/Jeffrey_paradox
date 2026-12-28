@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.view.View
 import kotlin.math.abs
@@ -311,6 +312,20 @@ class HemisphereView @JvmOverloads constructor(
      */
     var showMoon: Boolean = true
         set(value) { field = value; invalidate() }
+
+    /**
+     * Whether the sky that is behind the world is seen there — see
+     * [SkyBehind]. Not unless it is asked for, and not on a widget, which
+     * has the wallpaper behind it.
+     */
+    var stars: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    private val behind by lazy { Nocturnal.Paints() }
 
     /**
      * What rings in the day that starts at an instant, as instants, or
@@ -1350,6 +1365,9 @@ class HemisphereView @JvmOverloads constructor(
         tops?.recycle()
         shading?.recycle()
         air?.recycle()
+        reliefDisc?.recycle()
+        reliefDisc = null
+        groundLitFor = null
         shading = null
         air = null
         dayDisc = null
@@ -1385,6 +1403,8 @@ class HemisphereView @JvmOverloads constructor(
         letFineGo()
         fineWorld = null
         coverHeld = null
+        metresHeld = null
+        mapSeen = null
         groundHeld = null
         groundMap = null
         groundPhoto = null
@@ -1479,7 +1499,11 @@ class HemisphereView @JvmOverloads constructor(
         // The map under a photograph that is going, or coming: see
         // [weatherShown]. Its own disc, and only while there is one.
         val bareDue = picture != null && weatherShown() < 1f && (whole || bareDisc == null)
-        if (!groundDue && !skyDue && !lampsDue && !bareDue) return
+        // How high the ground stands, for the sun to be put on it: see
+        // [lightGround]. Not on a world still to come sharp.
+        val hills = if (sharp && lit) heights() else null
+        val hillsDue = hills != null && (whole || metresHeld == null)
+        if (!groundDue && !skyDue && !lampsDue && !bareDue && !hillsDue) return
         val disc = projection(size)
         val count = size * size
         // The discs' pixels, written over each bake rather than
@@ -1488,6 +1512,7 @@ class HemisphereView @JvmOverloads constructor(
         // world are never written and so stay the nothing they started
         // as.
         val lit = if (groundDue) scratch(0, count) else null
+        val metres = if (hillsDue) metresHeld?.takeIf { it.size == count } ?: ShortArray(count) else null
         val plain = if (bareDue) scratch(5, count) else null
         val plainPixels = if (bareDue) mapPixels(day, 0) else null
         val dark = if (whole) scratch(1, count) else null
@@ -1532,7 +1557,7 @@ class HemisphereView @JvmOverloads constructor(
         val dayH = day.height
         val nightW = night.width
         val nightH = night.height
-        val projecting = lit != null || plain != null || dark != null || (veil != null && !rough) || glow != null
+        val projecting = lit != null || plain != null || dark != null || (veil != null && !rough) || glow != null || metres != null
         if (veil != null && reading != null && rough) roughly(disc, turn, reading, veil)
         if (projecting) Strips.over(count) { from, until ->
             for (at in from until until) {
@@ -1554,6 +1579,7 @@ class HemisphereView @JvmOverloads constructor(
                     }
                 }
                 if (land != null && mapped != null && !SeaGlint.water(mapped[at])) land[at] = -1
+                if (metres != null && hills != null) metres[at] = EarthHeights.over(hills, u, v).toInt().toShort()
                 if (dark != null && nightPixels != null) {
                     dark[at] = if (smooth) {
                         Hemisphere.between(nightPixels, nightW, nightH, u, v)
@@ -1590,6 +1616,10 @@ class HemisphereView @JvmOverloads constructor(
             landDisc = masked(landDisc, land, size)
             painted[4]++
         }
+        if (whole && metres == null) metresHeld = null
+        if (metres != null) metresHeld = metres
+        if (mapped != null) mapSeen = mapped
+        if (metres != null || mapped != null) groundLitFor = null
         if (dark != null) {
             nightDisc = into(nightDisc, dark, size)
             painted[1]++
@@ -1927,10 +1957,130 @@ class HemisphereView @JvmOverloads constructor(
         cloudLightings++
     }
 
+    // ------------------------------------------------- the lie of the land
+
+    /**
+     * How high the ground is at each point of the disc as it was last
+     * painted; the map's own colours there; and the light on it, with which
+     * sun that was.
+     */
+    private var metresHeld: ShortArray? = null
+    private var mapSeen: IntArray? = null
+    private var reliefDisc: Bitmap? = null
+    private var groundLitFor: String? = null
+
+    /** For the tests: how many times the ground has been lit, and the picture of it. */
+    private var groundLightings = 0
+
+    internal fun groundLightingsForTest(): Int = groundLightings
+    internal fun reliefForTest(): Bitmap? = reliefDisc
+
+    /**
+     * How high the ground stands all over the world — see [EarthHeights] —
+     * or null until it is known, which a world on a screen has found out
+     * somewhere else and does not wait for.
+     */
+    private fun heights(): ByteArray? {
+        EarthHeights.ready()?.let { return it }
+        val elsewhere = lookUp ?: return EarthHeights.read(resources)
+        if (surveying) return null
+        surveying = true
+        elsewhere.execute {
+            try {
+                EarthHeights.read(resources)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    surveying = false
+                    invalidate()
+                }
+            } catch (e: Throwable) {
+                // And is not tried again: with no room for it the world stays flat.
+                android.util.Log.w("HemisphereView", "the heights could not be read", e)
+            }
+        }
+        return null
+    }
+
+    private var surveying = false
+
+    /**
+     * The way to the sun in the frame of the ground's disc, by the step: on
+     * the ball it stands still but for the seasons, since it is the disc that
+     * is painted turned; and round a disc that is turned, or from over you,
+     * it goes as the hour does.
+     */
+    private fun sunOnGround(spinDeg: Double): DoubleArray {
+        val sun = Hemisphere.project(view, Math.round(sunLat * 2.0) / 2.0, 0.0, 0.0, quantise(pin), hereLat())
+        return turnedBy(sun, quantise(Hemisphere.discTurn(view, pin - spinDeg, pin)))
+    }
+
+    /** How far north of the equator the sun is, in the frame that is being drawn. */
+    private var sunLat = 0.0
+
+    /**
+     * The light on the mountains — see [GroundLight] — made again when the
+     * ground has been painted, or the sun has gone a step round it. Half as
+     * fine each way on the move.
+     */
+    private fun lightGround(sun: DoubleArray): Bitmap? {
+        val metres = metresHeld ?: return null
+        val colours = mapSeen?.takeIf { it.size == metres.size } ?: return null
+        val step = if (hurried()) 2 else 1
+        val key = "${sun[0]}/${sun[1]}/${sun[2]}/$step"
+        if (key == groundLitFor && reliefDisc != null) return reliefDisc
+        val disc = projection(BAKE)
+        val pixels = if (step > 1) scratch(7, metres.size / (step * step)) else scratch(2, metres.size)
+        GroundLight.paint(disc, metres, colours, sun, pixels, step)
+        groundLitFor = key
+        groundLightings++
+        return into(reliefDisc, pixels, disc.size / step).also { reliefDisc = it }
+    }
+
+    /**
+     * Lays it over the ground, where the ground is: the one that is as fine
+     * as the glass, if there is one and the sun is still about where it was
+     * for it, and until then and as it comes the quick one.
+     */
+    private fun layRelief(canvas: Canvas, sun: DoubleArray, spin: Float, cx: Float, cy: Float, sharp: FineWorld.Discs?) {
+        val crisp = sharp?.relief?.takeIf { near(sun, sharp.of.sun) }
+        val now = android.os.SystemClock.uptimeMillis()
+        // It comes in with the ground it was painted with, and by itself when
+        // the sun has come back to where it was for it.
+        if (crisp == null) reliefAt = 0L
+        else if (reliefWith != fineAt) reliefAt = fineAt
+        else if (reliefAt == 0L) reliefAt = now
+        if (sharp != null) reliefWith = fineAt
+        val t = if (crisp == null) 0f else ((now - reliefAt) / FOCUS_MS.toFloat()).coerceAtMost(1f)
+        val share = t * t * (3f - 2f * t)
+        if (crisp != null && t < 1f) postInvalidateOnAnimation()
+        canvas.save()
+        canvas.rotate(-spin, cx, cy)
+        if (share < 1f) lightGround(sun)?.let {
+            intoFocus.alpha = 255 - (255f * share).toInt()
+            drawDisc(canvas, it, intoFocus)
+        }
+        if (crisp != null) {
+            intoFocus.alpha = (255f * share).toInt()
+            drawDisc(canvas, crisp, intoFocus, fineNet)
+        }
+        canvas.restore()
+    }
+
+    private var reliefAt = 0L
+
+    /** And when the ground had come that it was last seen with. */
+    private var reliefWith = -1L
+
+    /** Whether two suns are as near to one another as the ends of what [BallTurn] makes up for. */
+    private fun near(a: DoubleArray, b: DoubleArray?): Boolean =
+        b != null && a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > NEAR_SUN
+
     /** The way to the sun in the frame of a disc that is drawn turned by [turnedDeg]: across it, down it and towards the eye. */
     private fun sunOnDisc(subLat: Double, turnedDeg: Double): DoubleArray {
-        val sun = Hemisphere.project(view, subLat, 0.0, 0.0, pin, hereLat())
-        val a = Math.toRadians(turnedDeg)
+        return turnedBy(Hemisphere.project(view, subLat, 0.0, 0.0, pin, hereLat()), turnedDeg)
+    }
+
+    private fun turnedBy(sun: DoubleArray, degrees: Double): DoubleArray {
+        val a = Math.toRadians(degrees)
         return doubleArrayOf(sun[0] * cos(a) - sun[1] * sin(a), sun[0] * sin(a) + sun[1] * cos(a), sun[2])
     }
 
@@ -2265,9 +2415,14 @@ class HemisphereView @JvmOverloads constructor(
                 if (elsewhere != null) wearLater(elsewhere, ms) else for (ask in asking()) ask(ms)()
             }
         }
+        sunLat = subLat
         follow(ms, -subLon + pin)
         bake(-subLon + pin, ms)
         refine(-subLon + pin)
+        if (ground && stars) {
+            Hemisphere.amongStars(view, Ephemeris.sunRightAscensionDeg(ms), pin, hereLat(), behind.turn)
+            SkyBehind.draw(canvas, w, h, r, ms, if (moonOnRim()) null else moonMs(ms), behind)
+        }
         drawWorld(canvas, cx, cy, r, subLat, subLon, ms)
         if (showSun && sunLeft > 0.01f) drawSunMark(canvas, cx, cy, r, marksAt, sunLeft)
         if (moonOnRim()) drawMoonMark(canvas, cx, cy, r, marksAt, moonMs(ms))
@@ -2603,6 +2758,8 @@ class HemisphereView @JvmOverloads constructor(
         canvas.rotate(-spin, cx, cy)
         lay(canvas, bare ?: day, sharp?.day, focus)
         canvas.restore()
+        // The mountains, on the map: a photograph has its own light on it.
+        if (lit && !level && (map != null || !laid)) layRelief(canvas, sunOnGround(pin - subLon), spin, cx, cy, sharp)
         // The sun in the sea lies on the map, and under the photograph
         // where there is one going or coming, which has its own: the
         // patch, which stands still under the sun, less the land there is
@@ -2765,12 +2922,18 @@ class HemisphereView @JvmOverloads constructor(
         canvas.restoreToCount(layer)
         canvas.restore()
 
-        // The edge of the world, which is what makes it a ball.
-        line.color = theme.rim
-        line.alpha = 190
-        line.strokeWidth = r * 0.012f
-        canvas.drawCircle(cx, cy, r, line)
-        line.alpha = 255
+        // The edge of the world, which is what makes it a ball: its air's
+        // by day and by night, on space. On a widget, which has a picture
+        // of anything at all behind it, a line round it.
+        if (lit && ground) {
+            drawEdge(canvas, cx, cy, r, subLat)
+        } else {
+            line.color = theme.rim
+            line.alpha = 190
+            line.strokeWidth = r * 0.012f
+            canvas.drawCircle(cx, cy, r, line)
+            line.alpha = 255
+        }
 
         // And the air over the edge, where the sun is on it: inside the
         // world and a little way outside, so it is drawn last and not
@@ -2861,8 +3024,10 @@ class HemisphereView @JvmOverloads constructor(
             return
         }
         val ground = photo?.takeIf { shown > 0f && photographed() }
+        val hills = if (lit && ground == null) heights() else null
         val of = FineWorld.Of(
-            view, turnFor(spinDeg), hereLat(), dayMapMonth, ground, lights, if (ground != null) groundStep else 0L
+            view, turnFor(spinDeg), hereLat(), dayMapMonth, ground, lights, if (ground != null) groundStep else 0L,
+            hills, if (hills != null) sunOnGround(spinDeg) else null
         )
         val now = android.os.SystemClock.uptimeMillis()
         if (!of.same(fineWanted)) {
@@ -3051,11 +3216,12 @@ class HemisphereView @JvmOverloads constructor(
 
     /**
      * The air at the edge of the world, as a picture a little larger
-     * than the world: see [GlobeLight.air]. Kept until the sun has
-     * moved.
+     * than the world: see [GlobeLight.limb]. Kept until the sun has
+     * moved. On a widget there is only what the sun lights of it, for the
+     * other has the black of space to be seen against and not a wallpaper.
      */
     private fun airGlow(subLat: Double): Bitmap? {
-        val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(pin * 2.0)}/${hereLat()}"
+        val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(pin * 2.0)}/${hereLat()}/$ground"
         if (key == airedFor && air != null) return air
         val sun = Hemisphere.project(view, subLat, 0.0, 0.0, pin, hereLat())
         val size = AIR_SIZE
@@ -3069,7 +3235,8 @@ class HemisphereView @JvmOverloads constructor(
                 val far = x * x + y * y
                 if (far > reach * reach) continue
                 val rho = Math.sqrt(far)
-                pixels[py * size + px] = GlobeLight.air(rho, heightOver(x, y, far, sun))
+                val up = heightOver(x, y, far, sun)
+                pixels[py * size + px] = if (ground) GlobeLight.limb(rho, up) else GlobeLight.air(rho, up)
             }
         }
         air?.recycle()
@@ -3082,6 +3249,44 @@ class HemisphereView @JvmOverloads constructor(
     private var air: Bitmap? = null
     private var airedFor: String? = null
     private val airDst = RectF()
+
+    /**
+     * What is too thin to be in that picture: the edge the ground has against
+     * the air by day, and the shell of light that is over it by night — see
+     * [GlobeLight.edge] and [GlobeLight.shell]. Two rings, whose colour goes
+     * round them as the sun's height does.
+     */
+    private fun drawEdge(canvas: Canvas, cx: Float, cy: Float, r: Float, subLat: Double) {
+        val key = "$view/${Math.round(subLat * 4.0)}/${Math.round(pin * 2.0)}/${hereLat()}"
+        if (key != edgedFor || edges == null) {
+            val sun = Hemisphere.project(view, subLat, 0.0, 0.0, pin, hereLat())
+            val heights = DoubleArray(EDGE_STEPS + 1) {
+                val a = 2.0 * Math.PI * it / EDGE_STEPS
+                cos(a) * sun[0] + sin(a) * sun[1]
+            }
+            edges = Pair(
+                SweepGradient(0f, 0f, IntArray(EDGE_STEPS + 1) { GlobeLight.edge(heights[it]) }, null),
+                SweepGradient(0f, 0f, IntArray(EDGE_STEPS + 1) { GlobeLight.shell(heights[it]) }, null)
+            )
+            edgedFor = key
+        }
+        val (day, night) = edges ?: return
+        edgeAt.setTranslate(cx, cy)
+        day.setLocalMatrix(edgeAt)
+        night.setLocalMatrix(edgeAt)
+        line.color = 0xFFFFFFFF.toInt()
+        line.shader = day
+        line.strokeWidth = r * 0.006f
+        canvas.drawCircle(cx, cy, r, line)
+        line.shader = night
+        line.strokeWidth = maxOf(r * 0.0034f, 1f)
+        canvas.drawCircle(cx, cy, r * GlobeLight.GLOW_AT.toFloat(), line)
+        line.shader = null
+    }
+
+    private var edges: Pair<SweepGradient, SweepGradient>? = null
+    private var edgedFor: String? = null
+    private val edgeAt = android.graphics.Matrix()
 
     /** The night map's lights, added to what is under them as much as the scrim leaves. */
     private val addedLamps = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
@@ -3840,6 +4045,9 @@ class HemisphereView @JvmOverloads constructor(
          */
         const val AIR_SIZE = 256
 
+        /** How many colours there are round the edge of the world — see [drawEdge]: a height of the sun for every five degrees. */
+        private const val EDGE_STEPS = 72
+
         /** And the picture of the aurora that is worked out: a degree and a half of the earth is two of its pixels, and it is worked out by the degree. */
         const val OVAL_SIZE = 160
 
@@ -3950,6 +4158,9 @@ class HemisphereView @JvmOverloads constructor(
         const val PACE = 240L
         const val SEEN_MS = 60_000L
 
+        /** The cosine of how far the sun may have gone round the ground since it was lit for that to do: three degrees and a bit. */
+        const val NEAR_SUN = 0.9984
+
         /** How little the ball has gone on from where it was painted to be drawn as it is: a fiftieth of a pixel. */
         const val AS_PAINTED_DEG = 0.002
 
@@ -4001,6 +4212,9 @@ class HemisphereView @JvmOverloads constructor(
         private var nightPartsWidth = 0
         private var nightPartsHeight = 0
         @Volatile internal var nightSplits = 0
+
+        /** For the tests, which look at the world without its mountains beside the one with them. Nothing in the app takes them down. */
+        internal var level = false
 
         /** As much of a light on the night map as the scrim over the night leaves: 255 less its 0x8A. */
         const val SCRIM_LEAVES = 0xFF - 0x8A

@@ -298,7 +298,7 @@ class NightBarTest {
                 "pref_hemisphere_sun_at",
                 "pref_hemisphere_compass",
                 "pref_hemisphere_ring", "pref_hemisphere_numbers",
-                "pref_hemisphere_sun", "pref_hemisphere_moon", "pref_hemisphere_moonlight",
+                "pref_hemisphere_sun", "pref_hemisphere_moon", "pref_hemisphere_moonlight", "pref_hemisphere_stars",
                 "pref_hemisphere_alarms",
                 "pref_hemisphere_clouds", "pref_hemisphere_clouds_kind", "pref_hemisphere_lights",
                 "pref_sundial_kind", "pref_sundial_plate",

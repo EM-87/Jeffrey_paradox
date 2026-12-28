@@ -189,8 +189,8 @@ class SkyOnTheGlobeTest {
             assertEquals("${which.key}: not the picture of a world that stood", 0, apart(rest, picture(stood)).second)
             val (mean, _) = apart(moving, rest)
             println("MEASURE ${which.key}: on the move %.2f levels from what it is at rest".format(mean))
-            // The ball's is over a net — see [BallTurn] — and its ground was read at other points of the map.
-            assertTrue("${which.key}: on the move it is another sky: $mean", mean < if (which in flat) 1.0 else 2.5)
+            // The ball's is over a net — see [BallTurn] — and its ground was read at other points of the map; and the mountains are half as fine on the move.
+            assertTrue("${which.key}: on the move it is another sky: $mean", mean < if (which in flat) 1.3 else 2.5)
             assertTrue("${which.key}: as fine on the move as at rest", mean > 0.0)
         }
     }

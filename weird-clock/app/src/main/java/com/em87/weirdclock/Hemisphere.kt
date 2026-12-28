@@ -457,6 +457,26 @@ object Hemisphere {
     }
 
     /**
+     * How the stars are turned to a view: what a star's direction by the
+     * equator and the equinox of date is multiplied by to be its direction
+     * from whoever looks at the world, to the right, up and ahead, nine
+     * numbers into [out] — see [Nocturnal.Sky.turnedTo], which is the same of
+     * a phone in the hand. The sun is at right ascension [sunRaDeg], and
+     * pinned as it is for [project].
+     *
+     * By where three of them come to, for it is a turning and no more: the
+     * equinox, the point a quarter of the sky east of it and the pole.
+     */
+    fun amongStars(view: View, sunRaDeg: Double, sunAtDeg: Double, hereLatDeg: Double, out: DoubleArray) {
+        for (n in 0..2) {
+            val at = project(view, if (n == 2) 90.0 else 0.0, if (n == 1) 90.0 else 0.0, sunRaDeg, sunAtDeg, hereLatDeg)
+            out[n] = at[0]
+            out[3 + n] = -at[1]
+            out[6 + n] = -at[2]
+        }
+    }
+
+    /**
      * What [View.HERE] takes for [project]'s pin: how far east of the
      * place in the middle the sun is overhead, which is the angle the
      * other three views keep still and this one lets go round.

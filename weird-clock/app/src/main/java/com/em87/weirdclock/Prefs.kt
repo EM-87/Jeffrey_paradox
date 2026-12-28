@@ -501,6 +501,9 @@ object Prefs {
      * lights: it costs no data, it comes from the ephemeris alone.
      */
     const val HEMISPHERE_MOONLIGHT = "pref_hemisphere_moonlight"
+
+    /** Whether the stars that are behind the world are seen there, and the moon when it goes by — see [SkyBehind]. */
+    const val HEMISPHERE_STARS = "pref_hemisphere_stars"
     const val HEMISPHERE_ALARMS = "pref_hemisphere_alarms"
 
     /**

@@ -6136,6 +6136,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         world.showSun = prefs.getBoolean(Prefs.HEMISPHERE_SUN, true)
         world.showMoon = prefs.getBoolean(Prefs.HEMISPHERE_MOON, true)
         world.moonlight = prefs.getBoolean(Prefs.HEMISPHERE_MOONLIGHT, true)
+        world.stars = prefs.getBoolean(Prefs.HEMISPHERE_STARS, true)
         // What is armed, so the rim of hours can carry it: everything that
         // rings in the day the world is showing, asked of the scheduler,
         // which is who rings it — see [AlarmScheduler.ringsInTheDayFrom].
