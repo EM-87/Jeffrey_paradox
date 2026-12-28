@@ -902,7 +902,9 @@ object WidgetRenderer {
                     canvas, c, c, r,
                     HandShadow.domeStrength(light) * light.brightness,
                     light.azimuthDeg.toFloat(),
-                    tint = if (light.moon) HandShadow.MOON_SHEEN else 0xFFFFFF
+                    tint = if (light.moon) HandShadow.MOON_SHEEN else 0xFFFFFF,
+                    sides = sides,
+                    cornerDeg = vertexOffsetDeg
                 )
             }
         }

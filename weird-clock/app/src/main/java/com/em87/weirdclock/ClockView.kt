@@ -10046,7 +10046,8 @@ class ClockView @JvmOverloads constructor(
             canvas, cx, cy, r,
             HandShadow.domeStrength(light) * light.brightness,
             light.azimuthDeg.toFloat(), mirrored,
-            if (light.moon) HandShadow.MOON_SHEEN else 0xFFFFFF
+            if (light.moon) HandShadow.MOON_SHEEN else 0xFFFFFF,
+            dialShape.sides, dialShape.vertexOffsetDeg
         )
     }
 
