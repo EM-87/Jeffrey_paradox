@@ -1,10 +1,10 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 26 de diciembre de 2026 (versión 40.42). Una fila por clave de `Prefs`:
+Generado del código el 28 de diciembre de 2026 (versión 40.43). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
-Claves: 182. Sin ninguna prueba que las nombre: 15.
+Claves: 183. Sin ninguna prueba que las nombre: 15.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
@@ -77,6 +77,7 @@ Claves: 182. Sin ninguna prueba que las nombre: 15.
 | `pref_hemisphere_sun` | sí | Face, MainActivity, WidgetRenderer | 2 |
 | `pref_hemisphere_moon` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
 | `pref_hemisphere_moonlight` | sí | Face, MainActivity | 1 |
+| `pref_hemisphere_stars` | sí | Face, MainActivity | 1 |
 | `pref_hemisphere_alarms` | sí | Face, MainActivity, SettingsActivity | 3 |
 | `pref_hemisphere_clouds` | sí | CloudStore, Face, SettingsActivity | 13 |
 | `pref_hemisphere_clouds_kind` | sí | CloudStore, Face, SettingsActivity | 8 |

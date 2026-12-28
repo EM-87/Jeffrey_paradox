@@ -377,3 +377,9 @@ B-E5 — Requisitos de Play. Cambios de comportamiento al subir a targetSdk 36 (
 B-E6 — Estructura. Cuando se añade una card o un modo, ¿qué partes del código hay que tocar? Si cada novedad obliga a reestructurar, explica por qué y dónde. Solo opinión, sin propuesta de código. Respuesta:
 
 B-E7 — Ayuda en la app (A3.5): opciones para enseñar los gestos a quien no los conoce, con su coste. Sin implementar. Respuesta: Eduardo la encargó entera el 26 de diciembre, y está en la 40.42: 45 gestos, hechos por un dedo dibujado sobre el reloj de verdad.
+
+**Las nubes que viajan y el globo (40.43, 28 de diciembre).** Encargado con la 40.40 en la mano:
+
+* **Las nubes ya no saltan** de un mapa al siguiente, ni entre horas ni entre días.
+* **El globo** tiene montañas, borde de aire y las estrellas que hay detrás. Lo exagerado, dicho: las montañas ocho veces, y la luz verde de la noche.
+* **Encargado para después, por este orden** (28 de diciembre): el informe para grabar el tráiler, sin tocar código hasta su visto bueno y en una rama aparte (`trailer-demo`); el planetario desde el nacimiento del universo; y lo que decida del «módulo ETA» y del reloj de arena.

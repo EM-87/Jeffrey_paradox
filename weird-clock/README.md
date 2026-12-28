@@ -284,6 +284,21 @@ stopwatch swipes to a second rendered dial: the countdown.
   happens. Put your own finger there and the clock is yours; take it away and
   it goes on showing. It opens on the clock you are wearing.
 
+**The turning world** (the *Hemisphere* clock)
+- The earth as it is this minute, from over either pole, as a ball or from
+  straight over you, with the cities lit on its night side. Turn it with a
+  finger and it is the hour that goes.
+- **Clouds that travel** — the satellites' pictures are an hour or a day
+  apart, and what is between two of them is worked out: how the wind carried
+  each bank of cloud is found by laying one picture over the next.
+- **Mountains with the sun on them** — NOAA's heights of the whole earth,
+  eight times as steep as they are, as on a relief globe, lit from where the
+  sun is.
+- **An edge of air** — blue by day, and by night the thin green light that
+  the upper air gives off by itself.
+- **The stars behind it** — the ones that are there, each in its place and of
+  its colour, and the moon in its phase when it goes by.
+
 **World-clock bubbles**
 - World clocks are **bubbles**: add up to six cities (typed with
   autocomplete over the whole timezone database) and each becomes a mini
