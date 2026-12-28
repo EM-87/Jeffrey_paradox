@@ -3,18 +3,13 @@
  * it spends awake.
  *
  * Only three things end it: a button, the link port, and the cartridge, by
- * its line on pin 31. In a cartridge that does nothing with it the pin is
- * tied to ground, and the console takes it going up for the cartridge being
- * pulled out. In Nintendo's own with a clock (Boktai) that clock's alarm is
- * on it, inverted: the chip pulls its output down at the alarm, and the pin
- * goes up. That is all it takes for an alarm to ring with the console
- * asleep, and hardly any cartridge has it. Whether this one does is found
- * out by setting the alarm off for a moment and listening.
+ * a line of its own. Hardly any has something to say on it; if this one's
+ * clock does, an alarm rings with the console asleep. Whether it does is
+ * found out by setting the alarm off for a moment and listening.
  *
- * Without the inverter the pin goes up when the alarm is let go, which is
- * no use; but the same chip can pull it down and let it go every minute, and
+ * What is heard may be the alarm itself, or only a beat every minute; and
  * then the console wakes once a minute, for a frame, to see whether it is
- * time: a wire and a resistor are enough. */
+ * time. */
 #ifndef POWER_H
 #define POWER_H
 

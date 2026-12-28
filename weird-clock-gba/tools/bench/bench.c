@@ -35,12 +35,12 @@
  *   tap:s,k      the next time it is stopped (the BIOS's Stop) for s seconds
  *                with nothing to wake it, key k does
  *
- * wire= puts on the cartridge's line (pin 31) the output of an S-3511A as
- * its data sheet has it, worked out from what is written to the clock's
- * port: through an inverter (alarm), or as it is (minutes). With none of it
- * a Stop is only ended by tap; without wire= it comes back at once, as in
- * most emulators. With wire=, whatever it is, the clock can be set as well:
- * without, what is written to it is lost, as in some cartridges.
+ * wire= has the cartridge call the console as its clock would (an S-3511A,
+ * by its data sheet, worked out from what is written to its port): at the
+ * alarm, or every minute (minutes). With none of it a Stop is only ended by
+ * tap; without wire= it comes back at once, as in most emulators. With wire=,
+ * whatever it is, the clock can be set as well: without, what is written to
+ * it is lost, as in some cartridges.
  */
 #include <mgba/core/blip_buf.h>
 #include <mgba/core/core.h>
@@ -77,7 +77,7 @@ static int key_of(char c)
 
 /* ---- the clock chip's output, and the line it is on ---------------------------- */
 
-static int wired, inverted;              /* it is on the line; through an inverter */
+static int wired, inverted;              /* it is on the line; and which way up */
 static struct GBA *board;
 static int pins_was, chip_on, chip_bits, chip_byte, chip_cmd, chip_n;
 static int st_ae, st_me, st_fe, al_h, al_m, al_new;
@@ -89,7 +89,7 @@ static int64_t chip_secs(void)
     return (core->rtc.value + core->frameCounter(core) * (core->frameCycles(core) * 1000LL) / core->frequency(core)) / 1000;
 }
 
-/* What pin 31 is at now, and whether it has just gone up. */
+/* What the line is at now, and whether it has just gone up. */
 static int line(void)
 {
     int64_t t = chip_secs();

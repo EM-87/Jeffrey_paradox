@@ -1,8 +1,9 @@
 # Maqueta gráfica de Weird Clock para GBA
 
 Una maqueta, no el port. Contesta a una pregunta: ¿se ven bien las esferas de
-Weird Clock en los 240×160 de la GBA, y caben en su procesador? Las decisiones
-y las conclusiones están en [`../PLAN.md`](../PLAN.md).
+Weird Clock en los 240×160 de la GBA, y caben en su procesador? Contestó que sí
+([lo que midió](#lo-que-midió)), y así quedó, tal como se midió. El port siguió
+por su cuenta: sus decisiones están en [`../PLAN.md`](../PLAN.md).
 
 El núcleo de dibujo (`src/`) es C99 sin nada de GBA: el mismo código saca las
 imágenes en el PC y dibuja en la consola. Todo es aritmética entera (punto
@@ -47,7 +48,7 @@ fotos en `build/shots/`. Necesita `mgba-sdl`, `xvfb` y `xdotool`.
 
 ## Controles de la ROM
 
-Son de la maqueta, no los de la app (los de la app están en el plan).
+Son de la maqueta, no los del port.
 
 | Botón | Hace |
 |---|---|
@@ -104,3 +105,117 @@ cubre casi nada (lo que cuesta prepararlo) y de una barra de 100 píxeles.
 - `tools/gbafix/`: la herramienta de devkitPro para la cabecera (LGPL, ver
   su README).
 - `tools/shots.sh`: las fotos en mGBA.
+
+## Lo que midió
+
+La maqueta dibuja cinco escenas con el mismo código en el PC (PNG) y
+en la GBA (ROM), con las proporciones, colores y tamaños de la app de Android:
+- largos y anchos de las manecillas, de `ClockView`;
+- colores de `ClockTheme`;
+- `DIAL_FILL` de 0,92.
+
+| Escena | PC | mGBA |
+|---|---|---|
+| Esfera de 160 + panel | ![](capturas/escena_1.png) | ![](capturas/mgba_1_panel.png) |
+| Esfera de 160 + subesfera de 80 | ![](capturas/escena_2.png) | |
+| Dos esferas de 120 | ![](capturas/escena_3.png) | ![](capturas/mgba_3_dos_de_120.png) |
+| 24 horas, numerales de 3×5 | ![](capturas/escena_4.png) | |
+| Hexágono romano | ![](capturas/escena_5.png) | ![](capturas/mgba_5_hexagono_claro.png) |
+
+### Cómo dibuja
+
+- **Modo 3:** la pantalla es un mapa de bits RGB555, para que el antialias
+  mezcle colores de verdad. Una paleta de 256 colores no puede mezclar un
+  segundero rojo sobre un minutero blanco.
+- **Dos copias de la pantalla en la RAM externa:** la escena sin manecillas,
+  dibujada una vez al entrar o cambiar de tema, y el fotograma que se compone.
+- **Cada fotograma solo toca rectángulos:** donde estaba y donde está cada
+  manecilla que se movió, y los segundos del panel. Se copian a la pantalla en
+  el borrado vertical.
+- **El bucle de cada trazo va en código ARM en la RAM interna**, como la IA del
+  Tetris.
+
+### Medidas
+
+Tomadas en mGBA 0.10.2 con el contador de ciclos de la consola. **En una GBA
+de verdad (EZ-Flash IV, 26-12-2026) coinciden**: escena 1, panel 36 % igual,
+esfera 243 ms frente a 239 ms. Las manecillas dieron 46 %; el peor caso
+depende del ángulo del segundero, así que la tabla vale para planificar.
+
+| Escena | Manecillas (peor fotograma) | Panel | Esfera al entrar |
+|---|---|---|---|
+| 1. 160 + panel, a saltos | 88 % | 36 % los segundos, 131 % al cambiar el minuto | 0,24 s |
+| 1. Segundero continuo, ×60 | 121 % | | |
+| 2. 160 + subesfera de 80 | 70 % | 37 % | 0,32 s |
+| 3. Dos de 120 | 73 % | 1 % | 0,31 s |
+| 4. 24 horas | 49 % | 36 % | 0,26 s |
+| 5. Hexágono | 48 % | 36 % | 0,54 s |
+
+Un trazo cuesta unos **2.600 ciclos de preparación** (casi todo, divisiones
+por software: la GBA no tiene instrucción de dividir) y unos **44 ciclos por
+píxel**. Con el bucle leído del cartucho en Thumb, en vez de en la RAM interna
+en ARM, todo iba entre 1,6 y 2 veces más lento.
+
+Por el camino salieron cuatro trampas que el port tiene que evitar desde el
+principio:
+- **Divisiones por fila de cada trazo:** costaban 8 fotogramas por tic.
+- **Divisiones de 64 bits:** miles de ciclos cada una.
+- **Una función que el compilador dejó en el cartucho**, llamada desde la RAM
+  interna para cada píxel.
+- **Una división por píxel al dibujar el hexágono:** 6 segundos.
+
+Todas están corregidas, y cada corrección se comprobó idéntica píxel a píxel a
+la imagen original.
+
+### Conclusiones
+
+**Aspecto:**
+- **La esfera de 160 se lee bien** con numerales de 5×7, marcas de minuto y
+  las proporciones de Android. Los temas y el hexágono funcionan.
+- **Los numerales de 3×5** (24 horas y subesfera) se leen, en el emulador y
+  en la consola.
+- **Los romanos a 120 px** caben justos.
+- **El segundero de la subesfera de 80** es una línea de un píxel.
+- **En una GBA SP AGS-101 se ve bien** (tema Medianoche, a simple vista). Se
+  lee todo, el rojo del segundero y el cian destacan, y el antialias se ve
+  suave.
+- **La carta de color** se fotografió en los cuatro modos con tres luces
+  (brillo bajo a oscuras, brillo alto a oscuras, brillo alto con la
+  habitación iluminada). Conclusiones:
+  - **A ojo, la pantalla distingue el primer escalón de la rampa de grises
+    (nivel 1 de 31) del negro**, a oscuras con brillo bajo, con la
+    habitación iluminada y brillo bajo, y aún mejor con brillo alto. El gris
+    azulado y los oscuros fundidos de las fotos son de la cámara, no de la
+    pantalla.
+  - **Decisión: sin corrección de color y temas tal cual.** La corrección de
+    gamma solo junta niveles oscuros en el negro (en las fotos, con gamma
+    1,6 y 2,0, la esfera de Medianoche y la página quedan del mismo color),
+    así que no se usa.
+  - **Para leer fotos de la pantalla:** la carta (R, sin corrección) sirve de
+    referencia de calibración de la cámara. Lo que en una foto parezca
+    fundido o grisáceo se compara con la carta en la misma luz antes de
+    tocar un color.
+  - Los colores claros y saturados se ven bien en las tres luces.
+
+**Rendimiento:**
+- **Un reloj que marca segundos a saltos cabe:** un fotograma pesado por
+  segundo, que no se ve porque no se mueve nada más.
+- **Con el segundero continuo a 60 fps, tal como está, no**: va a unos 30 fps.
+  En la SP se ve bien y sin fallos, pero para una animación de verdad a
+  60 fps (cuerda, muelle) hay margen que ganar.
+  Opciones, por orden de rentabilidad:
+  1. Dígitos de siete segmentos dibujados una vez y copiados, en vez de
+     trazados cada vez: el panel pasaría del 36 % a casi nada.
+  2. Tablas de recíprocos en vez de divisiones al preparar cada trazo.
+  3. Rectángulos sucios más ajustados: una manecilla en diagonal hoy marca
+     todo su cuadrado.
+  4. El segundero como sprite afín por hardware: coste cero, pero sin
+     antialias.
+- **Dibujar la esfera tarda entre un cuarto y medio segundo:** aceptable al
+  cambiar ajustes. Si molesta, se mueve a la RAM interna.
+
+**Memoria:**
+- **El modo 3 con dos copias en la RAM externa ocupa 150 de sus 256 KB.** Es
+  incompatible con el multiboot. Si el multiboot importa, la alternativa es el
+  modo 4 (paleta, 38 KB por página) con rampas de color por tinta, o sprites.
+  Se decide antes de escribir el renderizador del port.

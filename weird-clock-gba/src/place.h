@@ -5,7 +5,7 @@
  * offset and summer time. The sundial needs the first two (the latitude is
  * the angle of its style and in every hour line; the longitude moves its
  * noon), and every sun needs the third, because the RTC keeps the local
- * time and the sky keeps universal time. The world clocks (phase 5d) need
+ * time and the sky keeps universal time. The world clocks (world.h) need
  * all three of other places.
  *
  * There are some seven hundred, made with their rules from the IANA

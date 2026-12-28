@@ -6,6 +6,7 @@
 #   make gba      build/weirdclock.gba, header fixed, boots on hardware
 #   make shots    the ROM on the bench (tools/bench/), and photographed
 #   make film     and filmed there, with its sound: build/weirdclock.mp4
+#   make pictures the manual's, in capturas/
 #   make measure  on the bench too: how busy each card is, and the stacks
 #   make wakes    and there again: asleep, whether it is up for what rings
 #   make sky      the table of oppositions, src/skytab.h, which is kept in git
@@ -30,7 +31,7 @@ MOON    := $(BUILD)/moon.S
 BLOBS   := assets/fonts.bin assets/digits.bin assets/sounds.bin
 HOSTOBJ := $(patsubst %,$(BUILD)/host/%.o,$(CORE)) $(BUILD)/host/earth.o $(BUILD)/host/moon.o
 
-.PHONY: all test gba shots film measure wakes sky clean FORCE
+.PHONY: all test gba shots film pictures measure wakes sky clean FORCE
 all: test $(BUILD)/png/reloj.png
 
 # What is being made, and not how: make V=1 says that too.
@@ -165,6 +166,9 @@ shots: $(ROM) $(BENCH)
 
 film: $(ROM) $(BENCH) $(BUILD)/mksav
 	./tools/film.sh $(ROM) $(BUILD)/weirdclock.elf $(BUILD)/weirdclock.mp4
+
+pictures: $(ROM) $(BENCH) $(BUILD)/mksav
+	./tools/pictures.sh $(ROM) capturas
 
 measure: $(ROM) $(BENCH)
 	./tools/bench/busy.sh $(ROM)

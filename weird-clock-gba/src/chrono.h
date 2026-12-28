@@ -1,7 +1,7 @@
-/* chrono.h — the stopwatch, the countdown and the hourglass, as arithmetic
- * (PLAN.md, phase 3). Ported from the Android app at 40.40: Chronograph.kt
- * (Chronograph, Countdown), Hourglass.kt, and the laps, the CHEATER stamp,
- * the countdown's magnets and the crown from ClockView and MainActivity.
+/* chrono.h — the stopwatch, the countdown and the hourglass, as arithmetic.
+ * Ported from the Android app at 40.40: Chronograph.kt (Chronograph,
+ * Countdown), Hourglass.kt, and the laps, the CHEATER stamp, the countdown's
+ * magnets and the crown from ClockView and MainActivity.
  *
  * Every time is in milliseconds on a clock that only goes forward (the
  * console's cycles, not the RTC), passed in, as on the phone, so the tests

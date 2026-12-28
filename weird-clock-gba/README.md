@@ -1,493 +1,432 @@
-# Weird Clock para GBA
+# Weird Clock para Game Boy Advance
 
-El port de Weird Clock (la app de Android de `weird-clock/`) a Game Boy
-Advance. Las decisiones están en [`PLAN.md`](PLAN.md); la maqueta gráfica
-que las midió, congelada tal como se midió, en [`mockup/`](mockup/).
+<img src="capturas/caras.png" alt="Las seis esferas: agujas con cuatro ciudades, dígitos, nocturlabio, la Tierra, la Luna y los planetas">
 
-Versión de referencia de Android: **40.40** (`a982a8b`, 25-12-2026). Lo que
-vino después (el módulo ETA, la clave de Play Store) es de Android y no se
-porta, como cualquier detalle que solo tenga sentido en el móvil.
+Un reloj para la mesilla, en una Game Boy Advance: seis esferas, doce alarmas,
+un calendario con recordatorios, cronómetro, cuenta atrás y reloj de arena. Es
+el port de Weird Clock, la app de Android de [`weird-clock/`](../weird-clock/),
+hecho a partir de su versión 40.40.
 
-## Estado
+Las capturas son de la ROM, al doble de su tamaño.
 
-**Fase 1 hecha: reloj del cartucho y esfera básica.**
+- **Usarlo:** [qué hace falta](#qué-hace-falta) ·
+  [tarjetas y botones](#tarjetas-y-botones) ·
+  [las seis esferas](#las-seis-esferas) · [alarmas](#alarmas) ·
+  [calendario y recordatorios](#calendario-y-recordatorios) ·
+  [cronómetro, cuenta atrás y reloj de arena](#cronómetro-cuenta-atrás-y-reloj-de-arena) ·
+  [ajustes](#ajustes) · [dormir](#dormir) · [Nochevieja](#nochevieja) ·
+  [la hora](#la-hora)
+- **Por dentro:** [estado](#estado) · [compilar](#compilar) ·
+  [el banco de pruebas](#el-banco-de-pruebas) ·
+  [mGBA](#el-reloj-del-cartucho-en-mgba) · [estructura](#estructura) ·
+  [créditos y licencias](#créditos-y-licencias)
 
-- La tarjeta del reloj: esfera de 160 a la derecha con la hora real, y a la
-  izquierda la hora en siete segmentos, la fecha y de dónde sale la hora.
-- **Con RTC** (cartucho con reloj, o mGBA con el reloj activado): se lee el
-  chip en cada fotograma. El segundero salta en el instante en que cambia el
-  segundo del chip.
-- **Sin RTC** (EZ-Flash IV): la ROM lo detecta, arranca en «poner en hora»
-  con la fecha de compilación, y cuenta el tiempo con los ciclos de la
-  consola. Al apagarla se pierde la hora.
-- **Chip que perdió la alimentación:** se reinicia y se abre «poner en hora».
-- **Poner en hora:** START desde la tarjeta del reloj.
+## Qué hace falta
 
-  | Botón | Hace |
-  |---|---|
-  | ↑ ↓ | Minutero (arrastra la horaria, y la fecha al pasar la medianoche) |
-  | A + ↑ ↓ | Horaria |
-  | ← → | Un día |
-  | A + ← → | Un mes |
-  | L R | Un año |
-  | START | Guarda (segundos a cero) |
-  | B | Sale sin guardar |
+- **Una consola:** Game Boy Advance o GBA SP, y un cartucho con reloj (RTC) y
+  32 KB de SRAM. La ROM ocupa 4 MB.
+- **O un emulador.** En mGBA hay que
+  [activar antes el reloj del cartucho](#el-reloj-del-cartucho-en-mgba).
 
-  Mantener una dirección la repite, cada vez más rápido.
-- **START + SELECT** enseña las medidas (de desarrollo; en la fase 1 era
-  SELECT sola, que ahora lleva a los cronómetros):
-  - `DIB`: lo que cuesta dibujar;
-  - `COP`: lo que cuesta copiar a pantalla;
-  - `RTC`: los ciclos de una lectura del chip;
-  - `DESF`: el desfase, si escribir el chip no funcionó.
+Con un cartucho sin reloj también funciona, pero pide la hora cada vez que se
+enciende.
 
-**Fase 2 hecha: dar cuerda y el muelle.**
+La primera vez, elige tu ciudad en **START → Reloj → Lugar**. De ella salen el
+horario de verano, el sol, las estrellas y la Luna.
 
-- En la tarjeta del reloj:
+## Tarjetas y botones
 
-  | Botón | Hace |
-  |---|---|
-  | ↑ ↓ | Da cuerda al segundero (↑ horario) |
-  | A + ↑ ↓ | Al minutero |
-  | B + ↑ ↓ | A la horaria |
+Son seis tarjetas, en dos filas:
 
-  Mientras se da cuerda, la hora mostrada se queda quieta. Al soltar, un
-  muelle la devuelve a la hora real, como en el móvil: rigidez 38 y
-  amortiguamiento 0,30, el mismo `SpringForce` de la 40.40, con su rebote.
-  Volver a pulsar a medio camino atrapa las manecillas donde están.
-- Al mantener, la cuerda empieza despacio (⅛ de vuelta por segundo) y a los
-  3 s llega a dos vueltas por segundo. Como mucho se aleja tres días.
-- El panel, la fecha y la ventana de la esfera siguen a las manecillas.
+| | | |
+|:-:|:-:|:-:|
+| Calendario | **Reloj** | Alarmas |
+| Reloj de arena | Cronómetro | Cuenta atrás |
 
-**Fase 3 hecha: cronómetro, cuenta atrás y reloj de arena.**
+| Botón | Hace |
+|---|---|
+| ← → | La tarjeta de al lado |
+| SELECT | La otra fila |
+| L R | En el reloj, la esfera anterior o la siguiente |
+| START | En el reloj, los ajustes |
 
-SELECT pasa de la tarjeta del reloj a la fila de los cronómetros y vuelve;
-dentro de la fila, ← → pasan de una tarjeta a otra, y SELECT recuerda la
-última (la fase 7 lo cambia: ver la rejilla más abajo). Los pulsadores son los hombros, como los del reloj de pulsera:
+Lo que hace cada botón aparece escrito junto al reloj las tres primeras veces
+que se abre una tarjeta, y siempre que se pulsa uno que allí no hace nada. Las
+listas y los editores lo llevan escrito debajo. En los editores, START guarda y B
+sale sin guardar.
+
+## Las seis esferas
+
+### Agujas
+
+<img src="capturas/agujas.png" width="480" alt="La esfera de agujas, con Nueva York, Tokio, Londres y Sídney en las esquinas">
+
+| Botón | Hace |
+|---|---|
+| ↑ ↓ | Da cuerda al segundero |
+| A + ↑ ↓ | Al minutero |
+| B + ↑ ↓ | A la aguja de las horas |
+
+Al soltar, un muelle devuelve las agujas a su hora, con su rebote. Si se vuelve a
+pulsar a medio camino, se quedan donde se cogen.
+
+- **Los puntos del borde** son lo que suena en las próximas doce horas: llenos,
+  las alarmas; huecos, los recordatorios. Verdes por la mañana, azules por la
+  tarde.
+- **Dentro de la esfera,** la fecha y, según la hora, el sol o la luna con su
+  fase.
+- **En las esquinas,** hasta cuatro ciudades. Su esfera es más clara donde es de
+  día.
+
+Hay seis temas y cinco formas, con doce o veinticuatro horas y tres clases de
+números:
+
+<img src="capturas/temas.png" alt="Los seis temas: medianoche, marfil, neón, terminal, atardecer y día">
+
+### Dígitos
+
+<img src="capturas/digital_segmentos.png" width="270" alt="Segmentos"> <img src="capturas/digital_imprenta.png" width="270" alt="Imprenta"> <img src="capturas/digital_paletas.png" width="270" alt="Paletas"> <img src="capturas/digital_rodillos.png" width="270" alt="Rodillos"> <img src="capturas/digital_lumitime.png" width="270" alt="Lumitime">
+
+**↑ ↓** cambian el mecanismo:
+
+| Mecanismo | Cómo cambia un número |
+|---|---|
+| Segmentos | Barras que se encienden, con las apagadas detrás |
+| Imprenta | Cifras impresas: cambian y ya está |
+| Paletas | La hoja de arriba cae sobre su bisagra y rebota |
+| Rodillos | El tambor gira y se pasa un poco |
+| Lumitime | Neón tras un obturador; los segundos son una estrella |
+
+Debajo van la fecha, la siguiente alarma si es en las próximas veinticuatro horas
+y, al pie, las otras ciudades.
+
+### Reloj de sol y nocturlabio
+
+<img src="capturas/sol.png" width="400" alt="El reloj de sol de Madrid en junio, con la sombra azul de la hora oficial"> <img src="capturas/nocturnal.png" width="400" alt="El nocturlabio, con las estrellas alrededor del polo norte">
+
+| Botón | Hace |
+|---|---|
+| ↑ ↓ | El reloj de otra ciudad; B vuelve a la tuya |
+| A | La sombra azul de la hora oficial |
+
+Las líneas son las de la latitud y la sombra cae donde la pone el sol. La
+distancia hasta la sombra azul es lo que separa la hora del sol de la del reloj.
+Alrededor, el lema del día.
+
+Cuando se pone el sol aparece encima un nocturlabio, que da la hora por las
+estrellas. Es el cielo de verdad alrededor del polo, con 426 estrellas. El brazo
+pasa por las dos de la Osa Mayor que apuntan a la Polar (en el sur, por Acrux) y
+señala la hora en el anillo.
+
+### La Tierra
+
+<img src="capturas/tierra.png" width="400" alt="El hemisferio norte de noche, con cinco ciudades"> <img src="capturas/globo.png" width="400" alt="El globo, a mediodía en Madrid">
+
+| Botón | Hace |
+|---|---|
+| ↑ ↓ | Otra ciudad; B vuelve a la tuya |
+| A | La vista: desde el polo norte, desde el polo sur o el globo |
+
+El sol está quieto a la derecha y el mundo gira debajo: el punto rojo, donde
+estás, da una vuelta al día. Las cuentas rojas van hasta tu hora solar y las
+azules hasta la oficial. El mapa es el del mes, con su nieve, y en la mitad de
+noche se encienden las luces de las ciudades.
+
+### La Luna
+
+<img src="capturas/luna.png" width="480" alt="La Luna, gibosa creciente, sobre Madrid">
+
+| Botón | Hace |
+|---|---|
+| ↑ ↓ | Viaja por los días |
+| A | Vuelve a hoy |
+
+La Luna de esta noche, inclinada como se ve en el cielo desde tu ciudad, con la
+luz cayendo sobre su relieve. En las esquinas, la fase, cuánto está iluminado, a
+qué altura y en qué dirección buscarla, y a qué hora sale y se pone.
+
+### Los planetas
+
+<img src="capturas/planetas.png" width="480" alt="El sistema solar, con Venus, Marte y Júpiter alineados">
+
+| Botón | Hace |
+|---|---|
+| ↑ ↓ | Viaja por los días, cada vez más deprisa |
+| A | Vuelve a hoy |
+
+Los ocho planetas y la Luna donde están, vistos desde el norte, entre los años 1
+y 2999. Cuando tres o más quedan en línea con el sol, lo dice.
+
+## Alarmas
+
+<img src="capturas/alarmas.png" width="400" alt="La lista de alarmas"> <img src="capturas/alarma.png" width="400" alt="El editor de una alarma">
+
+Hasta doce, con hasta cuatro horas cada una.
+
+| Botón | En la lista |
+|---|---|
+| ↑ ↓ | Elige |
+| A | La edita |
+| R | Una nueva |
+| L | La enciende o la apaga |
+
+Al apagar una que se repite, durante cuatro segundos se ofrece saltar solo la
+próxima vez: otra L, y las demás siguen en pie.
+
+| Campo | Qué se puede poner |
+|---|---|
+| Hora | ↑ ↓ el minuto, A + ↑ ↓ la hora; ← → sus otras horas, que A añade o quita |
+| Días | ← → y A, día a día; ↑ ↓ cada día, laborables, fin de semana o una vez |
+| Nombre | Hasta doce letras |
+| Sonido | Campanas, pitido, ring, gallo, serpiente, lobos, perro o bebé; A lo hace oír |
+| Amanecer | No, o de 1 a 10 minutos; A lo enseña |
+| Posponer | No, 5 o 10 minutos |
+| Como mucho | Cuántas veces se puede posponer |
+| Misión | No, o una cuenta de nivel 1 a 5; A la prueba |
+| Eliminar | A |
+
+<img src="capturas/amanecer.png" width="270" alt="El amanecer, tres minutos antes de la alarma"> <img src="capturas/suena.png" width="270" alt="La alarma sonando"> <img src="capturas/mision.png" width="270" alt="La cuenta que hay que resolver">
+
+- **Amanecer:** antes de que suene, la pantalla pasa de noche cerrada a pleno
+  día.
+- **Cuando suena,** L o R la posponen y **L+R** la apagan: son los dos botones
+  que quedan a mano con la SP cerrada. El volumen sube durante un minuto, y suena
+  hasta tres.
+- **Con misión,** no se apaga hasta resolver la cuenta. Si se deja sin resolver,
+  vuelve a los cinco minutos.
+
+**Lo que no puede fallar en un despertador:**
+
+- Dos cosas a la vez no se tapan: lo que toca mientras otra suena, espera y suena
+  después. Cada alarma guarda su propia cuenta de lo pospuesto.
+- La noche de marzo en que las dos pasan a ser las tres, una alarma de las 02:30
+  suena a las 03:30. La de octubre, en que las tres vuelven a ser las dos, suena
+  una sola vez, la primera.
+- Todo se guarda dos veces, por turnos: si la consola se apaga mientras guarda,
+  queda la copia anterior.
+- Lo único que se pierde al apagar la consola es lo que estuviera pospuesto.
+
+## Calendario y recordatorios
+
+<img src="capturas/calendario.png" width="270" alt="Diciembre de 2026, con la luna de cada día"> <img src="capturas/dia.png" width="270" alt="Los recordatorios de un día"> <img src="capturas/recordatorio.png" width="270" alt="El editor de un recordatorio">
+
+| Botón | Sobre los meses | Sobre los días |
+|---|---|---|
+| ↑ ↓ | Otro mes | Una semana |
+| ← → | → vuelve al reloj | Un día |
+| L R | Otro mes | Otro mes |
+| A | Baja a los días | Abre el día |
+| B | Vuelve al reloj | Sube a los meses |
+| START | Hoy | Hoy |
+
+En cada día, su luna; en verde y en azul, si hay recordatorios por la mañana o por
+la tarde; y las marcas de los eclipses, las lluvias de estrellas y los planetas
+en oposición. Va del año 2000 al 2099.
+
+Dentro de un día, R crea un recordatorio. Caben cuarenta. Cada uno tiene hora,
+día, nombre y si suena o solo queda anotado, y puede:
+
+- avisar a la hora, 5, 10, 15 o 30 minutos antes, una o dos horas, el día antes o
+  una semana antes;
+- repetirse cada semana, cada mes o cada año. Los que no se repiten se borran
+  solos al cabo de un año.
+
+## Cronómetro, cuenta atrás y reloj de arena
+
+<img src="capturas/cronometro.png" width="400" alt="El cronómetro, con tres vueltas y sus fantasmas"> <img src="capturas/cuenta_atras.png" width="400" alt="La cuenta atrás">
 
 | Botón | Cronómetro | Cuenta atrás | Reloj de arena |
 |---|---|---|---|
-| R | Marcha / para | Marcha / para | Marcha / para |
-| L | Vuelta en marcha; a cero parado | A cero | A cero |
-| B (pulsar y soltar) | Corona | Corona | Corona |
-| ↑ ↓ | Cuerda (A minutero, B horaria) | Parada: la pone | En marcha: le da la vuelta |
+| R | Marcha o para | Marcha o para | Marcha o para |
+| L | Vuelta; parado, a cero | A cero | A cero |
+| ↑ ↓ | Da cuerda | Los segundos | Le da la vuelta |
+| A | Con ↑ ↓, el minutero | Con ↑ ↓, los minutos | Parado, cuánto dura |
+| B | Con ↑ ↓, las horas; sola, la corona | Con ↑ ↓, las horas; sola, la corona | La corona |
 
-- **Cronómetro:** segundero que se desliza, aguja de décimas (una vuelta por
-  segundo) con su escala, y los fantasmas de las últimas 7 vueltas en la
-  esfera. En el panel, la lectura y la escalera de vueltas.
-- **Hacer trampa:** dar más de una vuelta de cuerda hacia delante con el
-  cronómetro en marcha, o marcar una vuelta que se aleje más de 0,4 s de la
-  real, estampa CHEATER (girado, en rojo) durante 10 minutos; cada vuelta lo
-  desvanece un 10 %, y las vueltas falsas salen en rojo. La corona quita las
-  falsas y el sello. Con el cronómetro a cero, devuelve la última carrera.
-- **Cuenta atrás:** empieza en 5 minutos. Parada, ↑↓ la pone con los imanes
-  del segundero (0, 5, 10, 15, 20, 25, 30 y 45 s), A + ↑↓ con los del minutero
-  (de 1 en 1 hasta 5 min, de 5 hasta 30, de 15 hasta 2 h, luego horas) y
-  B + ↑↓ por horas; mantener repite. Como mucho, un día. A cero, la corona
-  devuelve la última duración puesta.
-- **Reloj de arena:** la misma cuenta atrás, en un reloj de arena. La arena
-  de arriba es la raíz de la fracción que queda (dos conos). En marcha, ↑↓
-  le dan la vuelta: lo que había caído pasa a ser lo que queda.
-- **Al acabar** pita (canal cuadrado, cuatro pitidos por segundo durante un
-  minuto) y la pantalla destella; desde otra tarjeta se salta a la cuenta
-  atrás. Cualquier botón lo calla.
+- **Siguen con la consola apagada,** si el cartucho tiene reloj.
+- **Cada vuelta deja su fantasma** en la esfera, donde estaban las agujas.
+- **La corona,** con el cronómetro a cero, devuelve la última carrera; en la cuenta
+  atrás, la última duración.
+- **Al acabar la cuenta** suena un minuto, esté la tarjeta que esté. Cualquier
+  botón la calla.
 
-**Fase 4, primera parte: alarmas y guardado.**
+<img src="capturas/arena.png" width="270" alt="El reloj de arena"> <img src="capturas/arena_vuelta.png" width="270" alt="El reloj de arena, dándose la vuelta"> <img src="capturas/tramposo.png" width="270" alt="El sello CHEATER">
 
-Las tarjetas principales son ahora dos, el reloj y las alarmas: ← → pasan de
-una a otra, y SELECT va a los cronómetros y vuelve a la última de ellas
-(hasta la fase 7).
+El reloj de arena es de 3, 5, 10 o 15 minutos. Dándole la vuelta en marcha, lo que
+había caído es lo que queda. Y el cronómetro no se deja engañar: darle una vuelta
+de cuerda en marcha, o marcar una vuelta falsa, deja un sello de CHEATER durante
+diez minutos. La corona lo quita.
 
-- **La tarjeta de alarmas:** la lista, por hora. A la derecha, la esfera con
-  la hora de la seleccionada y, en la ventana, cuánto falta («EN 7H12»).
+## Ajustes
 
-  | Botón | Hace |
-  |---|---|
-  | ↑ ↓ | Elige la alarma |
-  | A | La edita |
-  | R | Una nueva, a la próxima hora en punto |
-  | L | La enciende o la apaga |
+START, desde el reloj. L y R cambian de pestaña, ↑ ↓ eligen y ← → cambian; a la
+derecha se ve cómo queda. En los sonidos, A los hace oír.
 
-  Al apagar una que se repite, durante 4 s se ofrece «L SOLO PRÓXIMA»: otra
-  L la deja encendida y se salta solo la siguiente vez (la burbuja de
-  Android). Una alarma de una vez se apaga sin más.
-- **El editor**, campo a campo como al poner en hora:
+<img src="capturas/ajustes_reloj.png" width="400" alt="Ajustes: Reloj"> <img src="capturas/ajustes_esfera.png" width="400" alt="Ajustes: Esfera">
 
-  | Botón | Hace |
-  |---|---|
-  | L R | Campo anterior / siguiente |
-  | Hora: ↑↓, A+↑↓ | Minuto, hora |
-  | Hora: ← →, A | Cuál de sus horas (hasta 4); A añade una o quita la que se ve |
-  | Días: ← →, A, ↑↓ | El día, ponerlo o quitarlo; cada día, laborables, fin de semana, una vez |
-  | Posponer | Nada, 5 o 10 minutos |
-  | Límite | Sin límite, o 1, 2, 3, 5 o 10 veces |
-  | Borrar | A |
-  | START / B | Guarda (y la enciende) / sale sin guardar |
-- **Cuando suena:** pita y destella, desde cualquier tarjeta, hasta 3 minutos.
-  **L o R** la pospone; **L+R** la apaga (con la tapa de la SP cerrada son los
-  únicos botones a mano). Una sola tecla espera 150 ms por si llega la otra; si ya no se puede
-  posponer (sin posponer, o en su límite), L o R la apaga sin más.
-  Una alarma de una vez se apaga sola cuando han sonado todas sus horas.
-- **En la tarjeta del reloj:** la siguiente alarma (o la pospuesta) en el
-  panel, y un punto en el borde de la esfera por cada una que suena en las
-  próximas 12 horas, donde estará la horaria.
-- **Guardado en la SRAM del cartucho:** las alarmas, la última duración de la
-  cuenta atrás y el desfase del RTC cuando no se deja escribir (mGBA).
-  Se escribe al cambiar algo.
-
-**Fase 4, segunda parte: calendario y recordatorios.**
-
-Las tarjetas principales son tres: ← desde el reloj abre el calendario, →
-las alarmas.
-
-- **El calendario** ocupa toda la pantalla: el mes, semanas de lunes a
-  domingo, y en cada día su número, su luna (a mediodía) y un punto por los
-  recordatorios, amarillo antes de mediodía y azul después. Hoy va resaltado.
-
-  | Botón | Hace |
-  |---|---|
-  Se abre hojeando los meses; A baja el cursor a los días (fase 7).
-
-  | Botón | Hojeando | En los días |
-  |---|---|---|
-  | ↑↓ | Mes anterior / siguiente | Una semana |
-  | ← → | → vuelve al reloj | Un día |
-  | L R | Mes anterior / siguiente | Mes anterior / siguiente |
-  | START | Hoy | Hoy |
-  | A | Baja a los días | Abre el día |
-  | B | Vuelve al reloj | Sube a los meses |
-- **El día:** sus recordatorios por hora, a la izquierda; en la esfera, un
-  punto por cada uno y las agujas en el elegido. ↑↓ elige, A edita, R crea
-  uno (a la próxima hora en punto) y B vuelve al mes.
-- **El editor de recordatorios**, campo a campo como el de alarmas:
-
-  | Campo | Botones |
-  |---|---|
-  | Hora | ↑↓ el minuto, A+↑↓ la hora |
-  | Fecha | ↑↓ el día, A+↑↓ el mes |
-  | Nombre | A abre el teclado |
-  | Suena | A: suena, o solo marca el calendario y el día |
-  | Aviso | A la hora, 5', 10', 15', 30', 1 h, 2 h, un día o una semana antes |
-  | Repetir | Una vez, cada semana, cada mes, cada año |
-  | Borrar | A |
-- **El teclado** (también para el nombre de las alarmas, que ahora lo
-  tienen): 7×6 teclas con la Ñ, dígitos, punto, guion, espacio, borrar y OK.
-  La cruceta mueve, A escribe, B borra, START (u OK) vale. Hasta 12 letras.
-- **Cuando suena un recordatorio** pita y destella como una alarma, con su
-  hora y su nombre; no se pospone: L o R lo apaga. Uno que suena a la misma
-  hora que una alarma suena después de ella.
-- **En la tarjeta del reloj,** los recordatorios que suenan en las próximas
-  12 horas son puntos amarillos en el borde, junto a los de las alarmas.
-- **Guardado, versión 2:** se añaden los recordatorios (hasta 40) y los
-  nombres. Una partida de la versión 1 se lee y se reescribe en la nueva sin
-  perder las alarmas. Los de una vez se borran solos a los 366 días.
-
-**Fase 5, primera parte: la esfera digital.**
-
-La tarjeta del reloj tiene ahora dos esferas, las agujas y la digital:
-**L o R** pasa de una a otra. Las dos se guardan, con el mecanismo elegido.
-
-- **La esfera digital:** la hora grande, los segundos pequeños, la fecha y
-  la siguiente alarma. **↑ ↓** cambia el mecanismo:
-
-  | Mecanismo | Cómo cambia un número |
-  |---|---|
-  | Segmentos | Barras encendidas, con las apagadas tenues detrás |
-  | Imprenta | Cifras de trazo, sin mecanismo |
-  | Paletas | La hoja de arriba cae sobre su bisagra y rebota (640 ms) |
-  | Rodillos | El tambor gira con un muelle que se pasa un poco (520 ms) |
-  | Lumitime | Neón tras un obturador que barre la cifra (540 ms); los segundos son la estrella de los dos discos |
-
-  ← → siguen llevando al calendario y a las alarmas, y START a poner en
-  hora.
-- **Guardado, versión 3:** la esfera y el mecanismo.
-
-**Fase 5, segunda parte: el reloj de sol.**
-
-La tercera esfera (**L o R** hasta llegar a ella). Un reloj horizontal,
-redondo, puesto como debe, con el mediodía hacia el polo:
-
-- **Las líneas horarias son las de la latitud** (tan θ = sen φ · tan H),
-  con sus números romanos y las medias horas en el borde.
-- **La sombra cae donde la pone el sol**, tan larga como la hace, y de
-  noche no hay. En el ecuador el reloj no sirve, y lo dice.
-- **Sin lema:** el del día, en latín, ocupaba el borde; quitado para que
-  la placa sea más grande (radio 76, probado en la SP).
-- **A** enciende la sombra azul de la hora oficial: donde caería la
-  sombra si el sol llevara la hora del reloj. La distancia entre las dos
-  es la ecuación del tiempo, el sitio dentro del huso y el horario de
-  verano.
-- **A la izquierda, la hora solar**, el lugar y la salida y puesta del sol
-  (o el sol de medianoche, o la noche polar).
-- **↑ ↓ cambian el lugar**, entre 58 ciudades: las españolas primero, y el
-  resto del mundo de oeste a este. Cada una lleva su huso y su horario de
-  verano, que hacen falta porque el RTC guarda la hora local y el cielo va
-  en hora universal.
-- **El sol** es el `Ephemeris` de Android: la órbita de la Tierra por
-  Kepler, precesión, oblicuidad y ΔT. En doubles, que la consola hace por
-  software, así que se calcula una vez por minuto.
-- **Guardado, versión 4:** el lugar y la sombra azul.
-
-**Fase 5, tercera parte: el nocturnal.**
-
-Cuando se pone el sol, el reloj de sol no tiene sombra. Con el crepúsculo
-aparece encima un nocturnal, que da la hora por las estrellas. Empieza a
-verse con el sol 2° bajo el horizonte y lo cubre todo a los 10°:
-
-- **El cielo de verdad alrededor del polo que se ve desde el lugar.** Son
-  426 estrellas del Bright Star Catalogue, llevadas a la fecha por la
-  precesión y giradas por la hora sidérea. Cada una tiene el color de su
-  temperatura, y el suelo tapa lo que está bajo el horizonte.
-- **Las figuras**, tenues, debajo de las estrellas.
-- **El brazo** pasa por las Guardas de la Osa Mayor (en el sur, por Acrux).
-  Donde corta el anillo de horas, girado para la fecha, se lee la hora del
-  sol. Las horas de noche del anillo se encienden.
-- **SEPTENTRIO o MERIDIES** al pie, según el hemisferio.
-- **El panel** sigue dando la hora solar de noche.
-
-El minuto se redibuja en poco más de un fotograma. La placa, el cielo y el
-anillo se dibujan una vez por lugar y día, y luego cada minuto solo lo que
-se mueve. Los bucles por píxel van en IWRAM, en ARM y con enteros.
-
-Fuera de la fase 5 quedan el reloj de un electrón y, de momento, las
-burbujas del reloj mundial.
-
-**Fase 6, primera parte: el hemisferio.**
-
-La cuarta esfera: la Tierra como reloj. No hay manecillas. El sol está
-clavado a la derecha y el mundo gira debajo; el punto rojo, donde estás,
-da una vuelta al día. Visto desde el polo norte gira al revés que un
-reloj, y desde el sur, como uno.
-
-- **Tres vistas, con A:** sobre el polo norte, bajo el polo sur (cada una
-  un hemisferio, con el anillo de las 24 horas del sol alrededor) y el
-  globo, inclinado 24°.
-- **Los mapas de la NASA:** el Blue Marble del mes, con su nieve, y la
-  Tierra de noche con sus luces. Se iluminan por donde está el sol en lo
-  alto, con el crepúsculo de Android.
-- **La luna** en el anillo, a la hora de su meridiano y con su fase.
-- **Tú**, con cuentas rojas hasta tu hora de sol y azules hasta la hora
-  de tu reloj. La distancia entre las dos es tu huso.
-- **↑ ↓ el lugar**, el mismo que el del reloj de sol.
-- **El panel:** la hora del reloj, el lugar, la hora del sol allí y la
-  vista.
-- **Guardado, versión 5:** la vista.
-
-El mundo se redibuja cada minuto (gira un cuarto de grado) en unos 9
-fotogramas. El anillo y el sol se dibujan una vez por vista. Los mapas,
-512×256 a 256 colores, ocupan 1,7 MB de la ROM, que pasa a pesar 1,9 MB.
-
-La ROM pone ahora los estados de espera del cartucho que usan los juegos
-comerciales (WAITCNT 0x4317: ROM 3/1 con prefetch). Antes se quedaban en
-los del arranque, más lentos.
-
-Tras probarlas en la SP, las esferas redondas crecen: el reloj de sol y
-el nocturnal pasan de radio 68 a 76 (sin el lema del borde), y el
-hemisferio, de 56 a 62 en los polos y de 67 a 76 en el globo.
-
-**Fase 6, segunda parte: el orrery.**
-
-La quinta esfera, a la izquierda de las manecillas con L: el sistema
-solar como un mecanismo, con un solo eje para todo.
-
-- **Ocho planetas y la Luna**, en anillos equidistantes alrededor del
-  sol, desde el equinoccio de 2000 a la derecha, girando al revés que un
-  reloj. Las órbitas son elipses de verdad: la ecuación de Kepler con los
-  elementos de Standish (de 3000 a. C. a 3000 d. C.), los términos de
-  Júpiter y Saturno entre sí y cada órbita tumbada sobre la eclíptica. La
-  Luna, con sus trece desigualdades mayores.
-- **↑ ↓ dan cuerda al tiempo:** un día por pulsación; mantenidos, cada vez
-  más rápido, hasta veinte años por paso. Todos los planetas a la vez, cada
-  uno a la velocidad de su año: Mercurio da vueltas mientras Neptuno
-  apenas se mueve. **A vuelve a hoy**, acelerando y frenando como la cuerda. Del año 1 al 2999.
-- **Tres planetas o más en 12°** se marcan con una línea desde el sol y
-  «3 EN LÍNEA» en el panel.
-- **El panel:** el año, la fecha (con su día de la semana) y cuántos días
-  de hoy.
-- **Recortes:** el zoom y el año de días alrededor, arrastrar un planeta,
-  los cometas, el futuro lejano (el sol rojo y Mercurio tragado), las
-  voces del cielo, el zodiaco y el año escrito en la escritura de su
-  época.
-- La cuerda no se guarda en el cartucho: al encender, hoy.
-
-**Fase 7: la navegación.**
-
-Las seis tarjetas son una rejilla, como en Android:
-
-```
-CALENDARIO      ESFERA        ALARMAS
-RELOJ DE ARENA  CRONÓMETRO    CUENTA ATRÁS
-```
-
-- **← →** van por la fila, donde la tarjeta no usa la cruceta para otra
-  cosa (en el calendario, mientras se hojean los meses). Sin dar la vuelta:
-  en los bordes no hacen nada.
-- **SELECT** pasa a la otra fila, en la misma columna: de la esfera al
-  cronómetro, de las alarmas a la cuenta atrás, del calendario al reloj de
-  arena.
-- **La tarjeta nueva entra deslizándose** desde donde está, frenando, en
-  una sexta de segundo; la vieja se queda debajo.
-- **Un mapa** de 3×2 cuadritos en la esquina de abajo a la derecha dice en
-  qué tarjeta estás.
-- **L R** siguen cambiando de esfera en la tarjeta del medio, y los
-  editores no cambian: B sale, START guarda.
-
-**El horario de verano**, por fin: el RTC guarda la hora local y no sabe
-de veranos, así que el reloj recuerda en qué desfase está esa hora
-(guardado, versión 6) y, el minuto en que su lugar cambia de hora, se
-adelanta o se atrasa una hora él solo, con las reglas de `place.c` (UE,
-EE. UU., Australia, Nueva Zelanda, Chile, Egipto). Al poner en hora, o al
-cambiar de lugar en el reloj de sol o el hemisferio, toma el desfase de
-ese lugar en ese momento. El orrery usa ya tu lugar, no Madrid.
-
-**Fase 8: los ajustes.**
-
-START, en la tarjeta de la esfera, abre los ajustes (suben desde abajo).
-A la izquierda, la lista; a la derecha, el reloj en marcha con lo elegido
-puesto, así que cada cambio se ve en el acto.
-
-| Fila | ← → |
+| Reloj | |
 |---|---|
-| Hora | A: poner en hora, y de vuelta a los ajustes |
-| Lugar | Las 59 ciudades (el mismo del reloj de sol y el hemisferio) |
-| Tema | Medianoche, marfil, neón, terminal, atardecer, día |
-| Forma | Redonda, cuadrada, hexágono, octógono, dodecágono |
+| Hora | A: poner en hora |
+| Lugar | Tu ciudad, entre 677 |
+| Ciudad 1 a 4 | Las que se ven junto al reloj |
+| Nochevieja | Si se celebra; A la ensaya |
+
+| Esfera | |
+|---|---|
+| Tema | Medianoche, marfil, neón, terminal, atardecer o día |
+| Forma | Redonda, cuadrada, hexágono, octógono o dodecágono |
 | Horas | 12 o 24 |
-| Números | Arábigos (en 24 horas, en letra pequeña), romanos (en 24 horas, cada tres), ninguno |
+| Números | Arábigos, romanos o ninguno |
+| Segundero | De cuarzo (a saltos), mecánico (a pasitos) o continuo |
+| Fecha, Sol y luna | Si se ven en la esfera |
 
-↑↓ eligen fila; B o START vuelven a la esfera. Todo se guarda al cambiar
-(versión 7). El tema y la forma los llevan todas las esferas de agujas;
-las horas y los números, las que dan la hora (no los cronómetros, que
-cuentan minutos). Las marcas de alarmas y recordatorios siguen a las 24
-horas.
+<img src="capturas/ajustes_sonido.png" width="400" alt="Ajustes: Sonido"> <img src="capturas/ajustes_noche.png" width="400" alt="Ajustes: Noche">
 
-Cada paso de la cuerda se dibuja en unos 2 fotogramas. Las efemérides
-van en enteros: ángulos en vueltas de 32 bits, senos de tabla
-interpolados, arcotangentes por CORDIC y las longitudes medias en 64
-bits. En dobles por software tardaban 9 fotogramas.
+| Sonido | |
+|---|---|
+| Campanadas | A la hora, y la media, y los cuartos |
+| Campana | De pared, de barco (guardias de cuatro horas), gong, pitidos o cuerno |
+| Tictac | Con las agujas |
+| Bip | Uno o doble cada segundo, con los dígitos |
+| Tarjetas | El golpe de las paletas |
+| Alarmas | Crecientes, o fuertes desde el principio |
+
+| Noche | |
+|---|---|
+| Dormir ahora | La tarjeta de [dormir](#dormir) |
+| Dormir sola | Al minuto, a los 5, a los 15 o a la hora de no tocarla |
+| Atenuar | Un poco o mucho |
+| Sonidos | Los del reloj: igual, bajos o ninguno. Las alarmas suenan siempre |
+| Desde las, Hasta las | Qué horas son de noche |
+
+**Los lugares** se eligen sobre un mapa con su día y su noche: ↑ ↓ de uno en uno,
+← → por páginas, L y R por letras.
+
+<img src="capturas/lugares.png" width="400" alt="La lista de lugares, con su mapa"> <img src="capturas/en_hora.png" width="400" alt="Poner en hora">
+
+## Dormir
+
+<img src="capturas/dormir.png" width="480" alt="La tarjeta de dormir: a oscuras o dormida">
+
+START y luego SELECT, o **Noche → Dormir ahora**. Dormida, la consola apenas gasta,
+y se despierta con cualquier botón.
+
+Para que además la despierte una alarma, el cartucho tiene que saber llamarla, y
+casi ninguno sabe. El programa lo averigua solo y lo dice. Si no puede, deja elegir:
+
+- **A oscuras:** la pantalla se apaga pero la consola sigue despierta. Gasta más, y
+  la alarma suena.
+- **Dormida:** gasta lo mínimo, y la alarma no suena.
+
+## Nochevieja
+
+<img src="capturas/campanadas.png" width="400" alt="Las campanadas: quedan once uvas"> <img src="capturas/feliz.png" width="400" alt="Feliz 2027, con confeti">
+
+El 31 de diciembre nieva todo el día sobre el reloj. En los últimos doce minutos
+las horas se convierten en uvas, y a medianoche suenan la bola, los cuartos y las
+doce campanadas de la Puerta del Sol.
+
+Se puede ver cualquier día: **START → Reloj → Nochevieja → A**. B lo termina.
+
+## La hora
+
+- **Quién la lleva:** el reloj del cartucho, también con la consola apagada. Si el
+  cartucho no deja que se le escriba la hora, el programa guarda la diferencia.
+- **Ponerla:** START → Reloj → Hora. L y R eligen el campo, ↑ ↓ mueven el minutero
+  y A + ↑ ↓ la aguja de las horas. Al guardar, los segundos empiezan en cero.
+- **El horario de verano** se cambia solo, con las reglas de tu ciudad.
+- **Al cambiar de lugar** a uno con otra hora, pregunta si el reloj cambia con él o
+  ya estaba en la de allí.
+
+## Estado
+
+Todo lo que cuenta este manual está hecho.
+
+- **En una GBA SP** (AGS-101) con un EZ-Flash IV se han probado las tarjetas, las
+  esferas menos la Luna, las alarmas, el calendario y los primeros ajustes, tal
+  como estaban antes del aspecto actual.
+- **Solo en el emulador** se han probado el aspecto actual, los sonidos, dormir y
+  despertar, las otras ciudades, los ajustes de Sonido y Noche, el amanecer, la
+  misión, Nochevieja y la Luna.
+
+En reposo, cada tarjeta usa entre el 1 y el 4 % del procesador (el reloj de arena,
+un 14 %); el resto del tiempo está parado.
 
 ## Compilar
-
-```bash
-make
-```
-
-Pasa las pruebas del núcleo (con AddressSanitizer y UBSan) y deja las
-pantallas en `build/png/`.
 
 ```bash
 make gba
 ```
 
-Deja `build/weirdclock.gba`, que arranca en hardware.
+Deja la ROM en `build/weirdclock.gba`.
 
 ```bash
-make shots
+make test
 ```
 
-La ROM en mGBA, con el RTC activado, pulsando botones y sacando fotos a
-`build/shots/`. Con `NORTC=1 ./tools/shots.sh build/weirdclock.gba
-build/shots_nortc` se ve sin RTC.
+Las pruebas del núcleo, en el ordenador, con AddressSanitizer y UBSan.
+
+Hacen falta `gcc`, ImageMagick, Python 3 con Pillow y numpy, y
+`arm-none-eabi-gcc`. En Ubuntu:
 
 ```bash
-SCENE=alarmas ./tools/shots.sh build/weirdclock.gba build/shots_a
+sudo apt install gcc make imagemagick python3-pil python3-numpy gcc-arm-none-eabi libnewlib-arm-none-eabi libmgba-dev ffmpeg
 ```
 
-El escenario de las alarmas: crea dos para dentro de tres y cuatro minutos,
-reinicia el emulador para comprobar el guardado, y espera a que suenen
-(unos cinco minutos). Cada pasada empieza con la partida en blanco.
+## El banco de pruebas
 
-```bash
-SCENE=calendario ./tools/shots.sh build/weirdclock.gba build/shots_c
-```
+[`tools/bench/`](tools/bench/) ejecuta la ROM con `libmgba`, sin pantalla y
+fotograma a fotograma: pulsa botones en el fotograma exacto, saca fotos, graba el
+sonido y mide el procesador. Un minuto de reloj tarda un segundo.
 
-```bash
-SCENE=digital ./tools/shots.sh build/weirdclock.gba build/shots_d
-```
+| Orden | Hace |
+|---|---|
+| `make shots` | Recorre todas las pantallas y deja las fotos en `build/shots/` |
+| `make wakes` | Comprueba que suena todo lo que tiene que sonar: dormida, en los cambios de hora y con varias cosas a la vez |
+| `make measure` | Mide cuánto procesador usa cada tarjeta y cuánta pila |
+| `make pictures` | Vuelve a hacer las capturas de este manual |
+| `make film` | Hace un vídeo de la ROM, con su sonido |
 
-El de la esfera digital: los cinco mecanismos con las medidas en pantalla,
-el cambio de minuto en las paletas, y el emulador reiniciado (se guarda).
+Lo que se le puede pedir está al principio de
+[`tools/bench/bench.c`](tools/bench/bench.c).
 
-```bash
-SCENE=sol ./tools/shots.sh build/weirdclock.gba build/shots_s
-```
+## El reloj del cartucho en mGBA
 
-El del reloj de sol: Madrid, el cambio de minuto (de noche, con el
-nocturnal), McMurdo con su sol de medianoche, la sombra azul, el
-redibujado del minuto y el emulador reiniciado.
-
-```bash
-SCENE=hemi ./tools/shots.sh build/weirdclock.gba build/shots_h
-```
-
-El del hemisferio: las tres vistas, el cambio de minuto, McMurdo y el
-emulador reiniciado.
-
-```bash
-SCENE=orrery ./tools/shots.sh build/weirdclock.gba build/shots_o
-```
-
-El del orrery: tres días adelante, la cuerda mantenida, hacia atrás, A a
-hoy y R de vuelta a las manecillas.
-
-El del calendario: cambia de mes, crea un recordatorio con nombre para
-dentro de dos o tres minutos y otro que solo marca, reinicia el emulador,
-espera a que suene, lo apaga y lo borra (unos tres minutos).
-
-Herramientas: `gcc`, ImageMagick, `arm-none-eabi-gcc` (en Ubuntu,
-`gcc-arm-none-eabi` y `libnewlib-arm-none-eabi`), y para las fotos
-`mgba-sdl`, `xvfb` y `xdotool`.
-
-## El RTC en mGBA
-
-mGBA solo activa el reloj del cartucho en los juegos que conoce (Pokémon,
-Boktai) o en los que su `config.ini` nombra por código de juego. El de esta
-ROM es `CWCE`:
+mGBA solo activa el reloj en los juegos que conoce, o en los que nombra su
+`config.ini`. El código de esta ROM es `CWCE`:
 
 ```ini
 [override.CWCE]
 hardware=1
 ```
 
-`tools/shots.sh` lo hace en una configuración temporal. mGBA no deja
-escribir el chip: la ROM lo comprueba leyendo después de escribir, y si no
-cambió se guarda la diferencia (como hacen los Pokémon, que nunca escriben
-el chip). Por ahora esa diferencia vive en la RAM; con el guardado (fase 4)
-irá al cartucho.
-
 ## Estructura
 
-- `src/`: el núcleo, C99 sin nada de GBA.
-  - `render.c`, `font.c`, `sintab.h`: el dibujo de la maqueta.
-  - `civil.c`: fechas.
-  - `setclock.c`: la lógica de poner en hora.
-  - `wind.c`, `spring.h`: la cuerda y el muelle.
-  - `chrono.c`: cronómetro, vueltas y trampas, cuenta atrás, imanes y reloj
-    de arena, en milisegundos y sin dibujo.
-  - `alarm.c`: las alarmas y cuándo suenan; `alarmui.c`, su tarjeta, su
-    editor y la pantalla de sonar.
-  - `reminder.c`: los recordatorios y cuándo caen; `remindui.c`, el día y
-    su editor; `calendar.c`, el mes con sus lunas; `keyboard.c`, el
-    teclado.
-  - `digital.c`: la esfera digital y sus mecanismos; `mechtab.h`, cómo se
-    mueven (`tools/gen_mech.py`).
-  - `place.c`: las ciudades, sus husos y sus horarios de verano.
-  - `sun.c`: dónde está el sol; `sundial.c`, el reloj de sol;
-    `nocturnal.c`, el nocturnal (estrellas en `startab.h`, de
-    `tools/gen_stars.py`).
-  - `hemisphere.c`: la Tierra como reloj; sus mapas y proyecciones salen
-    de `assets/earth/` con `tools/gen_earth.py` (la cabecera
-    `earthtab.h` va en git; el binario se genera al compilar).
-  - `save.c`: lo guardado, empaquetado con suma de control.
-  - `screens.c`: lo que hay en cada pantalla.
-- `gba/`: la consola.
-  - `main.c`: el bucle, la hora y el dibujo por rectángulos.
-  - `rtc.c`: el chip S-3511.
-  - `sound.c`: el pitido de la alarma.
-  - `sram.c`: la SRAM del cartucho.
-  - `crt0.s`, `gba.ld`: del Tetris, con un hueco en 0x0C0–0x0CF para el
-    puerto del RTC.
-- `host/`: las pantallas a PNG en el PC.
-- `tests/`: las pruebas del núcleo.
-- `tools/`: `gbafix` (devkitPro, LGPL), la tabla de senos, la matriz del
-  muelle (`gen_spring.py`) y las fotos en mGBA.
+| Carpeta | Qué hay |
+|---|---|
+| `src/` | El núcleo, en C99 y sin nada de la consola: dibujo, texto, fechas, alarmas, efemérides, formularios |
+| `gba/` | La consola: el bucle, las tarjetas, el reloj del cartucho, el sonido, el guardado, dormir |
+| `tests/` | Las pruebas del núcleo |
+| `tools/` | Lo que genera las tablas, los tipos, los mapas y los sonidos; y el banco |
+| `assets/` | Los mapas, la Luna, los iconos, las grabaciones y lo generado que va en la ROM |
+| `host/` | Las pantallas a PNG, sin consola |
+| `mockup/` | La maqueta con la que se decidió cómo dibujar, tal como quedó |
+
+Cada `.h` empieza explicando qué hace su módulo. Las decisiones y sus porqués
+están en [`PLAN.md`](PLAN.md).
+
+## Créditos y licencias
+
+- **Mapas de la Tierra:** NASA, Blue Marble y luces nocturnas. Dominio público.
+- **La Luna:** NASA's Scientific Visualization Studio,
+  [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720). Dominio público.
+- **Las estrellas:** Hoffleit y Warren, *The Bright Star Catalogue*.
+- **Husos y horarios de verano:** base de datos de zonas horarias de la IANA.
+  Dominio público.
+- **Los lobos:** National Park Service y MSU Acoustic Atlas / Jennifer Jerrett,
+  grabados en Yellowstone. Dominio público.
+- **El bebé:** grabación de «the_yura», en Wikimedia Commons. CC0.
+- **Tipos de letra:** Roboto (Apache 2.0) y Noto Serif (SIL OFL 1.1), de Google.
+- **`gbafix`:** devkitPro. LGPL.
+
+Los demás sonidos están calculados, como en la app.

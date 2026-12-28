@@ -4,7 +4,8 @@
  *   mksav OUT NAME=VALUE...
  *
  * place= and city= (up to four) take a place by its name, as it is written
- * in the program; the numbers are save.h's. alarm=HHMM is one more alarm, of
+ * in the program, and there as in a label a _ is a space; the numbers are
+ * save.h's. alarm=HHMM is one more alarm, of
  * every day, and what follows is that one's: label= days= dawn= mission=
  * snooze= sound=; and rem=YYYYMMDDHHMM one more reminder, with its label=. */
 #include <stddef.h>
@@ -41,6 +42,7 @@ int main(int argc, char **argv)
         char *v = strchr(argv[i], '=');
         int known = 0;
         if (v) *v++ = 0;
+        for (char *p = v; p && *p; p++) if (*p == '_') *p = ' ';
         if (v && !strcmp(argv[i], "place")) { d.place = place_named(v); continue; }
         if (v && !strcmp(argv[i], "city") && cities < CITIES) { d.city[cities++] = place_named(v); continue; }
         if (v && !strcmp(argv[i], "alarm") && alarms < MAX_ALARMS) {

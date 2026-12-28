@@ -5,7 +5,7 @@
  * the middle, with nothing else; the chronographs with their readout and
  * their laps in a column beside them; the glass with its lengths on one
  * side and what is left on the other. What a button does is told by the
- * hints that come and go over it (gba/hints.c), never by the card.
+ * hints that come and go over it (gba/help.c), never by the card.
  *
  * A screen is drawn in two layers: what stands still (page, dial without
  * hands) once into a cache, and what changes as rectangles over it. This

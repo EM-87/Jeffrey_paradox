@@ -2,10 +2,10 @@
  * what will become of it.
  *
  * Asleep the console spends next to nothing, and nothing in it goes on: it
- * is the cartridge's clock that has to wake it, down a wire that most
- * cartridges do not have (gba/power.h). With it there is nothing to choose.
- * Without it, and something to ring, there is: awake with the screen dark,
- * and it rings; or asleep, and it does not. The first is the one offered. */
+ * is the cartridge that has to wake it, and hardly any does (gba/power.h).
+ * With one that does there is nothing to choose. Without, and something to
+ * ring, there is: awake with the screen dark, and it rings; or asleep, and
+ * it does not. The first is the one offered. */
 #ifndef NAPUI_H
 #define NAPUI_H
 

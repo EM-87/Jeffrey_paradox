@@ -1,5 +1,5 @@
 /* wind.h — winding the hands on the clock card, and the spring that
- * brings them back (PLAN.md, phase 2).
+ * brings them back.
  *
  * As on the phone (ClockView, 40.40): winding moves a single offset added
  * to the time shown. While a hand is held the time shown stands still; let

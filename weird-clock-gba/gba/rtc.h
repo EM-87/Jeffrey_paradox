@@ -1,9 +1,8 @@
 /* rtc.h — the cartridge's real-time clock, a Seiko S-3511 on the GPIO port.
  *
  * The chip Pokémon Ruby, Sapphire and Emerald and Boktai carry, and which
- * the cartridges sold as "with RTC" copy. It keeps local time (PLAN.md: the
- * RTC has no zones; UTC or local is an open question, and this is local,
- * as Pokémon does it), in packed BCD, years 2000..2099.
+ * the cartridges sold as "with RTC" copy. It keeps local time, as Pokémon has
+ * it (PLAN.md, "La hora"), in packed BCD, years 2000..2099.
  */
 #ifndef RTC_H
 #define RTC_H

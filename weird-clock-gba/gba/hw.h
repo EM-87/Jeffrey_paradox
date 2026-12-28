@@ -33,7 +33,7 @@
 #define IRQ_VBLANK 0x0001
 #define IRQ_TIMER1 0x0010
 #define IRQ_KEYS   0x1000
-#define IRQ_PAK    0x2000        /* the cartridge's line, pin 31 */
+#define IRQ_PAK    0x2000        /* the cartridge's line */
 /* What the BIOS keeps at the top of its memory: which interrupts have been
  * seen, for its own waits, and where the handler is. */
 #define BIOS_IF   REG16(0x03007FF8)
