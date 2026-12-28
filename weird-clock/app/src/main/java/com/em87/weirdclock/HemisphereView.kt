@@ -316,7 +316,9 @@ class HemisphereView @JvmOverloads constructor(
     /**
      * Whether the sky that is behind the world is seen there — see
      * [SkyBehind]. Not unless it is asked for, and not on a widget, which
-     * has the wallpaper behind it.
+     * has the wallpaper behind it. Nor with the solar system beside it,
+     * which has none: one half of the glass with stars and the other
+     * without is a line down the middle of what is one piece of space.
      */
     var stars: Boolean = false
         set(value) {
@@ -324,6 +326,8 @@ class HemisphereView @JvmOverloads constructor(
             field = value
             invalidate()
         }
+
+    private fun starry(): Boolean = ground && stars && dayBeside == null
 
     private val behind by lazy { Nocturnal.Paints() }
 
@@ -557,6 +561,7 @@ class HemisphereView @JvmOverloads constructor(
 
     /** What the sky beside this world calls the day the two are at, or null for one that says so itself: see [woundDay]. */
     var dayBeside: (() -> String?)? = null
+        set(value) { field = value; invalidate() }
 
     /** For the tests and the widget: pretend it is this instant. */
     internal var atMs: Long? = null
@@ -2422,7 +2427,7 @@ class HemisphereView @JvmOverloads constructor(
         follow(ms, -subLon + pin)
         bake(-subLon + pin, ms)
         refine(-subLon + pin)
-        if (ground && stars) {
+        if (starry()) {
             Hemisphere.amongStars(view, Ephemeris.sunRightAscensionDeg(ms), pin, hereLat(), behind.turn)
             SkyBehind.draw(canvas, w, h, r, ms, if (moonOnRim()) null else moonMs(ms), behind)
         }

@@ -56,12 +56,13 @@ class GlobeShortCutTest {
     private val here = 41.4
     private val east = 2.2
 
-    private fun globe(which: Hemisphere.View, ms: Long, pinned: Double): HemisphereView =
+    private fun globe(which: Hemisphere.View, ms: Long, pinned: Double, space: Boolean = true): HemisphereView =
         HemisphereView(context).apply {
             theme = ClockThemes.MIDNIGHT
             view = which
             atMs = ms
             sunAt = pinned
+            ground = space
             located = true
             latitude = here
             longitude = east
@@ -134,15 +135,24 @@ class GlobeShortCutTest {
                 (((HemisphereView.DAWN - sun) / (HemisphereView.DAWN - HemisphereView.DUSK)).coerceIn(0.0, 1.0) * 255).toInt()
             }
             val reach = 1.0 + GlobeLight.AIR_REACH
-            same("the air, $name", air) { x, y ->
+
+            /** The air at a point: what the sun makes of it, and what it has [byItself] where the sun does not. */
+            fun airy(x: Double, y: Double, byItself: Boolean): Int {
                 val far = Math.hypot(x, y) * reach
-                if (far > reach) 0 else {
-                    val sun = edged(x * reach, y * reach) { a, b -> up(a, b, sub[0], 0.0)!! }
-                    val lit = ((sun - GlobeLight.AIR_DARK) / (GlobeLight.AIR_LIT - GlobeLight.AIR_DARK)).coerceIn(0.0, 1.0)
-                    val depth = if (far <= 1.0) Math.pow(1.0 - Math.sqrt(1.0 - far * far), GlobeLight.AIR_INWARD)
-                    else Math.pow(1.0 - (far - 1.0) / GlobeLight.AIR_REACH, 2.0)
-                    Math.round(GlobeLight.AIR_THICKEST * depth * lit * lit * (3.0 - 2.0 * lit) * 255.0).toInt()
-                }
+                if (far > reach) return 0
+                val sun = edged(x * reach, y * reach) { a, b -> up(a, b, sub[0], 0.0)!! }
+                val rise = ((sun - GlobeLight.AIR_DARK) / (GlobeLight.AIR_LIT - GlobeLight.AIR_DARK)).coerceIn(0.0, 1.0)
+                val lit = rise * rise * (3.0 - 2.0 * rise)
+                val depth = if (far <= 1.0) Math.pow(1.0 - Math.sqrt(1.0 - far * far), GlobeLight.AIR_INWARD)
+                else Math.pow(1.0 - (far - 1.0) / GlobeLight.AIR_REACH, 2.0)
+                val sunlit = Math.round(GlobeLight.AIR_THICKEST * depth * lit * 255.0).toInt()
+                return if (byItself) Math.round(sunlit + GlobeLight.GLOW_SHARE * GlobeLight.haze(far) * (1.0 - lit) * 255.0).toInt() else sunlit
+            }
+            same("the air, $name", air) { x, y -> airy(x, y, byItself = true) }
+            // On a widget it has only the sun's: what is behind it is not space.
+            if (pinned == 0.0) {
+                val onPaper = globe(which, ms, pinned, space = false).lightsForTest()[3]
+                same("the air on paper, $name", onPaper) { x, y -> airy(x, y, byItself = false) }
             }
             val light = Moonlight.phase(full)
             if (Moonlight.alpha(light) * 255 < 1.0) continue
@@ -155,8 +165,8 @@ class GlobeShortCutTest {
                 Math.round((Moonlight.CLOUD_ALBEDO - 1.0) * a / (1.0 - a) * 255.0).toInt()
             }
         }
-        // Each of the four, on each of the four views, was there to judge by.
-        assertEquals(seen.keys.toString(), 16, seen.size)
+        // Each of the four, and the air again, on each of the four views, was there to judge by.
+        assertEquals(seen.keys.toString(), 20, seen.size)
         for ((what, points) in seen) assertTrue("$what: nothing to judge by, $points points", points > 1000)
     }
 }

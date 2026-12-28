@@ -222,6 +222,16 @@ class SeaGlintTest {
      */
     @Test
     fun `the sun is in the sea on the glass and not on the land`() {
+        // Of a world with no mountains, whose slopes have more of the sun than the flat of the land has, and by day.
+        HemisphereView.level = true
+        try {
+            seaAndLand()
+        } finally {
+            HemisphereView.level = false
+        }
+    }
+
+    private fun seaAndLand() {
         for ((which, hours) in listOf(Hemisphere.View.GLOBE to listOf(14, 17, 19, 23, 3, 9), Hemisphere.View.SOUTH to listOf(3, 9, 16, 17))) {
             var seas = 0
             var lands = 0

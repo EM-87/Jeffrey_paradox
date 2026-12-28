@@ -132,6 +132,12 @@ class SkyBehindTest {
         // And with what is behind it somebody else's, as on a widget, none either.
         val c = picture(globe(Hemisphere.View.GLOBE, ms).apply { ground = false })
         for (y in 0 until high step 3) for (x in 0 until wide step 3) if (hypot(x - wide / 2f, y - high / 2f) > r * 1.05f) assertEquals(0, c.getPixel(x, y))
+        // Nor with the solar system beside it, which has none behind it: half
+        // the glass with stars is a line down the middle. And by itself again, all of them.
+        with.dayBeside = { null }
+        assertTrue("stars behind the world and none behind the sky beside it", picture(with).sameAs(b))
+        with.dayBeside = null
+        assertTrue("by itself again, and not all its stars", picture(with).sameAs(a))
     }
 
     /** How many of the points of [a] that are bright, off the world, are as bright in [b], there or at the next point: in an hour the sun has gone on by half of one. */

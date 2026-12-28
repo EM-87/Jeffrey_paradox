@@ -284,7 +284,7 @@ object GlobeLight {
      * a world in the sun it is a good deal less.
      */
     const val GLOW_MOST = 0.6
-    private const val GLOW_SHARE = 0.75
+    internal const val GLOW_SHARE = 0.75
 
     /**
      * How bright the shell is, seen [rho] from the middle of the world, out
@@ -299,7 +299,7 @@ object GlobeLight {
     }
 
     /** That but for the line itself, which is thinner than a point of the picture of the air and is drawn by itself: from its foot outward it fades. */
-    private fun haze(rho: Double): Double =
+    internal fun haze(rho: Double): Double =
         if (rho <= HAZE_AT) glow(rho) else HAZE_MOST * maxOf(0.0, 1.0 - (rho - HAZE_AT) / HAZE_FADES)
 
     private const val HAZE_AT = GLOW_FOOT - 0.004
