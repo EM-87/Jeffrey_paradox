@@ -45,6 +45,7 @@ typedef struct {
     int knob;                /* frames the switch's knob has left to cross */
     int again;               /* the one that rings again without having been set to, or -1 */
     u32 again_at;            /* and when */
+    u32 in[MAX_ALARMS];      /* in how many seconds each rings (nextring.h) */
 } AlarmList;
 #define KNOB_FRAMES 8
 
@@ -124,11 +125,8 @@ void alarmui_draw_ring(u16 *fb, const RingLook *r);
  * and what it is for. */
 void alarmui_draw_dawn(u16 *fb, int light, int minute, const char *label, int rings_at);
 
-/* What an alarm says of itself: "dentro de 7 h 40 min", "se salta la
- * próxima", "apagada". */
-void alarm_label(char *buf, const Alarm *a, u32 now);
-/* "07:30", when the next of all of them rings, if it is within a day: the
- * digital face's. Whether there is one. */
-int alarm_note(char *buf, const Alarms *as, u32 now);
+/* What an alarm says of itself, that rings in so many seconds: "dentro de
+ * 7 h 40 min", "se salta la próxima", "apagada". */
+void alarm_label(char *buf, const Alarm *a, u32 now, u32 in);
 
 #endif

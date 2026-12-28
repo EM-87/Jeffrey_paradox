@@ -11,6 +11,7 @@
 #include "../src/alarm.h"
 #include "../src/save.h"
 #include "../src/alarmui.h"
+#include "../src/nextring.h"
 #include "../src/reminder.h"
 #include "../src/digital.h"
 #include "../src/place.h"
@@ -531,6 +532,29 @@ static Alarm al(int h, int m, int days)
 
 static void field(u32 s, DateTime *t) { civil_from_secs(s, t); }
 
+/* Which rings next of some that are not to be changed, and when. */
+static int next_alarm(const Alarms *l, u32 now, u32 *when)
+{
+    static const Reminders none;
+    Alarms a = *l;
+    Reminders r = none;
+    NextRing n = {0};
+    next_find(&n, &a, &r, now);
+    *when = n.alarm_at;
+    return n.alarm;
+}
+
+static int next_rem(const Reminders *l, u32 now, u32 *when)
+{
+    static const Alarms none;
+    Alarms a = none;
+    Reminders r = *l;
+    NextRing n = {0};
+    next_find(&n, &a, &r, now);
+    *when = n.rem_at;
+    return n.rem;
+}
+
 static void test_alarms(void)
 {
     DateTime t;
@@ -632,13 +656,13 @@ static void test_alarms(void)
     CHECK(alarms_sorted(&l, ord) == 3 && ord[0] == 0 && ord[1] == 5 && ord[2] == 3);
     CHECK(alarms_next_id(&l) == 4);
     u32 when;
-    CHECK(alarms_next(&l, wed, &when) == 0 && when == at(2026, 7, 16, 7, 0));
+    CHECK(next_alarm(&l, wed, &when) == 0 && when == at(2026, 7, 16, 7, 0));
     l.a[0].enabled = 0;
-    CHECK(alarms_next(&l, wed, &when) == 5 && when == at(2026, 7, 16, 7, 0));
+    CHECK(next_alarm(&l, wed, &when) == 5 && when == at(2026, 7, 16, 7, 0));
     l.a[5].enabled = 0;
-    CHECK(alarms_next(&l, wed, &when) == 3 && when == at(2026, 7, 16, 9, 0));
+    CHECK(next_alarm(&l, wed, &when) == 3 && when == at(2026, 7, 16, 9, 0));
     l.a[3].enabled = 0;
-    CHECK(alarms_next(&l, wed, &when) == -1 && when == NEVER);
+    CHECK(next_alarm(&l, wed, &when) == -1 && when == NEVER);
 
     /* The rim: an alarm with two hours is two marks; a day it does not
      * ring has none; the one let off is not marked. (AlarmsOnTheRimTest,
@@ -928,9 +952,8 @@ static void test_alarmui(void)
     CHECK(e.field == F_MISSION && e.w.id == 9 && e.w.times[0] == 480 && !e.w.dawn && !e.w.mission);
 
     char buf[48];
-    alarm_label(buf, &as.a[0], wed);
+    alarm_label(buf, &as.a[0], wed, alarm_next(&as.a[0], wed) - wed);
     CHECK(!strcmp(buf, "dentro de 20 h 45 min"));
-    CHECK(alarm_note(buf, &as, wed) && !strcmp(buf, "07:00"));
 }
 
 
@@ -1029,8 +1052,8 @@ static void test_reminders(void)
     rems_month(&l, 2026, 12, &mor, &eve);
     CHECK(mor == ((1u << 4) | (1u << 11) | (1u << 18) | (1u << 25)) && eve == 1u << 25);
     u32 when;
-    CHECK(rems_next_ring(&l, at(2026, 12, 26, 10, 0), &when) == 4 && when == at(2026, 12, 26, 18, 0));
-    CHECK(rems_next_ring(&l, at(2026, 12, 26, 19, 0), &when) == -1);
+    CHECK(next_rem(&l, at(2026, 12, 26, 10, 0), &when) == 4 && when == at(2026, 12, 26, 18, 0));
+    CHECK(next_rem(&l, at(2026, 12, 26, 19, 0), &when) == -1);
     CHECK(rems_next_id(&l) == 4);
     CHECK(!rems_purge(&l, at(2027, 12, 1, 0, 0)));
     CHECK(rems_purge(&l, at(2027, 12, 28, 0, 0)) && !l.r[4].used && l.r[2].used);
@@ -2233,6 +2256,176 @@ static double orr_apart(double a, double b)
     return d < 0 ? -d : d;
 }
 
+static int any(int n)
+{
+    static unsigned seed = 7;
+    seed = seed * 1103515245u + 12345u;
+    return (int)(seed >> 16) % n;
+}
+
+/* The clock through some days, as the program keeps it: it jumps when its
+ * place does, and whatever is due rings, there and then. */
+typedef struct { long long utc; int rem, idx; } Rung;
+#define RUNG 160
+static int live(const Place *p, long long from, long long to, Alarms *l, Reminders *r, Rung *out)
+{
+    NextRing n = {0};
+    int zone = place_offset_utc(p, from), k = 0;
+    long long utc = from;
+    next_forget(&n);
+    next_find(&n, l, r, (u32)(utc + zone * 60));
+    while (k < RUNG) {
+        long long jump = place_next_change(p, utc, to + 1), next = to + 1;
+        if (n.alarm >= 0 && n.alarm_at - zone * 60 < next) next = (long long)n.alarm_at - zone * 60;
+        if (n.rem >= 0 && n.rem_at - zone * 60 < next) next = (long long)n.rem_at - zone * 60;
+        if (jump <= next && jump <= to) {
+            utc = jump + any(4);                 /* seen a little late */
+            int was = zone;
+            zone = place_offset_utc(p, utc);
+            next_jumped(&n, l, r, (u32)(utc + zone * 60), p, zone, (zone - was) * 60);
+            continue;
+        }
+        if (next > to) break;
+        if (next > utc) utc = next;
+        u32 now = (u32)(utc + zone * 60);
+        int rem = !(n.alarm >= 0 && now >= n.alarm_at);
+        out[k++] = (Rung){(long long)(rem ? n.rem_at : n.alarm_at) - zone * 60, rem, rem ? n.rem : n.alarm};
+        next_rang(&n, l, r, now, rem);
+    }
+    return k;
+}
+
+/* When a time of the wall's is, worked out the long way: the instant it says
+ * so, the first of two if that is yet to come; or, if it never does, the one
+ * that it would have. */
+static long long meant(const Place *p, long long local, long long after)
+{
+    long long last = 0;
+    for (long long utc = local - 15 * 3600; utc <= local + 15 * 3600; utc += 900) {
+        if (utc + place_offset_utc(p, utc) * 60 != local) continue;
+        last = utc;
+        if (utc > after) break;
+    }
+    if (last) return last;
+    for (long long utc = local - 15 * 3600; ; utc += 900)
+        if (utc + place_offset_utc(p, utc) * 60 > local) return local - place_offset_utc(p, utc - 900) * 60LL;
+}
+
+static int later(const void *a, const void *b)
+{
+    long long d = ((const Rung *)a)->utc - ((const Rung *)b)->utc;
+    return d ? (d > 0 ? 1 : -1) : 0;
+}
+
+/* The two nights of the year, or none: whatever there is rings once, when it
+ * is to, and in the seconds it said it would. */
+static void test_nextring(void)
+{
+    static Alarms l;
+    static Reminders r;
+    static Rung got[RUNG], want[RUNG];
+    int nights = 0, wrong = 0, said_wrong = 0;
+    for (int t = 0; t < 1200; t++) {
+        const Place *p = &PLACES[any(PLACE_COUNT)];
+        int year = 2024 + any(40), month = 1 + any(12);
+        long long from = utc_of(year, month, 1 + any(28), 0), jump = place_next_change(p, from, from + 400 * 86400LL);
+        if (jump >= from + 400 * 86400LL) { if (t % 8) continue; jump = from + 86400; }
+        else nights++;
+        /* Not from the middle of an hour that comes twice: what was missed of
+         * it by then would not be told from what has rung. */
+        int back = place_offset_utc(p, jump - 1) - place_offset_utc(p, jump);
+        from = jump - 60 * (any(t & 1 ? 2880 : 300) + (back > 0 ? back : 0) + 1);
+        long long to = from + 4 * 86400;
+        memset(&l, 0, sizeof l);
+        memset(&r, 0, sizeof r);
+        int k = 0, zone = place_offset_utc(p, from), day0 = (int)((from + zone * 60) / 86400);
+        long long local = from + zone * 60;
+        for (int i = 0; i < 6; i++) {
+            Alarm *a = &l.a[i];
+            alarm_new(a, (u16)(i + 1), 0);
+            a->days = i == 1 ? WEEKDAYS : i == 2 ? WEEKENDS : i < 4 ? ALL_DAYS : 0;
+            a->ntimes = (u8)(1 + any(3));
+            for (int j = 0; j < a->ntimes; j++) a->times[j] = (u16)(i == 3 ? any(96) * 15 : any(20) * 15);
+            /* An hour of a one-shot's is over when it has been, the first time after it is set. */
+            for (int j = 0; j < a->ntimes; j++) {
+                int twice = 0;
+                for (int m = 0; m < j; m++) twice |= a->times[m] == a->times[j];
+                if (twice) continue;
+                for (int d = day0 - 1; d < day0 + 6; d++) {
+                    long long at = d * 86400LL + a->times[j] * 60, utc = meant(p, at, from + 1);
+                    if (!alarm_rings_on(a, civil_weekday(d)) || utc <= from + 1) continue;
+                    if (utc <= to) want[k++] = (Rung){utc, 0, i};
+                    if (alarm_once(a)) break;
+                }
+            }
+        }
+        for (int i = 0; i < 5; i++) {
+            DateTime d;
+            civil_from_secs((u32)((day0 + any(4)) * 86400u), &d);
+            rem_new(&r.r[i], (u16)(i + 1), d.year, d.month, d.day, any(20) * 15);
+            r.r[i].repeat = i == 4 ? REPEAT_WEEKLY : REPEAT_NEVER;
+            long long utc = meant(p, rem_first(&r.r[i]), from);
+            if (utc > from && utc <= to) want[k++] = (Rung){utc, 1, i};
+        }
+        qsort(want, (size_t)k, sizeof *want, later);
+        /* What each says of itself, before anything rings. */
+        NextRing n = {0};
+        Alarms la = l;
+        Reminders lr = r;
+        next_find(&n, &la, &lr, (u32)local);
+        for (int i = 0; i < 6; i++) {
+            long long in = next_in(&n, &la.a[i], (u32)local, p, zone);
+            int found = 0;
+            for (int j = 0; j < k && !found; j++)
+                if (!want[j].rem && want[j].idx == i) {
+                    found = 1;
+                    said_wrong += want[j].utc != from + in;
+                }
+            said_wrong += !found && from + in <= to;
+        }
+        int m = live(p, from, to, &l, &r, got);
+        /* The reminders, one by one; the alarms of a same moment as one. */
+        int gi = 0, bad = 0;
+        for (int i = 0; i < k; i++) {
+            if (want[i].rem) continue;
+            if (i && !want[i - 1].rem && want[i - 1].utc == want[i].utc) continue;
+            int same = 0;
+            for (int j = 0; j < i; j++) same |= !want[j].rem && want[j].utc == want[i].utc;
+            if (same) continue;
+            while (gi < m && got[gi].rem) gi++;
+            bad |= gi >= m || got[gi].utc != want[i].utc;
+            gi++;
+        }
+        while (gi < m && got[gi].rem) gi++;
+        bad |= gi < m;
+        for (int i = 0; i < 5; i++) {
+            int w = 0, g = 0;
+            long long wu = 0, gu = 0;
+            for (int j = 0; j < k; j++) if (want[j].rem && want[j].idx == i) { w++; wu += want[j].utc; }
+            for (int j = 0; j < m; j++) if (got[j].rem && got[j].idx == i) { g++; gu += got[j].utc; }
+            bad |= w != g || wu != gu;
+        }
+        /* The one-shots are off, and off only, if they are over. */
+        for (int i = 4; i < 6; i++) {
+            int left = 0;
+            for (int j = 0; j < l.a[i].ntimes; j++) {
+                int d = day0 - 1;
+                while (meant(p, d * 86400LL + l.a[i].times[j] * 60, from + 1) <= from + 1) d++;
+                left |= meant(p, d * 86400LL + l.a[i].times[j] * 60, from + 1) > to;
+            }
+            bad |= l.a[i].enabled != left;
+        }
+        wrong += bad;
+        if (bad && wrong < 4) {
+            printf("%s, from %lld, jump %lld: %d wanted, %d got\n", p->name, from, jump, k, m);
+            for (int i = 0; i < k || i < m; i++)
+                printf("  %s%d %8lld   %s%d %8lld\n", i < k ? want[i].rem ? "r" : "a" : "-", i < k ? want[i].idx : 0, i < k ? want[i].utc - jump : 0,
+                       i < m ? got[i].rem ? "r" : "a" : "-", i < m ? got[i].idx : 0, i < m ? got[i].utc - jump : 0);
+        }
+    }
+    CHECK(nights > 400 && !wrong && !said_wrong);
+}
+
 /* The summer time kept: Madrid's clock goes on at 02:00 on the last
  * Sunday of March and back at 03:00 on the last of October, once. */
 static void test_zone(void)
@@ -3072,6 +3265,7 @@ int main(void)
     test_moonsky_anywhere();
     test_moon();
     test_zone();
+    test_nextring();
     test_digital();
     test_digital_steps();
     test_only_what_changed();

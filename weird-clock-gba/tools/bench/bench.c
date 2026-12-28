@@ -27,7 +27,7 @@
  *   depth:hex    and how deep it has been since
  *   irq+  irq?   the same two for the interrupts' stack
  *   sram:file    the cartridge's memory, to a file; sav=file starts with it
- *   clock        what the cartridge's clock says
+ *   clock        what the cartridge's clock says, and how long it has been
  *   lit:n        until there is something on the screen, n frames at the
  *   heard:n      most, or to be heard: and what that clock says then
  *   io  hex:adr  the display's registers; 512 bytes from there
@@ -39,7 +39,8 @@
  * its data sheet has it, worked out from what is written to the clock's
  * port: through an inverter (alarm), or as it is (minutes). With none of it
  * a Stop is only ended by tap; without wire= it comes back at once, as in
- * most emulators.
+ * most emulators. With wire=, whatever it is, the clock can be set as well:
+ * without, what is written to it is lost, as in some cartridges.
  */
 #include <mgba/core/blip_buf.h>
 #include <mgba/core/core.h>
@@ -81,6 +82,7 @@ static struct GBA *board;
 static int pins_was, chip_on, chip_bits, chip_byte, chip_cmd, chip_n;
 static int st_ae, st_me, st_fe, al_h, al_m, al_new;
 static int held_low, minute_was = -1, carried, line_was;
+static int64_t put_on;                   /* seconds it has been put on by, all told */
 
 static int64_t chip_secs(void)
 {
@@ -105,8 +107,27 @@ static int line(void)
     return up;
 }
 
+static int from_bcd(int v) { return (v >> 4) * 10 + (v & 15); }
+
+/* It is set: it goes on from there, from the start of that second. */
+static void chip_set(const int b[7])
+{
+    struct tm tm = {0};
+    tm.tm_year = 100 + from_bcd(b[0]);
+    tm.tm_mon = from_bcd(b[1]) - 1;
+    tm.tm_mday = from_bcd(b[2]);
+    tm.tm_hour = from_bcd(b[4] & 0x3F);
+    tm.tm_min = from_bcd(b[5]);
+    tm.tm_sec = from_bcd(b[6]);
+    int64_t was = chip_secs(), is = timegm(&tm);
+    core->rtc.value += is * 1000 - (core->rtc.value + core->frameCounter(core) * (core->frameCycles(core) * 1000LL) / core->frequency(core));
+    put_on += is - was;
+}
+
 static void chip_wrote(int cmd, int n, int v)
 {
+    static int date[7];
+    if (cmd == 0x64 && n < 7) { date[n] = v; if (n == 6) chip_set(date); }
     if (cmd == 0x62) { st_ae = v >> 5 & 1; st_me = v >> 3 & 1; st_fe = v >> 1 & 1; held_low = 0; }
     if (cmd == 0x68) {
         if (n == 0) {
@@ -356,8 +377,10 @@ int main(int argc, char **argv)
             if (sscanf(c + 4, "%lld,%c", &secs, &k) != 2) return 6;
             tap_after = secs; tap_key = 1u << key_of(k);
         } else if (!strncmp(c, "clock", 5)) {
-            int64_t t = chip_secs();
-            printf("frame %u, the chip says %02d:%02d:%02d\n", core->frameCounter(core), (int)(t / 3600 % 24), (int)(t / 60 % 60), (int)(t % 60));
+            time_t t = (time_t)chip_secs();
+            char says[40];
+            strftime(says, sizeof says, "%F %T", gmtime(&t));
+            printf("clock %s, %lld s on\n", says, (long long)(t - t0 - put_on));
         } else if (!strncmp(c, "lit:", 4) || !strncmp(c, "heard:", 6)) {
             int lit = c[0] == 'l', left = atoi(strchr(c, ':') + 1), got = 0;
             for (; left > 0 && !got; left--) { run(1); got = lit ? is_lit() : loud > 100; }

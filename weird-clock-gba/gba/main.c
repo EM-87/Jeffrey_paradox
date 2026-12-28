@@ -350,7 +350,6 @@ void time_shift(int by)
 {
     clock_shift(by);
     snooze_shift(by);
-    recompute_next();
     save_now();
     look_at_clock();
 }
@@ -364,6 +363,7 @@ static void zone_tick(void)
     if (!by) return;
     sd.rtc_zone = (short)want;
     time_shift(by * 60);
+    rings_jumped(by * 60);
     minute = now_secs / 60;
     int col, row;
     if (card_at(scr.mode, &col, &row)) go(scr.mode, CUT);

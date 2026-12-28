@@ -67,20 +67,6 @@ u32 rem_ring_at(const Reminder *r, u32 now)
     return rem_next(r, now + lead) - lead;
 }
 
-int rems_next_ring(const Reminders *l, u32 now, u32 *when)
-{
-    int best = -1;
-    u32 w = 0xFFFFFFFFu;
-    for (int i = 0; i < MAX_REMINDERS; i++) {
-        const Reminder *r = &l->r[i];
-        if (!r->used || !r->rings) continue;
-        u32 t = rem_ring_at(r, now);
-        if (t > now && t < w) { w = t; best = i; }
-    }
-    if (when) *when = w;
-    return best;
-}
-
 int rems_on_day(const Reminders *l, int y, int m, int d, int *out, int max)
 {
     int n = 0;

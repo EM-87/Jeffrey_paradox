@@ -116,8 +116,14 @@ int bubbles_sink(void);
 /* ---- what rings (ringing.c) ----------------------------------------------------- */
 #define alarms (sd.alarms)
 #define reminders (sd.reminders)
-/* What rings next, worked out again: after any change, or a new time. */
+/* What rings next, worked out again: after any change in them; the time has
+ * been set, or it is another place's; and the place's clocks have jumped by
+ * so many seconds, and this one with them (src/nextring.h). */
 void recompute_next(void);
+void rings_anew(void);
+void rings_jumped(int by);
+/* In how long an alarm does, really, seconds. */
+u32 rings_in(int alarm);
 /* The next alarm, put off or not: local seconds, or NEVER. */
 u32 next_ring(void);
 /* What will sound next of all there is, the reminders and the countdown

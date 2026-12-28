@@ -223,22 +223,13 @@ int edit_step(AlarmEdit *e, unsigned held, unsigned hit, unsigned released)
 
 /* ---- what they say ------------------------------------------------------- */
 
-void alarm_label(char *buf, const Alarm *a, u32 now)
+void alarm_label(char *buf, const Alarm *a, u32 now, u32 in)
 {
     char *p = buf;
     if (!a->enabled) p = w_str(p, "apagada");
     else if (alarm_skipping(a, now)) p = w_str(p, "se salta la próxima");
-    else p = w_in(p, alarm_next(a, now) - now);
+    else p = w_in(p, in);
     *p = 0;
-}
-
-int alarm_note(char *buf, const Alarms *as, u32 now)
-{
-    u32 at;
-    buf[0] = 0;
-    if (alarms_next(as, now, &at) < 0 || at - now > 86400u) return 0;
-    *w_hhmm(buf, (int)(at % 86400u / 60)) = 0;
-    return 1;
 }
 
 /* ---- the list --------------------------------------------------------------- */
@@ -314,7 +305,7 @@ void alarmui_draw_list(u16 *fb, const Alarms *as, const AlarmList *l, u32 now)
         int again = order[l->top + k] == l->again;
         char next[48];
         if (again) *w_hhmm(w_str(next, "vuelve a las "), (int)(l->again_at % 86400 / 60)) = 0;
-        else alarm_label(next, a, now);
+        else alarm_label(next, a, now, l->in[order[l->top + k]]);
         u16 t[MAX_TIMES];
         int nt = alarm_all_times(a, t), x = c.x0 + 43;
         /* All it says: these, and what comes of its days. */

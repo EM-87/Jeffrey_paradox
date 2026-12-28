@@ -43,8 +43,6 @@ u32 rem_next(const Reminder *r, u32 now);
 /* When it next rings: early by its lead. */
 u32 rem_ring_at(const Reminder *r, u32 now);
 
-/* Which rings next, and when; -1 for none. */
-int rems_next_ring(const Reminders *l, u32 now, u32 *at);
 /* Those that fall on a day, by the time of day: how many, their indices. */
 int rems_on_day(const Reminders *l, int y, int m, int d, int *out, int max);
 /* Bit d-1 set for each day of the month with one: before noon and after. */

@@ -76,8 +76,6 @@ typedef struct {
 /* By the clock: the earliest hour each rings at, then the id. Returns how
  * many there are, their indices in `order`. */
 int alarms_sorted(const Alarms *l, int order[MAX_ALARMS]);
-/* Which rings next, and when; -1 for none. */
-int alarms_next(const Alarms *l, u32 now, u32 *at);
 /* Everything that rings in (from, from + span], for the marks on the dial
  * (ringsInTheDayFrom). Returns how many, at most max. */
 int alarms_rings_between(const Alarms *l, u32 from, u32 span, u32 now, u32 *out, int max);

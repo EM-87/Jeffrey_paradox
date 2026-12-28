@@ -10,37 +10,42 @@
 #include "../src/dawn.h"
 #include "../src/form.h"
 #include "../src/mission.h"
+#include "../src/nextring.h"
 #include "../src/shape.h"
 
 #define A_MINUTE 60
 
 /* ---- what is next ------------------------------------------------------------------- */
 
-static u32 next_at = NEVER;
-static int next_idx = -1;
-static u32 rem_at = NEVER;
-static int rem_idx = -1;
+static NextRing next = {.alarm = -1, .rem = -1, .alarm_at = NEVER, .rem_at = NEVER};
 
 /* The one that comes back without having been set to: put off by somebody,
  * so many times; or by nobody, and it has rung itself out so many times
  * with its sum undone (Nag.kt). When, which, and the minute it was for. */
 static struct { u32 at; int idx, count, rounds, minute; } again = {NEVER, -1, 0, 0, 0};
 
-void recompute_next(void)
+void recompute_next(void) { if (next_find(&next, &alarms, &reminders, now_secs)) save_now(); }
+
+void rings_anew(void)
 {
-    int changed = 0;
-    for (int i = 0; i < MAX_ALARMS; i++)
-        if (alarms.a[i].used) changed |= alarm_since_when(&alarms.a[i], now_secs);
-    changed |= rems_purge(&reminders, now_secs);
-    if (changed) save_now();
-    next_idx = alarms_next(&alarms, now_secs, &next_at);
-    rem_idx = rems_next_ring(&reminders, now_secs, &rem_at);
+    next_forget(&next);
+    recompute_next();
+}
+
+void rings_jumped(int by)
+{
+    if (next_jumped(&next, &alarms, &reminders, now_secs, &PLACES[sd.place], sd.rtc_zone, by)) save_now();
+}
+
+u32 rings_in(int alarm)
+{
+    const Alarm *a = &alarms.a[alarm];
+    return sd.rtc_zone == ZONE_UNKNOWN ? next_of(&next, a, now_secs) - now_secs : next_in(&next, a, now_secs, &PLACES[sd.place], sd.rtc_zone);
 }
 
 u32 next_ring(void)
 {
-    u32 at = next_idx >= 0 ? next_at : NEVER;
-    return again.at < at ? again.at : at;
+    return again.at < next.alarm_at ? again.at : next.alarm_at;
 }
 
 static const char *name_of(int idx, int rem)
@@ -52,8 +57,8 @@ static const char *name_of(int idx, int rem)
 u32 ring_next(const char **what)
 {
     u32 at = next_ring(), watch = watches_due();
-    if (at != NEVER) *what = name_of(at == again.at ? again.idx : next_idx, 0);
-    if (rem_idx >= 0 && rem_at < at) { at = rem_at; *what = name_of(rem_idx, 1); }
+    if (at != NEVER) *what = name_of(at == again.at ? again.idx : next.alarm, 0);
+    if (next.rem_at < at) { at = next.rem_at; *what = name_of(next.rem, 1); }
     if (watch < at) { at = watch; *what = "Cuenta atrás"; }
     return at;
 }
@@ -95,8 +100,8 @@ static u32 sent_away = NEVER;        /* the ring whose day a button did not want
 /* When the next alarm's begins, or NEVER. */
 static u32 dawn_due(void)
 {
-    int minutes = next_idx < 0 || next_at == sent_away ? 0 : dawn_minutes(alarms.a[next_idx].dawn);
-    return minutes ? next_at - (u32)minutes * A_MINUTE : NEVER;
+    int minutes = next.alarm < 0 || next.alarm_at == sent_away ? 0 : dawn_minutes(alarms.a[next.alarm].dawn);
+    return minutes ? next.alarm_at - (u32)minutes * A_MINUTE : NEVER;
 }
 
 u32 ring_wake(const char **what)
@@ -130,10 +135,10 @@ static void dawn_draw(void)
 static void dawn_begin(void)
 {
     dawn.before = scr.mode;
-    dawn.at = next_at;
-    dawn.of = (ms_t)(next_at - dawn_due()) * 1000;
-    dawn.label = name_of(next_idx, 0);
-    dawn.alarm_minute = (int)(next_at % 86400u / 60);
+    dawn.at = next.alarm_at;
+    dawn.of = (ms_t)(next.alarm_at - dawn_due()) * 1000;
+    dawn.label = name_of(next.alarm, 0);
+    dawn.alarm_minute = (int)(next.alarm_at % 86400u / 60);
     dawn.tried = 0;
     dock_none();
     go(MODE_DAWN, DISSOLVE);
@@ -237,17 +242,18 @@ void ring_tick(void)
         u32 late = now_secs - again.at;
         again.at = NEVER;
         if (late < 60 && alarms.a[again.idx].used) begin(again.idx, 0, again.minute, again.count, again.rounds);
-    } else if (next_idx >= 0 && now_secs >= next_at) {
-        int idx = next_idx, minute = (int)(next_at % 86400u / 60), due = now_secs - next_at < 60;
-        if (due) { alarm_rang(&alarms.a[idx], now_secs); save_now(); }
-        recompute_next();
-        if (due) begin(idx, 0, minute, 0, 0);
-    } else if (rem_idx >= 0 && now_secs >= rem_at) {
+    } else if (next.alarm >= 0 && now_secs >= next.alarm_at) {
+        int idx = next.alarm, minute = (int)(next.alarm_at % 86400u / 60);
+        if (now_secs - next.alarm_at >= 60) { recompute_next(); return; }
+        if (next_rang(&next, &alarms, &reminders, now_secs, 0)) save_now();
+        begin(idx, 0, minute, 0, 0);
+    } else if (next.rem >= 0 && now_secs >= next.rem_at) {
         /* A reminder may be as late as an alarm takes to ring out, so that
          * one at the same minute as an alarm still rings. */
-        int idx = rem_idx, due = now_secs - rem_at < 60 + RING_MS / 1000;
-        recompute_next();
-        if (due) begin(idx, 1, reminders.r[idx].minute, 0, 0);
+        int idx = next.rem;
+        if (now_secs - next.rem_at >= 60 + RING_MS / 1000) { recompute_next(); return; }
+        if (next_rang(&next, &alarms, &reminders, now_secs, 1)) save_now();
+        begin(idx, 1, reminders.r[idx].minute, 0, 0);
     } else if (scr.mode != MODE_DAWN && now_secs >= dawn_due() && left_alone() && !party_near()) dawn_begin();
 }
 

@@ -918,6 +918,7 @@ static void places_keys(void)
         sd.place = (u16)to;
         sd.rtc_zone = (short)off;
         time_shift((off - by) * 60);
+        rings_anew();
         break;
     }
     case PU_CHOSEN:
@@ -982,7 +983,7 @@ static void set_keys(void)
         clock_set(editor.secs);
         sd.rtc_zone = (short)place_zone_of(&PLACES[sd.place], editor.secs);
         snooze_forget();
-        recompute_next();
+        rings_anew();
         save_now();
     }
     in.frac = clock_tick();

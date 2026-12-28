@@ -153,20 +153,6 @@ int alarms_sorted(const Alarms *l, int order[MAX_ALARMS])
     return n;
 }
 
-int alarms_next(const Alarms *l, u32 now, u32 *at)
-{
-    int best = -1;
-    u32 when = NEVER;
-    for (int i = 0; i < MAX_ALARMS; i++) {
-        const Alarm *a = &l->a[i];
-        if (!a->used || !a->enabled) continue;
-        u32 t = alarm_next(a, now);
-        if (t < when) { when = t; best = i; }
-    }
-    if (at) *at = when;
-    return best;
-}
-
 int alarms_rings_between(const Alarms *l, u32 from, u32 span, u32 now, u32 *out, int max)
 {
     int k = 0;

@@ -6,7 +6,7 @@
  * place= and city= (up to four) take a place by its name, as it is written
  * in the program; the numbers are save.h's. alarm=HHMM is one more alarm, of
  * every day, and what follows is that one's: label= days= dawn= mission=
- * snooze= sound=. */
+ * snooze= sound=; and rem=YYYYMMDDHHMM one more reminder, with its label=. */
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,7 +34,8 @@ int main(int argc, char **argv)
 {
     static u8 buf[32768];
     static SaveData d;
-    int cities = 0, alarms = 0;
+    int cities = 0, alarms = 0, rems = 0;
+    char *label = 0;
     save_defaults(&d);
     for (int i = 2; i < argc; i++) {
         char *v = strchr(argv[i], '=');
@@ -45,15 +46,23 @@ int main(int argc, char **argv)
         if (v && !strcmp(argv[i], "alarm") && alarms < MAX_ALARMS) {
             int at = atoi(v);
             alarm_new(&d.alarms.a[alarms], (u16)(alarms + 1), at / 100 * 60 + at % 100);
-            d.alarms.a[alarms++].days = 127;
+            d.alarms.a[alarms].days = 127;
+            label = d.alarms.a[alarms++].label;
+            continue;
+        }
+        if (v && !strcmp(argv[i], "rem") && rems < MAX_REMINDERS) {
+            long long at = atoll(v);
+            Reminder *r = &d.reminders.r[rems++];
+            rem_new(r, (u16)rems, (int)(at / 100000000), (int)(at / 1000000 % 100), (int)(at / 10000 % 100), (int)(at / 100 % 100 * 60 + at % 100));
+            label = r->label;
             continue;
         }
         for (unsigned k = 0; v && k < sizeof BYTES / sizeof *BYTES; k++)
             if (!strcmp(argv[i], BYTES[k].name)) { *((u8 *)&d + BYTES[k].at) = (u8)atoi(v); known = 1; }
         for (unsigned k = 0; v && alarms && k < sizeof ALARM / sizeof *ALARM; k++)
             if (!strcmp(argv[i], ALARM[k].name)) { *((u8 *)&d.alarms.a[alarms - 1] + ALARM[k].at) = (u8)atoi(v); known = 1; }
-        if (v && alarms && !strcmp(argv[i], "label") && strlen(v) < sizeof d.alarms.a[0].label) {
-            strcpy(d.alarms.a[alarms - 1].label, v);
+        if (v && label && !strcmp(argv[i], "label") && strlen(v) <= LABEL_LEN) {
+            strcpy(label, v);
             known = 1;
         }
         if (!known) { fprintf(stderr, "what is %s?\n", argv[i]); return 1; }

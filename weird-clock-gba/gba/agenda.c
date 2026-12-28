@@ -37,6 +37,7 @@ static void alarms_say(void)
     minute_shown = now_secs / 60;
     knob = list.knob;
     list.again_at = snooze_due(&list.again);
+    for (int i = 0; i < MAX_ALARMS; i++) if (alarms.a[i].used) list.in[i] = rings_in(i);
     alarmui_draw_list(back, &alarms, &list, now_secs);
 }
 
