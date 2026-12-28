@@ -27,9 +27,12 @@ typedef struct {
 void moon_sky(long long utc, int lat, int lon, MoonSky *s);
 
 /* When it next comes up there, and goes down, within a day and a bit: or
- * NEVER_MOON, near a pole. */
+ * NEVER_MOON, near a pole. Returns whether it is up at the beginning. */
 #define NEVER_MOON (-1LL)
-void moon_rise_set(long long utc, int lat, int lon, long long *rise, long long *set);
+int moon_rise_set(long long utc, int lat, int lon, long long *rise, long long *set);
+/* The time it is up there, this one if it is or else the next: when it came
+ * up, or will, and when it goes down. Up for a day already, NEVER_MOON. */
+int moon_pass(long long utc, int lat, int lon, long long *rise, long long *set);
 
 /* Its phase alone, of a turn. */
 u16 moon_phase(u32 utc);

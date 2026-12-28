@@ -20,7 +20,10 @@ run digital-sundial    $(T R 200) +R busy:90 -R
 run sundial            $(T R 200) $(T R 200) busy:120
 run sundial-earth      $(T R 200) $(T R 200) +R busy:60 -R
 run earth              $(T R 200) $(T R 200) $(T R 200) busy:120
-run earth-planets      $(T R 200) $(T R 200) $(T R 200) +R busy:60 -R
+run earth-moon         $(T R 200) $(T R 200) $(T R 200) +R busy:60 -R
+run moon               $(T L 200) $(T L 300) busy:120
+run moon-travelling    $(T L 200) $(T L 300) +u 60 busy:60 -u
+run moon-planets       $(T L 200) $(T L 300) +R busy:60 -R
 run planets            $(T L 200) busy:120
 run planets-clock      $(T L 200) +R busy:60 -R
 run planets-wound      $(T L 200) +u 60 busy:60 -u

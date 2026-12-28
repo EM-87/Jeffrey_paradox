@@ -610,12 +610,16 @@ static int moon_words(int times, Rect *dirty)
     m.next = moon_said.next;
     if (!times) { m.rise = m.set = MOON_UNSAID; m.next = -1; }
     else if (times > 0) {
-        /* The next ones, or of another day, the ones of that day. */
-        long long up, down;
-        moon_rise_set(m.days ? place_to_utc(p, (u32)(today() + m.days) * 86400u) : moon_when(), p->lat, p->lon, &up, &down);
-        m.rise = moon_minute(up);
-        m.set = moon_minute(down);
-        m.next = m.days || up == down ? -1 : up != NEVER_MOON && (down == NEVER_MOON || up < down);
+        /* This time that it is up, or the next; or of another day, that day's. */
+        long long rise, set;
+        int up = m.days ? moon_rise_set(place_to_utc(p, (u32)(today() + m.days) * 86400u), p->lat, p->lon, &rise, &set)
+                        : moon_pass(moon_when(), p->lat, p->lon, &rise, &set);
+        m.rise = moon_minute(rise);
+        m.set = moon_minute(set);
+        m.next = m.days ? -1 : !up;
+        /* Up or down for days: one of the two is enough to say so. */
+        if (up && rise == NEVER_MOON) m.rise = MOON_UNSAID;
+        if (!up && rise == NEVER_MOON) m.set = MOON_UNSAID;
     }
     return moon_write(back, &moon_said, &m, dirty);
 }
@@ -644,7 +648,7 @@ static void moon_update(void)
 {
     int minute = face_secs() / 60 != sky_minute, gone = moon_trip.days != moon_drawn;
     int still = !moon_trip.home && !(in.held & (K_UP | K_DOWN));
-    int times = moon_said.rise == MOON_UNSAID;
+    int times = moon_said.rise == MOON_UNSAID && moon_said.set == MOON_UNSAID;
     if (!minute && !gone && moon_turn == moon_held() && !(times && still)) return;
     Rect dirty[MOON_LINES];
     int n = 0;

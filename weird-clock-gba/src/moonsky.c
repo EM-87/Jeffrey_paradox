@@ -247,7 +247,7 @@ static int over_horizon(const Day *k, int secs)
     return dot(towards(k->sidereal + turned, k->lat), m) > k->edge;
 }
 
-void moon_rise_set(long long utc, int lat, int lon, long long *rise, long long *set)
+int moon_rise_set(long long utc, int lat, int lon, long long *rise, long long *set)
 {
     Day k;
     int km = 0;
@@ -260,7 +260,7 @@ void moon_rise_set(long long utc, int lat, int lon, long long *rise, long long *
      * lower from the ground, less the 34' of the air and its own half. */
     k.edge = (int)((s64)(0.7275 * 6378.14 * 1073741824.0) / km) - (int)(0.0098902 * 1073741824.0);
     *rise = *set = NEVER_MOON;
-    int was = over_horizon(&k, 0);
+    int up = over_horizon(&k, 0), was = up;
     for (int s = STEP; s <= 2 * HALF && (*rise < 0 || *set < 0); s += STEP) {
         int is = over_horizon(&k, s);
         if (is != was) {
@@ -275,4 +275,17 @@ void moon_rise_set(long long utc, int lat, int lon, long long *rise, long long *
         }
         was = is;
     }
+    return up;
+}
+
+int moon_pass(long long utc, int lat, int lon, long long *rise, long long *set)
+{
+    int up = moon_rise_set(utc, lat, lon, rise, set);
+    if (up) {
+        /* It comes up once a day, and not twice in this long. */
+        long long down;
+        moon_rise_set(utc - 22 * 3600, lat, lon, rise, &down);
+        if (*rise > utc) *rise = NEVER_MOON;
+    }
+    return up;
 }

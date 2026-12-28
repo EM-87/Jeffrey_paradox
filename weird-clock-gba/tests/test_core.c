@@ -2338,7 +2338,25 @@ static void test_moonsky(void)
     CHECK(orr_apart(moon_phase((u32)utc_min(2026, 12, 17, 5, 43)) / 65536.0 * 360, 90) < 0.05);
     CHECK(orr_apart(moon_phase((u32)utc_min(2026, 12, 24, 1, 28)) / 65536.0 * 360, 180) < 0.05);
     CHECK(orr_apart(moon_phase((u32)utc_min(2026, 12, 30, 18, 59)) / 65536.0 * 360, 270) < 0.05);
+    /* While it is up, when it came up; and while it is not, the next time. */
+    static const int PASS[][5] = {
+        {1592975436, 3757, 12700, 1592959455, 1593006527},   {1707665179, -3393, 1842, 1707633125, 1707679002},
+        {1482723311, 130, 10385, 1482701995, 1482746630},    {1807131032, 6442, -2195, 1807083073, 1807141943},
+        {1400227407, -3460, -5838, 1400193631, 1400249137},  {999917037, 130, 10385, 999878649, 999923522},
+    };
+    for (unsigned i = 0; i < sizeof PASS / sizeof *PASS; i++) {
+        CHECK(moon_pass(PASS[i][0], PASS[i][1], PASS[i][2], &rise, &set));
+        CHECK(llabs(rise - PASS[i][3]) < 45 && llabs(set - PASS[i][4]) < 45);
+        /* From just before it came up, the same; and from just after it goes
+         * down, another. */
+        CHECK(!moon_pass(PASS[i][3] - 120, PASS[i][1], PASS[i][2], &rise, &set));
+        CHECK(llabs(rise - PASS[i][3]) < 45 && llabs(set - PASS[i][4]) < 45);
+        CHECK(!moon_pass(PASS[i][4] + 120, PASS[i][1], PASS[i][2], &rise, &set));
+        CHECK(rise > PASS[i][4] && set > rise);
+    }
     /* In Spitsbergen, all day up at Christmas and never two weeks before. */
+    CHECK(moon_pass(utc_min(2026, 12, 24, 0, 0), 7822, 1565, &rise, &set) && rise == NEVER_MOON && set == NEVER_MOON);
+    CHECK(!moon_pass(utc_min(2026, 12, 9, 0, 0), 7822, 1565, &rise, &set) && rise == NEVER_MOON && set == NEVER_MOON);
     moon_rise_set(utc_min(2026, 12, 24, 0, 0), 7822, 1565, &rise, &set);
     moon_sky(utc_min(2026, 12, 24, 0, 0), 7822, 1565, &s);
     CHECK(rise == NEVER_MOON && set == NEVER_MOON && s.alt > 30);
@@ -2442,6 +2460,9 @@ static void test_moon(void)
         {"Madrid", 2, 50, 0, 0, 31, -1, 2026, 12, 26, 0, MOON_NEVER, 1439, -1},
         {"Santiago de Compostela", 4, 100, 88, 315, 1439, 0, 2026, 12, 27, 0, 1, 1200, 1},
         {"Santiago de Compostela", 3, 77, 0, 0, 0, 0, 2026, 12, 28, 0, 1, 1200, 1},
+        {"Longyearbyen", 1, 5, 9, 225, 0, 0, 2026, 12, 28, 0, MOON_NEVER, MOON_UNSAID, 1},
+        {"Longyearbyen", 4, 100, 9, 225, 0, 0, 2026, 12, 28, 0, MOON_UNSAID, MOON_NEVER, 0},
+        {"Longyearbyen", 4, 100, 9, 225, 0, 0, 2026, 12, 28, 0, MOON_UNSAID, 700, 0},
         {"Madrid", 1, 5, 9, 225, 0, 0, 2026, 12, 28, 0, MOON_NEVER, MOON_NEVER, -1},
     };
     MoonNote was = {0};

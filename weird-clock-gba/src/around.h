@@ -28,6 +28,9 @@ Rect around_line(u16 *fb, int corner, int y0, int y1, int y, const char *s, cons
  * top left; and lines about it at the bottom right, from the last, n = 0,
  * up. */
 Rect around_name(u16 *fb, const char *s, u16 c, u16 page);
+/* Small, under what is at the top right: a line and another, or if there is
+ * no other and it does not fit, the one in two. */
+void around_under(u16 *fb, const char *one, const char *two, u16 page, Rect dirty[2]);
 /* The same with a name as large as there is room for, in two lines if it has
  * to be, and two lines about it under it, whatever that takes. Drawn into
  * AROUND_PLACE rectangles of dirty; returns whether all of it fitted. */

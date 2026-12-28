@@ -188,27 +188,32 @@ int moon_write(u16 *fb, MoonNote *was, const MoonNote *now, Rect *dirty)
         else *w_hhmm(buf, now->minute) = 0;
         dirty[n++] = around_line(fb, TOP_RIGHT, 3, 21, 17, buf, now->days ? &F_TEXT : &F_BOLD, now->days ? CYAN : INK, page);
     }
-    if (all || was->days != now->days || was->place != now->place) {
+    if (all || was->days != now->days || was->place != now->place || was->other_year != now->other_year ||
+        (now->other_year && was->year != now->year)) {
         /* Which day that is, or whose sky it is. */
+        char year[8] = "";
         int d = now->days < 0 ? -now->days : now->days;
         p = w_str(buf, now->days > 0 ? "+" : "−");
         p = w_str(w_num(p, d), d == 1 ? " día" : " días");
         *p = 0;
-        dirty[n++] = around_line(fb, TOP_RIGHT, 21, 31, 28, now->days ? buf : now->place, &F_TINY, INK_2, page);
+        if (now->other_year) *w_num(year, now->year) = 0;
+        around_under(fb, now->days ? buf : now->place, year, page, dirty + n);
+        n += 2;
     }
-    if (all || was->other_year != now->other_year || (now->other_year && was->year != now->year)) {
-        *w_num(buf, now->year) = 0;
-        dirty[n++] = around_line(fb, TOP_RIGHT, 31, 41, 38, now->other_year ? buf : "", &F_TINY, INK_2, page);
-    }
-    if (all || was->rise != now->rise || was->set != now->set || was->next != now->next)
+    if (all || was->rise != now->rise || was->set != now->set || was->next != now->next) {
+        /* The last line and the one over it, which is not there if there is
+         * but one of them to say. */
+        char line[2][24];
         for (int k = 0; k < 2; k++) {
             int at = k ? now->rise : now->set;
-            p = buf;
-            if (at >= 0) p = w_hhmm(w_str(p, k ? "sale " : "se pone "), at);
+            p = line[k];
+            if (at >= 0) p = w_hhmm(w_str(p, !k ? "se pone " : now->next == 0 ? "salió " : "sale "), at);
             else if (at == MOON_NEVER) p = w_str(p, k ? "no sale" : "no se pone");
             *p = 0;
-            dirty[n++] = around_low(fb, k, buf, now->next == k ? INK : INK_2, page);
         }
+        int one = !*line[0];
+        for (int k = 0; k < 2; k++) dirty[n++] = around_low(fb, k, line[k ^ one], now->next == (k ^ one) ? INK : INK_2, page);
+    }
     *was = *now;
     return n;
 }

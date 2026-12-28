@@ -25,8 +25,7 @@ Rect moon_rect(void);
 
 /* What is said round it (around.h): what the phase is called, how much of it
  * is lit, and where in the sky it is to be looked for; the time and the
- * place, or the day if it is another; when it next comes up there and goes
- * down. */
+ * place, or the day if it is another; when it comes up there and goes down. */
 typedef struct {
     const char *place;
     int phase;                   /* moon_name's */
@@ -37,7 +36,8 @@ typedef struct {
     int year, month, day;        /* of the day shown */
     int other_year;              /* it is not this one */
     int rise, set;               /* minutes of the day, or MOON_NEVER, or MOON_UNSAID */
-    int next;                    /* which of them is first: 1 it comes up, 0 it goes down, or -1 */
+    int next;                    /* which of them is to come first: 1 it comes up; 0 it goes
+                                  * down, for it came up already; or -1, of another day */
 } MoonNote;
 #define MOON_NEVER (-1)
 #define MOON_UNSAID (-2)

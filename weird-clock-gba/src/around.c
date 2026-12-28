@@ -32,18 +32,30 @@ Rect around_name(u16 *fb, const char *s, u16 c, u16 page)
 
 /* Between a name's words: where to break it so that the first part is no
  * wider than one, nor the second than two; or -1. */
-static int broken(const char *s, char *first, int one, int two)
+static int broken(const char *s, char *first, int one, int two, const Font *f)
 {
     int best = -1, least = 1000;
     for (int i = 0; s[i]; i++) {
         first[i] = s[i];
         if (s[i] != ' ' || i > 30) continue;
         first[i] = 0;
-        int a = text_px(&F_SMALL, first), b = text_px(&F_SMALL, s + i + 1), worst = a > b ? a : b;
+        int a = text_px(f, first), b = text_px(f, s + i + 1), worst = a > b ? a : b;
         first[i] = ' ';
         if (a <= one && b <= two && worst < least) { least = worst; best = i; }
     }
     return best;
+}
+
+void around_under(u16 *fb, const char *one, const char *two, u16 page, Rect dirty[2])
+{
+    char s[64];
+    Rect a = around_room(TOP_RIGHT, 21, 30), b = around_room(TOP_RIGHT, 30, 40);
+    if (!*two && text_px(&F_TINY, one) > a.x1 - a.x0 - EDGE) {
+        int at = broken(one, s, a.x1 - a.x0 - EDGE, b.x1 - b.x0 - EDGE, &F_TINY);
+        if (at > 0) { two = one + at + 1; s[at] = 0; one = s; }
+    }
+    dirty[0] = around_line(fb, TOP_RIGHT, 21, 30, 28, one, &F_TINY, INK_2, page);
+    dirty[1] = around_line(fb, TOP_RIGHT, 30, 40, 37, two, &F_TINY, INK_2, page);
 }
 
 int around_title(u16 *fb, const char *name, const char *first, const char *second, u16 c, u16 page, Rect *dirty)
@@ -63,7 +75,7 @@ int around_title(u16 *fb, const char *name, const char *first, const char *secon
     int at = -1;
     if (text_px(&F_TEXT, name) <= line.x1 - EDGE) text_left(fb, line, EDGE, y = 14, name, &F_TEXT, c);
     else if (text_px(&F_SMALL, name) <= small.x1 - EDGE) text_left(fb, small, EDGE, y = 12, name, &F_SMALL, c);
-    else if ((at = broken(name, s, one.x1 - EDGE, two.x1 - EDGE)) > 0) {
+    else if ((at = broken(name, s, one.x1 - EDGE, two.x1 - EDGE, &F_SMALL)) > 0) {
         s[at] = 0;
         text_left(fb, one, EDGE, 11, s, &F_SMALL, c);
         text_left(fb, two, EDGE, y = 21, name + at + 1, &F_SMALL, c);

@@ -24,8 +24,11 @@ NIGHT="rtc=2026-12-26T22:14:00 400" DAY="rtc=2026-06-21T17:42:00 400"
 
 scene arranque rtc=2026-12-26T22:14:00 26 @1_en_reposo 24 @2_se_pone 12 @3_se_pone 40 @4_en_hora
 scene caras $NIGHT @1_agujas $(T R 250) @2_segmentos $(T d 250) @3_imprenta $(T d 250) @4_paletas $(T d 250) @5_rodillos $(T d 250) @6_lumitime \
-    $(T R 250) @7_nocturnal $(T R 250) @8_tierra $(T a 250) @9_tierra_sur $(T R 250) @a_planetas
+    $(T R 250) @7_nocturnal $(T R 250) @8_tierra $(T a 250) @9_tierra_sur $(T R 300) @a_luna $(T R 250) @b_planetas
 scene dia $DAY @1_agujas $(T R 250) $(T R 250) @2_reloj_de_sol $(T a 250) @3_azul $(T R 250) $(T a 250) $(T a 250) @4_globo $(T u 250) @5_otra_ciudad
+# Tonight's moon, held as it hangs there; travelling, landed on another day,
+# upright, and home.
+scene luna $NIGHT $(T L 200) $(T L 300) @1_esta_noche +u 80 @2_viajando -u 60 @3_otro_dia $(T a 300) @4_de_vuelta $(T d 200) @5_ayer
 scene cuerda $NIGHT +u 60 @1_segundero 60 -u 12 @2_muelle 200 +b +u 80 @3_horaria -u -b 12 @4_vuelve
 scene alarmas $NIGHT $(T r 200) @1_ninguna $(T R 80) @2_nueva $(T R 20) $(T a 20) $(T r 20) $(T a 20) $(T R 20) $(T a 60) @3_teclado \
     $(T a 20) $(T r 20) $(T a 20) $(T t 60) $(T R 30) $(T d 30) $(T d 30) $(T d 60) @4_sonido $(T t 80) @5_lista $(T L 20) @6_apagar 200 $(T a 80) $(T L 40) @7_borrar
@@ -48,7 +51,7 @@ scene ciudades $NIGHT $(T t 120) $(T d 20) $(T d 20) $(T r 20) $(T d 20) $(T r 2
 LAST="rtc=2026-12-31T23:59:42 100"
 scene nochevieja rtc=2026-12-31T23:54:30 1000 @1_uvas 17900 @2_cuartos 1500 @3_campanadas 2300 @4_feliz
 scene nochevieja_digitos $LAST $(T R 500) @1_cuartos 1100 @2_campanadas 1900 @3_feliz
-scene nochevieja_caras $LAST $(T L 150) @1_planetas $(T L 150) @2_tierra $(T L 150) @3_nocturnal 2900 @4_feliz
+scene nochevieja_caras $LAST $(T L 150) @1_planetas $(T L 150) @2_luna $(T L 150) @3_tierra $(T L 150) @4_nocturnal 2740 @5_feliz
 scene ensayo $NIGHT $(T t 200) $(T d 12) $(T d 12) $(T d 12) $(T d 12) $(T d 12) $(T d 60) @1_ajuste +a 10 -a 45 @2_van 200 @3_estan 900 +b 10 -b 40 @4_vuelven 100 @5_ahora
 scene sin_reloj rtc=none 200 @1 $(T t 300) @2 $(T t 100) $(T s 120) @3_dormir
 wait
