@@ -219,7 +219,7 @@ void placeui_ask(u16 *fb)
     const char *s = T("¿Dónde estás?", "Where are you?");
     int w = text_px(&F_TEXT, s);
     box_round(fb, SCREEN, (Rect){(SCR_W - w) / 2 - 9, PU_MAP_H - 19, (SCR_W + w) / 2 + 9, PU_MAP_H - 3}, 8, HEX(0x05070D), 190);
-    text_mid(fb, SCREEN, SCR_W / 2, PU_MAP_H - 7, s, &F_TEXT, INK);
+    text_mid(fb, SCREEN, SCR_W / 2, PU_MAP_H - 7, s, &F_TEXT, LIGHT_INK);
 }
 
 void placeui_draw(u16 *fb, const PlaceUI *u, int home, u32 now)

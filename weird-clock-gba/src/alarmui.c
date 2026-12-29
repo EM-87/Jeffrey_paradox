@@ -470,7 +470,7 @@ void alarmui_draw_ring(u16 *fb, const RingLook *r)
         put_hour(fb, r->minute, buf, r->day ? dawn_ink(DAYLIGHT) : INK, r->day ? dawn_less(DAYLIGHT) : INK_2);
     }
     const char *stop = r->mission ? T("Resolver", "Solve") : T("Parar", "Stop");
-    u16 quiet = r->day ? HEX(0x33435E) : QUIET_BOX;
+    u16 quiet = r->day ? HEX(0x33435E) : QUIET_BOX, on_quiet = r->day ? LIGHT_INK : INK;
     if (r->snooze_min) {
         char both[24];
         /* Both have to fit side by side. */
@@ -480,7 +480,7 @@ void alarmui_draw_ring(u16 *fb, const RingLook *r)
         *w_str(w_str(both, GL "+" GR " "), stop) = 0;
         int w = pill(0, 0, buf, 0, 0) + 6, x = 120 - (w + pill(0, 0, both, 0, 0)) / 2;
         pill(fb, x, buf, PRIMARY, ON_PRIMARY);
-        pill(fb, x + w, both, quiet, INK);
+        pill(fb, x + w, both, quiet, on_quiet);
     } else {
         *w_str(w_str(buf, GA " "), stop) = 0;
         pill(fb, 120 - pill(0, 0, buf, 0, 0) / 2, buf, PRIMARY, ON_PRIMARY);

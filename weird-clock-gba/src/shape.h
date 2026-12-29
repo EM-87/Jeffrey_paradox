@@ -16,6 +16,7 @@ static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? 
 #define INK          (paint->ink)          /* what is said */
 #define INK_2        (paint->ink_2)        /* what is said about it */
 #define INK_3        (paint->ink_3)        /* and what only has to be there */
+#define LIGHT_INK    (PAINTS[0].ink)       /* what is said on what is dark by day too */
 #define CYAN         (paint->cyan)         /* the dial's own: today, what is lit */
 #define PRIMARY      (paint->primary)      /* what can be pressed, and is on */
 #define ON_PRIMARY   (paint->on_primary)

@@ -91,6 +91,12 @@ int utf8_next(const char **s);
  * another; and the last of either, and that other. */
 extern int text_cuts, text_overs;
 extern char text_bad[2][80];
+/* How well the faintest line since the last time it was asked can be told
+ * from what is under it, in hundredths: 100 not at all, 2100 black on white
+ * (the contrast ratio of the WCAG); and what it said. */
+enum { TEXT_CLEAR = 2100 };
+int text_clarity(void);
+extern char text_faintest[80];
 void text_forget(void);          /* there are none on any screen */
 void text_cut(const char *s);    /* and one more that was cut */
 #endif

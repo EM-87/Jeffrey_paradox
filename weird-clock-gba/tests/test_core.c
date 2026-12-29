@@ -4542,20 +4542,29 @@ static void test_ringing(void)
 
 /* ---- all it says ------------------------------------------------------------ */
 
-/* In both languages, and the hours both ways. */
+/* In both languages and with the hours both ways; and in both looks, too,
+ * each of those with each of the others. */
+#define EVERY_WORD for (int way = 0; way < 4 && (lang = way & 1, hours12 = way >> 1, 1); way++)
 static const int LEAD_OF[] = {0, 5, 10, 15, 30, 60, 120, 1440, 10080};
-#define EVERY_WAY for (int way = 0; way < 4 && (lang = way & 1, hours12 = way >> 1, 1); way++)
+#define EVERY_WAY for (int way = 0; way < 4 && (lang = way & 1, hours12 = way >> 1, paint_take((way ^ way >> 1) & 1), 1); way++)
+
+/* How well, at least, a line has to be told from what it is on (text.h);
+ * less, where something is faint to say that it is over, or off. */
+static int clear_enough = 190;
 
 /* Whether nothing was cut since the last time, nor written over anything else
- * (text.h); but what, or its end, which may be. */
+ * (text.h), and all of it can be read; but what, or its end, which may be
+ * cut. */
 static int whole(const char *where, const char *but)
 {
     size_t n = but ? strlen(but) : 0, m = strlen(text_bad[0]);
     int bad = text_overs || (text_cuts && !(but && m <= n && !strcmp(text_bad[0], but + n - m)));
     if (bad) printf("%s, %d %d: %d cut, %d over another: '%s' '%s'\n", where, lang, hours12, text_cuts, text_overs, text_bad[0], text_bad[1]);
+    int clear = text_clarity(), faint = clear < clear_enough;
+    if (faint) printf("%s, %d %d, by %s: '%s' cannot be read, %d\n", where, lang, hours12, DAYLIT ? "day" : "night", text_faintest, clear);
     text_cuts = text_overs = 0;
     text_forget();
-    return !bad;
+    return !bad && !faint;
 }
 
 static void test_said_settings(void)
@@ -4614,7 +4623,9 @@ static void test_said_forms(void)
             if (k % 11 == 0 && k % 2) { l.offer = 9; l.offer_id = 1; }
             form_forget();
             alarmui_draw_list(fb_a, &as, &l, now);
+            clear_enough = a->enabled ? 190 : 115;
             ok &= whole("the alarms", 0);
+            clear_enough = 190;
         }
         /* Its editor: every row, and everything it can be. */
         for (int k = 0; k < 2 * (F_DELETE + 1); k++) {
@@ -4735,8 +4746,12 @@ static void test_said_cards(void)
             RingLook r = {k & 8 ? name : T("Recordatorio", "Reminder"), 630 + k * 3, k & 1 ? 12 : k & 2, k & 4 ? 10 : 0, k & 16 ? 3 : 0, k & 1, 1};
             alarmui_draw_ring(fb_a, &r);
             ok &= whole("what rings", 0);
-            alarmui_draw_dawn(fb_a, k * 4, 1200 + k, name, 754);
+            /* As dark as the room to begin with. */
+            int light = k * DAYLIGHT / 63;
+            alarmui_draw_dawn(fb_a, light, 1200 + k, name, 754);
+            clear_enough = light < 340 ? 115 : 190;
             ok &= whole("the dawn", 0);
+            clear_enough = 190;
         }
         CHECK(ok);
         /* The sums, every one of every rung. */
@@ -4749,7 +4764,9 @@ static void test_said_cards(void)
             ok &= whole("a sum", 0);
         }
         CHECK(ok);
-        /* The months, and the words of the sky under them. */
+        /* The months, and the words of the sky under them: fainter, the
+         * days that are over. */
+        clear_enough = 140;
         for (int k = 0; k < 24 * 3; k++) {
             Month mo = {.kind = k % 3, .year = 2026 + k / 36, .month = 1 + k / 3 % 12, .today = 1 + k / 3, .past = k / 3,
                         .morning = 0x55555555, .evening = 0x33333333, .whole = 0x0F0F0F0F};
@@ -4767,7 +4784,10 @@ static void test_said_cards(void)
                 ok &= whole("a day in Latin", 0);
             }
         }
-        /* Two years of moons, and every day of them. */
+        /* Two years of moons, and every day of them: on black, in either
+         * look. */
+        int look = DAYLIT;
+        paint_take(0);
         for (int day = civil_days(2028, 1, 20); day < civil_days(2030, 1, 20); day++) {
             static Lunation l;
             static MoonDay d;
@@ -4780,6 +4800,8 @@ static void test_said_cards(void)
             ok &= whole("a moon's page", 0);
         }
         sky_from(0);
+        paint_take(look);
+        clear_enough = 190;
         CHECK(ok);
         for (int day = civil_days(2026, 1, 1); day < civil_days(2060, 1, 1); day++) {
             static DayList dl;
@@ -5071,11 +5093,14 @@ static void test_said_watches(void)
         for (int k = 0; k < 2; k++) {
             ChartLook l = {.ms = k ? 86399990 : -35999990, .ran = k ? 86399990 : 4000, .total = A_DAY_MS, .laps = laps,
                            .nlaps = MAX_LAPS, .at = {1, 40000, 65535}, .bead = k, .start = ICON_PLAY, .back = ICON_FLAG, .stamp = 256};
-            chart_draw(fb_a, &c, &l, &THEMES[0]);
-            chart_draw_laps(fb_a, laps, MAX_LAPS, &THEMES[0]);
+            const Theme *t = theme_worn(0);
+            chart_draw(fb_a, &c, &l, t);
+            chart_draw_laps(fb_a, laps, MAX_LAPS, t);
             screen_draw_unit(fb_a, -1, BY_RINGS);
-            chart_draw_laps(fb_a, laps, MAX_LAPS, &THEMES[0]);
+            chart_draw_laps(fb_a, laps, MAX_LAPS, t);
+            clear_enough = 140;             /* the laps before the last */
             ok &= whole("a chart", 0);
+            clear_enough = 190;
         }
         CHECK(ok);
     }
@@ -5089,7 +5114,7 @@ static void test_said_round(void)
     static const int MINUTE[] = {0, 754, 1439, 600, 1330, 77};
     whole("", 0);
     EVERY_WAY {
-        int ok = 1;
+        int ok = 1, look = DAYLIT;
         Rect dirty[16];
         for (int k = 0; k < PLACE_COUNT; k++) {
             const Place *p = &PLACES[k];
@@ -5098,16 +5123,19 @@ static void test_said_round(void)
                              k % 6 == 3, k % 13 ? m2 : MOON_NEVER, k % 17 ? m1 : MOON_NEVER, k % 3 - 1,
                              k % 5 == EC_RING ? 0 : k % 5 < EC_GRADES ? 1 + k % 5 : 0, m2};
             MoonNote no_moon = {0};
+            paint_take(0);                  /* the sky's are always by night */
             fill_rect(fb_a, FULL, MOON_PAGE);
             moon_write(fb_a, &no_moon, &moon, dirty);
             ok &= whole("the moon", 0);
             SunNote sun = {place_name(p), p->lat, p->lon, k % 5 ? m1 : -1, k % 3 ? -1 : m2, m2, m1, k % 9 < 3 ? k % 9 : 0, k % 4 ? -1 : m2};
             SunNote no_sun = {0};
+            paint_take(look);
             fill_rect(fb_a, FULL, PAGE_BG);
             sundial_write(fb_a, &no_sun, &sun, dirty);
             ok &= whole("the sundial", 0);
             EarthNote earth = {place_name(p), p->lat, p->lon, m1, m2, k & 1};
             EarthNote no_earth = {0};
+            paint_take(0);
             fill_rect(fb_a, FULL, EARTH_BG);
             hemi_write(fb_a, &no_earth, &earth, dirty);
             ok &= whole("the earth", 0);
@@ -5119,6 +5147,7 @@ static void test_said_round(void)
             fill_rect(fb_a, FULL, PAGE_BG);
             orrery_write(fb_a, &no_day, &day, dirty);
             ok &= whole("the planets", 0);
+            paint_take(look);
         }
         CHECK(ok);
         /* The digits' line: what there is on it is not on anything else. */
@@ -5490,6 +5519,8 @@ static void test_beside(void)
     CHECK(week_of(civil_days(2000, 1, 3)) == 1 && week_of(civil_days(2025, 12, 28)) == 52 && week_of(civil_days(2025, 12, 29)) == 1);
     for (unsigned s = 0; s < sizeof OF; s++)
         for (int side = -1; side <= 1; side += 2) {
+            /* By day and by night by turns: but the sky's, always by night. */
+            paint_take(OF[s] != A_DISC && s % 2 == 0);
             /* It is all on the screen, marks and all; and the room beside it
              * has nothing of it, and goes as near as that. */
             u16 page = OF[s] == A_DISC ? SPACE : PAGE_BG;
@@ -5505,7 +5536,7 @@ static void test_beside(void)
             if (off || on || wide > 9 * SCR_H) printf("sides %d at %d: %d off, %d on, %d wide\n", OF[s], side, off, on, wide);
             CHECK(!off && !on && wide <= 9 * SCR_H);
             whole("", 0);
-            EVERY_WAY for (int which = 0; which < 5; which++) {
+            EVERY_WORD for (int which = 0; which < 5; which++) {
                 /* Which of them it can have there. */
                 if (which != 4 ? side > 0 || (OF[s] >= 0 ? which != 0 : OF[s] == A_PLATE ? which != 3 : which != 1 && which != 2) : side < 0) continue;
                 int ok = 1, kept = 1, same = 1;

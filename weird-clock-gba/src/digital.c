@@ -656,7 +656,7 @@ void digital_draw_note(u16 *fb, const Digital *d, const char *date, int alarm, i
 {
     Rect r = digital_note_rect();
     fill_rect(fb, r, DIGITAL_BG);
-    text_left(fb, r, 8, 136 - up_rest, date, &F_TEXT, blend(DIGITAL_BG, lit_c, 150));
+    text_left(fb, r, 8, 136 - up_rest, date, &F_TEXT, blend(DIGITAL_BG, lit_c, DAYLIT ? 216 : 168));
     if (hours12) token(fb, r, TOKEN_X * 256, (TOKEN_Y - up_rest) * 256, 5 * 256, now >= 720);
     if (alarm < 0) return;
     int x = NEXT_X - (hours12 ? 8 : 0);                         /* the two tokens, apart */

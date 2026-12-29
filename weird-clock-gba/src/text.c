@@ -73,19 +73,58 @@ static const u8 *shares(u8 mine[16], int alpha)
 #ifndef __arm__
 /* ---- watched, for the tests ------------------------------------------------ */
 
-int text_cuts, text_overs;
-char text_bad[2][80];
+int text_cuts, text_overs, text_faint = TEXT_CLEAR;
+char text_bad[2][80], text_faintest[80];
 /* What the last lines left on each of two screens: a pixel that still has
  * the colour that one of them gave it is that one's. */
 static struct Left { const u16 *fb; int line; u16 is; } left_by[2][SCR_W * SCR_H];
 static char lines[256][80];
 static int line, cut_line = -1, over_line;
+/* Of the middle of the strokes of the last line: the light there was, that
+ * of the letters, and how many pixels. */
+static double lit_under, lit_ink;
+static int lit_of;
 
-void text_forget(void) { line += 1000; }
+/* How much light a colour gives, 0 to 1. */
+static double light_of(u16 c)
+{
+    double v[3], sum = 0;
+    static const double OF[3] = {0.2126, 0.7152, 0.0722};
+    for (int i = 0; i < 3; i++) {
+        v[i] = (c >> 5 * i & 31) / 31.0;
+        sum += OF[i] * v[i] * v[i] * (0.8 + 0.2 * v[i]);
+    }
+    return sum;
+}
+
+/* The last line is whole: how well it can be told from what it is on. */
+static void weigh(void)
+{
+    if (lit_of) {
+        double a = lit_under / lit_of + 0.05, b = lit_ink / lit_of + 0.05;
+        int is = (int)(100 * (a > b ? a / b : b / a));
+        if (is < text_faint) {
+            text_faint = is;
+            for (int i = 0; i < 80; i++) text_faintest[i] = lines[line & 255][i];
+        }
+    }
+    lit_under = lit_ink = lit_of = 0;
+}
+
+int text_clarity(void)
+{
+    weigh();
+    int is = text_faint;
+    text_faint = TEXT_CLEAR;
+    return is;
+}
+
+void text_forget(void) { weigh(); line += 1000; }
 
 static void begin(const char *s)
 {
     int n = 0;
+    weigh();
     line++;
     for (; s[n] && n < 79; n++) lines[line & 255][n] = s[n];
     lines[line & 255][n] = 0;
@@ -131,6 +170,10 @@ static void watch(const u16 *fb, Rect clip, int x, int y, const Glyph *g, int pu
             if (px < clip.x0 || px >= clip.x1 || px < 0 || px >= SCR_W) { out++; continue; }
             struct Left *l = left_at(fb, py * SCR_W + px);
             u16 is = fb[py * SCR_W + px];
+            if (a > 9) {
+                if (put) lit_ink += light_of(is);
+                else { lit_under += light_of(is); lit_of++; }
+            }
             if (put) *l = (struct Left){fb, line, is};
             else if (l->fb == fb && l->is == is && l->line != line && line - l->line < 200) { on++; other = l->line; }
         }
