@@ -18,6 +18,69 @@ El port está completo ([`README.md`](README.md)) y las decisiones, en
 
 **Una idea,** si se quiere seguir: el calendario del año entero con sus lunas.
 
+## La revisión del 29 de diciembre
+
+Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
+
+**Batería y sueño**
+
+- [ ] «Dormir ahora» duerme la consola de verdad, no solo a oscuras.
+- [ ] Dormida sola, que despierte un minuto antes de una alarma o de las campanadas y se
+  vuelva a dormir después (con un cartucho que sepa llamarla).
+- [ ] Con la pantalla quieta, el procesador a cero.
+- [ ] Un modo de ahorro que se entienda: sin segundero ni sonidos, un refresco por minuto.
+
+**Mandos.** L y R son los botones más incómodos: solo para lo que está fuera de la tarjeta.
+
+- [ ] Lista de alarmas: A enciende y apaga; ni L ni R; SELECT no tiene por qué ir a la
+  cuenta atrás.
+- [ ] Editor de alarma: ↑ ↓ cambian de campo y ← → el valor.
+- [ ] Teclado: B borra y A escribe, bien; pensar otra vez L, R y SELECT.
+- [ ] Reloj de sol: que cambiar de ciudad no sea tan fácil como ↑ ↓.
+
+**Alarmas**
+
+- [ ] Iconos en cada tarjeta, como en Android: sol o luna, amanecer, misión.
+- [ ] Las alarmas de ejemplo de Android, apagadas, para no empezar con la lista vacía. Sin
+  las de varias tomas.
+
+**Calendario**
+
+- [ ] Uno para cada cara: con lunas y cielo en las agujas; solo números en los dígitos;
+  en romanos y en latín en el reloj de sol; y lunar en la Luna.
+- [ ] Un día abre notas, no alarmas: primero el texto, y sonar es secundario. Y ese día
+  hay que enseñarla.
+- [ ] Los días pasados, atenuados o tachados, y sin poder añadirles nada.
+
+**Cronómetros.** Cada cara, el suyo, como en Android.
+
+- [ ] Las agujas, el que hay. Los dígitos y la Tierra, el futurista. El reloj de sol, el
+  reloj de arena, que deja de ser una tarjeta.
+
+**Caras**
+
+- [ ] Claro de día y oscuro de noche, por horario: fondo y esferas. En el reloj de sol, la
+  sombra sobre claro.
+- [ ] El globo se gira a voluntad, con inercia, y rueda hasta la ciudad que se elige.
+- [ ] Desde los polos, sin el anillo de horas y más grande.
+- [ ] Planetas: inercia al soltar, los sonidos de Kepler, todo el tiempo del universo como
+  en la 40.45, y algún premio, como un sonido al alinearse.
+- [ ] Dígitos: el color a elegir (celeste, blanco, verde y rojo); una letra más ligera en
+  la imprenta; el Lumitime, fuera.
+- [ ] Tarjetas: más grandes y más juntas, y las bisagras más discretas.
+- [ ] Una segunda pulsación de ← o →: la primera aparta la esfera y enseña al lado hora,
+  fecha y lo demás. En las agujas, la Tierra, la Luna y quizá el sol. El mapa de tarjetas
+  sobra o se cambia.
+- [ ] Más animaciones.
+
+**Lo demás**
+
+- [ ] Un motor de sonido que calcule en la consola las campanas, el tictac y los planetas.
+- [ ] Tictac, bip y tarjetas, encendidos de fábrica.
+- [ ] Nochevieja, escondida: sin ajuste y siempre puesta. En español con uvas; en inglés,
+  cuenta atrás y confeti.
+- [ ] Un resplandor hacia dentro, muy suave, en la casilla elegida.
+
 ## Antes de dar algo por bueno
 
 ```bash
