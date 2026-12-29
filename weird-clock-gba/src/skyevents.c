@@ -93,7 +93,7 @@ int sky_event(int day)
     return sky_opposed(day) >= 0 ? SKY_OPPOSITION : SKY_NOTHING;
 }
 
-void fmt_sky(char *buf, int day)
+static void say_sky(char *buf, int day, int brief)
 {
     static const char *const ECLIPSE[LANGUAGES][2][EC_GRADES] = {
         {{"Eclipse total de sol", "Eclipse anular de sol", "Eclipse parcial de sol", "Eclipse híbrido de sol"},
@@ -109,7 +109,12 @@ void fmt_sky(char *buf, int day)
         p = w_str(p, ECLIPSE[lang][MOONS(e) != 0][GRADE(e)]);
         if (MOONS(e)) p = w_hour(p, minute);
     }
-    else if ((k = sky_shower(m, d)) >= 0) p = w_str(w_str(p, SHOWER_NAME[lang][k]), T(", máximo esta noche", " peak tonight"));
-    else if ((k = sky_opposed(day)) >= 0) p = w_str(w_str(p, BODY[lang][k]), T(" en su punto más brillante", " at its brightest"));
+    else if ((k = sky_shower(m, d)) >= 0)
+        p = w_str(w_str(p, SHOWER_NAME[lang][k]), brief ? T(", esta noche", " tonight") : T(", máximo esta noche", " peak tonight"));
+    else if ((k = sky_opposed(day)) >= 0)
+        p = w_str(w_str(p, BODY[lang][k]), brief ? T(" en su mejor noche", " at its best") : T(" en su punto más brillante", " at its brightest"));
     *p = 0;
 }
+
+void fmt_sky(char *buf, int day) { say_sky(buf, day, 0); }
+void fmt_sky_brief(char *buf, int day) { say_sky(buf, day, 1); }

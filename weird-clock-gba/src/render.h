@@ -182,6 +182,9 @@ HOT void draw_stroke(u16 *fb, Rect clip, int ax, int ay, int bx, int by, int hw,
 void dial_prerender(u16 *fb, const Dial *d);
 /* How far from the centre it reaches, pixels: rim, case and marks. */
 int dial_reach(const Dial *d);
+/* And how far to either side its edge is, so many rows up or down from it; or
+ * a line round it, so many pixels outside. */
+int dial_half(const Dial *d, int out, int dy);
 /* Angles for a time of day; sweep = the second hand glides. */
 void dial_angles(const Dial *d, int sec_of_day, int frac_q16, int sweep, u16 out[3]);
 /* The bounding box of one hand at an angle. */

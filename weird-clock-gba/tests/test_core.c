@@ -58,6 +58,7 @@
 #include "../src/moon.h"
 #include "../src/latin.h"
 #include "../src/lunation.h"
+#include "../src/beside.h"
 #include <string.h>
 #include <stdlib.h>
 #include <sys/mman.h>
@@ -5335,13 +5336,149 @@ static void test_deep_says(void)
     CHECK(before == DEEP_ASIDE && deep_beside(A_STOP) == ALL_OF && !deep_aside(0));
 }
 
+/* ---- what stands beside a face ----------------------------------------------------- */
+
+/* A dial moved aside to there, with a mark at every hour and half past; or a
+ * disc: on a clean page. */
+static Screen beside_scr;
+static void beside_face(u16 *fb, int side, int sides)
+{
+    if (sides < 0) {
+        fill_rect(fb, (Rect){0, 0, SCR_W, SCR_H}, SPACE);
+        disc_put(fb, (Rect){0, 0, SCR_W, SCR_H}, (AROUND_X + side * ASIDE_DISC) * 256, AROUND_Y * 256, AROUND_R * 256, RED, 256);
+        beside_open(side, 0, SPACE);
+        return;
+    }
+    screen_look(sides, 12, NUM_ARABIC, 1, 1);
+    screen_init(&beside_scr, MODE_CLOCK, theme_worn(0));
+    beside_scr.dial.cx += side * aside_by(sides);
+    beside_scr.nmarks = MAX_MARKS;
+    for (int twice = 0; twice < 3; twice++) {
+        for (int i = 0; i < MAX_MARKS; i++) beside_scr.marks[i] = (u16)((i + 8 * twice) * 65536 / 24);
+        if (!twice) screen_prerender(fb, &beside_scr);
+        else for (int i = 0; i < MAX_MARKS; i++) dial_draw_mark(fb, &beside_scr.dial, beside_scr.marks[i], MARK_ALARM, RED);
+    }
+    beside_open(side, &beside_scr.dial, PAGE_BG);
+}
+
+/* One of the five, of a certain day and hour: whatever there may be to say. */
+static void beside_drawn(u16 *fb, int which, int k)
+{
+    static const char *const NOTES[] = {0, "", "20:00 Cena", "Llamar al fontanero por lo de la gotera del baño, y que traiga la pieza"};
+    static const char *const SOUNDS[] = {"", "Medicinas", "Alarma", "Cuenta atrás"};
+    static SaveData d;
+    static DayNight sun;
+    static City city[CITIES];
+    u32 now = (u32)utc_of(2026, 1, 1, 0) + (u32)k * (86400u * 11 / 7) + (u32)k * 60 * 37;
+    DateTime t;
+    char sky[48];
+    save_defaults(&d);
+    d.place = (u16)(k % 3 ? place_named("Madrid") : place_named("Tromsø"));
+    civil_from_secs(now, &t);
+    daynight_of(&sun, d.place, now);
+    if (which == 0) {
+        fmt_sky_brief(sky, (int)(now / 86400u));
+        BesideDay b = {t, &sun, k * 7 % 101, NOTES[k % 4], k % 3, sky};
+        beside_day(fb, &b);
+    } else if (which == 1) {
+        int days = k % 4 ? k * 5 - 300 : 0, eclipse = k % 5 == 1 ? 1 + k % 4 : 0;
+        if (eclipse == 2) eclipse = 1;
+        MoonNote m = {"Madrid", k % 8, k * 7 % 101, k % 90 - 10, k * 17 % 360, t.hour * 60 + t.min, days, t.year, t.month, t.day,
+                      t.year != 2026, k % 9 ? k * 97 % 1440 : MOON_NEVER, k % 10 ? k * 31 % 1440 : MOON_NEVER, k % 3 - 1, eclipse, k * 53 % 1440};
+        beside_moon(fb, &m, 356400 + k * 137, days ? NO_DAY : (int)(now / 86400u) + k % 30, days ? NO_DAY : (int)(now / 86400u) + (k + 15) % 30);
+    } else if (which == 2 || which == 3) {
+        BesidePlace b = {place_name(&PLACES[d.place]), PLACES[d.place].lat, PLACES[d.place].lon, k & 1, k % 24 * 60 - 720,
+                         k * 97 % 1440, t.hour * 60 + t.min, which == 3, k & 1, RED, CYAN, t, &sun};
+        if (which == 3 && k % 7 == 0) b.solar = -1;
+        beside_place(fb, &b);
+    } else {
+        static const char *const FOUR[] = {"Tokio", "Nueva York", "Londres", "Sídney"};
+        for (int i = 0; i < k % 5; i++) d.city[i] = (u16)place_named(FOUR[i]);
+        long long utc = place_to_utc(&PLACES[d.place], now);
+        int n = world_cities(&d, utc, now, sun_at(utc), city), rings = k / 5 % 4;
+        u32 in = (u32)(k * 6007 % (12 * 86400));
+        BesideTime b = {t, place_name(&PLACES[d.place]), rings, now + in, in, SOUNDS[rings], city, n};
+        beside_time(fb, &b);
+    }
+}
+
+static void test_beside(void)
+{
+    static const signed char OF[] = {-1, 0, 4, 6, 8, 12};
+    static u16 face[SCR_W * SCR_H];
+    /* The weeks of the year. */
+    CHECK(week_of(civil_days(2026, 12, 29)) == 53 && week_of(civil_days(2027, 1, 3)) == 53 && week_of(civil_days(2027, 1, 4)) == 1);
+    CHECK(week_of(civil_days(2024, 12, 30)) == 1 && week_of(civil_days(2021, 1, 3)) == 53 && week_of(civil_days(2000, 1, 1)) == 52);
+    CHECK(week_of(civil_days(2000, 1, 3)) == 1 && week_of(civil_days(2025, 12, 28)) == 52 && week_of(civil_days(2025, 12, 29)) == 1);
+    for (unsigned s = 0; s < sizeof OF; s++)
+        for (int side = -1; side <= 1; side += 2) {
+            /* It is all on the screen, marks and all; and the room beside it
+             * has nothing of it, and goes as near as that. */
+            u16 page = OF[s] < 0 ? SPACE : PAGE_BG;
+            int off = 0, on = 0, wide = 0;
+            beside_face(face, side, OF[s]);
+            for (int y = 0; y < SCR_H; y++) {
+                Rect r = beside_room(y, y + 1);
+                for (int x = 0; x < 6; x++) off += face[y * SCR_W + (side < 0 ? x : SCR_W - 1 - x)] == theme_worn(0)->rim;
+                for (int x = r.x0; x < r.x1; x++) on += face[y * SCR_W + x] != page;
+                if (side < 0) while (r.x0 > 0 && face[y * SCR_W + r.x0 - 1] == page) { r.x0--; wide++; if (y < 12 || y > 148) break; }
+                else while (r.x1 < SCR_W && face[y * SCR_W + r.x1] == page) { r.x1++; wide++; if (y < 12 || y > 148) break; }
+            }
+            if (off || on || wide > 9 * SCR_H) printf("sides %d at %d: %d off, %d on, %d wide\n", OF[s], side, off, on, wide);
+            CHECK(!off && !on && wide <= 9 * SCR_H);
+            whole("", 0);
+            EVERY_WAY for (int which = 0; which < 5; which++) {
+                if ((which == 4) != (side > 0) || (which == 0 && OF[s] < 0) || (which > 0 && which < 4 && OF[s] >= 0)) continue;
+                int ok = 1, kept = 1, same = 1;
+                for (int k = 0; k < 420; k += 1 + s) {
+                    char where[60];
+                    snprintf(where, sizeof where, "beside %d sides, panel %d, %d", OF[s], which, k);
+                    memcpy(fb_a, face, sizeof fb_a);
+                    beside_open(side, OF[s] < 0 ? 0 : &beside_scr.dial, page);
+                    beside_drawn(fb_a, which, k);
+                    /* A long note may be cut; and the longest city beside the
+                     * narrowest, or with a letter after its hour, where it is
+                     * another day besides. */
+                    ok &= whole(where, which == 0 ? "Llamar al fontanero por lo de la gotera del baño, y que traiga la pieza"
+                                       : which == 4 && (OF[s] == 6 || hours12) ? place_name(the_place("Nueva York")) : 0);
+                    for (int y = 0; y < SCR_H; y++) {
+                        Rect r = beside_room(y, y + 1);
+                        for (int x = 0; x < SCR_W; x++)
+                            if (x < r.x0 || x >= r.x1) kept &= fb_a[y * SCR_W + x] == face[y * SCR_W + x];
+                    }
+                    /* A minute later, or more: what it says it has drawn is all
+                     * that is another, and it is as if it were drawn anew. */
+                    int next = which == 4 ? k + 20 : which == 0 ? k + 4 : k + 1;
+                    if (which == 0 && (k % 4 < 2)) continue;
+                    memcpy(fb_b, fb_a, sizeof fb_b);
+                    beside_drawn(fb_a, which, next);
+                    Rect r;
+                    while (beside_changed(&r)) copy_rect(fb_b, fb_a, r);
+                    same &= !memcmp(fb_a, fb_b, sizeof fb_a);
+                    memcpy(fb_b, face, sizeof fb_b);
+                    beside_open(side, OF[s] < 0 ? 0 : &beside_scr.dial, page);
+                    beside_drawn(fb_b, which, next);
+                    for (int i = 0; i < SCR_W * SCR_H && same; i++)
+                        if (fb_a[i] != fb_b[i]) { printf("%s: not as anew, at %d, %d\n", where, i % SCR_W, i / SCR_W); break; }
+                    same &= !memcmp(fb_a, fb_b, sizeof fb_a);
+                    text_cuts = text_overs = 0;
+                    text_forget();
+                }
+                if (!ok || !kept || !same) printf("sides %d, panel %d: whole %d, kept %d, same %d\n", OF[s], which, ok, kept, same);
+                CHECK(ok && kept && same);
+            }
+        }
+    lang = SPANISH;
+    hours12 = 0;
+}
+
 /* ---- all of them ------------------------------------------------------------------- */
 
 #define T_(name) {#name, test_##name}
 static const struct { const char *name; void (*run)(void); } TESTS[] = {
     T_(said_settings), T_(said_forms), T_(dawn), T_(said_cards), T_(said_watches), T_(latin), T_(calendars), T_(lunation),
     T_(charts), T_(said_round), T_(mission), T_(ringing), T_(newyear), T_(newyear_dial), T_(snowfall),
-    T_(bells), T_(mix), T_(place), T_(placeui), T_(hello), T_(world), T_(earth_cities), T_(ball), T_(swing), T_(around),
+    T_(bells), T_(mix), T_(beside), T_(place), T_(placeui), T_(hello), T_(world), T_(earth_cities), T_(ball), T_(swing), T_(around),
     T_(worldmap), T_(sun), T_(nocturnal), T_(day_goes), T_(hemisphere), T_(orrery), T_(moonsky), T_(moonsky_anywhere),
     T_(moon), T_(zone), T_(nextring), T_(twice_kept), T_(digital), T_(digital_steps),
     T_(only_what_changed), T_(orrery_parts), T_(saturn), T_(shapes), T_(words), T_(sand), T_(keyboard),

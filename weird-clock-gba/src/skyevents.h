@@ -26,8 +26,10 @@ int moon_eclipse(long long from, long long *at);
 int sky_event(int day);
 
 /* In words: "Gemínidas, máximo esta noche"; "" for nothing. buf: 48. Of the
- * Moon's eclipses, at what time. */
+ * Moon's eclipses, at what time. And in fewer, for where there is little
+ * room: "Gemínidas, esta noche". */
 void fmt_sky(char *buf, int day);
+void fmt_sky_brief(char *buf, int day);
 
 #define SHOWERS 8
 /* Which shower falls on a date, or -1. */

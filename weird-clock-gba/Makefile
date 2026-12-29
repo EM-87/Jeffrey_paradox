@@ -26,7 +26,7 @@ CORE    := src/render.c src/shape.c src/text.c src/fonts.S src/words.c src/form.
            src/sun.c src/daynight.c src/sundial.c src/nocturnal.c src/hemisphere.c src/orrery.c src/around.c \
            src/settings.c src/world.c src/newyear.c src/snowfall.c src/worldmap.c src/placeui.c src/helloui.c src/napui.c src/mix.c src/bells.c src/nextring.c \
            src/dawn.c src/mission.c src/turns.c src/moonsky.c src/moon.c src/latin.c src/lunation.c src/flight.c src/song.c src/organ.c src/ball.c src/swing.c \
-           src/deeptime.c src/deepwords.c src/deepsky.c src/deepstory.c src/deepsays.c
+           src/deeptime.c src/deepwords.c src/deepsky.c src/deepstory.c src/deepsays.c src/beside.c
 EARTH   := $(BUILD)/earth.S
 MOON    := $(BUILD)/moon.S
 DEEP    := $(BUILD)/deep.S

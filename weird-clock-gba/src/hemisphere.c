@@ -26,7 +26,6 @@
 #define RINGED 62
 #define RING_IN Q8_(2.4)           /* the ticks, from the rim out */
 #define MARKS_OUT Q8_(9.2)         /* the numbers and the moon, */
-#define SUN_OUT 12                 /* and the sun, where there is no ring */
 #define BEHIND 90                  /* of 256: how much there is of a dot round the back */
 #define Q8_(v) ((int)((v) * 256 + 0.5))
 #define TILT (int)(24.0 / 360.0 * 65536.0)
@@ -131,18 +130,22 @@ static void at_bearing(u16 a, int dist, int *x, int *y)
     *y = CY * 256 - (dist * isin(a) >> 14);
 }
 
-/* The sun, on one side: nailed there, where noon would be. */
-static void draw_sun(u16 *fb, Look k)
+void hemi_draw_sun(u16 *fb, int x, int y)
 {
-    if (k.view == HEMI_HERE) return;
-    int out = k.ring ? RINGED * 256 + MARKS_OUT : (LARGE + SUN_OUT) * 256;
-    int x = CX * 256 + (k.left ? -out : out), y = CY * 256;
     disc_put(fb, SCREEN, x, y, Q8_(3.4), SUN, 256);
     for (int i = 0; i < 8; i++) {
         int c = icos((u16)(i << 13)), s = isin((u16)(i << 13));
         draw_stroke(fb, SCREEN, x + (c * Q8_(4.7) >> 14), y + (s * Q8_(4.7) >> 14), x + (c * Q8_(6.5) >> 14),
                     y + (s * Q8_(6.5) >> 14), Q8_(0.35), 0, blend(SPACE, SUN, 150));
     }
+}
+
+/* The sun, on one side: nailed there, where noon would be. */
+static void draw_sun(u16 *fb, Look k)
+{
+    if (k.view == HEMI_HERE) return;
+    int out = k.ring ? RINGED * 256 + MARKS_OUT : HEMI_SUN * 256;
+    hemi_draw_sun(fb, CX * 256 + (k.left ? -out : out), CY * 256);
 }
 
 void hemi_draw_round(u16 *fb, Look k, int bare)

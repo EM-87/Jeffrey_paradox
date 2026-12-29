@@ -17,26 +17,24 @@
 
 #include "civil.h"
 #include "daynight.h"
-#include "hemisphere.h"
 #include "moon.h"
 #include "render.h"
-#include "sundial.h"
 #include "world.h"
 
 /* Where a face stands: on the left, with the day beside it; in the middle; or
  * on the right, with the time. */
 enum { ASIDE_DAY = -1, ASIDE_NOT, ASIDE_TIME };
-/* How far that is from the middle, pixels: a disc (around.h), and a dial of
- * so many sides. */
-#define ASIDE_DISC (-1)
+/* How far that is from the middle, pixels: a disc (around.h); and a dial of
+ * so many sides, for the marks round it to be on the screen yet. */
+#define ASIDE_DISC 40
 int aside_by(int sides);
 
-/* It stands on that side, with that behind it: all of what is beside it is to
- * be drawn the next time. */
-void beside_open(int side, int sides, u16 page);
+/* It stands on that side, a dial or, 0, a disc, with that behind it: all of
+ * what is beside it is to be drawn the next time, on a clean page. */
+void beside_open(int side, const Dial *dial, u16 page);
 /* What there is for it between two rows, clear of the face. */
 Rect beside_room(int y0, int y1);
-/* What the last of these drew, one rectangle at a time (form_changed). */
+/* What the last of these drew over what there was, one rectangle at a time. */
 #define beside_changed form_changed
 
 /* Towards the calendar, a dial's: the day. */
@@ -57,12 +55,13 @@ void beside_day(u16 *fb, const BesideDay *d);
 void beside_moon(u16 *fb, const MoonNote *m, int km, int renewed, int full);
 
 /* A place's, on the earth or on the sundial: its two hours, the one its card
- * is about before the other; and its sun. shines: the sun is to be drawn
- * on that side of the globe. */
+ * is about before the other; and its sun. shines: the globe's is on
+ * that side of it, and is drawn where it would be. */
 typedef struct {
     const char *name;
     short lat, lon;              /* hundredths of a degree */
-    int away;                    /* it is not where the clock is */
+    int away, ahead;             /* it is not where the clock is, and its clocks are so many
+                                  * minutes ahead */
     int solar, clock;            /* minutes of the day; or -1, no sun to tell it */
     int solar_first, shines;
     u16 solar_ink, clock_ink;    /* what they are called is said in */

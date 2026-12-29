@@ -412,6 +412,20 @@ static int boundary(const Dial *d, u16 a)
 
 int dial_reach(const Dial *d) { return ((d->sides ? corner(d) : d->r) * 113 / 100 >> 8) + 2; }
 
+int dial_half(const Dial *d, int out, int dy)
+{
+    int a = apothem(d) + out * 256, far = SCR_W * 256;
+    dy = (dy < 0 ? -dy : dy) * 256;
+    if (dy >= a) return 0;                                  /* the edge on top is flat, or there is none */
+    if (!d->sides) return ((int)isqrt((u32)(a * a - dy * dy)) + 255) >> 8;
+    for (int k = 1; 4 * k <= d->sides; k++) {
+        u16 at = (u16)(k * 65536 / d->sides);
+        int x = (a * 16384 - dy * icos(at)) / isin(at);
+        if (x < far) far = x;
+    }
+    return (far + 255) >> 8;
+}
+
 /* What the face fill needs to know about the dial's edge, worked out once
  * per dial and not once per pixel: the first version divided to find each
  * edge's direction at every pixel, and a hexagon took six seconds. */

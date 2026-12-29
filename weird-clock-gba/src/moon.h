@@ -56,6 +56,8 @@ typedef struct {
  * each on the day nearest its instant; and what is between them. */
 int moon_name(u16 phase);
 const char *moon_called(int phase);
+/* Where that is in the sky, degrees from the north by the east: "SE". */
+const char *moon_wind(int az);
 /* And an eclipse of it, by how much of it there is: EC_*. */
 const char *moon_eclipsed(int grade);
 

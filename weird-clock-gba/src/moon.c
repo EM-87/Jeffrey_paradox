@@ -290,11 +290,16 @@ const char *moon_eclipsed(int grade)
     return SHADOW[lang][grade];
 }
 
+const char *moon_wind(int az)
+{
+    static const char *const WIND[LANGUAGES][8] = {
+        {"N", "NE", "E", "SE", "S", "SO", "O", "NO"}, {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}};
+    return WIND[lang][(az * 2 + 45) / 90 & 7];
+}
+
 int moon_write(u16 *fb, MoonNote *was, const MoonNote *now, Rect *dirty)
 {
     const u16 page = MOON_PAGE;
-    static const char *const WIND[LANGUAGES][8] = {
-        {"N", "NE", "E", "SE", "S", "SO", "O", "NO"}, {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}};
     char buf[32], *p;
     int n = 0, all = !was->place;
     if (all || was->phase != now->phase || was->lit != now->lit || was->alt != now->alt || was->az != now->az ||
@@ -304,7 +309,7 @@ int moon_write(u16 *fb, MoonNote *was, const MoonNote *now, Rect *dirty)
         else p = w_str(w_num(lit, now->lit), " %");
         *p = 0;
         p = where;
-        if (now->alt > 0) p = w_str(w_str(w_num(p, now->alt), T("° al ", "° ")), WIND[lang][(now->az * 2 + 45) / 90 & 7]);
+        if (now->alt > 0) p = w_str(w_str(w_num(p, now->alt), T("° al ", "° ")), moon_wind(now->az));
         *p = 0;
         around_title(fb, now->eclipse ? moon_eclipsed(now->eclipse - 1) : moon_called(now->phase), lit, where, INK, page, dirty);
         n = AROUND_PLACE;

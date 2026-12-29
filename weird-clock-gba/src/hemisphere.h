@@ -116,6 +116,11 @@ void hemi_dots(u16 *fb, const Earth *e, const Ball *b, Look k, const City *city,
  * another; or if there is no other, space. */
 void hemi_round(u16 *fb, const u16 *still, int r);
 
+/* The sun as it is drawn there, its middle at (x, y), Q8; and how far from
+ * the world's it is where there is no ring, pixels. */
+#define HEMI_SUN 88
+void hemi_draw_sun(u16 *fb, int x, int y);
+
 /* The corners (around.h), of them what is not as it was; what was drawn
  * into dirty, at most HEMI_LINES; returns how many. was is brought up to
  * date, and is all 0 the first time. */
