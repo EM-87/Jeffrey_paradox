@@ -259,9 +259,16 @@ class BlowsTest {
         assertNull("something fell at the turn of the century", sky.blowForTest())
         val plain = sky.madeOf(Orrery.Body.JUPITER, 20f)
         sky.arrow(on = false)
-        idle(400, sky)
-        assertNull("it falls before the sky has stopped", sky.blowForTest())
-        idle(1_600, sky)
+        // It comes to that day gently, and is on it for some frames before it stands still.
+        var there = 0
+        while (sky.orreryTravellingForTest()) {
+            idle(4, sky)
+            if (!sky.orreryTravellingForTest()) break
+            if (Blow.on(CivilDays.dayOf(sky.orreryMsForTest(), 7_200_000)) != null) there++
+            assertNull("it falls before the sky has stopped", sky.blowForTest())
+        }
+        assertTrue("it was never on that day on its way: $there", there > 0)
+        idle(700, sky)
         assertEquals(Blow.SHOEMAKER_LEVY, sky.blowForTest())
         assertEquals(context.getString(R.string.blow_shoemaker), sky.captionsForTest().first)
         val near = sky.madeOf(Orrery.Body.JUPITER, 20f)

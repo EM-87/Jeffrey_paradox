@@ -84,6 +84,8 @@ class DeepRoadTest {
         assertEquals(0.0, road.at(), 0.0)
         assertFalse(road.away())
         for (place in -17..-1) assertTrue("past $place", seen.zipWithNext().any { (a, b) -> a <= place && b >= place })
+        // Not round by the end of everything, which from there is nearer.
+        assertTrue("home by way of the end", seen.all { it in -18.0..0.0 })
         // And from the other end, though the seam is nearer to neither.
         road.goTo(12.0, through = true)
         watch()

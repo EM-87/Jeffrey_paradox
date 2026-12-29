@@ -559,6 +559,30 @@ class DeskModeTest {
     }
 
     /**
+     * Past either end of its calendar — see [DeepSky] — the sky has no room
+     * under it for all there is to tell, and tells it over itself, for a
+     * while; and the world beside it says no date, there being none.
+     */
+    @Test
+    fun `beside the world the sky tells of all of time, and there is no date to say`() = app { app ->
+        relaid(app)
+        val world = app.hemisphereForTest()!!
+        val sky = app.deskSkyForTest()!!
+        val map = Bitmap.createBitmap(sky.width, sky.height, Bitmap.Config.ARGB_8888)
+        app.sizeTheDeskForTest(0.44f)
+        sky.draw(Canvas(map))
+        assertTrue("there is a date under the sky at its largest: ${sky.dateShare}", sky.dateShare < 0.5f)
+        assertTrue("and none beside it", world.dayBeside!!.invoke() != null)
+        sky.standInDeepTime(DeepTime.Station.CHICXULUB.place)
+        sky.draw(Canvas(map))
+        assertEquals("the day there is not is said beside it", null, world.dayBeside!!.invoke())
+        assertTrue("it is not told of over the sky for long enough to be read", sky.deepForTest().asksForFrames())
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(12))
+        sky.draw(Canvas(map))
+        assertTrue("it never rests", !sky.deepForTest().asksForFrames())
+    }
+
+    /**
      * With no moon's mark on the rim the world by itself goes out to
      * the edge of its room, which is further than the sky beside it can
      * be drawn. Here it stops where the sky does.

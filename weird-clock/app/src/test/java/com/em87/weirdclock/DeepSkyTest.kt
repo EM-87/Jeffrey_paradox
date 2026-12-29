@@ -416,6 +416,36 @@ class DeepSkyTest {
         }
     }
 
+    /** Whether there is room under the sky for all of it, for its name alone or for neither, everything of it is written, and written once: whose the coasts are too. */
+    @Test
+    @Config(sdk = [33], qualifiers = "es-rES-w411dp-h891dp-420dpi")
+    fun `whatever room there is, each thing is written once`() {
+        val r = 495.9f
+        val under = 1_169f + r * 1.0f + r * 0.13f * 1.35f
+        val credited = ArrayList<DeepTime.Station>()
+        for (station in DeepTime.Station.entries) for (floor in listOf(2_100f, under + r * 0.2f, under + r * 0.05f)) {
+            val said = ArrayList<String>()
+            val canvas = object : Canvas(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)) {
+                override fun drawText(text: String, x: Float, y: Float, paint: android.graphics.Paint) {
+                    if (paint.alpha > 0) said += text
+                }
+            }
+            val sky = DeepSky { 5_000L }
+            val at = DeepDial.Moment(station.place.toDouble(), 0.0, station, 9_000f, 1f)
+            val all = sky.drawUnder(canvas, context.resources, 539f, under, floor, r, 1_078f * 0.74f, 1_078f * 0.93f, ClockThemes.SKY, at, 1f)
+            if (!all) sky.drawOver(canvas, context.resources, 539f, 1_169f, r, ClockThemes.SKY, at, 1f, above = true)
+            val written = said.joinToString(" ")
+            val credit = DeepWords.credit(station)?.let { context.getString(it) }
+            if (credit != null && credit in written) credited += station
+            for (what in listOfNotNull(
+                DeepWords.time(context.resources, station.place.toDouble()), context.getString(DeepWords.name(station)),
+                context.getString(DeepWords.story(station)), credit
+            )) assertEquals("«$what» of $station, with the floor at $floor, in: $written", 1, written.split(what).size - 1)
+        }
+        assertEquals("the Earth somebody else drew is not said to be", listOf("ANIMALS", "CHICXULUB"), credited.map { it.name }.distinct().sorted())
+        assertEquals(6, credited.size)
+    }
+
     /** By night the white of the beginning is not a lamp in anybody's eyes. */
     @Test
     fun `the white of it goes down with the dial at night`() {

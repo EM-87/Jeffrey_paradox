@@ -160,6 +160,9 @@ class CenturiesTest {
         assertEquals(Centuries.MOST, Centuries.pace(20_000L, Future.endOfStretchMs(3), future = false), 0.0)
         assertEquals(Centuries.MOST, Centuries.pace(20_000L, now, future = true), 0.0)
         assertEquals(Centuries.MOST, Centuries.pace(20_000L, Future.endOfStretchMs(20), future = true), 0.0)
+        // For whoever is after a year it is no faster than that; for whoever is after the end of them, three times as fast.
+        assertEquals(Centuries.BRISK, Centuries.pace(5_900L, now, future = true), 0.0)
+        assertEquals(Centuries.MOST, Centuries.pace(9_000L, now, future = true), 0.0)
         // No jerk: from one year to the next the pace changes by no more than a fifteenth.
         var was = Centuries.pace(20_000L, Future.STARTS_MS - 200 * year, true)
         for (y in -199..1600) {
