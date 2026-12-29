@@ -1960,8 +1960,9 @@ class ClockView @JvmOverloads constructor(
         if (orreryChangedAt != NEVER && now - orreryChangedAt < ORRERY_FADE_MS) return true
         if (winding.travelling()) return true
         // Past either end of its calendar things happen by themselves; and
-        // an arrow held is going to go on into it, or out of it.
-        if (deep.asksForFrames() || deepRuns) return true
+        // an arrow held is going to go on into it, or out of it. As they do
+        // on the few days of it something fell on one of the planets.
+        if (deep.asksForFrames() || deepRuns || blows.asksForFrames()) return true
         // A planet held still is being listened to: whoever slows a finger
         // down has the notes come to life under it, and the rings with
         // them, which takes frames to follow.
@@ -2172,6 +2173,12 @@ class ClockView @JvmOverloads constructor(
                 // not asked — see [DeepSky].
                 if (inDeepTime()) {
                     answerTheDeep(e.x, e.y)
+                    return true
+                }
+                // Where something is falling on one of them, once more.
+                if (orreryUp && blowAt(e.x, e.y)) {
+                    blows.again()
+                    kickTicker()
                     return true
                 }
                 // A planet, named. A tap and not a long press: a finger
@@ -5017,6 +5024,7 @@ class ClockView @JvmOverloads constructor(
         val chrono = chronoDisplayMs()
         if (chrono != null) return spokenDuration(chrono)
         if (inDeepTime()) return DeepWords.aloud(resources, deep.road.goesTo())
+        if (orreryUp) blows.blow?.let { return blowAloud(it) }
         cal.timeInMillis = displayNowMs()
         val time = java.text.DateFormat
             .getTimeInstance(java.text.DateFormat.SHORT)
@@ -9284,6 +9292,10 @@ class ClockView @JvmOverloads constructor(
             future, breathing, restedMs, sweptMs, if (ringLight.on) ringLight.lit else null
         )
         moment?.let { DeepDial.draw(canvas, resources, cx, cy, r, deepTheme(), facePath, fade, it, ::longitudeInDeep) }
+        // A finger on a planet begins nothing, and ends nothing either until
+        // it has turned the sky to another day.
+        lookForABlow(at, resting = moment == null && !winding.travelling() && (grabbedBody == null || blows.blow != null))
+        drawTheBlow(canvas, cx, cy, r, at, fade)
         // A work not told of breathes, which takes frames, for a while.
         if (restedAt != 0L && FutureDial.breathes(restedMs)) postInvalidateOnAnimation()
         // A century gone by under a finger is felt, as an hour is on a dial.
@@ -9317,7 +9329,70 @@ class ClockView @JvmOverloads constructor(
         } else {
             noRow()
         }
+        tellTheBlow(canvas, cx, cy, r, fade)
     }
+
+    // --------------------------------------------------- what fell, by its date
+
+    /** Which of the days something fell on the sky is standing on, and what of it has been seen — see [Blow]. */
+    private val blows = BlowSeen { if (frameAt == NEVER) SystemClock.uptimeMillis() else frameAt }
+    private val blowWords = Telling()
+    private var blowX = 0f
+    private var blowY = 0f
+    private var blowRadius = 0f
+
+    /** For the tests: which it is, how much of it is seen, and whether it is told of over the sky. */
+    internal fun blowForTest(): Blow? = blows.blow
+    internal fun blowShowsForTest(): Float = blowShows()
+    internal fun blowToldOverForTest(): Boolean = blows.over
+
+    /** Asked of a sky that has come to rest, and that has the planet it fell on in its place. */
+    private fun lookForABlow(at: Long, resting: Boolean) {
+        val now = if (!resting) null else Blow.on(CivilDays.dayOf(at, TimeZone.getDefault().getOffset(at)))
+        val was = blows.blow
+        blows.stand(now?.takeIf { it.body !in fallenPlanets })
+        if (blows.blow != null && blows.blow != was) announceForAccessibility(blowAloud(blows.blow!!))
+    }
+
+    private fun blowAloud(blow: Blow): String = listOf(plainDay(), context.getString(blow.nameKey), context.getString(blow.storyKey)).joinToString(". ")
+
+    /** How much of it there is to be seen: none out at the year's calendar, where there is no room to be brought nearer. */
+    private fun blowShows(): Float = blows.shows() * (1.0 - DeepTime.over(orreryZoom.toDouble(), 1.0, 1.25)).toFloat()
+
+    private fun drawTheBlow(canvas: Canvas, cx: Float, cy: Float, r: Float, at: Long, fade: Float) {
+        val blow = blows.blow ?: return
+        val shows = blowShows()
+        if (shows <= 0f) return
+        val there = OrreryDial.positionOf(blow.body, cx, cy, r, at, orreryMoonLongitude(), orreryZoom, futureShown())
+        val ring = hypot(there.x - cx, there.y - cy)
+        blowX = there.x
+        blowY = there.y
+        blowRadius = BlowDial.radius(blow, r, ring)
+        BlowDial.draw(
+            canvas, resources, there.x, there.y, OrreryDial.dotRadius(blow.body, r, orreryZoom), r, ring, Orrery.longitude(blow.body, at),
+            skyTheme(), facePath, blow, blows.ms(), shows, fade
+        )
+    }
+
+    /** What there is to tell of it, under its name, which is under the date; or over the sky, where there is no room there. */
+    private fun tellTheBlow(canvas: Canvas, cx: Float, cy: Float, r: Float, fade: Float) {
+        val blow = blows.blow ?: return
+        val a = fade * blowShows() * DeepTime.over(blows.ms().toDouble(), 250.0, 1_000.0).toFloat()
+        val story = context.getString(blow.storyKey)
+        val dated = writesDate && dateShare > 0.5f
+        blows.over = !(dated && blowWords.under(canvas, cx, captionFoot, height - r * 0.03f, r, rowWidth(r) * 0.93f, theme, story, null, a * dateShare))
+        if (blows.over) {
+            blowWords.over(
+                canvas, cx, cy, r, skyTheme(), if (dated) null else context.getString(blow.nameKey), if (dated) null else plainDay(), story, null,
+                a * Telling.lingers(blows.ms().toDouble()), above = blowY > cy
+            )
+        }
+    }
+
+    private fun blowAt(x: Float, y: Float): Boolean = blows.blow != null && blowShows() > 0.5f && hypot(x - blowX, y - blowY) < blowRadius
+
+    /** How far down the last line under the date is. */
+    private var captionFoot = 0f
 
     // ------------------------------------------------------ the planets' song
 
@@ -9634,6 +9709,7 @@ class ClockView @JvmOverloads constructor(
             val x = if (beside) cx + (first + gap) * k / 2f else cx
             OrreryDial.drawCaption(canvas, x, if (event == null || beside) baselineY else next, r * k, theme, it, fade)
         }
+        captionFoot = if (event == null || note == null || beside) baselineY else next
     }
 
     /** The two of them, and nothing of the day while days go by too fast to be one: the year, then. */

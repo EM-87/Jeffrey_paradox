@@ -4,7 +4,6 @@ import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Typeface
 import com.em87.weirdclock.DeepTime.Station
 import com.em87.weirdclock.DeepTime.over
 import kotlin.math.abs
@@ -46,7 +45,7 @@ internal class DeepSky(private val clock: () -> Long) {
     /** Whether there is more to be seen without anything being asked of it: a way to go, or something that is happening. */
     fun asksForFrames(): Boolean =
         road.moving() || told != null && (
-            leftAt != NEVER || clock() - arrivedAt < DeepDial.EVENT_MS + 200f || over && clock() - saidFrom < PANEL_MS + 1_200
+            leftAt != NEVER || clock() - arrivedAt < DeepDial.EVENT_MS + 200f || over && clock() - saidFrom < Telling.OVER_MS + 1_200
         )
 
     /** One frame of it. */
@@ -157,9 +156,7 @@ internal class DeepSky(private val clock: () -> Long) {
     // --------------------------------------------------------- what is written
 
     private val headline = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
-    private val name = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-    private val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
-    private val panel = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val words = Telling()
     private val box = RectF()
 
     /**
@@ -176,39 +173,36 @@ internal class DeepSky(private val clock: () -> Long) {
         val time = DeepWords.time(resources, at.s)
         if (time != null) {
             headline.color = theme.numeral
-            headline.textSize = r * TIME_SIZE
-            headline.textSize *= (across / headline.measureText(time).coerceAtLeast(1f)).coerceAtMost(1f)
+            words.fit(headline, time, r * TIME_SIZE, across)
             headline.alpha = (225 * a).toInt()
             if (onSky) {
                 val half = headline.measureText(time) / 2f + r * 0.04f
                 box.set(cx - half, y + headline.ascent() * 0.98f, cx + half, y + headline.descent() * 1.05f)
-                panel.color = theme.face
-                panel.alpha = (222 * a).toInt()
-                canvas.drawRoundRect(box, r * 0.04f, r * 0.04f, panel)
+                words.plate(canvas, box, r * 0.04f, theme, a)
             }
             canvas.drawText(time, cx, y, headline)
         }
         val station = DeepTime.nearest(at.s)
         val nameY = y + r * 0.125f
         val near = DeepTime.nearness(at.s).toFloat()
-        if (station != null && near > 0f && !onSky && nameY + name.descent() <= floor) {
+        val name = words.name
+        named = !onSky && nameY + r * 0.02f <= floor
+        if (station != null && near > 0f && named) {
             name.color = theme.numeral
             name.alpha = (255 * a * near).toInt()
-            fit(name, resources.getString(DeepWords.name(station)), r * NAME_SIZE, wide)
+            words.fit(name, resources.getString(DeepWords.name(station)), r * Telling.NAME_SIZE, wide)
             canvas.drawText(resources.getString(DeepWords.name(station)), cx, nameY, name)
         }
         over = false
         val told = at.told ?: return true
-        body.textSize = r * STORY_SIZE
-        val lines = wrapped(resources.getString(DeepWords.story(told)), wide)
-        val lineH = body.fontSpacing
-        val first = nameY + lineH * 1.12f
-        if (onSky || first + lineH * (lines.size - 1) + body.descent() > floor) return false
-        body.color = theme.numeral
-        body.alpha = (215 * a * comes(at)).toInt()
-        for ((n, line) in lines.withIndex()) canvas.drawText(line, cx, first + lineH * n, body)
-        return true
+        if (onSky) return false
+        return words.under(
+            canvas, cx, nameY, floor, r, wide, theme, resources.getString(DeepWords.story(told)), DeepWords.credit(told)?.let { resources.getString(it) }, a * comes(at)
+        )
     }
+
+    /** Whether what it is called is under the sky, whatever there is no room for there. */
+    private var named = false
 
     /**
      * The same over the sky itself, for a screen with none to spare under
@@ -221,71 +215,17 @@ internal class DeepSky(private val clock: () -> Long) {
     ) {
         val told = at.told ?: return
         over = true
-        val wide = r * 1.44f
-        val title = resources.getString(DeepWords.name(told))
-        fit(name, title, r * NAME_SIZE, wide)
-        body.textSize = r * STORY_SIZE
-        val lines = wrapped(resources.getString(DeepWords.story(told)), wide)
-        val lineH = body.fontSpacing
-        val time = if (dated) DeepWords.time(resources, told.place.toDouble()) else null
-        val tall = name.fontSpacing + lineH * (lines.size + if (time == null) 0 else 1) + r * 0.1f
-        val middle = cy + (if (above) -1f else 1f) * (r * 0.86f - tall / 2f).coerceAtMost(r * 0.5f)
-        // Not for as long as the sky stands there: it is in front of it.
-        val shown = a * comes(at) * (1.0 - over((clock() - saidFrom).toDouble(), PANEL_MS, PANEL_MS + 1_000.0)).toFloat()
-        if (shown <= 0f) return
-        box.set(cx - wide / 2f - r * 0.06f, middle - tall / 2f, cx + wide / 2f + r * 0.06f, middle + tall / 2f)
-        panel.color = theme.face
-        panel.alpha = (222 * shown).toInt()
-        canvas.drawRoundRect(box, r * 0.05f, r * 0.05f, panel)
-        name.color = theme.numeral
-        name.alpha = (255 * shown).toInt()
-        var y = box.top + r * 0.05f - name.ascent()
-        canvas.drawText(title, cx, y, name)
-        body.color = theme.numeral
-        body.alpha = (230 * shown).toInt()
-        y += name.descent() - body.ascent()
-        if (time != null) {
-            canvas.drawText(time, cx, y, body)
-            y += lineH
-        }
-        for (line in lines) {
-            canvas.drawText(line, cx, y, body)
-            y += lineH
-        }
+        words.over(
+            canvas, cx, cy, r, theme,
+            if (named && !dated) null else resources.getString(DeepWords.name(told)),
+            if (dated) DeepWords.time(resources, told.place.toDouble()) else null,
+            resources.getString(DeepWords.story(told)), DeepWords.credit(told)?.let { resources.getString(it) },
+            a * comes(at) * Telling.lingers((clock() - saidFrom).toDouble()), above
+        )
     }
 
     /** How much of the words there is: after what is to be seen has begun, and gone as soon as it is. */
     private fun comes(at: DeepDial.Moment): Float = at.shows * over((clock() - saidFrom).toDouble(), 250.0, 1_000.0).toFloat()
-
-    private fun fit(paint: Paint, text: String, size: Float, wide: Float) {
-        paint.textSize = size
-        paint.textSize *= (wide / paint.measureText(text).coerceAtLeast(1f)).coerceAtMost(1f)
-    }
-
-    /** In lines no wider than [wide], kept until it is another text or another width: it is asked for at every frame. */
-    private fun wrapped(text: String, wide: Float): List<String> {
-        if (text == wrappedText && wide == wrappedTo && body.textSize == wrappedAt) return wrappedLines
-        val out = ArrayList<String>()
-        var line = ""
-        for (word in text.split(' ')) {
-            val longer = if (line.isEmpty()) word else "$line $word"
-            if (line.isEmpty() || body.measureText(longer) <= wide) line = longer else {
-                out += line
-                line = word
-            }
-        }
-        out += line
-        wrappedText = text
-        wrappedTo = wide
-        wrappedAt = body.textSize
-        wrappedLines = out
-        return out
-    }
-
-    private var wrappedText = ""
-    private var wrappedTo = 0f
-    private var wrappedAt = 0f
-    private var wrappedLines: List<String> = emptyList()
 
     private companion object {
         const val NEVER = Long.MIN_VALUE
@@ -294,15 +234,10 @@ internal class DeepSky(private val clock: () -> Long) {
         const val COMES_MS = 500.0
         const val GOES_MS = 300.0
 
-        /** How long the words of it stay over the sky, where there is no room for them under it. */
-        const val PANEL_MS = 13_000.0
-
         /** How far in or out of the ring a finger is still on it, in radii of the dial. */
         const val RAIL_REACH = 0.075f
 
-        /** How tall each is written, in radii of the dial. */
+        /** How tall the time is written, in radii of the dial. */
         const val TIME_SIZE = 0.115f
-        const val NAME_SIZE = 0.085f
-        const val STORY_SIZE = 0.074f
     }
 }

@@ -28,7 +28,7 @@ internal object DeepGlobe {
 
     /** What is on the sheet, from the top. */
     enum class World {
-        FIRST_LIGHT, OLD, ALIVE, ANIMALS, DINOSAURS, TODAY, ICE_AGE, FUTURE, DRY, MOLTEN, MARS, MERCURY, MOON, GIANT, SATURN, URANUS
+        FIRST_LIGHT, OLD, ALIVE, ANIMALS, DINOSAURS, TODAY, ICE_AGE, FUTURE, DRY, MOLTEN, MARS, MERCURY, MOON, GIANT, SATURN, URANUS, JUPITER
     }
 
     const val WIDE = 256

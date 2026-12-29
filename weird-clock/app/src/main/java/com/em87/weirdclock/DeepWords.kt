@@ -124,6 +124,9 @@ internal object DeepWords {
         Station.DARK -> R.string.deep_dark_words
     }
 
+    /** Whose the coastlines are, of the two the Earth is drawn with as somebody has worked it out — see [DeepGlobe]. */
+    fun credit(station: Station): Int? = if (station == Station.ANIMALS || station == Station.CHICXULUB) R.string.deep_coasts else null
+
     /** All of it, for whoever is having it read out. */
     fun aloud(resources: Resources, s: Double): String {
         val station = DeepTime.nearest(s)

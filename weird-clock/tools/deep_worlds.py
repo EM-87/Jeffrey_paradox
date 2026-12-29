@@ -3,7 +3,7 @@
 
     python3 -I tools/deep_worlds.py <folder of what is fetched> <the app's June map> <out.webp>
 
-Sixteen maps, one under another, each the whole of a sphere, 256 by 128,
+Seventeen maps, one under another, each the whole of a sphere, 256 by 128,
 north up and the middle of it the meridian of nought (see DeepGlobe.kt for
 which is which). In the folder, and none of it kept in the repository:
 
@@ -19,6 +19,7 @@ which is which). In the folder, and none of it kept in the repository:
   mercury.png      NASA / JHUAPL / Carnegie, public domain, by Mars Trek's and
                    Mercury Trek's tiles, 512 by 256
   moon.jpg         LRO's: NASA / GSFC / ASU, public domain, the CGI Moon Kit
+  jupiter.jpg      Cassini's: NASA / JPL / Space Science Institute, PIA07782
 
 The Earth before anybody can say where its land was, molten, or dry, is made
 up here, and so are the skins of a giant star, Saturn and Uranus.
@@ -279,8 +280,11 @@ def main(folder, june, out):
     sheets.append(mix(0xB08D58, 0xF1DDA6, np.clip(belts, 0, 1)))
     sheets.append(mix(0x86C9D0, 0xC3EEF0, np.clip(0.5 + 0.5 * s + 0.05 * (rough - 0.5), 0, 1)))
 
+    jupiter = fetched('jupiter.jpg', 1.12, 4)
+    sheets.append(jupiter)
+
     whole = np.concatenate([np.clip(p, 0, 255) for p in sheets], 0).astype('uint8')
-    assert whole.shape == (H * 16, W, 3), whole.shape
+    assert whole.shape == (H * 17, W, 3), whole.shape
     Image.fromarray(whole).save(out, 'WEBP', quality=86, method=6)
     print(out, whole.shape)
 

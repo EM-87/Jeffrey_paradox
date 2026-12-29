@@ -69,7 +69,7 @@ class CenturiesTest {
 
     private fun yearAt(atMs: Long, zone: Int = 0) = AstroCalendar.dateAt(atMs, zone).year
 
-    /** From one turn of a century to the next, either way, from the ends of the count to the ends of it. */
+    /** From one turn of a century to the next, either way, from the ends of the count to the ends of it; and the two days something fell on the way — see [BlowsTest]. */
     @Test
     fun `a touch goes to the turn of the next century, and back to the last`() {
         val madrid = 3_600_000
@@ -87,7 +87,8 @@ class CenturiesTest {
             at = Centuries.from(at, back = true, madrid) ?: break
             back += yearAt(at, madrid)
         }
-        assertEquals((Centuries.LAST_YEAR - 100 downTo Centuries.FIRST_YEAR step 100).toList(), back)
+        val fell = listOf(1994, 1908)
+        assertEquals(((Centuries.LAST_YEAR - 100 downTo Centuries.FIRST_YEAR step 100) + fell).sortedDescending(), back)
         // From past an end, back in to it; and not on.
         val long = 3_000L * Centuries.YEAR_MS
         val first = Centuries.turnMs(Centuries.FIRST_YEAR, madrid)

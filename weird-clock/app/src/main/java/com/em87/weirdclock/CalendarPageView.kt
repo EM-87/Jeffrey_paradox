@@ -926,7 +926,8 @@ class CalendarPageView @JvmOverloads constructor(
      *
      * Three shapes, because at eight pixels three is what can be told
      * apart: a ring for an eclipse — the thing itself, one disc over
-     * another with a rim of light left — a streak for a meteor shower, and
+     * another with a rim of light left — a streak for a meteor shower, or
+     * for what came all the way down, and
      * a pair of dots on a line for an opposition, which is what an
      * opposition is: the Sun, the Earth and the planet in a row.
      *
@@ -945,7 +946,7 @@ class CalendarPageView @JvmOverloads constructor(
                 canvas.drawCircle(cx, cy, size * 0.62f, todayRingPaint)
                 todayRingPaint.color = theme.decimal
             }
-            SkyEvents.Kind.METEORS -> {
+            SkyEvents.Kind.METEORS, SkyEvents.Kind.IMPACT -> {
                 todayRingPaint.color = colour
                 todayRingPaint.strokeWidth = size * 0.30f
                 canvas.drawLine(

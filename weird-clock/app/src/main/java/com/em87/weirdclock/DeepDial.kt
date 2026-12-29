@@ -84,7 +84,7 @@ internal object DeepDial {
         val a = ((1.0 - DeepTime.calendarShare(at.s)) * fade).toFloat()
         if (a <= 0.004f) return
         val sheet = DeepGlobe.sheet(resources)
-        picture.colorFilter = if (theme.dimmed) LightingColorFilter(night(Color.WHITE, theme) and 0xFFFFFF, 0) else null
+        byDayOrNight(theme)
         canvas.save()
         canvas.clipPath(face)
         fill.color = mix(theme.face, Color.BLACK, over(DeepTime.wrapped(at.s), 8.5, 10.0).toFloat())
@@ -147,8 +147,13 @@ internal object DeepDial {
 
     // ------------------------------------------------------------- light
 
+    /** The globes taken down with the dial at night, as whatever else is drawn here is by its colour. */
+    fun byDayOrNight(theme: ClockTheme) {
+        picture.colorFilter = if (theme.dimmed) LightingColorFilter(night(Color.WHITE, theme) and 0xFFFFFF, 0) else null
+    }
+
     /** Light round a point, or a ball of it: whole out to [solid] of the way, and from there down to nothing without an edge to be seen. */
-    private fun glow(canvas: Canvas, x: Float, y: Float, radius: Float, colour: Int, a: Float, solid: Float = 0f) {
+    fun glow(canvas: Canvas, x: Float, y: Float, radius: Float, colour: Int, a: Float, solid: Float = 0f) {
         if (radius < 0.5f || a <= 0.002f) return
         val c = colour and 0xFFFFFF
         for (n in 0..4) {
@@ -166,7 +171,7 @@ internal object DeepDial {
     private val GLOW_LIGHT = floatArrayOf(1f, 0.84f, 0.5f, 0.17f, 0f)
 
     /** A globe of [DeepGlobe]'s, as wide as [radius] each way. */
-    private fun put(canvas: Canvas, map: Bitmap, x: Float, y: Float, radius: Float, a: Float) {
+    fun put(canvas: Canvas, map: Bitmap, x: Float, y: Float, radius: Float, a: Float) {
         if (a <= 0.002f) return
         picture.alpha = (255 * a.coerceAtMost(1f)).toInt()
         oval.set(x - radius, y - radius, x + radius, y + radius)
@@ -535,7 +540,7 @@ internal object DeepDial {
     }
 
     /** How big it is brought near: clear of the Sun on one side and of the ring of all there is on the other, and Saturn with its own. */
-    private fun nearRadius(body: Orrery.Body, r: Float, ring: Float): Float {
+    fun nearRadius(body: Orrery.Body, r: Float, ring: Float): Float {
         val room = r * (RAIL - 0.035f) - ring
         return minOf(r * CLOSE, ring - r * 0.08f, if (body == Orrery.Body.SATURN) room / RINGS_OUT else room)
     }
@@ -1060,8 +1065,8 @@ internal object DeepDial {
 
     /** How far a globe turns while something happens to it, in degrees; and how its light comes, from the Sun and from over the shoulder of whoever looks. */
     private const val TURNS_BY = 16.0
-    private const val LIT_ACROSS = 0.86f
-    private const val LIT_NEAR = 0.51f
+    const val LIT_ACROSS = 0.86f
+    const val LIT_NEAR = 0.51f
 
     /** How far the Moon is of the Earth, brought near, and how big, in radii of it. */
     private const val MOON_NEAR = 1.72f
@@ -1144,7 +1149,7 @@ internal object DeepDial {
 
     // ------------------------------------------------------------- scratch
 
-    private fun night(colour: Int, theme: ClockTheme): Int = OrreryDial.byNight(colour, theme)
+    fun night(colour: Int, theme: ClockTheme): Int = OrreryDial.byNight(colour, theme)
 
     private fun mix(a: Int, b: Int, by: Float): Int {
         val t = by.coerceIn(0f, 1f)

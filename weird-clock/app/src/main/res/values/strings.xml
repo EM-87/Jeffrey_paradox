@@ -536,6 +536,18 @@
     <string name="sky_lunar_partial">Partial lunar eclipse</string>
     <string name="sky_meteors">%1$s peak tonight</string>
     <string name="sky_comet">Comet</string>
+    <!-- What has fallen since there has been somebody to write down the
+         day: its name under the date, and what there is to tell of it. -->
+    <string name="blow_tunguska">Tunguska</string>
+    <string name="blow_tunguska_words">A rock some 50 metres across blows up in the air, five to ten kilometres over Siberia, and lays flat eighty million trees.</string>
+    <string name="blow_shoemaker">A comet against Jupiter</string>
+    <string name="blow_shoemaker_words">Shoemaker–Levy 9, broken in some twenty pieces, falls on Jupiter in a week, one after another. The mark of the largest was as wide as the Earth, and they were seen for weeks.</string>
+    <string name="blow_wesley">Another blow to Jupiter</string>
+    <string name="blow_wesley_words">Nobody saw it fall. Anthony Wesley, an amateur, found the dark mark it left from his home in Australia, fifteen years after the comet\'s.</string>
+    <string name="blow_chelyabinsk">Chelyabinsk</string>
+    <string name="blow_chelyabinsk_words">A rock some 17 metres across blows up some 30 kilometres over the Urals. The windows it breaks hurt some 1,500 people.</string>
+    <string name="blow_amazonis">A blow felt on Mars</string>
+    <string name="blow_amazonis_words">A rock opens a crater 150 metres wide and throws out ice from under the dust. The InSight lander feels the ground shake.</string>
     <string name="sky_full_moon">Full moon</string>
     <string name="sky_new_moon">New moon</string>
     <string name="sky_opposition">%1$s at its brightest</string>
@@ -1266,7 +1278,7 @@
     <string name="help_far">Spread two fingers</string>
     <string name="help_far_words">The Earth’s orbit reaches the rim and is the calendar of the year. The days with something on them say what it is when tapped.</string>
     <string name="help_arrows">The arrows by the date</string>
-    <string name="help_arrows_words">A tap goes to the next turn of a century, or to the last. Hold one and it runs, faster and faster.</string>
+    <string name="help_arrows_words">A tap goes to the next turn of a century, or to the last, and stops on the way where something fell: on Siberia in 1908, on Jupiter in 1994. Hold one and it runs, faster and faster.</string>
     <string name="help_ages">All of time</string>
     <string name="help_ages_words">Past the last century the arrows go on, from one thing that happened to the next: back to the beginning of everything, on to the end of it, and round again. Touch the ring of dots to go to any of them, or carry it round. The Sun brings you home.</string>
     <string name="help_date">Tap the date</string>
@@ -1379,6 +1391,7 @@
     <string name="deep_gliese">A star goes by</string>
     <string name="deep_gliese_words">Gliese 710 goes by at 10,600 times the distance from here to the Sun, through the cloud the comets come from. Some of them will start to fall this way.</string>
     <string name="deep_phobos">Mars gets a ring</string>
+    <string name="deep_coasts">Coasts: Merdith and others, 2021, CC BY 4.0, simplified</string>
     <string name="deep_phobos_words">Phobos comes two metres nearer every century. In 20 to 40 million years Mars pulls it apart, and what it was goes round as a ring.</string>
     <string name="deep_eclipse">The last total eclipse</string>
     <string name="deep_eclipse_words">The Moon moves away nearly four centimetres a year. From about now on it no longer covers the whole of the Sun.</string>

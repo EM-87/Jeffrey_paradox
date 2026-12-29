@@ -9,8 +9,9 @@ package com.em87.weirdclock
  * three thousand was a thousand turns of the Earth away, and nobody ever
  * saw it — "esto debería funcionar avanzando miles o cientos de años". So
  * the date has an arrow at each end: touched, the sky goes to the turn of
- * the next century that way; held, it runs that way through the centuries,
- * faster and faster, for as long as it is held.
+ * the next century that way, or to the day something fell on the way there
+ * that everybody has heard of — see [Blow]; held, it runs that way through
+ * the centuries, faster and faster, for as long as it is held.
  *
  * Pure: where a touch goes to, and how fast a hold runs.
  */
@@ -40,14 +41,16 @@ object Centuries {
     /**
      * The turn of the century next after [atMs], or going [back] the one
      * before it, where the clocks are [zoneOffsetMs] ahead: of the ones
-     * from [FIRST_YEAR] to [LAST_YEAR], and null past the last that way. A
-     * turn within a day of [atMs] is the one it is at.
+     * from [FIRST_YEAR] to [LAST_YEAR], and null past the last that way. Or
+     * one of the [Blow]s it stops at, if that is nearer. A turn within a
+     * day of [atMs] is the one it is at.
      */
     fun from(atMs: Long, back: Boolean, zoneOffsetMs: Int): Long? {
         val year = AstroCalendar.dateAt(atMs, zoneOffsetMs).year.coerceIn(FIRST_YEAR, LAST_YEAR)
         val century = Math.floorDiv(year, 100) * 100
         val turns = (-1..1).map { century + it * 100 }.filter { it in FIRST_YEAR..LAST_YEAR }.map { turnMs(it, zoneOffsetMs) }
-        return if (back) turns.lastOrNull { it < atMs - DAY_MS } else turns.firstOrNull { it > atMs + DAY_MS }
+        val stands = (turns + Blow.stops(zoneOffsetMs)).sorted()
+        return if (back) stands.lastOrNull { it < atMs - DAY_MS } else stands.firstOrNull { it > atMs + DAY_MS }
     }
 
     /**

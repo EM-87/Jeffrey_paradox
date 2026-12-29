@@ -522,6 +522,16 @@
     <string name="sky_lunar_partial">Eclipse parcial de luna</string>
     <string name="sky_meteors">%1$s, máximo esta noche</string>
     <string name="sky_comet">Cometa</string>
+    <string name="blow_tunguska">Tunguska</string>
+    <string name="blow_tunguska_words">Una roca de unos 50 metros estalla en el aire, entre cinco y diez kilómetros por encima de Siberia, y tumba ochenta millones de árboles.</string>
+    <string name="blow_shoemaker">Un cometa contra Júpiter</string>
+    <string name="blow_shoemaker_words">El Shoemaker-Levy 9, roto en una veintena de trozos, cae sobre Júpiter en una semana, uno tras otro. La marca del mayor era tan ancha como la Tierra, y se vieron durante semanas.</string>
+    <string name="blow_wesley">Otro golpe a Júpiter</string>
+    <string name="blow_wesley_words">Nadie lo vio caer. Anthony Wesley, un aficionado, encontró la mancha oscura desde su casa en Australia, quince años después de las del cometa.</string>
+    <string name="blow_chelyabinsk">Cheliábinsk</string>
+    <string name="blow_chelyabinsk_words">Una roca de unos 17 metros estalla a unos 30 kilómetros de altura, sobre los Urales. Los cristales que rompe hieren a unas 1.500 personas.</string>
+    <string name="blow_amazonis">Un golpe que se notó en Marte</string>
+    <string name="blow_amazonis_words">Una roca abre un cráter de 150 metros de ancho y saca hielo de debajo del polvo. El robot InSight siente temblar el suelo.</string>
     <string name="sky_full_moon">Luna llena</string>
     <string name="sky_new_moon">Luna nueva</string>
     <string name="sky_opposition">%1$s en su punto más brillante</string>
@@ -1032,7 +1042,7 @@
     <string name="help_far">Separar dos dedos</string>
     <string name="help_far_words">La órbita de la Tierra llega al borde y es el calendario del año. Los días con algo apuntado dicen qué es si los tocas.</string>
     <string name="help_arrows">Las flechas de la fecha</string>
-    <string name="help_arrows_words">Un toque va al siguiente cambio de siglo, o al anterior. Si las mantienes corre, cada vez más deprisa.</string>
+    <string name="help_arrows_words">Un toque va al siguiente cambio de siglo, o al anterior, y se para por el camino donde cayó algo: en Siberia en 1908, en Júpiter en 1994. Si las mantienes corre, cada vez más deprisa.</string>
     <string name="help_ages">Todo el tiempo</string>
     <string name="help_ages_words">Pasado el último siglo, las flechas siguen de suceso en suceso: hacia atrás hasta el principio de todo, hacia delante hasta el final, y vuelta a empezar. Toca el anillo de puntos para ir a cualquiera, o llévalo con el dedo. El Sol te trae a casa.</string>
     <string name="help_date">Tocar la fecha</string>
@@ -1145,6 +1155,7 @@
     <string name="deep_gliese">Pasa una estrella</string>
     <string name="deep_gliese_words">Gliese 710 pasa a 10.600 veces la distancia de aquí al Sol, por la nube de la que vienen los cometas. Algunos empezarán a caer hacia aquí.</string>
     <string name="deep_phobos">A Marte le sale un anillo</string>
+    <string name="deep_coasts">Costas: Merdith y otros, 2021, CC BY 4.0, simplificadas</string>
     <string name="deep_phobos_words">Fobos se acerca dos metros cada siglo. En 20 a 40 millones de años Marte lo deshará, y lo que era dará vueltas en un anillo.</string>
     <string name="deep_eclipse">El último eclipse total</string>
     <string name="deep_eclipse_words">La Luna se aleja casi cuatro centímetros al año. Más o menos desde ahora ya no tapa el Sol entero.</string>
