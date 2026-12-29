@@ -397,7 +397,7 @@ sonido y mide el procesador. Un minuto de reloj tarda un segundo.
 | `make wakes` | Comprueba que suena todo lo que tiene que sonar: dormida, en los cambios de hora y con varias cosas a la vez |
 | `make measure` | Mide cuánto procesador usa cada tarjeta y cuánta pila |
 | `make pictures` | Vuelve a hacer las capturas del manual, en los dos idiomas |
-| `make film` | Hace un vídeo de la ROM, con su sonido |
+| `make film` | Hace un vídeo de la ROM, con su sonido, en cada idioma |
 
 Lo que se le puede pedir está al principio de
 [`tools/bench/bench.c`](tools/bench/bench.c).

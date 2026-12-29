@@ -166,6 +166,7 @@ shots: $(ROM) $(BENCH) $(BUILD)/mksav
 
 film: $(ROM) $(BENCH) $(BUILD)/mksav
 	./tools/film.sh $(ROM) $(BUILD)/weirdclock.elf $(BUILD)/weirdclock.mp4
+	SPEAK=en ./tools/film.sh $(ROM) $(BUILD)/weirdclock.elf $(BUILD)/weirdclock_en.mp4
 
 pictures: $(ROM) $(BENCH) $(BUILD)/mksav
 	./tools/pictures.sh $(ROM) capturas

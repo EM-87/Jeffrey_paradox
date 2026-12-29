@@ -2,7 +2,8 @@
 # film.sh ROM ELF OUT.mp4 [CLIP...]: a minute and a half of the ROM itself,
 # as it looks and sounds, gone round with the buttons on the bench: every
 # clip, or those named, filmed at the same time and then put together
-# (film.py), with the buttons that are held shown under it.
+# (film.py), with the buttons that are held shown under it. SPEAK=en, in
+# English, and in New York.
 set -e
 HERE=$(dirname $0) BUILD=$(dirname $0)/../build
 ROM=$1 ELF=$2 OUT=$3; shift 3
@@ -11,6 +12,11 @@ WANTED=${*:-.}
 RAW=$(mktemp -d)
 trap 'rm -r "$RAW"' EXIT
 CLIPS=()
+if [[ $SPEAK == en ]]; then
+    WITH='lang=1 hours12=1 "place=Nueva York"' CITIES='city=Londres city=Tokio city=Madrid city=Sídney' NAME=Work
+else
+    WITH="" CITIES='"city=Nueva York" city=Tokio city=Londres city=Sídney' NAME=Pan
+fi
 
 T() { echo "+$1 10 -$1 $2"; }
 # clip NAME WHEN "what is set" [wait]... film: what is done
@@ -18,12 +24,14 @@ clip() {
     name=$1 at=$2 set=$3; shift 3
     [[ " $WANTED " == *" $name "* || $WANTED == . ]] || return 0
     CLIPS+=($name)
-    ( eval "$BUILD/mksav $RAW/$name.sav hush=0 $set"
-      $BUILD/bench "$ROM" $RAW rtc=$at save=sram sav=$RAW/$name.sav "$@" > $RAW/$name.txt || cat $RAW/$name.txt ) &
+    ( sav=sav=$RAW/$name.sav
+      if [[ $set == new ]]; then sav=; else eval "$BUILD/mksav $RAW/$name.sav hush=0 $WITH $set"; fi
+      $BUILD/bench "$ROM" $RAW rtc=$at save=sram $sav "$@" > $RAW/$name.txt || cat $RAW/$name.txt ) &
     while [ $(jobs -rp | wc -l) -ge $(nproc) ]; do sleep 0.05; done
 }
-CITIES='"city=Nueva York" city=Tokio city=Londres city=Sídney'
-
+# The first time: which language, and where; the night goes there too.
+if [[ $SPEAK == en ]]; then clip o 2026-12-28T19:52:00 new film:o 160 $(T r 50) $(T a 80) $(T R 26) $(T R 40) +d 80 -d 75 $(T a 130)
+else clip o 2026-12-28T19:52:00 new film:o 170 $(T a 150) $(T a 130); fi
 # Switched on: it sets itself; wound, it springs back; and it strikes two.
 clip a 2026-12-29T01:59:53 "tick=1 chimes=1" film:a 140 +u 60 -u 520
 # The five mechanisms, the minute falling on the cards.
@@ -40,10 +48,10 @@ clip e 2026-12-28T22:52:00 "" 480 film:e 20 $(T l 150)
 clip f 2026-12-28T22:52:00 "" 480 film:f 20 $(T s 60) $(T R 80) $(T L 40) $(T L 60) $(T l 50) $(T R 130) $(T u 110)
 # A day that breaks before the alarm, and the sum that stops it: worked out
 # by looking, once, at what it asks.
-ALARM="hush=0 no_rise=1 alarm=0700 dawn=1 mission=1 sound=3 label=Pan"
+ALARM="hush=0 no_rise=1 alarm=0700 dawn=1 mission=1 sound=3 label=$NAME"
 RING="+L +R 8 -R -L"
 if [[ " $WANTED " == *" g "* || $WANTED == . ]]; then
-    "$BUILD/mksav" $RAW/sum.sav $ALARM
+    eval "$BUILD/mksav $RAW/sum.sav $WITH $ALARM"
     TO_IT="3520 420 250 $RING 80"
     AT=$(arm-none-eabi-nm "$ELF" | awk '/ sum$/{print $1}')
     ANSWER=$("$BUILD/bench" "$ROM" $RAW rtc=2026-12-29T06:58:52 save=sram sav=$RAW/sum.sav $TO_IT peek:$(printf %x $((0x$AT + 32))) | tail -1)
