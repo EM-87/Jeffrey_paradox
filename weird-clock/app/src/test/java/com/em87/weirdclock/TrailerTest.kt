@@ -366,8 +366,8 @@ class TrailerTest {
     /**
      * The world from over the pole taken by a finger and thrown, and what it
      * does by itself: it goes on, slows and comes home to now, a little past
-     * and back. Then the other way, slower. The finger is drawn as a phone
-     * draws one for whoever asks to see their touches.
+     * and back. The finger is drawn as a phone draws one for whoever asks to
+     * see their touches.
      */
     private fun byHand(shot: TrailerStudio.Shot) {
         val evening = at(2026, 12, 24, 18, 0)
@@ -459,11 +459,8 @@ class TrailerTest {
         /** The card comes in as the shot does. */
         const val WEATHER_OPENS_BEFORE = 0.5
 
-        /** Taken from the right and pulled down and round to the left, and thrown; and afterwards back, by less. */
-        val TOUCHES = listOf(
-            Touch(0.5, 1.25, 20.0, 120.0, 0.62),
-            Touch(3.9, 4.6, 150.0, -95.0, 0.62)
-        )
+        /** Taken from the right, pulled down and round to the left, and thrown. Once: it has the rest of the take to come home in. */
+        val TOUCHES = listOf(Touch(0.4, 1.15, 20.0, 105.0, 0.62))
 
         /** How long a touch takes to be there and to be gone, in seconds. */
         const val TOUCH_SHOWN = 0.12
