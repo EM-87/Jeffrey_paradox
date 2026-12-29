@@ -128,7 +128,7 @@ static void look_out(void)
  * this is a picture of. */
 static void write_beside(const EarthNote *n)
 {
-    static DayNight sky;
+    static DayNight sky EWRAM_BSS;
     const Place *p = &PLACES[place_seen()];
     if (aside_side() == ASIDE_TIME) {
         char hour[16];

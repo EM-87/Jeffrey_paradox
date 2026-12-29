@@ -494,7 +494,7 @@ static int sun_plate(const SunSky *k, int ms)
  * hour or after. */
 static void sun_beside(const SunNote *n, int later)
 {
-    static DayNight sky;
+    static DayNight sky EWRAM_BSS;
     const Place *p = &PLACES[place_seen()];
     const u32 there = time_seen();
     if (aside_side() == ASIDE_TIME) {

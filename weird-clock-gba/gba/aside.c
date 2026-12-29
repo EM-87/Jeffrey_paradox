@@ -341,7 +341,7 @@ void aside_time(u32 secs, const char *where, int away, const char *about)
     static City city[CITIES] EWRAM_BSS;
     static int cities;
     static u32 minute;
-    static DayNight today, tomorrow;
+    static DayNight today EWRAM_BSS, tomorrow EWRAM_BSS;
     BesideTime b = {.place = where, .away = away, .about = about, .city = city, .sun = &today, .again = -1};
     if (!about) {
         daynight_of(&today, sd.place, secs);

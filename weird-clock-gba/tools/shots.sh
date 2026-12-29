@@ -14,8 +14,10 @@ trap 'rm -r "$RAW"' EXIT
 "$BUILD/mksav" $RAW/set.sav $WITH
 HAS=
 
-# A key for ten frames, and then so many more; two at a time; and one held.
+# A key for ten frames, and then so many more; twice, for a face that would
+# stop to one side to go on to the card beside it; two at a time; and one held.
 T() { echo "+$1 10 -$1 $2"; }
+PAST() { echo "$(T $1 6) $(T $1 $2)"; }
 TT() { echo "+$1 +$2 10 -$2 -$1 $3"; }
 scene() {
     name=$1 sav=sav=$RAW/set.sav; shift
@@ -35,6 +37,12 @@ scene bienvenida_sin_reloj new rtc=none 260 @1_idioma $(T r 40) $(T a 100) $(T R
 scene arranque rtc=2026-12-26T22:14:00 26 @1_en_reposo 24 @2_se_pone 12 @3_se_pone 40 @4_en_hora
 scene caras $NIGHT @1_agujas $(T R 250) @2_segmentos $(T d 250) @3_imprenta $(T d 250) @4_paletas $(T d 250) @5_rodillos $(T a 250) $(T b 250) @6_blancos_y_finos \
     $(T R 250) @7_nocturnal $(T R 250) @8_tierra $(T a 300) @9_globo $(T R 300) @a_luna $(T R 250) @b_planetas
+# To one side, with what there is to know of the day, of that Moon or of that
+# place; and to the other, with the time, what rings next and the other cities.
+HAS="city=Tokio city=Nueva_York city=Londres city=Sídney alarm=0730 label=Trabajo days=62 rem=202612302000 label=Cena_de_cumpleaños_de_Ana"
+scene a_un_lado $NIGHT +l 10 -l 6 @1_de_camino 200 @2_agujas_dia $(T b 100) @3_pistas 500 $(T r 100) $(T r 200) @4_agujas_hora +u 60 @5_cuerda -u 200 $(T R 60) $(T R 300) @6_sol_hora \
+    $(T l 100) $(T l 300) @7_sol_dia $(T R 500) @8_tierra_dia $(T u 300) @9_otra_ciudad $(T R 400) @a_luna_dia +u 60 -u 200 @b_otro_dia $(T r 100) $(T r 300) @c_luna_hora
+HAS=
 scene dia $DAY @1_agujas $(T R 250) $(T R 250) @2_reloj_de_sol $(T a 250) @3_azul $(T R 250) @4_tierra $(T u 300) @5_otra_ciudad
 # The earth coming round to where you are; turned by hand, and on its way
 # back; and rolling to another way of looking at it, and to another city.
@@ -48,31 +56,31 @@ scene luna $NIGHT $(T L 200) $(T L 300) @1_esta_noche +u 80 @2_viajando -u 60 @3
 # To the next eclipse, and the next, and back; one as it happens; and how the
 # calendar tells of it.
 scene eclipse $NIGHT $(T L 200) $(T L 300) $(T b 60) @1_de_camino 500 @2_el_proximo $(T b 400) @3_otro $(T b 400) @4_total $(T a 400) @5_de_vuelta
-scene eclipse_en_directo rtc=2029-12-20T22:35:00 400 $(T L 200) $(T L 500) @1_entrando $(T R 60) $(T R 200) $(T l 200) $(T a 100) @2_mes $(T a 100) @3_dia
+scene eclipse_en_directo rtc=2029-12-20T22:35:00 400 $(T L 200) $(T L 500) @1_entrando $(T R 60) $(T R 200) $(PAST l 200) $(T a 100) @2_mes $(T a 100) @3_dia
 scene cuerda $NIGHT +u 60 @1_segundero 60 -u 12 @2_muelle 200 +b +u 80 @3_horaria -u -b 12 @4_vuelve
 DOWN="$(T d 12)" MORE="$(T r 12)" BOTH="+L +R 8 -R -L"
-scene alarmas $NIGHT $(T r 200) @1_ninguna $(T t 80) @2_nueva $DOWN $DOWN $DOWN $DOWN $(T a 60) @3_teclado \
+scene alarmas $NIGHT $(PAST r 200) @1_ninguna $(T t 80) @2_nueva $DOWN $DOWN $DOWN $DOWN $(T a 60) @3_teclado \
     $(T a 20) $(T r 20) $(T a 20) $(T t 60) $DOWN $(T r 60) @4_sonido $(T t 80) @5_lista $(T a 20) @6_apagar 200 $(T s 80) $(T u 40) @7_borrar
 # Those it comes with, all off: going down them, and one on and off again.
-scene de_fabrica new rtc=2026-12-26T22:14:00 260 $(T a 100) $(T a 500) $(T r 200) @1 $(T a 60) @2_puesta $DOWN $DOWN $DOWN $DOWN 60 @3 $(T u 12) $(T u 12) $(T u 12) $(T u 12) $(T a 40) @4_solo_la_proxima
-scene suena rtc=2026-12-26T22:59:30 400 $(T r 200) $(T t 60) $(T t 60) $(T l 100) 1300 @1 8 @2 8 @3 40 @4 $(T a 200) @5_pospuesta
+scene de_fabrica new rtc=2026-12-26T22:14:00 260 $(T a 100) $(T a 500) $(PAST r 200) @1 $(T a 60) @2_puesta $DOWN $DOWN $DOWN $DOWN 60 @3 $(T u 12) $(T u 12) $(T u 12) $(T u 12) $(T a 40) @4_solo_la_proxima
+scene suena rtc=2026-12-26T22:59:30 400 $(PAST r 200) $(T t 60) $(T t 60) $(T l 100) 1300 @1 8 @2 8 @3 40 @4 $(T a 200) @5_pospuesta
 # An alarm with a day that breaks before it and a sum to stop it: tried from
 # its editor, and then in earnest, put off, and called off from the list.
-scene despertar rtc=2026-12-26T22:57:20 400 $(T r 200) $(T t 60) $DOWN $DOWN $DOWN $DOWN $DOWN $DOWN $MORE @1_amanecer $(T a 170) @2_prueba 130 @3_prueba 130 @4_prueba 320 \
+scene despertar rtc=2026-12-26T22:57:20 400 $(PAST r 200) $(T t 60) $DOWN $DOWN $DOWN $DOWN $DOWN $DOWN $MORE @1_amanecer $(T a 170) @2_prueba 130 @3_prueba 130 @4_prueba 320 \
     $DOWN $DOWN $DOWN $MORE $MORE @5_mision $(T a 100) @6_prueba $(T a 12) $(T l 12) $(T a 12) @7_escrita $(T t 14) @8_mal 60 $(T b 100) $(T t 60) $(T l 100) \
-    4500 @9_amanece 900 @a_amanece 900 @b_amanece 1300 @c_suena $BOTH 100 @d_cuenta $(T b 100) $(T a 150) $(T r 200) @e_vuelve $(T a 60) @f_quitada
-scene calendario $NIGHT $(T l 200) @1_mes $(T a 40) @2_dias $(T a 80) @3_dia $(T t 80) @4_nueva $(T a 60) @5_teclado $(T a 20) $(T r 20) $(T a 20) $(T s 20) $(T a 20) \
+    4500 @9_amanece 900 @a_amanece 900 @b_amanece 1300 @c_suena $BOTH 100 @d_cuenta $(T b 100) $(T a 150) $(PAST r 200) @e_vuelve $(T a 60) @f_quitada
+scene calendario $NIGHT $(PAST l 200) @1_mes $(T a 40) @2_dias $(T a 80) @3_dia $(T t 80) @4_nueva $(T a 60) @5_teclado $(T a 20) $(T r 20) $(T a 20) $(T s 20) $(T a 20) \
     $(T t 60) $DOWN $DOWN $DOWN $MORE @6_con_hora $(T t 80) @7_guardada $(T b 80) @8_marcada $(T b 60) $(T L 60) @9_mes_pasado
 # Each face's own: the digits', the sundial's, and the Moon's, which is not of
 # months: its wreath as it fills, a day of it, and the moon after.
 HAS="note=20261230 label=Pan rem=202612310930 label=Uvas rem=202612312000 label=Cena note=20270106 label=Reyes"
-scene calendarios $NIGHT $(T R 250) $(T l 200) @1_digitos $(T a 30) $(T r 30) @2_un_dia $(T b 30) $(T b 200) $(T R 250) $(T l 200) @3_latino $(T a 30) $(T l 30) @4_como_lo_decian \
-    $(T b 30) $(T b 200) $(T R 250) $(T R 250) +l 6 -l 12 @5_lunar_llega 60 @6_lunar $(T a 40) $(T r 40) @7_otra_noche $(T b 40) $(T d 6) @8_la_que_viene 40 @9_ya
-scene calendario_eclipse rtc=2028-12-29T20:00:00 400 $(T L 200) $(T L 300) $(T l 100) @1 $(T a 40) $(T r 20) $(T r 60) @2_luna_azul
+scene calendarios $NIGHT $(T R 250) $(T l 200) @1_digitos $(T a 30) $(T r 30) @2_un_dia $(T b 30) $(T b 200) $(T R 250) $(PAST l 200) @3_latino $(T a 30) $(T l 30) @4_como_lo_decian \
+    $(T b 30) $(T b 200) $(T R 250) $(T R 250) $(T l 6) +l 6 -l 12 @5_lunar_llega 60 @6_lunar $(T a 40) $(T r 40) @7_otra_noche $(T b 40) $(T d 6) @8_la_que_viene 40 @9_ya
+scene calendario_eclipse rtc=2028-12-29T20:00:00 400 $(T L 200) $(T L 300) $(PAST l 100) @1 $(T a 40) $(T r 20) $(T r 60) @2_luna_azul
 HAS=
 # The notes of a day, as they come up; those of one gone by; and one that rings.
 HAS="note=20261226 label=Llamar_a_Ana,_que_es_su_cumpleaños repeat=3 rem=202612262330 label=Sacar_la_basura rings=0 note=20261220 label=Pagar_el_seguro_del_coche_y_la_ITV,_que_caduca_en_enero rem=202612311030 label=Comprar_uvas"
-scene notas $NIGHT @1_sale 60 @2_primera $(T a 200) @3_segunda $(T a 200) @4_reloj $(T l 200) @5_mes $(T a 40) $(T l 20) $(T l 20) $(T l 20) $(T l 20) $(T l 20) $(T l 40) @6_pasado \
+scene notas $NIGHT @1_sale 60 @2_primera $(T a 200) @3_segunda $(T a 200) @4_reloj $(PAST l 200) @5_mes $(T a 40) $(T l 20) $(T l 20) $(T l 20) $(T l 20) $(T l 20) $(T l 40) @6_pasado \
     $(T a 80) @7_lista $(T a 80) @8_leida $(T s 40) @9_borrar $(T b 40) $(T b 80) @a_lista
 HAS="rem=202612262330 label=Dentista,_con_la_radiografía_y_el_volante lead=30"
 scene nota_suena rtc=2026-12-26T22:59:30 300 $(T b 200) 1500 @1 $(T a 200) @2_pospuesta

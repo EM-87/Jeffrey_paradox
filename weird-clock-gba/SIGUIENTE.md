@@ -72,10 +72,14 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
 - [x] Dígitos: el color a elegir con A (celeste, blanco, verde, rojo y el naranja que era
   del Lumitime, que se va); la letra, media, fina o negra, con B; de día, papel y cristal.
 - [x] Tarjetas: más grandes y más juntas, y las bisagras más discretas.
-- [ ] Una segunda pulsación de ← o →: la primera aparta la esfera y enseña al lado hora,
-  fecha y lo demás. En las agujas, la Tierra, la Luna y quizá el sol. El mapa de tarjetas
-  sobra o se cambia.
-- [ ] Más animaciones.
+- [x] Una segunda pulsación de ← o →: la primera aparta la esfera y enseña al lado lo que no
+  cabía (`gba/aside.c`, `src/beside.c`); la segunda va a la tarjeta, y la contraria la
+  devuelve al centro. En las agujas, el sol, la Luna y la Tierra: los dígitos y los planetas
+  ocupan todo. Se queda donde se la deja. Es un experimento: para quitarlo basta con que
+  `stands()` diga siempre que no.
+- [x] Más animaciones: la cara que se hace a un lado, los segmentos que se encienden al
+  llegar, el día que corre en el reloj de sol y el nocturnal que se abre sobre el plato, el
+  globo que rueda y los planetas que frenan.
 
 **Lo demás**
 
@@ -86,23 +90,6 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
 - [x] Nochevieja, escondida: sin ajuste y siempre puesta. En español con uvas; en inglés,
   cuenta atrás y confeti.
 - [ ] Un resplandor hacia dentro, muy suave, en la casilla elegida.
-
-### Por dónde va: la segunda pulsación
-
-Hecho: los paneles (`src/beside.c`), en los dos idiomas y a 12 y 24 horas, con todas las
-formas de esfera y junto a un disco; `make test` los dibuja todos (`beside`). En la consola
-no los usa nada todavía. Falta, en este orden:
-
-1. `gba/aside.c`: la cara se desliza unos 40 píxeles (el cuadrado más; el hexágono menos) y
-   el panel sale por bloques, de la página al color. La segunda pulsación lleva a la tarjeta
-   de al lado; la contraria devuelve la cara al centro. Donde se deja, se queda: un byte más
-   en el guardado, que sigue siendo el de la versión 13.
-2. Primero las agujas, que ya saben deslizarse (`HAND_OVER`); luego la Luna y la Tierra, con
-   el desplazamiento de la pantalla; y el reloj de sol si queda bien. Dígitos y planetas,
-   como están.
-3. Las pistas, las fotos y los recorridos del banco, a dos pulsaciones.
-
-Después, el resplandor, y los documentos, las capturas, el vídeo y la ROM.
 
 ## Antes de dar algo por bueno
 

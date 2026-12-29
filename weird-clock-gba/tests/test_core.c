@@ -3082,6 +3082,19 @@ static void test_around(void)
     }
     CHECK(ok);
     CHECK(fb_a[80 * SCR_W + 34] && fb_a[80 * SCR_W + 217] && fb_a[8 * SCR_W + 120] && fb_a[158 * SCR_W + 60]);
+    /* With nothing but the disc, only that: all of it, and a pixel more at
+     * the most. */
+    memset(fb_a, 0, sizeof fb_a);
+    around_alone(1);
+    around_restore(fb_a, ones, 34, 218);
+    around_alone(0);
+    for (int y = 0; y < SCR_H; y++)
+        for (int x = 0; x < SCR_W; x++) {
+            int dx = 2 * (x - AROUND_X) + 1, dy = 2 * (y - AROUND_Y) + 1, d2 = dx * dx + dy * dy;
+            if (d2 < 4 * AROUND_R * AROUND_R) ok &= fb_a[y * SCR_W + x] != 0;
+            else if (abs(dx) > 5 && d2 > 4 * (AROUND_R + 3) * (AROUND_R + 3)) ok &= !fb_a[y * SCR_W + x];
+        }
+    CHECK(ok);
 }
 
 static void test_worldmap(void)

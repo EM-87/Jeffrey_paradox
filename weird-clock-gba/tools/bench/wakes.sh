@@ -11,8 +11,9 @@ trap 'rm -r "$O"' EXIT
 n=0
 T() { echo "+$1 10 -$1 $2"; }
 # A new alarm, for the next hour, with a day of a minute before it or a sum
-# to stop it; and to sleep, from the clock.
-NEW="400 $(T r 200) $(T t 60)" TO="$(T d 12)" KEEP="$(T t 60) $(T l 100)"
+# to stop it; and to sleep, from the clock. The first press only moves it to
+# one side.
+NEW="400 $(T r 6) $(T r 200) $(T t 60)" TO="$(T d 12)" KEEP="$(T t 60) $(T l 100)"
 DAWN="$TO $TO $TO $TO $TO $TO $(T r 12)" SUM="$TO $TO $TO $TO $TO $TO $TO $TO $TO $(T r 12)"
 SLEEP="$(T t 150) $(T s 150) $(T a 30)" DARK="$(T t 150) $(T s 150) $(T r 20) $(T a 30)"
 # Nothing else is to be heard.
