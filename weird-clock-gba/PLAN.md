@@ -3,7 +3,7 @@
 Qué se decidió y por qué. Cómo se usa está en el [`README.md`](README.md), y lo que
 hace cada módulo, al principio de su `.h`.
 
-El port se hizo entre el 26 y el 28 de diciembre de 2026. Las ocho primeras fases
+El port se hizo entre el 26 y el 29 de diciembre de 2026. Las ocho primeras fases
 se probaron en la consola, una a una; lo que vino después, solo en el emulador.
 
 | Fase | Qué trajo |
@@ -18,6 +18,7 @@ se probaron en la consola, una a una; lo que vino después, solo en el emulador.
 | 7 | La rejilla de tarjetas y el horario de verano |
 | 8 | Los primeros ajustes |
 | 9 a 12 | El aspecto de la app, los sonidos, dormir, 677 ciudades, el reloj mundial, Nochevieja, el amanecer, la misión y la Luna |
+| 13 | El inglés, las doce horas y el primer arranque |
 
 ## Qué se porta
 
@@ -87,6 +88,21 @@ con cifras. Se leía bien, pero no se parecía a la app. Se rehízo entero:
 La app tiene más de cien. Aquí están los que cambian lo que se ve o se oye, con sus
 mismos nombres, en cuatro pestañas que caben enteras sin desplazarse. Cada cambio se
 ve o se oye en el acto y se guarda solo.
+
+## Los idiomas
+
+- **Español e inglés, los de la app,** y con las palabras de sus dos `strings.xml` donde
+  las hay. En el código van juntas, `T("Alarmas", "Alarms")`: así ninguna se queda sin
+  traducir, ni se cambia una sin ver la otra.
+- **Los lugares tienen su nombre, su país y su orden** en cada idioma: Londres está en la
+  L, y Germany en la G.
+- **La hora en 12 o en 24 no depende del idioma, sino del lugar,** según el CLDR: en
+  México se escriben 12, y en Londres, 24. Se puede cambiar.
+- **La primera vez se pregunta,** porque la consola no sabe qué idioma habla su dueño. Lo
+  que se responde se guarda al final: apagada a mitad, vuelve a preguntar.
+- **Lo que no cabe se ve en las pruebas,** que escriben cada pantalla en los dos idiomas y
+  con las dos horas, y fallan si algo se corta o pisa a otra cosa. También encontraron
+  cinco cortes que ya estaban en español.
 
 ## Cómo se dibuja
 

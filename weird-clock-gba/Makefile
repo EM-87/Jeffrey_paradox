@@ -169,6 +169,7 @@ film: $(ROM) $(BENCH) $(BUILD)/mksav
 
 pictures: $(ROM) $(BENCH) $(BUILD)/mksav
 	./tools/pictures.sh $(ROM) capturas
+	./tools/pictures.sh $(ROM) capturas/en en
 
 measure: $(ROM) $(BENCH) $(BUILD)/mksav
 	./tools/bench/busy.sh $(ROM)

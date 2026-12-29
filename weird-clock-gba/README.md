@@ -1,15 +1,18 @@
 # Weird Clock para Game Boy Advance
 
+[English](README.en.md)
+
 <img src="capturas/caras.png" alt="Las seis esferas: agujas con cuatro ciudades, dígitos, nocturlabio, la Tierra, la Luna y los planetas">
 
 Un reloj para la mesilla, en una Game Boy Advance: seis esferas, doce alarmas,
-un calendario con recordatorios, cronómetro, cuenta atrás y reloj de arena. Es
-el port de Weird Clock, la app de Android de [`weird-clock/`](../weird-clock/),
-hecho a partir de su versión 40.40.
+un calendario con recordatorios, cronómetro, cuenta atrás y reloj de arena. Habla
+español e inglés. Es el port de Weird Clock, la app de Android de
+[`weird-clock/`](../weird-clock/), hecho a partir de su versión 40.40.
 
 Las capturas son de la ROM, al doble de su tamaño.
 
 - **Usarlo:** [qué hace falta](#qué-hace-falta) ·
+  [la primera vez](#la-primera-vez) ·
   [tarjetas y botones](#tarjetas-y-botones) ·
   [las seis esferas](#las-seis-esferas) · [alarmas](#alarmas) ·
   [calendario y recordatorios](#calendario-y-recordatorios) ·
@@ -31,8 +34,15 @@ Las capturas son de la ROM, al doble de su tamaño.
 Con un cartucho sin reloj también funciona, pero pide la hora cada vez que se
 enciende.
 
-La primera vez, elige tu ciudad en **START → Reloj → Lugar**. De ella salen el
-horario de verano, el sol, las estrellas y la Luna.
+## La primera vez
+
+<img src="capturas/bienvenida.png" width="400" alt="El nombre, el reloj y los dos idiomas a los lados"> <img src="capturas/donde_estas.png" width="400" alt="¿Dónde estás?: el mapa y la lista de lugares">
+
+El reloj pregunta dos cosas: el idioma y dónde estás. Del lugar salen el horario de
+verano, el sol, las estrellas, la Luna y si las horas van en 12 o en 24. La hora solo
+la pide si el cartucho no la sabe.
+
+Todo se puede cambiar después, en los [ajustes](#ajustes).
 
 ## Tarjetas y botones
 
@@ -98,7 +108,8 @@ números:
 | Lumitime | Neón tras un obturador; los segundos son una estrella |
 
 Debajo van la fecha, la siguiente alarma si es en las próximas veinticuatro horas
-y, al pie, las otras ciudades.
+y, al pie, las otras ciudades. A doce horas, una luna acompaña a las de la mañana y un
+sol a las de la tarde, como en la app.
 
 ### Reloj de sol y nocturlabio
 
@@ -250,11 +261,11 @@ día, nombre y si suena o solo queda anotado, y puede:
 - **Al acabar la cuenta** suena un minuto, esté la tarjeta que esté. Cualquier
   botón la calla.
 
-<img src="capturas/arena.png" width="270" alt="El reloj de arena"> <img src="capturas/arena_vuelta.png" width="270" alt="El reloj de arena, dándose la vuelta"> <img src="capturas/tramposo.png" width="270" alt="El sello CHEATER">
+<img src="capturas/arena.png" width="270" alt="El reloj de arena"> <img src="capturas/arena_vuelta.png" width="270" alt="El reloj de arena, dándose la vuelta"> <img src="capturas/tramposo.png" width="270" alt="El sello ¡TRAMPOSO!">
 
 El reloj de arena es de 3, 5, 10 o 15 minutos. Dándole la vuelta en marcha, lo que
 había caído es lo que queda. Y el cronómetro no se deja engañar: darle una vuelta
-de cuerda en marcha, o marcar una vuelta falsa, deja un sello de CHEATER durante
+de cuerda en marcha, o marcar una vuelta falsa, deja un sello de «¡TRAMPOSO!» durante
 diez minutos. La corona lo quita.
 
 ## Ajustes
@@ -266,16 +277,16 @@ derecha se ve cómo queda. En los sonidos, A los hace oír.
 
 | Reloj | |
 |---|---|
-| Hora | A: poner en hora |
+| Hora | A: poner en hora; ← →: en 12 o en 24 horas |
 | Lugar | Tu ciudad, entre 677 |
 | Ciudad 1 a 4 | Las que se ven junto al reloj |
-| Nochevieja | Si se celebra; A la ensaya |
+| Idioma | Español o inglés |
 
 | Esfera | |
 |---|---|
 | Tema | Medianoche, marfil, neón, terminal, atardecer o día |
 | Forma | Redonda, cuadrada, hexágono, octógono o dodecágono |
-| Horas | 12 o 24 |
+| Horas | 12 o 24 por vuelta |
 | Números | Arábigos, romanos o ninguno |
 | Segundero | De cuarzo (a saltos), mecánico (a pasitos) o continuo |
 | Fecha, Sol y luna | Si se ven en la esfera |
@@ -290,6 +301,7 @@ derecha se ve cómo queda. En los sonidos, A los hace oír.
 | Bip | Uno o doble cada segundo, con los dígitos |
 | Tarjetas | El golpe de las paletas |
 | Alarmas | Crecientes, o fuertes desde el principio |
+| Nochevieja | Si se celebra; A la ensaya |
 
 | Noche | |
 |---|---|
@@ -326,7 +338,7 @@ El 31 de diciembre nieva todo el día sobre el reloj. En los últimos doce minut
 las horas se convierten en uvas, y a medianoche suenan la bola, los cuartos y las
 doce campanadas de la Puerta del Sol.
 
-Se puede ver cualquier día: **START → Reloj → Nochevieja → A**. B lo termina.
+Se puede ver cualquier día: **START → Sonido → Nochevieja → A**. B lo termina.
 
 ## La hora
 
@@ -347,7 +359,7 @@ Todo lo que cuenta este manual está hecho.
   como estaban antes del aspecto actual.
 - **Solo en el emulador** se han probado el aspecto actual, los sonidos, dormir y
   despertar, las otras ciudades, los ajustes de Sonido y Noche, el amanecer, la
-  misión, Nochevieja y la Luna.
+  misión, Nochevieja, la Luna, el inglés y el primer arranque.
 
 En reposo, cada tarjeta usa entre el 1 y el 4 % del procesador (el reloj de arena,
 un 14 %); el resto del tiempo está parado.
@@ -384,7 +396,7 @@ sonido y mide el procesador. Un minuto de reloj tarda un segundo.
 | `make shots` | Recorre todas las pantallas y deja las fotos en `build/shots/` |
 | `make wakes` | Comprueba que suena todo lo que tiene que sonar: dormida, en los cambios de hora y con varias cosas a la vez |
 | `make measure` | Mide cuánto procesador usa cada tarjeta y cuánta pila |
-| `make pictures` | Vuelve a hacer las capturas de este manual |
+| `make pictures` | Vuelve a hacer las capturas del manual, en los dos idiomas |
 | `make film` | Hace un vídeo de la ROM, con su sonido |
 
 Lo que se le puede pedir está al principio de

@@ -56,4 +56,5 @@ what "without a wire, in the dark" 02:58:10 "lit at 03:00:0[0-2],heard at 03:00:
 what "without it, the day before" 02:58:10 "lit at 02:59:[0-4][0-9],heard at 03:00:0[0-2]," none $NEW $DAWN $KEEP $SLEEP lit:9000 heard:5000
 wait
 cat $O/[0-9][0-9]
-! grep -q " NO " $O/[0-9]*
+echo "yes: $(cat $O/[0-9][0-9] | grep -c " yes "), no: $(cat $O/[0-9][0-9] | grep -c " NO ")"
+! grep -q " NO " $O/[0-9][0-9]

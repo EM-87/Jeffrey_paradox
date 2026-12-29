@@ -1,10 +1,17 @@
 #!/bin/bash
-# pictures.sh ROM OUTDIR: the manual's pictures (README.md), of the ROM on the
-# bench with something in it: twice as large, and few colours, for they are
-# kept in git.
+# pictures.sh ROM OUTDIR [en]: the manual's pictures (README.md; or the English
+# one's, README.en.md), of the ROM on the bench with something in it: twice as
+# large, and few colours, for they are kept in git.
 set -e
 B=$(dirname $0)/../build
 ROM=$1 OUT=$2
+if [[ $3 == en ]]; then
+    HOME_SET="lang=1 hours12=1 place=Londres" ALSO=Madrid ENGLISH="+r 10 -r 40"
+    JOB=Work LAZY=No_rush PILL=Pill DINNER=Dinner DENTIST=Dentist GRAPES=Buy_grapes
+else
+    HOME_SET="" ALSO=Londres ENGLISH=""
+    JOB=Trabajo LAZY=Sin_prisa PILL=Pastilla DINNER=Cena DENTIST=Dentista GRAPES=Comprar_uvas
+fi
 mkdir -p "$OUT"
 RAW=$(mktemp -d)
 trap 'rm -r "$RAW"' EXIT
@@ -15,13 +22,14 @@ T() { echo "+$1 10 -$1 $2"; }
 pic() {
     local set=$1 at=$2; shift 2
     n=$((n + 1))
-    ( $B/mksav $RAW/$n.sav $set
+    ( $B/mksav $RAW/$n.sav $HOME_SET $set
       $B/bench "$ROM" $RAW rtc=$at save=sram wire=none sav=$RAW/$n.sav "$@" > /dev/null ) &
     while [ $(jobs -rp | wc -l) -ge $(nproc) ]; do sleep 0.02; done
 }
-CITIES="city=Nueva_York city=Tokio city=Londres city=Sídney"
+CITIES="city=Nueva_York city=Tokio city=$ALSO city=Sídney"
 NIGHT=2026-12-26T22:14:20 MORNING=2026-12-26T10:08:25
 
+$B/bench "$ROM" $RAW rtc=$MORNING save=sram 300 $ENGLISH @bienvenida $(T a 130) @donde_estas > /dev/null &
 pic "$CITIES alarm=1230 rem=202612261800" $MORNING 620 @agujas
 for k in 0:segmentos 1:imprenta 3:rodillos 4:lumitime; do pic "face=1 digital_style=${k%:*}" $MORNING 620 @digital_${k#*:}; done
 pic "face=1 digital_style=2 $CITIES" 2026-12-26T10:08:45 911 @digital_paletas
@@ -32,11 +40,11 @@ pic "face=3 hemi_view=2" 2026-06-21T12:30:00 620 @globo
 pic "face=5" 2026-12-17T21:30:00 620 @luna
 pic "face=4" $NIGHT 620 @planetas
 
-WORK="alarm=0700 label=Trabajo days=62 dawn=4 mission=2"
-ALARMS="$WORK alarm=0930 label=Sin_prisa days=65 sound=3 alarm=2100 label=Pastilla"
+WORK="alarm=0700 label=$JOB days=62 dawn=4 mission=2"
+ALARMS="$WORK alarm=0930 label=$LAZY days=65 sound=3 alarm=2100 label=$PILL"
 pic "$ALARMS" $NIGHT 200 $(T r 200) 300 @alarmas $(T a 200) @alarma
 pic "$WORK days=127" 2026-12-28T06:54:30 9300 @amanecer 10800 @suena +L +R 8 -R -L 60 $(T a 12) $(T d 12) $(T a 40) @mision
-pic "rem=202612241930 label=Cena rem=202612280900 label=Dentista rem=202612311030 label=Comprar_uvas rem=202612312100 label=Cena rem=202612182000" $NIGHT \
+pic "rem=202612241930 label=$DINNER rem=202612280900 label=$DENTIST rem=202612311030 label=$GRAPES rem=202612312100 label=$DINNER rem=202612182000" $NIGHT \
     200 $(T l 200) 300 @calendario $(T a 30) $(T d 30) $(T l 20) $(T l 20) $(T a 100) @dia $(T a 100) @recordatorio
 pic "" $NIGHT 200 $(T s 200) $(T R 700) $(T L 500) $(T L 460) $(T L 330) @cronometro +a +u 60 +L 4 -L 6 @tramposo -u -a
 pic "" $NIGHT 200 $(T s 200) $(T r 200) $(T R 6400) @cuenta_atras
