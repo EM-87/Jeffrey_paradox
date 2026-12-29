@@ -25,7 +25,11 @@ static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? 
 #define RED          (paint->red)          /* Sundays, and what is wrong */
 #define MORNING      (paint->morning)      /* a mark of the first half of the day */
 #define EVENING      (paint->evening)      /* and of the second */
-#define AMBER        (paint->amber)        /* what has not been seen to yet */
+#define AMBER        (paint->amber)        /* what has not been seen to yet; and a note */
+#define SHEET        (paint->paper)        /* what a note is written on, */
+#define SHEET_FOLD   (paint->paper_fold)
+#define SHEET_INK    (paint->paper_ink)    /* and what with */
+#define SHEET_INK_2  (paint->paper_ink_2)
 
 /* A box with round corners, rad pixels, filled, alpha of 256. */
 void box_round(u16 *fb, Rect clip, Rect r, int rad, u16 c, int alpha);

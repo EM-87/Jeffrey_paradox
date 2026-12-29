@@ -1,17 +1,20 @@
-/* watches.c — the lower row: the stopwatch, the countdown and the hourglass
- * (app.h). They go on whatever card is on the screen.
+/* watches.c — what is behind SELECT on every face: the stopwatch and the
+ * countdown, side by side; or, on the sundial, the hourglass (app.h). They go
+ * on whatever card is on the screen.
  *
- * Buttons, the pushers of a real one:
- *   R          start / stop
- *   L          a lap, and with it stopped, back to nothing (the stopwatch);
- *              back to its length (the other two)
- *   B          the crown (pressed and let go alone): the last race or length
- *              back from zero, and the faked laps and the stamp gone
+ * Buttons:
+ *   A          start / stop
+ *   B          the stopwatch: a lap; stopped, back to nothing; and from
+ *              nothing, as the crown did on the phone, its last race again,
+ *              and the stamp of the cheater gone. The other two: back to
+ *              their length (countdown_again, src/chrono.h)
  *   up / down  the stopwatch: winding, as on the clock. The countdown,
- *              stopped: its length, to the magnets (src/chrono.h): alone the
- *              second hand's, with A the minute hand's, with B the hour's.
- *              The glass, running: turned over.
- *   A          the glass, stopped: the next of its lengths */
+ *              stopped: its length, to the magnets, by minutes, hours or
+ *              seconds, which START chooses. The glass, stopped: another of
+ *              its lengths; and running, turned over, as with left and right
+ *   left / right   from the stopwatch to the countdown, and back
+ *   R, L       the pushers of a real one, start and stop and the other:
+ *              as A and B */
 #include "app.h"
 #include "frame.h"
 #include "sound.h"
@@ -27,7 +30,8 @@ static Sand sand EWRAM_BSS;           /* a bit a grain: slow memory will do */
 
 static char reading[READING_LEN];    /* what is on the screen */
 static int stamp_shown, laps_stale;
-static ms_t under_shown;             /* the countdown's second line, hundredths */
+static ms_t under_shown;             /* the countdown's second line: hundredths, or below 0, what it is set by */
+static int unit = HAND_MINUTE;       /* and that is, by this hand */
 static int lengths_shown;            /* the glass's, and whether they were */
 
 /* ---- with the console off ------------------------------------------------------------- */
@@ -88,8 +92,20 @@ static int card_of(int mode)
     return mode == MODE_STOPWATCH ? 1 : mode == MODE_COUNTDOWN ? 2 : mode == MODE_HOURGLASS ? 3 : 0;
 }
 
+/* The countdown is a glass by the sundial. */
+static int countdown_mode(void) { return face_mode() == MODE_SUNDIAL ? MODE_HOURGLASS : MODE_COUNTDOWN; }
+
+/* The one that runs, if it is alone; or the last there was. */
+static u8 last = MODE_STOPWATCH;
+int watch_mode(void)
+{
+    if (countdown_mode() == MODE_HOURGLASS) return MODE_HOURGLASS;
+    return sw.running == cd.running ? last : cd.running ? MODE_COUNTDOWN : MODE_STOPWATCH;
+}
+
 void watches_card(int mode)
 {
+    if (mode == MODE_STOPWATCH || mode == MODE_COUNTDOWN) last = (u8)mode;
     if (card_of(mode) >= 2) missed = 0;
     if (card_of(mode) == sd.on_watch) return;
     sd.on_watch = (u8)card_of(mode);
@@ -103,13 +119,13 @@ u32 watches_due(void)
 
 int watches_sounding(void) { return sounding; }
 int watches_ending(void) { return cd.running && countdown_remaining(&cd, in.now) < 1200; }
-int watches_missed(void) { return !missed ? 0 : sd.on_watch == 3 ? MODE_HOURGLASS : MODE_COUNTDOWN; }
+int watches_missed(void) { return missed ? countdown_mode() : 0; }
 
 int watches_left(void)
 {
     if (missed) return watches_missed();
     if (sd.on_watch == 1) return sw.running ? MODE_STOPWATCH : 0;
-    return !sd.on_watch || !cd.running ? 0 : sd.on_watch == 2 ? MODE_COUNTDOWN : MODE_HOURGLASS;
+    return !sd.on_watch || !cd.running ? 0 : countdown_mode();
 }
 
 int watch_running(void) { return scr.mode == MODE_STOPWATCH ? sw.running : cd.running; }
@@ -143,16 +159,18 @@ static void put_ghosts(void)
     if (scr.mode == MODE_STOPWATCH) screen_draw_ghosts(cache, &scr, &sw, in.now);
 }
 
+#define NOTHING_UNDER -100
 static void put_under(void)
 {
-    char buf[READING_LEN];
-    /* Once it has run out, when it did is what is said there. */
-    ms_t run = cd.running && !ran_out ? cd.total - countdown_remaining(&cd, in.now) : 0;
-    if (run / 10 == under_shown) return;
-    under_shown = run / 10;
-    if (run) fmt_duration(buf, run);
-    else buf[0] = 0;
-    screen_draw_under(back, buf);
+    ms_t run = cd.running ? (cd.total - countdown_remaining(&cd, in.now)) / 10 : -1 - unit;
+    if (run == under_shown) return;
+    under_shown = run;
+    if (run < 0) screen_draw_unit(back, unit);
+    else {
+        char buf[READING_LEN];
+        fmt_duration(buf, run * 10);
+        screen_draw_under(back, buf);
+    }
     mark(screen_under_rect());
 }
 
@@ -163,6 +181,7 @@ static void put_ended(void)
 {
     if (ran_out == ended_shown) return;
     ended_shown = ran_out;
+    under_shown = NOTHING_UNDER;
     char day[16], at[16], *p = day;
     int glass = scr.mode == MODE_HOURGLASS, zone = sd.rtc_zone == ZONE_UNKNOWN ? 0 : sd.rtc_zone;
     if (ran_out) {
@@ -176,6 +195,13 @@ static void put_ended(void)
     *p = 0;
     screen_draw_ended(back, glass, day, ran_out ? at : 0);
     mark(screen_ended_rect(glass));
+}
+
+/* Under the countdown's reading there is one of the two. */
+static void put_rows(void)
+{
+    put_ended();
+    if (!ran_out) put_under();
 }
 
 static int pusher_lit;
@@ -199,7 +225,7 @@ static void watch_settle(void)
     put_reading();
     laps_stale = 0;
     if (scr.mode == MODE_STOPWATCH) screen_draw_laps(back, &scr, &sw);
-    else { under_shown = -1; put_under(); ended_shown = 0; put_ended(); }
+    else { under_shown = NOTHING_UNDER; ended_shown = 0; put_rows(); }
 }
 
 static void watch_draw(void)
@@ -225,7 +251,7 @@ static void watch_update(void)
             laps_stale = 0;
             mark_all();
         }
-    } else { put_under(); put_ended(); }
+    } else put_rows();
     if (watch_running() != pusher_lit) {
         put_pusher();
         hands_over(dial_pusher_rect(&scr.dial));
@@ -314,80 +340,73 @@ static void glass_update(void)
 
 /* ---- the buttons ------------------------------------------------------------------------ */
 
-static int crown_armed;              /* B down, and nothing else yet */
 static unsigned set_dir;             /* the countdown's setting: the direction held */
 static int set_held;
 
 /* The countdown, stopped: stepped to the magnets, held to repeat. */
 static void set_countdown(void)
 {
+    if (in.hit & K_START) {
+        unit = unit == HAND_MINUTE ? HAND_HOUR : unit == HAND_HOUR ? HAND_SECOND : HAND_MINUTE;
+        ran_out = 0;
+        click(1);
+    }
     unsigned dir = in.held & (K_UP | K_DOWN);
     if (!dir || dir == (K_UP | K_DOWN)) { set_dir = 0; set_held = 0; return; }
-    unsigned key = dir | (in.held & (K_A | K_B));
-    if (key != set_dir) { set_dir = key; set_held = 0; }
+    if (dir != set_dir) { set_dir = dir; set_held = 0; }
     else set_held++;
     if (!key_repeat(set_held)) return;
     ran_out = 0;
-    int hand = (in.held & K_B) ? HAND_HOUR : (in.held & K_A) ? HAND_MINUTE : HAND_SECOND;
     click(1);
-    countdown_set(&cd, countdown_step(cd.remaining, hand, dir == K_UP ? 1 : -1));
+    countdown_set(&cd, countdown_step(cd.remaining, unit, dir == K_UP ? 1 : -1));
+}
+
+static void start_stop(void)
+{
+    if (scr.mode == MODE_STOPWATCH) {
+        wind_reset(&wind);
+        stopwatch_start_stop(&sw, in.now);
+    } else {
+        countdown_start_stop(&cd, in.now);
+        if (cd.running) ran_out = 0;
+    }
+    click(watch_running() ? 1 : 2);
+}
+
+static void lap_or_back(void)
+{
+    if (scr.mode != MODE_STOPWATCH) {
+        click(countdown_again(&cd, scr.mode == MODE_HOURGLASS) ? 3 : 1);
+        ran_out = 0;
+        if (scr.mode == MODE_HOURGLASS) go(MODE_HOURGLASS, CUT);
+        return;
+    }
+    if (watch_at_zero() && !wind_busy(&wind)) {
+        if (stopwatch_crown(&sw, in.now)) { cuckoo(); laps_stale = 1; }
+        else click(1);
+        return;
+    }
+    u16 a[HANDS];
+    ms_t v = shown();
+    chrono_angles(&scr.dial, v, a);
+    click(sw.running ? 1 : 3);
+    stopwatch_lap_or_reset(&sw, in.now, v, a);
+    laps_stale = 1;
+    if (!sw.running) wind_reset(&wind);
 }
 
 static void pushers(void)
 {
-    int watch = scr.mode == MODE_STOPWATCH;
-    if (in.hit & K_B) crown_armed = 1;
-    if (in.held & (K_UP | K_DOWN | K_A | K_L | K_R)) crown_armed = 0;
-    if ((in.released & K_B) && crown_armed) {
-        crown_armed = 0;
-        int did = watch ? stopwatch_crown(&sw, in.now) : countdown_crown(&cd);
-        if (watch) laps_stale |= did;
-        else if (did) {
-            ran_out = 0;
-            if (scr.mode == MODE_HOURGLASS) go(MODE_HOURGLASS, CUT);
-        }
-        if (did) cuckoo();
-        else click(1);
-        save_now();
-    }
-    if (in.hit & K_R) {
-        if (watch) {
-            wind_reset(&wind);
-            stopwatch_start_stop(&sw, in.now);
-        } else {
-            countdown_start_stop(&cd, in.now);
-            if (cd.running) ran_out = 0;
-        }
-        click(watch_running() ? 1 : 2);
-        save_now();
-    }
-    if (in.hit & K_L) {
-        if (watch) {
-            u16 a[HANDS];
-            ms_t v = shown();
-            chrono_angles(&scr.dial, v, a);
-            click(sw.running ? 1 : 3);
-            stopwatch_lap_or_reset(&sw, in.now, v, a);
-            laps_stale = 1;
-            if (!sw.running) wind_reset(&wind);
-        } else {
-            click(3);
-            countdown_reset(&cd);
-            ran_out = 0;
-            if (scr.mode == MODE_HOURGLASS) go(MODE_HOURGLASS, CUT);
-        }
-        save_now();
-    }
+    if (in.hit & (K_A | K_R)) start_stop();
+    else if (in.hit & (K_B | K_L)) lap_or_back();
+    else return;
+    save_now();
 }
 
 static int beside(void)
 {
-    if (!(in.hit & (K_LEFT | K_RIGHT))) return 0;
-    int col = scr.mode == MODE_HOURGLASS ? 0 : scr.mode == MODE_STOPWATCH ? 1 : 2;
-    int to = col + ((in.hit & K_RIGHT) ? 1 : -1);
-    if (to < 0 || to > 2) return 0;
-    /* Between the two with hands it is the hands that go. */
-    go_card(to, 1, col && to ? HAND_OVER : (in.hit & K_RIGHT) ? FROM_RIGHT : FROM_LEFT);
+    if (!(in.hit & (scr.mode == MODE_STOPWATCH ? K_RIGHT : K_LEFT))) return 0;
+    go_card(scr.mode == MODE_STOPWATCH ? MODE_COUNTDOWN : MODE_STOPWATCH, HAND_OVER);
     return 1;
 }
 
@@ -395,14 +414,14 @@ static void stopwatch_keys(void)
 {
     if (beside()) return;
     pushers();
-    if (in.hit & (K_UP | K_DOWN)) help_winding();
+    if (in.hit & K_START) help_wanted();
     /* Winding, with the spring, as on the clock; and a full turn forward on
      * a running watch is cheating. */
     ms_t live = truth() * 256 / 1000;
     static ms_t was;
     long long shown_was = was + wind.x;
     for (int i = 0; i < in.frames; i++)
-        wind_step(&wind, in.held, i ? 0 : (int)(live - was), scr.dial.hours);
+        wind_step(&wind, in.held & (K_UP | K_DOWN), i ? 0 : (int)(live - was), scr.dial.hours);
     was = live;
     if (wind_busy(&wind)) hands_wound(shown_was, live + wind.x, wind.hand);
     if (wind.grabbed) { wind.grabbed = 0; stopwatch_grab(&sw); }
@@ -416,24 +435,29 @@ static void countdown_keys(void)
     if (beside()) return;
     pushers();
     if (!cd.running) set_countdown();
+    else if (in.hit & (K_UP | K_DOWN | K_START)) help_wanted();
+}
+
+/* Another of its lengths, by how they stand beside it. */
+static void glass_step(int by)
+{
+    int i = glass_length(cd.total) + by;
+    if (i < 0 || i >= LENGTHS) return;
+    click(1);
+    countdown_set(&cd, (ms_t)GLASS_MINUTES[i] * 60000);
+    ran_out = 0;
+    go(MODE_HOURGLASS, CUT);
 }
 
 static void hourglass_keys(void)
 {
-    if (beside()) return;
     if (turning) return;
     pushers();
-    if (scr.mode != MODE_HOURGLASS) return;
-    if (in.hit & (K_UP | K_DOWN)) {
-        if (countdown_turn(&cd, in.now)) { glass_turn((in.hit & K_UP) ? -1 : 1); save_now(); }
-        else help_wanted();
-    } else if ((in.hit & K_A) && !cd.running) {
-        int i = glass_length(cd.total);
-        click(1);
-        countdown_set(&cd, (ms_t)GLASS_MINUTES[(i + 1) % LENGTHS] * 60000);
-        ran_out = 0;
-        go(MODE_HOURGLASS, CUT);
-    }
+    if (!(in.hit & K_CROSS)) { if (in.hit & K_START) help_wanted(); return; }
+    if (cd.running) {
+        if (countdown_turn(&cd, in.now)) { glass_turn(in.hit & (K_UP | K_LEFT) ? -1 : 1); save_now(); }
+    } else if (in.hit & (K_UP | K_DOWN)) glass_step(in.hit & K_UP ? -1 : 1);
+    else help_wanted();
 }
 
 const Card STOPWATCH_CARD = {watch_draw, watch_update, stopwatch_keys, watch_settle, ON_PAPER};
@@ -472,7 +496,7 @@ void watches_tick(void)
         ran_out = utc() - (in.now - cd.ends_at);
         alarm_start(SOUND_RING, in.now, ALARM_MS, 0);
         if (scr.mode != MODE_COUNTDOWN && scr.mode != MODE_HOURGLASS && scr.mode != MODE_SET)
-            go(MODE_COUNTDOWN, DISSOLVE);
+            go(countdown_mode(), DISSOLVE);
         glow_begin();
     }
     if (!sounding) return;

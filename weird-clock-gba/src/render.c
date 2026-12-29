@@ -31,13 +31,15 @@ const Paint PAINTS[2] = {
      .pill = HEX(0x1F2430), .cyan = HEX(0x00E5FF), .primary = HEX(0x97CBFF), .on_primary = HEX(0x003353),
      .primary_box = HEX(0x004A76), .on_box = HEX(0xCDE5FF), .quiet_box = HEX(0x41484D), .knob = HEX(0xB9C0CC),
      .red = HEX(0xFF5252), .morning = HEX(0x43C463), .evening = HEX(0x5C8DF6), .amber = HEX(0xFFB74D),
-     .gold = HEX(0xF0CB62), .minor = HEX(0x6B7284), .moon_lit = HEX(0xE8E8E8), .moon_dark = HEX(0x4A5163)},
+     .gold = HEX(0xF0CB62), .minor = HEX(0x6B7284), .moon_lit = HEX(0xE8E8E8), .moon_dark = HEX(0x4A5163),
+     .paper = HEX(0xE6D8A8), .paper_fold = HEX(0xB9A870), .paper_ink = HEX(0x2A2517), .paper_ink_2 = HEX(0x6E6136)},
     {.page = HEX(0xF2F3F7), .digits = HEX(0xF2F3F7), .ink = HEX(0x1B1E28), .ink_2 = HEX(0x5A6172), .ink_3 = HEX(0x98A0B0),
      .accent = HEX(0x0097A7), .card = HEX(0xFFFFFF), .card_line = HEX(0xC6CCD8), .card_up = HEX(0xE0EAF6),
      .pill = HEX(0xDFE4EC), .cyan = HEX(0x00796B), .primary = HEX(0x00639B), .on_primary = HEX(0xFFFFFF),
      .primary_box = HEX(0xCDE5FF), .on_box = HEX(0x001D33), .quiet_box = HEX(0xD3D9E2), .knob = HEX(0x71787E),
      .red = HEX(0xD32F2F), .morning = HEX(0x1E8E4A), .evening = HEX(0x2E5FD0), .amber = HEX(0xB26A00),
-     .gold = HEX(0x9A6A00), .minor = HEX(0x8A93A8), .moon_lit = HEX(0xFFFFFF), .moon_dark = HEX(0x5A6172)},
+     .gold = HEX(0x9A6A00), .minor = HEX(0x8A93A8), .moon_lit = HEX(0xFFFFFF), .moon_dark = HEX(0x5A6172),
+     .paper = HEX(0xFFF3C4), .paper_fold = HEX(0xE6CF86), .paper_ink = HEX(0x33301F), .paper_ink_2 = HEX(0x85754A)},
 };
 const Paint *paint = PAINTS;
 

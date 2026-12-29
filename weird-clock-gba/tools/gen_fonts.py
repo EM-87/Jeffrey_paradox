@@ -55,6 +55,8 @@ FACES = [
     ("F_TEXT", ROBOTO % "Medium", 11.25, 4, ALL),
     # Nine: the title of a screen.
     ("F_BOLD", ROBOTO % "Bold", 12.66, 4, ALL),
+    # Eleven, and light: what somebody wrote, to be read from a chair.
+    ("F_NOTE", ROBOTO % "Regular", 15.2, 4, ALL),
     # The dial's: numerals of 0.16 of a radius of 74 pixels, as Android.
     ("F_NUM", ROBOTO % "Regular", 12.0, 4, DIGITS + "IVX"),
     # Times one reads from across the table, and which half of the day the
@@ -132,6 +134,8 @@ FLAG = line("M6,3.4V20.6", 2) + fill("M6,3.4L19.6,7.4L6,11.6Z")
 RESET = (line("M16.4,5.1A8.2,8.2 0 1,1 7.6,5.1", 2.2) + fill("M17.6,0.9L19.8,7.6L12.8,6.9Z"))
 BACKSPACE = line("M8.6,5.4H20.4V18.6H8.6L3,12Z") + line("M11.4,9.4L16.6,14.6M16.6,9.4L11.4,14.6")
 SHIFT = line("M12,4L4.6,12.4H9V19.6H15V12.4H19.4Z")
+NOTE = (line("M5,3.6H14.6L19.4,8.4V20.4H5Z") + line("M14.2,3.8V8.8H19.2", 1.5) + line("M8.4,12.4H16M8.4,16.2H13.6", 1.6))
+PENCIL = line("M4.4,19.6L5.6,14.8L15.8,4.6L19.4,8.2L9.2,18.4Z") + line("M13.4,7L17,10.6", 1.5)
 TRASH = line("M5,7H19M9.4,7V4.4H14.6V7M7,7L7.8,20H16.2L17,7M10.4,10.6V16.6M13.6,10.6V16.6", 1.6)
 
 # name, svg inside of a 24 box, sizes in pixels it is wanted at
@@ -160,6 +164,14 @@ DRAWN = [
     ("TRASH", TRASH),
     ("BACKSPACE", BACKSPACE),
     ("SHIFT", SHIFT),
+    # What an alarm does, at a glance: before noon or after, a day that
+    # breaks before it, a sum to be done.
+    ("SUN", drawable("ic_sun")),
+    ("MOON", drawable("ic_moon")),
+    ("SUNRISE", drawable("ic_sunrise")),
+    ("SIGMA", drawable("ic_sigma")),
+    ("NOTE", NOTE),
+    ("PENCIL", PENCIL),
 ]
 
 
@@ -242,6 +254,7 @@ KEYS = [
     ("KEY_CROSS", cross(1, 1, 1, 1)),
     ("KEY_UPDOWN", cross(1, 1, 0, 0)),
     ("KEY_SIDES", cross(0, 0, 1, 1)),
+    ("KEY_RIGHT", cross(0, 0, 0, 1)),
 ]
 
 # ---- the readout --------------------------------------------------------------

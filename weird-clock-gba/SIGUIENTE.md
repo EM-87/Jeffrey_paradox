@@ -32,25 +32,25 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
 
 **Mandos.** L y R son los botones más incómodos: solo para lo que está fuera de la tarjeta.
 
-- [ ] Lista de alarmas: A enciende y apaga; ni L ni R; SELECT no tiene por qué ir a la
+- [x] Lista de alarmas: A enciende y apaga; ni L ni R; SELECT no tiene por qué ir a la
   cuenta atrás.
-- [ ] Editor de alarma: ↑ ↓ cambian de campo y ← → el valor.
-- [ ] Teclado: B borra y A escribe, bien; pensar otra vez L, R y SELECT.
+- [x] Editor de alarma: ↑ ↓ cambian de campo y ← → el valor.
+- [x] Teclado: B borra y A escribe, bien; pensar otra vez L, R y SELECT.
 - [ ] Reloj de sol: que cambiar de ciudad no sea tan fácil como ↑ ↓.
 
 **Alarmas**
 
-- [ ] Iconos en cada tarjeta, como en Android: sol o luna, amanecer, misión.
-- [ ] Las alarmas de ejemplo de Android, apagadas, para no empezar con la lista vacía. Sin
+- [x] Iconos en cada tarjeta, como en Android: sol o luna, amanecer, misión.
+- [x] Las alarmas de ejemplo de Android, apagadas, para no empezar con la lista vacía. Sin
   las de varias tomas.
 
 **Calendario**
 
 - [ ] Uno para cada cara: con lunas y cielo en las agujas; solo números en los dígitos;
   en romanos y en latín en el reloj de sol; y lunar en la Luna.
-- [ ] Un día abre notas, no alarmas: primero el texto, y sonar es secundario. Y ese día
+- [x] Un día abre notas, no alarmas: primero el texto, y sonar es secundario. Y ese día
   hay que enseñarla.
-- [ ] Los días pasados, atenuados o tachados, y sin poder añadirles nada.
+- [x] Los días pasados, atenuados o tachados, y sin poder añadirles nada.
 
 **Cronómetros.** Cada cara, el suyo, como en Android.
 
@@ -91,7 +91,7 @@ make test gba
 make shots wakes measure
 ```
 
-- `make wakes` tiene que decir `yes: 25, no: 0`.
+- `make wakes` tiene que decir `yes: 34, no: 0`.
 - `make measure` mide también la pila: la del programa no debe acercarse a su límite.
 - Las fotos de `build/shots/` se miran una a una. Si cambia algo que salga en el manual,
   `make pictures`, y se corrigen los dos manuales.

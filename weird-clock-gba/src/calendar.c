@@ -67,19 +67,24 @@ static void sky_mark(u16 *fb, Rect clip, int cx, int cy, int what)
 static void put_day(u16 *fb, const Month *m, int d, Rect c)
 {
     int cx = (c.x0 + c.x1) * 128, day = civil_days(m->year, m->month, d);
-    int sunday = c.x0 == LEFT + 6 * COL, today = d == m->today;
+    int sunday = c.x0 == LEFT + 6 * COL, today = d == m->today, past = d <= m->past;
+    int seen = past ? 96 : 256;
     if (today) ring_put(fb, c, cx, c.y0 * 256 + 2176, 2048, 140, CYAN, 256);
     char buf[4];
     *w_num(buf, d) = 0;
     const Font *f = today ? &F_TEXT : &F_SMALL;
-    text_put(fb, c, cx - text_wide(f, buf) / 2, c.y0 + 12, buf, f, sunday ? RED : INK, 256);
+    text_put(fb, c, cx - text_wide(f, buf) / 2, c.y0 + 12, buf, f, sunday ? RED : INK, seen);
     int age = (moon_phase((u32)day * 86400u + 43200u) * MOON_AGES + 32768) >> 16;
-    icon_put(fb, c, c.x0, c.y0, MOON_WHOLE, &F_MOON, MOON_DARK, 256);
-    icon_put(fb, c, c.x0, c.y0, MOON_NEW + age % MOON_AGES, &F_MOON, MOON_LIT, 256);
-    sky_mark(fb, c, cx - 9 * 256, c.y0 * 256 + 4140, sky_event(day));
-    int am = m->morning >> (d - 1) & 1, pm = m->evening >> (d - 1) & 1;
-    if (am) disc_put(fb, c, cx + (pm ? 2300 : 2700), c.y0 * 256 + 4 * 256, 380, MORNING, 256);
-    if (pm) disc_put(fb, c, cx + (am ? 3300 : 2700), c.y0 * 256 + 4 * 256, 380, EVENING, 256);
+    icon_put(fb, c, c.x0, c.y0, MOON_WHOLE, &F_MOON, MOON_DARK, seen);
+    icon_put(fb, c, c.x0, c.y0, MOON_NEW + age % MOON_AGES, &F_MOON, MOON_LIT, seen);
+    if (!past) sky_mark(fb, c, cx - 9 * 256, c.y0 * 256 + 4140, sky_event(day));
+    /* Its notes', side by side, from the one that is the whole day's. */
+    const struct { u32 has; u16 ink; } DOT[3] = {{m->whole, AMBER}, {m->morning, MORNING}, {m->evening, EVENING}};
+    int n = 0, x = cx + 2700;
+    for (int k = 0; k < 3; k++) n += DOT[k].has >> (d - 1) & 1;
+    x -= (n - 1) * 500;
+    for (int k = 0; k < 3; k++)
+        if (DOT[k].has >> (d - 1) & 1) { disc_put(fb, c, x, c.y0 * 256 + 4 * 256, 380, DOT[k].ink, past ? 150 : 256); x += 1000; }
 }
 
 void cal_draw_day(u16 *fb, const Month *m, int d, int cursor)

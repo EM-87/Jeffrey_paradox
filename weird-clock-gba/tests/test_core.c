@@ -55,6 +55,11 @@ static int failures, checks;
 #define CHECK(cond) do { checks++; if (!(cond)) { failures++; \
     printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); } } while (0)
 
+/* What the notes say, where the cartridge would keep it. */
+static char texts[NOTE_TEXTS + 1][NOTE_BYTES];
+static void text_fetch(int k, char out[NOTE_BYTES]) { memcpy(out, texts[k], NOTE_BYTES); }
+static void text_store(int k, const char *s) { snprintf(texts[k], NOTE_BYTES, "%s", s); }
+
 static u32 at(int y, int mo, int d, int h, int mi, int s)
 {
     DateTime t = {y, mo, d, h, mi, s, 0};
@@ -126,84 +131,111 @@ static int hold(SetClock *s, unsigned keys, int frames)
     return r;
 }
 
+static void on_minutes(SetClock *s, u32 secs)
+{
+    setclock_open(s, secs);
+    hold(s, K_DOWN, 1);
+}
+
 static void test_setclock(void)
 {
     SetClock s;
     u32 t0 = at(2026, 12, 26, 10, 9, 30);
     setclock_open(&s, t0);
-    CHECK(s.secs == at(2026, 12, 26, 10, 9, 0) && s.field == SC_TIME);
+    CHECK(s.secs == at(2026, 12, 26, 10, 9, 0) && s.f.at == SC_HOUR);
 
-    /* The time: the minute, and with A the hour. */
-    hold(&s, K_UP, 1);
-    CHECK(s.secs == at(2026, 12, 26, 10, 10, 0));
-    hold(&s, K_DOWN, 1);
-    hold(&s, K_DOWN, 1);
-    CHECK(s.secs == at(2026, 12, 26, 10, 8, 0));
-    hold(&s, K_A | K_UP, 1);
-    CHECK(s.secs == at(2026, 12, 26, 11, 8, 0));
-    /* The day, the month and the year, by L and R or by the cross. */
-    hold(&s, K_R, 1);
-    CHECK(s.field == SC_DAY);
-    hold(&s, K_UP, 1);
-    CHECK(s.secs == at(2026, 12, 27, 11, 8, 0));
+    /* Down and up from field to field, left and right what each says: the
+     * hour; the minutes, and the hour with them past sixty. */
     hold(&s, K_RIGHT, 1);
-    CHECK(s.field == SC_MONTH);
-    hold(&s, K_UP, 1);
-    CHECK(s.secs == at(2027, 1, 27, 11, 8, 0));
-    hold(&s, K_R, 1);
-    hold(&s, K_UP, 1);
-    CHECK(s.field == SC_YEAR && s.secs == at(2028, 1, 27, 11, 8, 0));
-    hold(&s, K_R, 1);
-    CHECK(s.field == SC_YEAR);                   /* the last one is the last */
+    CHECK(s.secs == at(2026, 12, 26, 11, 9, 0));
     hold(&s, K_DOWN, 1);
-    hold(&s, K_L, 1);
-    hold(&s, K_DOWN, 1);
+    CHECK(s.f.at == SC_MINUTE);
     hold(&s, K_LEFT, 1);
+    CHECK(s.secs == at(2026, 12, 26, 11, 8, 0));
+    for (int i = 0; i < 10; i++) hold(&s, K_LEFT, 1);
+    CHECK(s.secs == at(2026, 12, 26, 10, 58, 0));
+    for (int i = 0; i < 10; i++) hold(&s, K_RIGHT, 1);
+    /* The day, the month and the year: A is on to the next as well. */
+    hold(&s, K_A, 1);
+    CHECK(s.f.at == SC_DAY);
+    hold(&s, K_RIGHT, 1);
+    CHECK(s.secs == at(2026, 12, 27, 11, 8, 0));
     hold(&s, K_DOWN, 1);
-    CHECK(s.field == SC_DAY && s.secs == at(2026, 12, 26, 11, 8, 0));
+    CHECK(s.f.at == SC_MONTH);
+    hold(&s, K_RIGHT, 1);
+    CHECK(s.secs == at(2027, 1, 27, 11, 8, 0));
+    hold(&s, K_A, 1);
+    hold(&s, K_RIGHT, 1);
+    CHECK(s.f.at == SC_YEAR && s.secs == at(2028, 1, 27, 11, 8, 0));
+    hold(&s, K_A, 1);
+    CHECK(s.f.at == SC_YEAR);                    /* for A the last one is the last, */
+    hold(&s, K_LEFT, 1);
+    hold(&s, K_UP, 1);
+    hold(&s, K_LEFT, 1);
+    hold(&s, K_UP, 1);
+    hold(&s, K_LEFT, 1);
+    CHECK(s.f.at == SC_DAY && s.secs == at(2026, 12, 26, 11, 8, 0));
+    hold(&s, K_UP, 1);
+    hold(&s, K_UP, 1);
+    CHECK(s.f.at == SC_HOUR);
+    hold(&s, K_UP, 1);
+    CHECK(s.f.at == SC_YEAR);                    /* and for the cross the first comes after it, */
+    hold(&s, K_UP, 200);
+    CHECK(s.f.at == SC_HOUR);                    /* but not by holding it */
+    /* The shoulders do nothing. */
     hold(&s, K_L, 1);
-    hold(&s, K_L, 1);
-    CHECK(s.field == SC_TIME);
+    hold(&s, K_R, 1);
+    CHECK(s.f.at == SC_HOUR && s.secs == at(2026, 12, 26, 11, 8, 0));
 
     /* Held: once on the press, nothing until frame 24 (0.4 s: a short
      * press must not count twice), then every 6. */
-    setclock_open(&s, at(2026, 12, 26, 10, 0, 0));
-    hold(&s, K_UP, 24);
+    on_minutes(&s, at(2026, 12, 26, 10, 0, 0));
+    hold(&s, K_RIGHT, 24);
     CHECK(s.secs == at(2026, 12, 26, 10, 1, 0));
-    setclock_open(&s, at(2026, 12, 26, 10, 0, 0));
-    hold(&s, K_UP, 25);
+    on_minutes(&s, at(2026, 12, 26, 10, 0, 0));
+    hold(&s, K_RIGHT, 25);
     CHECK(s.secs == at(2026, 12, 26, 10, 2, 0));
-    setclock_open(&s, at(2026, 12, 26, 10, 0, 0));
-    hold(&s, K_UP, 60);       /* 1 + frames 24, 30, ... 54 */
+    on_minutes(&s, at(2026, 12, 26, 10, 0, 0));
+    hold(&s, K_RIGHT, 60);       /* 1 + frames 24, 30, ... 54 */
     CHECK(s.secs == at(2026, 12, 26, 10, 7, 0));
 
     /* The minute hand carries the hour and the date. */
-    setclock_open(&s, at(2026, 12, 31, 23, 59, 0));
-    hold(&s, K_UP, 1);
+    on_minutes(&s, at(2026, 12, 31, 23, 59, 0));
+    hold(&s, K_RIGHT, 1);
     CHECK(s.secs == at(2027, 1, 1, 0, 0, 0));
 
     /* The ends of the RTC's range hold. */
     setclock_open(&s, at(2000, 1, 1, 0, 0, 0));
-    hold(&s, K_DOWN, 1);
+    hold(&s, K_LEFT, 1);
     CHECK(s.secs == at(2000, 1, 1, 0, 0, 0));
     setclock_open(&s, at(2099, 12, 31, 23, 59, 0));
-    hold(&s, K_UP, 1);
-    hold(&s, K_R, 1);
-    hold(&s, K_UP, 1);
+    for (int i = 0; i < SC_FIELDS; i++) { hold(&s, K_RIGHT, 1); hold(&s, K_DOWN, 1); }
     CHECK(s.secs == at(2099, 12, 31, 23, 59, 0));
-
-    /* A modifier change restarts the count, so A pressed mid-hold does not
-     * race. */
-    setclock_open(&s, at(2026, 12, 26, 10, 0, 0));
-    setclock_step(&s, K_UP, K_UP);
-    setclock_step(&s, K_UP | K_A, K_A);
-    CHECK(s.secs == at(2026, 12, 26, 11, 1, 0));
 
     setclock_open(&s, t0);
     CHECK(setclock_step(&s, K_START, K_START) == SC_SAVE);
     CHECK(s.secs % 60 == 0);
     CHECK(setclock_step(&s, K_B, K_B) == SC_CANCEL);
     CHECK(setclock_step(&s, K_A, K_A) == SC_EDITING);
+}
+
+/* The way through a form: another direction starts anew, two at once do
+ * nothing, and held it goes on, faster. */
+static void test_fields(void)
+{
+    Fields f = {0};
+    int sum = 0;
+    CHECK(fields_step(&f, 4, K_LEFT) == -1 && fields_step(&f, 4, K_LEFT) == 0);
+    CHECK(fields_step(&f, 4, K_RIGHT) == 1 && fields_step(&f, 4, K_RIGHT | K_UP) == 0 && f.at == 0);
+    CHECK(fields_step(&f, 4, 0) == 0 && fields_step(&f, 4, K_DOWN) == 0 && f.at == 1);
+    fields_step(&f, 4, 0);
+    for (int i = 0; i < 180; i++) sum += fields_step(&f, 4, K_RIGHT);
+    CHECK(sum == 1 + 6 + 20 + 60 && f.at == 1);
+    for (int i = 0; i < 100; i++) CHECK(!fields_step(&f, 4, K_DOWN));
+    CHECK(f.at == 3);
+    fields_step(&f, 4, 0);
+    fields_step(&f, 4, K_DOWN);
+    CHECK(f.at == 0);
 }
 
 /* The spring against androidx's own closed form (SpringForce, underdamped):
@@ -467,6 +499,14 @@ static void test_countdown(void)
     countdown_reset(&c);
     CHECK(countdown_crown(&c) && c.remaining == 180000);
     CHECK(!countdown_crown(&c));                 /* not over something */
+    /* By its one button: its length again, nothing, and its length. */
+    countdown_start_stop(&c, 5000);
+    CHECK(countdown_again(&c, 0) && !c.running && c.remaining == 180000);
+    countdown_start_stop(&c, 5000);
+    countdown_start_stop(&c, 65000);
+    CHECK(c.remaining == 120000 && countdown_again(&c, 0) && c.remaining == 180000);
+    CHECK(countdown_again(&c, 0) && !c.remaining && countdown_again(&c, 0) && c.remaining == 180000 && !c.running);
+    CHECK(!countdown_again(&c, 1) && c.remaining == 180000);        /* a glass is never empty */
 
     /* The magnets. The minute hand: minutes up to five... */
     CHECK(countdown_step(0, HAND_MINUTE, 1) == 60000);
@@ -684,9 +724,25 @@ static void test_alarms(void)
 }
 
 
-/* A save as an older version wrote it: the first n bytes, and their sum. */
+/* A save as an older version wrote it: its first bytes, so many of them as
+ * they are now, and their sum. The reminders had their labels with them. */
+#define ALARMS_END (4 + 1 + 4 + 4 + MAX_ALARMS * (4 + 2 * MAX_TIMES + 2 + 2 + 4 + 4 + 2 * LABEL_LEN + 1))
 static int as_version(u8 *buf, int version, int n)
 {
+    static u8 was[SAVE_BYTES];
+    const int now = 5 + 4 * 2 + 4, old = 5 + 4 * 2 + 2 * LABEL_LEN + 1;
+    if (buf[4] >= 13) {
+        memcpy(was, buf, sizeof was);
+        for (int i = 0; i < MAX_REMINDERS; i++) {
+            const u8 *r = was + ALARMS_END + i * now;
+            memcpy(buf + ALARMS_END + i * old, r, 13);
+            memset(buf + ALARMS_END + i * old + 13, 0, 2 * LABEL_LEN + 1);
+            strncpy((char *)buf + ALARMS_END + i * old + 13, r[13] ? texts[r[13]] : "", 2 * LABEL_LEN);
+        }
+        int rest = ALARMS_END + MAX_REMINDERS * now;
+        memcpy(buf + ALARMS_END + MAX_REMINDERS * old, was + rest, (size_t)(SAVE_BYTES - (ALARMS_END + MAX_REMINDERS * old)));
+    }
+    n += MAX_REMINDERS * (old - now);
     u32 sum = 0x5A5A;
     buf[4] = (u8)version;
     for (int i = 0; i < n; i++) sum = (sum * 31 + buf[i]) & 0xFFFF;
@@ -717,13 +773,15 @@ static void test_save(void)
     rem_new(&d.reminders.r[5], 3, 2027, 2, 28, 600);
     d.reminders.r[5].repeat = REPEAT_YEARLY;
     d.reminders.r[5].lead = 1440;
-    { const char *s2 = "DENTISTA ÑU"; int i = 0; while ((d.reminders.r[5].label[i] = s2[i]) != 0) i++; }
+    d.reminders.r[5].text = 9;
+    d.reminders.r[5].timed = 1;
+    text_store(9, "Dentista ñu");
     n = save_pack(&d, buf);
     CHECK(n <= SAVE_BYTES && save_unpack(&e, buf));
     CHECK(!strcmp(e.alarms.a[2].label, "P") && e.reminders.r[5].used && !e.reminders.r[4].used);
     CHECK(e.reminders.r[5].year == 2027 && e.reminders.r[5].month == 2 && e.reminders.r[5].day == 28);
     CHECK(e.reminders.r[5].minute == 600 && e.reminders.r[5].lead == 1440 && e.reminders.r[5].repeat == REPEAT_YEARLY);
-    CHECK(!strcmp(e.reminders.r[5].label, "DENTISTA ÑU") && e.reminders.r[5].id == 3);
+    CHECK(e.reminders.r[5].text == 9 && e.reminders.r[5].timed && e.reminders.r[5].id == 3);
     d.face = 1; d.digital_style = 4;
     n = save_pack(&d, buf);
     CHECK(save_unpack(&e, buf) && e.face == 1 && e.digital_style == 4);
@@ -788,7 +846,7 @@ static void test_save(void)
         }
         CHECK(same);
         /* One from before they were kept has none of them. */
-        int thirteen = 4 + 2 * MAX_REMINDERS, twelve = thirteen + 2, eleven = twelve + 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
+        int thirteen = 4, twelve = thirteen + 2, eleven = twelve + 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
         int before = n - 2 - ten - (1 + 6 + 1 + 6 + 6 + 4 + 4 + 4 + 1 + 1 + MAX_LAPS * 13) - 2 - 2 * CITIES;
         CHECK(as_version(buf, 8, before) && save_unpack(&e, buf) && e.hemi_view == 2 && !e.on_watch);
         CHECK(!e.watches.sw_running && !e.watches.cd_running && !e.watches.nlaps && !e.watches.sw_ms);
@@ -815,6 +873,12 @@ static void test_save(void)
          * is an ink; and what was chosen of its sounds stays. */
         CHECK(as_version(buf, 12, n - 2 - thirteen) && save_unpack(&e, buf));
         CHECK(!e.saver && !e.look && !e.thin && !e.reminders.r[7].read && e.lang == ENGLISH && e.hours12);
+        /* Its reminders all had an hour, and what they were called is a
+         * note's text now. */
+        CHECK(e.reminders.r[5].timed && e.reminders.r[5].minute == 600 && e.reminders.r[5].text == 6 && !strcmp(texts[6], "Dentista ñu"));
+        /* And the alarms that a newcomer finds made are there too, off, as
+         * many as fit: here, none did. */
+        for (int i = 0; i < MAX_ALARMS; i++) CHECK(e.alarms.a[i].used == d.alarms.a[i].used && e.alarms.a[i].id == d.alarms.a[i].id);
         CHECK(e.digital_style == 0 && e.ink == INKS - 1 && !e.tick && !e.flips && e.beep == 2);
         /* Unless nothing was: then it has them as they come now. */
         d.beep = 0; d.digital_style = 2;
@@ -854,9 +918,9 @@ static int list_press(AlarmList *l, Alarms *as, unsigned held, u32 now, int *slo
 }
 static int edit_press(AlarmEdit *e, unsigned held)
 {
-    int r = edit_step(e, held, held & ~ui_prev, 0);
-    int r2 = edit_step(e, 0, 0, held);
-    return r != AE_EDITING ? r : r2;
+    int r = edit_step(e, held, held & ~ui_prev);
+    edit_step(e, 0, 0);
+    return r;
 }
 
 static void test_alarmui(void)
@@ -870,59 +934,99 @@ static void test_alarmui(void)
     AlarmList l;
     list_open(&l);
     int slot;
-    /* L on a repeating one: off, and the offer; L again takes it. */
-    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED);
+    /* A on a repeating one: off, and the offer, which is for another button:
+     * A again is on again, all of it. */
+    CHECK(list_press(&l, &as, K_A, wed, &slot) == LIST_CHANGED);
     CHECK(!as.a[0].enabled && l.offer > 0);
-    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED);
+    CHECK(list_press(&l, &as, K_A, wed, &slot) == LIST_CHANGED);
+    CHECK(as.a[0].enabled && !as.a[0].skipped && !l.offer);
+    CHECK(list_press(&l, &as, K_RIGHT, wed, &slot) == LIST_NONE && as.a[0].enabled && !as.a[0].skipped);
+    list_press(&l, &as, K_A, wed, &slot);
+    CHECK(list_press(&l, &as, K_RIGHT, wed, &slot) == LIST_CHANGED);
     CHECK(as.a[0].enabled && as.a[0].skipped == at(2026, 7, 16, 7, 0) && !l.offer);
-    /* Off again, the offer let go by: L is plainly on. */
-    list_press(&l, &as, K_L, wed, &slot);
+    /* Off again, the offer let go by: there is nothing to take. */
+    list_press(&l, &as, K_A, wed, &slot);
     for (int i = 0; i < OFFER_FRAMES; i++) list_step(&l, &as, 0, 0, wed, &slot);
     CHECK(!l.offer);
-    list_press(&l, &as, K_L, wed, &slot);
+    list_press(&l, &as, K_RIGHT, wed, &slot);
+    CHECK(!as.a[0].enabled);
+    list_press(&l, &as, K_A, wed, &slot);
     CHECK(as.a[0].enabled && as.a[0].skipped == 0);
     /* Down, to the one-shot: off without an offer. */
     list_press(&l, &as, K_DOWN, wed, &slot);
     CHECK(list_selected(&l, &as) == 1);
-    list_press(&l, &as, K_L, wed, &slot);
+    list_press(&l, &as, K_A, wed, &slot);
     CHECK(!as.a[1].enabled && !l.offer);
-    CHECK(list_press(&l, &as, K_A, wed, &slot) == LIST_EDIT && slot == 1);
-    CHECK(list_press(&l, &as, K_R, wed, &slot) == LIST_NEW && slot == 2);
-    /* One that comes back: the first L calls that off, and nothing else; the
-     * next is the switch's again. Of another, L is its switch from the start. */
-    list_press(&l, &as, K_L, wed, &slot);
+    CHECK(list_press(&l, &as, K_SELECT, wed, &slot) == LIST_EDIT && slot == 1);
+    CHECK(list_press(&l, &as, K_START, wed, &slot) == LIST_NEW && slot == 2);
+    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_NONE && list_press(&l, &as, K_R, wed, &slot) == LIST_NONE);
+    /* One that comes back: the first A calls that off, and nothing else; the
+     * next is the switch's again. Of another, A is its switch from the start. */
+    list_press(&l, &as, K_A, wed, &slot);
     CHECK(as.a[1].enabled);
     l.back[1] = wed + 300;
-    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED && !l.back[1] && as.a[1].enabled && !l.offer);
-    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED && !as.a[1].enabled);
+    CHECK(list_press(&l, &as, K_A, wed, &slot) == LIST_CHANGED && !l.back[1] && as.a[1].enabled && !l.offer);
+    CHECK(list_press(&l, &as, K_A, wed, &slot) == LIST_CHANGED && !as.a[1].enabled);
     l.back[0] = wed + 300;
-    CHECK(list_press(&l, &as, K_L, wed, &slot) == LIST_CHANGED && as.a[1].enabled && l.back[0]);
+    CHECK(list_press(&l, &as, K_A, wed, &slot) == LIST_CHANGED && as.a[1].enabled && l.back[0]);
 
-    /* The editor. */
+    /* The editor: up and down the fields, left and right what they say. */
     AlarmEdit e;
     edit_open(&e, &as, 0, 0, 0);
-    CHECK(e.w.times[0] == 420 && e.field == F_TIME);
-    edit_press(&e, K_UP);
-    CHECK(e.w.times[0] == 421);
-    edit_press(&e, K_A | K_DOWN);
+    CHECK(e.w.times[0] == 420 && e.f.at == F_HOUR);
+    edit_press(&e, K_LEFT);
+    CHECK(e.w.times[0] == 360);
+    edit_press(&e, K_A);                        /* to the minutes, and back */
+    CHECK(e.f.at == F_MINUTE);
+    edit_press(&e, K_RIGHT);
     CHECK(e.w.times[0] == 361);
-    CHECK(e.a_alone == 0);
-    edit_press(&e, K_RIGHT);                    /* to "a new one" */
-    CHECK(e.t == 1);
-    edit_press(&e, K_A);                        /* added: an hour after */
-    CHECK(e.w.ntimes == 2 && e.w.times[1] == 421);
-    edit_press(&e, K_A);                        /* and taken away */
-    CHECK(e.w.ntimes == 1);
-    edit_press(&e, K_R);
-    CHECK(e.field == F_DAYS);
+    edit_press(&e, K_A);
+    CHECK(e.f.at == F_HOUR);
+    edit_press(&e, K_DOWN); edit_press(&e, K_DOWN);
+    CHECK(e.f.at == F_WHICH && !e.t);
+    edit_press(&e, K_RIGHT);                    /* there is only one: nowhere to go */
+    CHECK(!e.t && edit_minute(&e) == 361);
+    edit_press(&e, K_A);                        /* another: an hour after, to be set */
+    CHECK(e.w.ntimes == 2 && e.w.times[1] == 421 && e.t == 1 && e.f.at == F_HOUR);
+    edit_press(&e, K_RIGHT);
+    CHECK(e.w.times[0] == 361 && e.w.times[1] == 481);
+    edit_press(&e, K_DOWN); edit_press(&e, K_DOWN);
+    edit_press(&e, K_LEFT);                     /* which: the first, the second, a third there could be */
+    CHECK(!e.t && edit_minute(&e) == 361);
+    edit_press(&e, K_RIGHT); edit_press(&e, K_RIGHT); edit_press(&e, K_RIGHT);
+    CHECK(e.t == 2 && e.w.ntimes == 2 && edit_minute(&e) == 541);
+    edit_press(&e, K_UP);                       /* left as it was, there is none */
+    CHECK(e.t == 1 && e.f.at == F_MINUTE);
+    edit_press(&e, K_DOWN);
+    edit_press(&e, K_LEFT);
+    edit_press(&e, K_A);                        /* the first taken away */
+    CHECK(e.w.ntimes == 1 && !e.t && e.w.times[0] == 481);
+    /* All there can be, and then no more. */
+    for (int i = 1; i < MAX_TIMES; i++) {
+        for (int k = 0; k < 4; k++) edit_press(&e, K_RIGHT);
+        edit_press(&e, K_A);
+        CHECK(e.w.ntimes == i + 1 && e.f.at == F_HOUR);
+        edit_press(&e, K_DOWN); edit_press(&e, K_DOWN);
+    }
+    for (int k = 0; k < 6; k++) edit_press(&e, K_RIGHT);
+    CHECK(e.t == MAX_TIMES - 1);
+    while (e.w.ntimes > 1) edit_press(&e, K_A);
+    edit_press(&e, K_DOWN);
+    CHECK(e.f.at == F_DAYS);
     edit_press(&e, K_A);                        /* Monday out */
     CHECK(e.w.days == (ALL_DAYS & ~2));
-    edit_press(&e, K_UP);                       /* back to a preset */
+    edit_press(&e, K_RIGHT); edit_press(&e, K_A);
+    CHECK(e.w.days == (ALL_DAYS & ~6));
+    edit_press(&e, K_SELECT);                   /* back to a preset, and round them */
+    CHECK(e.w.days == ALL_DAYS);
+    edit_press(&e, K_SELECT);
+    CHECK(e.w.days == WEEKDAYS);
+    edit_press(&e, K_SELECT); edit_press(&e, K_SELECT);
+    CHECK(!e.w.days);
+    edit_press(&e, K_SELECT);
     CHECK(e.w.days == ALL_DAYS);
     edit_press(&e, K_DOWN);
-    CHECK(e.w.days == WEEKDAYS);
-    edit_press(&e, K_R);
-    CHECK(e.field == F_LABEL);
+    CHECK(e.f.at == F_LABEL);
     /* The name: the keyboard, W, a, then OK with START. */
     edit_press(&e, K_A);
     CHECK(e.typing);
@@ -932,50 +1036,236 @@ static void test_alarmui(void)
     CHECK(!strcmp(e.kb.text, "Wañ"));
     edit_press(&e, K_B);                                                   /* rubbed out */
     CHECK(e.typing && !strcmp(e.kb.text, "Wa"));
-    CHECK(edit_press(&e, K_START) == AE_EDITING && !e.typing && !strcmp(e.w.label, "Wa"));
-    edit_press(&e, K_R);
-    /* What it sounds like: heard as it is chosen, and again with A. */
-    CHECK(e.field == F_SOUND && e.w.sound == SOUND_BELLS);
-    CHECK(edit_step(&e, K_UP, K_UP, 0) == AE_HEAR && e.w.sound == SOUND_BABY);
-    edit_step(&e, 0, 0, K_UP);
-    CHECK(edit_step(&e, K_DOWN, K_DOWN, 0) == AE_HEAR && e.w.sound == SOUND_BELLS);
-    edit_step(&e, 0, 0, K_DOWN);
-    edit_step(&e, K_A, K_A, 0);
-    CHECK(edit_step(&e, 0, 0, K_A) == AE_HEAR && e.w.sound == SOUND_BELLS);
-    /* The day that breaks before it: with one, A shows it. */
-    edit_press(&e, K_R);
-    CHECK(e.field == F_DAWN && !e.w.dawn && edit_press(&e, K_A) == AE_EDITING);
+    /* What is held when it goes away does nothing in the form. */
+    CHECK(edit_step(&e, K_START | K_DOWN, K_START | K_DOWN) == AE_EDITING && !e.typing && !strcmp(e.w.label, "Wa"));
+    for (int i = 0; i < 9; i++) edit_step(&e, K_DOWN, 0);
+    CHECK(e.f.at == F_LABEL);
+    edit_step(&e, 0, 0);
     edit_press(&e, K_DOWN);
-    CHECK(!e.w.dawn);
-    for (int i = 0; i < DAWNS + 2; i++) edit_press(&e, K_UP);
-    CHECK(e.w.dawn == DAWNS - 1 && edit_press(&e, K_A) == AE_SEE);
-    edit_press(&e, K_R);
-    edit_press(&e, K_UP);
-    CHECK(e.field == F_SNOOZE && e.w.snooze == 10);
-    /* And the sum that stops it, the same. */
-    edit_press(&e, K_R); edit_press(&e, K_R);
-    CHECK(e.field == F_MISSION && !e.w.mission && edit_press(&e, K_A) == AE_EDITING);
-    for (int i = 0; i < MISSION_LEVELS + 2; i++) edit_press(&e, K_UP);
+    /* What it sounds like: heard as it is chosen, and again with A. */
+    CHECK(e.f.at == F_SOUND && e.w.sound == SOUND_BELLS);
+    CHECK(edit_press(&e, K_LEFT) == AE_HEAR && e.w.sound == SOUND_BABY);
+    CHECK(edit_press(&e, K_RIGHT) == AE_HEAR && e.w.sound == SOUND_BELLS);
+    CHECK(edit_press(&e, K_A) == AE_HEAR && e.w.sound == SOUND_BELLS);
+    /* The day that breaks before it: A gives it one, and then shows it. */
+    edit_press(&e, K_DOWN);
+    CHECK(e.f.at == F_DAWN && !e.w.dawn);
+    edit_press(&e, K_LEFT);
+    CHECK(!e.w.dawn && edit_press(&e, K_A) == AE_EDITING && e.w.dawn == 1);
+    for (int i = 0; i < DAWNS + 2; i++) edit_press(&e, K_RIGHT);
+    CHECK(e.w.dawn == DAWNS - 1 && edit_press(&e, K_A) == AE_SEE && e.w.dawn == DAWNS - 1);
+    edit_press(&e, K_DOWN);
+    edit_press(&e, K_RIGHT);
+    CHECK(e.f.at == F_SNOOZE && e.w.snooze == 10);
+    edit_press(&e, K_RIGHT); edit_press(&e, K_RIGHT);
+    CHECK(e.w.snooze == 15);
+    edit_press(&e, K_A);                        /* A goes round, to none */
+    CHECK(!e.w.snooze);
+    edit_press(&e, K_A);
+    CHECK(e.w.snooze == 5);
+    /* And the sum that stops it, as the dawn. */
+    edit_press(&e, K_DOWN); edit_press(&e, K_DOWN);
+    CHECK(e.f.at == F_MISSION && !e.w.mission && edit_press(&e, K_A) == AE_EDITING && e.w.mission == 1);
+    for (int i = 0; i < MISSION_LEVELS + 2; i++) edit_press(&e, K_RIGHT);
     CHECK(e.w.mission == MISSION_LEVELS && edit_press(&e, K_A) == AE_TRY);
-    edit_press(&e, K_R);
-    CHECK(e.field == F_DELETE);
+    edit_press(&e, K_DOWN);
+    CHECK(e.f.at == F_DELETE);
     /* Whichever it is, it is in sight; and from the last to the first. */
     for (int i = 0; i < 2 * (F_DELETE + 1); i++) {
         CHECK(e.top >= 0 && e.top <= F_DELETE - F_LABEL + 1 - 5);
-        CHECK(e.field < F_LABEL || (e.field - F_LABEL >= e.top && e.field - F_LABEL < e.top + 5));
-        edit_press(&e, i < F_DELETE + 1 ? K_R : K_L);
+        CHECK(e.f.at < F_LABEL || (e.f.at - F_LABEL >= e.top && e.f.at - F_LABEL < e.top + 5));
+        edit_press(&e, i < F_DELETE + 1 ? K_DOWN : K_UP);
     }
-    CHECK(e.field == F_DELETE);
+    CHECK(e.f.at == F_DELETE);
     CHECK(edit_press(&e, K_A) == AE_DELETE);
     CHECK(edit_press(&e, K_START) == AE_SAVE);
+    CHECK(edit_press(&e, K_B) == AE_CANCEL);
     /* A new one has no delete. */
     edit_open(&e, &as, -1, 9, 8 * 60);
-    edit_press(&e, K_L);
-    CHECK(e.field == F_MISSION && e.w.id == 9 && e.w.times[0] == 480 && !e.w.dawn && !e.w.mission);
+    edit_press(&e, K_UP);
+    CHECK(e.f.at == F_MISSION && e.w.id == 9 && e.w.times[0] == 480 && !e.w.dawn && !e.w.mission);
 
     char buf[48];
     alarm_label(buf, &as.a[0], wed, alarm_next(&as.a[0], wed) - wed, 0);
     CHECK(!strcmp(buf, "dentro de 20 h 45 min"));
+
+    /* The ones that come made: off, all of them, and none rings; each with
+     * what its cards are to show there is; and only where there is room. */
+    static Alarms made;
+    alarm_examples(&made, ENGLISH);
+    int n = 0, order[MAX_ALARMS];
+    CHECK(alarms_sorted(&made, order) == 5);
+    for (int i = 0; i < MAX_ALARMS; i++) {
+        const Alarm *a = &made.a[i];
+        if (!a->used) continue;
+        n++;
+        CHECK(!a->enabled && a->id == i + 1 && a->label[0] && strlen(a->label) <= LABEL_LEN);
+        for (int k = 0; k < i; k++) CHECK(strcmp(a->label, made.a[k].label));
+    }
+    CHECK(n == 5 && made.a[0].dawn && made.a[0].mission && made.a[1].dawn && !made.a[2].dawn && !made.a[3].days);
+    alarm_examples(&made, SPANISH);
+    CHECK(!strcmp(made.a[5].label, "Despertar") && alarms_sorted(&made, order) == 10);
+    alarm_examples(&made, SPANISH);
+    CHECK(alarms_sorted(&made, order) == MAX_ALARMS);
+}
+
+/* ---- notes ------------------------------------------------------------------ */
+
+/* How many fields there are, by going round them. */
+static int nfields_of(const RemEdit *was)
+{
+    static RemEdit e;
+    e = *was;
+    e.typing = 0;
+    e.w.timed = 1;
+    e.f = (Fields){0};
+    int n = 0;
+    do { rem_edit_step(&e, K_DOWN, K_DOWN); rem_edit_step(&e, 0, 0); n++; } while (e.f.at && n < 20);
+    return n;
+}
+
+static int note_press(RemEdit *e, unsigned key)
+{
+    int r = rem_edit_step(e, key, key);
+    rem_edit_step(e, 0, 0);
+    return r;
+}
+
+static void test_notes(void)
+{
+    static Reminders rs;
+    static RemEdit e;
+    DayList l;
+    int slot, today = civil_days(2026, 12, 29);
+    char text[NOTE_BYTES];
+    memset(&rs, 0, sizeof rs);
+
+    /* A new one opens on the keyboard: what it says, before anything else;
+     * and it is for all of the day, and does not ring. */
+    rem_edit_open(&e, &rs, -1, 1, 2026, 12, 30, today, 600);
+    CHECK(e.typing && !e.w.timed && !e.w.rings && nfields_of(&e) == R_DELETE);
+    note_press(&e, K_A);                        /* Q */
+    CHECK(note_press(&e, K_SELECT) == AE_EDITING && !strcmp(e.kb.text, "Q "));
+    note_press(&e, K_A);
+    CHECK(!strcmp(e.kb.text, "Q q"));           /* a note has a capital where a sentence starts, not a word */
+    note_press(&e, K_R); note_press(&e, K_A);
+    CHECK(!strcmp(e.kb.text, "Q qQ"));          /* and R is shift as L is */
+    note_press(&e, K_START);
+    CHECK(!e.typing && !strcmp(e.text, "Q qQ") && e.f.at == R_TEXT);
+    /* B rubs out, held it goes on; and with nothing left, pressed, it is
+     * done. */
+    note_press(&e, K_A);
+    CHECK(e.typing && !strcmp(e.kb.text, "Q qQ"));
+    note_press(&e, K_B);
+    CHECK(!strcmp(e.kb.text, "Q q"));
+    rem_edit_step(&e, K_B, K_B);
+    for (int i = 0; i < 200; i++) rem_edit_step(&e, K_B, 0);
+    CHECK(e.typing && !e.kb.text[0]);
+    rem_edit_step(&e, 0, 0);
+    note_press(&e, K_B);
+    CHECK(!e.typing && !e.text[0]);
+    /* As long as it can be, whatever its letters are. */
+    note_press(&e, K_A);
+    for (int i = 0; i < 200; i++) note_press(&e, K_A);
+    CHECK(e.kb.len == NOTE_LEN && strlen(e.kb.text) == NOTE_LEN);
+    kb_open(&e.kb, "", NOTE_LEN);
+    for (int i = 0; i < 200; i++) { e.kb.row = 4; e.kb.col = 0; note_press(&e, K_A); }
+    CHECK(e.kb.len == (NOTE_BYTES - 1) / 2 && strlen(e.kb.text) < NOTE_BYTES);
+    note_press(&e, K_START);
+
+    /* Its day, not before today; what it repeats. */
+    note_press(&e, K_DOWN);
+    note_press(&e, K_LEFT);
+    CHECK(e.f.at == R_DAY && e.w.day == 29);
+    note_press(&e, K_LEFT);
+    CHECK(e.w.day == 29 && e.w.month == 12);
+    for (int i = 0; i < 3; i++) note_press(&e, K_RIGHT);
+    CHECK(e.w.day == 1 && e.w.month == 1 && e.w.year == 2027);
+    note_press(&e, K_DOWN);
+    note_press(&e, K_LEFT);
+    CHECK(e.w.repeat == REPEAT_YEARLY);
+    /* Its hour: none, and nowhere to stop at for its minutes; until it is
+     * given one, or is to ring. */
+    note_press(&e, K_DOWN);
+    CHECK(e.f.at == R_HOUR);
+    note_press(&e, K_DOWN);
+    CHECK(e.f.at == R_RINGS);
+    note_press(&e, K_UP);
+    CHECK(e.f.at == R_HOUR);
+    note_press(&e, K_RIGHT);
+    CHECK(e.w.timed && e.w.minute == 600);
+    note_press(&e, K_RIGHT);
+    CHECK(e.w.minute == 660);
+    note_press(&e, K_DOWN);
+    note_press(&e, K_LEFT);
+    CHECK(e.f.at == R_MINUTE && e.w.minute == 659);
+    note_press(&e, K_DOWN);
+    CHECK(e.f.at == R_RINGS && !e.w.rings);
+    note_press(&e, K_RIGHT);
+    CHECK(e.w.rings && !e.w.lead);
+    note_press(&e, K_RIGHT);
+    CHECK(e.w.rings && e.w.lead == 5);
+    for (int i = 0; i < 20; i++) note_press(&e, K_RIGHT);
+    CHECK(e.w.lead == 10080);
+    note_press(&e, K_A);
+    CHECK(!e.w.rings);
+    note_press(&e, K_A);
+    CHECK(e.w.rings && !e.w.lead);
+    note_press(&e, K_UP); note_press(&e, K_UP);
+    note_press(&e, K_A);                        /* without an hour there is nothing to ring at */
+    CHECK(e.f.at == R_HOUR && !e.w.timed && !e.w.rings);
+    note_press(&e, K_DOWN);
+    note_press(&e, K_A);                        /* and to ring it takes one */
+    CHECK(e.w.rings && e.w.timed && e.w.minute == 659);
+    CHECK(note_press(&e, K_START) == AE_SAVE);
+
+    /* Kept, and opened again: what it says comes from where it is kept. */
+    rs.r[3] = e.w;
+    rs.r[3].used = 1;
+    rs.r[3].text = (u8)rems_free_text(&rs);
+    text_store(rs.r[3].text, "Llamar a Ana");
+    CHECK(rs.r[3].text == 1 && rems_free_text(&rs) == 2);
+    note_text(&rs.r[3], text);
+    CHECK(!strcmp(text, "Llamar a Ana"));
+    rem_edit_open(&e, &rs, 3, 0, 0, 0, 0, today, 0);
+    CHECK(!e.typing && !strcmp(e.text, "Llamar a Ana") && nfields_of(&e) == R_DELETE + 1);
+    note_press(&e, K_UP);
+    CHECK(e.f.at == R_DELETE && note_press(&e, K_A) == AE_DELETE);
+
+    /* Its day, today or to come: it is edited, and there can be more. One
+     * that has gone by is only to be read. */
+    day_open(&l, 2027, 1, 1, today);
+    CHECK(!l.past && day_step(&l, &rs, K_A, K_A, &slot) == DAY_EDIT && slot == 3);
+    CHECK(day_step(&l, &rs, K_START, K_START, &slot) == DAY_NEW && slot == 0);
+    CHECK(day_step(&l, &rs, K_R, K_R, &slot) == DAY_NONE);
+    day_open(&l, 2027, 1, 1, civil_days(2027, 1, 1));
+    CHECK(!l.past);
+    day_open(&l, 2027, 1, 1, civil_days(2027, 1, 2));
+    CHECK(l.past && day_step(&l, &rs, K_A, K_A, &slot) == DAY_READ && slot == 3);
+    CHECK(day_step(&l, &rs, K_START, K_START, &slot) == DAY_NONE && day_step(&l, &rs, K_B, K_B, &slot) == DAY_BACK);
+
+    /* On its day, until it is put away; and the next time, again. */
+    rem_new(&rs.r[1], 2, 2027, 1, 1, 0);
+    CHECK(rems_unread(&rs, 2026, 12, 31) == -1 && rems_unread(&rs, 2027, 1, 1) == 1);     /* the whole day's, first */
+    rem_put_away(&rs.r[1], 2027, 1, 1);
+    CHECK(rems_unread(&rs, 2027, 1, 1) == 3);
+    rem_put_away(&rs.r[3], 2027, 1, 1);
+    CHECK(rems_unread(&rs, 2027, 1, 1) == -1 && rems_unread(&rs, 2028, 1, 1) == 3);
+    /* Without an hour it neither rings nor is on the dial; with one that
+     * does not ring, neither. */
+    u32 out[4];
+    CHECK(rems_rings_between(&rs, (u32)utc_of(2027, 1, 1, 0), 86400, out, 4) == 1);
+    rs.r[3].timed = 0;
+    CHECK(!rems_rings_between(&rs, (u32)utc_of(2027, 1, 1, 0), 86400, out, 4));
+    /* There is always a text that nobody has. */
+    for (int i = 0; i < MAX_REMINDERS; i++) { rs.r[i].used = 1; rs.r[i].text = (u8)(i + 1); }
+    CHECK(rems_free_text(&rs) == MAX_REMINDERS + 1);
+
+    note_about(text, &rs.r[3]);
+    CHECK(!strcmp(text, "cada año"));
+    rs.r[3].timed = 1;
+    note_about(text, &rs.r[3]);
+    CHECK(!strcmp(text, "10:59 · cada año"));
 }
 
 
@@ -985,6 +1275,7 @@ static Reminder rm(int y, int mo, int d, int h, int mi, int repeat, int lead)
 {
     Reminder r;
     rem_new(&r, 1, y, mo, d, h * 60 + mi);
+    r.timed = r.rings = 1;
     r.repeat = (u8)repeat;
     r.lead = (u16)lead;
     return r;
@@ -1070,9 +1361,13 @@ static void test_reminders(void)
     l.r[2] = RM(2026, 12, 5, 9, 0, REPEAT_WEEKLY, 0); l.r[2].id = 3; l.r[2].rings = 0;
     int idx[8];
     CHECK(rems_on_day(&l, 2026, 12, 26, idx, 8) == 3 && idx[0] == 2 && idx[1] == 1 && idx[2] == 4);
-    u32 mor, eve;
-    rems_month(&l, 2026, 12, &mor, &eve);
-    CHECK(mor == ((1u << 4) | (1u << 11) | (1u << 18) | (1u << 25)) && eve == 1u << 25);
+    u32 mor, eve, all;
+    rems_month(&l, 2026, 12, &mor, &eve, &all);
+    CHECK(mor == ((1u << 4) | (1u << 11) | (1u << 18) | (1u << 25)) && eve == 1u << 25 && !all);
+    l.r[2].timed = 0;
+    rems_month(&l, 2026, 12, &mor, &eve, &all);
+    CHECK(all == ((1u << 4) | (1u << 11) | (1u << 18) | (1u << 25)) && eve == 1u << 25 && mor == 1u << 25);
+    l.r[2].timed = 1;
     u32 when;
     CHECK(next_rem(&l, at(2026, 12, 26, 10, 0), &when) == 4 && when == at(2026, 12, 26, 18, 0));
     CHECK(next_rem(&l, at(2026, 12, 26, 19, 0), &when) == -1);
@@ -1431,7 +1726,7 @@ static void test_keyboard(void)
     CHECK(!strcmp(k.text, "Q") && !k.shift);
     tap_key(&k, K_A);
     CHECK(!strcmp(k.text, "Qq"));
-    tap_key(&k, K_R);                              /* a space, and a capital after it */
+    tap_key(&k, K_SELECT);                         /* a space, and a capital after it */
     CHECK(!strcmp(k.text, "Qq ") && k.shift);
     tap_key(&k, K_DOWN);
     tap_key(&k, K_LEFT);                           /* Ñ: one letter, two bytes */
@@ -1441,6 +1736,12 @@ static void test_keyboard(void)
     CHECK(!strcmp(k.text, "Qq ") && k.len == 3);
     for (int i = 0; i < 9; i++) tap_key(&k, K_A);  /* and no more than fit */
     CHECK(k.len == 6);
+    /* Either shoulder is shift. */
+    int was = k.shift;
+    tap_key(&k, K_L);
+    CHECK(k.shift == !was);
+    tap_key(&k, K_R);
+    CHECK(k.shift == was);
     /* The space bar is one key wide to the cross, and types a space. */
     kb_open(&k, "a", 6);
     k.row = 4; k.col = 4;
@@ -1517,7 +1818,7 @@ static void test_dials(void)
     civil_from_secs((u32)utc_of(2026, 12, 26, 22), &t);
     /* The instruments are as large as the screen lets them be, and all of
      * them inside it. */
-    static const int DIALS[] = {MODE_CLOCK, MODE_SETTINGS, MODE_SET, MODE_ALARM_EDIT, MODE_REM_EDIT, MODE_STOPWATCH, MODE_COUNTDOWN};
+    static const int DIALS[] = {MODE_CLOCK, MODE_SETTINGS, MODE_SET, MODE_ALARM_EDIT, MODE_STOPWATCH, MODE_COUNTDOWN};
     static const int SIDES[] = {0, 6, 8, 12};
     for (int k = 0; k < 4; k++) {
         screen_look(SIDES[k], 12, NUM_ARABIC, 1, 1);
@@ -1779,11 +2080,14 @@ static void test_screens(void)
     for (int i = 0; i < 14; i++) {
         rem_new(&rs.r[i], (u16)(i + 1), 2026, 12, 26, i * 60);
         rs.r[i].repeat = (u8)(i % REPEATS);
+        rs.r[i].timed = i % 3 != 0;
         rs.r[i].lead = (u16)(i * 700);
     }
-    day_open(&dl, 2026, 12, 26);
-    form_forget();
-    day_draw(fb_a, &dl, &rs);
+    for (int k = 0; k < 2; k++) {
+        day_open(&dl, 2026, 12, 26, civil_days(2026, 12, 26) + k);
+        form_forget();
+        day_draw(fb_a, &dl, &rs);
+    }
     for (int y = 2000; y < 2100; y += 9)
         for (int m = 1; m <= 12; m++) {
             Month mo = {y, m, 1 + m, 0x55555555, 0x33333333};
@@ -1824,7 +2128,7 @@ static void draw_form(u16 *fb, int which)
 
 static void test_only_what_changed(void)
 {
-    static const unsigned PRESS[] = {K_UP, K_DOWN, K_LEFT, K_RIGHT, K_L, K_R, K_A, K_UP, K_DOWN, K_R, K_L, K_A | K_UP};
+    static const unsigned PRESS[] = {K_UP, K_DOWN, K_LEFT, K_RIGHT, K_L, K_R, K_A, K_UP, K_DOWN, K_RIGHT, K_SELECT, K_A | K_UP};
     save_defaults(&psd);
     pnow = (u32)utc_of(2026, 12, 26, 22);
     for (int i = 0; i < 5; i++) {
@@ -1834,14 +2138,17 @@ static void test_only_what_changed(void)
         for (int k = 1; k < pas.a[i].ntimes; k++) pas.a[i].times[k] = (u16)((i * 97 + 200 * k) % 1440);
         rem_new(&prs.r[i], (u16)(i + 1), 2026, 12, 26, i * 60);
         prs.r[i].repeat = (u8)(i % REPEATS);
+        prs.r[i].timed = i != 2;
+        prs.r[i].text = (u8)(i + 1);
+        text_store(i + 1, i & 1 ? "Comprar pan" : "Llamar al fontanero por lo de la gotera del baño, y que traiga la pieza");
     }
     u32 seed = 7;
     for (int which = 0; which < 8; which++) {
         int differ = 0, drawn = 0;
         list_open(&pl);
         edit_open(&pe, &pas, 1, 0, 0);
-        rem_edit_open(&pr, &prs, 1, 0, 0, 0, 0, 0);
-        day_open(&pd, 2026, 12, 26);
+        rem_edit_open(&pr, &prs, 1, 0, 0, 0, 0, civil_days(2026, 12, 26), 0);
+        day_open(&pd, 2026, 12, 26, civil_days(2026, 12, 26));
         setclock_open(&ps, pnow);
         settings_open(&pu);
         mission_open(&pm, 5, 99);
@@ -1855,12 +2162,12 @@ static void test_only_what_changed(void)
             unsigned hit = PRESS[(seed >> 16) % (sizeof PRESS / sizeof *PRESS)];
             int slot;
             for (int up = 0; up < 2; up++) {
-                unsigned held = up ? 0 : hit, rel = up ? hit : 0;
+                unsigned held = up ? 0 : hit;
                 hit = up ? 0 : hit;
                 switch (which) {
-                case 0: list_step(&pl, &pas, held, hit & ~(unsigned)(K_A | K_R), pnow, &slot); break;
-                case 1: edit_step(&pe, held, hit, rel); break;
-                case 2: rem_edit_step(&pr, held, hit, rel); break;
+                case 0: list_step(&pl, &pas, held, hit, pnow, &slot); break;
+                case 1: edit_step(&pe, held, hit); break;
+                case 2: rem_edit_step(&pr, held, hit); break;
                 case 3: day_step(&pd, &prs, held, hit, &slot); break;
                 case 4: setclock_step(&ps, held, hit); break;
                 case 5: settings_step(&pu, held, hit, &psd); break;
@@ -1876,6 +2183,7 @@ static void test_only_what_changed(void)
             draw_form(fb_b, which);
             differ += memcmp(fb_a, fb_b, sizeof fb_a) != 0;
         }
+        if (differ) printf("form %d: %d of 250\n", which, differ);
         CHECK(differ == 0);
         /* And it is a part of it: under a third of the screen a time, or,
          * of the list of places, which goes by, what it takes of it. */
@@ -2583,6 +2891,7 @@ static void test_nextring(void)
             DateTime d;
             civil_from_secs((u32)((day0 + any(4)) * 86400u), &d);
             rem_new(&r.r[i], (u16)(i + 1), d.year, d.month, d.day, any(20) * 15);
+            r.r[i].timed = r.r[i].rings = 1;
             r.r[i].repeat = i == 4 ? REPEAT_WEEKLY : REPEAT_NEVER;
             long long utc = meant(p, rem_first(&r.r[i]), from);
             if (utc > from && utc <= to) want[k++] = (Rung){utc, 1, i};
@@ -3570,10 +3879,11 @@ static const int LEAD_OF[] = {0, 5, 10, 15, 30, 60, 120, 1440, 10080};
 #define EVERY_WAY for (int way = 0; way < 4 && (lang = way & 1, hours12 = way >> 1, 1); way++)
 
 /* Whether nothing was cut since the last time, nor written over anything else
- * (text.h); but what, which may be. */
+ * (text.h); but what, or its end, which may be. */
 static int whole(const char *where, const char *but)
 {
-    int bad = text_overs || (text_cuts && !(but && !strcmp(text_bad[0], but)));
+    size_t n = but ? strlen(but) : 0, m = strlen(text_bad[0]);
+    int bad = text_overs || (text_cuts && !(but && m <= n && !strcmp(text_bad[0], but + n - m)));
     if (bad) printf("%s, %d %d: %d cut, %d over another: '%s' '%s'\n", where, lang, hours12, text_cuts, text_overs, text_bad[0], text_bad[1]);
     text_cuts = text_overs = 0;
     text_forget();
@@ -3634,38 +3944,53 @@ static void test_said_forms(void)
             static AlarmEdit e;
             edit_open(&e, &as, k > F_DELETE ? 0 : -1, 2, 754);
             if (k == 3) strcpy(e.w.label, name);
-            for (int i = 0; i < k % (F_DELETE + 1); i++) edit_press(&e, K_R);
+            for (int i = 0; i < k % (F_DELETE + 1); i++) edit_press(&e, K_DOWN);
             for (int i = 0; i < 24; i++) {
                 form_forget();
                 alarmui_draw_edit(fb_a, &e);
                 ok &= whole("an alarm", 0);
-                edit_press(&e, e.field == F_TIME && i % 3 == 0 ? K_RIGHT : i % 3 == 1 && e.field <= F_DAYS ? K_A : i < 12 ? K_UP : K_DOWN);
+                int at = e.f.at;
+                edit_press(&e, at == F_WHICH && i % 3 == 0 ? K_RIGHT : at == F_DAYS && i % 3 == 0 ? K_SELECT : i % 3 == 1 && at <= F_DAYS ? K_A : i < 12 ? K_RIGHT : K_LEFT);
+                e.f.at = at;
             }
         }
         CHECK(ok);
-        /* A day, and a reminder's. */
-        for (int k = 0; k < 60; k++) {
+        /* A day, a note's form, and the note itself. */
+        for (int k = 0; k < 240; k++) {
             static DayList dl;
             static RemEdit e;
             Reminder *r = &rs.r[0];
             rem_new(r, 1, 2026, 1 + k % 12, 1 + k % 28, k * 107 % 1440);
             r->repeat = (u8)(k % REPEATS);
-            r->rings = (u8)(k % 5 != 0);
-            if (k & 1) strcpy(r->label, name);
+            r->timed = k % 3 != 0;
+            r->rings = r->timed && k % 5;
+            r->text = (u8)(1 + k % 3);
+            text_store(1, name);
+            text_store(2, T("Llamar al fontanero por lo de la gotera del baño, y que traiga la pieza.",
+                            "Call the plumber about the leak in the bathroom, and have the part come."));
+            text_store(3, "");
             r->lead = (u16)LEAD_OF[k % 9];
-            day_open(&dl, r->year, r->month, r->day);
+            day_open(&dl, r->year, r->month, r->day, civil_days(2026, 6, 15));
             form_forget();
             day_draw(fb_a, &dl, &rs);
-            ok &= whole("a day", 0);
-            rem_edit_open(&e, &rs, k & 1 ? 0 : -1, 2, 2026, 9, 1 + k % 30, k * 107 % 1440);
-            for (int i = 0; i < k % 7; i++) { rem_edit_step(&e, K_R, K_R, 0); rem_edit_step(&e, 0, 0, K_R); }
+            ok &= whole("a day", texts[2]);
+            rem_edit_open(&e, &rs, k & 1 ? 0 : -1, 2, 2026, 9, 1 + k % 30, civil_days(2026, 1, 1), k * 107 % 1440);
+            e.typing = 0;
+            for (int i = 0; i < k % 8; i++) note_press(&e, K_DOWN);
             for (int i = 0; i < 12; i++) {
                 form_forget();
                 rem_edit_draw(fb_a, &e);
-                ok &= whole("a reminder", 0);
-                rem_edit_step(&e, K_UP, K_UP, 0);
-                rem_edit_step(&e, 0, 0, K_UP);
+                ok &= whole("a note's form", 0);
+                note_press(&e, e.f.at == R_TEXT ? K_DOWN : K_RIGHT);
             }
+            char said[NOTE_BYTES];
+            NoteLook look = {r, said, civil_days(r->year, r->month, r->day), k % 4 ? k * 7 % 1440 : -1, k % 3, 3, k % 5 == 0};
+            note_text(r, said);
+            note_draw(fb_a, &look);
+            ok &= whole("a note", 0);
+            RingLook rung = {said, r->minute, 0, k & 1 ? 5 : 0, 0, 0, 0, r, r->lead};
+            alarmui_draw_ring(fb_a, &rung);
+            ok &= whole("a note that rings", 0);
         }
         CHECK(ok);
         /* The time to be set, and the keyboard. */
@@ -3673,15 +3998,20 @@ static void test_said_forms(void)
             static SetClock s;
             static Keyboard kb;
             setclock_open(&s, now + (u32)k * 11 * 86400 + (u32)k * 3607);
-            s.field = k % SC_FIELDS;
+            s.f.at = k % SC_FIELDS;
             form_forget();
             setclock_draw(fb_a, &s, k % 3);
             ok &= whole("to set it", 0);
             kb_open(&kb, k & 1 ? "MMMMMMMMMMMMMMMM" + 16 - LABEL_LEN : name, LABEL_LEN);
             kb.row = k % KB_ROWS;
             kb.col = k % KB_COLS;
-            kb_draw(fb_a, &kb, T("Nombre del recordatorio", "The reminder's name"));
+            kb_draw(fb_a, &kb, T("Nombre de la alarma", "The alarm's name"));
             ok &= whole("the keyboard", 0);
+            kb_open(&kb, k & 1 ? "MMMMMMMMMMMMMMMMMMMM MMMMMMMMMMMMMMMMMMMM MMMMMMMMMMMM" : texts[2], NOTE_LEN);
+            kb.row = k % KB_ROWS;
+            kb.col = k % KB_COLS;
+            kb_draw(fb_a, &kb, T("Qué dice la nota", "What the note says"));
+            ok &= whole("the keyboard of a note", 0);
         }
         CHECK(ok);
     }
@@ -3744,7 +4074,7 @@ static void test_said_cards(void)
         CHECK(ok);
         /* The months, and the words of the sky under them. */
         for (int k = 0; k < 24; k++) {
-            Month mo = {2026 + k / 12, 1 + k % 12, 1 + k, 0x55555555, 0x33333333};
+            Month mo = {2026 + k / 12, 1 + k % 12, 1 + k, k, 0x55555555, 0x33333333, 0x0F0F0F0F};
             cal_draw(fb_a, &mo);
             ok &= whole("a month", 0);
         }
@@ -3754,10 +4084,34 @@ static void test_said_cards(void)
             if (sky_event(day) == SKY_NOTHING) continue;
             int y, m, of;
             civil_from_days(day, &y, &m, &of);
-            day_open(&dl, y, m, of);
+            day_open(&dl, y, m, of, day - (day & 1));
             form_forget();
             day_draw(fb_a, &dl, &none);
             ok &= whole("the sky of a day", 0);
+        }
+        CHECK(ok);
+    }
+    lang = SPANISH;
+    hours12 = 0;
+}
+
+/* What is said beside the watches. */
+static void test_said_watches(void)
+{
+    whole("", 0);
+    EVERY_WAY {
+        int ok = 1;
+        for (int hand = 0; hand < HANDS; hand++) {
+            fill_rect(fb_a, FULL, PAGE_BG);
+            screen_draw_unit(fb_a, hand);
+            ok &= whole("what sets the countdown", 0);
+        }
+        for (int glass = 0; glass < 2; glass++) {
+            char at_[24];
+            *w_hour(w_str(at_, T("a las ", "at ")), 1438) = 0;
+            fill_rect(fb_a, FULL, PAGE_BG);
+            screen_draw_ended(fb_a, glass, T("el 28 nov", "on 28 Nov"), at_);
+            ok &= whole("when it ran out", 0);
         }
         CHECK(ok);
     }
@@ -3830,9 +4184,12 @@ static void test_said_round(void)
 
 int main(void)
 {
+    note_fetch = text_fetch;
+    note_store = text_store;
     test_dawn();
     test_said_forms();
     test_said_cards();
+    test_said_watches();
     test_said_round();
     test_mission();
     test_ringing();
@@ -3876,6 +4233,7 @@ int main(void)
     test_screens();
     test_reminders();
     test_alarmui();
+    test_notes();
     test_save();
     test_alarms();
     test_stopwatch();
@@ -3883,6 +4241,7 @@ int main(void)
     test_watches_kept();
     test_civil();
     test_setclock();
+    test_fields();
     test_spring();
     test_wind();
     printf("%d checks, %d failed\n", checks, failures);

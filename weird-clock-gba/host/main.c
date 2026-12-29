@@ -206,8 +206,14 @@ static void form(int mode, int minute)
     dial(mode, at(2026, 12, 26, 0, 0, 0) + (u32)minute * 60);
 }
 
+static char texts[NOTE_TEXTS + 1][NOTE_BYTES];
+static void text_fetch(int text, char out[NOTE_BYTES]) { strcpy(out, texts[text]); }
+static void text_store(int text, const char *s) { strcpy(texts[text], s); }
+
 static void agenda(void)
 {
+    note_fetch = text_fetch;
+    note_store = text_store;
     static Alarms as, none;
     static AlarmList l;
     static AlarmEdit e;
@@ -230,17 +236,18 @@ static void agenda(void)
     alarmui_draw_list(fb, &none, &l, NOW);
     save("alarmas_ninguna");
     edit_open(&e, &as, 2, 0, 0);
-    e.field = F_DAYS;
+    e.f.at = F_DAYS;
     form(MODE_ALARM_EDIT, edit_minute(&e));
     alarmui_draw_edit(fb, &e);
     save("alarma_editor");
     kb_open(&kb, "Medicinas", LABEL_LEN);
     kb_draw(fb, &kb, "Nombre de la alarma");
     save("teclado");
-    alarmui_draw_ring(fb, "Trabajo", 7 * 60 + 30, 1, 5, 1, 1);
+    RingLook ring = {"Trabajo", 7 * 60 + 30, 1, 5, 0, 0, 1};
+    alarmui_draw_ring(fb, &ring);
     save("sonando");
 
-    Month m = {2026, 12, 26, 1u << 14 | 1u << 28, 1u << 20 | 1u << 14};
+    Month m = {2026, 12, 26, 25, 1u << 14 | 1u << 28, 1u << 20 | 1u << 14, 1u << 25};
     cal_draw(fb, &m);
     save("calendario");
     static Reminders rs;
@@ -249,21 +256,29 @@ static void agenda(void)
     Reminder *r = &rs.r[0];
     rem_new(r, 1, 2026, 12, 26, 17 * 60);
     r->lead = 30;
-    strcpy(r->label, "Dentista");
+    r->timed = r->rings = r->text = 1;
+    text_store(1, "Dentista");
     rem_new(++r, 2, 2026, 12, 26, 9 * 60);
-    r->rings = 0;
     r->repeat = REPEAT_YEARLY;
-    strcpy(r->label, "Cumple de Ana");
-    day_open(&dl, 2026, 12, 26);
+    r->text = 2;
+    text_store(2, "Llamar a Ana, que es su cumpleaños");
+    const int today = civil_days(2026, 12, 26);
+    day_open(&dl, 2026, 12, 26, today);
     day_draw(fb, &dl, &rs);
     save("dia");
-    day_open(&dl, 2026, 12, 14);
+    day_open(&dl, 2026, 12, 14, today);
     day_draw(fb, &dl, &rs);
     save("dia_vacio");
-    rem_edit_open(&re, &rs, 0, 0, 0, 0, 0, 0);
-    form(MODE_REM_EDIT, re.w.minute);
+    rem_edit_open(&re, &rs, 0, 0, 0, 0, 0, today, 540);
+    form_forget();
     rem_edit_draw(fb, &re);
-    save("recordatorio_editor");
+    save("nota_editor");
+    NoteLook look = {r, texts[2], today, 22 * 60 + 14, 0, 2};
+    note_draw(fb, &look);
+    save("nota");
+    RingLook rung = {texts[1], 17 * 60, 0, 0, 0, 0, 1, &rs.r[0], 30};
+    alarmui_draw_ring(fb, &rung);
+    save("nota_sonando");
 
     SetClock sc;
     setclock_open(&sc, NOW);

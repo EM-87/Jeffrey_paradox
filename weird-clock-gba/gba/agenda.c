@@ -1,13 +1,13 @@
-/* agenda.c — the alarms and the calendar, their days and editors (app.h).
- * The cards themselves are src/'s: buttons in, a picture out; this is when,
- * and what comes of it. */
+/* agenda.c — the alarms and the calendar, their days and editors, and a note
+ * on its day (app.h). The cards themselves are src/'s: buttons in, a picture
+ * out; this is when, and what comes of it. */
 #include "app.h"
 #include "sound.h"
 #include "../src/alarmui.h"
 #include "../src/calendar.h"
 #include "../src/form.h"
 #include "../src/remindui.h"
-#include "../src/setclock.h"
+#include "../src/settings.h"
 #include "../src/shape.h"
 #include "../src/skyevents.h"
 
@@ -28,7 +28,7 @@ static int next_hour(void) { return (int)((now_secs % 86400u / 3600 + 1) % 24) *
 /* ---- the alarms' list ------------------------------------------------------------------- */
 
 static AlarmList list;
-static AlarmEdit ed;
+static AlarmEdit ed EWRAM_BSS;
 static int new_slot;                 /* where a new one goes */
 static int knob;                     /* where the switch's was drawn */
 
@@ -64,7 +64,7 @@ static void alarms_update(void)
 
 static void alarms_keys(void)
 {
-    if (in.hit & (K_LEFT | K_B)) { go_card(1, 0, FROM_LEFT); return; }
+    if (in.hit & (K_LEFT | K_B)) { go_card(face_mode(), FROM_LEFT); return; }
     int slot = -1;
     for (int i = 0; i < MAX_ALARMS; i++) list.back[i] = snooze_due(i);
     switch (list_step(&list, &alarms, in.held, in.hit, now_secs, &slot)) {
@@ -96,7 +96,8 @@ const Card ALARMS_CARD = {alarms_draw, alarms_update, alarms_keys, 0, ON_PAPER};
 static int typing;                   /* the keyboard is what is on the screen */
 
 /* What an editor does every frame. The form's dial goes to its minute by
- * itself; the keyboard comes up over the form, and goes down again. */
+ * itself, if it has one (or minute is -1); the keyboard comes up over the
+ * form, and goes down again. */
 static void editor_update(int types, int minute, void (*form)(void), void (*whole)(void))
 {
     if (types != typing) {
@@ -104,7 +105,7 @@ static void editor_update(int types, int minute, void (*form)(void), void (*whol
         push(ALL, typing ? FROM_BELOW : FROM_ABOVE);
         return;
     }
-    if (!typing) form_dial_move(minute);
+    if (!typing && minute >= 0) form_dial_move(minute);
     if (!stale) { in.rest = AT_REST; return; }
     stale = 0;
     form();
@@ -134,7 +135,7 @@ static void alarm_edit_update(void) { editor_update(ed.typing, edit_minute(&ed),
 
 static void alarm_edit_keys(void)
 {
-    int res = edit_step(&ed, in.held, in.hit, in.released), hearing = ed.field == F_SOUND;
+    int res = edit_step(&ed, in.held, in.hit), hearing = ed.f.at == F_SOUND;
     if (res == AE_HEAR) alarm_example(ed.w.sound);
     else if (in.hit && heard) sound_hush();
     heard = hearing && (res == AE_HEAR || (heard && !in.hit));
@@ -162,41 +163,74 @@ static void alarm_edit_keys(void)
 const Card ALARM_EDIT_CARD = {alarm_edit_draw, alarm_edit_update, alarm_edit_keys, 0, ON_PAPER};
 
 static DayList dl;
-static RemEdit re;
+static RemEdit re EWRAM_BSS;
+static int from_day;                 /* it was opened from its day's list; if not, from the month */
 
-static void rem_form(void) { rem_edit_draw(back, &re); }
+static int today(void) { return (int)(now_secs / 86400); }
 
 static void rem_draw(void)
 {
     stale = 0;
     typing = re.typing;
     form_forget();
-    if (!typing) form_dial_draw(re.w.minute);
-    rem_form();
+    rem_edit_draw(back, &re);
 }
 
-static void rem_update(void) { editor_update(re.typing, re.w.minute, rem_form, rem_draw); }
+static void rem_form(void) { rem_edit_draw(back, &re); }
+
+static void rem_update(void) { editor_update(re.typing, -1, rem_form, rem_draw); }
+
+/* What a note says is written before the note that says it, where no other's
+ * is: whatever happens between the two, every one of them says its own. */
+static u8 text_kept(void)
+{
+    char was[NOTE_BYTES];
+    note_text(&re.w, was);
+    if (!re.text[0]) return 0;
+    if (str_same(was, re.text)) return re.w.text;
+    int k = rems_free_text(&reminders);
+    note_store(k, re.text);
+    return (u8)k;
+}
 
 static void rem_keys(void)
 {
-    int res = rem_edit_step(&re, in.held, in.hit, in.released);
+    int res = rem_edit_step(&re, in.held, in.hit);
     if (res == AE_EDITING) { editor_touched(); return; }
     int at = re.slot >= 0 ? re.slot : new_slot;
+    /* Nothing said, and at no time: there is no note. */
+    if (res == AE_SAVE && re.slot < 0 && !re.text[0] && !re.w.timed) res = AE_CANCEL;
     if (res == AE_SAVE) {
         Reminder w = re.w;
+        w.text = text_kept();
         w.used = 1;
+        w.read = 0;
         reminders.r[at] = w;
-        /* Back to its day, on it. */
-        day_open(&dl, w.year, w.month, w.day);
-        int idx[DAY_MAX], n = rems_on_day(&reminders, w.year, w.month, w.day, idx, DAY_MAX);
+        /* Back to the day it was opened on, if it is one of its own; or to
+         * its day; on it. */
+        if (!from_day || !rem_occurs_on(&w, dl.y, dl.m, dl.d)) day_open(&dl, w.year, w.month, w.day, today());
+        int idx[DAY_MAX], n = rems_on_day(&reminders, dl.y, dl.m, dl.d, idx, DAY_MAX);
         for (int k = 0; k < n; k++) if (idx[k] == at) dl.sel = k;
         if (dl.sel >= FORM_ROWS) dl.top = dl.sel - FORM_ROWS + 1;
+        from_day = 1;
     } else if (res == AE_DELETE) reminders.r[at].used = 0;
     if (res != AE_CANCEL) { save_now(); recompute_next(); }
-    go(MODE_DAY, DISSOLVE);
+    go(from_day ? MODE_DAY : MODE_CALENDAR, DISSOLVE);
 }
 
 const Card REM_EDIT_CARD = {rem_draw, rem_update, rem_keys, 0, ON_PAPER};
+
+/* A new one, for a day: if it is not gone by, and there is room. */
+static int note_new(int y, int m, int d)
+{
+    int slot = 0;
+    while (slot < MAX_REMINDERS && reminders.r[slot].used) slot++;
+    if (slot == MAX_REMINDERS || civil_days(y, m, d) < today()) return 0;
+    new_slot = slot;
+    rem_edit_open(&re, &reminders, -1, rems_next_id(&reminders), y, m, d, today(), next_hour());
+    go(MODE_REM_EDIT, DISSOLVE);
+    return 1;
+}
 
 /* ---- the calendar -------------------------------------------------------------------------- */
 
@@ -209,6 +243,7 @@ static int cal_held;
 #define WAIT_RELEASE 0x8000u         /* the arrow that came here is not the calendar's */
 
 int calendar_on_days(void) { return cal_cross; }
+int calendar_of_today(void) { return page.today > 0; }
 
 static void page_to(int y, int m)
 {
@@ -216,8 +251,10 @@ static void page_to(int y, int m)
     civil_from_secs(now_secs, &t);
     page.year = y;
     page.month = m;
-    page.today = t.year == y && t.month == m ? t.day : 0;
-    rems_month(&reminders, y, m, &page.morning, &page.evening);
+    int by = (t.year - y) * 12 + t.month - m;
+    page.today = by ? 0 : t.day;
+    page.past = by < 0 ? 0 : by ? 31 : t.day - 1;
+    rems_month(&reminders, y, m, &page.morning, &page.evening, &page.whole);
 }
 
 void calendar_today(void)
@@ -278,19 +315,19 @@ static void calendar_update(void)
 
 /* Two ways of holding it. Over the months, as it opens: up and down a month,
  * right back to the clock (and B), A down onto the days. On the days: the
- * cross a day or a week, A opens the day, B back up to the months. L and R a
- * month and START today, both. */
+ * cross a day or a week, A opens the day, B back up to the months. Both: L
+ * and R a month, SELECT today, and START a note for the day. */
 static void calendar_keys(void)
 {
     if (in.hit & K_B) {
-        if (!cal_cross) { go_card(1, 0, FROM_RIGHT); return; }
+        if (!cal_cross) { go_card(face_mode(), FROM_RIGHT); return; }
         cal_cross = 0;
         help_arrived();
         return;
     }
     if (in.hit & K_A) {
         if (cal_cross) {
-            day_open(&dl, page.year, page.month, cal_day);
+            day_open(&dl, page.year, page.month, cal_day, today());
             go(MODE_DAY, DISSOLVE);
         } else {
             cal_cross = 1;
@@ -299,7 +336,12 @@ static void calendar_keys(void)
         }
         return;
     }
-    if (!cal_cross && (in.hit & K_RIGHT)) { go_card(1, 0, FROM_RIGHT); return; }
+    if (in.hit & K_START) {
+        from_day = 0;
+        if (!note_new(page.year, page.month, cal_day)) help_wanted();
+        return;
+    }
+    if (!cal_cross && (in.hit & K_RIGHT)) { go_card(face_mode(), FROM_RIGHT); return; }
     DateTime t;
     civil_from_secs(now_secs, &t);
     int y = page.year, m = page.month, d = cal_day, from = CUT;
@@ -327,13 +369,13 @@ static void calendar_keys(void)
     if (m > 12) { m = 1; y++; }
     /* Over the months the day is today's in this one, or the 1st. */
     if (!cal_cross && (m != page.month || y != page.year)) d = t.year == y && t.month == m ? t.day : 1;
-    if (in.hit & K_START) {
+    if (in.hit & K_SELECT) {
         from = t.year * 12 + t.month > y * 12 + m ? FROM_RIGHT : FROM_LEFT;
         y = t.year; m = t.month; d = t.day;
     }
     if (d > civil_days_in_month(y, m)) d = civil_days_in_month(y, m);
     cal_day = d;
-    if (y != page.year || m != page.month) turn_page(y, m, from);
+    if (y != page.year || m != page.month) { turn_page(y, m, from); help_changed(); }
 }
 
 const Card CALENDAR_CARD = {calendar_draw, calendar_update, calendar_keys, 0, ON_PAPER};
@@ -355,6 +397,8 @@ static void day_update(void)
     form_marks();
 }
 
+static void note_read(int slot);
+
 static void day_keys(void)
 {
     int slot = -1, res = day_step(&dl, &reminders, in.held, in.hit, &slot);
@@ -364,11 +408,17 @@ static void day_keys(void)
         cal_day = dl.d;
         go(MODE_CALENDAR, DISSOLVE);
         break;
-    case DAY_EDIT: case DAY_NEW:
-        new_slot = slot;
-        rem_edit_open(&re, &reminders, res == DAY_EDIT ? slot : -1, rems_next_id(&reminders),
-                      dl.y, dl.m, dl.d, next_hour());
+    case DAY_NEW:
+        from_day = 1;
+        note_new(dl.y, dl.m, dl.d);
+        break;
+    case DAY_EDIT:
+        from_day = 1;
+        rem_edit_open(&re, &reminders, slot, 0, 0, 0, 0, today(), next_hour());
         go(MODE_REM_EDIT, DISSOLVE);
+        break;
+    case DAY_READ:
+        note_read(slot);
         break;
     case DAY_MOVED:
         stale = 1;
@@ -377,3 +427,135 @@ static void day_keys(void)
 }
 
 const Card DAY_CARD = {day_list_draw, day_update, day_keys, 0, ON_PAPER};
+
+/* ---- a note on its paper ------------------------------------------------------------------------
+ *
+ * There is nobody to send anybody a message here: the clock itself says what
+ * there is for a day. Its notes come up over the face, one after another,
+ * the first time that day that there is somebody to see them: when it is
+ * switched on or wakes, when a button is pressed after a while with nobody,
+ * or, on a clock that nobody ever touches, when the night is over. One with
+ * an hour that is not to ring comes up again when it is time.
+ *
+ * A puts it away, for that day; B leaves it for an hour, or for the next
+ * time there is somebody. */
+
+static struct {
+    int slot;
+    int back;                        /* the card it came over */
+    int reading;                     /* one of a day gone by, from its list */
+    int sure;                        /* and whether it is to be deleted has been asked */
+    int k, n;
+} note;
+static int notes_wanted;             /* they are to be shown, once there is a face to do it over */
+static ms_t notes_later;             /* but not before */
+#define AN_HOUR_MS 3600000
+
+static void note_draw_card(void)
+{
+    char text[NOTE_BYTES];
+    const Reminder *r = &reminders.r[note.slot];
+    minute_shown = now_secs / 60;
+    note_text(r, text);
+    NoteLook look = {r, text, note.reading ? civil_days(dl.y, dl.m, dl.d) : today(),
+                     note.reading ? -1 : (int)(now_secs % 86400 / 60), note.k, note.n, note.sure};
+    note_draw(back, &look);
+}
+
+static void note_again(void)
+{
+    note_draw_card();
+    mark_all();
+}
+
+static void note_update(void)
+{
+    if (!note.reading && now_secs / 60 != minute_shown) note_again();
+    else in.rest = AT_REST;
+}
+
+/* The first of today's that has not been put away, on the screen; whether
+ * there is any. */
+static int note_next(int how)
+{
+    int y, m, d, idx[DAY_MAX];
+    civil_from_days(today(), &y, &m, &d);
+    int slot = rems_unread(&reminders, y, m, d), n = rems_on_day(&reminders, y, m, d, idx, DAY_MAX);
+    if (slot < 0) return 0;
+    note.slot = slot;
+    note.reading = note.sure = 0;
+    note.n = n;
+    for (int k = 0; k < n; k++) if (idx[k] == slot) note.k = k;
+    go(MODE_NOTE, how);
+    return 1;
+}
+
+static void note_read(int slot)
+{
+    note.slot = slot;
+    note.reading = 1;
+    note.sure = 0;
+    note.n = 1;
+    note.back = MODE_DAY;
+    go(MODE_NOTE, DISSOLVE);
+}
+
+static void note_keys(void)
+{
+    Reminder *r = &reminders.r[note.slot];
+    if (note.reading) {
+        if (in.hit & K_SELECT) {
+            if (!note.sure) { note.sure = 1; note_again(); return; }
+            r->used = 0;
+            save_now();
+            recompute_next();
+        } else if (note.sure && in.hit) { note.sure = 0; note_again(); return; }
+        else if (!(in.hit & (K_A | K_B))) return;
+        go(MODE_DAY, DISSOLVE);
+        return;
+    }
+    if (in.hit & K_A) {
+        int y, m, d;
+        civil_from_days(today(), &y, &m, &d);
+        rem_put_away(r, y, m, d);
+        save_now();
+        if (note_next(FROM_RIGHT)) return;
+    } else if (in.hit & K_B) notes_later = in.now + AN_HOUR_MS;
+    else return;
+    go(note.back, FROM_ABOVE);
+}
+
+const Card NOTE_CARD = {note_draw_card, note_update, note_keys, 0, ON_PAPER};
+
+void notes_look(void)
+{
+    notes_wanted = 1;
+    notes_later = 0;
+}
+
+void notes_tick(void)
+{
+    static u32 minute;
+    static int alone, night;
+    if (in.hit && alone) notes_wanted = 1;
+    alone = left_alone();
+    if (now_secs / 60 != minute) {
+        int y, m, d, now = (int)(now_secs % 86400 / 60), dark = settings_night(&sd, now_secs);
+        minute = now_secs / 60;
+        civil_from_days(today(), &y, &m, &d);
+        for (int i = 0; i < MAX_REMINDERS; i++) {
+            Reminder *r = &reminders.r[i];
+            if (!r->used || !r->timed || r->rings || r->minute != now || !rem_occurs_on(r, y, m, d)) continue;
+            r->read = 0;
+            notes_look();
+        }
+        if (night && !dark) notes_wanted = 1;
+        night = dark;
+        if (notes_later && in.now >= notes_later) notes_look();
+    }
+    if (!notes_wanted || !IS_FACE(scr.mode) || starting() || travelling() || party_near()) return;
+    notes_wanted = 0;
+    if (in.now < notes_later) return;
+    note.back = scr.mode;
+    if (note_next(FROM_BELOW)) in.hit = in.released = 0;
+}

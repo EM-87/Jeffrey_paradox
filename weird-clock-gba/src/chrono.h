@@ -79,6 +79,11 @@ void countdown_reset(Countdown *c);
 void countdown_set(Countdown *c, ms_t ms);
 /* The crown: from zero, and stopped, the last length set. */
 int countdown_crown(Countdown *c);
+/* The console's one button for all of it: back to its length, whether it
+ * runs or not; at it already, to nothing (unless it is a glass, which is
+ * always one of its lengths); and from nothing, its length again. Returns
+ * whether it did anything. */
+int countdown_again(Countdown *c, int glass);
 /* Whether it ran out: running and nothing left. */
 int countdown_done(const Countdown *c, ms_t now);
 

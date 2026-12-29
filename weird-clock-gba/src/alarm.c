@@ -185,3 +185,33 @@ u16 alarms_next_id(const Alarms *l)
         if (l->a[i].used && l->a[i].id > m) m = l->a[i].id;
     return (u16)(m + 1);
 }
+
+void alarm_examples(Alarms *l, int language)
+{
+    static const struct {
+        const char *label[2];
+        u16 minute;
+        u8 days, snooze, limit, sound, dawn, mission;
+    } EXAMPLES[] = {
+        {{"Despertar", "Wake up"}, 9 * 60 + 30, WEEKDAYS, 5, 5, SOUND_DIGITAL, 2, 1},
+        {{"Finde", "Weekend"}, 10 * 60, WEEKENDS, 15, 1, SOUND_BELLS, 4, 0},
+        {{"Gimnasio", "Gym"}, 17 * 60, WEEKDAYS, 0, 0, SOUND_DIGITAL, 0, 0},
+        {{"Evento único", "One time"}, 18 * 60, 0, 5, 0, SOUND_BELLS, 0, 0},
+        {{"Basura", "Trash"}, 21 * 60, 1 << 2 | 1 << 5, 0, 0, SOUND_DIGITAL, 0, 0},
+    };
+    for (int k = 0, i = 0; k < (int)(sizeof EXAMPLES / sizeof *EXAMPLES); k++) {
+        while (i < MAX_ALARMS && l->a[i].used) i++;
+        if (i == MAX_ALARMS) return;
+        Alarm *a = &l->a[i];
+        alarm_new(a, alarms_next_id(l), EXAMPLES[k].minute);
+        a->enabled = 0;
+        a->days = EXAMPLES[k].days;
+        a->snooze = EXAMPLES[k].snooze;
+        a->snooze_limit = EXAMPLES[k].limit;
+        a->sound = EXAMPLES[k].sound;
+        a->dawn = EXAMPLES[k].dawn;
+        a->mission = EXAMPLES[k].mission;
+        const char *s = EXAMPLES[k].label[language != 0];
+        for (int n = 0; (a->label[n] = s[n]) != 0; n++) {}
+    }
+}

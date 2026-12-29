@@ -1,6 +1,6 @@
 /* sprites.h — what is said over a card without touching it: what the
- * buttons do on it, for a few seconds, and which of the six cards it is;
- * and the bell of an alarm, which swings.
+ * buttons do on it, for a few seconds; and the bell of an alarm, which
+ * swings.
  *
  * All of it is the console's sprites, so that the card underneath is never
  * drawn again for them. They come and go with the blending unit. */
@@ -16,7 +16,7 @@ typedef struct {
     u8 right;                    /* or where it ends */
     const char *say[LANGUAGES];          /* with the buttons in it (form.h), in each language */
 } Hint;
-#define HINTS_MAX 7
+#define HINTS_MAX 9
 
 void sprites_init(void);
 /* What to say on this card, over this colour; not shown yet. The same ones
@@ -28,12 +28,8 @@ void hints_show(void);
 void hints_none(void);           /* at once: the card is going */
 /* They are to wait so many frames before they come, this time. */
 void hints_after(int frames);
-/* The six cards, with this one lit, for a second and a half: at once, before
- * the card it lights has been drawn. */
-void dock_show(int col, int row, u16 page);
-void dock_none(void);
-/* Whether there is any of either, or there is going to be; and whether the
- * hints are on the screen, or coming to it. */
+/* Whether there are any, or there are going to be; and whether they are on
+ * the screen, or coming to it. */
 int sprites_busy(void);
 int hints_there(void);
 /* For how many frames nothing of all this changes by itself: many, if there

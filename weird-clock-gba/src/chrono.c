@@ -162,6 +162,19 @@ int countdown_crown(Countdown *c)
     return 1;
 }
 
+int countdown_again(Countdown *c, int glass)
+{
+    if (!c->running && !c->remaining) return countdown_crown(c);
+    if (c->running || c->remaining != c->chosen) {
+        c->running = 0;
+        countdown_set(c, c->chosen);
+        return 1;
+    }
+    if (glass) return 0;
+    countdown_reset(c);
+    return 1;
+}
+
 int countdown_done(const Countdown *c, ms_t now)
 {
     return c->running && countdown_remaining(c, now) == 0;

@@ -45,8 +45,25 @@ static void save_if_due(void)
     save_store(&kept, &sd, save_buf, sram_write);
 }
 
+/* What the notes say is apart from the rest, and is written at once: before
+ * the note that says it. */
+static void text_read(int text, char out[NOTE_BYTES])
+{
+    sram_read(NOTE_AT(text), (u8 *)out, NOTE_BYTES);
+    out[NOTE_BYTES - 1] = 0;
+}
+
+static void text_write(int text, const char *s)
+{
+    char all[NOTE_BYTES] = {0};
+    str_take(all, s);
+    sram_write(NOTE_AT(text), (const u8 *)all, NOTE_BYTES);
+}
+
 static void load_save(void)
 {
+    note_fetch = text_read;
+    note_store = text_write;
     first = !save_load(&kept, &sd, save_buf, sram_read);
     rtc_offset = sd.rtc_offset;
 }
@@ -236,6 +253,7 @@ static const Card *const CARDS[] = {
     [MODE_CALENDAR] = &CALENDAR_CARD, [MODE_DAY] = &DAY_CARD, [MODE_REM_EDIT] = &REM_EDIT_CARD,
     [MODE_RING] = &RING_CARD, [MODE_PLACES] = &PLACES_CARD, [MODE_SLEEP] = &SLEEP_CARD,
     [MODE_ASLEEP] = &ASLEEP_CARD, [MODE_DAWN] = &DAWN_CARD, [MODE_MISSION] = &MISSION_CARD, [MODE_HELLO] = &HELLO_CARD,
+    [MODE_NOTE] = &NOTE_CARD,
 };
 
 static u16 page_of(const Card *c)
@@ -311,41 +329,24 @@ void go(int mode, int how)
     if (another) help_arrived();
 }
 
-/* The six of them, as on Android: the calendar, the clock and the alarms in
- * a row, and under them the glass, the stopwatch and the countdown. Left and
- * right go along a row and SELECT to the other, in the same column; a card
- * comes in from where it is. */
-static int card_at(int mode, int *col, int *row)
-{
-    static const u8 LOWER[3] = {MODE_HOURGLASS, MODE_STOPWATCH, MODE_COUNTDOWN};
-    *row = 0;
-    if (IS_FACE(mode)) { *col = 1; return 1; }
-    if (mode == MODE_CALENDAR) { *col = 0; return 1; }
-    if (mode == MODE_ALARMS) { *col = 2; return 1; }
-    *row = 1;
-    for (*col = 0; *col < 3; ++*col) if (LOWER[*col] == mode) return 1;
-    return 0;
-}
+/* The calendar, the face and the alarms are in a row, as on Android, and left
+ * and right go along it; and under the face is its watch, which SELECT goes
+ * down to and up from. A card comes in from where it is. */
+static int home(int mode) { return IS_FACE(mode) || mode == MODE_CALENDAR || mode == MODE_ALARMS || IS_CHRONO(mode); }
 
-void go_card(int col, int row, int how)
+void go_card(int mode, int how)
 {
-    int mode = row ? (col == 0 ? MODE_HOURGLASS : col == 1 ? MODE_STOPWATCH : MODE_COUNTDOWN)
-             : col == 0 ? MODE_CALENDAR : col == 1 ? face_mode() : MODE_ALARMS;
     if (mode == MODE_CALENDAR) calendar_today();
-    /* Which one it is, before it has been drawn: the button is answered in
-     * the next frame. */
-    hints_none();
-    dock_show(col, row, card_page());
     /* The clock and the stopwatch are one dial. */
     if (HAS_DIAL(mode) && HAS_DIAL(scr.mode)) how = HAND_OVER;
     go(mode, how);
 }
 
-static void other_row(void)
+static void up_or_down(void)
 {
-    int col, row;
-    if (!card_at(scr.mode, &col, &row)) return;
-    go_card(col, !row, row ? FROM_ABOVE : FROM_BELOW);
+    if (IS_FACE(scr.mode)) go_card(watch_mode(), FROM_BELOW);
+    else if (IS_CHRONO(scr.mode)) go_card(face_mode(), FROM_ABOVE);
+    else return;
     in.hit = in.released = 0;
 }
 
@@ -377,19 +378,17 @@ static void zone_tick(void)
     time_shift(by * 60);
     rings_jumped(by * 60);
     minute = now_secs / 60;
-    int col, row;
-    if (card_at(scr.mode, &col, &row)) go(scr.mode, CUT);
+    if (home(scr.mode)) go(scr.mode, CUT);
 }
 
-/* The sun comes up, or goes down: whatever card of the six there is, in its
+/* The sun comes up, or goes down: whatever card of those there is, in its
  * other colours. Of the rest, each has those it was opened in. */
 static void daylight_tick(void)
 {
     static u32 minute;
-    int col, row;
     if (!in.second || now_secs / 60 == minute) return;
     minute = now_secs / 60;
-    if (daylit(card) != DAYLIT && !wind_busy(&wind) && !travel.on && card_at(scr.mode, &col, &row)) go(scr.mode, DISSOLVE);
+    if (daylit(card) != DAYLIT && !wind_busy(&wind) && !travel.on && home(scr.mode)) go(scr.mode, DISSOLVE);
 }
 
 /* By night, darker; but not for what rings, which is to be seen, nor for
@@ -482,6 +481,7 @@ int main(void)
         set_clock_first();
         go(MODE_SET, DISSOLVE);
     }
+    notes_look();
     keys_forget();
     for (;;) {
         frame_wait();
@@ -501,10 +501,11 @@ int main(void)
         chimes_tick();
         night_tick();
         daylight_tick();
+        notes_tick();
         sleep_tick();
         if (in.hit & K_SELECT) {
             if ((in.held & (K_A | K_B)) == (K_A | K_B)) { measuring = !measuring; go(scr.mode, CUT); in.hit = 0; }
-            else if (scr.mode != MODE_RING) other_row();
+            else up_or_down();
         }
         in.rest = 0;
         card->keys();

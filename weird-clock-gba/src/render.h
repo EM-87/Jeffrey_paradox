@@ -105,6 +105,7 @@ typedef struct {
     u16 cyan, primary, on_primary, primary_box, on_box, quiet_box, knob;
     u16 red, morning, evening, amber, gold;
     u16 minor, moon_lit, moon_dark;
+    u16 paper, paper_fold, paper_ink, paper_ink_2;      /* a note's */
 } Paint;
 extern const Paint PAINTS[2];
 extern const Paint *paint;

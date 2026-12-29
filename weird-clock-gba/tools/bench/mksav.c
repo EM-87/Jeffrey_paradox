@@ -6,8 +6,9 @@
  * place= and city= (up to four) take a place by its name in Spanish, as it is
  * written in the program, and there as in a label a _ is a space; the numbers
  * are save.h's. alarm=HHMM is one more alarm, of every day, and what follows
- * is that one's: label= days= dawn= mission= snooze= sound=; and
- * rem=YYYYMMDDHHMM one more reminder, with its label=. */
+ * is that one's: label= days= dawn= mission= snooze= sound=. note=YYYYMMDD
+ * is one more note, for that whole day, and rem=YYYYMMDDHHMM one with an hour,
+ * which rings; and then label=, what it says, repeat= rings= lead=. */
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,15 @@ static const struct { const char *name; size_t at; } BYTES[] = {
 #define THE(name) {#name, offsetof(Alarm, name)}
 static const struct { const char *name; size_t at; } ALARM[] = {THE(days), THE(dawn), THE(mission), THE(snooze), THE(sound)};
 
+static u8 image[32768];
+
+/* What the notes say has its own place there. */
+static void text_write(int text, const char *s)
+{
+    memset(image + NOTE_AT(text), 0, NOTE_BYTES);
+    strcpy((char *)image + NOTE_AT(text), s);
+}
+
 static u16 the_place(const char *name)
 {
     int i = place_named(name);
@@ -35,10 +45,11 @@ static u16 the_place(const char *name)
 
 int main(int argc, char **argv)
 {
-    static u8 buf[32768];
     static SaveData d;
     int cities = 0, alarms = 0, rems = 0;
     char *label = 0;
+    Reminder *r = 0;
+    memset(image, 0xFF, sizeof image);
     save_defaults(&d);
     for (int i = 2; i < argc; i++) {
         char *v = strchr(argv[i], '=');
@@ -54,13 +65,19 @@ int main(int argc, char **argv)
             label = d.alarms.a[alarms++].label;
             continue;
         }
-        if (v && !strcmp(argv[i], "rem") && rems < MAX_REMINDERS) {
-            long long at = atoll(v);
-            Reminder *r = &d.reminders.r[rems++];
-            rem_new(r, (u16)rems, (int)(at / 100000000), (int)(at / 1000000 % 100), (int)(at / 10000 % 100), (int)(at / 100 % 100 * 60 + at % 100));
-            label = r->label;
+        int whole = v && !strcmp(argv[i], "note");
+        if (v && (whole || !strcmp(argv[i], "rem")) && rems < MAX_REMINDERS) {
+            long long at = atoll(v), day = whole ? at : at / 10000;
+            r = &d.reminders.r[rems++];
+            rem_new(r, (u16)rems, (int)(day / 10000), (int)(day / 100 % 100), (int)(day % 100), whole ? 540 : (int)(at / 100 % 100 * 60 + at % 100));
+            r->timed = r->rings = !whole;
+            label = 0;
             continue;
         }
+        if (v && r && !label && !strcmp(argv[i], "label") && strlen(v) < NOTE_BYTES) { r->text = (u8)rems; text_write(rems, v); continue; }
+        if (v && r && !label && !strcmp(argv[i], "repeat")) { r->repeat = (u8)atoi(v); continue; }
+        if (v && r && !label && !strcmp(argv[i], "rings")) { r->rings = (u8)atoi(v); continue; }
+        if (v && r && !label && !strcmp(argv[i], "lead")) { r->lead = (u16)atoi(v); continue; }
         for (unsigned k = 0; v && k < sizeof BYTES / sizeof *BYTES; k++)
             if (!strcmp(argv[i], BYTES[k].name)) { *((u8 *)&d + BYTES[k].at) = (u8)atoi(v); known = 1; }
         for (unsigned k = 0; v && alarms && k < sizeof ALARM / sizeof *ALARM; k++)
@@ -72,9 +89,8 @@ int main(int argc, char **argv)
         if (!known) { fprintf(stderr, "what is %s?\n", argv[i]); return 1; }
     }
     if (argc < 2) return 2;
-    memset(buf, 0xFF, sizeof buf);
-    save_pack(&d, buf);
+    save_pack(&d, image);
     FILE *f = fopen(argv[1], "wb");
-    if (!f || fwrite(buf, 1, sizeof buf, f) != sizeof buf || fclose(f)) { perror(argv[1]); return 1; }
+    if (!f || fwrite(image, 1, sizeof image, f) != sizeof image || fclose(f)) { perror(argv[1]); return 1; }
     return 0;
 }

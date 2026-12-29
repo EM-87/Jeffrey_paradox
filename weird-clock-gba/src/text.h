@@ -9,6 +9,7 @@
  *   F_SMALL  capitals of 7: what is said about something
  *   F_TEXT   capitals of 8: what things are called
  *   F_BOLD   capitals of 9: the title of a screen
+ *   F_NOTE   capitals of 11: what somebody wrote
  *   F_NUM    the dial's numerals (Arabic and Roman)
  *   F_MID, F_BIG  times: digits, and little else
  *   F_CUT    what is cut in stone: a sundial's hours (capitals only)
@@ -33,7 +34,7 @@ typedef struct {
     u8 phases, cap;              /* the height of a capital */
 } Font;
 
-extern const Font F_TINY, F_SMALL, F_TEXT, F_BOLD, F_NUM, F_MID, F_BIG, F_CUT;
+extern const Font F_TINY, F_SMALL, F_TEXT, F_BOLD, F_NOTE, F_NUM, F_MID, F_BIG, F_CUT;
 extern const Font F_SEG, F_SEG_S;
 extern const Font F_ICON, F_DOCK, F_ICON_BIG, F_KEYS, F_BELL;
 /* What does not stand upright, as pictures drawn from the middle of its
@@ -55,6 +56,16 @@ void text_mid(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u1
 void text_right(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u16 c);
 /* As text_left, cut with an ellipsis if it is wider than room pixels. */
 void text_fit(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u16 c, int room);
+
+/* A text of more than one line, broken at its spaces: where the line that
+ * starts at s ends, room pixels wide (*next: where the one after it starts,
+ * or 0 if there is none); how many there are; and drawn, the first line's
+ * baseline at y and the others so many pixels under one another, at most so
+ * many of them, the last cut with an ellipsis if there are more. In the
+ * middle: around x, and not from it. Returns how many it drew. */
+const char *text_break(const Font *f, const char *s, int room, const char **next);
+int text_lines(const Font *f, const char *s, int room);
+int text_wrap(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u16 c, int room, int leading, int most, int mid);
 
 /* One icon (icontab.h), its box centred on (cx, cy). */
 void icon_put(u16 *fb, Rect clip, int cx, int cy, int icon, const Font *f, u16 c, int alpha);
@@ -80,6 +91,7 @@ int utf8_next(const char **s);
 extern int text_cuts, text_overs;
 extern char text_bad[2][80];
 void text_forget(void);          /* there are none on any screen */
+void text_cut(const char *s);    /* and one more that was cut */
 #endif
 
 #endif

@@ -21,7 +21,7 @@ CFLAGS  ?= -std=c99 -Wall -Wextra -Wno-missing-field-initializers -O1 -g
 SAN     := -fsanitize=address,undefined -fno-sanitize-recover=all
 BUILD   := build
 CORE    := src/render.c src/shape.c src/text.c src/fonts.S src/words.c src/form.c src/civil.c \
-           src/setclock.c src/screens.c src/wind.c src/chrono.c src/sand.c src/alarm.c src/save.c src/alarmui.c \
+           src/keys.c src/setclock.c src/screens.c src/wind.c src/chrono.c src/sand.c src/alarm.c src/save.c src/alarmui.c \
            src/reminder.c src/calendar.c src/skyevents.c src/keyboard.c src/remindui.c src/digital.c src/place.c \
            src/sun.c src/daynight.c src/sundial.c src/nocturnal.c src/hemisphere.c src/orrery.c src/around.c \
            src/settings.c src/world.c src/newyear.c src/snowfall.c src/worldmap.c src/placeui.c src/helloui.c src/napui.c src/mix.c src/bells.c src/nextring.c \

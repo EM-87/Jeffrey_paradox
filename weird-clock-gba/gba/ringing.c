@@ -11,6 +11,7 @@
 #include "../src/form.h"
 #include "../src/mission.h"
 #include "../src/nextring.h"
+#include "../src/remindui.h"
 #include "../src/shape.h"
 
 #define A_MINUTE 60
@@ -58,10 +59,13 @@ u32 next_ring(void)
     return back >= 0 && again[back].at < next.alarm_at ? again[back].at : next.alarm_at;
 }
 
+/* A note's name is what it says, brought from where it is kept. */
 static const char *name_of(int idx, int rem)
 {
-    const char *name = rem ? reminders.r[idx].label : alarms.a[idx].label;
-    return name[0] ? name : rem ? T("Recordatorio", "Reminder") : T("Alarma", "Alarm");
+    static char text[NOTE_BYTES];
+    if (rem) note_text(&reminders.r[idx], text);
+    const char *name = rem ? text : alarms.a[idx].label;
+    return name[0] ? name : rem ? T("Nota", "Note") : T("Alarma", "Alarm");
 }
 
 u32 ring_next(const char **what)
@@ -144,7 +148,6 @@ static void dawn_begin(void)
     dawn.label = name_of(next.alarm, 0);
     dawn.alarm_minute = (int)(next.alarm_at % 86400u / 60);
     dawn.tried = 0;
-    dock_none();
     go(MODE_DAWN, DISSOLVE);
     in.hit = in.released = 0;
 }
@@ -230,7 +233,6 @@ static void begin(int idx, int rem, int minute, int snoozes, int rounds)
     ring.waiting = 0;
     trying = 0;
     alarm_start(rem ? SOUND_BELLS : alarms.a[idx].sound, in.now, RING_MS, !sd.no_rise);
-    dock_none();
     go(MODE_RING, day && !rem && it()->dawn ? CUT : DISSOLVE);
     in.hit = in.released = 0;
 }
@@ -274,9 +276,10 @@ static void ring_draw(void)
     fill_rect(plain, corner, under);
     bell_put(plain, BELL_SIZE / 2, BELL_SIZE / 2);
     bell_take(plain, under);
-    RingLook look = {name_of(ring.idx, ring.rem), ring.minute, ring.snoozes, can_snooze(), !ring.rem && it()->mission, day, 0};
+    RingLook look = {name_of(ring.idx, ring.rem), ring.minute, ring.snoozes, can_snooze(), !ring.rem && it()->mission, day};
+    if (ring.rem) { look.note = &reminders.r[ring.idx]; look.early = look.note->lead; }
     alarmui_draw_ring(back, &look);
-    bell_swing(120, 28);
+    bell_swing(ring.rem ? NOTE_BELL_X : 120, ring.rem ? NOTE_BELL_Y : 28);
     glow_begin();
 }
 
@@ -308,14 +311,16 @@ static void rung_out(void)
     rung(0);
 }
 
-/* L or R puts it off, L and R together stop it. A shoulder alone waits nine
- * frames (150 ms) for the other, or someone half asleep pressing both a
- * moment apart would put it off instead of stopping it. */
+/* Any of them puts it off, for somebody half asleep, and L and R together
+ * stop it; or any, when it cannot be put off. A shoulder alone waits nine
+ * frames (150 ms) for the other, or pressing both a moment apart would put
+ * it off instead of stopping it. */
 static void ring_keys(void)
 {
     int can = can_snooze(), stop = 0, put_off = 0;
     if (!alarm_update(in.now)) { rung_out(); return; }
     if ((in.held & (K_L | K_R)) == (K_L | K_R)) stop = 1;
+    else if (in.hit & (K_A | K_B)) { if (can) put_off = 1; else stop = 1; }
     else if (in.hit & (K_L | K_R)) { if (can) ring.waiting = 9; else stop = 1; }
     else if (ring.waiting && (ring.waiting -= in.frames) <= 0) put_off = 1;
     if (stop && !ring.rem && it()->mission) {
@@ -334,6 +339,13 @@ static void ring_keys(void)
     }
     if (!stop) return;
     if (!ring.rem) snooze_drop(ring.idx);
+    else {
+        /* On its day, it has been seen. */
+        DateTime t;
+        civil_from_secs(now_secs, &t);
+        Reminder *r = &reminders.r[ring.idx];
+        if (rem_occurs_on(r, t.year, t.month, t.day)) { rem_put_away(r, t.year, t.month, t.day); save_now(); }
+    }
     rung(1);
 }
 

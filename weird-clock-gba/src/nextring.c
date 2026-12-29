@@ -36,7 +36,7 @@ static u32 ahead(const Reminder *r, u32 now)
 
 static u32 rem_from(const NextRing *n, const Reminder *r, u32 from, u32 now)
 {
-    if (!r->used || !r->rings) return NEVER;
+    if (!r->used || !r->rings || !r->timed) return NEVER;
     return first(n, ahead(r, from), n->skip ? ahead(r, now - (u32)n->skip) : NEVER);
 }
 

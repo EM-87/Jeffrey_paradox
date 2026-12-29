@@ -19,15 +19,14 @@
 
 enum { MODE_CLOCK, MODE_SET, MODE_ALARMS, MODE_ALARM_EDIT, MODE_RING,
        MODE_CALENDAR, MODE_DAY, MODE_REM_EDIT, MODE_DIGITAL, MODE_SUNDIAL, MODE_HEMI, MODE_MOON, MODE_ORRERY, MODE_SETTINGS, MODE_PLACES,
-       MODE_SLEEP, MODE_ASLEEP, MODE_DAWN, MODE_MISSION, MODE_HELLO,
+       MODE_SLEEP, MODE_ASLEEP, MODE_DAWN, MODE_MISSION, MODE_HELLO, MODE_NOTE,
        MODE_STOPWATCH, MODE_COUNTDOWN, MODE_HOURGLASS };
 #define IS_CHRONO(m) ((m) >= MODE_STOPWATCH)
 /* The cards with a dial and hands on it. */
 #define HAS_DIAL(m) ((m) == MODE_CLOCK || (m) == MODE_SET || (m) == MODE_ALARM_EDIT || \
-                     (m) == MODE_REM_EDIT || (m) == MODE_SETTINGS || (m) == MODE_STOPWATCH || \
-                     (m) == MODE_COUNTDOWN || (m) == MODE_HELLO)
+                     (m) == MODE_SETTINGS || (m) == MODE_STOPWATCH || (m) == MODE_COUNTDOWN || (m) == MODE_HELLO)
 /* The ones whose dial has no second hand: the time on them is being set. */
-#define NO_SECONDS(m) ((m) == MODE_SET || (m) == MODE_ALARM_EDIT || (m) == MODE_REM_EDIT)
+#define NO_SECONDS(m) ((m) == MODE_SET || (m) == MODE_ALARM_EDIT)
 #define MAX_MARKS 8
 
 /* Where the time comes from, which the settings say: a cartridge clock
@@ -71,6 +70,8 @@ void screen_draw_laps(u16 *fb, const Screen *s, const Stopwatch *w);
 /* The smaller row under the countdown's: how long it has run. */
 Rect screen_under_rect(void);
 void screen_draw_under(u16 *fb, const char *text);
+/* And there too, while it is stopped, what up and down set of it: HAND_*. */
+void screen_draw_unit(u16 *fb, int hand);
 /* When the countdown ran out, under its reading or the glass's, until it is
  * used again: "terminó", the day if it was not today's, "a las 21:40". No
  * at: nothing there. */

@@ -6,37 +6,36 @@
  * On the phone the system set the time; here it is a screen, with the same
  * buttons as every form there is:
  *
- *   L / R, LEFT / RIGHT   the field: the time, the day, the month, the year
- *   UP / DOWN             its value; on the time, the minute hand (the hour
- *                         hand follows, and the date with it past midnight)
- *   A + UP / DOWN         on the time, the hour hand
- *   START                 keep it (seconds to zero, as when a watch is hacked)
- *   B                     leave it as it was
+ *   UP / DOWN      the field: the hour, the minute, the day, the month, the
+ *                  year
+ *   LEFT / RIGHT   one less or one more: the hour hand follows the minute's,
+ *                  and the date with it past midnight
+ *   A              on to the next field
+ *   START          keep it (seconds to zero, as when a watch is hacked)
+ *   B              leave it as it was
  *
- * Holding a direction repeats it, faster the longer it is held. "Up" is
- * clockwise.
+ * Holding a direction repeats it, faster the longer it is held.
  */
 #ifndef SETCLOCK_H
 #define SETCLOCK_H
 
 #include "civil.h"
+#include "keys.h"
 #include "render.h"
 
-enum { SC_TIME, SC_DAY, SC_MONTH, SC_YEAR, SC_FIELDS };
+enum { SC_HOUR, SC_MINUTE, SC_DAY, SC_MONTH, SC_YEAR, SC_FIELDS };
 
 typedef struct {
     u32 secs;            /* the time being set, seconds since 2000 */
-    int field;
-    unsigned dir;        /* the direction being held, and its modifier */
-    int held;            /* frames it has been held */
+    Fields f;            /* the one the cursor is on, SC_* */
 } SetClock;
 
 enum { SC_EDITING, SC_SAVE, SC_CANCEL };
 
-/* Whether a direction held for this many frames fires this frame: on the
- * press, then after 0.4 s, then ever faster. Every held button that steps
- * something uses it. */
-int key_repeat(int held);
+/* How many minutes the hand goes at a time, held so long: one, and once it
+ * has been spinning a while, five, so that half a day round is a few seconds
+ * and not twelve. */
+int minute_step(int held);
 
 /* Opens on the time it is now, seconds dropped. */
 void setclock_open(SetClock *s, u32 now);

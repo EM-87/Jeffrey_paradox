@@ -5,9 +5,10 @@
  * Kept: a label, the hours (up to four a day: one alarm is one concept, "pills",
  * that can happen four times), the days of the week or none (a one-shot,
  * which rings at each of its hours once and then switches itself off),
- * one occurrence let off ("not tomorrow"), snooze of 5 or 10 minutes or
+ * one occurrence let off ("not tomorrow"), snooze of 5, 10 or 15 minutes or
  * none, how many times it may be put off, the day breaking on the screen
- * (dawn.h) and the sum that stops it (mission.h).
+ * (dawn.h) and the sum that stops it (mission.h); and the ones that a
+ * newcomer finds made, all of them off (AlarmExamples.kt).
  * Cut: sound files, vibration, the torch, shaking it, notes, the
  * hand-arranged order (the list is by the clock), the duration wedge.
  *
@@ -35,7 +36,7 @@ typedef struct {
     u8 days;             /* bit 0 Sunday .. bit 6 Saturday; 0 a one-shot */
     u8 ntimes;           /* 1..MAX_TIMES */
     u16 times[MAX_TIMES];/* minutes past midnight; [0] is the alarm's own */
-    u8 snooze;           /* minutes: 0, 5 or 10 */
+    u8 snooze;           /* minutes: 0, 5, 10 or 15 */
     u8 snooze_limit;     /* times it may be put off; 0 as often as liked */
     u8 sound;            /* what it sounds like: SOUND_* */
     u8 dawn;             /* how long the day takes to break before it: which of DAWNS */
@@ -81,5 +82,9 @@ int alarms_sorted(const Alarms *l, int order[MAX_ALARMS]);
 int alarms_rings_between(const Alarms *l, u32 from, u32 span, u32 now, u32 *out, int max);
 /* A new one's id. */
 u16 alarms_next_id(const Alarms *l);
+/* The ones most people want, called what they are in a language (words.h),
+ * all of them off: to switch on, to change, and to see what an alarm can do.
+ * Those there is room for. */
+void alarm_examples(Alarms *l, int language);
 
 #endif

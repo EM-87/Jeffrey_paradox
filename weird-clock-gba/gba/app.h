@@ -6,7 +6,8 @@
  *   faces.c     the clock's faces: hands, digits, sundial, earth, moon,
  *               orrery; and its settings
  *   watches.c   the stopwatch, the countdown and the hourglass
- *   agenda.c    the alarms, the calendar and its days, and their editors
+ *   agenda.c    the alarms, the calendar and its days, their editors, and
+ *               the notes on their day
  *   ringing.c   what rings, and when: the day that breaks before it, and the
  *               sum that stops it
  *   bubbles.c   the other cities' small dials, round the clock's
@@ -75,7 +76,7 @@ extern const Card CLOCK_CARD, DIGITAL_CARD, SUNDIAL_CARD, HEMI_CARD, MOON_CARD, 
 extern const Card PLACES_CARD, HELLO_CARD;
 extern const Card STOPWATCH_CARD, COUNTDOWN_CARD, HOURGLASS_CARD;
 extern const Card ALARMS_CARD, ALARM_EDIT_CARD, CALENDAR_CARD, DAY_CARD, REM_EDIT_CARD, RING_CARD;
-extern const Card SLEEP_CARD, ASLEEP_CARD, DAWN_CARD, MISSION_CARD;
+extern const Card SLEEP_CARD, ASLEEP_CARD, DAWN_CARD, MISSION_CARD, NOTE_CARD;
 
 /* To another card, or to the same one drawn again. At once; dissolving into
  * the page and out of it; the hands travelling from one dial to the next's,
@@ -84,8 +85,9 @@ extern const Card SLEEP_CARD, ASLEEP_CARD, DAWN_CARD, MISSION_CARD;
 enum { CUT = -1, DISSOLVE = -2, HAND_OVER = -3 };
 #define HAND_OVER_MS 700
 void go(int mode, int how);
-/* To a card of the six, by where it is (main.c). */
-void go_card(int col, int row, int how);
+/* To one of those that are side by side: the calendar, the face and the
+ * alarms, and the face's watches; if both have a dial, by handing it over. */
+void go_card(int mode, int how);
 #define IS_FACE(m) ((m) == MODE_CLOCK || (m) == MODE_DIGITAL || (m) == MODE_SUNDIAL || \
                     (m) == MODE_HEMI || (m) == MODE_MOON || (m) == MODE_ORRERY)
 /* The mode of the clock's face, as saved; and the colour behind the card
@@ -250,19 +252,27 @@ void watches_card(int mode);
 int watches_left(void);
 /* The calendar, to open on this month. */
 void calendar_today(void);
+/* The notes of the day (agenda.c): there is somebody to see them; and every
+ * frame, for them to come up over a face when there is. */
+void notes_look(void);
+void notes_tick(void);
 /* The screen that sets the time, when there is none yet. */
 void set_clock_first(void);
 /* How far round the hourglass is, being turned over; or 0. */
 int glass_angle(u16 *angle);
 /* Whether the chronograph on the screen runs, or has nothing on it. */
 int watch_running(void), watch_at_zero(void);
+/* The one that goes with the face there is. */
+int watch_mode(void);
 /* What the buttons do on the card there is now, as it is now (help.c); and
- * that it has just come, that a button does nothing on it, that its hands
- * have been taken hold of, or that it shows the sky of another city. */
+ * that it has just come, that they do something else from now on, that a
+ * button does nothing on it, that its hands have been taken hold of, or that
+ * it shows the sky of another city. */
 void help_arrived(void);
+void help_changed(void);
 void help_wanted(void);
 void help_winding(void);
 void help_away(void);
-int calendar_on_days(void);
+int calendar_on_days(void), calendar_of_today(void);
 
 #endif

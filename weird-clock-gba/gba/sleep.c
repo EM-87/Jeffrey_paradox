@@ -122,6 +122,7 @@ static void wake(void)
 {
     dozing = 0;
     touched = in.now;
+    notes_look();
     go(card_back(), DISSOLVE);
     keys_swallow();
     in.held = in.hit = in.released = 0;
@@ -182,6 +183,7 @@ const Card ASLEEP_CARD = {asleep_draw, asleep_update, asleep_keys, 0, ON_BLACK};
 
 void sleep_rung(void)
 {
+    notes_look();
     go(card_back(), DISSOLVE);
     dozing = 1;
 }

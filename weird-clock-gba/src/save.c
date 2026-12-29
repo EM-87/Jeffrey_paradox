@@ -78,6 +78,10 @@ static u8 *put_label(u8 *p, const char *s)
     return p;
 }
 
+/* Where a reminder was in the older saves, and in it, its label. */
+#define OLD_REMINDERS (4 + 1 + 4 + 4 + MAX_ALARMS * (4 + 2 * MAX_TIMES + 2 + 2 + 4 + 4 + LABEL_BYTES))
+#define OLD_LABEL (5 + 4 * 2)
+
 static const u8 *get_label(const u8 *p, char *s)
 {
     for (int i = 0; i < LABEL_BYTES; i++) s[i] = (char)p[i];
@@ -117,7 +121,9 @@ int save_pack(const SaveData *d, u8 *buf)
         p = put16(p, r->minute);
         p = put16(p, r->lead);
         p = put16(p, r->id);
-        p = put_label(p, r->label);
+        p = put8(p, r->text);
+        p = put8(p, r->timed);
+        p = put16(p, r->read);
     }
     p = put8(p, d->face);
     p = put8(p, d->digital_style);
@@ -170,7 +176,6 @@ int save_pack(const SaveData *d, u8 *buf)
     p = put8(p, d->look);
     p = put8(p, d->ink);
     p = put8(p, d->thin);
-    for (int i = 0; i < MAX_REMINDERS; i++) p = put16(p, d->reminders.r[i].read);
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
@@ -214,7 +219,11 @@ static int unpack(SaveData *d, const u8 *buf)
             p = get16(p, &v); r->minute = (u16)(v % 1440);
             p = get16(p, &v); r->lead = (u16)v;
             p = get16(p, &v); r->id = (u16)v;
-            p = get_label(p, r->label);
+            r->timed = 1;
+            if (version < 13) { p += LABEL_BYTES; continue; }
+            p = get8(p, &v); r->text = (u8)(v <= NOTE_TEXTS ? v : 0);
+            p = get8(p, &v); r->timed = v != 0;
+            p = get16(p, &v); r->read = (u16)v;
         }
     if (version >= 3) {
         p = get8(p, &v); d->face = (u8)(v < FACES ? v : 0);
@@ -298,13 +307,14 @@ static int unpack(SaveData *d, const u8 *buf)
         p = get8(p, &v); d->look = (u8)(v < LOOKS ? v : 0);
         p = get8(p, &v); d->ink = (u8)(v < INKS ? v : 0);
         p = get8(p, &v); d->thin = (u8)(v ? 1 : 0);
-        for (int i = 0; i < MAX_REMINDERS; i++) { p = get16(p, &v); d->reminders.r[i].read = (u16)v; }
     } else {
         /* It came silent, all of it, and now it does not: whoever had never
          * touched them has them as they come. */
         if (!d->tick && !d->beep && !d->flips) d->tick = d->beep = d->flips = 1;
         /* The Lumitime was an orange lamp; the lamp is an ink now. */
         if (d->digital_style == 4) { d->digital_style = 0; d->ink = INKS - 1; }
+        /* And there were no alarms to begin with. */
+        alarm_examples(&d->alarms, d->lang);
     }
     int n = (int)(p - buf);
     p = get16(p, &v);
@@ -314,9 +324,17 @@ static int unpack(SaveData *d, const u8 *buf)
 int save_unpack(SaveData *d, const u8 *buf)
 {
     save_defaults(d);
-    if (unpack(d, buf)) return 1;
-    save_defaults(d);
-    return 0;
+    if (!unpack(d, buf)) { save_defaults(d); return 0; }
+    /* What the reminders were called goes to where the notes' texts are. */
+    if (buf[4] >= 2 && buf[4] < 13)
+        for (int i = 0; i < MAX_REMINDERS; i++) {
+            char label[LABEL_BYTES];
+            get_label(buf + OLD_REMINDERS + i * (OLD_LABEL + LABEL_BYTES) + OLD_LABEL, label);
+            if (!d->reminders.r[i].used || !label[0]) continue;
+            d->reminders.r[i].text = (u8)(i + 1);
+            note_store(i + 1, label);
+        }
+    return 1;
 }
 
 int save_load(Kept *k, SaveData *d, u8 *buf, void (*read)(unsigned at, u8 *buf, int n))

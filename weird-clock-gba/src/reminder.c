@@ -13,7 +13,6 @@ void rem_new(Reminder *r, u16 id, int year, int month, int day, int minute)
 {
     rem_none(r);
     r->used = 1;
-    r->rings = 1;
     r->year = (u16)year;
     r->month = (u8)month;
     r->day = (u8)day;
@@ -67,6 +66,9 @@ u32 rem_ring_at(const Reminder *r, u32 now)
     return rem_next(r, now + lead) - lead;
 }
 
+/* Those of the whole day go before those with an hour. */
+static int order_of(const Reminder *r) { return r->timed ? r->minute : -1; }
+
 int rems_on_day(const Reminders *l, int y, int m, int d, int *out, int max)
 {
     int n = 0;
@@ -76,7 +78,7 @@ int rems_on_day(const Reminders *l, int y, int m, int d, int *out, int max)
         int j = n;
         while (j > 0) {
             const Reminder *p = &l->r[out[j - 1]];
-            if (p->minute < r->minute || (p->minute == r->minute && p->id < r->id)) break;
+            if (order_of(p) < order_of(r) || (order_of(p) == order_of(r) && p->id < r->id)) break;
             out[j] = out[j - 1];
             j--;
         }
@@ -86,18 +88,15 @@ int rems_on_day(const Reminders *l, int y, int m, int d, int *out, int max)
     return n;
 }
 
-void rems_month(const Reminders *l, int y, int m, u32 *morning, u32 *evening)
+void rems_month(const Reminders *l, int y, int m, u32 *morning, u32 *evening, u32 *whole)
 {
-    *morning = *evening = 0;
+    *morning = *evening = *whole = 0;
     int days = civil_days_in_month(y, m);
     for (int i = 0; i < MAX_REMINDERS; i++) {
         const Reminder *r = &l->r[i];
         if (!r->used) continue;
         for (int d = 1; d <= days; d++)
-            if (rem_occurs_on(r, y, m, d)) {
-                if (r->minute < 720) *morning |= 1u << (d - 1);
-                else *evening |= 1u << (d - 1);
-            }
+            if (rem_occurs_on(r, y, m, d)) *(!r->timed ? whole : r->minute < 720 ? morning : evening) |= 1u << (d - 1);
     }
 }
 
@@ -106,7 +105,7 @@ int rems_rings_between(const Reminders *l, u32 from, u32 span, u32 *out, int max
     int n = 0;
     for (int i = 0; i < MAX_REMINDERS && n < max; i++) {
         const Reminder *r = &l->r[i];
-        if (!r->used || !r->rings) continue;
+        if (!r->used || !r->rings || !r->timed) continue;
         u32 t = rem_ring_at(r, from);
         if (t > from && t <= from + span) out[n++] = t;
     }
@@ -133,3 +132,36 @@ u16 rems_next_id(const Reminders *l)
         if (l->r[i].used && l->r[i].id > m) m = l->r[i].id;
     return (u16)(m + 1);
 }
+
+/* ---- what they say --------------------------------------------------------- */
+
+static void nothing(int text, char out[NOTE_BYTES]) { (void)text; out[0] = 0; }
+static void nowhere(int text, const char *s) { (void)text; (void)s; }
+void (*note_fetch)(int text, char out[NOTE_BYTES]) = nothing;
+void (*note_store)(int text, const char *s) = nowhere;
+
+void note_text(const Reminder *r, char out[NOTE_BYTES])
+{
+    out[0] = 0;
+    if (r->text && r->text <= NOTE_TEXTS) note_fetch(r->text, out);
+    out[NOTE_BYTES - 1] = 0;
+}
+
+int rems_free_text(const Reminders *l)
+{
+    for (int k = 1; k <= NOTE_TEXTS; k++) {
+        int i = 0;
+        while (i < MAX_REMINDERS && !(l->r[i].used && l->r[i].text == k)) i++;
+        if (i == MAX_REMINDERS) return k;
+    }
+    return 0;                        /* there is always one */
+}
+
+int rems_unread(const Reminders *l, int y, int m, int d)
+{
+    int idx[MAX_REMINDERS], n = rems_on_day(l, y, m, d, idx, MAX_REMINDERS), day = civil_days(y, m, d) + 1;
+    for (int i = 0; i < n; i++) if (l->r[idx[i]].read != day) return idx[i];
+    return -1;
+}
+
+void rem_put_away(Reminder *r, int y, int m, int d) { r->read = (u16)(civil_days(y, m, d) + 1); }

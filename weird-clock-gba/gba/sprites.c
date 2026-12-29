@@ -3,8 +3,7 @@
  * A bitmap mode leaves the sprites sixteen kilobytes of tiles, 256 of eight
  * by eight at a byte a pixel, and they are given out for good:
  *
- *   0 .. 31     the dock, one sprite of 64 by 32
- *   0 .. 63     or the bell, one of 64 by 64: never both
+ *   0 .. 63     the bell, one of 64 by 64
  *   64 .. 191   the hints: up to 16 pieces of 32 by 16
  *   192 .. 223  what is said in gold: four more
  *   224 .. 255  the last night of a year (party.c), of half a byte a pixel
@@ -19,7 +18,7 @@
 #include "../src/form.h"
 #include "../src/shape.h"
 
-enum { RAMP_TEXT, RAMP_KEY, RAMP_PILL, RAMP_ICON, RAMP_CELL, RAMP_CHOSEN, RAMP_GOLD = 15 };
+enum { RAMP_TEXT, RAMP_KEY, RAMP_GOLD = 15 };
 #define BELL_COLOURS 96                  /* where the bell's own start, over the night's and the gold */
 
 #define PIECE_W 32
@@ -33,15 +32,14 @@ enum { RAMP_TEXT, RAMP_KEY, RAMP_PILL, RAMP_ICON, RAMP_CELL, RAMP_CHOSEN, RAMP_G
 
 #define COME 15                          /* frames */
 #define HINTS_STAY 250
-#define DOCK_STAY 80
 #define GO 28
 
 typedef struct { u8 x, y; } Piece;
 static Piece piece[PIECES + GOLDS];      /* the gold's after the hints' */
 static int npieces, ngolds;
-static u32 hints_at, dock_at;            /* the frame each was last shown at */
+static u32 hints_at;                     /* the frame they were last shown at */
 static u32 hints_late;                   /* and how much later than asked the next will be */
-static int hints_on, dock_on;
+static int hints_on;
 static Hint said[HINTS_MAX];
 static int nsaid;
 static u16 said_page;
@@ -159,16 +157,14 @@ void hints_show(void)
         if (t > COME) hints_at += t - COME;                   /* there: for as long again */
         return;
     }
-    /* One thing at a time: after the dock has gone. */
-    u32 docked = dock_on ? dock_at + COME + DOCK_STAY + GO - now : 0;
-    hints_at = now + (docked < 200 ? docked : 0) + hints_late;
+    hints_at = now + hints_late;
     hints_late = 0;
     hints_on = nsaid > 0;
 }
 
 void hints_after(int frames) { hints_late = (u32)frames; }
 
-int sprites_busy(void) { return hints_on || dock_on; }
+int sprites_busy(void) { return hints_on; }
 int hints_there(void) { return hints_on && frame_count() - hints_at < 0x80000000u; }
 
 /* What was shown t frames ago has yet to come, comes, stays or goes. */
@@ -182,9 +178,7 @@ static int stays(int on, u32 t, int stay)
 int sprites_still(void)
 {
     if (bell_on || glowing) return 0;
-    u32 now = frame_count();
-    int a = stays(hints_on, now - hints_at, HINTS_STAY), b = stays(dock_on, now - dock_at, DOCK_STAY);
-    return a < b ? a : b;
+    return stays(hints_on, frame_count() - hints_at, HINTS_STAY);
 }
 
 void hints_none(void)
@@ -219,80 +213,6 @@ void gold_seen(int level)
 {
     gold_on = level > 0;
     if (gold_on) ramp(RAMP_GOLD, gold_page, blend(gold_page, gold_ink, level * 16));
-}
-
-/* ---- the dock --------------------------------------------------------------------- */
-
-#define DOCK_W 62
-#define DOCK_H 32
-#define DOCK_X 176
-#define DOCK_Y 126
-#define CELL_W 19
-#define CELL_H 14
-
-/* It is put together here, as its tiles go, and copied over in one go. */
-static u8 dock[64 * 32] EWRAM_BSS;
-
-static void dock_put(int x, int y, int c)
-{
-    dock[(y >> 3) * 512 + (x >> 3) * 64 + (y & 7) * 8 + (x & 7)] = (u8)c;
-}
-
-/* A box with round corners: the left half of it and its mirror at once, and
- * a distance only where the corner is. */
-static void dock_box(Rect r, int rad, int ramp_)
-{
-    for (int y = r.y0; y < r.y1; y++) {
-        int dy = y < r.y0 + rad ? r.y0 + rad - y : y >= r.y1 - rad ? y - (r.y1 - rad - 1) : 0;
-        for (int i = 0; i < (r.x1 - r.x0 + 1) / 2; i++) {
-            int a = 15;
-            if (dy && i < rad) {
-                int dx = (rad - i) * 2 - 1, d2 = dy * 2 - 1;  /* half pixels, from the pixel's middle */
-                a = (rad * 64 + 32 - (int)isqrt((u32)(dx * dx + d2 * d2) * 1024)) * 15 / 64;
-                if (a <= 0) continue;
-                if (a > 15) a = 15;
-            }
-            dock_put(r.x0 + i, y, 16 * ramp_ + a);
-            dock_put(r.x1 - 1 - i, y, 16 * ramp_ + a);
-        }
-    }
-}
-
-static void dock_icon(void *to, int x, int y, int a)
-{
-    if (x < 0 || y < 0 || x >= DOCK_W || y >= DOCK_H) return;
-    dock_put(x, y, 16 * *(const int *)to + a);
-}
-
-void dock_show(int col, int row, u16 page)
-{
-    static const u8 ICONS[2][3] = {{ICON_CALENDAR, ICON_CLOCK, ICON_ALARM},
-                                   {ICON_HOURGLASS, ICON_STOPWATCH, ICON_TIMER}};
-    ramp(RAMP_PILL, page, PILL);
-    ramp(RAMP_ICON, PILL, INK_2);
-    ramp(RAMP_CELL, PILL, PRIMARY_BOX);
-    ramp(RAMP_CHOSEN, PRIMARY_BOX, ON_BOX);
-    dma_fill16(dock, 0, sizeof dock / 2);
-    int x0 = 3 + CELL_W * col, y0 = 2 + CELL_H * row;
-    dock_box((Rect){0, 0, DOCK_W, DOCK_H}, 9, RAMP_PILL);
-    dock_box((Rect){x0, y0, x0 + CELL_W - 1, y0 + CELL_H}, 5, RAMP_CELL);
-    for (int r = 0; r < 2; r++)
-        for (int c = 0; c < 3; c++) {
-            int k = r == row && c == col ? RAMP_CHOSEN : RAMP_ICON;
-            icon_plot(dock_icon, &k, 3 + CELL_W * c + CELL_W / 2, 2 + CELL_H * r + CELL_H / 2, ICONS[r][c], &F_ICON);
-        }
-    dock_at = frame_count() - COME;                           /* there at once */
-    dock_on = 1;
-    frame_wait();
-    dma_copy16(OBJ_TILES, (const u16 *)(const void *)dock, sizeof dock / 2);
-    sprites_present();
-}
-
-void dock_none(void)
-{
-    if (!dock_on) return;
-    dock_on = 0;
-    sprites_off();
 }
 
 /* ---- the bell ---------------------------------------------------------------------- */
@@ -362,28 +282,24 @@ void sprites_present(void)
 {
     u32 now = frame_count();
     int n = 0, hints = hints_on ? strength(now - hints_at, HINTS_STAY) : 0;
-    int dock = dock_on ? strength(now - dock_at, DOCK_STAY) : 0;
     if (!hints && now - hints_at < 0x80000000u) hints_on = 0;
-    if (!dock) dock_on = 0;
     /* While the card itself dissolves the blending unit is its own. */
-    if (veil_busy()) hints = dock = 0;
+    if (veil_busy()) hints = 0;
     if (glowing && !veil_busy()) {
         /* The bitmap and the sprites towards white, a third of the way at
          * the most, up and down once a second. */
-        hints = dock = 0;
+        hints = 0;
         int s = isin((u16)((now - glow_at) % 60 * 32768 / 60));
         BLDCNT = 0x0094;
         BLDY = (u16)((s * s >> 14) * 5 >> 14);
     } else if (!veil_busy()) {
-        /* One of the two at a time is coming or going, or both together.
-         * What mixes is let off the darkening the rest is under by night:
+        /* What mixes is let off the darkening the rest is under by night:
          * it is made up for in its share. */
-        int a = hints && hints < 16 ? hints : dock, dim = dim_now();
+        int a = hints, dim = dim_now();
         BLDCNT = dim ? 0x04D4 : 0x0400;
         BLDALPHA = (u16)(a * (16 - dim) / 16 | (16 - a) << 8);
         BLDY = (u16)dim;
     }
-    if (dock) obj(n++, DOCK_X, DOCK_Y, 1, 3, 0, dock < 16);
     if (hints) {
         for (int i = 0; i < npieces; i++)
             obj(n++, piece[i].x, piece[i].y, 1, 2, PIECES_AT + i * PIECE_TILES, hints < 16);

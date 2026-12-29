@@ -12,8 +12,8 @@ n=0
 T() { echo "+$1 10 -$1 $2"; }
 # A new alarm, for the next hour, with a day of a minute before it or a sum
 # to stop it; and to sleep, from the clock.
-NEW="400 $(T r 200) $(T R 60)" TO="$(T R 12)" KEEP="$(T t 60) $(T l 100)"
-DAWN="$TO $TO $TO $TO $(T u 12)" SUM="$TO $TO $TO $TO $TO $TO $TO $(T u 12)"
+NEW="400 $(T r 200) $(T t 60)" TO="$(T d 12)" KEEP="$(T t 60) $(T l 100)"
+DAWN="$TO $TO $TO $TO $TO $TO $(T r 12)" SUM="$TO $TO $TO $TO $TO $TO $TO $TO $TO $(T r 12)"
 SLEEP="$(T t 150) $(T s 150) $(T a 30)" DARK="$(T t 150) $(T s 150) $(T r 20) $(T a 30)"
 # Nothing else is to be heard.
 QUIET="tick=0 beep=0 flips=0"
@@ -39,7 +39,7 @@ night() { local a=("${@:1:5}"); shift 5; with "${a[@]}" $SLEEP "$@"; }
 for w in alarm minutes; do
     what "$w: at its time" 02:10:00 "lit at 03:00:0[0-2],heard at 03:00:0[0-2]," $w $NEW $KEEP $SLEEP lit:9000 heard:300
     what "$w: the day before it" 02:10:00 "lit at 02:59:0[0-4],heard at 03:00:0[0-2]," $w $NEW $DAWN $KEEP $SLEEP lit:9000 heard:5000
-    what "$w: put off, and again" 02:10:00 "heard at 03:00:0[0-2],lit at 03:05:0[0-9],heard at 03:05:[01][0-9]," $w $NEW $KEEP $SLEEP heard:9000 60 $(T L 120) lit:9000 heard:300
+    what "$w: put off, and again" 02:10:00 "heard at 03:00:0[0-2],lit at 03:05:0[0-9],heard at 03:05:[01][0-9]," $w $NEW $KEEP $SLEEP heard:9000 60 $(T a 120) lit:9000 heard:300
     what "$w: its sum undone" 02:10:00 "heard at 03:00:0[0-2],lit at 03:08:0[0-9],heard at 03:08:[01][0-9]," $w $NEW $SUM $KEEP $SLEEP heard:9000 11000 lit:9000 heard:300
     what "$w: the day after" 02:10:00 "heard at 03:00:0[0-2],lit at 03:00:0[0-9],heard at 03:00:[01][0-9]," $w $NEW $KEEP $SLEEP heard:9000 60 $BOTH 200 $SLEEP lit:9000 heard:300
     # Half past two is not there: it is half past three. Three is, and at once. Half past two twice: once.
@@ -53,14 +53,15 @@ for w in alarm minutes; do
     night "$w: the hours it strikes" 2026-12-27T15:10:00 "awake . s,heard at 16:00:0[0-2],awake [3-6]. s,heard at 17:00:0[0-2],awake [3-6]. s," $w "chimes=1" awake heard:9000 awake 1200 heard:9000 awake
     night "$w: none until it is day" 2026-12-27T21:40:00 "awake . s,heard at 07:00:0[0-2],awake [3-6]. s," $w "chimes=1 hush=2" awake heard:9000 awake
     night "$w: none to save the battery" 2026-12-27T15:10:00 "awake 14 s,never heard, by .*,heard at 08:00:0[0-2],awake [3-6]. s," $w "chimes=3 saver=1 alarm=0800" 300 awake heard:12 heard:9000 awake
-    night "$w: and a reminder with it" 2026-12-27T02:10:00 "heard at 03:00:0[0-2],never heard, by .*,heard at 03:00:.*," $w "alarm=0300 rem=202612270300" heard:9000 60 $BOTH 8 heard:12 heard:300
+    # A note that has an hour, which is put away as soon as it is seen, and rings all the same.
+    with "$w: and a note with it" 2026-12-27T02:10:00 "heard at 03:00:0[0-2],never heard, by .*,heard at 03:00:.*," $w "alarm=0300 rem=202612270300" 200 $(T a 100) $SLEEP heard:9000 60 $BOTH 8 heard:12 heard:300
 done
 # Two a minute apart, and the first left to ring for two; both put off; and one
 # put off that began while the countdown was sounding.
 with "one while another rings" 2026-12-27T06:59:40 "heard at 07:00:0[0-2],heard at 07:02:1.," none "alarm=0700 alarm=0701" heard:3000 7800 $BOTH 60 heard:600
 with "two put off" 2026-12-27T06:59:40 "heard at 07:00:0[0-2],heard at 07:04:0[0-2],heard at 07:05:0[0-3],heard at 07:09:0[0-3]," none "alarm=0700 alarm=0704" \
-    heard:3000 $(T L 60) heard:20000 $(T L 60) heard:20000 $BOTH 60 heard:20000
-with "put off over the countdown" 2026-12-27T06:54:30 "heard at 06:59:4.,heard at 07:05:[01].," none "alarm=0700" 300 $(T s 200) $(T r 200) $(T R 60) heard:20000 1500 $(T L 60) heard:20000
+    heard:3000 $(T a 60) heard:20000 $(T a 60) heard:20000 $BOTH 60 heard:20000
+with "put off over the countdown" 2026-12-27T06:54:30 "heard at 06:59:4.,heard at 07:05:[01].," none "alarm=0700" 300 $(T s 200) $(T r 200) $(T a 60) heard:20000 1500 $(T a 60) heard:20000
 what "without a wire, in the dark" 02:58:10 "lit at 03:00:0[0-2],heard at 03:00:0[0-2]," none $NEW $KEEP $DARK lit:9000 heard:300
 what "without it, the day before" 02:58:10 "lit at 02:59:[0-4][0-9],heard at 03:00:0[0-2]," none $NEW $DAWN $KEEP $DARK lit:9000 heard:5000
 # Asleep it was told, and it does not know how to call: until a button does.

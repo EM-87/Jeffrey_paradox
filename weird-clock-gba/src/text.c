@@ -98,6 +98,20 @@ static void bad(int k, int other)
     for (int i = 0; i < 80; i++) { text_bad[0][i] = lines[line & 255][i]; text_bad[1][i] = k ? lines[other & 255][i] : 0; }
 }
 
+static void cut(void)
+{
+    if (cut_line == line) return;
+    cut_line = line;
+    text_cuts++;
+    bad(0, 0);
+}
+
+void text_cut(const char *s)
+{
+    begin(s);
+    cut();
+}
+
 /* A letter about to be put, and once it has been. */
 static void watch(const u16 *fb, Rect clip, int x, int y, const Glyph *g, int put)
 {
@@ -115,7 +129,7 @@ static void watch(const u16 *fb, Rect clip, int x, int y, const Glyph *g, int pu
             else if (l->fb == fb && l->is == is && l->line != line && line - l->line < 200) { on++; other = l->line; }
         }
     if (put) return;
-    if (out && cut_line != line) { cut_line = line; text_cuts++; bad(0, 0); }
+    if (out) cut();
     if (on > 1 && over_line != line) { over_line = line; text_overs++; bad(1, other); }
 }
 #else
@@ -178,9 +192,7 @@ void text_fit(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u1
     if (text_px(f, s) <= room) { text_left(fb, clip, x, y, s, f, c); return; }
     begin(s);
 #ifndef __arm__
-    text_cuts++;
-    cut_line = line;
-    bad(0, 0);
+    cut();
 #endif
     int left = room * 256 - text_wide(f, "…"), at = x * 256;
     char one[5];
@@ -195,6 +207,52 @@ void text_fit(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u1
         at = put_on(fb, clip, at, y, one, f, c, 256);
     }
     put_on(fb, clip, at, y, "…", f, c, 256);
+}
+
+const char *text_break(const Font *f, const char *s, int room, const char **next)
+{
+    const char *p = s, *space = 0;
+    int left = room * 256;
+    while (*p) {
+        const char *was = p;
+        int code = utf8_next(&p), i = find(f, code);
+        if (code == ' ') space = was;
+        if (i >= 0) left -= f->adv[i] * 4;
+        /* A space may hang out of the line: there is nothing of it to see. */
+        if (left >= 0 || code == ' ') continue;
+        /* At the last space; or in the middle of a word as long as the line. */
+        const char *end = space ? space : was > s ? was : p;
+        for (*next = end; **next == ' ';) ++*next;
+        return end;
+    }
+    *next = 0;
+    return p;
+}
+
+int text_lines(const Font *f, const char *s, int room)
+{
+    int n = 0;
+    while (s) { text_break(f, s, room, &s); n++; }
+    return n;
+}
+
+int text_wrap(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u16 c, int room, int leading, int most, int mid)
+{
+    char part[100];
+    int n = 0;
+    while (s && n < most) {
+        const char *next, *end = text_break(f, s, room, &next);
+        int k = 0;
+        /* The last there is room for has all that is left, to be cut. */
+        if (next && n == most - 1) while (*end) end++;
+        while (s + k < end && k < (int)sizeof part - 1) { part[k] = s[k]; k++; }
+        part[k] = 0;
+        int w = text_px(f, part);
+        text_fit(fb, clip, mid ? x - (w < room ? w : room) / 2 : x, y + leading * n, part, f, c, room);
+        s = next;
+        n++;
+    }
+    return n;
 }
 
 void icon_put(u16 *fb, Rect clip, int cx, int cy, int icon, const Font *f, u16 c, int alpha)

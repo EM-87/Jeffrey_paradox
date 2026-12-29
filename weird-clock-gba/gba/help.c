@@ -12,45 +12,46 @@
 /* From the left; ending at: in Spanish and in English. */
 #define L(x, y, es, en) {x, y, 0, {es, en}}
 #define R(x, y, es, en) {x, y, 1, {es, en}}
-/* What all the faces with a dial have: the corner the dial leaves at the
+/* What all the faces with a dial have: the two corners the dial leaves at the
  * foot, and the two cards at the sides. */
-#define AHEAD L(4, 143, GL GR " cara", GL GR " face"), L(4, 155, GSTART " ajustes", GSTART " settings"), \
-              L(3, 84, IFROM ICALENDAR, IFROM ICALENDAR), R(238, 84, IALARM ITO, IALARM ITO)
+#define ROUND(under) L(4, 143, GL GR " cara", GL GR " face"), L(4, 155, GSTART " ajustes", GSTART " settings"), \
+                     R(237, 155, GSELECT " " under, GSELECT " " under), \
+                     L(3, 84, IFROM ICALENDAR, IFROM ICALENDAR), R(238, 84, IALARM ITO, IALARM ITO)
 
-static const Hint CLOCK[] = {
-    L(4, 131, GUD " cuerda", GUD " wind"), AHEAD, R(237, 155, GSELECT " " IWATCH, GSELECT " " IWATCH)};
+static const Hint CLOCK[] = {L(4, 131, GUD " cuerda", GUD " wind"), ROUND(IWATCH)};
 static const Hint WINDING[] = {
     L(4, 143, GA " el minutero", GA " minutes"), L(4, 155, GB " las horas", GB " hours")};
-static const Hint WINDING_WATCH[] = {
-    R(237, 143, GA " el minutero", GA " minutes"), R(237, 155, GB " las horas", GB " hours")};
 static const Hint AWAY[] = {
     L(4, 143, GUD " otra ciudad", GUD " another city"), L(4, 155, GB " volver", GB " back")};
-#define DIGITS_SAY GUD " mecanismo   " GL GR " cara   " GSTART " ajustes", \
-                   GUD " mechanism   " GL GR " face   " GSTART " settings"
-static const Hint DIGITS[] = {{5, 157, 0, {DIGITS_SAY}}};
+/* The digits' leave it none: two lines at the foot. */
+#define DIGITS_SAY(x, y) L(x, y, GUD " mecanismo   " GL GR " cara", GUD " mechanism   " GL GR " face"), \
+                         L(x, y + 11, GSTART " ajustes   " GSELECT " " IWATCH, GSTART " settings   " GSELECT " " IWATCH)
+static const Hint DIGITS[] = {DIGITS_SAY(5, 147)};
 /* With the other cities at the foot, in the middle of where they are. */
-static const Hint DIGITS_OVER[] = {{27, 148, 0, {DIGITS_SAY}}};
+static const Hint DIGITS_OVER[] = {DIGITS_SAY(27, 142)};
 static const Hint SUN[] = {
-    L(4, 119, GA " oficial", GA " official"), L(4, 131, GUD " ciudad", GUD " city"), AHEAD};
-static const Hint EARTH[] = {L(4, 119, GA " vista", GA " view"), L(4, 131, GUD " ciudad", GUD " city"), AHEAD};
-static const Hint TRIP[] = {L(4, 119, GA " hoy", GA " today"), L(4, 131, GUD " viajar", GUD " travel"), AHEAD};
+    L(4, 119, GA " oficial", GA " official"), L(4, 131, GUD " ciudad", GUD " city"), ROUND(IGLASS)};
+static const Hint EARTH[] = {L(4, 119, GA " vista", GA " view"), L(4, 131, GUD " ciudad", GUD " city"), ROUND(IWATCH)};
+static const Hint TRIP[] = {L(4, 119, GA " hoy", GA " today"), L(4, 131, GUD " viajar", GUD " travel"), ROUND(IWATCH)};
 static const Hint MOON[] = {
-    L(4, 107, GA " hoy", GA " today"), L(4, 119, GUD " viajar", GUD " travel"), L(4, 131, GB " eclipse", GB " eclipse"), AHEAD};
+    L(4, 107, GA " hoy", GA " today"), L(4, 119, GUD " viajar", GUD " travel"), L(4, 131, GB " eclipse", GB " eclipse"), ROUND(IWATCH)};
+/* The watches: the other one, where it is, and the face over them. */
 static const Hint WATCH[] = {
-    L(4, 13, GL " " IFLAG, GL " " IFLAG), L(4, 25, GL " " IRESET, GL " " IRESET),
-    L(136, 13, GR " " IPLAY, GR " " IPLAY), R(237, 155, GUD " dar cuerda", GUD " wind it"),
-    R(237, 143, GB " corona", GB " crown")};
+    R(237, 13, ITIMER ITO, ITIMER ITO), R(237, 119, GUD " cuerda", GUD " wind"), R(237, 131, GA " " IPLAY, GA " " IPLAY),
+    R(237, 143, GB " " IFLAG " " IRESET, GB " " IFLAG " " IRESET), R(237, 155, GSELECT " " ICLOCK, GSELECT " " ICLOCK)};
 static const Hint TIMER[] = {
-    L(4, 13, GL " " IRESET, GL " " IRESET), L(136, 13, GR " " IPLAY, GR " " IPLAY),
-    R(237, 131, GUD " segundos", GUD " seconds"), R(237, 143, GA GUD " minutos", GA GUD " minutes"),
-    R(237, 155, GB GUD " horas", GB GUD " hours")};
+    L(3, 13, IFROM IWATCH, IFROM IWATCH), R(237, 131, GA " " IPLAY, GA " " IPLAY),
+    R(237, 143, GB " " IRESET, GB " " IRESET), R(237, 155, GSELECT " " ICLOCK, GSELECT " " ICLOCK)};
 static const Hint GLASS[] = {
-    L(4, 13, GL " " IRESET, GL " " IRESET), R(237, 13, GR " " IPLAY, GR " " IPLAY),
-    L(4, 143, GA " duración", GA " length"), L(4, 155, GUD " la vuelta", GUD " turn it over")};
-static const Hint MONTHS[] = {
-    R(230, 152, GUD " mes   " GA " día   " GSTART " hoy", GUD " month   " GA " day   " GSTART " today")};
-static const Hint DAYS[] = {
-    R(230, 152, GA " abrir   " GB " meses   " GSTART " hoy", GA " open   " GB " months   " GSTART " today")};
+    R(237, 131, GA " " IPLAY, GA " " IPLAY), R(237, 143, GB " " IRESET, GB " " IRESET),
+    R(237, 155, GSELECT " " ICLOCK, GSELECT " " ICLOCK), L(4, 143, GUD " duración", GUD " length"),
+    L(4, 155, GCROSS " la vuelta", GCROSS " turn it over")};
+/* Under the months, short of the days there can be there: a note for today, or
+ * back to it. */
+static const Hint MONTHS[] = {R(230, 152, GUD " mes   " GA " día   " GSTART " nota", GUD " month   " GA " day   " GSTART " note")};
+static const Hint OTHERS[] = {R(230, 152, GUD " mes   " GA " día   " GSELECT " hoy", GUD " month   " GA " day   " GSELECT " today")};
+static const Hint DAYS[] = {R(230, 152, GA " abrir   " GB " meses   " GSTART " nota", GA " open   " GB " months   " GSTART " note")};
+static const Hint OTHERS_DAYS[] = {R(230, 152, GA " abrir   " GB " meses   " GSELECT " hoy", GA " open   " GB " months   " GSELECT " today")};
 
 #define SAY(h) hints_say(h, (int)(sizeof h / sizeof *h), page, over)
 
@@ -60,7 +61,10 @@ static u8 seen[MODE_HOURGLASS + 2];      /* the last is the calendar's days' */
 static void say(void)
 {
     u16 page = card_page();
+    /* What is said in the corner at the foot, on the right: its last line
+     * goes while they are there. */
     Rect over = {0, 0, 0, 0};
+    if (scr.mode >= MODE_SUNDIAL && scr.mode <= MODE_ORRERY) over = (Rect){172, 146, SCR_W, SCR_H};
     switch (scr.mode) {
     case MODE_CLOCK: SAY(CLOCK); break;
     case MODE_DIGITAL:
@@ -74,7 +78,12 @@ static void say(void)
     case MODE_STOPWATCH: SAY(WATCH); break;
     case MODE_COUNTDOWN: SAY(TIMER); break;
     case MODE_HOURGLASS: SAY(GLASS); break;
-    case MODE_CALENDAR: page = CARD; if (calendar_on_days()) SAY(DAYS); else SAY(MONTHS); break;
+    case MODE_CALENDAR:
+        page = CARD;
+        if (calendar_on_days()) { if (calendar_of_today()) SAY(DAYS); else SAY(OTHERS_DAYS); }
+        else if (calendar_of_today()) SAY(MONTHS);
+        else SAY(OTHERS);
+        break;
     default: hints_say(0, 0, page, over); break;
     }
 }
@@ -95,6 +104,8 @@ void help_arrived(void)
     show();
 }
 
+void help_changed(void) { if (hints_there()) say(); }
+
 void help_wanted(void)
 {
     say();
@@ -109,8 +120,7 @@ void help_winding(void)
     times++;
     u16 page = PAGE_BG;
     Rect over = {0, 0, 0, 0};
-    if (scr.mode == MODE_STOPWATCH) SAY(WINDING_WATCH);
-    else SAY(WINDING);
+    SAY(WINDING);
     show();
 }
 

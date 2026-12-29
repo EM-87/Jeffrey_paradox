@@ -1,8 +1,6 @@
 /* setclock.c — see setclock.h. */
 #include "setclock.h"
-#include "alarmui.h"
 #include "form.h"
-#include "keys.h"
 #include "screens.h"
 #include "shape.h"
 #include "words.h"
@@ -10,25 +8,10 @@
 void setclock_open(SetClock *s, u32 now)
 {
     s->secs = now - now % 60;
-    s->field = SC_TIME;
-    s->dir = 0;
-    s->held = 0;
+    s->f = (Fields){0};
 }
 
-/* Whether a direction held for this many frames fires this frame: on the
- * press, then after a pause, then ever faster. At 60 frames a second. */
-int key_repeat(int held)
-{
-    if (held == 0) return 1;
-    if (held < 24) return 0;
-    if (held < 60) return (held - 24) % 6 == 0;
-    if (held < 120) return held % 3 == 0;
-    return 1;
-}
-
-/* Minutes go five at a time once the hand has been spinning a while, so
- * that half a day round is a few seconds and not twelve. */
-static int minute_step(int held) { return held >= 240 ? 5 : 1; }
+int minute_step(int held) { return held >= 90 ? 5 : 1; }
 
 static u32 add(u32 secs, long long delta)
 {
@@ -45,19 +28,12 @@ int setclock_step(SetClock *s, unsigned held, unsigned hit)
         return SC_SAVE;
     }
     if (hit & K_B) return SC_CANCEL;
-    if (hit & (K_L | K_LEFT) && s->field > 0) s->field--;
-    if (hit & (K_R | K_RIGHT) && s->field < SC_FIELDS - 1) s->field++;
-
-    unsigned dir = held & K_UP ? K_UP : held & K_DOWN ? K_DOWN : 0;
-    if (!dir) { s->dir = 0; s->held = 0; return SC_EDITING; }
-    if (s->field == SC_TIME) dir |= held & K_A;
-    if (dir != s->dir) { s->dir = dir; s->held = 0; }
-    else s->held++;
-    if (!key_repeat(s->held)) return SC_EDITING;
-
-    int by = dir & K_UP ? 1 : -1;
-    switch (s->field) {
-    case SC_TIME: s->secs = add(s->secs, by * (dir & K_A ? 3600 : 60 * minute_step(s->held))); break;
+    int by = fields_step(&s->f, SC_FIELDS, held);
+    if ((hit & K_A) && s->f.at < SC_FIELDS - 1) s->f.at++;
+    if (!by) return SC_EDITING;
+    switch (s->f.at) {
+    case SC_HOUR: s->secs = add(s->secs, by * 3600); break;
+    case SC_MINUTE: s->secs = add(s->secs, by * 60 * minute_step(s->f.held)); break;
     case SC_DAY: s->secs = add(s->secs, by * 86400); break;
     case SC_MONTH: s->secs = civil_add_months(s->secs, by); break;
     case SC_YEAR: s->secs = civil_add_months(s->secs, 12 * by); break;
@@ -71,13 +47,12 @@ void setclock_draw(u16 *fb, const SetClock *s, int source)
     char buf[24];
     civil_from_secs(s->secs, &t);
     form_beside(fb, T("Poner en hora", "Set the time"));
-    /* Beside "12:34 pm" there is room for three letters of the day. */
-    form_hour(fb, t.hour * 60 + t.min, (hours12 ? DAY_3 : DAY_NAMES)[lang][t.wday], s->field == SC_TIME);
-    *w_num(buf, t.day) = 0;
-    form_row(fb, form_line(0), T("Día", "Day"), buf, s->field == SC_DAY, 0);
-    form_row(fb, form_line(1), T("Mes", "Month"), MONTH_NAMES[lang][t.month - 1], s->field == SC_MONTH, 0);
+    form_hour(fb, t.hour * 60 + t.min, s->f.at == SC_HOUR ? ON_HOUR : s->f.at == SC_MINUTE ? ON_MINUTE : 0, 0, 0);
+    *w_num(w_str(w_str(buf, DAY_NAMES[lang][t.wday]), " "), t.day) = 0;
+    form_row(fb, form_line(0), T("Día", "Day"), buf, s->f.at == SC_DAY, 0);
+    form_row(fb, form_line(1), T("Mes", "Month"), MONTH_NAMES[lang][t.month - 1], s->f.at == SC_MONTH, 0);
     *w_num(buf, t.year) = 0;
-    form_row(fb, form_line(2), T("Año", "Year"), buf, s->field == SC_YEAR, 0);
+    form_row(fb, form_line(2), T("Año", "Year"), buf, s->f.at == SC_YEAR, 0);
     if (source != SOURCE_RTC) {
         Rect r = {COLUMN_LEFT, 98, SCR_W, 138};
         int soft = source == SOURCE_SOFT;
@@ -88,7 +63,8 @@ void setclock_draw(u16 *fb, const SetClock *s, int source)
             text_left(fb, r, COLUMN_LEFT + 6, 126, two, &F_SMALL, RED);
         }
     }
-    form_legend(fb, s->field == SC_TIME ? T(GUD " minuto   " GA GUD " hora", GUD " minute   " GA GUD " hour") :
-                                          T(GUD " cambiar", GUD " change"),
-                T(GL GR " campo   " GSTART " guardar   " GB " salir", GL GR " field   " GSTART " save   " GB " leave"));
+    static const char *const WHAT[SC_FIELDS][LANGUAGES] = {
+        {GLR " la hora", GLR " the hour"}, {GLR " los minutos", GLR " the minutes"}, {GLR " el día", GLR " the day"},
+        {GLR " el mes", GLR " the month"}, {GLR " el año", GLR " the year"}};
+    form_legend(fb, WHAT[s->f.at][lang], FORM_KEYS);
 }

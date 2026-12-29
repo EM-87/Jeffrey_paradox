@@ -1,9 +1,10 @@
 /* calendar.h — the month on its card, the whole screen (CalendarPageView):
  * a title between two arrows, the weekdays from Monday, and each day with
  * its number and its moon as it stands at noon; Sundays in red, today in a
- * ring; a dot for reminders before noon and another for after, and a mark
- * for what the sky has that night (skyevents.h). Always six weeks tall, so
- * that turning a page moves nothing but the days. */
+ * ring, and the days that have gone by, dim (PastStyle.DIM); a dot for a
+ * note, of the colour of its time, and a mark for what the sky has that
+ * night (skyevents.h). Always six weeks tall, so that turning a page moves
+ * nothing but the days. */
 #ifndef CALENDAR_H
 #define CALENDAR_H
 
@@ -12,7 +13,8 @@
 typedef struct {
     int year, month;
     int today;               /* the day of it that is today, or 0 */
-    u32 morning, evening;    /* bit d-1: a reminder before noon, or after */
+    int past;                /* how many of its days have gone by */
+    u32 morning, evening, whole;     /* bit d-1: a note with an hour before noon, or after; or with none */
 } Month;
 
 /* The page, the card, and the month on it. */

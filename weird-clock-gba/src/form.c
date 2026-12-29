@@ -1,7 +1,6 @@
 /* form.c — see form.h. */
 #include "form.h"
 #include "shape.h"
-#include "words.h"
 
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
@@ -21,9 +20,9 @@ static const char *stretch(const char *s, char *out, int room)
 static int sign(int code, const Font **f, int *glyph)
 {
     static const u8 ICONS[] = {ICON_PLAYPAUSE, ICON_FLAG, 0, ICON_RESET, ICON_CALENDAR, ICON_ALARM, ICON_STOPWATCH,
-                               ICON_LEFT, ICON_RIGHT};
-    *f = code <= 9 ? &F_KEYS : &F_ICON;
-    *glyph = code <= 9 ? 32 + code : ICONS[(code - 11) % (int)sizeof ICONS];
+                               ICON_LEFT, ICON_RIGHT, ICON_HOURGLASS, ICON_NOTE, ICON_CLOCK, ICON_TIMER};
+    *f = code <= 10 ? &F_KEYS : &F_ICON;
+    *glyph = code <= 10 ? 32 + code : ICONS[(code - 11) % (int)sizeof ICONS];
     char ch[2] = {(char)*glyph, 0};
     return text_px(*f, ch) + 1;
 }
@@ -46,6 +45,9 @@ int keys_put(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u16
     char part[48];
     const Font *kf;
     int g;
+#ifndef __arm__
+    if (x < clip.x0 || x + keys_wide(s, f) > clip.x1) text_cut(s);
+#endif
     while (*s) {
         if (*(const unsigned char *)s < 32) {
             int w = sign(*s++, &kf, &g);
@@ -87,14 +89,18 @@ static int anew;                     /* all of it is being drawn */
 static Rect changed[PARTS] EWRAM_BSS;
 static int nchanged, given;
 
+/* What there was is stirred first: a few flags and a small number would
+ * otherwise come to the same as other flags and another number. */
 u32 says_n(u32 before, int n)
 {
+    before = before * 16777619u + 2166136261u;
     for (int i = 0; i < 4; i++, n >>= 8) before = (before ^ (u32)(n & 255)) * 16777619u;
     return before;
 }
 
 u32 says(u32 before, const char *s)
 {
+    before = before * 16777619u + 2166136261u;
     while (*s) before = (before ^ (unsigned char)*s++) * 16777619u;
     return (before ^ 255u) * 16777619u;
 }
@@ -166,12 +172,14 @@ void hour_mid(u16 *fb, Rect clip, int x, int y, int minute, const Font *f, u16 i
 
 void form_title(u16 *fb, const char *s) { text_left(fb, SCREEN, 9, 15, s, &F_BOLD, INK); }
 
-void form_new(u16 *fb)
+void form_new(u16 *fb, const char *also)
 {
-    Rect b = {212, 3, 233, 18};
+    Rect b = {213, 3, 234, 18};
     box_round(fb, SCREEN, b, 5, PRIMARY_BOX, 256);
-    icon_put(fb, SCREEN, 222, 10, ICON_PLUS, &F_ICON, ON_BOX, 256);
-    icon_put(fb, SCREEN, 203, 10, KEY_R, &F_KEYS, INK_2, 256);
+    icon_put(fb, SCREEN, 223, 10, ICON_PLUS, &F_ICON, ON_BOX, 256);
+    char buf[40];
+    *w_str(w_str(buf, also), GSTART) = 0;
+    keys_put(fb, SCREEN, 211 - keys_wide(buf, &F_TINY), 14, buf, &F_TINY, INK_2, INK_2);
 }
 
 Rect form_card_rect(int row)
@@ -185,13 +193,17 @@ void form_card(u16 *fb, int row, int on)
     box_lined(fb, SCREEN, form_card_rect(row), 8, on ? 320 : 256, on ? PRIMARY : CARD_LINE, on ? CARD_UP : CARD);
 }
 
-void form_card_hour(u16 *fb, int row, int x, int minute, u16 ink)
+int form_card_hour(u16 *fb, int row, int x, int minute, u16 ink)
 {
-    int y = form_card_rect(row).y0;
+    int y = form_card_rect(row).y0 + 23;
     char buf[8];
+    if (hours12) {
+        text_right(fb, SCREEN, x, y, HALF_OF(minute), &F_TINY, ink);
+        x -= text_px(&F_TINY, "pm") + 2;
+    }
     *w_figures(buf, minute) = 0;
-    text_right(fb, SCREEN, x, y + (hours12 ? 24 : 28), buf, &F_MID, ink);
-    if (hours12) text_right(fb, SCREEN, x, y + 36, HALF_OF(minute), &F_TINY, ink);
+    text_right(fb, SCREEN, x, y, buf, &F_MID, ink);
+    return x - text_px(&F_MID, buf);
 }
 
 void form_bar(u16 *fb, int y0, int y1, int top, int shown, int n)
@@ -235,6 +247,60 @@ void form_row(u16 *fb, Rect r, const char *name, const char *value, int on, int 
     u16 c = dim ? INK_3 : on ? CYAN : INK;
     if (w <= room) text_right(fb, SCREEN, r.x1 - 6, y, value, &F_SMALL, c);
     else text_fit(fb, SCREEN, x + 6, y, value, &F_SMALL, c, room);
+}
+
+/* ---- beside a dial ------------------------------------------------------------- */
+
+Rect form_line(int k)
+{
+    int y = COLUMN_TOP + FORM_ROW_H * k;
+    Rect r = {COLUMN_LEFT, y, COLUMN_RIGHT, y + FORM_ROW_H};
+    return r;
+}
+
+void form_beside(u16 *fb, const char *title)
+{
+    const Rect r[3] = {{0, 0, SCR_W, 20}, {COLUMN_LEFT - 2, 20, SCR_W, 138}, form_legend_rect()};
+    if (form_page(fb, r, 3, says(3, title))) form_title(fb, title);
+}
+
+void form_delete(u16 *fb, Rect r, int on)
+{
+    if (!form_part(fb, r, (u32)on)) return;
+    if (on) form_cursor(fb, r);
+    text_left(fb, SCREEN, r.x0 + 6, (r.y0 + r.y1) / 2 + 4, T("Eliminar", "Delete"), &F_SMALL, on ? RED : INK_2);
+}
+
+/* One of the boxes, with two figures in it. */
+static void figures(u16 *fb, Rect r, const char *s, int on, int dim)
+{
+    if (on) form_cursor(fb, r);
+    else box_round(fb, SCREEN, r, 5, CARD, 256);
+    text_mid(fb, SCREEN, (r.x0 + r.x1) / 2, r.y0 + 20, s, &F_MID, dim ? INK_3 : on ? CYAN : INK);
+}
+
+void form_hour(u16 *fb, int minute, int cursor, const char *which, int dim)
+{
+    enum { TOP = 20, FOOT = COLUMN_TOP - 2, WIDE = 37, GAP = 7 };
+    const Rect hour = {COLUMN_LEFT, TOP, COLUMN_LEFT + WIDE, FOOT};
+    const Rect min = {hour.x1 + GAP, TOP, hour.x1 + GAP + WIDE, FOOT}, more = {COLUMN_RIGHT - 22, TOP, COLUMN_RIGHT, FOOT};
+    char buf[8], *p = buf;
+    *w_figures(buf, minute) = 0;
+    while (*p != ':') p++;
+    *p++ = 0;
+    if (form_part(fb, (Rect){hour.x0, TOP, min.x0, FOOT}, says((u32)((cursor == ON_HOUR) | dim << 1), buf))) {
+        figures(fb, hour, buf, cursor == ON_HOUR, dim);
+        text_mid(fb, SCREEN, hour.x1 + GAP / 2, TOP + 19, ":", &F_MID, dim ? INK_3 : INK_2);
+    }
+    if (form_part(fb, (Rect){min.x0, TOP, more.x0, FOOT}, says((u32)((cursor == ON_MINUTE) | dim << 1 | (minute < 720) << 2), p))) {
+        figures(fb, min, p, cursor == ON_MINUTE, dim);
+        if (hours12) text_left(fb, SCREEN, min.x1 + 2, TOP + 20, HALF_OF(minute), &F_SMALL, dim ? INK_3 : INK_2);
+    }
+    if (!form_part(fb, more, which ? says((u32)(cursor == ON_WHICH), which) : 0) || !which) return;
+    if (cursor == ON_WHICH) form_cursor(fb, more);
+    int x = (more.x0 + more.x1) / 2, y = (more.y0 + more.y1) / 2;
+    if (*which) text_mid(fb, SCREEN, x, y + 4, which, &F_SMALL, cursor == ON_WHICH ? CYAN : INK);
+    else icon_put(fb, SCREEN, x, y, ICON_PLUS, &F_ICON, cursor == ON_WHICH ? CYAN : INK_2, 256);
 }
 
 /* ---- the foot ------------------------------------------------------------------ */

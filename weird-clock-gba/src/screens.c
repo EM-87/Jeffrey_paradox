@@ -1,5 +1,6 @@
 /* screens.c — see screens.h. */
 #include "screens.h"
+#include "form.h"
 #include "sand.h"
 #include "shape.h"
 #include "text.h"
@@ -28,7 +29,7 @@ static void place_dial(Dial *d, int mode)
     if (mode == MODE_STOPWATCH || mode == MODE_COUNTDOWN) { d->cx = 80; d->cy = 84; }
     else if (mode == MODE_SETTINGS) { d->cx = 191; d->cy = 74; d->r = 41 * 256; }
     else if (mode == MODE_HELLO) { d->cx = 120; d->cy = 87; d->r = 49 * 256; }
-    else if (mode == MODE_SET || mode == MODE_ALARM_EDIT || mode == MODE_REM_EDIT) {
+    else if (mode == MODE_SET || mode == MODE_ALARM_EDIT) {
         d->cx = 58; d->cy = 83; d->r = 52 * 256;
     }
 }
@@ -50,7 +51,7 @@ void screen_init(Screen *s, int mode, const Theme *theme)
     if (!watch) {
         d.hours = look_hours;
         d.numerals = look_numerals;
-        if (mode == MODE_SET || (look_date && mode != MODE_ALARM_EDIT && mode != MODE_REM_EDIT)) d.label = s->label;
+        if (mode == MODE_SET || (look_date && mode != MODE_ALARM_EDIT)) d.label = s->label;
     }
     s->dial = d;
 }
@@ -152,7 +153,7 @@ void screen_draw_laps(u16 *fb, const Screen *s, const Stopwatch *w)
     }
 }
 
-Rect screen_under_rect(void) { Rect r = {COLUMN_X - 1, LAP_Y - 14, SCR_W, LAP_Y + 2}; return r; }
+Rect screen_under_rect(void) { Rect r = {COLUMN_X - 1, LAP_Y - 14, SCR_W, LAP_Y + 16}; return r; }
 
 void screen_draw_under(u16 *fb, const char *text)
 {
@@ -161,11 +162,21 @@ void screen_draw_under(u16 *fb, const char *text)
     text_put(fb, r, COLUMN_X * 256, LAP_Y, text, &F_SEG_S, CYAN, 170);
 }
 
+void screen_draw_unit(u16 *fb, int hand)
+{
+    static const char *const UNIT[LANGUAGES][3] = {{GUD " horas", GUD " minutos", GUD " segundos"},
+                                                   {GUD " hours", GUD " minutes", GUD " seconds"}};
+    Rect r = screen_under_rect();
+    fill_rect(fb, r, PAGE_BG);
+    keys_put(fb, r, COLUMN_X, LAP_Y - 3, UNIT[lang][hand == HAND_HOUR ? 0 : hand == HAND_MINUTE ? 1 : 2], &F_SMALL, INK, INK_2);
+    keys_put(fb, r, COLUMN_X, LAP_Y + 11, T(GSTART " otra", GSTART " another"), &F_TINY, INK_3, INK_3);
+}
+
 #define ENDED_STEP 12
 Rect screen_ended_rect(int glass)
 {
     int y = glass ? GLASS_READING_Y + 18 : LAP_Y;
-    Rect r = {(glass ? GLASS_READING_X : COLUMN_X) - 1, y - 14, SCR_W, y + 2 * ENDED_STEP + 4};
+    Rect r = {glass ? 172 : COLUMN_X - 1, y - 14, SCR_W, y + 2 * ENDED_STEP + 4};
     return r;
 }
 
@@ -175,8 +186,12 @@ void screen_draw_ended(u16 *fb, int glass, const char *day, const char *at)
     fill_rect(fb, r, PAGE_BG);
     if (!at) return;
     const char *line[3] = {T("terminó", "ended"), day && day[0] ? day : at, day && day[0] ? at : ""};
-    for (int i = 0; i < 3; i++)
-        text_left(fb, r, r.x0 + 1, r.y0 + 14 + i * ENDED_STEP, line[i], &F_SMALL, INK_2);
+    /* Beside the glass there is less room: from the right. */
+    for (int i = 0; i < 3; i++) {
+        int y = r.y0 + 14 + i * ENDED_STEP;
+        if (glass) text_right(fb, r, 237, y, line[i], &F_SMALL, INK_2);
+        else text_left(fb, r, r.x0 + 1, y, line[i], &F_SMALL, INK_2);
+    }
 }
 
 void fmt_glass(char *buf, ms_t left)

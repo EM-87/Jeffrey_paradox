@@ -67,8 +67,8 @@ static int face_keys(void)
         sd.face = (u8)face_beside(sd.face, (in.hit & K_R) ? 1 : -1);
         save_now();
         go(face_mode(), DISSOLVE);
-    } else if (in.hit & K_LEFT) go_card(0, 0, FROM_LEFT);
-    else if (in.hit & K_RIGHT) go_card(2, 0, FROM_RIGHT);
+    } else if (in.hit & K_LEFT) go_card(MODE_CALENDAR, FROM_LEFT);
+    else if (in.hit & K_RIGHT) go_card(MODE_ALARMS, FROM_RIGHT);
     else if (in.hit & K_START) go(MODE_SETTINGS, FROM_BELOW);
     else return 0;
     return 1;
@@ -1008,6 +1008,8 @@ static void first_chosen(void)
     first_place();
     sd.hours12 = (u8)place_twelve(&PLACES[sd.place]);
     apply_look();
+    /* The alarms that most people want, called what they are in its language. */
+    alarm_examples(&alarms, sd.lang);
     if (first_knows()) {
         first_over();
         go(face_mode(), DISSOLVE);
@@ -1068,7 +1070,7 @@ void set_clock_first(void)
 static void set_form(void)
 {
     set_shown = editor.secs;
-    set_field = editor.field;
+    set_field = editor.f.at;
     setclock_draw(back, &editor, source);
 }
 
@@ -1084,7 +1086,7 @@ static void set_draw(void)
 
 static void set_update(void)
 {
-    if (editor.secs == set_shown && editor.field == set_field) { in.rest = AT_REST; return; }
+    if (editor.secs == set_shown && editor.f.at == set_field) { in.rest = AT_REST; return; }
     DateTime t;
     civil_from_secs(editor.secs, &t);
     if (screen_set_label(&scr, &t)) {

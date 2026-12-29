@@ -22,9 +22,10 @@
  * when it sleeps by itself, all that sounds, and what each alarm sounds
  * like. 11: each alarm's dawn and mission, and whether they are loud from
  * the start. 12: the language, and the hours out of twelve. 13: the battery
- * saver, the light and dark looks, the digits' colour and weight, and until
- * when each note has been read. A save of an older version is read, and
- * written back as the new one. */
+ * saver, the light and dark looks, the digits' colour and weight; and the
+ * reminders are notes, whose texts are elsewhere, that may have no hour and
+ * have been read or not. A save of an older version is read, and written
+ * back as the new one. */
 #define SAVE_VERSION 13
 #define FACES 6
 #define ZONE_UNKNOWN (-32768)
@@ -86,6 +87,8 @@ int save_unpack(SaveData *d, const u8 *buf);
 typedef struct { u8 slot, number; } Kept;    /* where the last one went */
 /* The last there is, or the defaults: whether there was any. buf:
  * SAVE_BYTES, to work in. */
+#define NOTES_AT 0x2000              /* and after them, what the notes say (reminder.h) */
+#define NOTE_AT(text) (NOTES_AT + ((unsigned)(text) - 1) * NOTE_BYTES)
 int save_load(Kept *k, SaveData *d, u8 *buf, void (*read)(unsigned at, u8 *buf, int n));
 void save_store(Kept *k, const SaveData *d, u8 *buf, void (*write)(unsigned at, const u8 *buf, int n));
 

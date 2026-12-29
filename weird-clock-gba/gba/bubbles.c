@@ -3,7 +3,7 @@
  * They are not on the card when it comes: they rise from under the screen,
  * the first ones first, and bob into their places on a spring a little under
  * critically damped (WorldBubbles.riseInto). The two at the foot stand where
- * the hints and the dock come up: they wait for them to go, and sink out of
+ * the hints come up: they wait for them to go, and sink out of
  * their way.
  *
  * Each is drawn once, in its place on an empty page in `plain`, which the
