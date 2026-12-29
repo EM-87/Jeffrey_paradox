@@ -497,6 +497,12 @@ class SettingsActivity : AppCompatActivity() {
                 playTestBells()
                 return true
             }
+            // To the sky, which sets out as soon as it is there to be seen.
+            if (preference.key == Prefs.ALL_OF_TIME) {
+                MainActivity.allOfTimeAsked = true
+                startActivity(MainActivity.door(requireContext()))
+                return true
+            }
             // To the clock, which does it as soon as it is looked at. One
             // whose time runs at its own pace has none of it to rehearse.
             if (preference.key == Prefs.NEW_YEAR_REHEARSE) {

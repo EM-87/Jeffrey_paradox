@@ -606,6 +606,9 @@ object Prefs {
      */
     const val ORRERY_FUTURE = "pref_orrery_future"
 
+    /** The row that takes the sky to the beginning of everything — see [DeepTime]. Nothing is kept under it. */
+    const val ALL_OF_TIME = "pref_all_of_time"
+
     /** Which of its works have been told of, a bit each — see [FutureLog]. Not a setting. */
     const val FUTURE_SEEN = "pref_future_seen"
 

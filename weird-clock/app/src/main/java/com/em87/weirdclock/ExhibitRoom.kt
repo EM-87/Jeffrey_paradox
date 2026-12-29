@@ -941,7 +941,8 @@ class ExhibitRoom(private val activity: Activity, private val host: Host) {
             if (sky.isWound()) handler.postDelayed(bringThemHome, Desk.HOME_AFTER_MS)
         }
         world.onTurned = { ms -> sky.turnedBeside = ms }
-        world.dayBeside = { if (sky.dateShare > 0.5f) null else sky.plainDay() }
+        // Nor is there a day to be said where there are no days: see [DeepSky].
+        world.dayBeside = { if (sky.dateShare > 0.5f || sky.inDeepTime()) null else sky.plainDay() }
         fitTheDesk()
     }
 

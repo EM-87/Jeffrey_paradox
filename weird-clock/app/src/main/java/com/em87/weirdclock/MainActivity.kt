@@ -894,6 +894,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // Before the hour is struck: the twelve of one night of the year
             // are not the clock's own.
             keepTheNewYear()
+            showAllOfTime()
 
             val minute = TimeKeeper.nowMs() / 60000L
             if (minute != lastHandledMinute) {
@@ -5294,6 +5295,16 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         return shown - NewYear.midnightNear(shown)
     }
 
+    /** To the solar system, and with it back to the beginning of everything, for whoever has asked for that in the settings — see [DeepTime]. */
+    private fun showAllOfTime() {
+        if (!allOfTimeAsked) return
+        allOfTimeAsked = false
+        if (!face.showsOrrery) return
+        goTo(Card.CALENDAR)
+        val sky = (if (exhibit.up) exhibit.sky else orreryCardView) ?: return
+        sky.postDelayed({ sky.goInDeepTime() }, ALL_OF_TIME_AFTER_MS)
+    }
+
     /**
      * The last night of the year — see [NewYear] — kept to, once a second:
      * the dial told whether it has it, and its bells begun half a minute
@@ -6708,6 +6719,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
         /** Whether the last half minute of the year has just been asked for in the settings, and has not been rehearsed yet — see [rehearse]. */
         internal var rehearsalAsked = false
+
+        /** Whether all of time has just been asked for in the settings, and the sky has not set out for the beginning of it yet — see [showAllOfTime]. */
+        internal var allOfTimeAsked = false
+
+        /** How long the sky's page has to be there before it does. */
+        internal const val ALL_OF_TIME_AFTER_MS = 700L
 
         /** How long the dial is soft for someone who has just asked for it on a day with nothing to melt it: to run, be looked at, and turned about. */
         private const val SOFT_SHOWN_MS = 14_000L

@@ -1959,8 +1959,9 @@ class ClockView @JvmOverloads constructor(
         val now = SystemClock.uptimeMillis()
         if (orreryChangedAt != NEVER && now - orreryChangedAt < ORRERY_FADE_MS) return true
         if (winding.travelling()) return true
-        // Past either end of its calendar things happen by themselves.
-        if (deep.asksForFrames()) return true
+        // Past either end of its calendar things happen by themselves; and
+        // an arrow held is going to go on into it, or out of it.
+        if (deep.asksForFrames() || deepRuns) return true
         // A planet held still is being listened to: whoever slows a finger
         // down has the notes come to life under it, and the rings with
         // them, which takes frames to follow.
@@ -2853,8 +2854,8 @@ class ClockView @JvmOverloads constructor(
         else -> leapToNextSkyEvent()
     }
 
-    /** Whether an arrow has the sky running, through the centuries or past them. */
-    private fun running(): Boolean = winding.running() || deep.road.running()
+    /** Whether an arrow has the sky running, through the centuries or past them, or out of the one into the other. */
+    private fun running(): Boolean = winding.running() || deep.road.running() || deepRuns
 
     /** Which way it is, nought for not. */
     private fun runningWay(): Int = if (running()) arrowPressed else 0
@@ -2971,6 +2972,16 @@ class ClockView @JvmOverloads constructor(
         for (body in Orrery.Body.entries) slip[body.ordinal] = Orrery.shortWay(Orrery.longitude(body, orreryMs()), were[body.ordinal])
     }
 
+    /** Back at its calendar: and if that is at today, in again to what of the sky was being looked at there. */
+    private fun comeHome() {
+        if (!backToToday) return
+        zoomAtHome?.let { zoomOver(it, GLIDE_HOME_MS.toLong()) }
+        zoomAtHome = null
+    }
+
+    /** Whether it was past its calendar the frame before. */
+    private var wasDeep = false
+
     /** Where the calendar has [body], for the sky past it to go on from. */
     private fun longitudeInDeep(body: Orrery.Body): Double {
         val left = if (slipAt == NEVER) 0.0 else 1.0 - DeepTime.over((frameAt - slipAt).toDouble(), 0.0, SLIP_MS)
@@ -3043,25 +3054,34 @@ class ClockView @JvmOverloads constructor(
      * of it as is not the calendar's, whose own row is [share] of it.
      */
     private fun drawDeepRow(canvas: Canvas, cx: Float, cy: Float, r: Float, fade: Float, at: DeepDial.Moment, share: Float) {
-        if (share > 0.01f) {
-            val layer = canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (255f * share * dateShare).toInt())
+        noRow()
+        val row = if (writesDate) dateShare else 0f
+        if (share * row > 0.01f) {
+            val layer = canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (255f * share * row).toInt())
             drawOrreryDate(canvas, cx, cy, r, fade)
             canvas.restoreToCount(layer)
-        } else {
-            scripts.nothingWritten()
-            sevenBarChars = 0
         }
-        val a = (1f - share) * fade * dateShare
+        val a = (1f - share) * fade
         if (a <= 0.004f) return
-        val digitH = r * 0.13f
-        val yTop = min(cy + boundaryRadius(180f) + digitH * 0.4f, height - digitH * 1.6f)
-        drawArrows(canvas, cx, yTop, r, digitH, a)
-        dateRow.set(0f, yTop - digitH * 0.45f, width.toFloat(), yTop + digitH * 1.75f)
-        val under = deep.drawUnder(
-            canvas, resources, cx, yTop + digitH * 0.95f, height - r * 0.03f, r,
-            rowWidth(r) * (2f * ARROW_OUT - 0.14f), rowWidth(r) * 0.93f, theme, at, a
-        )
-        if (!under) deep.drawOver(canvas, resources, cx, cy, r, deepTheme(), at, a, above = DeepDial.isBelow(at, ::longitudeInDeep))
+        var under = false
+        if (row > 0.01f) {
+            val digitH = r * 0.13f
+            val yTop = min(cy + boundaryRadius(180f) + digitH * 0.4f, height - digitH * 1.6f)
+            drawArrows(canvas, cx, yTop, r, digitH, a * row)
+            dateRow.set(0f, yTop - digitH * 0.45f, width.toFloat(), yTop + digitH * 1.75f)
+            // Across the foot of the sky itself, on a screen with none to
+            // spare under it, it is written in the sky's own colours.
+            val across = yTop < cy + boundaryRadius(180f)
+            under = deep.drawUnder(
+                canvas, resources, cx, yTop + digitH * 0.95f, height - r * 0.03f, r,
+                rowWidth(r) * (2f * ARROW_OUT - 0.14f), rowWidth(r) * 0.93f, if (across) deepTheme() else theme, at, a * row, across
+            )
+        }
+        if (!under) {
+            deep.drawOver(
+                canvas, resources, cx, cy, r, deepTheme(), at, a, above = DeepDial.isBelow(at, ::longitudeInDeep), dated = row < 0.5f
+            )
+        }
     }
 
     /**
@@ -4055,6 +4075,9 @@ class ClockView @JvmOverloads constructor(
     /** The arrows either side of the sky's date, and the date. */
     internal fun spotOfArrow(on: Boolean): Spot = (if (on) arrowOn else arrowBack).let { Spot(it.centerX(), it.centerY()) }
 
+    /** The place on the ring of all there is that is [place]'s, past the calendar's end. */
+    internal fun spotOnTheRing(place: Int): Spot = deep.spotOf(place, width / 2f, height / 2f, dialRadius())
+
     internal fun spotOfDate(): Spot = Spot(dateRow.centerX(), dateRow.centerY())
 
     /** One of the days with something on them, out on the rim with the year there; null with none on it. */
@@ -4150,7 +4173,9 @@ class ClockView @JvmOverloads constructor(
         val ivx = impulseX * 35f
         val ivy = impulseY * 35f
         val drops = ArrayList<Hand>(3)
-        for (hand in Hand.entries) if (handIsOn(hand)) drops.add(hand)
+        // A sky by itself has no hands, nor anything else of a clock's: they
+        // were not to be seen on its floor, and the planets lay on them.
+        for (hand in Hand.entries) if (handIsOn(hand) && !skyOnly) drops.add(hand)
         for (hand in drops) {
             if (isFallen(hand)) continue
             val len = handReach(hand)
@@ -4160,7 +4185,7 @@ class ClockView @JvmOverloads constructor(
                 len, tail, widthOf(hand) * r * faceScale() * 2f, cx, cy, ivx, ivy
             )
         }
-        if (fastHand != FastHandMode.NONE && !isFastHandFallen()) {
+        if (fastHand != FastHandMode.NONE && !skyOnly && !isFastHandFallen()) {
             addRodBody(
                 DialDebris.Kind.FAST_HAND, null, a.fast,
                 FAST_LEN * r * faceScale(), 0.05f * r * faceScale(),
@@ -4220,7 +4245,7 @@ class ClockView @JvmOverloads constructor(
         }
 
         // Complications aren't screwed on any tighter than the hands.
-        if (chronoProvider == null) {
+        if (chronoProvider == null && !skyOnly) {
             if (showMoonPhase && !isMoonFallen()) {
                 debris.bodies.add(
                     DialDebris.Body(
@@ -8158,7 +8183,9 @@ class ClockView @JvmOverloads constructor(
             forgetTheZoom()
             restedAt = 0L
             if (!value) hushThePlanets()
-            if (value) {
+            // Past either end of its calendar there is no year to come in to, until it is home.
+            if (value && deep.away()) zoomAtHome = Orrery.MAX_ZOOM
+            if (value && !deep.away()) {
                 // Evenly as a ratio, and without a jerk at either end — see
                 // [Entrance]; the globe's entrance comes in the same.
                 calendarEntrance = HandClocked(CALENDAR_ZOOM_MS, afterMs = CALENDAR_HOLD_MS) {
@@ -8286,18 +8313,21 @@ class ClockView @JvmOverloads constructor(
             invalidate()
         }
 
-    /** Told how far off now this sky is wound, and whether it has let go of its moon, at each frame either is another: for the world beside it to go after it. */
+    /** Told how far off now this sky is wound, and whether it has let go of its moon, at each frame either is another, and when it goes off past its calendar or is back: for the world beside it to go after it. */
     var onWound: ((ms: Long, moonHeld: Boolean) -> Unit)? = null
     private var toldWound = 0L
     private var toldHeld = false
+    private var toldDeep = false
 
     private fun tellWound() {
         val told = onWound ?: return
         val ms = winding.windBack()
         val held = moonIsLoose()
-        if (ms == toldWound && held == toldHeld) return
+        val away = deep.away()
+        if (ms == toldWound && held == toldHeld && away == toldDeep) return
         toldWound = ms
         toldHeld = held
+        toldDeep = away
         told(ms, held)
     }
 
@@ -8346,7 +8376,7 @@ class ClockView @JvmOverloads constructor(
             backToToday = true
             if (DeepTime.calendarShare(deep.road.at()) > 0.0) winding.glideTo(0L)
             deep.road.goTo(0.0, through = true)
-            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            if (!byItself) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             kickTicker()
             return true
         }
@@ -9230,6 +9260,8 @@ class ClockView @JvmOverloads constructor(
         keepRunning()
         val moment = if (deep.away()) deep.moment() else null
         moment?.let { keepTheCalendar(it.s) }
+        if (moment == null && wasDeep) comeHome()
+        wasDeep = moment != null
         val share = moment?.let { DeepTime.calendarShare(it.s).toFloat() } ?: 1f
         val at = orreryMs()
         settleTheThrown()
@@ -9272,11 +9304,6 @@ class ClockView @JvmOverloads constructor(
             if (deep.goneBy()) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             if (deep.justArrived() != null) announceForAccessibility(DeepWords.aloud(resources, moment.s))
             drawDeepRow(canvas, cx, cy, r, fade, moment, share)
-            // Home, and in again to what it was looking at there.
-            if (!deep.away() && backToToday) {
-                zoomAtHome?.let { zoomOver(it, GLIDE_HOME_MS.toLong()) }
-                zoomAtHome = null
-            }
             return
         }
         // The row under it, as much of it as is asked for — see

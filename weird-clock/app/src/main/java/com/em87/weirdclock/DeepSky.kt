@@ -142,6 +142,12 @@ internal class DeepSky(private val clock: () -> Long) {
         return DeepTime.placeAt(angle(x, y, cx, cy))
     }
 
+    /** And where on it one of them is, by its number. */
+    fun spotOf(place: Int, cx: Float, cy: Float, r: Float): Spot {
+        val angle = Math.toRadians(DeepTime.angleOf(place.toDouble()))
+        return Spot(cx + (r * DeepDial.RAIL * kotlin.math.sin(angle)).toFloat(), cy - (r * DeepDial.RAIL * kotlin.math.cos(angle)).toFloat())
+    }
+
     /** And as a finger goes round, however far in or out of the ring it strays. */
     fun placeTowards(x: Float, y: Float, cx: Float, cy: Float): Double = DeepTime.placeAt(angle(x, y, cx, cy))
 
@@ -160,11 +166,12 @@ internal class DeepSky(private val clock: () -> Long) {
      * When it is, between the arrows, on a line [y] down the screen; and
      * under it what it is called and what is told of it, if there is room
      * for that above [floor]. Whether there was: where there is not, it is
-     * written over the sky — see [drawOver].
+     * written over the sky — see [drawOver]. On the sky's own foot, [onSky],
+     * it has something of its face behind it, which may be white.
      */
     fun drawUnder(
         canvas: Canvas, resources: Resources, cx: Float, y: Float, floor: Float, r: Float, across: Float, wide: Float,
-        theme: ClockTheme, at: DeepDial.Moment, a: Float
+        theme: ClockTheme, at: DeepDial.Moment, a: Float, onSky: Boolean = false
     ): Boolean {
         val time = DeepWords.time(resources, at.s)
         if (time != null) {
@@ -172,12 +179,19 @@ internal class DeepSky(private val clock: () -> Long) {
             headline.textSize = r * TIME_SIZE
             headline.textSize *= (across / headline.measureText(time).coerceAtLeast(1f)).coerceAtMost(1f)
             headline.alpha = (225 * a).toInt()
+            if (onSky) {
+                val half = headline.measureText(time) / 2f + r * 0.04f
+                box.set(cx - half, y + headline.ascent() * 0.98f, cx + half, y + headline.descent() * 1.05f)
+                panel.color = theme.face
+                panel.alpha = (222 * a).toInt()
+                canvas.drawRoundRect(box, r * 0.04f, r * 0.04f, panel)
+            }
             canvas.drawText(time, cx, y, headline)
         }
         val station = DeepTime.nearest(at.s)
         val nameY = y + r * 0.125f
         val near = DeepTime.nearness(at.s).toFloat()
-        if (station != null && near > 0f && nameY + name.descent() <= floor) {
+        if (station != null && near > 0f && !onSky && nameY + name.descent() <= floor) {
             name.color = theme.numeral
             name.alpha = (255 * a * near).toInt()
             fit(name, resources.getString(DeepWords.name(station)), r * NAME_SIZE, wide)
@@ -189,7 +203,7 @@ internal class DeepSky(private val clock: () -> Long) {
         val lines = wrapped(resources.getString(DeepWords.story(told)), wide)
         val lineH = body.fontSpacing
         val first = nameY + lineH * 1.12f
-        if (first + lineH * (lines.size - 1) + body.descent() > floor) return false
+        if (onSky || first + lineH * (lines.size - 1) + body.descent() > floor) return false
         body.color = theme.numeral
         body.alpha = (215 * a * comes(at)).toInt()
         for ((n, line) in lines.withIndex()) canvas.drawText(line, cx, first + lineH * n, body)
@@ -198,10 +212,12 @@ internal class DeepSky(private val clock: () -> Long) {
 
     /**
      * The same over the sky itself, for a screen with none to spare under
-     * it: on the half of the dial where what it tells of is not.
+     * it: on the half of the dial where what it tells of is not, and [dated]
+     * where nothing else says when it is.
      */
     fun drawOver(
-        canvas: Canvas, resources: Resources, cx: Float, cy: Float, r: Float, theme: ClockTheme, at: DeepDial.Moment, a: Float, above: Boolean
+        canvas: Canvas, resources: Resources, cx: Float, cy: Float, r: Float, theme: ClockTheme, at: DeepDial.Moment, a: Float,
+        above: Boolean, dated: Boolean = false
     ) {
         val told = at.told ?: return
         over = true
@@ -211,7 +227,8 @@ internal class DeepSky(private val clock: () -> Long) {
         body.textSize = r * STORY_SIZE
         val lines = wrapped(resources.getString(DeepWords.story(told)), wide)
         val lineH = body.fontSpacing
-        val tall = name.fontSpacing + lineH * lines.size + r * 0.1f
+        val time = if (dated) DeepWords.time(resources, told.place.toDouble()) else null
+        val tall = name.fontSpacing + lineH * (lines.size + if (time == null) 0 else 1) + r * 0.1f
         val middle = cy + (if (above) -1f else 1f) * (r * 0.86f - tall / 2f).coerceAtMost(r * 0.5f)
         // Not for as long as the sky stands there: it is in front of it.
         val shown = a * comes(at) * (1.0 - over((clock() - saidFrom).toDouble(), PANEL_MS, PANEL_MS + 1_000.0)).toFloat()
@@ -227,6 +244,10 @@ internal class DeepSky(private val clock: () -> Long) {
         body.color = theme.numeral
         body.alpha = (230 * shown).toInt()
         y += name.descent() - body.ascent()
+        if (time != null) {
+            canvas.drawText(time, cx, y, body)
+            y += lineH
+        }
         for (line in lines) {
             canvas.drawText(line, cx, y, body)
             y += lineH

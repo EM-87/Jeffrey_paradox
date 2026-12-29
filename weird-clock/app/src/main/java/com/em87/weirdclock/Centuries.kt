@@ -54,32 +54,41 @@ object Centuries {
      * How fast the sky runs, in years a second, [heldMs] into being held,
      * at [atMs]: away slowly and growing by the same share in every like
      * stretch of time, so that a short hold is a few years and a long one
-     * a millennium, up to [MOST] — and to no more than [BUILDING] where
-     * the [future] is being built, so that each work is seen going up.
+     * a millennium, up to [BRISK], and for whoever goes on holding up to
+     * [MOST], since past the last of the centuries there is all of time to
+     * be got to — see [DeepTime]. And no more than [BUILDING] where the
+     * [future] is being built, so that each work is seen going up.
      */
     fun pace(heldMs: Long, atMs: Long, future: Boolean): Double {
         val grown = AWAY * Math.exp(heldMs / GROWS_MS)
-        return minOf(grown, if (future) most(atMs) else MOST)
+        val top = BRISK + (MOST - BRISK) * DeepTime.over(heldMs.toDouble(), LONG_HELD_MS, LONG_HELD_MS + 3_000.0)
+        return minOf(grown, if (future) most(atMs, top) else top)
     }
 
     /**
-     * The most it goes at [atMs], with the future shown: slowing to
-     * [BUILDING] over the [APPROACH] years before three thousand, the
-     * same way out past the last work, and in between at that.
+     * The most it goes at [atMs], with the future shown, of a [top] it
+     * goes at anywhere else: slowing to [BUILDING] over the [APPROACH]
+     * years before three thousand, and over as many more as it is faster
+     * than [BRISK]; the same way out past the last work, and in between at
+     * that.
      */
-    private fun most(atMs: Long): Double {
+    private fun most(atMs: Long, top: Double): Double {
         val stretches = Future.stretchesAt(atMs)
-        val outside = maxOf(-stretches, stretches - Future.COUNT, 0.0) * Future.STRETCH_YEARS / APPROACH
+        val outside = maxOf(-stretches, stretches - Future.COUNT, 0.0) * Future.STRETCH_YEARS / (APPROACH * top / BRISK)
         val x = outside.coerceAtMost(1.0)
-        return BUILDING + (MOST - BUILDING) * x * x * (3.0 - 2.0 * x)
+        return BUILDING + (top - BUILDING) * x * x * (3.0 - 2.0 * x)
     }
 
     /** How fast it sets off, and in how long that is e times as fast. */
     const val AWAY = 5.0
     const val GROWS_MS = 650.0
 
-    /** The most it goes: from today to the year three thousand in some five seconds. */
-    const val MOST = 300.0
+    /** As fast as it goes for whoever is after a year: from today to the year three thousand in some five seconds. */
+    const val BRISK = 300.0
+
+    /** And for whoever is after the end of them, held this long: from there to the last in some ten. */
+    const val MOST = 900.0
+    private const val LONG_HELD_MS = 6_000.0
 
     /** And while the future is being built: a work in two seconds and a half. */
     const val BUILDING = 40.0

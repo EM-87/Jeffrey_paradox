@@ -1184,6 +1184,8 @@
     <string name="pref_sky_song_summary">As you turn them, the six that Kepler knew, each in the voice he gave it in 1619. A finger held on the Sun goes to their next chord</string>
     <string name="pref_sky_song_volume_title">Loudness of the planets</string>
     <string name="pref_orrery_future_title">Imagined future</string>
+    <string name="pref_all_of_time_title">All of time</string>
+    <string name="pref_all_of_time_summary">Back to the beginning of everything, and from there, arrow by arrow, to the end of it: the first light, the Moon, the rock of the dinosaurs, the Sun going out. The arrows under the planets get there too, past the last of their centuries</string>
     <string name="pref_orrery_future_summary">Past the year 3000 the sky fills with what people have imagined building there, a work a century, each with who imagined it. The arrows beside the sky\'s date go by centuries: tap for one, hold to run through them</string>
     <!-- Why the app last went down: see LastFall. -->
     <string name="pref_last_fall_title">Why it last closed</string>
@@ -1265,6 +1267,8 @@
     <string name="help_far_words">The Earth’s orbit reaches the rim and is the calendar of the year. The days with something on them say what it is when tapped.</string>
     <string name="help_arrows">The arrows by the date</string>
     <string name="help_arrows_words">A tap goes to the next turn of a century, or to the last. Hold one and it runs, faster and faster.</string>
+    <string name="help_ages">All of time</string>
+    <string name="help_ages_words">Past the last century the arrows go on, from one thing that happened to the next: back to the beginning of everything, on to the end of it, and round again. Touch the ring of dots to go to any of them, or carry it round. The Sun brings you home.</string>
     <string name="help_date">Tap the date</string>
     <string name="help_date_words">Goes to the next thing that will happen in the sky.</string>
 

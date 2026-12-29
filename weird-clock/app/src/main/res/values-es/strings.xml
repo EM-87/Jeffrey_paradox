@@ -950,6 +950,8 @@
     <string name="pref_sky_song_summary">Al girarlos se oye a los seis que conocía Kepler, cada uno con la voz que él le dio en 1619. El dedo mantenido en el Sol va a su próximo acorde</string>
     <string name="pref_sky_song_volume_title">Volumen de los planetas</string>
     <string name="pref_orrery_future_title">Futuro imaginado</string>
+    <string name="pref_all_of_time_title">Todo el tiempo</string>
+    <string name="pref_all_of_time_summary">Hasta el principio de todo, y desde ahí, flecha a flecha, hasta el final: la primera luz, la Luna, la roca de los dinosaurios, el Sol que se apaga. También llegan las flechas de debajo de los planetas, pasado el último de sus siglos</string>
     <string name="pref_orrery_future_summary">Pasado el año 3000, el cielo se llena de lo que se ha imaginado construir, una obra por siglo, cada una con quien la imaginó. Las flechas junto a la fecha del cielo van por siglos: un toque, uno; si las mantienes, pasan sin parar</string>
     <!-- Why the app last went down: see LastFall. -->
     <string name="pref_last_fall_title">Por qué se cerró</string>
@@ -1031,6 +1033,8 @@
     <string name="help_far_words">La órbita de la Tierra llega al borde y es el calendario del año. Los días con algo apuntado dicen qué es si los tocas.</string>
     <string name="help_arrows">Las flechas de la fecha</string>
     <string name="help_arrows_words">Un toque va al siguiente cambio de siglo, o al anterior. Si las mantienes corre, cada vez más deprisa.</string>
+    <string name="help_ages">Todo el tiempo</string>
+    <string name="help_ages_words">Pasado el último siglo, las flechas siguen de suceso en suceso: hacia atrás hasta el principio de todo, hacia delante hasta el final, y vuelta a empezar. Toca el anillo de puntos para ir a cualquiera, o llévalo con el dedo. El Sol te trae a casa.</string>
     <string name="help_date">Tocar la fecha</string>
     <string name="help_date_words">Va a lo siguiente que pasará en el cielo.</string>
 

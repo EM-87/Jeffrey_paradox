@@ -429,7 +429,8 @@ object FaceOptions {
         Prefs.SKY_SONG,
         Prefs.SKY_SONG_VOLUME,
         Prefs.ORRERY_FUTURE,
-        Prefs.FUTURE_WORKS
+        Prefs.FUTURE_WORKS,
+        Prefs.ALL_OF_TIME
     )
 
     /** And the rows only a shadow on a plate has. */
