@@ -38,11 +38,13 @@ internal object ThirtyDays {
 
     /**
      * One look, when the first thing falls due, or none with nothing kept:
-     * the kind of alarm that neither wakes the phone nor is kept to the
-     * minute, since nothing hangs on the hour; and by the count from when
-     * the phone was started rather than by its clock, so that putting that
-     * ahead does not bring it on. Starting the phone again loses it, and
-     * books it again.
+     * an alarm that does not wake the phone, but comes within an hour of
+     * its being awake. Asked for with nothing said of that, Android gives
+     * itself three quarters of the wait over again, and of thirty days
+     * that is three weeks. And by the count from when the phone was
+     * started rather than by its clock, so that putting that ahead does
+     * not bring it on. Starting the phone again loses it, and books it
+     * again.
      */
     fun book(context: Context, nowMs: Long = System.currentTimeMillis()) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
@@ -52,7 +54,7 @@ internal object ThirtyDays {
         )
         val due = listOfNotNull(Residence.due(context), WeatherStore.due(context)).minOrNull() ?: return manager.cancel(look)
         val wait = (due - trueNow(context, nowMs)).coerceAtLeast(HOUR_MS)
-        manager.set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + wait, look)
+        manager.setWindow(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + wait, HOUR_MS, look)
     }
 
     /**

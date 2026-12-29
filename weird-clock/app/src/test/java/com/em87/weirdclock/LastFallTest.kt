@@ -75,6 +75,20 @@ class LastFallTest {
         assertEquals("still copied", emptyList<String>(), context.filesDir.list()!!.toList())
     }
 
+    /**
+     * And without waiting for anybody to look at it. On an emulated phone,
+     * with this build put over an older one and Android asked for its copy,
+     * the note was still in it: only reading it brought it out of there.
+     */
+    @Test
+    fun `an older note is taken out of the copy the moment this build is on the phone`() {
+        for (name in listOf("last-fall.txt", "opening")) File(context.filesDir, name).writeText("5\nmain\nan older fall")
+        RearmReceiver().onReceive(context, android.content.Intent(android.content.Intent.ACTION_MY_PACKAGE_REPLACED))
+        assertEquals("still copied", emptyList<String>(), context.filesDir.list()!!.toList())
+        assertTrue("lost", "an older fall" in LastFall.falls(context).single().told)
+        assertTrue("an opening that never finished, forgotten", LastFall.opening(context))
+    }
+
     @Test
     fun `with nothing on record there is nothing to say`() {
         assertNull(LastFall.summary(context))

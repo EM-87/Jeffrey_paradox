@@ -52,6 +52,12 @@ object LastFall {
         return here
     }
 
+    /** What an older build wrote brought here without waiting for anybody to ask for it, which may be never: see [PhoneOnly.tidy]. */
+    fun moveOut(context: Context) {
+        place(context, FILE)
+        place(context, OPENING)
+    }
+
     /** Writes down any error that ends the app, on whatever thread, and then lets it end it. */
     fun listen(context: Context) {
         if (listening) return

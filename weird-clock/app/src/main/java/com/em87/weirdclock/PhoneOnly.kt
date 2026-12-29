@@ -60,13 +60,15 @@ internal object PhoneOnly {
     }
 
     /**
-     * Everything that belongs here brought in: when a new build is put on
-     * the phone, which is the first moment it runs at all, and when the
+     * Everything that belongs here brought in, and the note of a fall put
+     * where no backup takes it — see [LastFall]: when a new build is put
+     * on the phone, which is the first moment it runs at all, and when the
      * clock is opened. Nothing to do on every later call.
      */
     fun tidy(context: Context) {
         IftttStore.moveKeyOut(context)
         Whereabouts.moveOut(context)
         WeatherStore.moveOut(context)
+        LastFall.moveOut(context)
     }
 }

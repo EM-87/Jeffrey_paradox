@@ -262,8 +262,10 @@ class PlacesTest {
     /**
      * And with it on and nobody opening the clock, a look is booked for
      * that day, which neither wakes the phone nor asks leave to be exact,
-     * and which putting the phone's clock ahead does not bring on; what is
-     * not due yet stays, and has the next look booked for it.
+     * but is within the hour, where Android left to choose would take
+     * three weeks more; and which putting the phone's clock ahead does not
+     * bring on. What is not due yet stays, and has the next look booked
+     * for it.
      */
     @Test
     fun `a clock nobody opens forgets as well`() {
@@ -274,6 +276,7 @@ class PlacesTest {
         Residence.keepForTest(context, listOf(seen(today - 31, 3.0, 40.0, -3.0), seen(today - 5, 3.0, 41.0, -3.0)))
         val first = booked().single()
         assertEquals("the kind that wakes nobody", AlarmManager.ELAPSED_REALTIME, first.type)
+        assertEquals("how late it may be", HOUR_MS, first.windowLengthMs)
         assertTrue("already due, and booked for later", first.triggerAtTime - SystemClock.elapsedRealtime() <= HOUR_MS)
         val intent = shadowOf(first.operation).savedIntent
         assertEquals(RearmReceiver::class.java.name, intent.component!!.className)
