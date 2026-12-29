@@ -1,0 +1,343 @@
+package com.em87.weirdclock
+
+import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.view.View
+import androidx.preference.PreferenceManager
+import androidx.test.core.app.ApplicationProvider
+import org.json.JSONObject
+import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.shadows.ShadowChoreographer
+import java.io.File
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.time.Duration
+import java.util.Calendar
+
+/**
+ * Where the trailer is filmed: the app's own screens, drawn by the app's
+ * own code with Android's own painter, a sixtieth of a second at a time,
+ * with every clock they read moved by hand in between.
+ *
+ * It has to fall on the beat of a song, to the frame, and a phone filmed
+ * by hand did not. A phone has two clocks that matter to a picture. One is
+ * the hour it shows, which the whole app reads at one place — see
+ * [TimeKeeper] — and which stands here at whatever the take says it is.
+ * The other is the one that everything on the move goes by, a hand let go
+ * of, a card turning over, sand; and in the tests' Android that one only
+ * goes on when it is told to. So nothing here is recorded as it happens:
+ * an instant is asked for, drawn for as long as it takes, kept, and then
+ * the next. And nothing had to be put in the app for it.
+ */
+internal class TrailerStudio(private val into: File) {
+
+    /**
+     * One shot of the song's beat map: its number, what it is of, where in
+     * the song it starts and ends, in seconds, and whether it is on the
+     * page a phone has at night. A take that is not in the song has no
+     * number.
+     */
+    class Shot(val number: Int, val scene: String, val from: Double, val to: Double, val night: Boolean = false) {
+        val file: String get() = if (number > 0) "%02d_%s".format(number, scene) else "extra_$scene"
+    }
+
+    /** A screen of the app, set and dressed for a shot. */
+    class Stage(val controller: ActivityController<MainActivity>) {
+        val app: MainActivity = controller.get()
+    }
+
+    private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val looper get() = shadowOf(Looper.getMainLooper())
+
+    /**
+     * Opens the app at [hour], dressed by [dress] over what a new phone in
+     * Madrid would have, on a phone in its light mode or its dark one, and
+     * leaves it to settle: what it does on coming in is not in the shot.
+     */
+    fun open(face: Face, hour: Long, dark: Boolean = false, settle: Long = 3000L, dress: SharedPreferences.Editor.() -> Unit = { }): Stage {
+        // The whole of it every time: with only the night added the screen
+        // is made again out of whole points, and comes two dots short.
+        RuntimeEnvironment.setQualifiers("w412dp-h732dp-${if (dark) "night" else "notnight"}-420dpi")
+        PreferenceManager.getDefaultSharedPreferences(context).edit().clear()
+            .putBoolean(Prefs.OVERLAY_ASKED, true).putBoolean(Prefs.FACE_ASKED, true).putBoolean(Prefs.LOCATION_ASKED, true)
+            .putString(Prefs.FACE, face.key)
+            .putFloat(Prefs.LAST_LATITUDE, MADRID_LATITUDE).putFloat(Prefs.LAST_LONGITUDE, MADRID_LONGITUDE)
+            .putBoolean(Prefs.HAND_SHADOWS, true).putBoolean(Prefs.GLASS_GLINT, true)
+            .apply(dress).commit()
+        // No alarm to ring over a take, nor to stand on the dial.
+        AlarmStore.forget()
+        AlarmStore.all(context).clear()
+        AlarmStore.save(context)
+        TimeKeeper.standingAtForTest = hour
+        val stage = Stage(Robolectric.buildActivity(MainActivity::class.java).setup())
+        pass(settle)
+        return stage
+    }
+
+    /** Lets the phone's own clock go on for [ms], a frame at a time. */
+    fun pass(ms: Long) {
+        var left = ms
+        while (left > 0) {
+            val step = minOf(left, FRAME_MS)
+            looper.idleFor(Duration.ofMillis(step))
+            left -= step
+        }
+    }
+
+    /**
+     * Films [shot] on [stage] into [name]`.mp4`, with half a second more of
+     * it before and after than there is of it in the song, so that whoever
+     * cuts it has something to cut: the shot itself begins at frame
+     * [LEAD_FRAMES].
+     *
+     * [clock] is the hour there is at each instant of the song, and [each]
+     * what is done to the screen besides. The phone's own clock goes on by
+     * whole milliseconds, sixteen, seventeen and seventeen, which is a
+     * sixtieth of a second and no drift, or at [pace] times that.
+     */
+    fun film(
+        shot: Shot, stage: Stage, name: String = shot.file, pace: Double = 1.0,
+        clock: (Double) -> Long, each: (Double) -> Unit = { }
+    ): File {
+        val file = File(into, "$name.mp4")
+        val frames = framesOf(shot)
+        val reel = if (stillsOnly) null else Reel(file)
+        var gone = 0L
+        // Once before it is wanted, for what is only itself the second time it is drawn.
+        TimeKeeper.standingAtForTest = clock(shot.from - LEAD_FRAMES / FPS)
+        each(shot.from - LEAD_FRAMES / FPS)
+        draw(stage.app)
+        val began = System.nanoTime()
+        for (frame in 0 until frames) {
+            val song = shot.from + (frame - LEAD_FRAMES) / FPS
+            val due = Math.floor((frame + 1) * 1000.0 / FPS * pace + 1e-6).toLong()
+            TimeKeeper.standingAtForTest = clock(song)
+            looper.idleFor(Duration.ofMillis(due - gone))
+            gone = due
+            // For a still everything moves as it does for the film, and only that one is drawn.
+            if (reel == null && stills.none { (it * (frames - 1)).toInt() == frame }) continue
+            each(song)
+            val picture = draw(stage.app)
+            reel?.add(picture)
+            if (reel == null) keep(picture, "%s_%03d".format(name, frame))
+        }
+        reel?.close()
+        println(
+            "SHOT ${file.name} $frames frames, the shot from $LEAD_FRAMES to ${frames - LEAD_FRAMES}; " +
+                "%.0f ms each to make".format((System.nanoTime() - began) / 1e6 / frames)
+        )
+        return file
+    }
+
+    /** The screen as it is now, without what is on it only to be pressed. */
+    fun draw(app: MainActivity): Bitmap {
+        for (id in NOT_IN_THE_PICTURE) app.findViewById<View>(id)?.visibility = View.INVISIBLE
+        val screen = app.window.decorView
+        // A screen short of the picture leaves a black line down its side, which was not seen until it was laid over a phone's.
+        check(screen.width in WIDTH..WIDTH + 2 && screen.height in HEIGHT..HEIGHT + 2) { "the screen is ${screen.width} by ${screen.height}" }
+        page.eraseColor(0)
+        screen.draw(Canvas(page))
+        return page
+    }
+
+    /** A picture's points, to be mixed with another's. */
+    fun pixels(picture: Bitmap): IntArray = IntArray(WIDTH * HEIGHT).also { picture.getPixels(it, 0, WIDTH, 0, 0, WIDTH, HEIGHT) }
+
+    /**
+     * A shot of nothing but the light changing, from [day] to [dark] and
+     * then to [glowing], each by as much as [share] says: mixed as light is
+     * and not as the numbers that stand for it are, which would have the
+     * middle of the evening too dark.
+     */
+    fun blend(shot: Shot, day: IntArray, dark: IntArray, glowing: IntArray, share: (Double) -> Pair<Double, Double>) {
+        val file = File(into, "${shot.file}.mp4")
+        val frames = framesOf(shot)
+        val reel = if (stillsOnly) null else Reel(file)
+        val mixed = IntArray(day.size)
+        for (frame in 0 until frames) {
+            if (reel == null && stills.none { (it * (frames - 1)).toInt() == frame }) continue
+            val (night, glow) = share(shot.from + (frame - LEAD_FRAMES) / FPS)
+            val a = (1 - night)
+            val b = night * (1 - glow)
+            val c = night * glow
+            java.util.stream.IntStream.range(0, HEIGHT).parallel().forEach { y ->
+                for (at in y * WIDTH until (y + 1) * WIDTH) {
+                    var out = 0xFF shl 24
+                    for (shift in intArrayOf(16, 8, 0)) {
+                        val light = a * LIGHT[(day[at] ushr shift) and 0xFF] + b * LIGHT[(dark[at] ushr shift) and 0xFF] +
+                            c * LIGHT[(glowing[at] ushr shift) and 0xFF]
+                        out = out or (Math.round(Math.pow(light, 1 / 2.2) * 255.0).toInt() shl shift)
+                    }
+                    mixed[at] = out
+                }
+            }
+            page.setPixels(mixed, 0, WIDTH, 0, 0, WIDTH, HEIGHT)
+            reel?.add(page)
+            if (reel == null) keep(page, "%s_%03d".format(shot.file, frame))
+        }
+        reel?.close()
+        println("SHOT ${file.name} $frames frames, the shot from $LEAD_FRAMES to ${frames - LEAD_FRAMES}")
+    }
+
+    private fun keep(picture: Bitmap, name: String) =
+        File(into, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+    private val page = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+
+    /** Where in each take a still is wanted of, from nought to one, to see a shot before it is filmed; or none, to film it. */
+    private val stills: List<Double> = System.getenv(STILLS).orEmpty().split(',').mapNotNull { it.trim().toDoubleOrNull() }
+    private val stillsOnly = stills.isNotEmpty()
+
+    /**
+     * The world painted for this very instant, and as fine as the glass.
+     *
+     * On a phone it is fine when it has stood still for a moment, and half
+     * as fine while it goes round; and the edge of the night, the light on
+     * the clouds and the oval are made again by the half degree and more,
+     * for there is a sixtieth of a second for all of it, and nobody can see
+     * that of a thing that is moving. On a film they can: half an hour to
+     * the second is a half degree to every four pictures of it, and the
+     * edge of the night went by jerks. Here there is all the time in the
+     * world. So it is told that it stands still, and that all it has
+     * painted was another day's, and is waited for.
+     */
+    fun inFocus(world: HemisphereView) {
+        world.lookUp = null
+        if (world.finer !== atOnce) world.finer = atOnce
+        for (go in 0 until 2) {
+            put(world, "wentAt", LONG_AGO)
+            put(world, "seenAt", Long.MIN_VALUE)
+            put(world, "fineWantedAt", LONG_AGO)
+            if (go == 0) for (what in PAINTED_FOR) put(world, what, null)
+            world.draw(Canvas(page))
+            looper.idle()
+        }
+        put(world, "fineAt", 0L)
+        put(world, "wentAt", LONG_AGO)
+        put(world, "seenAt", Long.MIN_VALUE)
+    }
+
+    private val atOnce = java.util.concurrent.Executor { it.run() }
+
+    private fun put(world: HemisphereView, name: String, value: Any?) =
+        HemisphereView::class.java.getDeclaredField(name).run { isAccessible = true; set(world, value) }
+
+    /** Puts [stage] away: a phone's worth of maps and discs, which the next one wants the room of. */
+    fun strike(stage: Stage) {
+        stage.controller.pause().stop().destroy()
+        looper.idle()
+    }
+
+    /** The film itself: frames in, one after another, and an MP4 out that any editor opens. */
+    private class Reel(file: File) {
+        private val row = ByteBuffer.allocate(WIDTH * HEIGHT * 4)
+        private val says = File.createTempFile("reel", ".log")
+        private val maker = ProcessBuilder(
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-f", "rawvideo", "-pix_fmt", if (redFirst) "rgba" else "bgra", "-s", "${WIDTH}x$HEIGHT", "-r", "${FPS.toInt()}", "-i", "-",
+            // The screen's own colours, said to be what they are: an editor
+            // that has to guess guesses an older rule, and the reds go.
+            "-vf", "scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p",
+            "-c:v", "libx264", "-preset", "medium", "-crf", "10", "-g", "30",
+            "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+            "-movflags", "+faststart", "-an", file.absolutePath
+        ).redirectErrorStream(true).redirectOutput(says).start()
+        private val pipe: OutputStream = maker.outputStream
+
+        fun add(picture: Bitmap) {
+            row.rewind()
+            picture.copyPixelsToBuffer(row)
+            pipe.write(row.array())
+        }
+
+        fun close() {
+            pipe.close()
+            check(maker.waitFor() == 0) { says.readText() }
+            says.delete()
+        }
+    }
+
+    companion object {
+        /** Asks for the takes, by number: `TRAILER=13,14,3`. Without it nothing is filmed, and the suite goes by. */
+        const val WANTED = "TRAILER"
+
+        /** Where the beat map is, and where the takes go. */
+        const val MAP = "TRAILER_MAP"
+        const val INTO = "TRAILER_INTO"
+
+        /** And where the hourly clouds of the day are that is filmed. */
+        const val SKIES = "TRAILER_SKIES"
+
+        /** When the evening of the globe's shots begins, `19:00:00`, by Madrid's clock. */
+        const val EVENING = "TRAILER_EVENING"
+
+        /** Stills and no film: how far into its take each is of, `0.2,0.5`. */
+        const val STILLS = "TRAILER_STILLS"
+
+        const val WIDTH = 1080
+        const val HEIGHT = 1920
+        const val FPS = 60.0
+
+        /** Half a second before the shot, and after it. */
+        const val LEAD_FRAMES = 30
+
+        private const val FRAME_MS = 16L
+
+        /** How much light each of a screen's two hundred and fifty-six steps is. */
+        private val LIGHT = DoubleArray(256) { Math.pow(it / 255.0, 2.2) }
+        private const val LONG_AGO = Long.MIN_VALUE / 2
+
+        /** What each layer of the world was last painted for, by the names the world keeps them under. */
+        private val PAINTED_FOR = arrayOf(
+            "bakedFor", "maskedFor", "shadedFor", "glintFor", "airedFor", "edgedFor", "ovalFor", "groundLitFor", "cloudsLitFor"
+        )
+
+        const val MADRID_LATITUDE = 40.4168f
+        const val MADRID_LONGITUDE = -3.7038f
+
+        /**
+         * Whether a picture's bytes come out red first, as a phone's do, or
+         * blue first, as they do where this is run: seen with a red dot, for
+         * the other way round the second hand of the first take was blue.
+         */
+        private val redFirst: Boolean by lazy {
+            val dot = ByteBuffer.allocate(4)
+            Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { setPixel(0, 0, android.graphics.Color.RED) }.copyPixelsToBuffer(dot)
+            dot.get(0) != 0.toByte()
+        }
+
+        private val NOT_IN_THE_PICTURE = intArrayOf(
+            R.id.settings_button, R.id.home_button_row, R.id.stopwatch_back_button, R.id.countdown_back_button,
+            R.id.weather_back_button, R.id.sand_back_button
+        )
+
+        fun framesOf(shot: Shot): Int = Math.round((shot.to - shot.from) * FPS).toInt() + 2 * LEAD_FRAMES
+
+        /** The shots of the song, and the takes that are not in it, off its beat map, which is not kept here. */
+        fun shots(map: File): List<Shot> {
+            val all = JSONObject(map.readText())
+            fun each(list: String) = all.optJSONArray(list)?.let { of -> (0 until of.length()).map { of.getJSONObject(it) } }.orEmpty()
+            return each("shots").map {
+                Shot(it.getInt("n"), it.getString("scene"), it.getDouble("start_s"), it.getDouble("end_s"), it.optString("theme") == "night")
+            } + each("extra_takes").map { Shot(0, it.getString("scene"), 0.0, it.getDouble("seconds")) }
+        }
+
+        /** An instant of a day in Madrid. */
+        fun at(year: Int, month1: Int, day: Int, hour: Int, minute: Int, second: Int = 0): Long =
+            Calendar.getInstance(java.util.TimeZone.getTimeZone("Europe/Madrid")).apply {
+                clear()
+                set(year, month1 - 1, day, hour, minute, second)
+            }.timeInMillis
+
+        /** The frames of a phone's screen, one for each picture of the film: see [film]. */
+        fun byHand() {
+            ShadowChoreographer.setPaused(true)
+            ShadowChoreographer.setFrameDelay(Duration.ofMillis(FRAME_MS))
+        }
+    }
+}
