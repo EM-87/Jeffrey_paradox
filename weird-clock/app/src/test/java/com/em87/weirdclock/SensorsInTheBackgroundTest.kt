@@ -373,7 +373,7 @@ class SensorsInTheBackgroundTest {
 
             val before = sand.cellsForTest()
             frames(sand, 8)
-            assertArrayEquals("the sand poured by where the phone used to be", before, sand.cellsForTest())
+            assertArrayEquals("the sand poured by where the phone used to be", before, sand.cellsForTest(), 0f)
 
             reading(0f, 9.81f)
             assertTrue(

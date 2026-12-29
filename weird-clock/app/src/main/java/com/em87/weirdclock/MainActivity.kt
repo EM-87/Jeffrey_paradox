@@ -911,7 +911,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             if (countdownRunning) {
                 HourglassWidgetProvider.push(this@MainActivity, countdownRemaining(), countdownTotalMs)
             }
-            s3Sand?.setTime(countdownTotalMs, countdownRemaining())
+            s3Sand?.setTime(countdownTotalMs, countdownRemaining(), countdownRunning)
 
             // Night falls (or lifts) while the app is open, or the paint's
             // night shown by day is over: re-dress the dial.
@@ -5055,7 +5055,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // part of that or not at all.
             it.maxGrains = 600
             it.glassScale = cv.dialScale
-            it.setTime(countdownTotalMs, countdownRemaining())
+            it.setTime(countdownTotalMs, countdownRemaining(), countdownRunning)
         }
         syncS3DurationChecks()
 
@@ -6031,7 +6031,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun updateCountdownUi() {
         countdownClockView?.chronoSettable = !countdownRunning
         countdownClockView?.chronoRunning = countdownRunning
-        s3Sand?.setTime(countdownTotalMs, countdownRemaining())
+        s3Sand?.setTime(countdownTotalMs, countdownRemaining(), countdownRunning)
         sandStartStop?.setText(if (countdownRunning) R.string.chrono_pause else R.string.chrono_start)
         syncS3DurationChecks()
     }
