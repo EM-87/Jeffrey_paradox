@@ -111,6 +111,12 @@ internal object DeepDial {
 
     // ----------------------------------------------------------- the ring
 
+    /** Whether what is told of happens on the lower half of the sky, for what is written over it to be on the other. */
+    fun isBelow(at: Moment, longitudeOf: (Orrery.Body) -> Double): Boolean {
+        val body = subject(at.told) ?: return false
+        return sin(Math.toRadians(longitudeAt(body, at.s, longitudeOf))) < 0.0
+    }
+
     /** All there is to be told of, a dot each, the calendar's an open one at the top; and where the sky stands. */
     private fun drawRail(canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, s: Double, a: Float, white: Float) {
         val ink = mix(theme.numeral, night(0xFF39414F.toInt(), theme), white)
@@ -425,7 +431,7 @@ internal object DeepDial {
             val matter = if (at.told == Station.MATTER) at.shows * over(at.toldMs.toDouble(), 300.0, 2_400.0).toFloat() else 0f
             val ring = ringOf(body, r, at.s)
             val rate = 365.25 / Orrery.periodDays(body)
-            val longitude = longitudeOf(body) + DeepTime.turns(at.s) * 360.0 * rate
+            val longitude = longitudeAt(body, at.s, longitudeOf)
             val loose = r * 0.075f * DeepTime.adrift(at.s).toFloat()
             val angle = Math.toRadians(longitude)
             val x = cx + (ring * cos(angle)).toFloat() + loose * motes[index * 7]
@@ -469,6 +475,10 @@ internal object DeepDial {
             if (body == Orrery.Body.EARTH) drawMoon(canvas, x, y, dot, dot, r, theme, at, dim, longitudeOf)
         }
     }
+
+    /** Where round the Sun [body] is there, from where the calendar left it. */
+    private fun longitudeAt(body: Orrery.Body, s: Double, longitudeOf: (Orrery.Body) -> Double): Double =
+        longitudeOf(body) + DeepTime.turns(s) * 360.0 * (365.25 / Orrery.periodDays(body))
 
     /** Whom a station is about: the body it happens to, and the Earth for where its own axis points. */
     private fun subject(told: Station?): Orrery.Body? = if (told == Station.VEGA) Orrery.Body.EARTH else told?.body
