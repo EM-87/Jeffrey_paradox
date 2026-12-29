@@ -105,20 +105,27 @@ u32 says(u32 before, const char *s)
     return (before ^ 255u) * 16777619u;
 }
 
-void form_forget(void) { known = 0; }
+static u16 under;                    /* what it is on, */
+static int on_that;                  /* if that is not the page */
 
-int form_page(u16 *fb, const Rect *areas, int n, u32 what)
+void form_forget(void) { known = on_that = 0; }
+
+int form_page_on(u16 *fb, const Rect *areas, int n, u32 what, u16 page)
 {
     part = 1;
     nchanged = given = 0;
+    under = page;
+    on_that = page != PAGE_BG;
     what = says_n(what, lang);
     anew = !known || there[0] != what;
     if (!anew) return 0;
     there[0] = what;
     known = 1;
-    for (int i = 0; i < n; i++) fill_rect(fb, changed[nchanged++] = areas[i], PAGE_BG);
+    for (int i = 0; i < n; i++) fill_rect(fb, changed[nchanged++] = areas[i], page);
     return 1;
 }
+
+int form_page(u16 *fb, const Rect *areas, int n, u32 what) { return form_page_on(fb, areas, n, what, PAGE_BG); }
 
 int form_part(u16 *fb, Rect r, u32 what)
 {
@@ -128,7 +135,7 @@ int form_part(u16 *fb, Rect r, u32 what)
     there[k] = what;
     if (known <= k) known = k + 1;
     if (anew) return 1;
-    fill_rect(fb, r, PAGE_BG);
+    fill_rect(fb, r, on_that ? under : PAGE_BG);
     changed[nchanged < PARTS ? nchanged++ : PARTS - 1] = r;
     return 1;
 }

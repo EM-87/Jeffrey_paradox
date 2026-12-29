@@ -87,6 +87,31 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
   cuenta atrás y confeti.
 - [ ] Un resplandor hacia dentro, muy suave, en la casilla elegida.
 
+### Por dónde va: la segunda pulsación
+
+Hecho: la interfaz (`src/beside.h`), el cuerpo fino de cifras para la hora grande (`F_LIGHT`)
+y los formularios sobre otro color que el de la página (`form_page_on`). No lo usa nada
+todavía. Falta, en este orden:
+
+1. `src/beside.c`: los paneles, en los dos idiomas y a 12 y 24 horas. Una columna de unos 71
+   píxeles contra el borde (x de 163 a 234, o de 6 a 77), con una raya hacia y = 80; la línea
+   que no quepa toma lo que la cara deja a esa altura.
+   - Hacia el calendario, **el día**: arriba, alineados al borde, la hora, el número grande,
+     el día de la semana y el mes; debajo, sol, luna, semana, día del año y la primera nota.
+     En la Luna y en la Tierra, lo que hoy dicen sus esquinas.
+   - Hacia las alarmas, **la hora** en grande, la fecha, la ciudad, lo próximo que suena y
+     las otras ciudades en una tabla.
+2. `gba/aside.c`: la cara se desliza unos 40 píxeles (el cuadrado más; el hexágono menos) y
+   el panel sale por bloques, de la página al color. La segunda pulsación lleva a la tarjeta
+   de al lado; la contraria devuelve la cara al centro. Donde se deja, se queda: un byte más
+   en el guardado, que sigue siendo el de la versión 13.
+3. Primero las agujas, que ya saben deslizarse (`HAND_OVER`); luego la Luna y la Tierra, con
+   el desplazamiento de la pantalla; y el reloj de sol si queda bien. Dígitos y planetas,
+   como están.
+4. Las pistas, las fotos y los recorridos del banco, a dos pulsaciones.
+
+Después, el resplandor, y los documentos, las capturas, el vídeo y la ROM.
+
 ## Antes de dar algo por bueno
 
 ```bash

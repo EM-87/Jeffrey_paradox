@@ -54,6 +54,7 @@ int keys_plot(TextPlot text, TextPlot keys, void *to, int x, int y, const char *
  * form_forget: none of it is on the screen, whatever it was. */
 void form_forget(void);
 int form_page(u16 *fb, const Rect *areas, int n, u32 says);
+int form_page_on(u16 *fb, const Rect *areas, int n, u32 says, u16 page);       /* the same, over another colour */
 int form_part(u16 *fb, Rect r, u32 says);
 int form_changed(Rect *r);
 /* What something says: that, after what was said before. */

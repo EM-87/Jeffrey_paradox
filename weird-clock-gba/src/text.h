@@ -11,7 +11,7 @@
  *   F_BOLD   capitals of 9: the title of a screen
  *   F_NOTE   capitals of 11: what somebody wrote
  *   F_NUM    the dial's numerals (Arabic and Roman)
- *   F_MID, F_BIG  times: digits, and little else
+ *   F_MID, F_LIGHT, F_BIG  times: digits, and little else
  *   F_CUT, F_CUT_L  what is cut in stone: a sundial's hours, its calendar
  *            and what is over it (capitals only)
  *   F_SEG, F_SEG_S, F_SEG_L  the chronographs' seven bars, 01':23":45
@@ -35,7 +35,7 @@ typedef struct {
     u8 phases, cap;              /* the height of a capital */
 } Font;
 
-extern const Font F_TINY, F_SMALL, F_TEXT, F_BOLD, F_NOTE, F_NUM, F_MID, F_DAY, F_BIG, F_CUT, F_CUT_L;
+extern const Font F_TINY, F_SMALL, F_TEXT, F_BOLD, F_NOTE, F_NUM, F_MID, F_DAY, F_LIGHT, F_BIG, F_CUT, F_CUT_L;
 extern const Font F_SEG, F_SEG_S, F_SEG_L;
 extern const Font F_ICON, F_DOCK, F_ICON_BIG, F_KEYS, F_BELL;
 /* What does not stand upright, as pictures drawn from the middle of its

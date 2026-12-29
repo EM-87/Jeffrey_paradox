@@ -65,6 +65,8 @@ FACES = [
     # And between the two, the days of a calendar that is nothing else.
     ("F_DAY", ROBOTO % "Regular", 18.0, 4, DIGITS),
     ("F_BIG", ROBOTO % "Regular", 45.0, 1, DIGITS + ":- "),
+    # The time beside a face that has moved aside: as wide as there is room.
+    ("F_LIGHT", ROBOTO % "Light", 29.5, 4, DIGITS + ":"),
     # What is cut in stone, upright: the sundial's hours.
     ("F_CUT", SERIF % "Bold", 8.0, 4, "ABCDEFGHIJKLMNOPQRSTUVWXYZ "),
     # And over its calendar.
