@@ -94,6 +94,9 @@ internal class SandBed(
     /** Whether the glass stands as it would on a table, near enough for the sand in it to lie evenly about the middle. */
     val stands: Boolean get() = abs(downX) < 0.15
 
+    /** Whether there can be a hollow in the sand with sides to it all round: leaning by more than sand stands at, one side is gone. */
+    val hollows: Boolean get() = abs(downX) < Math.sin(REST)
+
     /** The places a grain can go to, the steepest first; where one is as steep as the next, [even] says so of the first. */
     private var wayX = IntArray(0)
     private var wayY = IntArray(0)
@@ -104,6 +107,19 @@ internal class SandBed(
 
     /** The cells a grain goes over to get there, from the one it is in. */
     private var over = arrayOf<IntArray>()
+
+    /**
+     * How many rows along a grain comes out that goes round the middle, from
+     * so many columns to one side of it to as many on the other: to the right,
+     * from [ROUND] on, and to the left. There are two places at most, the ones
+     * as steep as sand stands either side of straight down.
+     *
+     * The two halves of a ring are one ring, and sand goes round by the front
+     * of the glass and by the back. Across the middle and no more, where a
+     * cell has next to nothing in it, a tilted glass kept a cliff down its
+     * middle for as long as anybody looked.
+     */
+    private var round = arrayOf<IntArray>()
 
     /** The cell under a grain, from the one it is in. */
     private var under = 0
@@ -162,6 +178,12 @@ internal class SandBed(
         slick = BooleanArray(ways.size) { steep(wayX[it], wayY[it]) < REST - 1e-3 }
         even = BooleanArray(ways.size) { it + 1 < ways.size && abs(steep(wayX[it], wayY[it]) - steep(wayX[it + 1], wayY[it + 1])) < 1e-3 }
         over = Array(ways.size) { between(wayX[it], wayY[it]) }
+        round = Array(2 * ROUND + 1) { n ->
+            val across = 2 * (n - ROUND)
+            val down = if (across == 0) IntRange.EMPTY else -tall..tall
+            val firm = down.filter { steep(across, it) >= REST - 1e-3 }
+            if (firm.isEmpty()) IntArray(0) else intArrayOf(firm.first(), firm.last()).filter { abs(it) < tall }.sortedBy { steep(across, it) }.toIntArray()
+        }
     }
 
     /** What lies between a grain and the place it is going to, along the top of the slope. */
@@ -291,6 +313,32 @@ internal class SandBed(
         return !slick[n] || onGlass(i, j)
     }
 
+    /** Where what is in ([i], [j]) comes out on the other side of the middle, or minus one: see [round]. */
+    private fun roundFrom(i: Int, j: Int): Int {
+        val a = axis - i
+        if (a == 0 || abs(a) > ROUND) return -1
+        for (dy in round[ROUND + a]) {
+            val y = j + dy
+            if (y !in 0 until rows || (y < neckRow) != (j < neckRow)) continue
+            val to = y * cols + axis + a
+            if (!glass[to] && fill[to] <= FULL) return to
+        }
+        return -1
+    }
+
+    /** And the other way about: what there is that would come out in ([i], [j]). */
+    private fun roundTo(i: Int, j: Int): Int {
+        val a = i - axis
+        if (a == 0 || abs(a) > ROUND) return -1
+        for (dy in round[ROUND + a]) {
+            val y = j - dy
+            if (y !in 0 until rows || (y < neckRow) != (j < neckRow)) continue
+            val from = y * cols + axis - a
+            if (fill[from] > 0f) return from
+        }
+        return -1
+    }
+
     /** Where what is in [from] goes to next, or minus one if it stays. */
     private fun wayFrom(from: Int): Int {
         val i = from % cols
@@ -308,7 +356,7 @@ internal class SandBed(
                 n++
             }
         }
-        return -1
+        return roundFrom(i, j)
     }
 
     /** The other way about: what could come down into [to], which has room, or minus one. */
@@ -334,7 +382,7 @@ internal class SandBed(
                 n++
             }
         }
-        return -1
+        return roundTo(i, j)
     }
 
     /** As much of what is in [from] as there is room for in [to]. */
@@ -442,13 +490,17 @@ internal class SandBed(
         courseLength = n
     }
 
-    /** Lets [amount] come down where [course] ends, and roll from there to where it stays. */
-    fun land(amount: Double) {
+    /**
+     * Lets [amount] come down where [course] ends, and roll from there to
+     * where it stays. What of it there was no room for: a glass just turned
+     * over has the neck stopped up from the other side for a moment.
+     */
+    fun land(amount: Double): Double {
         var left = amount
         var tries = MOST_FALLS
         while (left > 0.0 && tries-- > 0) {
             aim()
-            if (courseLength == 0) return
+            if (courseLength == 0) return left
             var at = course[courseLength - 1]
             var next = wayFrom(at)
             while (next >= 0) {
@@ -460,6 +512,7 @@ internal class SandBed(
             fill[at] = if (put < left) 1f else min(1f, fill[at] + (put / ring).toFloat())
             left -= put
         }
+        return left
     }
 
     // -------------------------------------------------------------- when it is upset
@@ -486,6 +539,8 @@ internal class SandBed(
                 if (to < 0) continue
                 pour(k, to)
                 any = true
+                // What there was no room for goes round the middle, if it can.
+                if (fill[k] > 0f) roundFrom(k % cols, j).let { if (it >= 0) pour(k, it) }
             }
         }
         return any
@@ -522,6 +577,9 @@ internal class SandBed(
 
         /** How far along a slope a grain is let look. */
         const val FAR = 7
+
+        /** And how far from the middle it can be to go round it. */
+        const val ROUND = 20
 
         /** What of a bulb is sand, by volume: to nine tenths of its height, and a heap under it that leaves half of the fall. */
         const val SHARE = 0.72

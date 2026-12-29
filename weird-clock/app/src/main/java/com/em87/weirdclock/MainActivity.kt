@@ -1569,6 +1569,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 if (Cards.pageAt(position, face) == PAGE_RIGHT) refreshAlarmsUi()
                 watchTheSand()
             }
+
+            // Sand off the edge of the screen is only gone on with once a
+            // second. It is to be falling when a finger brings it in.
+            override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
+                if (positionOffsetPixels != 0) s3Sand?.invalidate()
+            }
         })
         if (intent.getBooleanExtra(EXTRA_OPEN_ALARMS, false)) {
             pager.post { goTo(Card.ALARM, scroll = false) }

@@ -168,8 +168,8 @@ class SandHourglassView @JvmOverloads constructor(
     private var bitmap: Bitmap? = null
     private val palette = IntArray(4)
 
-    /** The same in the shade: the far side of the hollow the sand goes down in. */
-    private val shade = IntArray(4)
+    /** The same on the far side of the hollow the sand goes down in, from its left to its right in [ROUNDS] steps: see [paintSand]. */
+    private val shade = IntArray(4 * ROUNDS)
 
     private var cellSize = 4f
     private var gridLeft = 0f
@@ -347,6 +347,7 @@ class SandHourglassView @JvmOverloads constructor(
             if (field == value) return
             field = value
             if (seen && value) listen() else stopListening()
+            invalidate()
         }
 
     /** Held so: which way down is on the glass — for the help, whose phone is only drawn. */
@@ -454,7 +455,13 @@ class SandHourglassView @JvmOverloads constructor(
     /** The sand's four shades — see [Sand] — one picked per cell and never changing. */
     private fun rebuildPalette() {
         Sand.shades(theme).copyInto(palette)
-        for (k in shade.indices) shade[k] = ColorUtils.blendARGB(palette[k], Color.BLACK, HOLLOW)
+        for (k in shade.indices) {
+            val u = (2 * (k / 4) + 1f) / ROUNDS - 1f
+            // A hollow with sides as steep as sand stands, in a light from
+            // over the left shoulder: its left side has its back to it.
+            val lit = 0.277f * u + 0.222f * sqrt(1f - u * u)
+            shade[k] = ColorUtils.blendARGB(palette[k % 4], Color.BLACK, HOLLOW - HOLLOW_ROUND * lit)
+        }
     }
 
     // -------------------------------------------------------- what the clock lets by
@@ -465,7 +472,16 @@ class SandHourglassView @JvmOverloads constructor(
         val gone = (now - lastStepAt).coerceAtLeast(0L)
         val dt = gone.coerceAtMost(50L) / 1000.0
         lastStepAt = now
-        if (frozen) return false
+        if (frozen) {
+            // It hangs where it is; but a glass there is yet to be sand in is given it.
+            if (laidAfresh) {
+                bed.lean(gravityX.toDouble(), gravityY.toDouble())
+                bed.lay(leftNow().toDouble() / totalMs)
+                firstOut = lastOut
+                laidAfresh = false
+            }
+            return false
+        }
         // Listening again and not yet told which way is down: the glass
         // waits for the phone rather than pouring by where the phone used
         // to be. Not for ever, though. A sensor that has gone quiet is no
@@ -506,7 +522,7 @@ class SandHourglassView @JvmOverloads constructor(
         // is above is not what is left of it, and is none of its business.
         if (owed > 0.0 && upright && (running || bed.falls == fellRight)) {
             val came = bed.drain(min(owed, if (now - overAt < TURNING_MS) pace else max(bed.total * FLOOD, 2 * pace)))
-            if (came > 0.0) goesOut(came, max(dt, 0.001))
+            if (came > 0.0) goesOut(bed, came, max(dt, 0.001))
         }
 
         // Physical time: sand that should be flowing but cannot reports it,
@@ -521,7 +537,11 @@ class SandHourglassView @JvmOverloads constructor(
         bed.aim()
         val fall = fallsIn(bed.courseLength * cellMetres())
         while (firstOut < lastOut && sandTime - outAt[firstOut % AIRBORNE] >= fall) {
-            bed.land(outOf[firstOut % AIRBORNE])
+            val over = bed.land(outOf[firstOut % AIRBORNE])
+            if (over > 0.0) {
+                outOf[firstOut % AIRBORNE] = over
+                break
+            }
             firstOut++
         }
 
@@ -537,13 +557,14 @@ class SandHourglassView @JvmOverloads constructor(
         return running || upset || stirActive || firstOut < lastOut || (upright && owed > bed.total * STUCK && bed.falls == fellRight)
     }
 
-    private fun goesOut(amount: Double, during: Double) {
+    private fun goesOut(bed: SandBed, amount: Double, during: Double) {
+        var with = 0.0
         if (lastOut - firstOut == AIRBORNE) {
-            bed?.land(outOf[firstOut % AIRBORNE])
+            with = bed.land(outOf[firstOut % AIRBORNE])
             firstOut++
         }
         outAt[lastOut % AIRBORNE] = sandTime
-        outOf[lastOut % AIRBORNE] = amount
+        outOf[lastOut % AIRBORNE] = amount + with
         outFor[lastOut % AIRBORNE] = during
         lastOut++
     }
@@ -695,8 +716,18 @@ class SandHourglassView @JvmOverloads constructor(
         )
         drawMarks(canvas, bed)
 
-        if (more) postInvalidateOnAnimation()
+        atRest = !more
+        // The page it is on is built off the edge of the screen, and to
+        // Android a view there is on show: it is gone on with there once a
+        // second, when it is told the time, and not at every frame.
+        if (more && (watched || getGlobalVisibleRect(onScreen))) postInvalidateOnAnimation()
     }
+
+    private val onScreen = Rect()
+
+    /** Whether nothing in the glass is moving or about to: nobody asks for the next frame then. */
+    internal var atRest = false
+        private set
 
     // ------------------------------------------------------------------- the marks
 
@@ -753,7 +784,7 @@ class SandHourglassView @JvmOverloads constructor(
      *
      * A row that has sand to the left and to the right of a gap has it all
      * round, for the glass is round: the gap is the hollow in the top of it,
-     * seen over its near edge, and its far side is in the shade.
+     * seen over its near edge, and what is seen there is its far side.
      */
     private fun paintSand(bed: SandBed) {
         val fill = bed.fill
@@ -770,7 +801,16 @@ class SandHourglassView @JvmOverloads constructor(
                     last = k
                 }
             }
-            for (k in first + 1 until last) if (first >= 0 && pixels[k] == 0 && !bed.glass[k]) pixels[k] = shade[speckle[k].toInt()]
+            if (first < 0 || !bed.hollows) continue
+            // The gap, which is the hollow, and not one grain missing here and there.
+            var from = first
+            while (from < last && pixels[from + 1] != 0) from++
+            var to = last
+            while (to > first && pixels[to - 1] != 0) to--
+            for (k in first + 1 until last) if (pixels[k] == 0 && !bed.glass[k]) {
+                val along = if (to > from) ((k - from) * ROUNDS / (to - from)).coerceIn(0, ROUNDS - 1) else ROUNDS / 2
+                pixels[k] = shade[along * 4 + speckle[k]]
+            }
         }
         // The neck is as full as what is over it.
         val neck = bed.neckRow * cols + bed.axis
@@ -807,7 +847,10 @@ class SandHourglassView @JvmOverloads constructor(
                 if (at < length) {
                     var k = bed.course[at]
                     // Some of it strays, the more the further down.
-                    if ((roll ushr 16 and 0xFF) < STRAY * at / length) k += if (roll and 0x1000000 != 0) 1 else -1
+                    if ((roll ushr 16 and 0xFF) < STRAY * at / length) {
+                        val aside = if (roll and 0x1000000 != 0) 1 else -1
+                        if (k % bed.cols + aside in 0 until bed.cols) k += aside
+                    }
                     if (!bed.glass[k]) pixels[k] = palette[Sand.shadeFor((roll ushr 25) % 100)]
                 }
             }
@@ -865,7 +908,7 @@ class SandHourglassView @JvmOverloads constructor(
         val k = row * bed.cols + bed.axis + Math.round(from * across).toInt()
         if (row < 0 || bed.glass[k]) return
         val other = (speckle[k] + 2) % 4
-        pixels[k] = if (heap) palette[other] else shade[other]
+        pixels[k] = if (heap) palette[other] else shade[((1 + across) / 2 * ROUNDS).toInt().coerceIn(0, ROUNDS - 1) * 4 + other]
     }
 
     /** The row the sand in column [i] begins in, from over it, in the bulb [below] the neck; or minus one, of none. */
@@ -901,6 +944,7 @@ class SandHourglassView @JvmOverloads constructor(
     /** For the tests: the sand itself, and what of it is in the air. */
     internal fun bedForTest(): SandBed? = bed
     internal fun airborneForTest(): Double = (firstOut until lastOut).sumOf { outOf[it % AIRBORNE] }
+    internal fun upsetForTest(): Boolean = upset
 
     companion object {
         /**
@@ -937,8 +981,10 @@ class SandHourglassView @JvmOverloads constructor(
         private const val GOES = 8
         private const val STIRS = 2
 
-        /** How far into the shade the far side of the hollow is. */
-        private const val HOLLOW = 0.4f
+        /** How far into the shade the far side of the hollow is, how much of that the light makes up for, and in how many steps. */
+        private const val HOLLOW = 0.42f
+        private const val HOLLOW_ROUND = 0.62f
+        private const val ROUNDS = 9
 
         /** How long the clock can be in seeing that the glass has been turned over: see [Hourglass.HOLD_MS]. */
         private const val TURNING_MS = 1500L
