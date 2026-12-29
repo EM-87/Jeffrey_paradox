@@ -13,6 +13,7 @@
 #include "../src/bells.h"
 #include "../src/chrono.h"
 #include "../src/mix.h"
+#include "../src/song.h"
 #include "../src/types.h"
 
 void sound_init(void);
@@ -33,6 +34,13 @@ u32 sound_ring(const Ring *r, int n, int vol, u32 at);
  * turns and how it ends, each from the very sample the last one stops at.
  * at: when all of it began, or would have, if it is taken up at a turn. */
 void sound_roll(u32 at, int turn);
+/* The planets (song.h, organ.h): this, until something else is asked of
+ * them; for so long yet, ms; no more of it, now; and whether there is any
+ * of it to be heard. */
+void sound_sing(const Part *p);
+void sound_sung(int ms);
+void sound_unsung(void);
+int sound_singing(void);
 void sound_hush(void);               /* everything dies away */
 int sound_busy(void);                /* there is something to hear yet */
 

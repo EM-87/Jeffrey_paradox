@@ -61,7 +61,7 @@ static inline __attribute__((always_inline)) u32 ink_at(const Row *w, const u16 
 
 /* Two at a time, which are as far from the middle, or nearly, and face us as
  * much. */
-HOT static void moon_row(u16 *to, int pairs, const Row *w, const u16 *ground)
+HOT_IN(PART_MOON) static void moon_row(u16 *to, int pairs, const Row *w, const u16 *ground)
 {
     u32 at = w->at, step = w->step;
     int lit = w->lit, far = w->far, dfar = w->dfar;
@@ -130,6 +130,7 @@ __attribute__((noinline)) static void moon_ball(u16 *fb, const MoonSky *s, u16 t
     w.step = packed(eu, ev);
     w.dlit = 2 * across;
     const int out = MOON_R * MOON_R + MOON_R;
+    NEEDS(PART_MOON);
     for (int y = -MOON_R; y <= MOON_R; y += every) {
         int half = moon_half[y + MOON_R][0];
         u16 *row = fb + (MOON_Y + y) * SCR_W + MOON_X, *from = row - half;
@@ -164,7 +165,7 @@ typedef struct {
 
 /* A row of it. Of what is less than a level, a half or none by turns, so that
  * it is as smooth as it was. */
-HOT_NEAR static void shade_row(u16 *p, int n, int far, int dfar, u32 odd, const Shade *s)
+HOT_NEAR_IN(PART_MOON) static void shade_row(u16 *p, int n, int far, int dfar, u32 odd, const Shade *s)
 {
     for (; n; n--, p++, odd = ~odd) {
         u32 c = *p, k = s->left[far >> s->shift], half = odd & 128;
@@ -217,6 +218,7 @@ __attribute__((noinline)) static void moon_shade(u16 *fb, const MoonSky *s, u16 
     for (h.shift = 0; (far * far - h.first) >> h.shift >= SHADES - 1; h.shift++) {}
     for (int i = 0; i < SHADES; i++)
         h.left[i] = shade_left((int)isqrt((u32)(h.first + (i << h.shift) + (1 << h.shift >> 1))), dark, dusk, in);
+    NEEDS(PART_MOON);
     for (int y = -MOON_R; y <= MOON_R; y += every) {
         int half = moon_half[y + MOON_R][0], dx = -half - cx, dy = y - cy;
         shade_row(fb + (MOON_Y + y) * SCR_W + MOON_X - half, 2 * half + 1, dx * dx + dy * dy - h.first, 2 * dx + 1,

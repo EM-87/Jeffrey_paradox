@@ -22,7 +22,7 @@ void map_spot(const Place *p, int y0, int top, int *x, int *y)
 /* A row: where the sun is high enough, the day's; where it is low enough,
  * the night's; and in between, one into the other. a and b: the sine of the
  * sun's height is a + b cos(how far round from it). */
-HOT static void map_row(u16 *out, const unsigned char *day, const unsigned char *night, const u16 *colour,
+HOT_IN(PART_MAP) static void map_row(u16 *out, const unsigned char *day, const unsigned char *night, const u16 *colour,
                         const short *round, int a, int b)
 {
     for (int x = 0; x < MAP_W; x++) {
@@ -54,6 +54,7 @@ void map_draw(u16 *fb, int y0, int y1, int top, long long utc)
     int sd = isin((u16)dec), cd = icos((u16)dec);
     short round[MAP_W];
     for (int x = 0; x < MAP_W; x++) round[x] = (short)icos((u16)(from + (2 * x + 1) * 32768 / MAP_W - 32768));
+    NEEDS(PART_MAP);
     for (int row = y0; row < y1; row++) {
         int k = top + row - y0, up = 16384 - (2 * k + 1) * 16384 / MAP_H;
         map_row(fb + row * SCR_W, day + 1024 + k * MAP_W, map_night + 1024 + k * MAP_W, colour, round,

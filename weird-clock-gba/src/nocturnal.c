@@ -110,7 +110,7 @@ double noct_arm(const NightSky *s)
 /* A convex polygon, Q8 corners, each edge antialiased or, where it is
  * shared with another polygon, a hard half of the pixels (so the two meet
  * without a seam): hard[i] 1 takes d >= 0, 2 takes d > 0. */
-HOT static void convex_rows(u16 *fb, const int (*p)[2], int n, const int *hard, const int *nx,
+HOT_IN(PART_SUNDIAL) static void convex_rows(u16 *fb, const int (*p)[2], int n, const int *hard, const int *nx,
                             const int *ny, Rect box, u16 c, int alpha);
 
 static void fill_convex(u16 *fb, const int (*p)[2], int n, const int *hard, u16 c, int alpha)
@@ -135,10 +135,11 @@ static void fill_convex(u16 *fb, const int (*p)[2], int n, const int *hard, u16 
         if (a[1] > y1) y1 = a[1];
     }
     Rect box = {(x0 >> 8) - 1, (y0 >> 8) - 1, (x1 >> 8) + 2, (y1 >> 8) + 2};
+    NEEDS(PART_SUNDIAL);
     convex_rows(fb, p, n, hard, nx, ny, box, c, alpha);
 }
 
-HOT static void convex_rows(u16 *fb, const int (*p)[2], int n, const int *hard, const int *nx,
+HOT_IN(PART_SUNDIAL) static void convex_rows(u16 *fb, const int (*p)[2], int n, const int *hard, const int *nx,
                             const int *ny, Rect box, u16 c, int alpha)
 {
     for (int y = box.y0; y < box.y1; y++)
@@ -160,7 +161,7 @@ HOT static void convex_rows(u16 *fb, const int (*p)[2], int n, const int *hard, 
  * (2y'·cos φ + (1 − ρ²)·|sin φ|) / (1 + ρ²): the same on both sides, so
  * each row goes from the middle out, and only the dither is not. No
  * division a pixel, and in 32 bits. */
-HOT static void window_rows(u16 *fb, int step, int cphi, int sphi)
+HOT_IN(PART_SUNDIAL) static void window_rows(u16 *fb, int step, int cphi, int sphi)
 {
     static const unsigned char BAYER[4][4] = {{0, 4, 1, 5}, {6, 2, 7, 3}, {1, 5, 0, 4}, {7, 3, 6, 2}};
     const int rw2 = (int)(RW * RW * 4.0);             /* in half pixels, squared */
@@ -187,6 +188,7 @@ static void draw_window(u16 *fb, double lat)
     double t = tan(REACH / 2.0 * RAD);
     int step = (int)(t / RW * 32768.0);              /* Q16 per half pixel */
     int cphi = (int)(cos(lat * RAD) * 65536.0), sphi = (int)(fabs(sin(lat * RAD)) * 65536.0);
+    NEEDS(PART_SUNDIAL);
     window_rows(fb, step, cphi >> 6, sphi >> 6);
 }
 
@@ -195,7 +197,7 @@ static void draw_window(u16 *fb, double lat)
  * temperature (tools/gen_stars.py). */
 typedef char stars_fit[STAR_DIAL_R == DIAL_R ? 1 : -1];
 
-HOT static void draw_star(u16 *fb, int sx, int sy, int mag10, u16 rgb)
+HOT_IN(PART_SUNDIAL) static void draw_star(u16 *fb, int sx, int sy, int mag10, u16 rgb)
 {
     int m = mag10 - MAG_LO;
     m = m < 0 ? 0 : m >= MAGS ? MAGS - 1 : m;
@@ -284,6 +286,7 @@ void noct_draw_moving(u16 *fb, const NightSky *s)
         if (at_x[a] == 0x7FFF || at_x[b] == 0x7FFF) continue;
         draw_stroke(fb, SCREEN, at_x[a] << 2, at_y[a] << 2, at_x[b] << 2, at_y[b] << 2, q8(0.3), 1, fig);
     }
+    NEEDS(PART_SUNDIAL);
     for (int i = 0; i < STARS; i++) {
         if (at_x[i] == 0x7FFF) continue;
         draw_star(fb, at_x[i] << 2, at_y[i] << 2, STAR_MAG[i], STAR_RGB[i]);

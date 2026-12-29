@@ -12,7 +12,8 @@
  * host/ to a file.
  *
  * Two sounds are no samples but the console's own square wave: a digital
- * watch's pip and an alarm clock's. mix_run says when one of them begins. */
+ * watch's pip and an alarm clock's. mix_run says when one of them begins.
+ * And the planets' is worked out as it sounds (organ.h). */
 #ifndef MIX_H
 #define MIX_H
 
@@ -44,6 +45,7 @@ typedef struct { u32 at; u16 every; short vol; u8 what, times; } Cue;
 /* Milliseconds in samples, up to four seconds of them. */
 #define MIX_MS(ms) ((int)(ms) * 2048 / 125)
 
+struct Organ;                        /* organ.h */
 typedef struct {
     int acc[MIX_N + 3];              /* three of the last lot, and this one's */
     int carry;
@@ -53,6 +55,7 @@ typedef struct {
     u8 quiet;                        /* lots since there was anything */
     u8 pip;                          /* the square wave's that begins, + 1 */
     short pip_vol;
+    struct Organ *organ;             /* what the planets sing on, while they do: or 0 */
 } Mixer;
 
 /* `what` at the sample `at` of the count m->now goes by, or with the next

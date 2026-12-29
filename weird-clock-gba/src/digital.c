@@ -203,7 +203,7 @@ static const u8 *picture(const DigitSet *s, int ch)
 }
 
 /* A picture as it is, over what was there. */
-HOT static void put_picture(u16 *o, const u8 *src, int w, int h, const u16 *pal)
+HOT_IN(PART_DIGITS) static void put_picture(u16 *o, const u8 *src, int w, int h, const u16 *pal)
 {
     for (; h; h--, o += SCR_W - w) {
         int n = w;
@@ -219,6 +219,7 @@ HOT static void put_picture(u16 *o, const u8 *src, int w, int h, const u16 *pal)
 static void put_at(u16 *fb, const DigitSet *s, int x, int y, int ch)
 {
     if (ch < '0' && (s == &TYPE_BIG || s == &TYPE_MID || s == &TYPE_LOW)) return;
+    NEEDS(PART_DIGITS);
     put_picture(fb + (y - s->y) * SCR_W + x - s->x, picture(s, ch), s->w, s->h, flat);
 }
 
@@ -230,7 +231,7 @@ static void put_at(u16 *fb, const DigitSet *s, int x, int y, int ch)
  * card is in the middle of the line, so its two edges are the same one, and
  * the pixel it cuts is as much of the card as there is in it. */
 typedef struct { int u, du, w, in, off, wide; } Line;
-HOT static void card_line(u16 *o, int n, const Line *l, const u8 *src, const u16 *pal)
+HOT_IN(PART_DIGITS) static void card_line(u16 *o, int n, const Line *l, const u8 *src, const u16 *pal)
 {
     int du = l->du, wide = l->wide, off = l->off;
     int cut = (l->in - l->u) * 256 / du + 128;                 /* where the edge is, Q8 */
@@ -254,7 +255,7 @@ HOT static void card_line(u16 *o, int n, const Line *l, const u8 *src, const u16
 }
 
 /* Every channel of a row's colours by k of 256. */
-HOT static void dim_row(u16 *to, const u16 *pal, int k)
+HOT_IN(PART_DIGITS) static void dim_row(u16 *to, const u16 *pal, int k)
 {
     for (int i = 0; i < 32; i++) {
         int c = pal[i];
@@ -287,6 +288,7 @@ static void card_flat(u16 *fb, const Card *c, int ch, int y0, int y1, int s0, in
     const u8 *pic = ch >= '0' ? picture(t, ch) : 0;
     int top = c->h / 2 - t->y, stride = (t->w + 1) / 2;
     Line l = {-c->out * 65536 + 32768, 65536, c->w << 16, 0, c->w / 2 - t->x, t->w};
+    NEEDS(PART_DIGITS);
     for (int y = y0; y < y1; y++) {
         const u16 *pal = c->pal[y];
         u16 dark[32];
@@ -346,6 +348,7 @@ static void card_turn(u16 *fb, const Card *c, int from, int to, int deg)
     if (reach > half) reach = half;
     int stride = (t->w + 1) / 2, top = half - t->y;
     const u8 *pic = picture(t, front ? from : to);
+    NEEDS(PART_DIGITS);
     /* What is still in sight behind it, with the shadow it throws there;
      * and the old half under it, with its own. */
     if (front) card_flat(fb, c, to, 0, half - reach, 0, (115 * sn >> 14) * (half - reach) / half);
@@ -389,7 +392,7 @@ typedef struct {
 
 /* The band seen through its window, turned at (Q8 pixels) from the number
  * that is leaving. */
-HOT static void drum_rows(u16 *fb, const Drum *d, int at)
+HOT_IN(PART_DIGITS) static void drum_rows(u16 *fb, const Drum *d, int at)
 {
     int off = d->w / 2 - d->wide / 2;
     for (int y = 0; y < d->h; y++) {
@@ -432,6 +435,7 @@ static void drum(u16 *fb, int i, int from, int to, int turn)
     Drum d = {r->x[k], r->y, r->w, r->h, i < 4 ? DRUM_BIG_PITCH : DRUM_MID_PITCH, t->w, t->h, (t->w + 1) / 2,
               i < 4 ? DRUM_BIG : DRUM_MID, (const u16 (*)[32])row_pal[i >= 4], {0}};
     int still = from == to;
+    NEEDS(PART_DIGITS);
     d.num[0] = picture(t, step_on(from, -1, MOST[i]));
     d.num[1] = picture(t, from);
     d.num[2] = picture(t, still ? step_on(to, 1, MOST[i]) : to);
@@ -442,7 +446,7 @@ static void drum(u16 *fb, int i, int from, int to, int turn)
 /* ---- the shutter -------------------------------------------------------------------- */
 
 /* What its edge has passed, clockwise from twelve, is new. */
-HOT static void shutter(u16 *o, const u8 *was, const u8 *now, const u16 *pal, int edge)
+HOT_IN(PART_DIGITS) static void shutter(u16 *o, const u8 *was, const u8 *now, const u16 *pal, int edge)
 {
     const u8 *m = DIGIT_PIX + SWEEP_OFF;
     for (int y = 0; y < NEON_H; y++, o += SCR_W - NEON_W)
@@ -464,7 +468,7 @@ HOT static void shutter(u16 *o, const u8 *was, const u8 *now, const u16 *pal, in
 #define RING_R (STAR_R * 256 * 89 / 100)    /* the holes' ring, Q8 px */
 #define HOLE (STAR_R * 256 * 65 / 1000)     /* a hole's radius, Q8 px */
 
-HOT static void star(u16 *fb, int ms)
+HOT_IN(PART_DIGITS) static void star(u16 *fb, int ms)
 {
     Rect w = digital_star_rect();
     const int R = STAR_R;
@@ -612,6 +616,7 @@ static void low(u16 *fb, int style, const Low *l, int x, int y, int minute)
             Drum m = {at, y - 1, 10, LOW_H + 1, DRUM_LOW_PITCH, TYPE_LOW.w, TYPE_LOW.h, (TYPE_LOW.w + 1) / 2, DRUM_LOW,
                       (const u16 (*)[32])LOW_PAL, {picture(&TYPE_LOW, step_on(ch, -1, 9)), picture(&TYPE_LOW, ch),
                       picture(&TYPE_LOW, step_on(ch, 1, 9)), 0}};
+            NEEDS(PART_DIGITS);
             drum_rows(fb, &m, 0);
         } break;
         }
@@ -663,12 +668,13 @@ void digital_open(Digital *d, int style, const Theme *theme, const char *hhmmss,
         if (style == DS_LUMITIME && i >= 4) continue;
         still(fb, style, i, hhmmss[i]);
     }
-    if (style == DS_LUMITIME && d->cells > 4) star(fb, 0);
+    if (style == DS_LUMITIME && d->cells > 4) { NEEDS(PART_DIGITS); star(fb, 0); }
 }
 
 int digital_step(Digital *d, const char *hhmmss, int ms, int star_ms, u16 *fb, Rect *dirty)
 {
     int n = 0, style = d->style, of = CHANGE_MS[style];
+    NEEDS(PART_DIGITS);
     d->began = 0;
     for (int i = 0; i < d->cells; i++) {
         if (style == DS_LUMITIME && i >= 4) continue;

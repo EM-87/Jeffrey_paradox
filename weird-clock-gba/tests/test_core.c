@@ -53,6 +53,9 @@
 #include "../src/lunation.h"
 #include <string.h>
 #include <stdlib.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 static int failures, checks;
 #define CHECK(cond) do { checks++; if (!(cond)) { failures++; \
@@ -3893,17 +3896,13 @@ static int whole(const char *where, const char *but)
     return !bad;
 }
 
-static void test_said_forms(void)
+static void test_said_settings(void)
 {
     static SaveData d;
-    static Alarms as;
-    static Reminders rs;
-    static const u8 SOME[] = {0, ALL_DAYS, WEEKDAYS, WEEKENDS, 0x2A};
     u32 now = (u32)utc_of(2026, 9, 30, 12) + 34 * 60;
     whole("", 0);
     EVERY_WAY {
-        const char *const name = T("Medicinas", "Medicines");
-        /* The settings: every row, with everything it can say. */
+        /* Every row, with everything it can say. */
         SettingsUI u;
         int ok = 1;
         save_defaults(&d);
@@ -3923,6 +3922,19 @@ static void test_said_forms(void)
             ok &= whole("a city", place_name(&PLACES[k]));
         }
         CHECK(ok);
+    }
+}
+
+static void test_said_forms(void)
+{
+    static Alarms as;
+    static Reminders rs;
+    static const u8 SOME[] = {0, ALL_DAYS, WEEKDAYS, WEEKENDS, 0x2A};
+    u32 now = (u32)utc_of(2026, 9, 30, 12) + 34 * 60;
+    whole("", 0);
+    EVERY_WAY {
+        const char *const name = T("Medicinas", "Medicines");
+        int ok = 1;
         /* The list of alarms: whatever it is one says of itself. */
         for (int k = 0; k < 400; k++) {
             AlarmList l;
@@ -4472,72 +4484,51 @@ static void test_said_round(void)
     hours12 = 0;
 }
 
-int main(void)
+/* ---- all of them ------------------------------------------------------------------- */
+
+#define T_(name) {#name, test_##name}
+static const struct { const char *name; void (*run)(void); } TESTS[] = {
+    T_(said_settings), T_(said_forms), T_(dawn), T_(said_cards), T_(said_watches), T_(latin), T_(calendars), T_(lunation),
+    T_(charts), T_(said_round), T_(mission), T_(ringing), T_(newyear), T_(newyear_dial), T_(snowfall),
+    T_(bells), T_(mix), T_(place), T_(placeui), T_(hello), T_(world), T_(earth_cities), T_(around),
+    T_(worldmap), T_(sun), T_(nocturnal), T_(hemisphere), T_(orrery), T_(moonsky), T_(moonsky_anywhere),
+    T_(moon), T_(zone), T_(nextring), T_(twice_kept), T_(digital), T_(digital_steps),
+    T_(only_what_changed), T_(orrery_parts), T_(saturn), T_(shapes), T_(words), T_(sand), T_(keyboard),
+    T_(daynight), T_(skyevents), T_(eclipses), T_(dials), T_(settings), T_(nap), T_(screens),
+    T_(reminders), T_(alarmui), T_(notes), T_(save), T_(alarms), T_(stopwatch), T_(countdown),
+    T_(watches_kept), T_(civil), T_(setclock), T_(fields), T_(spring), T_(wind),
+};
+#undef T_
+#define MANY (int)(sizeof TESTS / sizeof TESTS[0])
+
+/* Each by itself, in a process of its own, so that none of them leaves
+ * anything to another; as many at a time as the machine has processors. With
+ * a word, only those that have it in their name. */
+int main(int argc, char **argv)
 {
     note_fetch = text_fetch;
     note_store = text_store;
-    test_dawn();
-    test_said_forms();
-    test_said_cards();
-    test_said_watches();
-    test_latin();
-    test_calendars();
-    test_lunation();
-    test_charts();
-    test_said_round();
-    test_mission();
-    test_ringing();
-    test_newyear();
-    test_newyear_dial();
-    test_snowfall();
-    test_bells();
-    test_mix();
-    test_place();
-    test_placeui();
-    test_hello();
-    test_world();
-    test_earth_cities();
-    test_around();
-    test_worldmap();
-    test_sun();
-    test_nocturnal();
-    test_hemisphere();
-    test_orrery();
-    test_moonsky();
-    test_moonsky_anywhere();
-    test_moon();
-    test_zone();
-    test_nextring();
-    test_twice_kept();
-    test_digital();
-    test_digital_steps();
-    test_only_what_changed();
-    test_orrery_parts();
-    test_saturn();
-    test_shapes();
-    test_words();
-    test_sand();
-    test_keyboard();
-    test_daynight();
-    test_skyevents();
-    test_eclipses();
-    test_dials();
-    test_settings();
-    test_nap();
-    test_screens();
-    test_reminders();
-    test_alarmui();
-    test_notes();
-    test_save();
-    test_alarms();
-    test_stopwatch();
-    test_countdown();
-    test_watches_kept();
-    test_civil();
-    test_setclock();
-    test_fields();
-    test_spring();
-    test_wind();
-    printf("%d checks, %d failed\n", checks, failures);
-    return failures != 0;
+    int *all = mmap(0, 2 * sizeof *all, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    long hands = sysconf(_SC_NPROCESSORS_ONLN);
+    if (all == MAP_FAILED) return 1;
+    int broken = 0, at_work = 0;
+    for (int i = 0; i < MANY || at_work; ) {
+        if (i < MANY && at_work < hands) {
+            int k = i++;
+            if (argc > 1 && !strstr(TESTS[k].name, argv[1])) continue;
+            at_work++;
+            if (fork()) continue;
+            TESTS[k].run();
+            __sync_fetch_and_add(&all[0], checks);
+            __sync_fetch_and_add(&all[1], failures);
+            exit(0);
+        }
+        int how;
+        wait(&how);
+        at_work--;
+        broken += how != 0;
+    }
+    if (broken) printf("FAIL: %d of them did not get to their end\n", broken);
+    printf("%d checks, %d failed\n", all[0], all[1]);
+    return all[1] || broken;
 }

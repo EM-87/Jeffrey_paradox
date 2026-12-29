@@ -57,7 +57,7 @@ typedef struct {
 } Row;
 
 /* A row from the middle to both sides at the same time, for they are alike. */
-HOT static void sky_row(u16 *right, const Row *w)
+HOT_IN(PART_DAWN) static void sky_row(u16 *right, const Row *w)
 {
     const u8 *near = w->near;
     u32 srb = w->sky.rb, sg = w->sky.g, nrb = w->sun.rb, ng = w->sun.g;
@@ -101,6 +101,7 @@ void dawn_sky(u16 *fb, int light)
         near[i] = (u8)(left <= 0 ? 0 : most * (left * left / REACH) / REACH);
     }
     Row w = {near, {0, 0}, {(u32)(sun[0] | sun[2] << 16), (u32)sun[1]}, 0, {0, 0}};
+    NEEDS(PART_DAWN);
     for (int y = 0; y < SCR_H; y++) {
         int half = y >= SCR_H / 2, c[3];
         for (int i = 0; i < 3; i++) c[i] = between(sky[half][i], sky[half + 1][i], y - half * SCR_H / 2, SCR_H / 2);

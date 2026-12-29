@@ -130,7 +130,7 @@ typedef struct {
 
 /* What there is at a place on the map: the ground in the sun, with the sun
  * itself in it if it is sea; the night's; or between the two. */
-HOT_NEAR static u32 ground(const World *w, int at, int cz, int k, int lean)
+HOT_NEAR_IN(PART_EARTH) static u32 ground(const World *w, int at, int cz, int k, int lean)
 {
     if (cz <= NIGHT) return w->night[w->npix[at]];
     u32 c = w->day[w->dpix[at]];
@@ -182,7 +182,7 @@ static inline __attribute__((always_inline)) u32 airy(u32 c, int air, int cz)
 }
 
 /* The edge: space where the world leaves off, the line round it, the air. */
-HOT_NEAR static u32 rim(const World *w, int at, int cz, u32 pixel, int lean)
+HOT_NEAR_IN(PART_EARTH) static u32 rim(const World *w, int at, int cz, u32 pixel, int lean)
 {
     int k = pixel >> 8 & 255;
     u32 e = w->edges[k];
@@ -207,7 +207,7 @@ HOT_NEAR static u32 rim(const World *w, int at, int cz, u32 pixel, int lean)
  * plain night or plain day is out of the way of those two. Worked out in
  * eight bits and dithered to the screen's five, or the evening would be in
  * stripes. */
-HOT static void world_rows(u16 *fb, const World *w, const short *spans, const u32 *pixels, int r, int sub)
+HOT_IN(PART_EARTH) static void world_rows(u16 *fb, const World *w, const short *spans, const u32 *pixels, int r, int sub)
 {
     static const u32 BAYER[4] = {0x05010400, 0x03070206, 0x04000501, 0x02060307};      /* a byte a column */
     for (int y = CY - r - 3; y < CY + r + 3; y++, spans += 2) {
@@ -280,6 +280,7 @@ __attribute__((noinline)) static void draw_world(u16 *fb, const Earth *e)
     w.lx = (int)floor(sun[0] / far / r * 4194304.0 + 0.5);            /* Q22 a pixel */
     w.ly = (int)floor(sun[1] / far / r * 4194304.0 + 0.5);
     w.lz = (int)floor((sun[2] + 1.0) / far * 16384.0 * 256.0 / (255 - EARTH_BESIDE) + 0.5);
+    NEEDS(PART_EARTH);
     world_rows(fb, &w, spans, pixels, r, sub);
 }
 

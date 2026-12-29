@@ -173,7 +173,7 @@ typedef struct {
     u16 colour;
 } Wedge;
 
-HOT static void wedge_rows(u16 *fb, const Wedge *w);
+HOT_IN(PART_SUNDIAL) static void wedge_rows(u16 *fb, const Wedge *w);
 
 static void draw_wedge(u16 *fb, double angle, double share, u16 colour, int darkest)
 {
@@ -201,10 +201,11 @@ static void draw_wedge(u16 *fb, double angle, double share, u16 colour, int dark
     if (y1 > PY + R + 1) y1 = PY + R + 1;
     Wedge wd = {fx, fy, DX, DY, rq, {spread[0], spread[1], spread[2]}, {alpha[0], alpha[1], alpha[2]},
                 ginv, rinv, fade, x0, x1, y0, y1, colour};
+    NEEDS(PART_SUNDIAL);
     wedge_rows(fb, &wd);
 }
 
-HOT static void wedge_rows(u16 *fb, const Wedge *w)
+HOT_IN(PART_SUNDIAL) static void wedge_rows(u16 *fb, const Wedge *w)
 {
     int fx = w->fx, fy = w->fy, DX = w->DX, DY = w->DY, rq = w->rq, fade = w->fade;
     for (int y = w->y0; y < w->y1; y++)

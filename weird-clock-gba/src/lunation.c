@@ -215,7 +215,7 @@ static void put_date(u16 *fb, const Lunation *l, int k)
 /* ---- the one in the middle, and its hand ------------------------------------------------ */
 
 /* Four pixels, two of a row and two of another, down pixels on, are one. */
-HOT_NEAR static void halve(u16 *to, const u16 *from, int down, int n)
+HOT_NEAR_IN(PART_MOON) static void halve(u16 *to, const u16 *from, int down, int n)
 {
     const u32 RB = 0x7C1F7C1F, G = 0x03E003E0;
     for (; n; n--, from += 2) {
@@ -231,6 +231,7 @@ Rect lunation_draw_hub(u16 *fb, u16 *room, const MoonDay *d, int fine)
 {
     fill_rect(room, moon_rect(), MOON_PAGE);
     moon_draw_rows(room, &d->sky, 0, fine ? 1 : 2);
+    NEEDS(PART_MOON);
     for (int y = -HUB; y <= HUB; y++) {
         int w = (int)isqrt((u32)((HUB + 1) * (HUB + 1) - y * y));
         if (w > HUB) w = HUB;

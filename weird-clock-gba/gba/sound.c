@@ -17,6 +17,7 @@
 #include "frame.h"
 #include "hw.h"
 #include "../src/newyear.h"
+#include "../src/organ.h"
 #include "../src/render.h"
 
 #define SOUND1CNT_L REG16(0x04000060)
@@ -37,6 +38,7 @@
 
 #define SPARE 48
 static Mixer mixer;
+static Organ organ;
 static s8 ring[2 * MIX_OUT + SPARE] __attribute__((aligned(4)));
 static u8 lot;                       /* the one the interrupt finds free */
 static volatile u8 running;
@@ -102,6 +104,8 @@ void sound_off(void)
     if (running) halt();
     for (int i = 0; i < CUES; i++) mixer.cue[i].times = 0;
     for (int i = 0; i < VOICES; i++) mixer.voice[i].at = 0;
+    mixer.organ = 0;
+    organ.on = 0;
     IME = 1;
     SOUNDCNT_X = 0;
 }
@@ -194,6 +198,34 @@ void sound_roll(u32 at, int turn)
     IME = 1;
 }
 
+/* ---- the planets ------------------------------------------------------------------ */
+
+void sound_sing(const Part *p)
+{
+    NEEDS(PART_ORGAN);
+    IME = 0;
+    if (!running) start();
+    organ_sing(&organ, p);
+    mixer.organ = &organ;
+    IME = 1;
+}
+
+void sound_sung(int ms)
+{
+    IME = 0;
+    if (mixer.organ) organ_rest(&organ, ms);
+    IME = 1;
+}
+
+void sound_unsung(void)
+{
+    IME = 0;
+    if (mixer.organ) organ_hush(&organ);
+    IME = 1;
+}
+
+int sound_singing(void) { return *(Organ *volatile *)&mixer.organ != 0; }
+
 static void square_off(void)
 {
     SOUND1CNT_H = 0;                 /* no louder than nothing */
@@ -204,6 +236,7 @@ void sound_hush(void)
 {
     IME = 0;
     mix_hush(&mixer);
+    if (mixer.organ) organ_hush(&organ);
     IME = 1;
     square_off();
 }

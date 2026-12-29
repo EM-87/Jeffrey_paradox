@@ -31,6 +31,20 @@
 #else
 #define HOT_NEAR
 #endif
+/* And the inner loops of one card alone, which take turns at the same place
+ * there (gba.ld): whoever calls one of a part's says NEEDS(part) first, and
+ * it is brought in if it is not the one that is (gba/parts.c). */
+enum { PART_NONE, PART_DIGITS, PART_SUNDIAL, PART_EARTH, PART_MOON, PART_SAND, PART_DAWN, PART_MAP, PART_ORGAN, PARTS };
+#if defined(__arm__) && !defined(NO_IWRAM)
+#define HOT_IN(part) __attribute__((section(".part." #part), target("arm"), noinline, long_call))
+#define HOT_NEAR_IN(part) __attribute__((section(".part." #part), target("arm"), noinline))
+void part_in(int part);
+#define NEEDS(part) part_in(part)
+#else
+#define HOT_IN(part)
+#define HOT_NEAR_IN(part)
+#define NEEDS(part) ((void)0)
+#endif
 /* Big buffers go to the 256 KB of external RAM; the 32 KB inside are for
  * the stack and the code that has to be fast. */
 #if defined(__arm__)

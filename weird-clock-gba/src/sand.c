@@ -115,7 +115,7 @@ int sand_count(const Sand *s, int upper)
  * slope, five times in six, to one side first and then the other; and
  * those with nowhere down at all, along the row, once in eight. At the
  * neck only as many as the gate lets through. */
-HOT static int pass(u32 g[GLASS_H][3], u32 in[GLASS_H][3], int gate, u32 *random)
+HOT_IN(PART_SAND) static int pass(u32 g[GLASS_H][3], u32 in[GLASS_H][3], int gate, u32 *random)
 {
     u32 r = *random, moved = 0;
     int through = 0;
@@ -209,6 +209,7 @@ int sand_fall(Sand *s, ms_t remaining, int frames)
         if (s->loose > LANDED) s->loose = 0;
     }
     if (n > 6) n = 6;
+    NEEDS(PART_SAND);
     while (n-- > 0) {
         int r = pass(s->grain, inside, s->above - want, &s->random);
         s->above -= r >> 1;

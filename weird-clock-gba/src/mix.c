@@ -1,6 +1,7 @@
 /* mix.c — see mix.h. */
 #define SOUND_DATA
 #include "mix.h"
+#include "organ.h"
 #include "render.h"
 
 extern const s8 SOUND_BYTES[];       /* fonts.S */
@@ -129,6 +130,9 @@ HOT_NEAR static void give(Mixer *m, s8 *out)
 HOT int mix_run(Mixer *m, s8 *out)
 {
     int busy = 0;
+    /* The organ first, while there is nothing there: what it does to all of
+     * itself it does in place. */
+    if (m->organ && !(busy = organ_run(m->organ, m->acc + 3))) m->organ = 0;
     m->pip = 0;
     for (int i = 0; i < CUES; i++) {
         Cue *c = &m->cue[i];

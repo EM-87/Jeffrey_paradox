@@ -8,7 +8,7 @@
  *
  * .iwram is the exception: code marked HOT (src/render.h) is copied into
  * that internal WRAM at startup and runs from there: the drawing's inner
- * loops, and libgcc's division. Internal WRAM is 32 bits wide with no wait
+ * loops, and libgcc's division; and after it the parts, each card's own. Internal WRAM is 32 bits wide with no wait
  * states while the cartridge bus is 16 bits with several. */
 
 OUTPUT_FORMAT("elf32-littlearm")
@@ -60,12 +60,29 @@ SECTIONS
     } > iwram AT> rom
     __iwram_lma = LOADADDR(.iwram);
 
-    .data : {
+    /* What only one card at a time has a use for (HOT_IN, src/render.h), one
+     * part over another: together they would be more than the rest of it.
+     * gba/parts.c copies each from the cartridge when it is wanted. */
+    __parts_lma = __iwram_lma + SIZEOF(.iwram);
+    OVERLAY : AT (__parts_lma)
+    {
+        .part_organ   { *(.part.PART_ORGAN)   . = ALIGN(4); }
+        .part_digits  { *(.part.PART_DIGITS)  . = ALIGN(4); }
+        .part_sundial { *(.part.PART_SUNDIAL) . = ALIGN(4); }
+        .part_earth   { *(.part.PART_EARTH)   . = ALIGN(4); }
+        .part_moon    { *(.part.PART_MOON)    . = ALIGN(4); }
+        .part_sand    { *(.part.PART_SAND)    . = ALIGN(4); }
+        .part_dawn    { *(.part.PART_DAWN)    . = ALIGN(4); }
+        .part_map     { *(.part.PART_MAP)     . = ALIGN(4); }
+    } > iwram
+    __parts_end = .;                 /* of the longest */
+
+    .data __parts_end : AT (__load_stop_part_map) {
         __data_start = .;
         *(.data .data.*)
         . = ALIGN(4);
         __data_end = .;
-    } > iwram AT> rom
+    } > iwram
     __data_lma = LOADADDR(.data);
 
     /* Uninitialised buffers too big for internal WRAM. Nothing is copied
