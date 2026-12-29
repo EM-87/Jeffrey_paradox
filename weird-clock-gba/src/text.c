@@ -21,9 +21,15 @@ int utf8_next(const char **s)
  * whole, in the faces that have it, and there it is a subtraction. */
 static int find(const Font *f, int code)
 {
-    int i = code - f->codes[0];
+    int i = code - f->codes[0], lo = 0, hi = f->n;
     if (i >= 0 && i < f->n && f->codes[i] == code) return i;
-    for (i = 0; i < f->n; i++) if (f->codes[i] == code) return i;
+    /* They are in order: by halves. */
+    while (lo < hi) {
+        int mid = (lo + hi) >> 1;
+        if (f->codes[mid] == code) return mid;
+        if (f->codes[mid] < code) lo = mid + 1;
+        else hi = mid;
+    }
     return -1;
 }
 

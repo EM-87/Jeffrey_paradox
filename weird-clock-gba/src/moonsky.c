@@ -99,7 +99,13 @@ static u32 sun_longitude(const Turns *a, s64 d, float t)
 #define AHEAD 69
 
 /* Days, Q16, from noon on 1 January 2000. */
-static s64 days_q16(s64 secs) { return (secs - 43200) * 8192 / 10800; }
+static s64 days_q16(s64 secs)
+{
+    s64 s = secs - 43200;
+    /* This century, with no long division, which is a slow one. */
+    if (s >= 0 && s < 4294967296LL) return (s64)((u32)s / 86400) << 16 | (u32)s % 86400 * 1024 / 1350;
+    return s * 8192 / 10800;
+}
 
 static float centuries(s64 d) { return (float)(int)(d >> 16) / 36525.0f; }
 

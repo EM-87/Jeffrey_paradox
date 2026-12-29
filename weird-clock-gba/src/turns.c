@@ -1,8 +1,15 @@
 /* turns.c — see turns.h. */
 #include "turns.h"
+#include "render.h"
 #include "sintab.h"
 
-int sinq(u32 a)
+/* All of it from the fast memory: wound, the planets, their Moon and what
+ * they sing are some hundreds of these in every picture. */
+#define INLINE static inline __attribute__((always_inline))
+
+INLINE int mul(int a, int b) { return (int)(((s64)a * b) >> 30); }
+
+INLINE int sine(u32 a)
 {
     u32 i = a >> 22;
     int f = (int)((a >> 6) & 0xFFFF);
@@ -10,9 +17,23 @@ int sinq(u32 a)
     return s0 * 65536 + (s1 - s0) * f;
 }
 
-int cosq(u32 a) { return sinq(a + 0x40000000u); }
+HOT int sinq(u32 a) { return sine(a); }
+HOT int cosq(u32 a) { return sine(a + 0x40000000u); }
+HOT int mulq30(int a, int b) { return mul(a, b); }
 
-int mulq30(int a, int b) { return (int)(((s64)a * b) >> 30); }
+HOT int series(const int *c, int n, int x)
+{
+    int v = c[--n];
+    while (n) v = c[--n] + mul(v, x);
+    return v;
+}
+
+HOT u32 kepler(u32 m, int ek, int rounds)
+{
+    u32 ecc = m;
+    do ecc = m + (u32)mul(ek, sine(ecc)); while (--rounds > 0);
+    return ecc;
+}
 
 /* atan(2^-i), in turns. */
 static const u32 ATAN[28] = {
@@ -22,7 +43,7 @@ static const u32 ATAN[28] = {
     0x00000146, 0x000000A3, 0x00000051, 0x00000029, 0x00000014, 0x0000000A, 0x00000005,
 };
 
-u32 atan2q(int y, int x)
+HOT u32 atan2q(int y, int x)
 {
     u32 a = 0;
     if (x < 0) { x = -x; y = -y; a = 0x80000000u; }
@@ -34,11 +55,11 @@ u32 atan2q(int y, int x)
     return a;
 }
 
-u32 mean_at(u32 at_epoch, s64 rate40, s64 d)
+HOT u32 mean_at(u32 at_epoch, s64 rate40, s64 d)
 {
-    s64 whole = d >> 16, frac = d & 0xFFFF;
-    s64 acc = rate40 * whole + ((rate40 * frac) >> 16);
-    return at_epoch + (u32)(acc >> 8);
+    /* Of the whole product, the 32 bits from the 24th up: what does not fit
+     * in 64 are whole turns. */
+    return at_epoch + (u32)((unsigned long long)rate40 * (unsigned long long)d >> 24);
 }
 
 u32 turn_of(float deg) { return (u32)(int)(deg * (4294967296.0f / 360.0f)); }

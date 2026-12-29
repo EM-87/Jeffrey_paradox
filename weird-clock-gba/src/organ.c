@@ -3,6 +3,7 @@
 #include "organ.h"
 #include "mix.h"
 #include "render.h"
+#include <math.h>
 
 extern const u8 SONG_BYTES[];        /* fonts.S */
 
@@ -15,12 +16,13 @@ extern const u8 SONG_BYTES[];        /* fonts.S */
 #define LIGHTS 723                   /* 350 */
 #define COMES 4000                   /* 60 */
 #define GOES 462                     /* 550, as in a church */
-#define LEAVES 13107                 /* and when it has to be gone */
+#define LEAVES 4                     /* lots, when it has to be gone */
 #define NOTHING (ONE >> 12)
+#define GLASS SING_MERCURY           /* the pipe they are blown of */
 
 void organ_sing(Organ *o, const Part *p)
 {
-    int fresh = !o->on;
+    int fresh = !o->on || (!o->level && o->left <= 0);
     for (int i = 0; i < PIPES; i++) {
         o->asked[i] = p->note[i];
         o->wide[i] = p->open[i] * (ONE >> 14);
@@ -32,22 +34,39 @@ void organ_sing(Organ *o, const Part *p)
     if (fresh) { o->lamp = o->lamp_asked; o->level = 0; o->z[0] = o->z[1] = 0; }
     o->loud = p->loud * (ONE >> 14);
     o->left = LOTS(90000);
-    o->going = o->quiet = 0;
+    if (o->going) { o->going = 0; o->room = 0; }
+    o->quiet = 0;
     o->on = 1;
 }
 
 void organ_rest(Organ *o, int ms) { if (o->left > LOTS(ms)) o->left = LOTS(ms); }
 
-void organ_hush(Organ *o)
+void organ_glasses(Organ *o, int n, int minor, int ms, int loud)
 {
-    o->left = 0;
-    o->going = 1;
+    static const u8 STEP[2][3] = {{0, 4, 7}, {0, 3, 7}};
+    if (n > GLASSES) n = GLASSES;
+    for (int i = 0; i < n; i++) {
+        int half = STEP[minor][i % 3] + i / 3 * 12;
+        /* 523.25 Hz, as how far a sample goes in 2^32 of them: 2^27.03. */
+        o->glass_pace[i] = (u32)(pow(2, 27.03136 + half / 12.0));
+        o->glass_at[i] = 0;
+        o->glass_high[i] = 0;
+        o->glass_to[i] = PIPE_LOUD[GLASS] * loud >> 8;
+        o->glass_in[i] = (u8)(i * LOTS(ms) + 1);
+    }
+    if (o->going) { o->going = 0; o->room = 0; }
+    if (!o->on) { o->level = 0; o->left = 0; o->z[0] = o->z[1] = 0; o->lamp = o->lamp_asked = 0; }
+    for (int i = 0; i < PIPES && !o->on; i++) o->open[i] = o->high[i] = 0;
+    o->quiet = 0;
+    o->on = 1;
 }
+
+void organ_hush(Organ *o) { if (o->on && !o->going) o->going = LEAVES + 1; }
 
 #if defined(__arm__) && !defined(NO_IWRAM)
 /* A pipe's share of a lot, each four of them a little louder and a little
  * higher than the four before: fourteen cycles a sample. */
-HOT_NEAR_IN(PART_ORGAN) static u32 pipe(int *acc, const u8 *wave, u32 at, u32 pace, int higher, int high, int louder)
+HOT_NEAR_IN(PART_PLANETS) static u32 pipe(int *acc, const u8 *wave, u32 at, u32 pace, int higher, int high, int louder)
 {
     int *end = acc + MIX_N;
     u32 v;
@@ -79,7 +98,7 @@ static u32 pipe(int *acc, const u8 *wave, u32 at, u32 pace, int higher, int high
 
 /* The filter over them all, of two poles; and the middle of the waves,
  * which are bytes from nought up, taken away. */
-HOT_NEAR_IN(PART_ORGAN) static void shine(int *acc, int middle, int step, const int *by, int *z)
+HOT_NEAR_IN(PART_PLANETS) static void shine(int *acc, int middle, int step, const int *by, int *z)
 {
     int b0 = by[0], a1 = by[1], a2 = by[2], z1 = z[0], z2 = z[1];
     const int *end = acc + MIX_N;
@@ -107,7 +126,7 @@ static const short LONG[ECHOES] = {1129, 1447, 1787, 2143};
 static const u8 BACK[ECHOES] = {141, 128, 115, 103};          /* of 256, a time round */
 #define DULL 61
 
-HOT_NEAR_IN(PART_ORGAN) static int *stands(int *acc, Organ *o, short *const *at, int n)
+HOT_NEAR_IN(PART_PLANETS) static int *stands(int *acc, Organ *o, short *const *at, int n)
 {
     short *p0 = at[0], *p1 = at[1], *p2 = at[2], *p3 = at[3];
     int y0 = o->dull[0], y1 = o->dull[1], y2 = o->dull[2], y3 = o->dull[3], was = o->said;
@@ -133,7 +152,7 @@ HOT_NEAR_IN(PART_ORGAN) static int *stands(int *acc, Organ *o, short *const *at,
 }
 
 /* 2^x, for x in octaves, Q20. */
-HOT_NEAR_IN(PART_ORGAN) static u32 power(int x)
+HOT_NEAR_IN(PART_PLANETS) static u32 power(int x)
 {
     const unsigned *t = EXP2 + (x >> 13 & 127);
     u32 v = t[0] + ((t[1] - t[0]) >> 9) * (u32)(x >> 4 & 511);
@@ -141,12 +160,12 @@ HOT_NEAR_IN(PART_ORGAN) static u32 power(int x)
     return to > 0 ? v >> to : v << -to;
 }
 
-HOT_IN(PART_ORGAN) int organ_run(Organ *o, int *acc)
+HOT_IN(PART_PLANETS) int organ_run(Organ *o, int *acc)
 {
     if (!o->on) return 0;
     int loud = o->left > 0 ? o->loud : 0;
     if (o->left > 0) o->left--;
-    o->level += (loud - o->level) * (o->going ? LEAVES >> 5 : loud > o->level ? COMES >> 5 : GOES >> 5) >> 10;
+    o->level += (loud - o->level) * (loud > o->level ? COMES >> 5 : GOES >> 5) >> 10;
     if (!loud && o->level < NOTHING) o->level = 0;
     int middle = 0, step = 0, heard = 0;
     for (int i = 0; i < PIPES; i++) {
@@ -163,6 +182,19 @@ HOT_IN(PART_ORGAN) int organ_run(Organ *o, int *acc)
         step += louder * 128;
         o->high[i] = high;
         o->pace[i] = to;
+        heard = 1;
+    }
+    for (int i = 0; i < GLASSES; i++) {
+        if (o->glass_in[i]) { o->glass_in[i]--; heard = 1; continue; }
+        if (!o->glass_high[i] && !o->glass_to[i]) continue;
+        int high = o->glass_high[i], louder = (o->glass_to[i] - high) >> 5;
+        o->glass_at[i] = pipe(acc, SONG_BYTES + (GLASS << WAVE_BITS), o->glass_at[i], o->glass_pace[i], 0, high, louder);
+        middle += high * 128;
+        step += louder * 128;
+        o->glass_high[i] = high + louder * 32;
+        /* A third of a second to a third of it; and struck, a little louder yet. */
+        o->glass_to[i] = o->glass_to[i] > 200 ? o->glass_to[i] - (o->glass_to[i] >> (high ? 5 : 3)) : 0;
+        if (!o->glass_to[i] && o->glass_high[i] < 64) o->glass_high[i] = 0;
         heard = 1;
     }
     o->lamp += (o->lamp_asked - o->lamp) * (LIGHTS >> 3) >> 12;
@@ -188,6 +220,19 @@ HOT_IN(PART_ORGAN) int organ_run(Organ *o, int *acc)
             for (int i = 0; i < ECHOES; i++) o->echo[i] = (short)(o->echo[i] + n == LONG[i] ? 0 : o->echo[i] + n);
             left -= n;
         }
+    }
+    if (o->going) {
+        /* A fourth of it less in each lot, by eights. */
+        int g = (--o->going) * 64;
+        if (g) for (int k = 0; k < MIX_N; k += 8, g -= 4) for (int j = 0; j < 8; j++) acc[k + j] = acc[k + j] * g >> 8;
+        else {
+            for (int k = 0; k < MIX_N; k++) acc[k] = 0;
+            for (int i = 0; i < GLASSES; i++) o->glass_in[i] = 0, o->glass_high[i] = o->glass_to[i] = 0;
+            o->level = o->left = 0;
+            o->room = 0;
+            o->on = 0;
+        }
+        return o->on;
     }
     if (heard || loud) return 1;
     /* Nobody sings: what there is yet is the church, until it is less than

@@ -298,6 +298,7 @@ void go(int mode, int how)
     card = CARDS[mode];
     paint_take(daylit(card));
     if (another) {
+        if (scr.mode == MODE_ORRERY) planets_leave();
         hints_none();
         look_home();
         bubbles_leave();

@@ -125,12 +125,16 @@ HOT_NEAR static void whole(const Put *t, int y, int x0, int x1, int share)
 HOT_NEAR static void small_ring(const Put *t, int inner, int outer, int most, int alpha)
 {
     u32 out2 = (u32)(outer + 128) * (u32)(outer + 128);
+    /* Well inside: a hole, or a whole disc. */
+    int in = inner >= 0 ? inner - 129 : outer - 129;
+    u32 in2 = in > 0 ? (u32)in * (u32)in : 0;
     for (int y = t->box.y0; y < t->box.y1; y++)
         for (int x = t->box.x0; x < t->box.x1; x++) {
             int dx = x * 256 + 128 - t->cx, dy = y * 256 + 128 - t->cy;
             u32 d2 = (u32)(dx * dx + dy * dy);
             if (d2 >= out2) continue;
-            int d = (int)isqrt(d2), cov = most, e = outer + 128 - d;
+            if (d2 < in2 && inner >= 0) continue;
+            int d = d2 < in2 ? 0 : (int)isqrt(d2), cov = most, e = outer + 128 - d;
             if (e < cov) cov = e;
             if (inner >= 0 && (e = d - inner + 128) < cov) cov = e;
             if (cov <= 0) continue;

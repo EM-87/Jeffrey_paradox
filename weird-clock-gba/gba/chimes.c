@@ -157,6 +157,7 @@ void hands_wound(long long before, long long after, int hand)
 void click(int times) { sound_at(SND_TICK, own(), cycles() + SOUND_LAG, times, times == 2 ? 100 : 83); }
 
 /* The crown has put something right: the bird comes out. */
+int planets_loud(void) { return sd.song ? own() : 0; }
 void cuckoo(void) { sound_now(SND_CUCKOO, own()); }
 void cheated(void) { sound_at(SND_CHEAT, own(), cycles() + SOUND_LAG, 2, 280); }
 
@@ -173,6 +174,17 @@ void chimes_example(int row)
         break;
     case ST_HUSH: strike(CHIME_HOURS, 2, 0, by_night(), at); break;
     case ST_FLIPS: if (sd.flips) card_falls(0, LOUD, at); break;
+    case ST_SONG:
+        if (sd.song) {
+            /* Today's: noon of the 1st of January, 2000, is what they go by. */
+            Song s;
+            Part p;
+            song_at(&s, (s64)(now_secs / 86400) * 65536, 0, 16, SING_ALL, &p);
+            p.loud = p.loud / 4 * 3;
+            sound_sing(&p);
+            sound_sung(900);
+        }
+        break;
     }
 }
 

@@ -39,6 +39,10 @@ void sound_roll(u32 at, int turn);
  * of it to be heard. */
 void sound_sing(const Part *p);
 void sound_sung(int ms);
+/* So many glasses, one after another; and where the church is that all of it
+ * sounds in, ECHO_ROOM of it, until sound_unsung. */
+void sound_glasses(int n, int minor, int ms, int loud);
+void sound_church(short *room);
 void sound_unsung(void);
 int sound_singing(void);
 void sound_hush(void);               /* everything dies away */

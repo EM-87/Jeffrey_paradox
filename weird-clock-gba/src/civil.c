@@ -34,6 +34,21 @@ void civil_from_days(int z, int *y, int *m, int *d)
     *y = yoe + era * 400 + (*m <= 2);
 }
 
+void history_from_days(int days, int *y, int *m, int *d)
+{
+    if (days >= -152384) { civil_from_days(days, y, m, d); return; }
+    /* The same with a leap year every four, whose first of March of the year
+     * nought was two days before the other's; from far enough back. */
+    int z = days + 719468 + 10957 + 2 + 1461 * 5000;
+    int era = z / 1461, doe = z - era * 1461;
+    int yoe = (doe - doe / 1460) / 365;
+    int doy = doe - 365 * yoe;
+    int mp = (5 * doy + 2) / 153;
+    *d = doy - (153 * mp + 2) / 5 + 1;
+    *m = mp < 10 ? mp + 3 : mp - 9;
+    *y = yoe + (era - 5000) * 4 + (*m <= 2);
+}
+
 /* 2000-01-01 was a Saturday. */
 int civil_weekday(int days) { return (days % 7 + 7 + 6) % 7; }
 

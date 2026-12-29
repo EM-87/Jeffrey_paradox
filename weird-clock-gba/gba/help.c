@@ -32,7 +32,8 @@ static const Hint DIGITS_OVER[] = {DIGITS_SAY(27, 142)};
 static const Hint SUN[] = {
     L(4, 119, GA " oficial", GA " official"), L(4, 131, GUD " ciudad", GUD " city"), ROUND(IGLASS)};
 static const Hint EARTH[] = {L(4, 119, GA " vista", GA " view"), L(4, 131, GUD " ciudad", GUD " city"), ROUND(IWATCH)};
-static const Hint TRIP[] = {L(4, 119, GA " hoy", GA " today"), L(4, 131, GUD " viajar", GUD " travel"), ROUND(IWATCH)};
+static const Hint TRIP[] = {
+    L(4, 107, GA " hoy", GA " today"), L(4, 119, GUD " viajar", GUD " travel"), L(4, 131, GB " acorde", GB " chord"), ROUND(IWATCH)};
 static const Hint MOON[] = {
     L(4, 107, GA " hoy", GA " today"), L(4, 119, GUD " viajar", GUD " travel"), L(4, 131, GB " eclipse", GB " eclipse"), ROUND(IWATCH)};
 /* The watches: the other one, where it is, and the face over them. */

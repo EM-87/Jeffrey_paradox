@@ -139,7 +139,7 @@ static void skies(void)
         save(EARTH[v]);
     }
     OrrerySky s;
-    OrreryDate d = {2026, 12, 26, 6, 0, 0}, was = {0};
+    OrreryDate d = {.year = 2026, .month = 12, .day = 26, .wday = 6}, was = {0};
     orrery_sky(place_to_utc(p, NOW), &s);
     d.aligned = s.aligned;
     orrery_draw_still(still);

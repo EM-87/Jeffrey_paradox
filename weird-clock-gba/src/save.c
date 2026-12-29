@@ -59,7 +59,7 @@ void save_defaults(SaveData *d)
     d->night_to = 7;
     d->chimes = d->bell = 0;
     d->hush = 1;
-    d->tick = d->beep = d->flips = 1;
+    d->tick = d->beep = d->flips = d->song = 1;
     d->no_rise = 0;
     d->lang = SPANISH;
     d->hours12 = 0;
@@ -176,6 +176,7 @@ int save_pack(const SaveData *d, u8 *buf)
     p = put8(p, d->look);
     p = put8(p, d->ink);
     p = put8(p, d->thin);
+    p = put8(p, d->song);
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
@@ -307,6 +308,7 @@ static int unpack(SaveData *d, const u8 *buf)
         p = get8(p, &v); d->look = (u8)(v < LOOKS ? v : 0);
         p = get8(p, &v); d->ink = (u8)(v < INKS ? v : 0);
         p = get8(p, &v); d->thin = (u8)(v ? 1 : 0);
+        p = get8(p, &v); d->song = (u8)(v ? 1 : 0);
     } else {
         /* It came silent, all of it, and now it does not: whoever had never
          * touched them has them as they come. */

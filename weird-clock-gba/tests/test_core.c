@@ -19,6 +19,9 @@
 #include "../src/nocturnal.h"
 #include "../src/hemisphere.h"
 #include "../src/orrery.h"
+#include "../src/flight.h"
+#include "../src/song.h"
+#include "../src/organ.h"
 #include "../src/placeui.h"
 #include "../src/helloui.h"
 #include "../src/world.h"
@@ -126,6 +129,241 @@ static void test_civil(void)
         if (civil_from_bcd(civil_to_bcd(v)) != v) ok = 0;
     CHECK(ok);
     CHECK(civil_to_bcd(59) == 0x59 && civil_from_bcd(0x23) == 23);
+
+    /* The calendar people went by: the Thursday after which came a Friday
+     * eleven days on; the ides of March; and Kepler's day of Creation. And
+     * every day from there on is the one after the one before. */
+    static const struct { int day, y, m, d, wday; } WAS[] = {
+        {-152384, 1582, 10, 15, 5}, {-152385, 1582, 10, 4, 4}, {-746119, -43, 3, 15, 3}, {-2188360, -3992, 7, 24, 0},
+        {-730121, 1, 1, 1, 6}, {-730122, 0, 12, 31, 5}, {0, 2000, 1, 1, 6}};
+    for (unsigned i = 0; i < sizeof WAS / sizeof *WAS; i++) {
+        int y, m, d;
+        history_from_days(WAS[i].day, &y, &m, &d);
+        CHECK(y == WAS[i].y && m == WAS[i].m && d == WAS[i].d);
+        CHECK(civil_weekday(WAS[i].day) == WAS[i].wday);
+    }
+    ok = 1;
+    int y0, m0, d0;
+    history_from_days(-2189001, &y0, &m0, &d0);
+    for (int z = -2189000; z < -150000; z++) {
+        int y, m, d, leap = (y0 & 3) == 0;
+        static const u8 LONG[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+        history_from_days(z, &y, &m, &d);
+        if (z == -152384) ok &= y == 1582 && m == 10 && d == 15;
+        else if (d == 1) ok &= d0 == LONG[m0 - 1] + (m0 == 2 && leap) && (m == m0 + 1 ? y == y0 : m == 1 && m0 == 12 && y == y0 + 1);
+        else ok &= d == d0 + 1 && m == m0 && y == y0;
+        y0 = y; m0 = m; d0 = d;
+    }
+    CHECK(ok);
+}
+
+/* ---- time, wound ------------------------------------------------------------------- */
+
+#define ENDLESS ((s64)3000000 * A_DAY)
+/* So many milliseconds of it, by pictures of 33; how far it gets. */
+static double fly(Flight *f, int ms, int way)
+{
+    flight_wound(f, way);
+    for (int t = 0; t < ms; t += 33) flight_step(f, 33, flight_centuries(f->held), -ENDLESS, ENDLESS);
+    return (double)f->at / A_DAY;
+}
+/* And until it is still: ms. */
+static int lands(Flight *f)
+{
+    int ms = 0;
+    flight_wound(f, 0);
+    while (f->how != FLY_STILL && ms < 60000) { flight_step(f, 33, flight_centuries(f->held), -ENDLESS, ENDLESS); ms += 33; }
+    return ms;
+}
+
+static void test_flight(void)
+{
+    /* A tap is a day, and three of them three, however close; back as well. */
+    Flight f = {0};
+    fly(&f, 60, 1);
+    CHECK(lands(&f) < 300 && f.at == A_DAY && !f.speed);
+    for (int i = 0; i < 3; i++) { fly(&f, 60, 1); fly(&f, 40, 0); }
+    lands(&f);
+    CHECK(f.at == 4 * A_DAY);
+    for (int i = 0; i < 6; i++) { fly(&f, 40, -1); fly(&f, 40, 0); }
+    lands(&f);
+    CHECK(f.at == -2 * A_DAY);
+    /* From the middle of a day, to a whole one. */
+    f = (Flight){.at = 5 * A_DAY + 30000};
+    fly(&f, 60, 1);
+    lands(&f);
+    CHECK(f.at == 6 * A_DAY);
+    /* Held, the longer the faster; and let go of, it goes on: the longer the
+     * faster it went, and never past what was coming, to a whole day. */
+    double before = 0;
+    int last = 0;
+    for (int ms = 600; ms <= 9600; ms += 1000) {
+        for (int way = -1; way <= 1; way += 2) {
+            f = (Flight){0};
+            double held = fly(&f, ms, way) * way, speed = f.speed * way;
+            CHECK(held > 0 && speed > 0);
+            int took = lands(&f);
+            double all = (double)f.at / A_DAY * way;
+            CHECK(!(f.at & (A_DAY - 1)) && !f.speed && all > held && took < 6000);
+            /* So many seconds as at that speed, at the most. */
+            CHECK(all - held < speed * 1.5 + 2);
+            if (way > 0) {
+                CHECK(all > before * 1.5 && took >= last - 200);
+                before = all;
+                last = took;
+            }
+        }
+    }
+    CHECK(before > 365 * 1500);
+    /* It slows down all the way there, and gets faster all the while it is held. */
+    f = (Flight){0};
+    float v = 0;
+    int ok = 1;
+    flight_wound(&f, 1);
+    for (int t = 0; t < 5000; t += 33) {
+        flight_step(&f, 33, flight_centuries(f.held), -ENDLESS, ENDLESS);
+        if (f.how == FLY_HELD) { ok &= f.speed >= v; v = f.speed; }
+    }
+    flight_wound(&f, 0);
+    while (f.how != FLY_STILL) { flight_step(&f, 33, flight_centuries(f.held), -ENDLESS, ENDLESS); ok &= f.speed <= v * 1.001f; v = f.speed; }
+    CHECK(ok);
+    /* The other way, it brakes first. */
+    f = (Flight){0};
+    fly(&f, 3000, 1);
+    s64 at = f.at;
+    flight_wound(&f, -1);
+    flight_step(&f, 33, flight_centuries(f.held), -ENDLESS, ENDLESS);
+    CHECK(f.at > at && f.speed > 0);
+    fly(&f, 1500, -1);
+    CHECK(f.speed < 0);
+    /* To anywhere there is, by itself, in a few seconds and to the point: and
+     * to a chord slowly at the end. */
+    static const double FAR[] = {1, 3.25, 30, 365, 17.4 * 365, -1900.0 * 365, 2100000};
+    for (unsigned i = 0; i < sizeof FAR / sizeof *FAR; i++) {
+        s64 goal = (s64)(FAR[i] * A_DAY);
+        f = (Flight){0};
+        flight_to(&f, goal, FLY_THERE);
+        CHECK(lands(&f) < 9000 && f.at == goal);
+        f = (Flight){0};
+        flight_to(&f, goal, FLY_CHORD);
+        int took = lands(&f);
+        CHECK(took < 16500 && f.at == goal && (FAR[i] < 40 || took > 10000));
+        f = (Flight){0};
+        flight_to(&f, goal, FLY_SHADOW);
+        CHECK(lands(&f) < 12000 && f.at == goal);
+    }
+    /* And no further than there is. */
+    f = (Flight){0};
+    flight_wound(&f, 1);
+    for (int t = 0; t < 9000; t += 33) flight_step(&f, 33, 1e6f, -10 * A_DAY, 1000 * A_DAY);
+    CHECK(f.at == 1000 * A_DAY);
+}
+
+/* ---- what the planets sing ------------------------------------------------------- */
+
+static void test_song(void)
+{
+    /* The twenty, in order, the six in one chord on the day it is said and
+     * not two days off; what each is, and the next after it. */
+    static const struct { u8 on, minor; } NAME[CHORDS] = {
+        {0, 0}, {0, 0}, {0, 0}, {4, 1}, {4, 1}, {4, 0}, {4, 1}, {4, 1}, {4, 0}, {4, 0},
+        {4, 0}, {4, 0}, {4, 1}, {4, 1}, {4, 0}, {4, 1}, {4, 1}, {4, 1}, {4, 1}, {1, 1}};
+    Song s;
+    Part p;
+    for (int k = 0; k < CHORDS; k++) {
+        s64 day = song_chord(k);
+        int minor, on = song_chord_name(k, &minor);
+        CHECK(on == NAME[k].on && minor == NAME[k].minor);
+        CHECK(!k || song_chord(k - 1) < day);
+        song_at(&s, day, 0, 16, SING_ALL, &p);
+        CHECK(s.chord == k && s.off < CENTS(8.0) && s.off > 0);
+        for (int i = 0; i < PIPES; i++) CHECK(s.share[i] > 250 && p.open[i] == 16384 && p.note[i] == song_note(i, day));
+        CHECK(p.bright > 16000);
+        song_at(&s, day + 2 * 65536, 0, 16, SING_ALL, &p);
+        CHECK(s.chord < 0 || k == 3);                        /* that one has another a week later */
+        CHECK(song_chord_after(day) == (k + 1) % CHORDS && song_chord_after(day - 3 * 65536) == k);
+    }
+    /* Each of them, as near its middle and as far from it as its orbit is
+     * lopsided: Kepler's own table, cents from the lowest to the highest. */
+    static const double WIDE[PIPES] = {386, 336, 648, 116, 47, 1444};
+    for (int i = 0; i < PIPES; i++) {
+        int low = 1 << 30, high = -(1 << 30);
+        double sum = 0;
+        for (int d = 0; d < 11000; d += 3) {
+            int n = song_note(i, (s64)d * 65536);
+            low = n < low ? n : low;
+            high = n > high ? n : high;
+            sum += n;
+        }
+        CHECK(fabs((high - low) / 873.81333 - WIDE[i]) < WIDE[i] / 25 + 4);
+        CHECK(low < song_middle(i, 0) && high > song_middle(i, 0));
+        (void)sum;
+    }
+    /* Faster, they hum: the quick ones first, and in the end all of them. */
+    int heard = PIPES;
+    for (float pace = 1; pace < 400000; pace *= 1.5f) {
+        song_at(&s, 0, pace, 33, SING_ALL, &p);
+        int own = 0;
+        for (int i = 0; i < PIPES; i++) {
+            own += p.open[i] > 16000;
+            CHECK(p.open[i] >= 16384 * 55 / 100 - 1 && p.open[i] <= 16384);
+            if (i) CHECK(p.open[i] <= p.open[i - 1] + 330 || i == SING_VENUS || i == SING_EARTH);
+        }
+        CHECK(own <= heard);
+        heard = own;
+    }
+    CHECK(!heard);
+    for (int i = 0; i < PIPES; i++) CHECK(p.note[i] == song_middle(i, 0));
+    /* Those that are not there are silent, and in tune with nobody. */
+    song_at(&s, song_chord(17), 0, 16, 3u << SING_SATURN, &p);
+    CHECK(!p.open[SING_EARTH] && p.open[SING_SATURN] && !s.share[SING_SATURN] && s.chord < 0);
+}
+
+/* The organ, run as the mixer does: what it gives, of 256 an eighth of a bit. */
+static int organ_loudest(Organ *o, int lots)
+{
+    int acc[MIX_N], most = 0;
+    for (int n = 0; n < lots; n++) {
+        for (int k = 0; k < MIX_N; k++) acc[k] = 0;
+        organ_run(o, acc);
+        for (int k = 0; k < MIX_N; k++) { int a = abs(acc[k]); if (a > most) most = a; }
+    }
+    return most;
+}
+
+static void test_organ(void)
+{
+    static short church[ECHO_ROOM];
+    static Organ o;
+    Song s;
+    Part p;
+    /* A chord at three quarters in the church: within what there is, once it
+     * has filled, with all the glasses over it; and it comes to an end. */
+    song_at(&s, song_chord(17), 0, 16, SING_ALL, &p);
+    p.loud = p.loud * 3 / 4;
+    o.room = church;
+    organ_sing(&o, &p);
+    int most = organ_loudest(&o, 1000);
+    CHECK(most > 60 * 256 && most < 128 * 256);
+    organ_glasses(&o, 8, 0, 95, 256);
+    most = organ_loudest(&o, 200);
+    CHECK(most < 140 * 256);
+    organ_rest(&o, 100);
+    CHECK(organ_loudest(&o, 128) > 256);
+    organ_loudest(&o, 900);
+    CHECK(!o.on && organ_loudest(&o, 1) == 0);
+    /* Sent away, it is gone in no time, and the church with it. */
+    o.room = church;
+    organ_sing(&o, &p);
+    organ_loudest(&o, 100);
+    organ_hush(&o);
+    organ_loudest(&o, 5);
+    CHECK(!o.on && !o.room && organ_loudest(&o, 1) == 0);
+    /* Glasses alone, out in the open. */
+    organ_glasses(&o, 3, 1, 95, 256);
+    CHECK(o.on && organ_loudest(&o, 60) > 10 * 256);
+    organ_loudest(&o, 900);
+    CHECK(!o.on);
 }
 
 /* Holds a set of buttons for n frames; returns the last result. */
@@ -852,13 +1090,13 @@ static void test_save(void)
         }
         CHECK(same);
         /* One from before they were kept has none of them. */
-        int thirteen = 4, twelve = thirteen + 2, eleven = twelve + 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
+        int thirteen = 5, twelve = thirteen + 2, eleven = twelve + 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
         int before = n - 2 - ten - (1 + 6 + 1 + 6 + 6 + 4 + 4 + 4 + 1 + 1 + MAX_LAPS * 13) - 2 - 2 * CITIES;
         CHECK(as_version(buf, 8, before) && save_unpack(&e, buf) && e.hemi_view == 2 && !e.on_watch);
         CHECK(!e.watches.sw_running && !e.watches.cd_running && !e.watches.nlaps && !e.watches.sw_ms);
         /* Nor has one from before the nights what was chosen of them. */
         d.nap = 3; d.dim = 2; d.night_from = 0; d.night_to = 23; d.chimes = CHIME_QUARTERS; d.bell = BELL_HORN;
-        d.hush = 2; d.tick = d.flips = 0; d.beep = 2;
+        d.hush = 2; d.tick = d.flips = d.song = 0; d.beep = 2;
         d.alarms.a[4].sound = SOUND_ROOSTER;
         d.no_rise = 1;
         d.lang = ENGLISH;
@@ -873,12 +1111,12 @@ static void test_save(void)
         CHECK(e.saver && e.look == LOOK_LIGHT && e.ink == 3 && e.thin && e.reminders.r[7].read == 9861 && !e.reminders.r[6].read);
         for (int i = 0; i < MAX_ALARMS; i++) CHECK(e.alarms.a[i].dawn == i % DAWNS && e.alarms.a[i].mission == i % (MISSION_LEVELS + 1));
         CHECK(e.nap == 3 && e.dim == 2 && e.night_from == 0 && e.night_to == 23 && e.chimes == CHIME_QUARTERS);
-        CHECK(e.bell == BELL_HORN && e.hush == 2 && !e.tick && !e.flips && e.beep == 2);
+        CHECK(e.bell == BELL_HORN && e.hush == 2 && !e.tick && !e.flips && !e.song && e.beep == 2);
         CHECK(e.alarms.a[4].sound == SOUND_ROOSTER && !e.alarms.a[5].sound && e.on_watch == 2);
         /* From before the battery was to be saved: it is not; the orange lamp
          * is an ink; and what was chosen of its sounds stays. */
         CHECK(as_version(buf, 12, n - 2 - thirteen) && save_unpack(&e, buf));
-        CHECK(!e.saver && !e.look && !e.thin && !e.reminders.r[7].read && e.lang == ENGLISH && e.hours12);
+        CHECK(!e.saver && !e.look && !e.thin && !e.reminders.r[7].read && e.lang == ENGLISH && e.hours12 && e.song);
         /* Its reminders all had an hour, and what they were called is a
          * note's text now. */
         CHECK(e.reminders.r[5].timed && e.reminders.r[5].minute == 600 && e.reminders.r[5].text == 6 && !strcmp(texts[6], "Dentista ñu"));
@@ -1503,6 +1741,29 @@ static void test_orrery_parts(void)
         left += memcmp(fb_a, bare, sizeof fb_a) != 0;
     }
     CHECK(left == 0);
+    /* Their rings, lit: a list of pixels that fits; and put out, nothing of it
+     * is left, on either picture. */
+    static u32 list[ORRERY_TRACE];
+    static u16 still[SCR_W * SCR_H];
+    u16 ends[LIT_RINGS + 1];
+    orrery_trace(bare, list, ends);
+    CHECK(ends[0] == 0 && ends[LIT_RINGS] < ORRERY_TRACE);
+    memcpy(still, bare, sizeof still);
+    memcpy(fb_a, bare, sizeof fb_a);
+    for (int b = 0; b < LIT_RINGS; b++) {
+        CHECK(ends[b] < ends[b + 1]);
+        orrery_light(still, fb_a, list, ends, b, 256);
+        CHECK(memcmp(still, bare, sizeof still) != 0 && !memcmp(still, fb_a, sizeof still));
+        copy_rect(fb_a, bare, orrery_lit_rect(b));
+        CHECK(!memcmp(fb_a, bare, sizeof still));
+        orrery_light(still, fb_a, list, ends, b, 90);
+        orrery_light(still, fb_a, list, ends, b, 0);
+        CHECK(!memcmp(still, bare, sizeof still));
+    }
+    orrery_light_sun(still, 256);
+    CHECK(memcmp(still, bare, sizeof still) != 0);
+    orrery_light_sun(still, 0);
+    CHECK(!memcmp(still, bare, sizeof still));
 }
 
 /* Saturn's ring, which the console has worked out, from what it is. */
@@ -1617,6 +1878,14 @@ static void test_words(void)
     fmt_day(b, 2027, 1, 1, 0);             CHECK(!strcmp(b, "1 ene"));
     lang = ENGLISH;
     fmt_day(b, 2026, 12, 26, 1);           CHECK(!strcmp(b, "Sat 26 Dec"));
+    /* The years there were before the first: there was no year nought. */
+    static const struct { int y; const char *said[LANGUAGES]; } YEAR[] = {
+        {2026, {"2026", "2026"}}, {1, {"1", "1"}}, {0, {"1 a. C.", "1 BC"}}, {-43, {"44 a. C.", "44 BC"}}, {-3992, {"3993 a. C.", "3993 BC"}}};
+    for (lang = 0; lang < LANGUAGES; lang++)
+        for (unsigned i = 0; i < sizeof YEAR / sizeof *YEAR; i++) {
+            *w_year(b, YEAR[i].y) = 0;
+            CHECK(!strcmp(b, YEAR[i].said[lang]));
+        }
     lang = SPANISH;
     CHECK(str_same("abc", "abc") && !str_same("abc", "ab") && !str_same("", "a"));
     strcpy(b, "uno");
@@ -2693,7 +2962,7 @@ static double orr_at(int y, int mo, int d, int h, int mi, int body)
     DateTime t = {y, mo, d, h, mi, 0, 0};
     OrrerySky s;
     orrery_sky((long long)civil_to_secs(&t), &s);
-    return s.lon[body];
+    return s.turn[body] * (360.0 / 4294967296.0);
 }
 
 static double orr_apart(double a, double b)
@@ -3008,6 +3277,17 @@ static void test_orrery(void)
     double n0 = orrery_longitude(OR_NEPTUNE, t0), n1 = orrery_longitude(OR_NEPTUNE, t0 + 164.8 / 100);
     CHECK(orr_apart(n0, n1) < 2.5);
     CHECK(orr_apart(orrery_longitude(OR_MERCURY, t0), orrery_longitude(OR_MERCURY, t0 + 87.969 / 36525)) < 2.0);
+    /* All the way there is, against the same worked out in doubles: the giants
+     * lean on one another, and that has to come round with them. */
+    static const struct { double t, lon[8]; } FAR[] = {
+        {-59.93, {239.047, 328.847, 139.825, 227.453, 308.826, 247.999, 199.438, 170.892}},
+        {-35.50, {349.859, 358.785, 123.812, 186.929, 290.069, 229.453, 228.068, 109.004}},
+        {-12.25, {194.354, 98.252, 108.465, 236.183, 291.858, 204.550, 100.068, 149.001}},
+        {-4.90, {75.678, 4.070, 103.614, 165.647, 277.744, 188.467, 11.823, 313.316}},
+        {5.30, {107.351, 5.834, 96.893, 269.204, 273.810, 42.250, 59.628, 22.093}},
+        {9.98, {173.370, 270.234, 93.816, 207.366, 88.000, 1.031, 275.848, 323.491}}};
+    for (unsigned i = 0; i < sizeof FAR / sizeof *FAR; i++)
+        for (int b = 0; b < 8; b++) CHECK(orr_apart(orrery_longitude(b, FAR[i].t), FAR[i].lon[b]) < 0.02);
     /* An alignment, as Android's: fewer than three is none. */
     OrrerySky s;
     orrery_sky(0, &s);
@@ -3236,6 +3516,13 @@ static void test_moon(void)
         memcpy(fb_b, blank, sizeof fb_b);
         moon_draw(fb_b, &s, 0);
         holes += memcmp(fb_a, fb_b, sizeof fb_a) != 0;
+        /* And half of its pixels, and then the others, are all of them. */
+        memcpy(fb_a, blank, sizeof fb_a);
+        moon_draw(fb_a, &s, 5000);
+        moon_draw_part(fb_a, &s, 0, MOON_THESE);
+        holes += memcmp(fb_a, fb_b, sizeof fb_a) == 0;
+        moon_draw_part(fb_a, &s, 0, MOON_THOSE);
+        holes += memcmp(fb_a, fb_b, sizeof fb_a) != 0;
         long left = moon_light(fb_b, MOON_X - 60, MOON_X), right = moon_light(fb_b, MOON_X, MOON_X + 60);
         if (left + right > most) most = left + right;
         if (left + right < least) least = left + right;
@@ -3259,6 +3546,11 @@ static void test_moon(void)
     memcpy(fb_a, blank, sizeof fb_a);
     moon_draw(fb_a, &s, 0);
     CHECK(moon_light(fb_a, MOON_X - 60, MOON_X + 60) < full * 2 / 5);
+    memcpy(fb_b, fb_a, sizeof fb_b);
+    moon_draw(fb_b, &s, 9000);
+    moon_draw_part(fb_b, &s, 0, MOON_THOSE);
+    moon_draw_part(fb_b, &s, 0, MOON_THESE);
+    CHECK(!memcmp(fb_a, fb_b, sizeof fb_a));
     int red = 0, grey = 0;
     out = 0;
     for (int y = 0; y < SCR_H; y++) for (int x = 0; x < SCR_W; x++) {
@@ -4449,7 +4741,10 @@ static void test_said_round(void)
             fill_rect(fb_a, FULL, EARTH_BG);
             hemi_write(fb_a, &no_earth, &earth, dirty);
             ok &= whole("the earth", 0);
-            OrreryDate day = {1 + k * 5, 1 + k % 12, 28, k % 7, k % 5 ? (k - 300) * 2417L : k % 3 - 1, k % 3 ? 0 : (unsigned)k & 255};
+            /* From the first year there is to the last; in a line, on the
+             * way to a chord, or there. */
+            OrreryDate day = {-3993 + k * 6993 / PLACE_COUNT, 1 + k % 12, 28, k % 7, k % 5 ? (k - 300) * 2417L : k % 3 - 1,
+                              k % 3 ? 0 : (unsigned)k & 255, k % 3 == 1 ? 1 + k % CHORDS : 0, k & 1};
             OrreryDate no_day = {0};
             fill_rect(fb_a, FULL, PAGE_BG);
             orrery_write(fb_a, &no_day, &day, dirty);
@@ -4496,7 +4791,7 @@ static const struct { const char *name; void (*run)(void); } TESTS[] = {
     T_(only_what_changed), T_(orrery_parts), T_(saturn), T_(shapes), T_(words), T_(sand), T_(keyboard),
     T_(daynight), T_(skyevents), T_(eclipses), T_(dials), T_(settings), T_(nap), T_(screens),
     T_(reminders), T_(alarmui), T_(notes), T_(save), T_(alarms), T_(stopwatch), T_(countdown),
-    T_(watches_kept), T_(civil), T_(setclock), T_(fields), T_(spring), T_(wind),
+    T_(watches_kept), T_(flight), T_(song), T_(organ), T_(civil), T_(setclock), T_(fields), T_(spring), T_(wind),
 };
 #undef T_
 #define MANY (int)(sizeof TESTS / sizeof TESTS[0])

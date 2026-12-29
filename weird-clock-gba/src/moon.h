@@ -22,10 +22,14 @@
 /* The disc, over the page, turned clockwise by so much from how it is at its
  * highest. */
 void moon_draw(u16 *fb, const MoonSky *s, u16 turn);
-/* The same, but only its first row and every so many from there: for who
- * makes it smaller. */
-void moon_draw_rows(u16 *fb, const MoonSky *s, u16 turn, int every);
+/* The same, but only every other row, for who makes it smaller; or every
+ * other pixel, as a chequer's, and the next time the rest of them: for one
+ * that moves, which is then in less time, and with what is left of the last
+ * in it, as if one melted into the other. */
+enum { MOON_ALL, MOON_ROWS, MOON_THESE, MOON_THOSE };
+void moon_draw_part(u16 *fb, const MoonSky *s, u16 turn, int part);
 Rect moon_rect(void);
+void moon_mark(Mask *m);               /* the same, but round */
 
 /* What is said round it (around.h): what the phase is called, how much of it
  * is lit, and where in the sky it is to be looked for; the time and the

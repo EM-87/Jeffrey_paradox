@@ -7,7 +7,7 @@
 
 /* Where gba.ld has each in the cartridge; and they all go to one place. */
 #define PART(name) extern const u32 __load_start_part_##name[], __load_stop_part_##name[];
-PART(digits) PART(sundial) PART(earth) PART(moon) PART(sand) PART(dawn) PART(map) PART(organ)
+PART(digits) PART(sundial) PART(earth) PART(moon) PART(sand) PART(dawn) PART(map) PART(planets)
 extern u32 __iwram_end[];
 
 void part_in(int part)
@@ -15,13 +15,13 @@ void part_in(int part)
     static const struct { const u32 *from, *to; } AT[PARTS] = {
 #define IS(which, name) [which] = {__load_start_part_##name, __load_stop_part_##name}
         IS(PART_DIGITS, digits), IS(PART_SUNDIAL, sundial), IS(PART_EARTH, earth), IS(PART_MOON, moon),
-        IS(PART_SAND, sand), IS(PART_DAWN, dawn), IS(PART_MAP, map), IS(PART_ORGAN, organ),
+        IS(PART_SAND, sand), IS(PART_DAWN, dawn), IS(PART_MAP, map), IS(PART_PLANETS, planets),
     };
     static u8 in;                    /* the one that is */
     if (part == in) return;
     /* The organ's is the interrupt's (sound.c): it leaves off before it
      * goes, which is a couple of frames, if it is not just then silent. */
-    if (in == PART_ORGAN) {
+    if (in == PART_PLANETS) {
         sound_unsung();
         while (sound_singing()) {}
     }

@@ -64,8 +64,9 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
   sombra sobre claro.
 - [ ] El globo se gira a voluntad, con inercia, y rueda hasta la ciudad que se elige.
 - [ ] Desde los polos, sin el anillo de horas y más grande.
-- [ ] Planetas: inercia al soltar, los sonidos de Kepler, todo el tiempo del universo como
-  en la 40.45, y algún premio, como un sonido al alinearse.
+- [x] Planetas: inercia al soltar, los sonidos de Kepler y algún premio: copas al alinearse,
+  los anillos y el Sol encendidos en un acorde, y B, que lleva al siguiente.
+- [ ] Planetas: todo el tiempo del universo, como en la 40.45.
 - [ ] Dígitos: el color a elegir (celeste, blanco, verde y rojo); una letra más ligera en
   la imprenta; el Lumitime, fuera.
 - [ ] Tarjetas: más grandes y más juntas, y las bisagras más discretas.
@@ -76,7 +77,9 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
 
 **Lo demás**
 
-- [ ] Un motor de sonido que calcule en la consola las campanas, el tictac y los planetas.
+- [x] Un motor de sonido que calcule en la consola lo que cantan los planetas. Las campanas
+  y el tictac salen de las mismas fórmulas, pero ya calculados (`tools/gen_sounds.py`): en
+  directo gastarían de quince a cuarenta veces más batería y sonarían igual.
 - [x] Tictac, bip y tarjetas, encendidos de fábrica.
 - [x] Nochevieja, escondida: sin ajuste y siempre puesta. En español con uvas; en inglés,
   cuenta atrás y confeti.

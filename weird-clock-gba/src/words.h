@@ -33,6 +33,8 @@ char *w_figures(char *p, int minute_of_day);
 
 void fmt_date(char *buf, const DateTime *t);              /* "sáb 26 dic" */
 void fmt_day(char *buf, int y, int m, int d, int weekday);/* the same, or "26 dic" */
+char *w_date(char *p, int wday, int month, int day);       /* of the day of the week given, or, less than 0, of none */
+char *w_year(char *p, int year);                          /* as civil.h's history has it: "1582", "44 a. C." */
 /* How long until something: "dentro de 7 h 40 min", "dentro de 3 días"; or,
  * where there is no room for that, "en 7 h 40 min". */
 char *w_in(char *p, u32 secs, int brief);

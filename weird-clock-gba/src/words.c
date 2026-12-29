@@ -47,14 +47,22 @@ char *w_hour(char *p, int m)
     return hours12 ? w_str(w_str(p, " "), HALF_OF(m)) : p;
 }
 
-void fmt_day(char *buf, int y, int m, int d, int weekday)
+char *w_date(char *p, int wday, int m, int d)
 {
-    char *p = buf;
-    if (weekday) { p = w_str(p, DAY_3[lang][civil_weekday(civil_days(y, m, d))]); *p++ = ' '; }
+    if (wday >= 0) { p = w_str(p, DAY_3[lang][wday]); *p++ = ' '; }
     p = w_num(p, d);
     *p++ = ' ';
-    p = w_str(p, MONTH_3[lang][m - 1]);
-    *p = 0;
+    return w_str(p, MONTH_3[lang][m - 1]);
+}
+
+char *w_year(char *p, int y)
+{
+    return y > 0 ? w_num(p, y) : w_str(w_num(p, 1 - y), T(" a. C.", " BC"));
+}
+
+void fmt_day(char *buf, int y, int m, int d, int weekday)
+{
+    *w_date(buf, weekday ? civil_weekday(civil_days(y, m, d)) : -1, m, d) = 0;
 }
 
 void fmt_date(char *buf, const DateTime *t) { fmt_day(buf, t->year, t->month, t->day, 1); }

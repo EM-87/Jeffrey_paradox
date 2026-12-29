@@ -202,11 +202,29 @@ void sound_roll(u32 at, int turn)
 
 void sound_sing(const Part *p)
 {
-    NEEDS(PART_ORGAN);
+    NEEDS(PART_PLANETS);
     IME = 0;
     if (!running) start();
     organ_sing(&organ, p);
     mixer.organ = &organ;
+    IME = 1;
+}
+
+void sound_glasses(int n, int minor, int ms, int loud)
+{
+    NEEDS(PART_PLANETS);
+    IME = 0;
+    if (!running) start();
+    organ_glasses(&organ, n, minor, ms, loud);
+    mixer.organ = &organ;
+    IME = 1;
+}
+
+void sound_church(short *room)
+{
+    dma_fill16((u16 *)(void *)room, 0, ECHO_ROOM);
+    IME = 0;
+    organ.room = room;
     IME = 1;
 }
 

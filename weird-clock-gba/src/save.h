@@ -63,6 +63,7 @@ typedef struct {
     u8 chimes, bell;         /* what is struck of the hour, CHIME_*; and how, BELL_* */
     u8 hush;                 /* and by night: the same, softer, or not at all */
     u8 tick, beep, flips;    /* the tick, a digital beep (or two), the cards' clack */
+    u8 song;                 /* what the planets sing, wound */
     u8 no_rise;              /* the alarms as loud as they go from the start */
     u8 lang;                 /* which language it speaks (words.h) */
     u8 hours12;              /* the hours out of twelve, and which half of the day */

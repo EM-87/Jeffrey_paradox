@@ -17,6 +17,7 @@
 #include "song.h"
 
 #define ECHOES 4
+#define GLASSES 8
 #define ECHO_ROOM (1129 + 1447 + 1787 + 2143)       /* what the four take, two bytes each */
 
 typedef struct Organ {
@@ -31,7 +32,10 @@ typedef struct Organ {
     short echo[ECHOES];              /* how far round its own each of them is */
     int dull[ECHOES], said;          /* and what it gave back last; and all of them */
     int left;                        /* lots it goes on being sung for */
-    u8 going;                        /* all of it is to be gone, and fast */
+    u32 glass_at[GLASSES], glass_pace[GLASSES];              /* what is struck, over it: as the pipes */
+    int glass_high[GLASSES], glass_to[GLASSES];
+    u8 glass_in[GLASSES];            /* lots until it is */
+    u8 going;                        /* all of it is to be gone, and fast: lots left of that, + 1 */
     u8 on;                           /* there is something of it to be heard */
     u8 quiet;                        /* lots since there was */
 } Organ;
@@ -41,7 +45,11 @@ typedef struct Organ {
 void organ_sing(Organ *o, const Part *p);
 /* What is being sung, for so long yet, ms; and then no more. */
 void organ_rest(Organ *o, int ms);
-/* All of it gone, in a few hundredths of a second. */
+/* So many glasses struck, one after another, so many ms apart: a chord from
+ * the do in the middle of the piano's treble up, so loud of 256. */
+void organ_glasses(Organ *o, int n, int minor, int ms, int loud);
+/* All of it gone, the church too, in three hundredths of a second; and with
+ * that it has no church. */
 void organ_hush(Organ *o);
 /* The next lot, added to acc, MIX_N of them, in which there is nothing
  * else yet. Whether there is any more to come. */

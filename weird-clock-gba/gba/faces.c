@@ -7,8 +7,8 @@
 #include "../src/form.h"
 #include "../src/helloui.h"
 #include "../src/hemisphere.h"
+#include "../src/flight.h"
 #include "../src/moon.h"
-#include "../src/orrery.h"
 #include "../src/placeui.h"
 #include "../src/setclock.h"
 #include "../src/settings.h"
@@ -61,7 +61,7 @@ void place_changed(void)
 /* What every face does with the buttons it has no use for: L and R the face
  * before and after, the sides the cards beside, START the settings. Whether
  * any was pressed. */
-static int face_keys(void)
+int face_keys(void)
 {
     if (in.hit & (K_L | K_R)) {
         sd.face = (u8)face_beside(sd.face, (in.hit & K_R) ? 1 : -1);
@@ -565,55 +565,16 @@ static void hemisphere_keys(void)
 
 const Card HEMI_CARD = {hemisphere_draw, hemisphere_update, hemisphere_keys, 0, ON_SKY};
 
-/* And on the other two they wind the days: as many from today. A day a
- * press, and held, a day a pass, doubling every so many passes up to a
- * most; and A today, wound back the same way: from a day a pass, doubling
- * every three, and slowing to a quarter of what is left, so that it gathers
- * speed and comes in to land. */
-typedef struct {
-    long days;
-    int held;                    /* passes ↑ or ↓ has been held */
-    int home;                    /* passes since A, on the way back to today; 0 if not */
-    long goal;                   /* or to another day, as many from today */
-} Trip;
-
 static long today(void) { return (long)(face_secs() / 86400); }
 
-static void trip_keys(Trip *t, long first, long last, int passes, int most)
-{
-    unsigned dir = in.held & (K_UP | K_DOWN);
-    if (dir == K_UP || dir == K_DOWN) {
-        t->home = 0;
-        long step = 0;
-        if (t->held == 0) step = 1;
-        else if (t->held >= 10) {
-            int k = (t->held - 10) / passes;
-            step = 1L << (k > most ? most : k);
-        }
-        t->held++;
-        t->days += dir == K_UP ? step : -step;
-        if (today() + t->days > last) t->days = last - today();
-        if (today() + t->days < first) t->days = first - today();
-    } else t->held = 0;
-    if ((in.hit & K_A) && t->days) { t->home = 1; t->goal = 0; }
-    if (t->home && !dir && !starting()) {
-        long left = t->days < t->goal ? t->goal - t->days : t->days - t->goal;
-        long speed = 1L << (t->home / 3 > 13 ? 13 : t->home / 3);
-        long landing = (left + 3) / 4;
-        long step = speed < landing ? speed : landing;
-        t->days += t->days > t->goal ? -step : step;
-        t->home = t->days != t->goal ? t->home + 1 : 0;
-    }
-}
-
 /* The Moon: as it is held in the sky while it is up, and as at its highest
- * otherwise, or on another day. A picture of it takes some six frames, and
- * so many a second are to be seen while it turns or the days go by; when
- * they no longer do it is worked out when it comes up and goes down. */
-static Trip moon_trip;
+ * otherwise, or on another day: ↑ and ↓ wind them, as the planets' (flight.h).
+ * When it comes up and goes down is worked out once they are still. */
+static Flight moon_fly;
 static long moon_drawn;          /* the day that is on the screen */
 static MoonSky moon_seen;
 static u16 moon_turn;            /* as it is held there */
+static int moon_those;           /* whose turn it is of its pixels, while it moves */
 static MoonNote moon_said;
 static int moon_shadow;          /* how much of an eclipse there is to tell of, or -1; and when */
 static long long moon_shadow_at;
@@ -622,9 +583,19 @@ static long long moon_shadow_at;
 #define MOON_FIRST 0L
 #define MOON_LAST 36524L
 
-static long long moon_when(void) { return place_to_utc(&PLACES[sd.place], face_secs()) + (long long)moon_trip.days * 86400; }
+static long long moon_when(void) { return place_to_utc(&PLACES[sd.place], face_secs()) + (moon_fly.at * 86400 >> 16); }
 
-static u16 moon_held(void) { return !moon_trip.days && moon_seen.alt > 0 ? moon_seen.lean : 0; }
+/* The day it is there, from today. */
+static long moon_days(void)
+{
+    if (!(moon_fly.at & (A_DAY - 1))) return (long)(moon_fly.at / A_DAY);
+    long long utc = moon_when();
+    return (long)((u32)(utc + place_offset_utc(&PLACES[sd.place], utc) * 60) / 86400) - today();
+}
+
+static int moon_still(void) { return moon_fly.how == FLY_STILL && !moon_fly.way; }
+
+static u16 moon_held(void) { return !moon_fly.at && moon_seen.alt > 0 ? moon_seen.lean : 0; }
 
 static int moon_minute(long long utc)
 {
@@ -637,7 +608,7 @@ static int moon_words(int times, Rect *dirty)
     const Place *p = &PLACES[sd.place];
     MoonNote m = {place_name(p), moon_name(moon_seen.phase), moon_seen.lit};
     DateTime t;
-    m.days = (int)moon_trip.days;
+    m.days = (int)moon_drawn;
     if (!m.days) { m.alt = moon_seen.alt; m.az = moon_seen.az; }
     m.minute = (int)(face_secs() % 86400 / 60);
     civil_from_days((int)today(), &t.year, &t.month, &t.day);
@@ -647,6 +618,21 @@ static int moon_words(int times, Rect *dirty)
     m.set = moon_said.set;
     m.next = moon_said.next;
     if (moon_shadow >= 0) { m.eclipse = moon_shadow + 1; m.eclipse_at = moon_minute(moon_shadow_at); }
+    if (moon_said.place && (moon_fly.speed > 3 || moon_fly.speed < -3)) {
+        /* Too fast to be read: which moon it is, and of what day, by turns. */
+        if (moon_those) {
+            m.phase = moon_said.phase;
+            m.lit = moon_said.lit;
+            m.eclipse = moon_said.eclipse;
+            m.eclipse_at = moon_said.eclipse_at;
+        } else {
+            m.days = moon_said.days;
+            m.year = moon_said.year;
+            m.month = moon_said.month;
+            m.day = moon_said.day;
+            m.other_year = moon_said.other_year;
+        }
+    }
     if (!times) { m.rise = m.set = MOON_UNSAID; m.next = -1; }
     else if (times > 0) {
         /* This time that it is up, or the next; or of another day, that day's. */
@@ -669,53 +655,91 @@ static void moon_picture(void)
 {
     const Place *p = &PLACES[sd.place];
     long long utc = moon_when(), from = utc - 7200, to = utc + 86400;
-    if (moon_trip.days) {
-        u32 day = (u32)(today() + moon_trip.days);
+    moon_drawn = moon_days();
+    if (moon_drawn) {
+        u32 day = (u32)(today() + moon_drawn);
         from = place_to_utc(p, day * 86400u);
         to = place_to_utc(p, (day + 1) * 86400u);
     }
     moon_shadow = moon_eclipse(from, &moon_shadow_at);
     if (moon_shadow >= 0 && moon_shadow_at >= to) moon_shadow = -1;
-    if (moon_shadow >= 0 && moon_trip.days) utc = moon_shadow_at;
+    if (moon_shadow >= 0 && moon_drawn && moon_fly.how == FLY_STILL) utc = moon_shadow_at;
     moon_sky(utc, p->lat, p->lon, &moon_seen);
-    moon_drawn = moon_trip.days;
     sky_minute = face_secs() / 60;
+}
+
+/* To an instant: slowly at the end, for the Earth's shadow to be seen coming
+ * over it. */
+static void moon_to(long long utc)
+{
+    long long from = place_to_utc(&PLACES[sd.place], face_secs());
+    flight_to(&moon_fly, (s64)((utc - from) * A_DAY / 86400), FLY_SHADOW);
+}
+
+/* It has come to rest: on a day, if it is not on one; and if that has an
+ * eclipse, the hours there are to it go by as well. */
+static void moon_lands(int how)
+{
+    if (how == FLY_SHADOW) moon_fly.at = (s64)moon_days() * A_DAY;
+    moon_picture();
+    if (how != FLY_SHADOW && moon_shadow >= 0 && moon_drawn) {
+        moon_to(moon_shadow_at);
+        moon_picture();
+    }
+}
+
+/* Held, a moon a second; and from three on, faster and faster. */
+static float moon_most(int held)
+{
+    float v = 30;
+    if (moon_fly.how != FLY_HELD) return 1e6f;
+    for (int ms = 3000; ms < held && v < 4000; ms += 100) v *= 1.17f;
+    return v;
 }
 
 static void moon_open(void)
 {
     Rect dirty[MOON_LINES];
     /* Switched on, from a month ago. */
-    if (starting()) { moon_trip.days = -29; moon_trip.home = 1; }
+    if (starting()) { moon_fly.at = -29 * A_DAY; flight_to(&moon_fly, 0, FLY_THERE); }
     fill_rect(back, ALL, MOON_PAGE);
     moon_picture();
     moon_turn = moon_held();
     moon_draw(back, &moon_seen, moon_turn);
     moon_said = (MoonNote){0};
-    moon_words(!moon_trip.home, dirty);
+    moon_words(moon_still(), dirty);
 }
 
 static void moon_update(void)
 {
-    int minute = face_secs() / 60 != sky_minute, gone = moon_trip.days != moon_drawn;
-    int still = !moon_trip.home && !(in.held & (K_UP | K_DOWN));
-    int times = moon_said.rise == MOON_UNSAID && moon_said.set == MOON_UNSAID;
+    int minute = face_secs() / 60 != sky_minute, how = moon_fly.how, gone = 0;
+    if (!starting()) {
+        s64 now = (s64)today() * A_DAY;
+        gone = flight_step(&moon_fly, (in.frames * 16743 + 500) / 1000, moon_most(moon_fly.held),
+                           MOON_FIRST * (s64)A_DAY - now, MOON_LAST * (s64)A_DAY - now);
+    }
+    int still = moon_still(), times = moon_said.rise == MOON_UNSAID && moon_said.set == MOON_UNSAID;
     if (!minute && !gone && moon_turn == moon_held() && !(times && still)) {
         if (still) in.rest = AT_REST;
         return;
     }
     Rect dirty[MOON_LINES];
     int n = 0;
-    if (minute || gone || moon_turn != moon_held()) {
-        if (minute || gone) moon_picture();
+    int turning = moon_turn != moon_held();
+    if (minute || gone || turning) {
+        if (gone && moon_fly.how == FLY_STILL) moon_lands(how);
+        else if (minute || gone) moon_picture();
         /* Round to how it is held there: a third of the way at a time. */
         int left = (short)(moon_held() - moon_turn);
         moon_turn = (u16)(left > -400 && left < 400 ? moon_held() : moon_turn + left / 3);
-        moon_draw(back, &moon_seen, moon_turn);
-        mark(moon_rect());
+        int moves = moon_fly.how != FLY_STILL || moon_turn != moon_held();
+        moon_draw_part(back, &moon_seen, moon_turn, !moves ? MOON_ALL : (moon_those ^= 1) ? MOON_THOSE : MOON_THESE);
         n = moon_words(gone ? 0 : minute && still ? 1 : -1, dirty);
     } else n = moon_words(1, dirty);
+    /* What is said goes before the ball: the screen is being read by the time
+     * that is over. */
     for (int i = 0; i < n; i++) mark(dirty[i]);
+    if (minute || gone || turning) moon_mark(&to_screen);
 }
 
 /* To the next eclipse from the day that is shown, or that is on its way, but
@@ -723,85 +747,24 @@ static void moon_update(void)
 static void moon_to_eclipse(void)
 {
     const Place *p = &PLACES[sd.place];
-    long after = moon_trip.home ? moon_trip.goal : moon_trip.days;
-    long long at = place_to_utc(p, (u32)(today() + after + 1) * 86400u) - 60;
+    long long at = place_to_utc(p, (u32)(today() + moon_days() + 1) * 86400u) - 60;
+    if (moon_fly.how == FLY_SHADOW) at = place_to_utc(p, face_secs()) + (moon_fly.goal * 86400 >> 16) + 43200;
     int grade;
     do grade = moon_eclipse(at + 60, &at); while (grade == EC_DUSK);
     if (grade < 0) { help_wanted(); return; }
-    moon_trip.goal = (long)((at + place_offset_utc(p, at) * 60) / 86400) - today();
-    moon_trip.home = 1;
+    moon_to(at);
 }
 
 static void moon_keys(void)
 {
     if (face_keys()) return;
+    unsigned dir = in.held & (K_UP | K_DOWN);
+    flight_wound(&moon_fly, dir == K_UP ? 1 : dir == K_DOWN ? -1 : 0);
+    if ((in.hit & K_A) && moon_fly.at) flight_to(&moon_fly, 0, FLY_THERE);
     if (in.hit & K_B) moon_to_eclipse();
-    trip_keys(&moon_trip, MOON_FIRST, MOON_LAST, 24, 2);
 }
 
 const Card MOON_CARD = {moon_open, moon_update, moon_keys, 0, ON_SKY};
-
-/* The planets. */
-static Trip orr_trip;
-static long orr_drawn;
-static OrreryDate orr_said;
-static Rect orr_at[ORRERY_PARTS];    /* where the bodies are drawn */
-/* The Gregorian calendar carried back, and kept within the years 1 to 2999,
- * Standish's table's. */
-#define ORR_FIRST (-730119L)     /* 0001-01-01, days from 2000 */
-#define ORR_LAST (365242L)       /* 2999-12-31 */
-
-static int orrery_put(Rect *dirty, int first)
-{
-    sky_minute = face_secs() / 60;
-    orr_drawn = orr_trip.days;
-    long day = today() + orr_trip.days;
-    OrrerySky s;
-    orrery_sky(place_to_utc(&PLACES[sd.place], face_secs()) + (long long)orr_trip.days * 86400, &s);
-    OrreryDate d;
-    civil_from_days((int)day, &d.year, &d.month, &d.day);
-    d.wday = civil_weekday((int)day);
-    d.offset = orr_trip.days;
-    d.aligned = s.aligned;
-    /* They leave where they were, and nothing else is touched. */
-    if (!first) for (int i = 0; i < ORRERY_PARTS; i++) { stage_copy(back, plain, orr_at[i]); mark(orr_at[i]); }
-    orrery_draw(back, &s, orr_at);
-    if (!first) for (int i = 0; i < ORRERY_PARTS; i++) mark(orr_at[i]);
-    return orrery_write(back, &orr_said, &d, dirty);
-}
-
-static void orrery_open(void)
-{
-    Rect dirty[ORRERY_LINES];
-    /* Switched on, from a year ago: once round for us, and here. */
-    if (starting()) { orr_trip.days = -365; orr_trip.home = 1; }
-    orrery_draw_still(back);
-    stage_copy(plain, back, orrery_rect());
-    orr_said = (OrreryDate){0};
-    orrery_put(dirty, 1);
-}
-
-static void orrery_update(void)
-{
-    if (face_secs() / 60 == sky_minute && orr_trip.days == orr_drawn) {
-        if (!orr_trip.home) in.rest = AT_REST;
-        return;
-    }
-    Rect dirty[ORRERY_LINES];
-    int n = orrery_put(dirty, 0);
-    for (int i = 0; i < n; i++) mark(dirty[i]);
-}
-
-/* Held, to some twenty years a pass, which is some three frames: a month in
- * three seconds, a century in six. */
-static void orrery_keys(void)
-{
-    if (face_keys()) return;
-    trip_keys(&orr_trip, ORR_FIRST, ORR_LAST, 8, 13);
-    if (in.hit & K_B) help_wanted();
-}
-
-const Card ORRERY_CARD = {orrery_open, orrery_update, orrery_keys, 0, ON_NIGHT};
 
 /* ---- the settings ------------------------------------------------------------------ */
 

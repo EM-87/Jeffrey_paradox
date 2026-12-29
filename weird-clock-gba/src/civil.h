@@ -24,6 +24,10 @@ int civil_days_in_month(int year, int month);
 /* Days since 2000-01-01 and back. */
 int civil_days(int year, int month, int day);
 void civil_from_days(int days, int *year, int *month, int *day);
+/* The date people went by then: the Julian one until the 4th of October of
+ * 1582, the day after which was the 15th; and the years as astronomers count
+ * them, nought being 1 BC. */
+void history_from_days(int days, int *year, int *month, int *day);
 /* 0 = Sunday. */
 int civil_weekday(int days);
 

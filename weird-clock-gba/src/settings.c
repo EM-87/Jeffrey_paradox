@@ -17,12 +17,12 @@ static const u8 FIRST[TABS + 1] = {ST_TIME, ST_THEME, ST_CHIMES, ST_LOOK, ST_SLE
 static const char *const ROW_NAME[LANGUAGES][ST_ROWS] = {
     {"Hora", "Lugar", "Ciudad 1", "Ciudad 2", "Ciudad 3", "Ciudad 4", "Idioma",
      "Tema", "Forma", "Horas", "Números", "Segundero", "Fecha", "Sol y luna",
-     "Campanadas", "Campana", "Tictac", "Bip", "Tarjetas", "Alarmas",
+     "Campanadas", "Campana", "Tictac", "Bip", "Tarjetas", "Planetas", "Alarmas",
      "Aspecto", "Atenuar", "Sonidos", "Desde las", "Hasta las",
      "Dormir ahora", "Dormir sola", "Ahorro"},
     {"Time", "Place", "City 1", "City 2", "City 3", "City 4", "Language",
      "Theme", "Shape", "Hours", "Numerals", "Second hand", "Date", "Sun and moon",
-     "Hourly bells", "Bell style", "Tick", "Beep", "Flip cards", "Alarms",
+     "Hourly bells", "Bell style", "Tick", "Beep", "Flip cards", "Planets", "Alarms",
      "Look", "Dim", "Sounds", "From", "Until",
      "Sleep now", "Auto sleep", "Battery saver"}};
 
@@ -121,6 +121,7 @@ static int change(SettingsUI *u, SaveData *d, int by)
     case ST_TICK: d->tick = !d->tick; return SET_KEPT;
     case ST_BEEP: d->beep = turn(d->beep, BEEPS, by); return SET_KEPT;
     case ST_FLIPS: d->flips = !d->flips; return SET_HEARD;
+    case ST_SONG: d->song = !d->song; return SET_HEARD;
     case ST_RISE: d->no_rise = !d->no_rise; return SET_KEPT;
     case ST_HUSH: d->hush = turn(d->hush, HUSHES, by); return SET_HEARD;
     case ST_NAP: d->nap = turn(d->nap, NAPS, by); return SET_KEPT;
@@ -226,6 +227,7 @@ static const char *value(const SaveData *d, int row, u32 now, char *buf)
     case ST_TICK: return d->tick ? FORM_ON : FORM_OFF;
     case ST_BEEP: return BEEP_NAME[lang][d->beep % BEEPS];
     case ST_FLIPS: return d->flips ? FORM_ON : FORM_OFF;
+    case ST_SONG: return d->song ? FORM_ON : FORM_OFF;
     case ST_RISE: return RISE_NAME[lang][d->no_rise & 1];
     case ST_HUSH: return HUSH_NAME[lang][d->hush % HUSHES];
     case ST_NAP: return NAP_NAME[lang][d->nap % NAPS];
@@ -290,6 +292,7 @@ static int note(const SaveData *d, int row, u32 now, int source, char *p)
     case ST_TICK: *w_str(p, T("con las agujas", "with the hands")) = 0; break;
     case ST_BEEP: *w_str(p, T("con los dígitos", "with the digits")) = 0; break;
     case ST_FLIPS: *w_str(p, T("de los dígitos", "of the digits")) = 0; break;
+    case ST_SONG: *w_str(p, T("cantan al girarlos", "they sing as they turn")) = 0; break;
     case ST_RISE: *w_str(p, d->no_rise ? T("fuertes desde ya", "loud from the start") :
                                          T("suben en un minuto", "louder over a minute")) = 0; break;
     case ST_SAVER: *w_str(p, T("solo suenan las alarmas", "only the alarms sound")) = 0; break;

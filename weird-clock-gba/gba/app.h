@@ -3,8 +3,9 @@
  * another.
  *
  *   main.c      the frame, what rings, and which card the buttons are for
- *   faces.c     the clock's faces: hands, digits, sundial, earth, moon,
- *               orrery; and its settings
+ *   faces.c     the clock's faces: hands, digits, sundial, earth and moon;
+ *               and its settings
+ *   planets.c   and the last of them, the planets, and what they sing
  *   watches.c   the stopwatch, the countdown and the hourglass
  *   agenda.c    the alarms, the calendar and its days, their editors, and
  *               the notes on their day
@@ -90,6 +91,10 @@ void go(int mode, int how);
 void go_card(int mode, int how);
 #define IS_FACE(m) ((m) == MODE_CLOCK || (m) == MODE_DIGITAL || (m) == MODE_SUNDIAL || \
                     (m) == MODE_HEMI || (m) == MODE_MOON || (m) == MODE_ORRERY)
+/* The buttons that do the same on all of them: whether it was one. */
+int face_keys(void);
+/* The planets' card is going: they are to be silent before another comes. */
+void planets_leave(void);
 /* The mode of the clock's face, as saved; and the colour behind the card
  * there is. */
 int face_mode(void);
@@ -188,6 +193,7 @@ void cards_turned(unsigned cells);   /* the digits' that begin to, a bit each */
 void hands_wound(long long before, long long after, int hand);     /* seconds Q8; WIND_* */
 void click(int times);
 void cuckoo(void);
+int planets_loud(void);              /* of 256; or 0, they are not to be heard */
 void cheated(void);
 /* What the settings' row is about, and an alarm's sound, to choose by. */
 void chimes_example(int row);

@@ -60,8 +60,8 @@ static inline __attribute__((always_inline)) u32 ink_at(const Row *w, const u16 
 }
 
 /* Two at a time, which are as far from the middle, or nearly, and face us as
- * much. */
-HOT_IN(PART_MOON) static void moon_row(u16 *to, int pairs, const Row *w, const u16 *ground)
+ * much; or of each two, the first or the second. */
+static inline __attribute__((always_inline)) void pairs_of(u16 *to, int pairs, const Row *w, const u16 *ground, int first, int second)
 {
     u32 at = w->at, step = w->step;
     int lit = w->lit, far = w->far, dfar = w->dfar;
@@ -69,14 +69,18 @@ HOT_IN(PART_MOON) static void moon_row(u16 *to, int pairs, const Row *w, const u
         const Far *f = &w->by[far >> FAR_SHIFT];
         u32 nod = f->nod;
         int facing = f->facing, smooth = (facing >> 16) + (lit >> 6), up = facing & 0xFFFF;
-        *to++ = (u16)ink_at(w, ground, at + nod, smooth, up);
+        if (first) *to = (u16)ink_at(w, ground, at + nod, smooth, up);
         at += step;
-        *to++ = (u16)(ink_at(w, ground, at + nod, smooth, up) >> 16);
+        if (second) to[1] = (u16)(ink_at(w, ground, at + nod, smooth, up) >> 16);
         at += step;
+        to += 2;
         lit += w->dlit;
         far += dfar; dfar += 8;
     } while (--pairs);
 }
+HOT_IN(PART_MOON) static void moon_row(u16 *to, int pairs, const Row *w, const u16 *ground) { pairs_of(to, pairs, w, ground, 1, 1); }
+HOT_IN(PART_MOON) static void moon_these(u16 *to, int pairs, const Row *w, const u16 *ground) { pairs_of(to, pairs, w, ground, 1, 0); }
+HOT_IN(PART_MOON) static void moon_those(u16 *to, int pairs, const Row *w, const u16 *ground) { pairs_of(to, pairs, w, ground, 0, 1); }
 
 static int dot3(const short *a, const short *b) { return (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) >> 14; }
 
@@ -112,7 +116,20 @@ static void prepare(Row *w, const short *sun, const short *east, const short *no
     for (int i = 0; i < GLOWS; i++) w->glow[i] = (u8)(earth + ((64 - earth) * moon_glow[i] >> 6));
 }
 
-__attribute__((noinline)) static void moon_ball(u16 *fb, const MoonSky *s, u16 turn, int every)
+/* The edge of a row, by how much of each pixel the ball covers: from the
+ * first that is not whole, on both sides; and only those whose turn it is,
+ * if they go by turns. */
+HOT_IN(PART_MOON) static void moon_edge(u16 *row, int x, int half, int left, int parity, int turns)
+{
+    for (; x <= half; x++) {
+        int share = (((left - x * x) * (65536 / (2 * MOON_R)) >> 8) + 4) >> 3;
+        if (((parity + x) & turns) != 0) continue;
+        row[x] = blend_spread(MOON_PAGE, spread(row[x]), share);
+        if (x) row[-x] = blend_spread(MOON_PAGE, spread(row[-x]), share);
+    }
+}
+
+__attribute__((noinline)) static void moon_ball(u16 *fb, const MoonSky *s, u16 turn, int part)
 {
     Row w;
     short sun[3], east[3], north[3];
@@ -131,7 +148,7 @@ __attribute__((noinline)) static void moon_ball(u16 *fb, const MoonSky *s, u16 t
     w.dlit = 2 * across;
     const int out = MOON_R * MOON_R + MOON_R;
     NEEDS(PART_MOON);
-    for (int y = -MOON_R; y <= MOON_R; y += every) {
+    for (int y = -MOON_R; y <= MOON_R; y += part == MOON_ROWS ? 2 : 1) {
         int half = moon_half[y + MOON_R][0];
         u16 *row = fb + (MOON_Y + y) * SCR_W + MOON_X, *from = row - half;
         /* From an even pixel of the chequer. */
@@ -141,15 +158,10 @@ __attribute__((noinline)) static void moon_ball(u16 *fb, const MoonSky *s, u16 t
         w.far = x * (x + 1) + y * y;
         w.dfar = 4 * x + 6;
         u16 before = from[-1];
-        moon_row(row + x, (half - x + 2) >> 1, &w, moon_ground);
+        (part == MOON_THESE ? moon_these : part == MOON_THOSE ? moon_those : moon_row)(row + x, (half - x + 2) >> 1, &w, moon_ground);
         from[-1] = before;
         row[half + 1] = MOON_PAGE;
-        /* Its edge, by how much of each pixel it covers. */
-        for (x = moon_half[y + MOON_R][1]; x <= half; x++) {
-            int a = (out - x * x - y * y) * (65536 / (2 * MOON_R)) >> 8;
-            row[x] = blend(MOON_PAGE, row[x], a);
-            if (x) row[-x] = blend(MOON_PAGE, row[-x], a);
-        }
+        moon_edge(row, moon_half[y + MOON_R][1], half, out - y * y, y + part, part >= MOON_THESE);
     }
 }
 
@@ -165,9 +177,14 @@ typedef struct {
 
 /* A row of it. Of what is less than a level, a half or none by turns, so that
  * it is as smooth as it was. */
-HOT_NEAR_IN(PART_MOON) static void shade_row(u16 *p, int n, int far, int dfar, u32 odd, const Shade *s)
+HOT_NEAR_IN(PART_MOON) static void shade_row(u16 *p, int n, int far, int dfar, u32 odd, const Shade *s, int among, int wait)
 {
-    for (; n; n--, p++, odd = ~odd) {
+    for (; n; n--, p++, odd = ~odd, among++) {
+        if (among & wait) {
+            far += dfar;
+            dfar += 2;
+            continue;
+        }
         u32 c = *p, k = s->left[far >> s->shift], half = odd & 128;
         u32 r = ((c & 31) * (k & 1023) + 64 + half) >> 8;
         u32 g = ((c >> 5 & 31) * (k >> 10 & 1023) + 64 + half) >> 8;
@@ -204,7 +221,7 @@ static u32 shade_left(int d, int dark, int dusk, int in)
     return left;
 }
 
-__attribute__((noinline)) static void moon_shade(u16 *fb, const MoonSky *s, u16 turn, int every)
+__attribute__((noinline)) static void moon_shade(u16 *fb, const MoonSky *s, u16 turn, int part)
 {
     Shade h;
     short at[3];
@@ -219,21 +236,29 @@ __attribute__((noinline)) static void moon_shade(u16 *fb, const MoonSky *s, u16 
     for (int i = 0; i < SHADES; i++)
         h.left[i] = shade_left((int)isqrt((u32)(h.first + (i << h.shift) + (1 << h.shift >> 1))), dark, dusk, in);
     NEEDS(PART_MOON);
-    for (int y = -MOON_R; y <= MOON_R; y += every) {
+    for (int y = -MOON_R; y <= MOON_R; y += part == MOON_ROWS ? 2 : 1) {
         int half = moon_half[y + MOON_R][0], dx = -half - cx, dy = y - cy;
         shade_row(fb + (MOON_Y + y) * SCR_W + MOON_X - half, 2 * half + 1, dx * dx + dy * dy - h.first, 2 * dx + 1,
-                  (half + y) & 1 ? ~0u : 0, &h);
+                  (half + y) & 1 ? ~0u : 0, &h, y - half + part, part < MOON_THESE ? 0 : 1);
     }
 }
 
-void moon_draw_rows(u16 *fb, const MoonSky *s, u16 turn, int every)
+void moon_draw_part(u16 *fb, const MoonSky *s, u16 turn, int part)
 {
-    moon_ball(fb, s, turn, every);
-    if (s->dusk) moon_shade(fb, s, turn, every);
+    moon_ball(fb, s, turn, part);
+    if (s->dusk) moon_shade(fb, s, turn, part);
 }
-void moon_draw(u16 *fb, const MoonSky *s, u16 turn) { moon_draw_rows(fb, s, turn, 1); }
+void moon_draw(u16 *fb, const MoonSky *s, u16 turn) { moon_draw_part(fb, s, turn, MOON_ALL); }
 
 Rect moon_rect(void) { return (Rect){MOON_X - MOON_R - 1, MOON_Y - MOON_R - 1, MOON_X + MOON_R + 2, MOON_Y + MOON_R + 2}; }
+
+void moon_mark(Mask *m)
+{
+    for (int y = -MOON_R; y <= MOON_R; y++) {
+        int half = moon_half[y + MOON_R][0] + 1;
+        mask_add_rect(m, (Rect){MOON_X - half, MOON_Y + y, MOON_X + half + 1, MOON_Y + y + 1});
+    }
+}
 
 /* ---- what is said round it ------------------------------------------------------ */
 

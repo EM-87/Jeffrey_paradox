@@ -30,7 +30,8 @@ SECTIONS
 
     .text : {
         *(EXCLUDE_FILE(*libgcc.a:_divsi3.o *libgcc.a:_udivsi3.o *libgcc.a:_arm_addsubdf3.o
-                       *libgcc.a:_arm_muldivdf3.o *libgcc.a:_arm_cmpdf2.o *libgcc.a:_arm_fixdfsi.o) .text .text.*)
+                       *libgcc.a:_arm_muldivdf3.o *libgcc.a:_arm_cmpdf2.o *libgcc.a:_arm_fixdfsi.o
+                       *libgcc.a:_muldi3.o) .text .text.*)
         *(.gnu.linkonce.t.*)
         . = ALIGN(4);
     } > rom
@@ -55,6 +56,9 @@ SECTIONS
         *libgcc.a:_arm_muldivdf3.o(.text .text.*)
         *libgcc.a:_arm_cmpdf2.o(.text .text.*)
         *libgcc.a:_arm_fixdfsi.o(.text .text.*)
+        /* The long multiplication too: wound, the planets and what they sing
+         * are a few hundred of them in every picture. */
+        *libgcc.a:_muldi3.o(.text .text.*)
         . = ALIGN(4);
         __iwram_end = .;
     } > iwram AT> rom
@@ -66,7 +70,7 @@ SECTIONS
     __parts_lma = __iwram_lma + SIZEOF(.iwram);
     OVERLAY : AT (__parts_lma)
     {
-        .part_organ   { *(.part.PART_ORGAN)   . = ALIGN(4); }
+        .part_planets   { *(.part.PART_PLANETS)   . = ALIGN(4); }
         .part_digits  { *(.part.PART_DIGITS)  . = ALIGN(4); }
         .part_sundial { *(.part.PART_SUNDIAL) . = ALIGN(4); }
         .part_earth   { *(.part.PART_EARTH)   . = ALIGN(4); }

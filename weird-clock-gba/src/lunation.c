@@ -230,7 +230,7 @@ HOT_NEAR_IN(PART_MOON) static void halve(u16 *to, const u16 *from, int down, int
 Rect lunation_draw_hub(u16 *fb, u16 *room, const MoonDay *d, int fine)
 {
     fill_rect(room, moon_rect(), MOON_PAGE);
-    moon_draw_rows(room, &d->sky, 0, fine ? 1 : 2);
+    moon_draw_part(room, &d->sky, 0, fine ? MOON_ALL : MOON_ROWS);
     NEEDS(PART_MOON);
     for (int y = -HUB; y <= HUB; y++) {
         int w = (int)isqrt((u32)((HUB + 1) * (HUB + 1) - y * y));

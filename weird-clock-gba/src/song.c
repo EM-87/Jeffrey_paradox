@@ -1,45 +1,52 @@
 /* song.c — see song.h. */
 #define SONG_DATA
 #include "song.h"
-#include <math.h>
+#include "render.h"
 
 extern const u8 SONG_BYTES[];        /* fonts.S: the waves, and then the pulls */
 
 /* An orbit (KeplerVoices.ORBITS): where its planet was in it, how fast that
  * goes, and what bends it; how lopsided it is; and the note of its mean
- * speed. What moves is by the thousand years, but for the first, in 2^-40 of
- * a turn a day. */
-typedef struct { u32 at; s64 rate; float bend[4], lopsided[5]; int note; float drift[2]; } Orbit;
+ * speed. What moves goes by the eight thousand years, Q30, but for the
+ * first, in 2^-40 of a turn a day. */
+typedef struct { u32 at; s64 rate; int bend[4], lopsided[5], note, drift[2]; } Orbit;
 
 #define RAD_TURN(r) ((u32)(s64)((r) / 6.283185307179586 * 4294967296.0))
 #define RAD_RATE(r) ((s64)((r) / 6.283185307179586 / 365250.0 * 1099511627776.0))
-#define TO_OCTAVES 873.81333f        /* of a cent */
+#define TO_OCTAVES 873.81333         /* of a cent */
+/* The app's are by the thousand years: radians, from their square on; what
+ * has no measure; and cents. */
+#define BY_(v, to) ((int)((v) * (to) * 1073741824.0))
+#define BEND(a, b, c, d) {BY_(a, 64 / 6.283185307179586), BY_(b, 512 / 6.283185307179586), \
+                          BY_(c, 4096 / 6.283185307179586), BY_(d, 32768 / 6.283185307179586)}
+#define LOPSIDED(a, b, c, d, e) {BY_(a, 1), BY_(b, 8), BY_(c, 64), BY_(d, 512), BY_(e, 4096)}
+#define DRIFT(a, b) {(int)((a) * 8 * TO_OCTAVES), (int)((b) * 64 * TO_OCTAVES)}
 
 static const Orbit ORBIT[PIPES] = {
     {RAD_TURN(5.535163718695), RAD_RATE(213.1939718819),
-     {-0.01033086838127f, -0.003629454161808f, -0.0003716514286053f, 0},
-     {0.0555688178f, -0.00379837167f, -0.000454414284f, -0.000121356641f, -1.20405881e-05f},
-     CENTS(-12890.1287), {0.0519595876f, 0.00991679363f}},
+     BEND(-0.01033086838127, -0.003629454161808, -0.0003716514286053, 0),
+     LOPSIDED(0.0555688178, -0.00379837167, -0.000454414284, -0.000121356641, -1.20405881e-05),
+     CENTS(-12890.1287), DRIFT(0.0519595876, 0.00991679363)},
     {RAD_TURN(0.3494004848408), RAD_RATE(529.6530253765),
-     {-0.001241269579698f, 0.000238803357865f, 1.872618547556e-05f, 0},
-     {0.0484830985f, 0.00169091349f, 4.25519243e-05f, 3.11560691e-05f, 3.62531429e-06f},
-     CENTS(-11315.4272), {-0.0102147466f, -0.00209929948f}},
+     BEND(-0.001241269579698, 0.000238803357865, 1.872618547556e-05, 0),
+     LOPSIDED(0.0484830985, 0.00169091349, 4.25519243e-05, 3.11560691e-05, 3.62531429e-06),
+     CENTS(-11315.4272), DRIFT(-0.0102147466, -0.00209929948)},
     {RAD_TURN(0.3381730722043), RAD_RATE(3340.53494187),
-     {0.0001399762602459f, -0.0001204319930643f, -2.542257078257e-05f, -1.96312862162e-06f},
-     {0.0934019044f, 0.000905687144f, -8.09088667e-06f, -4.73516713e-07f, -1.23646211e-08f},
-     CENTS(-8127.15529), {-0.000171400646f, -6.4235004e-06f}},
+     BEND(0.0001399762602459, -0.0001204319930643, -2.542257078257e-05, -1.96312862162e-06),
+     LOPSIDED(0.0934019044, 0.000905687144, -8.09088667e-06, -4.73516713e-07, -1.23646211e-08),
+     CENTS(-8127.15529), DRIFT(-0.000171400646, -6.4235004e-06)},
     {RAD_TURN(6.240047819684), RAD_RATE(6283.019681326),
-     {-0.0002942623024093f, -0.0001125417704444f, -3.794141776663e-05f, -3.377623900625e-06f},
-     {0.0167073086f, -0.000415701173f, -9.58298894e-06f, 8.60706291e-07f, 5.36401062e-08f},
-     CENTS(-7033.524), {-0.00468843885f, -0.000946717622f}},
+     BEND(-0.0002942623024093, -0.0001125417704444, -3.794141776663e-05, -3.377623900625e-06),
+     LOPSIDED(0.0167073086, -0.000415701173, -9.58298894e-06, 8.60706291e-07, 5.36401062e-08),
+     CENTS(-7033.524), DRIFT(-0.00468843885, -0.000946717622)},
     {RAD_TURN(0.880003782071), RAD_RATE(10213.28463395),
-     {0.002334557972323f, 7.211253594279e-05f, 3.221394971301e-07f, -3.77662843019e-08f},
-     {0.00677189178f, -0.000477828123f, 9.76716712e-06f, 4.97752129e-07f, 1.95469347e-08f},
-     CENTS(-6192.43816), {0.000410084494f, 0.00010507282f}},
+     BEND(0.002334557972323, 7.211253594279e-05, 3.221394971301e-07, -3.77662843019e-08),
+     LOPSIDED(0.00677189178, -0.000477828123, 9.76716712e-06, 4.97752129e-07, 1.95469347e-08),
+     CENTS(-6192.43816), DRIFT(0.000410084494, 0.00010507282)},
     {RAD_TURN(3.050747209225), RAD_RATE(26087.87541658),
-     {9.969973752327e-06f, -4.68447206726e-06f, -1.146874493716e-06f, -6.702166331218e-08f},
-     {0.205632042f, 0.000204130328f, -2.84848803e-06f, -1.76194393e-07f, 4.55657666e-09f},
-     CENTS(-4568.9174), {-7.14958812e-05f, -1.99125881e-05f}},
+     BEND(9.969973752327e-06, -4.68447206726e-06, -1.146874493716e-06, -6.702166331218e-08),
+     LOPSIDED(0.205632042, 0.000204130328, -2.84848803e-06, -1.76194393e-07, 4.55657666e-09),
+     CENTS(-4568.9174), DRIFT(-7.14958812e-05, -1.99125881e-05)},
 };
 
 /* What pulls at Mars and at the Earth: how much, from where, how fast. */
@@ -55,12 +62,11 @@ static const struct { u8 voice; int much; u32 at; s64 rate; } PULL[] = {
 #define LAST_DAY (365355LL * 65536)
 
 static s64 within(s64 day) { return day < FIRST_DAY ? FIRST_DAY : day > LAST_DAY ? LAST_DAY : day; }
-static float thousands(s64 day) { return (float)within(day) * (1.0f / (65536.0f * 365250.0f)); }
-
-static int lopsided(const Orbit *o, float x)        /* Q30 */
+/* A moment, by the eight thousand years, Q30: and of those, in less, it has
+ * no need for floats, which the console has none of. */
+static int ages(s64 day)
 {
-    const float *l = o->lopsided;
-    return (int)((l[0] + x * (l[1] + x * (l[2] + x * (l[3] + x * l[4])))) * Q30);
+    return (int)(within(day) * (s64)(1152921504606846976.0 / (65536.0 * 365250.0 * 8) + 0.5) >> 30);
 }
 
 /* log2(v / 2^30), Q20. */
@@ -89,33 +95,38 @@ static int pulled(int voice, s64 day)
     return (int)((s64)c * 1118 >> 16);               /* fiftieths of a cent */
 }
 
-int song_note(int voice, s64 day)
+static int note_of(int voice, s64 day, int x, int e)
 {
     const Orbit *o = &ORBIT[voice];
-    float x = thousands(day);
-    const float *b = o->bend;
-    float bent = x * x * (b[0] + x * (b[1] + x * (b[2] + x * b[3])));
-    u32 m = mean_at(o->at, o->rate, day) + (u32)(int)(bent * (4294967296.0f / 6.2831853f));
-    int e = lopsided(o, x);
-    /* Kepler's equation, as in orrery.c. */
-    int ek = (int)((float)e * (4.0f / 6.2831853f));
-    u32 ecc = m;
-    for (int i = voice == SING_MERCURY ? 13 : 8; i > 0; i--) ecc = m + (u32)mulq30(ek, sinq(ecc));
+    u32 m = mean_at(o->at, o->rate, day) + ((u32)mulq30(mulq30(x, x), series(o->bend, 4, x)) << 2);
+    u32 ecc = kepler(m, mulq30(e, (int)(4294967296.0 / 6.283185307179586)), voice == SING_MERCURY ? 13 : 8);
     const int one = 1 << 30;
     int n = (log2q((u32)(one - mulq30(e, e))) >> 1) - 2 * log2q((u32)(one - mulq30(e, cosq(ecc))));
-    n += o->note + (int)(x * (o->drift[0] + x * o->drift[1]) * TO_OCTAVES);
+    n += o->note + mulq30(x, o->drift[0] + mulq30(x, o->drift[1]));
     if (voice <= SING_JUPITER) n += pulled(voice, day);
     for (unsigned i = 0; i < sizeof PULL / sizeof PULL[0]; i++)
         if (PULL[i].voice == voice) n += mulq30(PULL[i].much, sinq(mean_at(PULL[i].at, PULL[i].rate, day)));
     return n;
 }
 
-int song_middle(int voice, s64 day)
+static int middle_of(int voice, int x, int e)
 {
     const Orbit *o = &ORBIT[voice];
-    float x = thousands(day), e = lopsided(o, x) / Q30, ee = e * e;
-    return o->note + (int)(x * (o->drift[0] + x * o->drift[1]) * TO_OCTAVES) -
-           (int)(ee * (1 + 0.3125f * ee) * (1048576.0f / 0.69314718f));
+    int ee = mulq30(e, e);
+    return o->note + mulq30(x, o->drift[0] + mulq30(x, o->drift[1])) -
+           mulq30(ee + mulq30(ee, mulq30(ee, BY_(0.3125, 1))), (int)(1048576 / 0.6931471805599453));
+}
+
+int song_note(int voice, s64 day)
+{
+    int x = ages(day);
+    return note_of(voice, day, x, series(ORBIT[voice].lopsided, 5, x));
+}
+
+int song_middle(int voice, s64 day)
+{
+    int x = ages(day);
+    return middle_of(voice, x, series(ORBIT[voice].lopsided, 5, x));
 }
 
 /* ---- who is in tune with whom ------------------------------------------------------ */
@@ -125,7 +136,7 @@ int song_middle(int voice, s64 day)
 static const u32 TONES[2][3] = {{0, PITCH(386.3137139), PITCH(701.9550009)}, {0, PITCH(315.641287), PITCH(701.9550009)}};
 #define PIANO PITCH(7.8205)          /* how far a piano's worst voice is from a true chord */
 #define LOOSE PITCH(12.0)            /* and how far one may be here to have to do with it */
-#define NEAR 25.0f                   /* from how far off the lamp begins to come up */
+#define NEAR CENTS(25.0)             /* from how far off the lamp begins to come up */
 #define DO_AT PITCH(628.0)           /* Venus, which hardly moves from her note, is a mi */
 #define FAR CENTS(1200.0)
 
@@ -245,45 +256,54 @@ int song_chord_name(int which, int *minor)
 
 /* ---- who sings what -------------------------------------------------------------------- */
 
-static float eased(float x)
+#define ALL 16384                    /* a share, Q14 */
+
+static int eased(int x)
 {
     if (x <= 0) return 0;
-    return x >= 1 ? 1 : x * x * (3 - 2 * x);
+    return x >= ALL ? ALL : (x * x >> 14) * (3 * ALL - 2 * x) >> 14;
 }
 
 /* How much of its song a planet sings at that pace: all of it, while the
  * most it slides is no more than a singer's vibrato does, and then as much
  * as keeps it to that; and none by the time it goes round once in six
  * pictures, when what is seen of it is no longer where it goes. */
-static float followed(int voice, s64 day, float pace, int ms)
+static int followed(int voice, int e, float pace, int ms)
 {
-    float turns = pace * (float)ORBIT[voice].rate * (1 / 1099511627776.0f);
-    if (turns < 0.001f) return 1;
-    int e = lopsided(&ORBIT[voice], thousands(day));
-    float swing = (float)(log2q((1u << 30) + (u32)e) - log2q((1u << 30) - (u32)e));
-    float slides = turns * swing * (6.2831853f / (2600.0f * TO_OCTAVES));
-    slides *= slides;
-    return (1 - eased((turns * (float)ms * 0.001f - 0.08f) * (1 / 0.0866667f))) / sqrtf(sqrtf(1 + slides * slides));
+    float round = pace * (float)ORBIT[voice].rate * (1 / 16777216.0f);
+    if (round < 66) return ALL;
+    if (round > 1e6f) return 0;
+    int turns = (int)round;                          /* a second, Q16 */
+    int gone = eased((int)((s64)turns * ms * 48396 >> 24) - 15124);
+    if (gone == ALL) return 0;
+    int swing = log2q((1u << 30) + (u32)e) - log2q((1u << 30) - (u32)e);
+    /* Of 2600 cents a second, Q10; and the fourth root of one and its fourth
+     * power, Q13. */
+    u32 slides = (u32)((s64)turns * swing * 743 >> 34), root = slides << 3;
+    if (slides < 4096) {
+        slides = slides * slides >> 10;
+        root = isqrt(isqrt((1u << 20) + slides * slides) << 16);
+    }
+    return ((ALL - gone) << 13) / (int)root;
 }
 
 void song_at(Song *s, s64 day, float pace, int ms, unsigned there, Part *p)
 {
-    float sung = 0;
-    int own[PIPES];
+    int sung = 0, own[PIPES], x = ages(day);
     unsigned themselves = 0;
     if (pace < 0) pace = -pace;
     for (int i = 0; i < PIPES; i++) {
-        float much = pace > 0 ? followed(i, day, pace, ms) : 1;
-        own[i] = song_note(i, day);
+        int e = series(ORBIT[i].lopsided, 5, x), much = followed(i, e, pace, ms);
+        own[i] = note_of(i, day, x, e);
         p->note[i] = own[i];
-        if (much < 1) {
-            int middle = song_middle(i, day);
-            p->note[i] = middle + (int)((float)(own[i] - middle) * much);
+        if (much < ALL) {
+            int middle = middle_of(i, x, e);
+            p->note[i] = middle + (int)((s64)(own[i] - middle) * much >> 14);
         }
         sung += much;
-        if (much > 0.99f) themselves |= 1u << i;
+        if (much > ALL * 99 / 100) themselves |= 1u << i;
         /* One that hums stands a little back from those that sing. */
-        p->open[i] = there >> i & 1 ? (short)((0.55f + 0.45f * much) * 16384) : 0;
+        p->open[i] = there >> i & 1 ? (short)((ALL * 55 + much * 45) / 100) : 0;
     }
     themselves &= there;
     u32 stands;
@@ -293,7 +313,7 @@ void song_at(Song *s, s64 day, float pace, int ms, unsigned there, Part *p)
     company(own, themselves, s->share);
     /* The lamp comes up as they come into tune, and goes down as they go too
      * far off to be told apart. */
-    float lit = eased((NEAR - (float)s->off / TO_OCTAVES) * (1 / (NEAR - 7.82f)));
-    p->bright = (short)((lit - (1 - sung / PIPES) * 0.8f) * 16384);
-    p->loud = 16384;
+    int lit = s->off >= NEAR ? 0 : eased((NEAR - s->off) * ALL / (NEAR - CENTS(7.82)));
+    p->bright = (short)(lit - (ALL - sung / PIPES) * 4 / 5);
+    p->loud = ALL;
 }
