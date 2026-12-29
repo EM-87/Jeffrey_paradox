@@ -1763,7 +1763,7 @@ class SettingsActivity : AppCompatActivity() {
          * What has been learnt of where the phone lives — see [Residence]:
          * null while it is not learning; how far along it is; or home, how
          * many nights it stands on and how sure, and whether its network is
-         * known; and of how many places.
+         * known; of how many places; and how they are kept — see [Rampart].
          */
         private fun residenceSummary(learned: Residence.Learned?): String {
             if (learned == null) return getString(R.string.pref_residence_off)
@@ -1777,7 +1777,8 @@ class SettingsActivity : AppCompatActivity() {
                 learned.networks.isEmpty() -> getString(R.string.pref_residence_found, home.nights, Math.round(home.accuracyM).toInt())
                 else -> getString(R.string.pref_residence_found_network, home.nights, Math.round(home.accuracyM).toInt())
             }
-            return getString(R.string.pref_residence_places, said, learned.count)
+            val how = if (Castle.kept(requireContext()) && Rampart.isSafe()) R.string.castle_chip else R.string.castle_none
+            return getString(R.string.pref_residence_places, said, learned.count, getString(how))
         }
 
         /** Asked once, because there is no undoing it. */

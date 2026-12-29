@@ -43,6 +43,7 @@ class ResidenceTest {
 
     @Before
     fun clean() {
+        KeysForTest.fresh()
         Residence.forget(context)
         Residence.unwatched()
     }
@@ -53,6 +54,7 @@ class ResidenceTest {
         Residence.forget(context)
         Residence.networkForTest = null
         Residence.linkForTest = null
+        KeysForTest.gone()
     }
 
     /** A day of the tests' calendar, at [hour] local time in a zone an hour ahead of UTC, as milliseconds. */
@@ -577,7 +579,7 @@ class ResidenceTest {
             return fragment.findPreference("pref_residence_seen")!!
         }
         fun row(): String = open().summary.toString()
-        fun of(places: Int, said: String) = context.getString(R.string.pref_residence_places, said, places)
+        fun of(places: Int, said: String) = context.getString(R.string.pref_residence_places, said, places, context.getString(R.string.castle_chip))
         assertFalse("nothing to forget, and pressed", open().isSelectable)
         assertEquals(context.getString(R.string.pref_residence_nothing), row())
         Residence.keepForTest(context, recent(nights(2, -1, HOME_LAT, HOME_LON)))

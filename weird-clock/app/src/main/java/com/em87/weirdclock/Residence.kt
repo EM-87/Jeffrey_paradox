@@ -33,7 +33,8 @@ import java.io.File
  * What is kept of all that is another matter, and is as little as will
  * do: no fix, ever, but the few places it has slept at, to within a block,
  * and a place nobody goes back to in thirty days is struck out — see
- * [Places]. It lies where no backup takes it — see [Castle].
+ * [Places]. It lies where no backup takes it, sealed with a key the
+ * phone's security chip keeps — see [Castle].
  *
  * What it does not go on: what other apps keep of where the phone has
  * been, which Android lets no app read of another's; and anybody who sells
@@ -310,6 +311,7 @@ internal object Residence {
     /** Everything it had learnt, gone, and the salt with it, so that nothing learnt from now on can be told to be of the same networks. */
     fun forget(context: Context) {
         synchronized(this) {
+            turns++
             Castle.raze(context)
             for (name in listOf(SALT_FILE) + BEFORE) File(context.noBackupFilesDir, name).delete()
             kept = null
@@ -483,9 +485,20 @@ internal object Residence {
     private fun dayOf(nowMs: Long): Long =
         Math.floorDiv(nowMs + java.util.TimeZone.getDefault().getOffset(nowMs) - DAY_MS / 2, DAY_MS)
 
-    /** [places] written down, or with none left, nothing; and the day the next is to be struck out booked. */
+    /**
+     * [places] written down, or with none left, nothing; and the day the
+     * next is to be struck out booked. Written [aside], so that what was
+     * to be written before is not, once there is something newer to write
+     * or it is all to be forgotten.
+     */
     private fun save(context: Context, places: Places, nowMs: Long) {
-        if (places.spots.isEmpty()) Castle.raze(context) else Castle.keep(context, places.written())
+        val turn = ++turns
+        if (places.spots.isEmpty()) {
+            Castle.raze(context)
+        } else {
+            val text = places.written()
+            aside { Castle.keep(context, text) { turn == turns } }
+        }
         learnt = null
         ThirtyDays.book(context, nowMs)
     }
@@ -619,9 +632,27 @@ internal object Residence {
     /** The last fix looked at, while the app runs: nothing writes it down. */
     private var newest: Sighting? = null
 
-    /** The places, read once and kept. */
+    /** How many times anything has been written down or wiped: only the last is still wanted. */
+    @Volatile
+    private var turns = 0
+
+    /**
+     * How anything is done that the security chip has a hand in: on a
+     * thread of its own, since the chip takes its time and there is a
+     * second hand going round. The tests' own does it there and then.
+     */
+    @Volatile
+    internal var aside: (() -> Unit) -> Unit = { Thread(it, "castle").start() }
+
+    /**
+     * What is kept, read before anybody asks for it, [aside] while the app
+     * is started, which has a great deal else to do — see [WeirdClockApp].
+     */
+    fun warm(context: Context) = aside { synchronized(this) { load(context) } }
+
+    /** The places, read once and kept. What opens and is not to be made out is wiped, and learning starts again. */
     private fun load(context: Context): Places = kept ?: run {
-        val places = fromBefore(context) ?: Castle.open(context)?.let { Places.read(it) } ?: Places()
+        val places = fromBefore(context) ?: Castle.open(context)?.let { Places.read(it) ?: Places().also { Castle.raze(context) } } ?: Places()
         kept = places
         places
     }
@@ -629,7 +660,8 @@ internal object Residence {
     /**
      * What a build before the thirty days left behind, if it is still
      * there: every fix of four months, to the centimetre. What they come to
-     * is kept, as little of it as there would have been, and they go.
+     * is kept, as little of it as there would have been, if the phone will
+     * keep it; and they go, whether it will or not.
      */
     private fun fromBefore(context: Context): Places? {
         val raw = File(context.noBackupFilesDir, BEFORE[0])
@@ -646,9 +678,8 @@ internal object Residence {
         } catch (e: java.io.IOException) {
             Places()
         }
-        if (places.spots.isEmpty() || Castle.keep(context, places.written())) {
-            for (name in BEFORE) File(context.noBackupFilesDir, name).delete()
-        }
+        if (places.spots.isNotEmpty()) Castle.keep(context, places.written())
+        for (name in BEFORE) File(context.noBackupFilesDir, name).delete()
         return places
     }
 

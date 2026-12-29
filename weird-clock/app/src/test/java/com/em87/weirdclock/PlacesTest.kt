@@ -46,6 +46,7 @@ class PlacesTest {
 
     @Before
     fun clean() {
+        KeysForTest.fresh()
         Residence.forget(context)
         Whereabouts.forget(context)
     }
@@ -56,6 +57,7 @@ class PlacesTest {
         Whereabouts.forget(context)
         Residence.networkForTest = null
         PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
+        KeysForTest.gone()
     }
 
     /** The day it is, noon to noon, in the tests' zone: Greenwich's. */
@@ -102,9 +104,11 @@ class PlacesTest {
         Whereabouts.remember(context, home!!.latitude, home.longitude)
         PreferenceManager.getDefaultSharedPreferences(context).edit().commit()
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        assertEquals("its block", listOf(Castle.FILE), filesWith("43.123", "5.767"))
+        val kept = Castle.open(context)!!
+        assertTrue("its block", "43.123" in kept && "5.767" in kept)
+        assertEquals("its block, for anybody to read", emptyList<String>(), filesWith("43.123", "5.767"))
         assertEquals("its door", emptyList<String>(), filesWith("43.1234", "5.7674", "43.1235", "5.7675"))
-        println("MEASURE all that is kept of seven nights: ${castle.length()} bytes: ${castle.readText().replace('\n', '|')}")
+        println("MEASURE all that is kept of seven nights: ${castle.length()} bytes, sealed: ${kept.replace('\n', '|')}")
         assertEquals("where it works from", 43.12, Whereabouts.written(context)!!.latitude, 0.0)
         assertEquals("where it works from", -5.77, Whereabouts.written(context)!!.longitude, 0.0)
     }
@@ -283,7 +287,7 @@ class PlacesTest {
         Residence.rereadForTest()
         RearmReceiver().onReceive(context, intent)
         assertEquals("the one that was due", listOf(41.0), Residence.placesForTest(context).spots.map { it.latitude })
-        assertFalse("the one that was due, on the phone", "40.000" in castle.readText())
+        assertFalse("the one that was due, on the phone", "40.000" in Castle.open(context)!!)
         val next = booked().single().triggerAtTime
         assertEquals("the next look, in days", 26.0, (next - SystemClock.elapsedRealtime()) / DAY_MS.toDouble(), 1.0)
         Residence.forget(context)
@@ -543,9 +547,11 @@ class PlacesTest {
 
     /**
      * "Con el castillo roto o vacío, el reloj funciona igual." Whatever is
-     * found where the places should be — nothing, rubbish, or something
-     * that is not a file and can be neither read nor written over — every
-     * face opens, looks at where it is, and tells the time.
+     * found where the places should be — nothing, rubbish, something
+     * sealed by somebody else, or something that is not a file and can be
+     * neither read nor written over — and whether or not the phone will
+     * give its key, every face opens, looks at where it is, and tells the
+     * time.
      */
     @Test
     fun `with the castle broken the clock is a clock`() {
@@ -554,9 +560,15 @@ class PlacesTest {
         val rubbish = ByteArray(3_000) { (it * 73 + 11).toByte() }
         for ((what, make) in listOf<Pair<String, () -> Unit>>(
             "empty" to { castle.writeText("") }, "rubbish" to { castle.writeBytes(rubbish) },
-            "a folder" to { castle.mkdir(); File(castle, "with something in it").writeText("x") }
+            "another's" to { castle.writeBytes(byteArrayOf('W'.code.toByte(), 'C'.code.toByte(), 2, 12) + rubbish) },
+            "a folder" to { castle.mkdir(); File(castle, "with something in it").writeText("x") },
+            "no key given" to {
+                Castle.keep(context, "places 1\nend\n")
+                (Rampart.keys as KeysForTest).says = java.security.ProviderException("not now")
+            }
         )) for (face in Face.values()) {
             castle.deleteRecursively()
+            KeysForTest.fresh()
             make()
             Residence.rereadForTest()
             prefs.edit().clear().putString(Prefs.FACE, face.key).putBoolean(Prefs.FACE_ASKED, true).putBoolean(Prefs.OVERLAY_ASKED, true).commit()

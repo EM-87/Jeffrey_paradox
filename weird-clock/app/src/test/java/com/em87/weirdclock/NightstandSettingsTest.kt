@@ -47,6 +47,7 @@ class NightstandSettingsTest {
             .putBoolean(Prefs.FACE_ASKED, true)
             .putString(Prefs.FACE, Face.ANALOG.key)
             .commit()
+        KeysForTest.fresh()
         Residence.forget(context)
         ShadowSettings.setCanDrawOverlays(true)
     }
@@ -57,6 +58,7 @@ class NightstandSettingsTest {
         Residence.forget(context)
         Residence.networkForTest = null
         Residence.linkForTest = null
+        KeysForTest.gone()
     }
 
     private fun root(look: (PreferenceFragmentCompat) -> Unit) {

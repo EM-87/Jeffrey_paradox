@@ -12,5 +12,9 @@ class WeirdClockApp : Application() {
     override fun onCreate() {
         super.onCreate()
         LastFall.listen(this)
+        // What has been learnt of home is wanted before the first screen is
+        // up, and opening it takes the security chip its time: see
+        // [Residence.warm].
+        if (Castle.kept(this)) Residence.warm(this)
     }
 }

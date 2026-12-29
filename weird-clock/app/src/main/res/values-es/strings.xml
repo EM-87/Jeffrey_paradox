@@ -589,7 +589,9 @@
     <string name="pref_residence_learning">Aún aprendiendo: %1$d de las %2$d noches que necesita.</string>
     <string name="pref_residence_found">Casa, tras %1$d noches, con %2$d m de margen.</string>
     <string name="pref_residence_found_network">Casa, tras %1$d noches, con %2$d m de margen; conoce su red.</string>
-    <string name="pref_residence_places">%1$s Sitios recordados: %2$d. Toca para olvidar.</string>
+    <string name="pref_residence_places">%1$s Sitios recordados: %2$d. %3$s Toca para olvidar.</string>
+    <string name="castle_chip">Cifrados, con la llave en la zona segura del procesador (TEE).</string>
+    <string name="castle_none">Este teléfono no tiene dónde guardar una llave: al cerrar el reloj se olvidan.</string>
     <string name="residence_forget_title">¿Olvidar dónde vives?</string>
     <string name="residence_forget_message">Se borran ahora los sitios y la última posición. Volverá a aprenderlo en tres noches.</string>
     <string name="residence_forget">Olvidar</string>

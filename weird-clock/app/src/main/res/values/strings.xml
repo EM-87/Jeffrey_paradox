@@ -601,7 +601,9 @@
     <string name="pref_residence_learning">Still learning: %1$d of the %2$d nights it needs.</string>
     <string name="pref_residence_found">Home, from %1$d nights, to within %2$d m.</string>
     <string name="pref_residence_found_network">Home, from %1$d nights, to within %2$d m; its own network known.</string>
-    <string name="pref_residence_places">%1$s Places in mind: %2$d. Touch to forget.</string>
+    <string name="pref_residence_places">%1$s Places in mind: %2$d. %3$s Touch to forget.</string>
+    <string name="castle_chip">Encrypted, with the key in the processor’s secure area (TEE).</string>
+    <string name="castle_none">This phone has nowhere to keep a key: closing the clock forgets them.</string>
     <string name="residence_forget_title">Forget where you live?</string>
     <string name="residence_forget_message">The places and the last position are wiped now. It will learn again in three nights.</string>
     <string name="residence_forget">Forget</string>
