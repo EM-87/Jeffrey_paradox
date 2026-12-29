@@ -77,6 +77,7 @@ SECTIONS
         .part_spin    { *(.part.PART_SPIN)    . = ALIGN(4); }
         .part_orb     { *(.part.PART_ORB)     . = ALIGN(4); }
         .part_deep    { *(.part.PART_DEEP)    . = ALIGN(4); }
+        .part_aside   { *(.part.PART_ASIDE)   . = ALIGN(4); }
         .part_moon    { *(.part.PART_MOON)    . = ALIGN(4); }
         .part_sand    { *(.part.PART_SAND)    . = ALIGN(4); }
         .part_dawn    { *(.part.PART_DAWN)    . = ALIGN(4); }

@@ -35,6 +35,22 @@ int stage_waiting(void);
  * from memory for it; and on again. */
 void stage_dark(int dark);
 
+/* A face may stand aside (aside.c). Its card goes on as if it were in the
+ * middle: what it keeps, in `cache` and in `plain`, is where it always was;
+ * and what it draws in the picture, or on the screen, it draws in these, so
+ * many pixels further along. What it marks, and what it has in to_screen, goes
+ * with it. */
+extern int stage_by;
+#define THERE(fb) ((fb) + stage_by)
+/* A whole picture of it, to where it stands. */
+void stage_put(const u16 *picture, u16 page);
+/* It is to stand there from now on, and there is to be nothing but it: in
+ * the picture at once, and on the screen at the next vertical blank, before
+ * anything else. row says what it has of each. */
+void stage_stand(int by, Rect (*row)(int y), u16 page);
+/* And what is beside it, which is always where it says, to go as well. */
+void mark_beside(Rect r);
+
 /* One buffer's rectangle to another. */
 void stage_copy(u16 *dst, const u16 *src, Rect r);
 /* All of it, moved by (dx, dy), the page's colour where nothing comes. */

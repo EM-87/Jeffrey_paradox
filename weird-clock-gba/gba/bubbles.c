@@ -209,6 +209,7 @@ int bubbles_sink(void)
 
 int bubbles_still(void)
 {
+    if (aside_side()) return 1;
     if (count < 0 || (count && face_secs() / 60 != minute)) return 0;
     for (int k = 0; k < CITIES; k++) if (b[k].there && (b[k].state != HERE || b[k].stale)) return 0;
     return 1;
@@ -216,7 +217,7 @@ int bubbles_still(void)
 
 void bubbles_step(void)
 {
-    if (gliding()) return;
+    if (gliding() || aside_side() || aside_quiet()) return;
     if (count < 0) { ask(); return; }
     if (!count) return;
     wait++;

@@ -101,9 +101,15 @@ int around_place(u16 *fb, const char *name, int lat, int lon, u16 c, u16 page, R
     return around_title(fb, name, where[0], where[1], c, page, dirty);
 }
 
+static u8 alone;
+void around_alone(int yes) { alone = (u8)yes; }
+
 Rect around_row(int y, int x0, int x1)
 {
-    if (y >= 3 && y < 46) {
+    if (alone) {
+        x0 = around_room(TOP_LEFT, y, y + 1).x1;
+        x1 = around_room(TOP_RIGHT, y, y + 1).x0;
+    } else if (y >= 3 && y < 46) {
         x0 = around_room(TOP_LEFT, y, y + 1).x1;
         x1 = around_room(TOP_RIGHT, y, y + 1).x0;
     } else if (y >= 130 && y < 157) x1 = around_room(LOW_RIGHT, y, y + 1).x0;
@@ -112,9 +118,10 @@ Rect around_row(int y, int x0, int x1)
 
 void around_restore(u16 *fb, const u16 *still, int x0, int x1)
 {
-    for (int y = 0; y < 46; y++) copy_rect(fb, still, around_row(y, x0, x1));
-    copy_rect(fb, still, (Rect){x0, 46, x1, 130});
-    for (int y = 130; y < SCR_H; y++) copy_rect(fb, still, around_row(y, x0, x1));
+    int top = alone ? SCR_H : 46, foot = alone ? SCR_H : 130;
+    for (int y = 0; y < top; y++) copy_rect(fb, still, around_row(y, x0, x1));
+    copy_rect(fb, still, (Rect){x0, top, x1, foot});
+    for (int y = foot; y < SCR_H; y++) copy_rect(fb, still, around_row(y, x0, x1));
 }
 
 void around_show(u16 *fb, const u16 *from, Rect r)

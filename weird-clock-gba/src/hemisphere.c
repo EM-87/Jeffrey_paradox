@@ -14,7 +14,7 @@
 
 #define SUN     HEX(0xFFC93C)
 #define YOU     HEX(0xFF4B4B)
-#define OFFICIAL HEX(0x5AA9FF)
+#define OFFICIAL HEMI_OFFICIAL
 #define MOON    HEX(0xD8DEEA)
 #define TICK    HEX(0x8A93A8)
 #define NUMERAL HEX(0xE8E8E8)
@@ -488,7 +488,7 @@ int hemi_write(u16 *fb, EarthNote *was, const EarthNote *now, Rect *dirty)
         *w_hour(buf, now->solar) = 0;
         dirty[n++] = around_line(fb, LOW_RIGHT, 134, 148, 146, buf, &F_BOLD, INK, SPACE);
     }
-    if (all) dirty[n++] = around_line(fb, LOW_RIGHT, 148, 158, 156, T("hora solar", "solar time"), &F_TINY, blend(YOU, INK, 40), SPACE);
+    if (all) dirty[n++] = around_line(fb, LOW_RIGHT, 148, 158, 156, T("hora solar", "solar time"), &F_TINY, HEMI_SOLAR, SPACE);
     *was = *now;
     return n;
 }

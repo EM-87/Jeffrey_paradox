@@ -7,6 +7,7 @@
 #include "sound.h"
 #include "sprites.h"
 #include "../src/alarmui.h"
+#include "../src/beside.h"
 #include "../src/dawn.h"
 #include "../src/form.h"
 #include "../src/mission.h"
@@ -68,14 +69,17 @@ static const char *name_of(int idx, int rem)
     return name[0] ? name : rem ? T("Nota", "Note") : T("Alarma", "Alarm");
 }
 
-u32 ring_next(const char **what)
+u32 ring_next(const char **what, int *kind)
 {
     u32 at = next_ring(), watch = watches_due();
+    *kind = at != NEVER ? RINGS_ALARM : RINGS_NOTHING;
     if (at != NEVER) *what = name_of(at < next.alarm_at ? first_back() : next.alarm, 0);
-    if (next.rem_at < at) { at = next.rem_at; *what = name_of(next.rem, 1); }
-    if (watch < at) { at = watch; *what = T("Cuenta atrás", "Countdown"); }
+    if (next.rem_at < at) { at = next.rem_at; *kind = RINGS_NOTE; *what = name_of(next.rem, 1); }
+    if (watch < at) { at = watch; *kind = RINGS_TIMER; *what = T("Cuenta atrás", "Countdown"); }
     return at;
 }
+
+u32 ring_wait(u32 at) { return at == next.alarm_at && at != NEVER ? rings_in(next.alarm) : at - now_secs; }
 
 u32 snooze_due(int alarm) { return again[alarm].at; }
 void snooze_drop(int alarm) { again[alarm].at = 0; }
@@ -114,7 +118,8 @@ static u32 dawn_due(void)
 
 u32 ring_wake(const char **what)
 {
-    u32 at = ring_next(what), day = dawn_due();
+    int kind;
+    u32 at = ring_next(what, &kind), day = dawn_due();
     return day < at ? day : at;
 }
 

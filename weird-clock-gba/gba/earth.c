@@ -16,6 +16,7 @@
 #include "app.h"
 #include "hw.h"
 #include "../src/around.h"
+#include "../src/beside.h"
 #include "../src/hemisphere.h"
 #include "../src/swing.h"
 
@@ -123,11 +124,47 @@ static void look_out(void)
     cities = world_any(&sd) ? world_cities(&sd, face_utc(), face_secs(), sun_now(), city) : 0;
 }
 
-static void write(const EarthNote *n)
+/* What there is to know of it, beside it: the hour that is large is the one
+ * this is a picture of. */
+static void write_beside(const EarthNote *n)
 {
+    static DayNight sky;
+    const Place *p = &PLACES[place_seen()];
+    if (aside_side() == ASIDE_TIME) {
+        char hour[16];
+        *w_hour(hour, n->clock) = 0;
+        aside_time(face_secs(), n->name, n->away, n->away ? hour : 0);
+        return;
+    }
+    daynight_of(&sky, place_seen(), time_seen());
+    long long utc = face_utc();
+    BesidePlace b = {
+        .name = n->name, .lat = n->lat, .lon = n->lon, .away = n->away,
+        .ahead = place_offset_utc(p, utc) - (n->away ? place_offset_utc(&PLACES[sd.place], utc) : 0),
+        .solar = n->solar, .clock = n->clock, .solar_ink = HEMI_SOLAR, .clock_ink = HEMI_OFFICIAL,
+        .shines = look.view == HEMI_GLOBE && !look.left, .sun = &sky};
+    civil_from_secs(time_seen(), &b.t);
+    beside_place(back, &b);
+    aside_mark();
+}
+
+/* All of it, or what is new. */
+static void write_down(const EarthNote *n, int all)
+{
+    if (!all && aside_quiet()) return;
+    if (aside_side()) { write_beside(n); return; }
     Rect dirty[HEMI_LINES];
+    if (all) said = (EarthNote){0};
     int k = hemi_write(back, &said, n, dirty);
-    for (int i = 0; i < k; i++) mark(dirty[i]);
+    for (int i = 0; i < k && !all; i++) mark(dirty[i]);
+}
+
+static EarthNote note_now(void) { return sw[DAY].at != 0 ? hemi_note_later(&note, sw[DAY].at) : note; }
+
+/* The face, and nothing of what is round it. */
+static void mark_face(void)
+{
+    for (int y = 0; y < SCR_H; y++) mask_add_rect(&to_screen, around_row(y, hemi_rect().x0, hemi_rect().x1));
 }
 
 /* ---- on the move --------------------------------------------------------------------- */
@@ -162,16 +199,18 @@ static struct {
 
 static void put(void)
 {
-    if (next.around) hemi_round(VRAM, back, next.around);
-    hemi_show(VRAM, back, &QUICK->ball, &next.b, next.edge, next.of);
-    hemi_dots(VRAM, &next.e, &next.b, next.k, city, cities, &QUICK->dots);
-    for (int i = 0; i < next.lines; i++) around_show(VRAM, back, next.dirty[i]);
+    u16 *to = THERE(VRAM);
+    const u16 *is = THERE(back);
+    if (next.around) hemi_round(to, is, next.around);
+    hemi_show(to, is, &QUICK->ball, &next.b, next.edge, next.of);
+    hemi_dots(to, &next.e, &next.b, next.k, city, cities, &QUICK->dots);
+    for (int i = 0; i < next.lines; i++) around_show(to, is, next.dirty[i]);
 }
 
 /* What moved it has said where: before the dots are, they are lifted. */
 static void put_down(void)
 {
-    hemi_lift(VRAM, &QUICK->dots);
+    hemi_lift(THERE(VRAM), &QUICK->dots);
     put();
 }
 
@@ -184,23 +223,23 @@ static void picture(void)
     const int r = next.b.r;
     if (!loose) {
         /* The first of them: the names go, and the moon. */
-        hemi_undress(back, plain);
+        hemi_undress(THERE(back), plain);
         QUICK->dots.n = 0;
         loose = 1;
         round_up = has_round;
         shown = (u8)hemi_radius(kept);
-        mark(hemi_rect());
+        mark_face();
     }
     int may = round_may();
     if (round_up && !(may && is_kept())) {
-        hemi_round(back, 0, next.around = shown + BALL_AIR);
+        hemi_round(THERE(back), 0, next.around = shown + BALL_AIR);
         round_up = 0;
     } else if (!round_up && may) {
         if (!is_kept()) keep_round();
-        hemi_round(back, plain, next.around = r + BALL_AIR);
+        hemi_round(THERE(back), plain, next.around = r + BALL_AIR);
         round_up = 1;
     }
-    if (r < shown) hemi_round(back, 0, next.around = r);
+    if (r < shown) hemi_round(THERE(back), 0, next.around = r);
     next.k = look;
     next.k.ring = look.ring && round_up;
     /* Going fast, it is seen as fast and not as fine. */
@@ -213,12 +252,14 @@ static void picture(void)
         stale = EDGES;
     next.of = r != shown ? 1 : EDGES;
     next.edge = r != shown ? 0 : stale ? turn % EDGES : -1;
-    if (next.edge >= 0) ball_edge(back, &next.b, next.edge, next.of);
+    if (next.edge >= 0) ball_edge(THERE(back), &next.b, next.edge, next.of);
     if (stale) stale--;
     shown = (u8)r;
     row = 0;
-    EarthNote n = sw[DAY].at != 0 ? hemi_note_later(&note, sw[DAY].at) : note;
-    next.lines = hemi_write(back, &said, &n, next.dirty);
+    EarthNote n = note_now();
+    next.lines = 0;
+    if (!aside_side() && !aside_quiet()) next.lines = hemi_write(back, &said, &n, next.dirty);
+    else write_down(&n, 0);
     stage_then(put_down);
 }
 
@@ -245,7 +286,7 @@ static int moved(void)
 static void dress(void)
 {
     Ball b = ball(&now);
-    hemi_dress(back, plain, &now, &b, look, city, cities);
+    hemi_dress(THERE(back), plain, &now, &b, look, city, cities);
     loose = 0;
     round_up = 1;
 }
@@ -263,7 +304,7 @@ static void draw_on(void)
     if (row < BALL_ROWS(b.r)) return;
     row = DRAWN;
     dress();
-    mark(hemi_rect());
+    mark_face();
 }
 
 /* ---- the card ------------------------------------------------------------------------------ */
@@ -291,16 +332,14 @@ static void hemisphere_draw(void)
     dye(&b);
     keep_round();
     fill_rect(back, (Rect){0, 0, SCR_W, SCR_H}, SPACE);
-    said = (EarthNote){0};
-    Rect dirty[HEMI_LINES];
-    hemi_write(back, &said, &n, dirty);
+    if (!aside_side()) write_down(&n, 1);
     if (arriving()) {
         ball_spin(&QUICK->ball, &b, BALL_COARSE);
         ball_edge(plain, &b, 0, 1);
         hemi_show(plain, 0, &QUICK->ball, &b, -1, 1);
-        hemi_undress(back, plain);
+        hemi_undress(THERE(back), plain);
         QUICK->dots.n = 0;
-        hemi_dots(back, &e, &b, look, city, cities, &QUICK->dots);
+        hemi_dots(THERE(back), &e, &b, look, city, cities, &QUICK->dots);
         loose = 0;
         round_up = 1;
         row = 0;
@@ -311,13 +350,40 @@ static void hemisphere_draw(void)
     }
 }
 
+/* With the sun, if it stands to one side in the middle, further out than there
+ * is anything of the face. The cities' names may be out there as well: they
+ * are put where there is room for them without it. */
+static void hemisphere_says(int how)
+{
+    int anew = how == SAYS_ALL;
+    if (how == SAYS_NOTHING) {
+        int out = 0;
+        for (int i = 0; i < cities; i++) {
+            Rect w = hemi_word(city[i].slot), top = around_row(w.y0, 0, 0), foot = around_row(w.y1 - 1, 0, 0);
+            out |= w.x0 < top.x0 || w.x0 < foot.x0 || w.x1 > top.x1 || w.x1 > foot.x1;
+        }
+        if (row != DRAWN || loose || !out) return;
+        dress();
+        mark_face();
+        return;
+    }
+    EarthNote n = note_now();
+    write_down(&n, anew);
+    if (aside_side() || !round_up) return;
+    for (int left = 0; left < 2; left++) {
+        Rect r = {left ? hemi_rect().x0 : AROUND_X + AROUND_R + 1, 46, left ? AROUND_X - AROUND_R - 1 : hemi_rect().x1, 130};
+        copy_rect(back, plain, r);
+        if (!anew) mark(r);
+    }
+}
+
 static void hemisphere_update(void)
 {
     if (in.second && face_secs() / 60 != minute) {
         look_out();
         Look k = hemi_look(&now, sd.hemi_view, !sd.no_ring);
         if (k.left != look.left) roll_to(k);
-        if (sw[DAY].how == SWING_HOME) write(&note);
+        if (sw[DAY].how == SWING_HOME) write_down(&note, 0);
         if (row == DRAWN) row = 0;
     }
     if (starting()) return;          /* it is about to come rolling */
@@ -331,7 +397,7 @@ static void elsewhere(void)
 {
     look_out();
     roll_to(hemi_look(&now, sd.hemi_view, !sd.no_ring));
-    if (sw[DAY].how == SWING_HOME) write(&note);
+    if (sw[DAY].how == SWING_HOME) write_down(&note, 0);
     row = 0;
 }
 
@@ -375,4 +441,4 @@ static void hemisphere_keys(void)
     } else face_keys();
 }
 
-const Card HEMI_CARD = {hemisphere_draw, hemisphere_update, hemisphere_keys, 0, ON_SKY};
+const Card HEMI_CARD = {hemisphere_draw, hemisphere_update, hemisphere_keys, 0, ON_SKY, hemisphere_says};

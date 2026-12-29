@@ -10,6 +10,7 @@ u16 plain[SCR_W * SCR_H] EWRAM_BSS;
 static const Rect ALL = {0, 0, SCR_W, SCR_H};
 
 Mask to_screen;
+int stage_by;
 static Rect pending[40];
 static int npending;
 static int lit;                  /* the bitmap is on: something has been put on it */
@@ -37,6 +38,13 @@ void stage_page(u16 page)
 }
 
 void mark(Rect r)
+{
+    r.x0 += stage_by;
+    r.x1 += stage_by;
+    mark_beside(rect_clip(r, ALL));
+}
+
+void mark_beside(Rect r)
 {
     if (rect_empty(r)) return;
     if (npending == (int)(sizeof pending / sizeof *pending)) { mark_all(); return; }
@@ -68,17 +76,58 @@ void stage_shift(u16 *dst, const u16 *src, int dx, int dy, u16 page)
         dma_copy16(dst + y * SCR_W + to.x0, src + (y - dy) * SCR_W + to.x0 - dx, to.x1 - to.x0);
 }
 
+void stage_put(const u16 *picture, u16 page)
+{
+    if (stage_by) stage_shift(back, picture, stage_by, 0, page);
+    else stage_copy(back, picture, ALL);
+}
+
+/* What a face that has moved had of each row; from where to where it is; and
+ * whether the screen has yet to be told. */
+static struct { u8 x0, x1; } had[SCR_H] EWRAM_BSS;
+static int moved_by, moving;
+static u16 moved_on;
+
+static void rows_move(u16 *fb)
+{
+    for (int y = 0; y < SCR_H; y++, fb += SCR_W) {
+        int x0 = had[y].x0, x1 = had[y].x1, to0 = x0 + moved_by, to1 = x1 + moved_by;
+        if (to0 < 0) { x0 -= to0; to0 = 0; }
+        if (to1 > SCR_W) { x1 -= to1 - SCR_W; to1 = SCR_W; }
+        if (to1 <= to0) to0 = to1 = 0;
+        else if (moved_by < 0) dma_copy16(fb + to0, fb + x0, to1 - to0);
+        else if (moved_by > 0) dma_copy16_back(fb + to0, fb + x0, to1 - to0);
+        dma_fill16(fb, moved_on, to0);
+        dma_fill16(fb + to1, moved_on, SCR_W - to1);
+    }
+}
+
+void stage_stand(int by, Rect (*row)(int y), u16 page)
+{
+    for (int y = 0; y < SCR_H; y++) {
+        Rect r = row(y);
+        had[y].x0 = (u8)r.x0;
+        had[y].x1 = (u8)r.x1;
+    }
+    moved_by = by - stage_by;
+    moved_on = page;
+    stage_by = by;
+    rows_move(back);
+    moving = 1;
+}
+
 static void (*then)(void);
 void stage_then(void (*put)(void)) { then = put; }
 
 void present(void)
 {
     if (dim_now() != behind_dim) stage_page(behind);
+    if (moving) { moving = 0; rows_move(VRAM); }
     for (int i = 0; i < npending; i++) stage_copy(VRAM, back, pending[i]);
     npending = 0;
     if (to_screen.y0 < to_screen.y1) {
         for (int y = to_screen.y0; y < to_screen.y1; y++) {
-            int lo = to_screen.lo[y], n = to_screen.hi[y] - lo + 1;
+            int lo = to_screen.lo[y] + stage_by, n = to_screen.hi[y] + stage_by - lo + 1;
             if (n > 0) dma_copy16(VRAM + y * SCR_W + lo, back + y * SCR_W + lo, n);
         }
         mask_clear(&to_screen);
@@ -94,7 +143,7 @@ void present(void)
     }
 }
 
-int stage_waiting(void) { return npending || then || to_screen.y0 < to_screen.y1; }
+int stage_waiting(void) { return moving || npending || then || to_screen.y0 < to_screen.y1; }
 
 void stage_dark(int dark)
 {

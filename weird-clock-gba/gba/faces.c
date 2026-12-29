@@ -2,12 +2,14 @@
  * settings and the screen that sets the time (app.h). */
 #include "app.h"
 #include "sprites.h"
+#include "../src/beside.h"
 #include "../src/daynight.h"
 #include "../src/digital.h"
 #include "../src/form.h"
 #include "../src/helloui.h"
 #include "../src/hemisphere.h"
 #include "../src/flight.h"
+#include "../src/lunation.h"
 #include "../src/moon.h"
 #include "../src/placeui.h"
 #include "../src/setclock.h"
@@ -60,16 +62,16 @@ void place_changed(void)
 }
 
 /* What every face does with the buttons it has no use for: L and R the face
- * before and after, the sides the cards beside, START the settings. Whether
- * any was pressed. */
+ * before and after, the sides the cards beside, or first to one side itself,
+ * START the settings. Whether any was pressed. */
 int face_keys(void)
 {
     if (in.hit & (K_L | K_R)) {
         sd.face = (u8)face_beside(sd.face, (in.hit & K_R) ? 1 : -1);
         save_now();
         go(face_mode(), DISSOLVE);
-    } else if (in.hit & K_LEFT) go_card(MODE_CALENDAR, FROM_LEFT);
-    else if (in.hit & K_RIGHT) go_card(MODE_ALARMS, FROM_RIGHT);
+    } else if (in.hit & K_LEFT) { if (!aside_go(-1)) go_card(MODE_CALENDAR, FROM_LEFT); }
+    else if (in.hit & K_RIGHT) { if (!aside_go(1)) go_card(MODE_ALARMS, FROM_RIGHT); }
     else if (in.hit & K_START) go(MODE_SETTINGS, FROM_BELOW);
     else return 0;
     return 1;
@@ -184,9 +186,22 @@ static void clock_settle(void)
     u16 at[HANDS];
     stage_copy(cache, plain, ALL);
     party_dress();
-    stage_copy(back, cache, ALL);
+    stage_put(cache, PAGE_BG);
     clock_hands(at);
     hands_draw(at);
+}
+
+/* Beside it: the day, or the time, that is on the dial, wound or not. */
+static u32 told, told_at;        /* the minute, and the one it was told at */
+static void clock_says(int how)
+{
+    if (how == SAYS_NOTHING) return;
+    told = shown_secs / 60;
+    told_at = face_secs() / 60;
+    if (aside_side() == ASIDE_DAY) {
+        daynight_of(&sky, sd.place, shown_secs);
+        aside_day(shown_secs, &sky);
+    } else if (aside_side() == ASIDE_TIME) aside_time(shown_secs, place_name(&PLACES[sd.place]), 0, 0);
 }
 
 static void clock_draw(void)
@@ -232,6 +247,7 @@ static void clock_update(void)
     u16 at[HANDS];
     clock_hands(at);
     hands_move(at);
+    if (aside_side() && !aside_quiet() && (told != shown_secs / 60 || told_at != face_secs() / 60)) clock_says(SAYS_NEWS);
     bubbles_step();
     if (bubbles_still()) in.rest = (short)hands_rest();
 }
@@ -257,7 +273,7 @@ static void clock_keys(void)
     if (wind_busy(&wind)) hands_wound(was, t + wind.x, wind.hand);
 }
 
-const Card CLOCK_CARD = {clock_draw, clock_update, clock_keys, clock_settle, ON_PAPER};
+const Card CLOCK_CARD = {clock_draw, clock_update, clock_keys, clock_settle, ON_PAPER, clock_says};
 
 /* ---- the digits ------------------------------------------------------------------ */
 
@@ -653,7 +669,61 @@ static int moon_minute(long long utc)
     return (int)((utc + 30) / 60 + place_offset_utc(&PLACES[sd.place], utc)) % 1440;
 }
 
-static int moon_words(int times, Rect *dirty)
+/* What days it is new and full next, from the one it is shown on: looked for
+ * once it is still. */
+static void moon_turns(int day, int *renewed, int *full)
+{
+    static Lunation l EWRAM_BSS;
+    static int of = NO_DAY, at, new_on, full_on;
+    if (of != day || at != sd.place) {
+        of = day;
+        at = sd.place;
+        lunation_of(day, &PLACES[at], &l);
+        new_on = l.on[NEW_MOON] == day ? day : l.on[QUARTERS];
+        if (l.on[FULL_MOON] < day) lunation_of(l.on[QUARTERS], &PLACES[at], &l);
+        full_on = l.on[FULL_MOON];
+    }
+    *renewed = new_on;
+    *full = full_on;
+}
+
+/* It says so, round it or beside it; or not yet: and that is what is said from
+ * now on. All of it, or what is new. */
+static void moon_say(MoonNote m, int all)
+{
+    if (all) moon_said = (MoonNote){0};
+    if (!all && aside_quiet()) ;
+    else if (aside_side() == ASIDE_DAY) {
+        int renewed = NO_DAY, full = NO_DAY;
+        if (moon_still()) moon_turns((int)(today() + m.days), &renewed, &full);
+        beside_moon(back, &m, moon_seen.km, renewed, full);
+        aside_mark();
+    } else if (aside_side() == ASIDE_TIME) {
+        /* What it does next; or of another day, which, and how much there was
+         * of it. */
+        char day[24], lit[24] = "", *p;
+        const char *where = m.place;
+        int when = m.next == 1 ? m.rise : m.next == 0 ? m.set : -1;
+        if (when >= 0) *w_hour(w_str(lit, m.next ? T("sale ", "rises ") : T("se pone ", "sets ")), when) = 0;
+        if (m.days) {
+            fmt_day(day, m.year, m.month, m.day, 1);
+            for (p = day; *p; p++) { }
+            if (m.other_year) *w_num(w_str(p, " "), m.year) = 0;
+            *w_str(w_num(lit, m.lit), T(" % de luna", " % moon")) = 0;
+            where = day;
+        }
+        aside_time(face_secs(), where, m.days != 0, lit);
+    } else {
+        Rect dirty[MOON_LINES];
+        int n = moon_write(back, &moon_said, &m, dirty);
+        for (int i = 0; i < n && !all; i++) mark(dirty[i]);
+    }
+    moon_said = m;
+}
+
+static void moon_says(int how) { if (how != SAYS_NOTHING) moon_say(moon_said, how == SAYS_ALL); }
+
+static void moon_words(int times)
 {
     const Place *p = &PLACES[sd.place];
     MoonNote m = {place_name(p), moon_name(moon_seen.phase), moon_seen.lit};
@@ -696,7 +766,7 @@ static int moon_words(int times, Rect *dirty)
         if (up && rise == NEVER_MOON) m.rise = MOON_UNSAID;
         if (!up && rise == NEVER_MOON) m.set = MOON_UNSAID;
     }
-    return moon_write(back, &moon_said, &m, dirty);
+    moon_say(m, 0);
 }
 
 /* An eclipse is told of a day before, and until its dark is gone. Another day
@@ -750,15 +820,14 @@ static float moon_most(int held)
 
 static void moon_open(void)
 {
-    Rect dirty[MOON_LINES];
     /* Switched on, from a month ago. */
     if (starting()) { moon_fly.at = -29 * A_DAY; flight_to(&moon_fly, 0, FLY_THERE); }
     fill_rect(back, ALL, MOON_PAGE);
     moon_picture();
     moon_turn = moon_held();
-    moon_draw(back, &moon_seen, moon_turn);
+    moon_draw(THERE(back), &moon_seen, moon_turn);
     moon_said = (MoonNote){0};
-    moon_words(moon_still(), dirty);
+    moon_words(moon_still());
 }
 
 static void moon_update(void)
@@ -774,8 +843,8 @@ static void moon_update(void)
         if (still) in.rest = AT_REST;
         return;
     }
-    Rect dirty[MOON_LINES];
-    int n = 0;
+    /* What is said goes before the ball: the screen is being read by the time
+     * that is over. */
     int turning = moon_turn != moon_held();
     if (minute || gone || turning) {
         if (gone && moon_fly.how == FLY_STILL) moon_lands(how);
@@ -784,13 +853,10 @@ static void moon_update(void)
         int left = (short)(moon_held() - moon_turn);
         moon_turn = (u16)(left > -400 && left < 400 ? moon_held() : moon_turn + left / 3);
         int moves = moon_fly.how != FLY_STILL || moon_turn != moon_held();
-        moon_draw_part(back, &moon_seen, moon_turn, !moves ? MOON_ALL : (moon_those ^= 1) ? MOON_THOSE : MOON_THESE);
-        n = moon_words(gone ? 0 : minute && still ? 1 : -1, dirty);
-    } else n = moon_words(1, dirty);
-    /* What is said goes before the ball: the screen is being read by the time
-     * that is over. */
-    for (int i = 0; i < n; i++) mark(dirty[i]);
-    if (minute || gone || turning) moon_mark(&to_screen);
+        moon_draw_part(THERE(back), &moon_seen, moon_turn, !moves ? MOON_ALL : (moon_those ^= 1) ? MOON_THOSE : MOON_THESE);
+        moon_words(gone ? 0 : minute && still ? 1 : -1);
+        moon_mark(&to_screen);
+    } else moon_words(1);
 }
 
 /* To the next eclipse from the day that is shown, or that is on its way, but
@@ -815,7 +881,7 @@ static void moon_keys(void)
     if (in.hit & K_B) moon_to_eclipse();
 }
 
-const Card MOON_CARD = {moon_open, moon_update, moon_keys, 0, ON_SKY};
+const Card MOON_CARD = {moon_open, moon_update, moon_keys, 0, ON_SKY, moon_says};
 
 /* ---- the settings ------------------------------------------------------------------ */
 

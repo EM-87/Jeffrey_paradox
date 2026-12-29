@@ -69,18 +69,21 @@ static void load_save(void)
 }
 
 /* ---- the picture as a whole --------------------------------------------------------
- * Where the hardware has it: moved while a dial glides, turned while the
- * glass is turned over. Changed at the vertical blank, with the picture. */
+ * Where the hardware has it: moved while a dial glides or a face stands
+ * aside, turned while the glass is turned over. Changed at the vertical blank,
+ * with the picture. */
 
 typedef struct { int dx, dy; u16 turn; int turned; } Pose;
 static Pose pose, posed;
 
 static void pose_put(void)
 {
-    if (pose.dx == posed.dx && pose.dy == posed.dy && pose.turn == posed.turn && pose.turned == posed.turned) return;
-    posed = pose;
-    if (pose.turned) picture_turned(pose.turn, SCR_W, SCR_H - 1);
-    else picture_moved(pose.dx, pose.dy);
+    Pose p = pose;
+    p.dx += aside_at();
+    if (p.dx == posed.dx && p.dy == posed.dy && p.turn == posed.turn && p.turned == posed.turned) return;
+    posed = p;
+    if (p.turned) picture_turned(p.turn, SCR_W, SCR_H - 1);
+    else picture_moved(p.dx, p.dy);
 }
 
 static void show(void)
@@ -140,13 +143,13 @@ static void hands_put(const u16 at[HANDS])
     for (int y = hands.y0; y < hands.y1; y++) {
         int lo = hands.lo[y], hi = hands.hi[y];
         if (lo > hi) continue;
-        dma_copy16(back + y * SCR_W + lo, cache + y * SCR_W + lo, hi - lo + 1);
+        dma_copy16(THERE(back) + y * SCR_W + lo, cache + y * SCR_W + lo, hi - lo + 1);
         if (lo < to_screen.lo[y]) to_screen.lo[y] = (short)lo;
         if (hi > to_screen.hi[y]) to_screen.hi[y] = (short)hi;
     }
     if (hands.y0 < to_screen.y0) to_screen.y0 = hands.y0;
     if (hands.y1 > to_screen.y1) to_screen.y1 = hands.y1;
-    dial_draw_hands_masked(back, &hands, d, d->ang);
+    dial_draw_hands_masked(THERE(back), &hands, d, d->ang);
 }
 
 void hands_draw(const u16 at[HANDS])
@@ -156,19 +159,19 @@ void hands_draw(const u16 at[HANDS])
         d->ang[h] = at[h];
         d->box[h] = hand_box(d, h, at[h]);
     }
-    dial_draw_hands(back, ALL, d, d->ang);
+    dial_draw_hands(THERE(back), ALL, d, d->ang);
 }
 
 void hands_over(Rect r)
 {
-    stage_copy(back, cache, r);
-    dial_draw_hands(back, r, &scr.dial, scr.dial.ang);
+    stage_copy(THERE(back), cache, r);
+    dial_draw_hands(THERE(back), r, &scr.dial, scr.dial.ang);
     mark(r);
 }
 
 /* From one dial to the next: each hand by its shortest way, starting and
  * stopping gently, and the dial with them if it has to move. */
-static struct { int on, dx, dy, ms; u16 from[HANDS]; ms_t t0; } travel;
+static struct { int on, dx, dy, ms, by; u16 from[HANDS]; ms_t t0; } travel;
 
 int travelling(void) { return travel.on; }
 int gliding(void) { return travel.on && (travel.dx || travel.dy); }
@@ -178,8 +181,9 @@ static void travel_end(void)
     int moved = gliding();
     travel.on = 0;
     if (!moved) return;
-    scr.dial.cx += travel.dx;
+    scr.dial.cx += travel.dx - travel.by;
     scr.dial.cy += travel.dy;
+    stage_by = travel.by;
     pose = (Pose){0};
     card->settle();
     mark_all();
@@ -194,10 +198,13 @@ static void travel_begin(const u16 from[HANDS], int dx, int dy)
     travel.t0 = in.now;
     for (int h = 0; h < HANDS; h++) travel.from[h] = from[h];
     if (gliding()) {
-        /* The new dial, bare, where the last one was. */
-        scr.dial.cx -= dx;
+        /* The new dial, bare, where the last one was; which is all there is
+         * until it gets to its own place, that may be to one side. */
+        travel.by = stage_by;
+        stage_by = 0;
+        scr.dial.cx += travel.by - dx;
         scr.dial.cy -= dy;
-        stage_shift(cache, plain, -dx, -dy, PAGE_BG);
+        stage_shift(cache, plain, travel.by - dx, -dy, PAGE_BG);
         stage_copy(back, cache, ALL);
         hands_draw(from);
     } else hands_put(from);
@@ -264,6 +271,7 @@ static u16 page_of(const Card *c)
     return on(c) == ON_BLACK ? 0 : on(c) == ON_SKY ? EARTH_BG : on(c) == ON_DIGITS ? paint->digits : paint->page;
 }
 u16 card_page(void) { return page_of(card); }
+void card_says(int how) { if (card->says) card->says(how); }
 
 static int daylit(const Card *c) { return (on(c) == ON_PAPER || on(c) == ON_DIGITS) && look_daylit(); }
 
@@ -277,8 +285,9 @@ void look_at_clock(void)
 }
 
 /* The calendar, the face and the alarms are in a row, as on Android, and left
- * and right go along it; and under the face is its watch, which SELECT goes
- * down to and up from. A card comes in from where it is. */
+ * and right go along it, with a stop on the way for those that make one
+ * (aside.c); and under the face is its watch, which SELECT goes down to and up
+ * from. A card comes in from where it is. */
 static int home(int mode) { return IS_FACE(mode) || mode == MODE_CALENDAR || mode == MODE_ALARMS || IS_CHRONO(mode); }
 static int has_dial(int mode) { return HAS_DIAL(mode) && !(IS_CHRONO(mode) && watch_charted()); }
 
@@ -290,9 +299,14 @@ void go(int mode, int how)
         frame_wait();
         show();
     }
+    if (aside_moving()) {
+        aside_end();
+        frame_wait();
+        show();
+    }
     /* Where the hands are, for the next to take them from. */
     u16 from[HANDS];
-    int x = scr.dial.cx + pose.dx, y = scr.dial.cy + pose.dy, another = !card || mode != scr.mode;
+    int x = scr.dial.cx + stage_by + pose.dx, y = scr.dial.cy + pose.dy, another = !card || mode != scr.mode;
     for (int h = 0; h < HANDS; h++) from[h] = card ? scr.dial.ang[h] : 0;
     if (!card) { x = 120; y = 80; }
     travel.on = 0;
@@ -315,12 +329,16 @@ void go(int mode, int how)
     wind_reset(&wind);
     pose = (Pose){0};
     from_another = another;
+    aside_open();
+    int far = how == HAND_OVER && (scr.dial.cx + stage_by != x || scr.dial.cy != y);
+    if (far) aside_later();
     card->draw();
+    if (aside_side() && !far) card_says(SAYS_ALL);
     look_at_clock();
     if (at_rest && (mode == MODE_HELLO || (home(mode) && has_dial(mode)))) travel_begin(from, 0, 0);
     switch (how) {
     case HAND_OVER:
-        travel_begin(from, scr.dial.cx - x, scr.dial.cy - y);
+        travel_begin(from, scr.dial.cx + stage_by - x, scr.dial.cy - y);
         break;
     case CUT:
         mark_all();
@@ -415,7 +433,7 @@ static void night_tick(void)
 static int resting(void)
 {
     if (in.rest <= 0 || in.held || in.released || at_rest || travel.on || save_due || stage_waiting() || veil_busy() ||
-        dim_moving() || !party_still() || watches_ending() || !clock_exact()) return 0;
+        dim_moving() || !aside_still() || !party_still() || watches_ending() || !clock_exact()) return 0;
     int still = sprites_still();
     return still < in.rest ? still : in.rest;
 }
@@ -514,8 +532,10 @@ int main(void)
             else up_or_down();
         }
         in.rest = 0;
+        aside_tick();
         card->keys();
         card->update();
+        aside_step();
         party_step();
         pose.turned = glass_angle(&pose.turn);
         save_if_due();

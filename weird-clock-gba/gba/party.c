@@ -219,8 +219,11 @@ static int readied, in_air;
 /* Those that are swelling or going, each by its matrix: 256 to its size. */
 static short sized[STROKES + 1];
 
+static int over;                     /* how far the dial is from its place, to one side (aside.c) */
+
 static void add(int x, int y, int shape, int size, int tile, int colours_, int more)
 {
+    x += over;
     if (readied == SPRITES || x <= -32 || x >= SCR_W || y <= -16 || y >= SCR_H) return;
     ready[readied++] = (Ready){(u16)((y & 255) | shape << 14 | (more & 0x0100)),
                                (u16)((x & 511) | size << 14 | (more & 0x3E) << 8 | (more & 1) << 12),
@@ -398,8 +401,11 @@ void party_step(void)
     /* As it was, and it need not be told again: most of the first ten
      * minutes of the year the paper only lies there. */
     static int ball;
-    int now = on_dial() ? ball_step() << 8 | ball_up() : sunk;
-    if (flew != falling || falling == 2 || changed || was != depth || now != ball) make_ready();
+    int now = on_dial() ? ball_step() << 8 | ball_up() : sunk, by = on_dial() ? stage_by + aside_at() : 0;
+    if (flew != falling || falling == 2 || changed || was != depth || now != ball || by != over) {
+        over = by;
+        make_ready();
+    }
     ball = now;
     if (since == NIGHT_FAR && !falling && !changed && !depth) here = 0;
 }

@@ -17,6 +17,7 @@
 
 #include "civil.h"
 #include "daynight.h"
+#include "form.h"
 #include "moon.h"
 #include "render.h"
 #include "world.h"
@@ -29,11 +30,14 @@ enum { ASIDE_DAY = -1, ASIDE_NOT, ASIDE_TIME };
 #define ASIDE_DISC 40
 int aside_by(int sides);
 
-/* It stands on that side, a dial or, 0, a disc, with that behind it: all of
- * what is beside it is to be drawn the next time, on a clean page. */
+/* It stands on that side, or in the middle: a dial, as it is in the middle, or,
+ * 0, a disc; with that behind it. All of what is beside it is to be drawn the
+ * next time, on a clean page. */
 void beside_open(int side, const Dial *dial, u16 page);
-/* What there is for it between two rows, clear of the face. */
+/* What there is for it between two rows, clear of the face; and what the
+ * face has of a row, with whatever there is round it. */
 Rect beside_room(int y0, int y1);
+Rect beside_face(int y);
 /* What the last of these drew over what there was, one rectangle at a time. */
 #define beside_changed form_changed
 
@@ -41,10 +45,12 @@ Rect beside_room(int y0, int y1);
 typedef struct {
     DateTime t;
     const DayNight *sun;
-    int lit;                     /* of the Moon, hundredths */
+    u16 phase;                   /* the Moon's, */
+    int lit;                     /* and how much of it is, hundredths */
     const char *note;            /* the first of what is noted down for it, or 0; */
     int notes;                   /* of so many */
-    const char *sky;             /* or else, what there is to be seen tonight, or "" */
+    const char *sky, *when;      /* or else, what there is next to be seen in the sky, or "": */
+    int tonight;                 /* and that is today */
 } BesideDay;
 void beside_day(u16 *fb, const BesideDay *d);
 
@@ -61,7 +67,7 @@ typedef struct {
     const char *name;
     short lat, lon;              /* hundredths of a degree */
     int away, ahead;             /* it is not where the clock is, and its clocks are so many
-                                  * minutes ahead */
+                                  * minutes ahead of those; or if it is, of Greenwich's */
     int solar, clock;            /* minutes of the day; or -1, no sun to tell it */
     int solar_first, shines;
     u16 solar_ink, clock_ink;    /* what they are called is said in */
@@ -74,7 +80,11 @@ void beside_place(u16 *fb, const BesidePlace *p);
 enum { RINGS_NOTHING, RINGS_ALARM, RINGS_NOTE, RINGS_TIMER };
 typedef struct {
     DateTime t;                  /* the clock's */
-    const char *place;
+    const char *place;           /* where that is; or away, where or when it is that the face */
+    int away;                    /* shows, if it is somewhere else, */
+    const char *about;           /* and what there is to say of that; or 0, how long there is sun, */
+    const DayNight *sun;         /* that day, */
+    int again;                   /* and when it will come up on the next, minutes of the day; or -1 */
     int rings;                   /* RINGS_* */
     u32 at, in;                  /* when, local seconds, and in how long, */
     const char *what;            /* and what it is called */

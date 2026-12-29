@@ -121,6 +121,10 @@ void hemi_round(u16 *fb, const u16 *still, int r);
 #define HEMI_SUN 88
 void hemi_draw_sun(u16 *fb, int x, int y);
 
+/* What the two hours are called is said in the colours of the beads that point
+ * at them. */
+#define HEMI_OFFICIAL HEX(0x5AA9FF)
+#define HEMI_SOLAR blend(HEX(0xFF4B4B), paint->ink, 40)
 /* The corners (around.h), of them what is not as it was; what was drawn
  * into dirty, at most HEMI_LINES; returns how many. was is brought up to
  * date, and is all 0 the first time. */

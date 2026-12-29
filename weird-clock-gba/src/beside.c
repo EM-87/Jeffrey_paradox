@@ -13,25 +13,33 @@
 #define OFF_DISC 3                   /* and of whatever there is round a disc */
 #define GAP 5                        /* from a word to the next */
 
-static struct { int side; const Dial *dial; u16 page; } on;
+/* Where the face is, and how far to either side it goes in each row. */
+static struct { int side, cx, cy; u16 page; u8 half[SCR_H]; } on EWRAM_BSS;
 
 int aside_by(int sides) { return sides == 4 ? 45 : sides == 6 ? 31 : ASIDE_DISC; }
 
 void beside_open(int side, const Dial *dial, u16 page)
 {
     on.side = side;
-    on.dial = dial;
     on.page = page;
+    on.cx = (dial ? dial->cx : AROUND_X) + side * (dial ? aside_by(dial->sides) : ASIDE_DISC);
+    on.cy = dial ? dial->cy : AROUND_Y;
+    for (int y = 0; y < SCR_H; y++) {
+        int near = y < on.cy ? on.cy - y - 1 : y - on.cy, half;
+        if (dial) half = dial_half(dial, OFF_DIAL, near);
+        else half = (near >= AROUND_R ? 0 : (int)isqrt((u32)(AROUND_R * AROUND_R - near * near)) + 1) + (side ? OFF_DISC : 0);
+        on.half[y] = (u8)(half > 255 ? 255 : half);
+    }
     form_forget();
 }
 
+Rect beside_face(int y) { return rect_clip((Rect){on.cx - on.half[y], y, on.cx + on.half[y], y + 1}, (Rect){0, 0, SCR_W, SCR_H}); }
+
 Rect beside_room(int y0, int y1)
 {
-    int cx = on.dial ? on.dial->cx : AROUND_X + on.side * ASIDE_DISC, cy = on.dial ? on.dial->cy : AROUND_Y;
-    int near = y1 <= cy ? cy - y1 : y0 >= cy ? y0 - cy : 0, half;
-    if (on.dial) half = dial_half(on.dial, OFF_DIAL, near);
-    else half = (near >= AROUND_R ? 0 : (int)isqrt((u32)(AROUND_R * AROUND_R - near * near)) + 1) + OFF_DISC;
-    return on.side == ASIDE_DAY ? (Rect){cx + half, y0, SCR_W, y1} : (Rect){0, y0, cx - half, y1};
+    /* The face is at its widest in the row nearest its middle. */
+    int half = on.half[y1 <= on.cy ? y1 - 1 : y0 >= on.cy ? y0 : on.cy];
+    return on.side == ASIDE_DAY ? (Rect){on.cx + half, y0, SCR_W, y1} : (Rect){0, y0, on.cx - half, y1};
 }
 
 /* A line of it: what of the screen is its own, and from where to where it
@@ -118,13 +126,13 @@ static void sheet(u16 *fb, Rect r, const char *s, int more)
         fill_rect(fb, (Rect){r.x0, y, r.x1 - (cut > 0 ? cut : 0), y + 1}, SHEET);
         if (cut >= 0) fill_rect(fb, (Rect){r.x1 - FOLD, y, r.x1 - cut, y + 1}, SHEET_FOLD);
     }
-    text_wrap(fb, r, r.x0 + 4, r.y0 + 9, s, &F_TINY, SHEET_INK, r.x1 - r.x0 - 6, 9, 2, 0);
+    text_wrap(fb, r, r.x0 + 4, r.y0 + 9, s, &F_TINY, SHEET_INK, r.x1 - r.x0 - 4 - FOLD, 9, 2, 0);
 }
 
 void beside_day(u16 *fb, const BesideDay *d)
 {
     const DateTime *t = &d->t;
-    const int minute = t->hour * 60 + t->min, tight = d->note || d->sky[0];
+    const int minute = t->hour * 60 + t->min;
     char buf[48], *p;
     form_page_on(fb, 0, 0, 1, on.page);
     /* The time by the edge, and the day of the week as it fits before it. */
@@ -150,23 +158,28 @@ void beside_day(u16 *fb, const BesideDay *d)
     int y = 95, today = civil_days(t->year, t->month, t->day);
     *w_num(buf, week_of(today)) = 0;
     pair(fb, y, T("semana", "week"), INK_2, buf);
-    y += tight ? 11 : 13;
+    y += 11;
     p = w_num(buf, today - civil_days(t->year, 1, 1) + 1);
     *w_num(w_str(p, T(" de ", " of ")), civil_is_leap(t->year) ? 366 : 365) = 0;
     pair(fb, y, T("día", "day"), INK_2, buf);
-    sun_line(fb, y += tight ? 13 : 17, d->sun);
-    y += tight ? 13 : 16;
+    sun_line(fb, y += 13, d->sun);
+    y += 13;
     l = line(y - 9, y + 2);
     *w_str(w_num(buf, d->lit), " %") = 0;
-    if (form_part(fb, l.r, says_n((u32)d->lit, d->sun->phase))) {
-        draw_moon(fb, l.r, (l.x0 + 5) * 256 + 128, (y - 4) * 256 + 128, 4 * 256 + 64, d->sun->phase, paint->moon_lit, paint->moon_dark);
+    if (form_part(fb, l.r, says_n((u32)d->lit, d->phase >> 8))) {
+        const int mx = (l.x0 + 5) * 256, my = (y - 4) * 256, r = 4 * 256 + 64;
+        draw_moon(fb, l.r, mx, my, r, d->phase, paint->moon_lit, paint->moon_dark);
+        ring_put(fb, l.r, mx, my, r, 100, paint->moon_dark, 256);      /* the lit side is as light as paper */
         text_right(fb, l.r, l.x1, y, buf, &F_TINY, INK);
     }
-    /* What is noted down for it; or else what there is to see tonight. */
+    /* What is noted down for it; or else what there is next to see. */
     l = line(137, 159);
-    if (!form_part(fb, l.r, says(says_n(says(1, d->note ? d->note : ""), d->notes), d->sky)) || !tight) return;
+    if (!form_part(fb, l.r, says(says(says_n(says(1, d->note ? d->note : ""), d->notes), d->sky), d->when))) return;
     if (d->note) sheet(fb, (Rect){l.x0 - 2, 137, l.x1 + 3, 159}, d->note, d->notes > 1);
-    else text_wrap(fb, l.r, l.x0, 147, d->sky, &F_TINY, AMBER, l.x1 - l.x0, 9, 2, 0);
+    else {
+        put(fb, &l, 147, d->sky, &F_TINY, d->tonight ? AMBER : INK_2);
+        put(fb, &l, 156, d->when, &F_TINY, d->tonight ? AMBER : INK_3);
+    }
 }
 
 /* ---- the Moon ------------------------------------------------------------------- */
@@ -271,28 +284,28 @@ void beside_place(u16 *fb, const BesidePlace *b)
     /* The one in large, with what it is under it, and which half of the day,
      * for there is no room for that after it; and the other. */
     int solar = b->solar_first, minute = solar ? b->solar : b->clock;
-    l = line(28, 52);
+    l = line(28, 53);
     if (form_part(fb, l.r, (u32)minute) && minute >= 0) {
         *w_figures(buf, minute) = 0;
-        text_right(fb, l.r, l.x1 + 1, 50, buf, &F_LIGHT, INK);
+        text_right(fb, l.r, l.x1 + 1, 51, buf, &F_LIGHT, INK);
     }
-    l = line(52, 62);
+    l = line(53, 63);
     if (form_part(fb, l.r, says_n((u32)solar, hours12 && minute >= 0 ? minute / 720 : -1))) {
         int x = l.x1;
         if (hours12 && minute >= 0) {
-            text_right(fb, l.r, x, 60, HALF_OF(minute), &F_TINY, INK);
+            text_right(fb, l.r, x, 61, HALF_OF(minute), &F_TINY, INK);
             x -= text_px(&F_TINY, HALF_OF(minute)) + 4;
         }
-        text_right(fb, l.r, x, 60, CALLED[lang][solar][0], &F_TINY, solar ? b->solar_ink : b->clock_ink);
+        text_right(fb, l.r, x, 61, CALLED[lang][solar][0], &F_TINY, solar ? b->solar_ink : b->clock_ink);
     }
     minute = solar ? b->clock : b->solar;
-    l = line(63, 74);
+    l = line(64, 75);
     if (form_part(fb, l.r, (u32)minute) && minute >= 0) {
         *w_hour(buf, minute) = 0;
         int wide = text_px(&F_SMALL, buf), longer = l.x1 - l.x0 - wide - GAP >= text_px(&F_TINY, CALLED[lang][!solar][0]);
         const char *s = CALLED[lang][!solar][!longer];
-        text_right(fb, l.r, l.x1, 72, buf, &F_SMALL, INK);
-        text_right(fb, l.r, l.x1 - wide - GAP, 72, s, &F_TINY, solar ? b->clock_ink : b->solar_ink);
+        text_right(fb, l.r, l.x1, 73, buf, &F_SMALL, INK);
+        text_right(fb, l.r, l.x1 - wide - GAP, 73, s, &F_TINY, solar ? b->clock_ink : b->solar_ink);
     }
     hair(fb, HAIR_Y, 0);
     p = w_num(buf, b->t.day);
@@ -313,8 +326,8 @@ void beside_place(u16 *fb, const BesidePlace *b)
     if (light % 60) p = w_str(w_num(w_str(p, " "), light % 60), " min");
     *p = 0;
     pair(fb, 135, T("de sol", "sun"), INK_2, buf);
-    *(b->away ? world_ahead(buf, b->ahead) : buf) = 0;
-    pair(fb, 147, b->away ? T("diferencia", "ahead") : "", INK_2, buf);
+    *world_ahead(buf, b->ahead) = 0;
+    pair(fb, 147, b->away ? T("diferencia", "ahead") : "UTC", INK_2, buf);
 }
 
 /* ---- the time, and what rings --------------------------------------------------- */
@@ -356,6 +369,18 @@ static void ring_line(u16 *fb, const BesideTime *b)
     say(fb, 113, buf, &F_TINY, INK_2);
 }
 
+/* Until when there is sun, or from when; or just when, if there is no room
+ * for that. */
+static void light(char *p, const BesideTime *b, int brief)
+{
+    const DayNight *s = b->sun;
+    int minute = b->t.hour * 60 + b->t.min, up = s->rise < s->set ? minute >= s->rise && minute < s->set : minute >= s->rise || minute < s->set;
+    if (!s->turns) p = w_str(p, s->up ? T("no se pone", brief ? "all day" : "does not set") : T("no sale", brief ? "none" : "does not rise"));
+    else if (up) p = w_hour(w_str(p, brief ? "" : T("hasta ", "until ")), s->set);
+    else p = w_hour(w_str(p, brief ? "" : T("desde ", "from ")), minute < s->rise || b->again < 0 ? s->rise : b->again);
+    *p = 0;
+}
+
 static const char *day_of(const City *c) { return !c->days ? "" : c->days < 0 ? " -1" : " +1"; }
 
 /* "20:20", "8:20 pm", or "8:20p". */
@@ -380,8 +405,8 @@ void beside_time(u16 *fb, const BesideTime *b)
         *w_figures(buf, minute) = 0;
         text_left(fb, l.r, l.x0 - 1, 35, buf, &F_LIGHT, INK);
         if (hours12) {
-            int after = l.x0 + 1 + text_px(&F_LIGHT, "12:20") + text_px(&F_TINY, "pm") <= l.r.x1;
-            text_left(fb, l.r, after ? l.x0 + 1 + text_px(&F_LIGHT, buf) : l.x0, after ? 35 : 10, HALF_OF(minute), &F_TINY, INK);
+            int after = l.x0 + text_px(&F_LIGHT, "12:20") + text_px(&F_TINY, "pm") <= l.r.x1;
+            text_left(fb, l.r, after ? l.x0 + text_px(&F_LIGHT, buf) : l.x0, after ? 35 : 10, HALF_OF(minute), &F_TINY, INK);
         }
     }
     p = w_num(w_str(w_str(buf, DAY_NAMES[lang][t->wday]), ", "), t->day);
@@ -389,7 +414,16 @@ void beside_time(u16 *fb, const BesideTime *b)
     l = line(40, 51);
     if (text_px(&F_SMALL, buf) > room(&l)) fmt_date(buf, t);
     say(fb, 49, buf, &F_SMALL, CYAN);
-    say(fb, 61, b->place, &F_TINY, INK_2);
+    say(fb, 61, b->place, &F_TINY, b->away ? CYAN : INK_2);
+    l = line(63, 75);
+    for (int brief = 0; brief < 2 && !b->about; brief++) {
+        light(buf, b, brief);
+        if (l.x0 + 14 + text_px(&F_TINY, buf) <= l.r.x1) break;
+    }
+    if (form_part(fb, l.r, says(!b->about, b->about ? b->about : buf))) {
+        if (!b->about) icon_put(fb, l.r, l.x0 + 5, 69, ICON_SUN, &F_ICON, AMBER, 256);
+        text_left(fb, l.r, b->about ? l.x0 : l.x0 + 14, 73, b->about ? b->about : buf, &F_TINY, INK_2);
+    }
     hair(fb, HAIR_Y, 0);
     ring_line(fb, b);
     /* The other cities, as a table: as wide as it has to be, and if that is

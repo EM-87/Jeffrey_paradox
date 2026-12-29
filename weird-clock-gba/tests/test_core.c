@@ -1095,7 +1095,7 @@ static void test_save(void)
         }
         CHECK(same);
         /* One from before they were kept has none of them. */
-        int thirteen = 6, twelve = thirteen + 2, eleven = twelve + 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
+        int thirteen = 7, twelve = thirteen + 2, eleven = twelve + 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
         int before = n - 2 - ten - (1 + 6 + 1 + 6 + 6 + 4 + 4 + 4 + 1 + 1 + MAX_LAPS * 13) - 2 - 2 * CITIES;
         CHECK(as_version(buf, 8, before) && save_unpack(&e, buf) && e.hemi_view == 2 && !e.on_watch);
         CHECK(!e.watches.sw_running && !e.watches.cd_running && !e.watches.nlaps && !e.watches.sw_ms);
@@ -1106,14 +1106,14 @@ static void test_save(void)
         d.no_rise = 1;
         d.lang = ENGLISH;
         d.hours12 = 1;
-        d.saver = 1; d.look = LOOK_LIGHT; d.ink = 3; d.weight = 2;
+        d.saver = 1; d.look = LOOK_LIGHT; d.ink = 3; d.weight = 2; d.aside = 2;
         d.digital_style = 4;
         d.reminders.r[7].read = 9861;
         for (int i = 0; i < MAX_ALARMS; i++) { d.alarms.a[i].dawn = (u8)(i % DAWNS); d.alarms.a[i].mission = (u8)(i % (MISSION_LEVELS + 1)); }
         n = save_pack(&d, buf);
         CHECK(n <= SAVE_BYTES && save_unpack(&e, buf));
         CHECK(e.no_rise == 1 && e.lang == ENGLISH && e.hours12 == 1);
-        CHECK(e.saver && e.look == LOOK_LIGHT && e.ink == 3 && e.weight == 2 && !e.digital_style && e.reminders.r[7].read == 9861 && !e.reminders.r[6].read);
+        CHECK(e.saver && e.look == LOOK_LIGHT && e.ink == 3 && e.weight == 2 && e.aside == 2 && !e.digital_style && e.reminders.r[7].read == 9861 && !e.reminders.r[6].read);
         for (int i = 0; i < MAX_ALARMS; i++) CHECK(e.alarms.a[i].dawn == i % DAWNS && e.alarms.a[i].mission == i % (MISSION_LEVELS + 1));
         CHECK(e.nap == 3 && e.dim == 2 && e.night_from == 0 && e.night_to == 23 && e.chimes == CHIME_QUARTERS);
         CHECK(e.bell == BELL_HORN && e.hush == 2 && !e.tick && !e.flips && !e.song && e.beep == 2);
@@ -1121,7 +1121,7 @@ static void test_save(void)
         /* From before the battery was to be saved: it is not; the orange lamp
          * is an ink; and what was chosen of its sounds stays. */
         CHECK(as_version(buf, 12, n - 2 - thirteen) && save_unpack(&e, buf));
-        CHECK(!e.saver && !e.look && !e.weight && !e.no_ring && !e.reminders.r[7].read && e.lang == ENGLISH && e.hours12 && e.song);
+        CHECK(!e.saver && !e.look && !e.weight && !e.no_ring && !e.aside && !e.reminders.r[7].read && e.lang == ENGLISH && e.hours12 && e.song);
         /* Its reminders all had an hour, and what they were called is a
          * note's text now. */
         CHECK(e.reminders.r[5].timed && e.reminders.r[5].minute == 600 && e.reminders.r[5].text == 6 && !strcmp(texts[6], "Dentista ñu"));
@@ -5341,7 +5341,7 @@ static void test_deep_says(void)
 /* A dial moved aside to there, with a mark at every hour and half past; or a
  * disc: on a clean page. */
 static Screen beside_scr;
-static void beside_face(u16 *fb, int side, int sides)
+static void beside_put(u16 *fb, int side, int sides)
 {
     if (sides < 0) {
         fill_rect(fb, (Rect){0, 0, SCR_W, SCR_H}, SPACE);
@@ -5351,6 +5351,7 @@ static void beside_face(u16 *fb, int side, int sides)
     }
     screen_look(sides, 12, NUM_ARABIC, 1, 1);
     screen_init(&beside_scr, MODE_CLOCK, theme_worn(0));
+    Dial middle = beside_scr.dial;
     beside_scr.dial.cx += side * aside_by(sides);
     beside_scr.nmarks = MAX_MARKS;
     for (int twice = 0; twice < 3; twice++) {
@@ -5358,6 +5359,7 @@ static void beside_face(u16 *fb, int side, int sides)
         if (!twice) screen_prerender(fb, &beside_scr);
         else for (int i = 0; i < MAX_MARKS; i++) dial_draw_mark(fb, &beside_scr.dial, beside_scr.marks[i], MARK_ALARM, RED);
     }
+    beside_scr.dial = middle;
     beside_open(side, &beside_scr.dial, PAGE_BG);
 }
 
@@ -5371,14 +5373,17 @@ static void beside_drawn(u16 *fb, int which, int k)
     static City city[CITIES];
     u32 now = (u32)utc_of(2026, 1, 1, 0) + (u32)k * (86400u * 11 / 7) + (u32)k * 60 * 37;
     DateTime t;
-    char sky[48];
+    char sky[32], when[32];
     save_defaults(&d);
     d.place = (u16)(k % 3 ? place_named("Madrid") : place_named("Tromsø"));
     civil_from_secs(now, &t);
     daynight_of(&sun, d.place, now);
     if (which == 0) {
-        fmt_sky_brief(sky, (int)(now / 86400u));
-        BesideDay b = {t, &sun, k * 7 % 101, NOTES[k % 4], k % 3, sky};
+        int today = (int)(now / 86400u), next = sky_next(today);
+        CHECK(next >= today && next < today + 183);
+        fmt_sky_two(sky, when, next, next == today);
+        CHECK(*sky && *when);
+        BesideDay b = {t, &sun, (u16)(k * 977), k * 7 % 101, NOTES[k % 4], k % 3, sky, when, next == today};
         beside_day(fb, &b);
     } else if (which == 1) {
         int days = k % 4 ? k * 5 - 300 : 0, eclipse = k % 5 == 1 ? 1 + k % 4 : 0;
@@ -5397,7 +5402,8 @@ static void beside_drawn(u16 *fb, int which, int k)
         long long utc = place_to_utc(&PLACES[d.place], now);
         int n = world_cities(&d, utc, now, sun_at(utc), city), rings = k / 5 % 4;
         u32 in = (u32)(k * 6007 % (12 * 86400));
-        BesideTime b = {t, place_name(&PLACES[d.place]), rings, now + in, in, SOUNDS[rings], city, n};
+        static const char *const WHERE[] = {0, "vie 25 dic 2099", "Ittoqqortoormiit", 0}, *const ABOUT[] = {0, "100 % de luna", "12:38 am", 0};
+        BesideTime b = {t, WHERE[k % 4] ? WHERE[k % 4] : place_name(&PLACES[d.place]), WHERE[k % 4] != 0, ABOUT[k % 4], &sun, k % 3 ? sun.rise : -1, rings, now + in, in, SOUNDS[rings], city, n};
         beside_time(fb, &b);
     }
 }
@@ -5416,7 +5422,7 @@ static void test_beside(void)
              * has nothing of it, and goes as near as that. */
             u16 page = OF[s] < 0 ? SPACE : PAGE_BG;
             int off = 0, on = 0, wide = 0;
-            beside_face(face, side, OF[s]);
+            beside_put(face, side, OF[s]);
             for (int y = 0; y < SCR_H; y++) {
                 Rect r = beside_room(y, y + 1);
                 for (int x = 0; x < 6; x++) off += face[y * SCR_W + (side < 0 ? x : SCR_W - 1 - x)] == theme_worn(0)->rim;

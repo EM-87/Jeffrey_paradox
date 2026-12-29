@@ -121,7 +121,7 @@ ARMCOPY  := arm-none-eabi-objcopy
 ARMFLAGS := -mcpu=arm7tdmi -mthumb -mthumb-interwork -O2 -std=c99 -Wall \
             -Wno-missing-field-initializers -ffunction-sections -fdata-sections
 ARMLD    := -T gba/gba.ld -nostartfiles -Wl,--gc-sections -specs=nosys.specs
-GBASRC   := gba/crt0.s gba/main.c gba/faces.c gba/earth.c gba/planets.c gba/beyond.c gba/bubbles.c gba/watches.c gba/agenda.c gba/ringing.c gba/help.c gba/sleep.c gba/power.c gba/parts.c gba/frame.c gba/stage.c \
+GBASRC   := gba/crt0.s gba/main.c gba/faces.c gba/earth.c gba/planets.c gba/beyond.c gba/bubbles.c gba/aside.c gba/watches.c gba/agenda.c gba/ringing.c gba/help.c gba/sleep.c gba/power.c gba/parts.c gba/frame.c gba/stage.c \
             gba/sprites.c gba/clock.c gba/rtc.c gba/sound.c gba/chimes.c gba/sram.c gba/party.c gba/ballspin.s gba/orbspin.s
 ROM      := $(BUILD)/weirdclock.gba
 GBAFIX   := $(BUILD)/gbafix

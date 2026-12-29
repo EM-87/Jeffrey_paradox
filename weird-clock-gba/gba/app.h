@@ -14,6 +14,8 @@
  *   ringing.c   what rings, and when: the day that breaks before it, and the
  *               sum that stops it
  *   bubbles.c   the other cities' small dials, round the clock's
+ *   aside.c     a face to one side of the screen, for there to be room on the
+ *               other to say what there is to know
  *   help.c      what the hints say on each of them
  *   sleep.c     the console asleep, and when it goes to sleep by itself
  *   chimes.c    what the clock sounds like by itself
@@ -22,10 +24,12 @@
  * A card is a few functions: draw it all, in `back` (stage.h) and whatever
  * else it keeps; bring it up to date; and take its buttons. One with a dial
  * that glides from another's place also puts itself together again once it
- * is there, from the bare dial it left in `plain`. */
+ * is there, from the bare dial it left in `plain`; and one that can stand
+ * aside says what there is beside it. */
 #ifndef APP_H
 #define APP_H
 
+#include "../src/daynight.h"
 #include "../src/orrery.h"
 #include "../src/screens.h"
 #include "../src/save.h"
@@ -75,6 +79,7 @@ typedef struct {
     void (*keys)(void);
     void (*settle)(void);
     u8 on;
+    void (*says)(int how);
 } Card;
 extern const Card CLOCK_CARD, DIGITAL_CARD, SUNDIAL_CARD, HEMI_CARD, MOON_CARD, ORRERY_CARD, SETTINGS_CARD, SET_CARD;
 extern const Card PLACES_CARD, HELLO_CARD;
@@ -148,6 +153,41 @@ void form_dial_draw(int minute);
 void form_dial_move(int minute);
 void form_marks(void);
 
+/* ---- a face to one side (aside.c) -------------------------------------------------
+ * The calendar, the face and the alarms are in a row, and before a face gives
+ * way to either of the others it stands aside, with what there is to know
+ * where it was: aside_go is a step along the row, to the left, -1, or to the
+ * right, 1, and it says whether it was one of those, or else the next is the
+ * card. Where it stands, ASIDE_* (../src/beside.h); and on its way, how many
+ * pixels the picture is over from where it stands yet. */
+int aside_go(int dir);
+int aside_side(void), aside_at(void), aside_moving(void);
+/* A card has come, that may be one of those, and it is about to be drawn; and
+ * its dial is to glide there first, and until then it says nothing. It is
+ * going while it moves: what there is on the screen, as it is seen. And each
+ * pass, before the card and after it. */
+void aside_open(void);
+void aside_later(void);
+void aside_end(void);
+void aside_tick(void);
+void aside_step(void);
+int aside_still(void);
+/* A card says something round its face in the middle, or beside it to one
+ * side: all of it, on a clean page, in the picture, and it is brought up from
+ * there; or what is new, with the rectangles it draws marked, and that it does
+ * by itself too when there is something, if it is not to be quiet. And it is
+ * about to say nothing: what is on the screen of the face and leaves the disc
+ * is to be put within it. */
+enum { SAYS_NOTHING, SAYS_NEWS, SAYS_ALL };
+void card_says(int how);
+int aside_quiet(void);
+void aside_mark(void);               /* what beside.h says it has drawn */
+/* What there is to know of a day at an hour of it; and the time, and what
+ * rings: of this place, with its sun or with something to say instead, if it is
+ * not 0; or of somewhere else, with what there is to say of that. */
+void aside_day(u32 secs, const DayNight *sun);
+void aside_time(u32 secs, const char *where, int away, const char *about);
+
 /* ---- the other cities' dials (bubbles.c) ----------------------------------------
  * The clock's card has come, or gone; it has been drawn again, with them on
  * it; a pass of them; and the ones at the foot are to make way for what is
@@ -172,8 +212,10 @@ u32 rings_in(int alarm);
 /* The next alarm, put off or not: local seconds, or NEVER. */
 u32 next_ring(void);
 /* What will sound next of all there is, the reminders and the countdown
- * too, and what it is called. */
-u32 ring_next(const char **what);
+ * too, what it is called and what it is, RINGS_* (../src/beside.h); and in how
+ * long that really is, seconds. */
+u32 ring_next(const char **what, int *kind);
+u32 ring_wait(u32 at);
 /* When there has to be somebody to see to it: then, or before, if the day
  * is to break for it. */
 u32 ring_wake(const char **what);
@@ -301,14 +343,15 @@ int watch_running(void), watch_at_zero(void), watch_new(void);
 int watch_mode(void), watch_charted(void);
 /* What the buttons do on the card there is now, as it is now (help.c); and
  * that it has just come, that they do something else from now on, that a
- * button does nothing on it, that its hands have been taken hold of, or that
- * it shows the sky of another city. */
+ * button does nothing on it, that its hands have been taken hold of, that
+ * it shows the sky of another city, or that it has stood aside. */
 void help_arrived(void);
 void help_changed(void);
 void help_wanted(void);
 void help_winding(void);
 void help_away(void);
 void help_beyond(void);
+void help_aside(void);
 int calendar_on_days(void), calendar_of_today(void);
 /* The calendar is the face's: whether its pages are the Moon's, and not
  * months; what it is on, as a card's; and the colour its days are on. */

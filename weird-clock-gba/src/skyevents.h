@@ -26,10 +26,13 @@ int moon_eclipse(long long from, long long *at);
 int sky_event(int day);
 
 /* In words: "Gemínidas, máximo esta noche"; "" for nothing. buf: 48. Of the
- * Moon's eclipses, at what time. And in fewer, for where there is little
- * room: "Gemínidas, esta noche". */
+ * Moon's eclipses, at what time. */
 void fmt_sky(char *buf, int day);
-void fmt_sky_brief(char *buf, int day);
+/* The same in two short lines, for that day or for another it is told of on:
+ * "Gemínidas", "esta noche"; "Eclipse de sol", "anular, 6 feb". Each: 32. */
+void fmt_sky_two(char *what, char *when, int day, int tonight);
+/* The first day from one on that has anything, within half a year; or -1. */
+int sky_next(int day);
 
 #define SHOWERS 8
 /* Which shower falls on a date, or -1. */

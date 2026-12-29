@@ -63,7 +63,7 @@ void save_defaults(SaveData *d)
     d->no_rise = 0;
     d->lang = SPANISH;
     d->hours12 = 0;
-    d->saver = d->look = d->ink = d->weight = d->no_ring = 0;
+    d->saver = d->look = d->ink = d->weight = d->no_ring = d->aside = 0;
     d->on_watch = 0;
     watches_clear(&d->watches);
 }
@@ -178,6 +178,7 @@ int save_pack(const SaveData *d, u8 *buf)
     p = put8(p, d->weight);
     p = put8(p, d->song);
     p = put8(p, d->no_ring);
+    p = put8(p, d->aside);
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
@@ -311,6 +312,7 @@ static int unpack(SaveData *d, const u8 *buf)
         p = get8(p, &v); d->weight = (u8)(v < 3 ? v : 0);
         p = get8(p, &v); d->song = (u8)(v ? 1 : 0);
         p = get8(p, &v); d->no_ring = (u8)(v ? 1 : 0);
+        p = get8(p, &v); d->aside = (u8)(v < 3 ? v : 0);
     } else {
         /* It came silent, all of it, and now it does not: whoever had never
          * touched them has them as they come. */

@@ -48,6 +48,9 @@ int around_place(u16 *fb, const char *name, int lat, int lon, u16 c, u16 page, R
 void around_restore(u16 *fb, const u16 *still, int x0, int x1);
 /* Of a row, what that puts back: whatever moves is to be kept within it. */
 Rect around_row(int y, int x0, int x1);
+/* Its card has the disc to one side, or on its way there (gba/aside.c): there
+ * is nothing in the corners, and it is all that these two put back. */
+void around_alone(int alone);
 /* And of a rectangle, the other way about: what is written in the corners,
  * and nothing that is within reach of the disc. */
 void around_show(u16 *fb, const u16 *from, Rect r);

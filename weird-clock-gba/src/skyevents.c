@@ -93,14 +93,15 @@ int sky_event(int day)
     return sky_opposed(day) >= 0 ? SKY_OPPOSITION : SKY_NOTHING;
 }
 
-static void say_sky(char *buf, int day, int brief)
+static const char *const BODY[LANGUAGES][3] = {{"Marte", "Júpiter", "Saturno"}, {"Mars", "Jupiter", "Saturn"}};
+
+void fmt_sky(char *buf, int day)
 {
     static const char *const ECLIPSE[LANGUAGES][2][EC_GRADES] = {
         {{"Eclipse total de sol", "Eclipse anular de sol", "Eclipse parcial de sol", "Eclipse híbrido de sol"},
          {"Eclipse total de luna, ", "", "Eclipse parcial de luna, ", ""}},
         {{"Total solar eclipse", "Ring of fire eclipse", "Partial solar eclipse", "Hybrid solar eclipse"},
          {"Total lunar eclipse, ", "", "Partial lunar eclipse, ", ""}}};
-    static const char *const BODY[LANGUAGES][3] = {{"Marte", "Júpiter", "Saturno"}, {"Mars", "Jupiter", "Saturn"}};
     char *p = buf;
     int y, m, d, k, minute;
     u32 e = eclipse_on(day, &minute);
@@ -110,11 +111,37 @@ static void say_sky(char *buf, int day, int brief)
         if (MOONS(e)) p = w_hour(p, minute);
     }
     else if ((k = sky_shower(m, d)) >= 0)
-        p = w_str(w_str(p, SHOWER_NAME[lang][k]), brief ? T(", esta noche", " tonight") : T(", máximo esta noche", " peak tonight"));
+        p = w_str(w_str(p, SHOWER_NAME[lang][k]), T(", máximo esta noche", " peak tonight"));
     else if ((k = sky_opposed(day)) >= 0)
-        p = w_str(w_str(p, BODY[lang][k]), brief ? T(" en su mejor noche", " at its best") : T(" en su punto más brillante", " at its brightest"));
+        p = w_str(w_str(p, BODY[lang][k]), T(" en su punto más brillante", " at its brightest"));
     *p = 0;
 }
 
-void fmt_sky(char *buf, int day) { say_sky(buf, day, 0); }
-void fmt_sky_brief(char *buf, int day) { say_sky(buf, day, 1); }
+void fmt_sky_two(char *what, char *when, int day, int tonight)
+{
+    static const char *const HOW[LANGUAGES][EC_GRADES] = {{"total", "anular", "parcial", "híbrido"}, {"total", "ring of fire", "partial", "hybrid"}};
+    int y, m, d, k, minute;
+    u32 e = eclipse_on(day, &minute);
+    char *p = when;
+    civil_from_days(day, &y, &m, &d);
+    *what = *when = 0;
+    if (e) {
+        *w_str(what, MOONS(e) ? T("Eclipse de luna", "Lunar eclipse") : T("Eclipse de sol", "Solar eclipse")) = 0;
+        p = w_str(w_str(p, HOW[lang][GRADE(e)]), ", ");
+        if (tonight) p = MOONS(e) ? w_hour(p, minute) : w_str(p, T("hoy", "today"));
+    } else if ((k = sky_shower(m, d)) >= 0) {
+        *w_str(what, SHOWER_NAME[lang][k]) = 0;
+        p = w_str(p, tonight ? T("esta noche", "tonight") : T("meteoros, ", "meteors, "));
+    } else if ((k = sky_opposed(day)) >= 0) {
+        *w_str(what, BODY[lang][k]) = 0;
+        p = w_str(p, tonight ? T("en su mejor noche", "at its best") : T("lo mejor, ", "best, "));
+    } else return;
+    if (!tonight) p = w_date(p, -1, m, d);
+    *p = 0;
+}
+
+int sky_next(int day)
+{
+    for (int k = 0; k < 183; k++) if (sky_event(day + k) != SKY_NOTHING) return day + k;
+    return -1;
+}

@@ -23,7 +23,8 @@
  * like. 11: each alarm's dawn and mission, and whether they are loud from
  * the start. 12: the language, and the hours out of twelve. 13: the battery
  * saver, the light and dark looks, the digits' colour and weight, what the
- * planets sing and the earth without its hours; and the reminders are notes, whose texts are elsewhere, that may have no hour and
+ * planets sing, the earth without its hours and where a face stands; and the
+ * reminders are notes, whose texts are elsewhere, that may have no hour and
  * have been read or not. A save of an older version is read, and written
  * back as the new one. */
 #define SAVE_VERSION 13
@@ -71,6 +72,7 @@ typedef struct {
     u8 look;                 /* LOOK_*: by the sun, or always one of the two */
     u8 ink, weight;          /* the digits' colour, and how heavy their type is (digital.h) */
     u8 no_ring;              /* the earth from over a pole without its hours, and larger */
+    u8 aside;                /* the faces that can, to one side: 1 with the day beside them, 2 the time */
     u8 on_watch;             /* the card it was on: 1 the stopwatch, 2 the countdown, 3 the glass */
     Watches watches;         /* and what those had (chrono.h) */
 } SaveData;

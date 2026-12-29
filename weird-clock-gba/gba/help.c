@@ -5,6 +5,7 @@
  * on them, and need none. */
 #include "app.h"
 #include "sprites.h"
+#include "../src/beside.h"
 #include "../src/digital.h"
 #include "../src/form.h"
 #include "../src/hemisphere.h"
@@ -27,6 +28,8 @@ static const Hint AWAY[] = {
     L(4, 143, GUD " otra ciudad", GUD " another city"), L(4, 155, GB " volver", GB " back")};
 static const Hint SUN_AWAY[] = {
     L(4, 143, GA GUD " ciudad", GA GUD " city"), L(4, 155, GB " volver", GB " back")};
+/* To one side, the card that is next on it. */
+static const Hint TO_CALENDAR[] = {L(4, 155, IFROM ICALENDAR, IFROM ICALENDAR)}, TO_ALARMS[] = {R(237, 155, IALARM ITO, IALARM ITO)};
 /* The digits' leave it none: two lines at the foot. Those that are type may
  * be lighter or heavier. */
 #define BARS_SAY(x, y) L(x, y, GUD " mecanismo   " GA " color", GUD " mechanism   " GA " colour")
@@ -173,6 +176,18 @@ void help_away(void)
     u16 page = card_page();
     Rect over = {0, 0, 0, 0};
     if (scr.mode == MODE_SUNDIAL) SAY(SUN_AWAY); else SAY(AWAY);
+    show();
+}
+
+/* It has made room: on to the card next door, from the corner it leaves. */
+void help_aside(void)
+{
+    static u8 times;
+    if (times >= TIMES) return;
+    times++;
+    u16 page = card_page();
+    Rect over = {0, 0, 0, 0};
+    if (aside_side() == ASIDE_DAY) SAY(TO_CALENDAR); else SAY(TO_ALARMS);
     show();
 }
 

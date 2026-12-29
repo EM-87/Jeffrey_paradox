@@ -46,7 +46,8 @@ static void look(void)
 {
     nap.clock = source == SOURCE_RTC;
     nap.wakes = can_wake() != WAKE_NO;
-    nap.at = ring_next(&nap.what);
+    int kind;
+    nap.at = ring_next(&nap.what, &kind);
 }
 
 static void sleep_now(int deeply, int then)
