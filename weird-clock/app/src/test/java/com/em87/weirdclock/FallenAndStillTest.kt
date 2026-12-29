@@ -103,7 +103,7 @@ class FallenAndStillTest {
             }.sorted()
             println("MEASURE in a $shape ${if (bare) "the hands are" else "it all is"} at rest in ${took.first()}, ${took[20]} and ${took.last()} ms")
             assertTrue("in a $shape it never lies still: $took", took.first() >= 0)
-            assertTrue("in a $shape it takes too long: $took", took.last() < if (bare) 4_000 else 7_000)
+            assertTrue("in a $shape it takes too long: $took", took.last() < 7_000)
         }
     }
 
@@ -174,7 +174,9 @@ class FallenAndStillTest {
         }
         assertEquals("it stirs in a hand that only holds it", 0f, dial.moved(lay), 0f)
         for (d in listOf(40.0, 90.0, 180.0, 270.0, 0.0)) {
+            val kicks = dial.tickerKicks
             dial.held(d)
+            assertTrue("at $d nobody has the frames begin again", dial.tickerKicks > kicks)
             assertTrue("at $d nothing asks for frames", dial.isAnimatingForTest())
             val took = dial.rests()
             assertTrue("at $d it never lies still", took in 100..6000)

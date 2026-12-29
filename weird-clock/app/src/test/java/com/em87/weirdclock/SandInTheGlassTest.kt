@@ -1,23 +1,14 @@
 package com.em87.weirdclock
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
 import java.time.Duration
 import kotlin.math.abs
@@ -27,6 +18,18 @@ import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
 
 /**
  * "¿Te encuentras a gusto con el reloj de arena? Especialmente teniendo en
@@ -376,6 +379,41 @@ class SandInTheGlassTest {
         view.frozen = true
         repeat(5) { frame(view) }
         assertArrayEquals("frozen, it moves", before, view.cellsForTest(), 0f)
+    }
+
+    /** On a screen, where a glass that wants the next frame says so to Android: with the sand running, and not at rest. */
+    @Test
+    fun `at rest nobody draws it, and running it is drawn`() {
+        Robolectric.buildActivity(Activity::class.java).use { c ->
+            c.setup()
+            val view = SandHourglassView(c.get())
+            c.get().setContentView(view)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+            fun asks(): Boolean {
+                shadowOf(view as View).clearWasInvalidated()
+                frame(view)
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+                return shadowOf(view as View).wasInvalidated()
+            }
+            view.setTime(60_000L, 40_000L, running = true)
+            assertTrue("running, it does not ask for the next frame", asks())
+            view.setTime(60_000L, 40_000L, running = false)
+            var frames = 0
+            while (!view.atRest && frames++ < 200) frame(view)
+            assertTrue("never at rest", view.atRest)
+            assertFalse("at rest, it asks for the next frame", asks())
+        }
+    }
+
+    /** One that is a picture from the start, as a sample of its looks is, has in it what it says. */
+    @Test
+    fun `frozen before it is ever seen, it has its sand where it says`() {
+        val view = glass().apply { frozen = true }
+        view.setTime(60_000L, 36_000L)
+        frame(view)
+        val bed = view.bedForTest()!!
+        assertEquals("above is not what is left", 0.6, bed.above() / bed.total, 1e-3)
+        assertEquals("lost", 1.0, (bed.above() + bed.below()) / bed.total, 1e-3)
     }
 
     /** Not looked at for a while, it is found as it would be by now, and not pouring to catch up. */
