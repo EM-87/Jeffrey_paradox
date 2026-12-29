@@ -644,6 +644,7 @@ class ClockView @JvmOverloads constructor(
 
     /** For the tests: what has come off the dial, as it is now. */
     internal fun debrisForTest(): List<DialDebris.Body> = debris.bodies.toList()
+    internal fun caseForTest(): DialDebris = debris
 
     /** Whether up has turned, since the glass was last drawn, by more than shows. */
     private fun glintTurned(): Boolean {
@@ -1820,8 +1821,9 @@ class ClockView @JvmOverloads constructor(
     }
 
     private fun applyGravity() {
-        debris.gravityX = tiltX * DialDebris.BASE_GRAVITY + carriedAccelX
-        debris.gravityY = tiltY * DialDebris.BASE_GRAVITY + carriedAccelY
+        val stirred = debris.pull(tiltX * DialDebris.BASE_GRAVITY + carriedAccelX, tiltY * DialDebris.BASE_GRAVITY + carriedAccelY)
+        // Nothing was asking for frames while they lay still.
+        if (stirred) kickTicker()
     }
 
     // -------------------------------------------------------------- ticking
@@ -1922,7 +1924,8 @@ class ClockView @JvmOverloads constructor(
 
     private fun isAnimating(): Boolean =
         draggedHand != null || spring?.isRunning == true ||
-            debris.bodies.isNotEmpty() ||
+            // Moving, and not only lying there.
+            debris.astir ||
             // Asked of the clock, not of the field. `transitionFrom` is
             // only put back to null inside a draw, so a dial that stopped
             // being drawn mid-hand-over went on claiming to be animating
@@ -2009,7 +2012,10 @@ class ClockView @JvmOverloads constructor(
                 )
             )
         }
-        if (debris.bodies.isNotEmpty()) lastPhysicsAt = SystemClock.uptimeMillis()
+        if (debris.bodies.isNotEmpty()) {
+            lastPhysicsAt = SystemClock.uptimeMillis()
+            kickTicker()
+        }
         invalidate()
     }
 
@@ -4005,6 +4011,7 @@ class ClockView @JvmOverloads constructor(
         if (debris.bodies.isNotEmpty()) {
             lastPhysicsAt = SystemClock.uptimeMillis()
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            kickTicker()
             invalidate()
         }
     }
@@ -4048,6 +4055,7 @@ class ClockView @JvmOverloads constructor(
             dropNumeral(hour, numeralPosition(hour, cx, cy, r), impulseX * 35f, impulseY * 35f)
         }
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        kickTicker()
         invalidate()
     }
 
@@ -4078,45 +4086,43 @@ class ClockView @JvmOverloads constructor(
     }
 
     /**
-     * One frame of the loose pieces.
-     *
-     * The order is the physics', the middle step is the dial's: gravity and
-     * the walls, then pieces off each other, then the hands still on the
-     * axis sweeping through them, then everything that has stopped goes to
-     * sleep. A piece batted by the second hand must not be put to sleep in
-     * the same frame it was hit, which is why the sweep goes in the middle
-     * rather than at either end.
+     * One frame of the loose pieces. The dial says where the hands still on
+     * the axis are, for the pieces to be swept about by and to lie on; the
+     * rest is theirs — see [DialDebris].
      */
     private fun stepPhysics() {
         val now = SystemClock.uptimeMillis()
         val dt = ((now - lastPhysicsAt).coerceIn(0, 48)) / 1000f
         lastPhysicsAt = now
         if (dt <= 0f) return
+        val lay = !debris.astir
+        sayWhichHandsAreUp(dt)
         debris.advance(dt)
-        debris.resolveCollisions()
-        resolveMountedHandCollisions(width / 2f, height / 2f, dialRadius())
-        debris.settle()
+        if (lay && debris.astir) kickTicker()
     }
 
-    /**
-     * Fallen pieces collide with the hands still mounted on the axis — the
-     * ticking second hand bats debris around the dial.
-     */
-    private fun resolveMountedHandCollisions(cx: Float, cy: Float, r: Float) {
+    private fun sayWhichHandsAreUp(dt: Float) {
+        debris.noBars()
+        val cx = width / 2f
+        val cy = height / 2f
+        val r = dialRadius()
         val a = currentAngles()
-        for (hand in arrayOf(Hand.HOUR, Hand.MINUTE, Hand.SECOND)) {
-            if (!handIsOn(hand)) continue
-            if (isFallen(hand)) continue
+        for (hand in Hand.entries) {
+            if (!handIsOn(hand) || isFallen(hand)) continue
             val angle = angleOf(hand, a)
             val tip = pointAt(cx, cy, angle, handReach(hand))
             val tail = pointAt(cx, cy, angle + 180f, r * tailOf(hand) * faceScale())
-            debris.collideWithSegment(tail.x, tail.y, tip.x, tip.y, widthOf(hand) * r * faceScale())
+            debris.bar(hand.ordinal, tail.x, tail.y, tip.x, tip.y, widthOf(hand) * r * faceScale(), dt)
         }
         if (showsFastHand() && !isFastHandFallen()) {
             val tip = pointAt(cx, cy, a.fast, r * FAST_LEN)
-            debris.collideWithSegment(cx, cy, tip.x, tip.y, 0.008f * r)
+            debris.bar(Hand.entries.size, cx, cy, tip.x, tip.y, 0.008f * r, dt)
         }
     }
+
+    /** For the tests: one frame of the loose pieces, and a knock of so much. */
+    internal fun stepPhysicsForTest() = stepPhysics()
+    internal fun knockForTest(impulseX: Float, impulseY: Float) = onKnock(impulseX, impulseY)
 
     /**
      * A hand, as a line with a thickness, in this view's own coordinates.
@@ -4186,6 +4192,7 @@ class ClockView @JvmOverloads constructor(
         val found = debris.bodyNear(x, y, 44f * resources.displayMetrics.density)
             ?: return false
         debris.carried = found
+        kickTicker()
         lastCarryX = x
         lastCarryY = y
         lastCarryAt = SystemClock.uptimeMillis()
