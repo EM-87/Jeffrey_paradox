@@ -2900,3 +2900,49 @@ Lo que queda, y lo que conviene saber:
 - **En horizontal, y al lado del globo**, no hay sitio debajo para el texto: sale sobre el cielo y se va a los trece
   segundos. Si se toca el mundo, vuelve.
 - **La vida del Sol y la de las estrellas** salen de un cálculo cada una; hay otros, y dan fechas algo distintas.
+
+## Qué sabe el reloj de dónde vives: la 40.46 (29 de diciembre)
+
+> Si te quedas sin diversión igual es hora de ir empezando con el módulo ETA para dejarlo listo para la auditoría de
+> seguridad.
+
+Para saber si el teléfono duerme en casa, el reloj aprende dónde vive. Esta versión no enseña nada nuevo: guarda menos,
+durante menos tiempo, y no deja que salga del teléfono.
+
+- **Ya no guarda posiciones.** Antes apuntaba las de cuatro meses, con todos sus decimales. Ahora mira cada una, apunta en
+  qué sitio cae y la suelta. De cada sitio quedan su manzana, cuántas noches y el último día: una semana son 91 bytes.
+- **Donde solo estás de día no se guarda.** Ni el trabajo ni el médico: un sitio empieza con una noche.
+- **A los treinta días sin volver a un sitio, se olvida**, aunque nadie abra el reloj y aunque el teléfono estuviera apagado
+  ese día. Lo mismo con el tiempo que hacía, que también dice dónde estabas.
+- **Nada de eso va en ninguna copia.** La última posición, al metro, y el tiempo iban en la que Android manda a la cuenta de
+  Google; la posición, además, en la del propio reloj. Ahora están en un archivo que no se copia, y la posición, redondeada
+  a un kilómetro. Eso mueve una puesta de sol dos o tres segundos.
+- **Al apagar el tiempo se borra el que había.** El código decía que lo hacía, y no lo hacía.
+- **La nota de un fallo** decía que nada de ella salía del teléfono, y también iba en la copia de Google. Ya no.
+- **Dónde está**: en las opciones demasiado avanzadas, «Dónde vives» dice cuántos sitios recuerda. Al tocarla, ofrece
+  olvidarlo todo.
+- **Adelantar la hora a mano para probar no borra nada**: los días los cuenta el reloj interno del teléfono, que no se puede
+  cambiar. Si a la semana la hora sigue donde la pusiste, se la cree.
+
+Rotas a propósito 45 cosas de lo nuevo. Cinco no las notaba ninguna prueba al principio y ya tienen la suya.
+
+Probada en un teléfono emulado con Android 11, puesta encima de una 40.45 que ya sabía dónde vivía. La posición, el tiempo y
+la clave de IFTTT ya no están en la copia que se lleva Android, y la casa sigue siendo la misma. Ahí salieron dos fallos que
+ninguna prueba había visto, y están arreglados: la nota de un fallo seguía en la copia hasta que alguien la leyera, y para
+avisar de lo que caduca Android se tomaba hasta veintidós días más. Ahora, una hora.
+
+Suite entera: 3 132 pruebas, 0 fallos. Lint: 0 errores y 117 avisos. APK 40.46 (versión 227), 9 910 736 bytes, md5
+`e257936a658cdb1a8003a59ea24e8a16`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **Aún no la ha visto ningún teléfono de verdad.** Al instalarla encima, lo aprendido se conserva: se pasa a la forma nueva y lo
+  viejo se borra.
+- **Más de treinta días fuera de casa** y la olvida. La vuelve a aprender en tres noches, o en más si se ha dormido semanas
+  en otro sitio.
+- **En una mudanza**, la casa vieja lo sigue siendo 17 noches, y la nueva lo es a partir de la 29.
+- **La posición con la que trabaja no caduca** a los treinta días, solo cambia: sin ella, los widgets de quien no abre el
+  reloj se quedarían sin tiempo y sin atardecer. **Por decidir** si aun así debe caducar.
+- **Si se fuerza la detención de la app**, Android no la deja hacer nada hasta que se abra. Borrar lo caducado espera a eso.
+- **En las copias siguen yendo** las alarmas, los recordatorios, el cumpleaños y el ciclo. **Por decidir** si el ciclo debe
+  quedarse en el teléfono.

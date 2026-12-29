@@ -1,6 +1,6 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 29 de diciembre de 2026 (versión 40.45). Una fila por clave de `Prefs`:
+Generado del código el 29 de diciembre de 2026 (versión 40.46). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
@@ -8,8 +8,8 @@ Claves: 184. Sin ninguna prueba que las nombre: 15.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
-| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 115 |
-| `pref_face_asked` | no | MainActivity | 124 |
+| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 116 |
+| `pref_face_asked` | no | MainActivity | 126 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
 | `pref_electron_fit` | no | ElectronActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |
@@ -144,8 +144,8 @@ Claves: 184. Sin ninguna prueba que las nombre: 15.
 | `pref_advanced` | sí | SettingsActivity | 2 |
 | `pref_time_speed` | sí | AlarmScheduler, BellScheduler, MainActivity, SettingsActivity | 3 |
 | `pref_solar_time` | sí | MainActivity | 3 |
-| `pref_last_longitude` | no | Ambience, DayNight, MainActivity, Whereabouts | 16 |
-| `pref_last_latitude` | no | Ambience, DayNight, Whereabouts | 16 |
+| `pref_last_longitude` | no | Backup, Whereabouts | 16 |
+| `pref_last_latitude` | no | Backup, Whereabouts | 16 |
 | `pref_mark_colors` | sí | DayNight, Face, SettingsActivity | 4 |
 | `pref_location_asked` | no | Backup, MainActivity | 1 |
 | `pref_residence` | sí | Residence, SettingsActivity | 3 |
@@ -191,7 +191,7 @@ Claves: 184. Sin ninguna prueba que las nombre: 15.
 | `pref_past_days` | sí | Face, MainActivity | 3 |
 | `pref_timer_on_dial` | no | MainActivity | 2 |
 | `pref_selected_hours` | no | MainActivity, WidgetRenderer | 1 |
-| `pref_overlay_asked` | no | Backup, MainActivity | 124 |
+| `pref_overlay_asked` | no | Backup, MainActivity | 126 |
 
 ## Sin ninguna prueba que las nombre
 

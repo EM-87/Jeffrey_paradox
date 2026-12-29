@@ -395,3 +395,11 @@ B-E7 — Ayuda en la app (A3.5): opciones para enseñar los gestos a quien no lo
 * **Treinta paradas**, contadas y dibujadas, y los cinco choques que tienen día (1908, 1994, 2009, 2013 y 2021). El repaso, con sus fuentes y lo que se discute, en [`TIEMPO.md`](TIEMPO.md).
 * **Lo de volver a empezar** no lo dice la teoría aceptada: es una conjetura de Penrose. Está puesto como lo pidió, en blanco y en negro, y el texto de esa parada lo aclara.
 * **Los mapas** de antes de hace 540 millones de años y los del futuro son inventados. Los de hace 540 y 66 millones son de Merdith y otros (CC BY 4.0), y la app los nombra: esa licencia lo exige.
+
+**Qué sabe el reloj de dónde vives (40.46, 29 de diciembre).** Primer paso de lo que Code entiende por «módulo ETA»:
+
+* **Guarda sitios, no posiciones**, y solo donde ha dormido el teléfono. Los olvida a los treinta días sin volver.
+* **Ni la última posición ni el tiempo** van ya en la copia de Google ni en la del reloj. La nota de un fallo, tampoco.
+* **Al pedir el tiempo** sale la posición con 1,1 kilómetros de margen, como hasta ahora. **Por decidir:** pedirla con 11, que cambia la temperatura 0,7 grados de media.
+* **Por decidir:** si la posición con la que trabaja debe caducar también a los treinta días, y si el ciclo debe quedarse fuera de las copias.
+* **Sigue por aclarar** qué es exactamente el «módulo ETA».
