@@ -6,6 +6,7 @@
 #include "app.h"
 #include "sprites.h"
 #include "../src/form.h"
+#include "../src/shape.h"
 #include "../src/world.h"
 
 /* From the left; ending at: in Spanish and in English. */
@@ -73,7 +74,7 @@ static void say(void)
     case MODE_STOPWATCH: SAY(WATCH); break;
     case MODE_COUNTDOWN: SAY(TIMER); break;
     case MODE_HOURGLASS: SAY(GLASS); break;
-    case MODE_CALENDAR: page = HEX(0x1B1E28); if (calendar_on_days()) SAY(DAYS); else SAY(MONTHS); break;
+    case MODE_CALENDAR: page = CARD; if (calendar_on_days()) SAY(DAYS); else SAY(MONTHS); break;
     default: hints_say(0, 0, page, over); break;
     }
 }

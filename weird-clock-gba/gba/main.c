@@ -12,6 +12,7 @@
 #include "sound.h"
 #include "sprites.h"
 #include "sram.h"
+#include "../src/hemisphere.h"
 #include "../src/settings.h"
 #include "../src/text.h"
 
@@ -237,7 +238,13 @@ static const Card *const CARDS[] = {
     [MODE_ASLEEP] = &ASLEEP_CARD, [MODE_DAWN] = &DAWN_CARD, [MODE_MISSION] = &MISSION_CARD, [MODE_HELLO] = &HELLO_CARD,
 };
 
-u16 card_page(void) { return card->page; }
+static u16 page_of(const Card *c)
+{
+    return c->on == ON_BLACK ? 0 : c->on == ON_SKY ? EARTH_BG : c->on == ON_DIGITS ? paint->digits : paint->page;
+}
+u16 card_page(void) { return page_of(card); }
+
+static int daylit(const Card *c) { return c->on == ON_PAPER && look_daylit(); }
 
 void look_at_clock(void)
 {
@@ -264,6 +271,7 @@ void go(int mode, int how)
     travel.on = 0;
     if (scr.mode == MODE_ASLEEP) stage_dark(0);
     card = CARDS[mode];
+    paint_take(daylit(card));
     if (another) {
         hints_none();
         look_home();
@@ -271,7 +279,7 @@ void go(int mode, int how)
         party_leave();
     }
     if (how == DISSOLVE) {
-        stage_page(card->page);
+        stage_page(card_page());
         veil_drop();
     }
     screen_init(&scr, mode, theme_now());
@@ -298,7 +306,7 @@ void go(int mode, int how)
     default:
         push(ALL, how);
     }
-    stage_page(card->page);
+    stage_page(card_page());
     frames_forget();
     if (another) help_arrived();
 }
@@ -327,7 +335,7 @@ void go_card(int col, int row, int how)
     /* Which one it is, before it has been drawn: the button is answered in
      * the next frame. */
     hints_none();
-    dock_show(col, row, CARDS[mode]->page);
+    dock_show(col, row, card_page());
     /* The clock and the stopwatch are one dial. */
     if (HAS_DIAL(mode) && HAS_DIAL(scr.mode)) how = HAND_OVER;
     go(mode, how);
@@ -371,6 +379,17 @@ static void zone_tick(void)
     minute = now_secs / 60;
     int col, row;
     if (card_at(scr.mode, &col, &row)) go(scr.mode, CUT);
+}
+
+/* The sun comes up, or goes down: whatever card of the six there is, in its
+ * other colours. Of the rest, each has those it was opened in. */
+static void daylight_tick(void)
+{
+    static u32 minute;
+    int col, row;
+    if (!in.second || now_secs / 60 == minute) return;
+    minute = now_secs / 60;
+    if (daylit(card) != DAYLIT && !wind_busy(&wind) && !travel.on && card_at(scr.mode, &col, &row)) go(scr.mode, DISSOLVE);
 }
 
 /* By night, darker; but not for what rings, which is to be seen, nor for
@@ -481,6 +500,7 @@ int main(void)
         watches_tick();
         chimes_tick();
         night_tick();
+        daylight_tick();
         sleep_tick();
         if (in.hit & K_SELECT) {
             if ((in.held & (K_A | K_B)) == (K_A | K_B)) { measuring = !measuring; go(scr.mode, CUT); in.hit = 0; }

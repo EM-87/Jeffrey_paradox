@@ -11,7 +11,7 @@ const Theme THEMES[] = {
     {HEX(0x1B1E28), HEX(0x4A5163), HEX(0xE8E8E8), HEX(0x6B7284), HEX(0xE8E8E8), HEX(0xF5F5F5),
      HEX(0xD8DCE8), HEX(0xFF5252), HEX(0xF5F5F5), HEX(0x00E5FF), HEX(0x43C463), HEX(0x5C8DF6)},
     {HEX(0xF5EFE0), HEX(0x8A7B5C), HEX(0x3A3226), HEX(0xB0A488), HEX(0x3A3226), HEX(0x2A2318),
-     HEX(0x4A4030), HEX(0xB03A2E), HEX(0x2A2318), HEX(0x1F6FB2), HEX(0x43C463), HEX(0x5C8DF6)},
+     HEX(0x4A4030), HEX(0xB03A2E), HEX(0x2A2318), HEX(0x1F6FB2), HEX(0x1B7D42), HEX(0x2A5EA8)},
     {HEX(0x0D0221), HEX(0xFF00E5), HEX(0x00FFC8), HEX(0x4D2B7A), HEX(0x00FFC8), HEX(0xFF00E5),
      HEX(0x00FFC8), HEX(0xFFEB3B), HEX(0xFFFFFF), HEX(0x00B0FF), HEX(0x43C463), HEX(0x5C8DF6)},
     {HEX(0x041204), HEX(0x1F7A1F), HEX(0x33FF33), HEX(0x146114), HEX(0x33FF33), HEX(0x33FF33),
@@ -19,9 +19,29 @@ const Theme THEMES[] = {
     {HEX(0x2B1B3D), HEX(0xFF8C42), HEX(0xFFD8A8), HEX(0x6E4A7E), HEX(0xFFD8A8), HEX(0xFFEAD0),
      HEX(0xFFC58F), HEX(0xFF5E5B), HEX(0xFFEAD0), HEX(0x7FDBDA), HEX(0x43C463), HEX(0x5C8DF6)},
     {HEX(0xFFFFFF), HEX(0x9AA2B4), HEX(0x1B1E28), HEX(0x8A93A8), HEX(0x1B1E28), HEX(0x10121A),
-     HEX(0x2E3444), HEX(0xD32F2F), HEX(0x10121A), HEX(0x00796B), HEX(0x43C463), HEX(0x5C8DF6)},
+     HEX(0x2E3444), HEX(0xD32F2F), HEX(0x10121A), HEX(0x00796B), HEX(0x1E8E4A), HEX(0x2E5FD0)},
 };
 const int THEME_COUNT = sizeof THEMES / sizeof *THEMES;
+
+const Theme *theme_worn(int theme) { return &THEMES[theme == 0 && DAYLIT ? THEME_COUNT - 1 : theme]; }
+
+const Paint PAINTS[2] = {
+    {.page = HEX(0x10121A), .digits = 0, .ink = HEX(0xE8E8E8), .ink_2 = HEX(0x8A93A8), .ink_3 = HEX(0x5A6172),
+     .accent = HEX(0x00B8D4), .card = HEX(0x1B1E28), .card_line = HEX(0x343A47), .card_up = HEX(0x262B38),
+     .pill = HEX(0x1F2430), .cyan = HEX(0x00E5FF), .primary = HEX(0x97CBFF), .on_primary = HEX(0x003353),
+     .primary_box = HEX(0x004A76), .on_box = HEX(0xCDE5FF), .quiet_box = HEX(0x41484D), .knob = HEX(0xB9C0CC),
+     .red = HEX(0xFF5252), .morning = HEX(0x43C463), .evening = HEX(0x5C8DF6), .amber = HEX(0xFFB74D),
+     .gold = HEX(0xF0CB62), .minor = HEX(0x6B7284), .moon_lit = HEX(0xE8E8E8), .moon_dark = HEX(0x4A5163)},
+    {.page = HEX(0xF2F3F7), .digits = HEX(0xF2F3F7), .ink = HEX(0x1B1E28), .ink_2 = HEX(0x5A6172), .ink_3 = HEX(0x98A0B0),
+     .accent = HEX(0x0097A7), .card = HEX(0xFFFFFF), .card_line = HEX(0xC6CCD8), .card_up = HEX(0xE0EAF6),
+     .pill = HEX(0xDFE4EC), .cyan = HEX(0x00796B), .primary = HEX(0x00639B), .on_primary = HEX(0xFFFFFF),
+     .primary_box = HEX(0xCDE5FF), .on_box = HEX(0x001D33), .quiet_box = HEX(0xD3D9E2), .knob = HEX(0x71787E),
+     .red = HEX(0xD32F2F), .morning = HEX(0x1E8E4A), .evening = HEX(0x2E5FD0), .amber = HEX(0xB26A00),
+     .gold = HEX(0x9A6A00), .minor = HEX(0x8A93A8), .moon_lit = HEX(0xFFFFFF), .moon_dark = HEX(0x5A6172)},
+};
+const Paint *paint = PAINTS;
+
+void paint_take(int daylit) { paint = &PAINTS[!!daylit]; }
 
 /* ---- fixed point ------------------------------------------------------ */
 
@@ -757,7 +777,7 @@ void dial_draw_fast_scale(u16 *fb, const Dial *d)
 
 void dial_draw_coin(u16 *fb, Rect clip, int cx, int cy, int r, int minute, int faint)
 {
-    const Theme *t = &THEMES[0];
+    const Theme *t = theme_worn(0);
     int alpha = faint ? 90 : 256, X = cx * 256, Y = cy * 256, R = r * 256;
     ring_put(fb, clip, X, Y, R - 128, 110, t->rim, faint ? 150 : 256);
     for (int i = 0; i < 12; i++) {

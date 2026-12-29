@@ -226,7 +226,6 @@ void gold_seen(int level)
 #define DOCK_Y 126
 #define CELL_W 19
 #define CELL_H 14
-#define PILL HEX(0x1F2430)
 
 /* It is put together here, as its tiles go, and copied over in one go. */
 static u8 dock[64 * 32] EWRAM_BSS;

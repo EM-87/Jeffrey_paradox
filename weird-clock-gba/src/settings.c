@@ -13,17 +13,17 @@ static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
 static const char *const TAB_NAME[LANGUAGES][TABS] = {
     {"Reloj", "Esfera", "Sonido", "Noche", "Batería"}, {"Clock", "Dial", "Sound", "Night", "Battery"}};
-static const u8 FIRST[TABS + 1] = {ST_TIME, ST_THEME, ST_CHIMES, ST_DIM, ST_SLEEP, ST_ROWS};
+static const u8 FIRST[TABS + 1] = {ST_TIME, ST_THEME, ST_CHIMES, ST_LOOK, ST_SLEEP, ST_ROWS};
 static const char *const ROW_NAME[LANGUAGES][ST_ROWS] = {
     {"Hora", "Lugar", "Ciudad 1", "Ciudad 2", "Ciudad 3", "Ciudad 4", "Idioma",
      "Tema", "Forma", "Horas", "Números", "Segundero", "Fecha", "Sol y luna",
      "Campanadas", "Campana", "Tictac", "Bip", "Tarjetas", "Alarmas",
-     "Atenuar", "Sonidos", "Desde las", "Hasta las",
+     "Aspecto", "Atenuar", "Sonidos", "Desde las", "Hasta las",
      "Dormir ahora", "Dormir sola", "Ahorro"},
     {"Time", "Place", "City 1", "City 2", "City 3", "City 4", "Language",
      "Theme", "Shape", "Hours", "Numerals", "Second hand", "Date", "Sun and moon",
      "Hourly bells", "Bell style", "Tick", "Beep", "Flip cards", "Alarms",
-     "Dim", "Sounds", "From", "Until",
+     "Look", "Dim", "Sounds", "From", "Until",
      "Sleep now", "Auto sleep", "Battery saver"}};
 
 static const char *const LANG_NAME[LANGUAGES] = {"Español", "English"};
@@ -53,6 +53,7 @@ static const char *const BELL_SAYS[LANGUAGES][BELLS] = {
 #define BEEPS 3
 static const char *const BEEP_NAME[LANGUAGES][BEEPS] = {{"No", "Uno", "Doble"}, {"Off", "One", "Double"}};
 static const char *const RISE_NAME[LANGUAGES][2] = {{"Crecientes", "De golpe"}, {"Rising", "At once"}};
+static const char *const LOOK_NAME[LANGUAGES][LOOKS] = {{"Según el sol", "Oscuro", "Claro"}, {"By the sun", "Dark", "Light"}};
 #define HUSHES 3
 static const char *const HUSH_NAME[LANGUAGES][HUSHES] = {{"Igual", "Bajos", "Ninguno"}, {"As by day", "Low", "None"}};
 static const char *const NAP_NAME[LANGUAGES][NAPS] = {
@@ -123,6 +124,7 @@ static int change(SettingsUI *u, SaveData *d, int by)
     case ST_RISE: d->no_rise = !d->no_rise; return SET_KEPT;
     case ST_HUSH: d->hush = turn(d->hush, HUSHES, by); return SET_HEARD;
     case ST_NAP: d->nap = turn(d->nap, NAPS, by); return SET_KEPT;
+    case ST_LOOK: d->look = turn(d->look, LOOKS, by); return SET_PAINT;
     case ST_DIM: d->dim = turn(d->dim, DIMS, by); return SET_KEPT;
     case ST_FROM: d->night_from = turn(d->night_from, 24, by); return SET_KEPT;
     case ST_TO: d->night_to = turn(d->night_to, 24, by); return SET_KEPT;
@@ -227,6 +229,7 @@ static const char *value(const SaveData *d, int row, u32 now, char *buf)
     case ST_RISE: return RISE_NAME[lang][d->no_rise & 1];
     case ST_HUSH: return HUSH_NAME[lang][d->hush % HUSHES];
     case ST_NAP: return NAP_NAME[lang][d->nap % NAPS];
+    case ST_LOOK: return LOOK_NAME[lang][d->look % LOOKS];
     case ST_DIM: return DIM_NAME[lang][d->dim % DIMS];
     case ST_FROM: *w_hour(buf, d->night_from * 60) = 0; return buf;
     case ST_TO: *w_hour(buf, d->night_to * 60) = 0; return buf;
@@ -292,6 +295,7 @@ static int note(const SaveData *d, int row, u32 now, int source, char *p)
     case ST_SAVER: *w_str(p, T("solo suenan las alarmas", "only the alarms sound")) = 0; break;
     case ST_SLEEP: *w_str(p, T("casi no gasta", "uses next to nothing")) = 0; break;
     case ST_NAP: *w_str(p, T("si nadie la toca", "if nobody touches it")) = 0; break;
+    case ST_LOOK: *w_str(p, d->look == LOOK_AUTO ? T("claro de día", "light by day") : "") = 0; break;
     case ST_DIM: *w_str(p, T("por la noche", "at night")) = 0; break;
     case ST_HUSH: *w_str(p, T("del reloj, de noche", "the clock's, at night")) = 0; break;
     case ST_FROM: case ST_TO: {

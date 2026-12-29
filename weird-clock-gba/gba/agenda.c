@@ -89,7 +89,7 @@ static void alarms_keys(void)
     }
 }
 
-const Card ALARMS_CARD = {alarms_draw, alarms_update, alarms_keys, 0, PAGE_BG};
+const Card ALARMS_CARD = {alarms_draw, alarms_update, alarms_keys, 0, ON_PAPER};
 
 /* ---- the two editors ---------------------------------------------------------------------- */
 
@@ -159,7 +159,7 @@ static void alarm_edit_keys(void)
     go(MODE_ALARMS, DISSOLVE);
 }
 
-const Card ALARM_EDIT_CARD = {alarm_edit_draw, alarm_edit_update, alarm_edit_keys, 0, PAGE_BG};
+const Card ALARM_EDIT_CARD = {alarm_edit_draw, alarm_edit_update, alarm_edit_keys, 0, ON_PAPER};
 
 static DayList dl;
 static RemEdit re;
@@ -196,7 +196,7 @@ static void rem_keys(void)
     go(MODE_DAY, DISSOLVE);
 }
 
-const Card REM_EDIT_CARD = {rem_draw, rem_update, rem_keys, 0, PAGE_BG};
+const Card REM_EDIT_CARD = {rem_draw, rem_update, rem_keys, 0, ON_PAPER};
 
 /* ---- the calendar -------------------------------------------------------------------------- */
 
@@ -336,7 +336,7 @@ static void calendar_keys(void)
     if (y != page.year || m != page.month) turn_page(y, m, from);
 }
 
-const Card CALENDAR_CARD = {calendar_draw, calendar_update, calendar_keys, 0, PAGE_BG};
+const Card CALENDAR_CARD = {calendar_draw, calendar_update, calendar_keys, 0, ON_PAPER};
 
 /* ---- a day of it ------------------------------------------------------------------------------ */
 
@@ -376,4 +376,4 @@ static void day_keys(void)
     }
 }
 
-const Card DAY_CARD = {day_list_draw, day_update, day_keys, 0, PAGE_BG};
+const Card DAY_CARD = {day_list_draw, day_update, day_keys, 0, ON_PAPER};

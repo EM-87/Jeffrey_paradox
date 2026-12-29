@@ -176,7 +176,7 @@ void screen_draw_ended(u16 *fb, int glass, const char *day, const char *at)
     if (!at) return;
     const char *line[3] = {T("terminó", "ended"), day && day[0] ? day : at, day && day[0] ? at : ""};
     for (int i = 0; i < 3; i++)
-        text_left(fb, r, r.x0 + 1, r.y0 + 14 + i * ENDED_STEP, line[i], &F_SMALL, TEXT_2);
+        text_left(fb, r, r.x0 + 1, r.y0 + 14 + i * ENDED_STEP, line[i], &F_SMALL, INK_2);
 }
 
 void fmt_glass(char *buf, ms_t left)
@@ -224,8 +224,8 @@ const int GLASS_MINUTES[LENGTHS] = {3, 5, 10, 15};
 #define PILL_Y 32
 #define PILL_W 38
 #define PILL_STEP 24
-#define PILL_LINE HEX(0x8B9198)
-#define PILL_ON HEX(0x394857)
+#define LENGTH_LINE INK_2
+#define LENGTH_ON PRIMARY_BOX
 
 int glass_length(ms_t total)
 {
@@ -245,11 +245,11 @@ void screen_draw_lengths(u16 *fb, ms_t total, int shown)
     fill_rect(fb, r, PAGE_BG);
     if (!shown) return;
     int on = glass_length(total);
-    box_lined(fb, SCREEN, r, 16, 256, PILL_LINE, PAGE_BG);
+    box_lined(fb, SCREEN, r, 16, 256, LENGTH_LINE, PAGE_BG);
     for (int i = 0; i < LENGTHS; i++) {
         Rect c = {r.x0, r.y0 + i * PILL_STEP, r.x1, r.y0 + (i + 1) * PILL_STEP};
-        if (i == on) box_lined(fb, c, r, 16, 256, PILL_LINE, PILL_ON);
-        if (i) fill_rect(fb, (Rect){c.x0 + 1, c.y0, c.x1 - 1, c.y0 + 1}, PILL_LINE);
+        if (i == on) box_lined(fb, c, r, 16, 256, LENGTH_LINE, LENGTH_ON);
+        if (i) fill_rect(fb, (Rect){c.x0 + 1, c.y0, c.x1 - 1, c.y0 + 1}, LENGTH_LINE);
         char buf[8], *p = w_num(buf, GLASS_MINUTES[i]);
         *p++ = '\'';
         *p = 0;

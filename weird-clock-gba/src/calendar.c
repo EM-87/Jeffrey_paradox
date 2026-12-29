@@ -13,9 +13,9 @@
 #define ROW 20
 #define WEEKS 6
 
-#define MINOR     HEX(0x6B7284)
-#define MOON_LIT  HEX(0xE8E8E8)
-#define MOON_DARK HEX(0x4A5163)
+#define MINOR     (paint->minor)
+#define MOON_LIT  (paint->moon_lit)
+#define MOON_DARK (paint->moon_dark)
 
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
@@ -86,7 +86,7 @@ void cal_draw_day(u16 *fb, const Month *m, int d, int cursor)
 {
     Rect c = cal_cell(m->year, m->month, d);
     fill_rect(fb, c, CARD);
-    if (cursor) box_lined(fb, SCREEN, c, 6, 256, PRIMARY, HEX(0x2E3546));
+    if (cursor) box_lined(fb, SCREEN, c, 6, 256, PRIMARY, mix(CARD_UP, PRIMARY, 20));
     put_day(fb, m, d, c);
 }
 

@@ -95,14 +95,29 @@ typedef struct {
     Rect box[HANDS];
 } Dial;
 
-/* The page and the UI text, as on the Android app (values-night). */
-#define PAGE_BG   HEX(0x10121A)
-#define TEXT_1    HEX(0xE8E8E8)
-#define TEXT_2    HEX(0x8A93A8)
-#define ACCENT    HEX(0x00B8D4)
+/* What everything is painted in, by the part each colour plays: the app's
+ * own (res/values-night/colors.xml), and by day its other ones, for ink on
+ * paper (res/values). Screens name the part (here, and in shape.h), never
+ * the colour; and one of the two is on. */
+typedef struct {
+    u16 page, digits, ink, ink_2, ink_3, accent;
+    u16 card, card_line, card_up, pill;
+    u16 cyan, primary, on_primary, primary_box, on_box, quiet_box, knob;
+    u16 red, morning, evening, amber, gold;
+    u16 minor, moon_lit, moon_dark;
+} Paint;
+extern const Paint PAINTS[2];
+extern const Paint *paint;
+#define DAYLIT (paint != PAINTS)
+void paint_take(int daylit);
+
+#define PAGE_BG   (paint->page)
+#define ACCENT    (paint->accent)
 
 extern const Theme THEMES[];
 extern const int THEME_COUNT;
+/* The first of them is the night's; and by day it is the last, its twin. */
+const Theme *theme_worn(int theme);
 
 /* Pixels and rectangles. */
 HOT void fill_rect(u16 *fb, Rect r, u16 c);

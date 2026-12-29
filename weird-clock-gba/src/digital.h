@@ -40,7 +40,7 @@ typedef struct {
 } Digital;
 
 /* The page behind it all, whatever the theme: a lamp's glass is black. */
-#define DIGITAL_BG 0
+#define DIGITAL_BG (paint->digits)
 
 /* What a cell covers, cards leaning out of it and all. */
 Rect digital_cell(int style, int i);

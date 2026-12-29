@@ -119,11 +119,12 @@ void dawn_sky(u16 *fb, int light)
 /* From here on it is dark on light: the sun is about to come up behind it. */
 #define DAY_INK 540
 #define NIGHT HEX(0x0C2238)
+#define PALE HEX(0xE8E8E8)
 
 u16 dawn_ink(int light)
 {
     if (light >= DAY_INK) return NIGHT;
-    return mix(HEX(0x34343E), TEXT_1, light >= 220 ? 256 : light * 256 / 220);
+    return mix(HEX(0x34343E), PALE, light >= 220 ? 256 : light * 256 / 220);
 }
 
 /* Fainter, but not half way, where neither would be read as it is: small as
@@ -131,6 +132,6 @@ u16 dawn_ink(int light)
 u16 dawn_less(int light)
 {
     if (light >= DAY_INK) return mix(NIGHT, HEX(0x43536F), (light - DAY_INK) * 256 / (DAYLIGHT - DAY_INK));
-    if (light >= 340) return mix(HEX(0xC4C8D6), TEXT_1, (light - 340) * 256 / (DAY_INK - 340));
+    if (light >= 340) return mix(HEX(0xC4C8D6), PALE, (light - 340) * 256 / (DAY_INK - 340));
     return mix(HEX(0x202028), HEX(0xC4C8D6), light * 256 / 340);
 }

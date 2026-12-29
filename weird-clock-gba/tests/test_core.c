@@ -1672,7 +1672,9 @@ static void test_settings(void)
     set_press(&u, K_DOWN, &d);
     CHECK(u.row == ST_SAVER && !d.saver && set_press(&u, K_A, &d) == SET_LOOK && d.saver);
     CHECK(set_press(&u, K_LEFT, &d) == SET_LOOK && !d.saver && set_press(&u, K_DOWN, &d) == SET_NONE);
-    CHECK(set_press(&u, K_L, &d) == SET_MOVED && u.row == ST_DIM);
+    CHECK(set_press(&u, K_L, &d) == SET_MOVED && u.row == ST_LOOK && d.look == LOOK_AUTO);
+    for (int i = 0; i < LOOKS; i++) CHECK(set_press(&u, K_A, &d) == SET_PAINT && d.look == (i + 1) % LOOKS);
+    set_press(&u, K_DOWN, &d);
     CHECK(!settings_dim(&d) && set_press(&u, K_RIGHT, &d) == SET_KEPT && settings_dim(&d) > 0);
     CHECK(settings_night(&d, 23 * 3600) && settings_night(&d, 86400 * 5) && !settings_night(&d, 7 * 3600)
           && settings_night(&d, 7 * 3600 - 1) && !settings_night(&d, 22 * 3600 - 1));

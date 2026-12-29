@@ -1,8 +1,7 @@
 /* shape.h — what the app's furniture is made of: rounded boxes, rings,
  * discs and switches, antialiased; and the colours all of it is in.
  *
- * The colours are the app's own (res/values-night/colors.xml), by the part
- * each one plays. Screens name the part, never the colour. */
+ * The parts each of them plays are here; what they are, in render.h. */
 #ifndef SHAPE_H
 #define SHAPE_H
 
@@ -10,22 +9,23 @@
 
 static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-#define CARD         HEX(0x1B1E28)     /* what lies on the page */
-#define CARD_LINE    HEX(0x343A47)     /* round it */
-#define CARD_UP      HEX(0x262B38)     /* a card with the cursor on it, a key */
-#define INK          TEXT_1            /* E8E8E8: what is said */
-#define INK_2        TEXT_2            /* 8A93A8: what is said about it */
-#define INK_3        HEX(0x5A6172)     /* and what only has to be there */
-#define CYAN         HEX(0x00E5FF)     /* the dial's own: today, what is lit */
-#define PRIMARY      HEX(0x97CBFF)     /* what can be pressed, and is on */
-#define ON_PRIMARY   HEX(0x003353)
-#define PRIMARY_BOX  HEX(0x004A76)     /* what is chosen */
-#define ON_BOX       HEX(0xCDE5FF)
-#define QUIET_BOX    HEX(0x41484D)     /* what is not */
-#define RED          HEX(0xFF5252)     /* Sundays, and what is wrong */
-#define MORNING      HEX(0x43C463)     /* a mark of the first half of the day */
-#define EVENING      HEX(0x5C8DF6)     /* and of the second */
-#define AMBER        HEX(0xFFB74D)     /* what has not been seen to yet */
+#define CARD         (paint->card)         /* what lies on the page */
+#define CARD_LINE    (paint->card_line)    /* round it */
+#define CARD_UP      (paint->card_up)      /* a card with the cursor on it, a key */
+#define PILL         (paint->pill)         /* what floats over it all */
+#define INK          (paint->ink)          /* what is said */
+#define INK_2        (paint->ink_2)        /* what is said about it */
+#define INK_3        (paint->ink_3)        /* and what only has to be there */
+#define CYAN         (paint->cyan)         /* the dial's own: today, what is lit */
+#define PRIMARY      (paint->primary)      /* what can be pressed, and is on */
+#define ON_PRIMARY   (paint->on_primary)
+#define PRIMARY_BOX  (paint->primary_box)  /* what is chosen */
+#define ON_BOX       (paint->on_box)
+#define QUIET_BOX    (paint->quiet_box)    /* what is not */
+#define RED          (paint->red)          /* Sundays, and what is wrong */
+#define MORNING      (paint->morning)      /* a mark of the first half of the day */
+#define EVENING      (paint->evening)      /* and of the second */
+#define AMBER        (paint->amber)        /* what has not been seen to yet */
 
 /* A box with round corners, rad pixels, filled, alpha of 256. */
 void box_round(u16 *fb, Rect clip, Rect r, int rad, u16 c, int alpha);

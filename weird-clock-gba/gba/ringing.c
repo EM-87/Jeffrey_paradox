@@ -188,7 +188,7 @@ static void dawn_keys(void)
     else go(dawn.before, DISSOLVE);
 }
 
-const Card DAWN_CARD = {dawn_draw, dawn_update, dawn_keys, 0, 0};
+const Card DAWN_CARD = {dawn_draw, dawn_update, dawn_keys, 0, ON_BLACK};
 
 /* ---- ringing -------------------------------------------------------------------------- */
 
@@ -337,7 +337,7 @@ static void ring_keys(void)
     rung(1);
 }
 
-const Card RING_CARD = {ring_draw, ring_update, ring_keys, 0, PAGE_BG};
+const Card RING_CARD = {ring_draw, ring_update, ring_keys, 0, ON_PAPER};
 
 /* ---- the sum --------------------------------------------------------------------------------- */
 
@@ -388,4 +388,4 @@ static void sum_keys(void)
     form_marks();
 }
 
-const Card MISSION_CARD = {sum_draw, sum_update, sum_keys, 0, PAGE_BG};
+const Card MISSION_CARD = {sum_draw, sum_update, sum_keys, 0, ON_PAPER};

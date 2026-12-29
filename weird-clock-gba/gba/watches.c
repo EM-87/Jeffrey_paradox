@@ -436,9 +436,9 @@ static void hourglass_keys(void)
     }
 }
 
-const Card STOPWATCH_CARD = {watch_draw, watch_update, stopwatch_keys, watch_settle, PAGE_BG};
-const Card COUNTDOWN_CARD = {watch_draw, watch_update, countdown_keys, watch_settle, PAGE_BG};
-const Card HOURGLASS_CARD = {glass_draw, glass_update, hourglass_keys, 0, PAGE_BG};
+const Card STOPWATCH_CARD = {watch_draw, watch_update, stopwatch_keys, watch_settle, ON_PAPER};
+const Card COUNTDOWN_CARD = {watch_draw, watch_update, countdown_keys, watch_settle, ON_PAPER};
+const Card HOURGLASS_CARD = {glass_draw, glass_update, hourglass_keys, 0, ON_PAPER};
 
 /* ---- every frame, on whatever card --------------------------------------------------- */
 

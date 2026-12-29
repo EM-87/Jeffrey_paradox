@@ -40,7 +40,17 @@ void apply_look(void)
     screen_look(settings_sides(&sd), settings_hours(&sd), settings_numerals(&sd), !sd.no_date, !sd.saver);
 }
 
-const Theme *theme_now(void) { return &THEMES[sd.theme % THEME_COUNT]; }
+const Theme *theme_now(void) { return theme_worn(sd.theme % THEME_COUNT); }
+
+int look_daylit(void)
+{
+    static DayNight today;
+    if (sd.look != LOOK_AUTO) return sd.look == LOOK_LIGHT;
+    daynight_of(&today, sd.place, now_secs);
+    int minute = (int)(now_secs % 86400 / 60);
+    if (!today.turns) return today.up;
+    return today.rise < today.set ? minute >= today.rise && minute < today.set : minute >= today.rise || minute < today.set;
+}
 
 void place_changed(void)
 {
@@ -246,7 +256,7 @@ static void clock_keys(void)
     if (wind_busy(&wind)) hands_wound(was, t + wind.x, wind.hand);
 }
 
-const Card CLOCK_CARD = {clock_draw, clock_update, clock_keys, clock_settle, PAGE_BG};
+const Card CLOCK_CARD = {clock_draw, clock_update, clock_keys, clock_settle, ON_PAPER};
 
 /* ---- the digits ------------------------------------------------------------------ */
 
@@ -357,7 +367,7 @@ static void digital_keys(void)
     } else if (!face_keys() && (in.hit & (K_A | K_B))) help_wanted();
 }
 
-const Card DIGITAL_CARD = {digital_draw, digital_update, digital_keys, 0, DIGITAL_BG};
+const Card DIGITAL_CARD = {digital_draw, digital_update, digital_keys, 0, ON_DIGITS};
 
 /* ---- the four that look at the sky -------------------------------------------------
  *
@@ -496,7 +506,7 @@ static void sundial_keys(void)
     } else if (!face_keys() && (in.hit & K_B)) help_wanted();
 }
 
-const Card SUNDIAL_CARD = {sundial_draw, sundial_update, sundial_keys, 0, PAGE_BG};
+const Card SUNDIAL_CARD = {sundial_draw, sundial_update, sundial_keys, 0, ON_PAPER};
 
 static EarthNote hemi_said;
 
@@ -553,7 +563,7 @@ static void hemisphere_keys(void)
     } else if (!face_keys() && (in.hit & K_B)) help_wanted();
 }
 
-const Card HEMI_CARD = {hemisphere_draw, hemisphere_update, hemisphere_keys, 0, EARTH_BG};
+const Card HEMI_CARD = {hemisphere_draw, hemisphere_update, hemisphere_keys, 0, ON_SKY};
 
 /* And on the other two they wind the days: as many from today. A day a
  * press, and held, a day a pass, doubling every so many passes up to a
@@ -729,7 +739,7 @@ static void moon_keys(void)
     trip_keys(&moon_trip, MOON_FIRST, MOON_LAST, 24, 2);
 }
 
-const Card MOON_CARD = {moon_open, moon_update, moon_keys, 0, MOON_PAGE};
+const Card MOON_CARD = {moon_open, moon_update, moon_keys, 0, ON_SKY};
 
 /* The planets. */
 static Trip orr_trip;
@@ -791,7 +801,7 @@ static void orrery_keys(void)
     if (in.hit & K_B) help_wanted();
 }
 
-const Card ORRERY_CARD = {orrery_open, orrery_update, orrery_keys, 0, PAGE_BG};
+const Card ORRERY_CARD = {orrery_open, orrery_update, orrery_keys, 0, ON_NIGHT};
 
 /* ---- the settings ------------------------------------------------------------------ */
 
@@ -876,6 +886,10 @@ static void settings_card_keys(void)
         save_now();
         settings_look();
         break;
+    case SET_PAINT:
+        save_now();
+        go(MODE_SETTINGS, DISSOLVE);
+        break;
     case SET_KEPT:
         save_now();
         list_stale = 1;
@@ -893,7 +907,7 @@ static void settings_card_keys(void)
     }
 }
 
-const Card SETTINGS_CARD = {settings_card_draw, settings_card_update, settings_card_keys, 0, PAGE_BG};
+const Card SETTINGS_CARD = {settings_card_draw, settings_card_update, settings_card_keys, 0, ON_PAPER};
 
 /* ---- choosing the place ---------------------------------------------------------------
  *
@@ -1038,7 +1052,7 @@ static void places_keys(void)
     go(MODE_SETTINGS, DISSOLVE);
 }
 
-const Card PLACES_CARD = {places_draw, places_update, places_keys, 0, PAGE_BG};
+const Card PLACES_CARD = {places_draw, places_update, places_keys, 0, ON_PAPER};
 
 /* ---- setting the time ----------------------------------------------------------------- */
 
@@ -1099,7 +1113,7 @@ static void set_keys(void)
     set_first = 0;
 }
 
-const Card SET_CARD = {set_draw, set_update, set_keys, 0, PAGE_BG};
+const Card SET_CARD = {set_draw, set_update, set_keys, 0, ON_PAPER};
 
 /* ---- the first start --------------------------------------------------------------------
  *
@@ -1159,4 +1173,4 @@ static void hello_keys(void)
     }
 }
 
-const Card HELLO_CARD = {hello_open, hello_update, hello_keys, 0, PAGE_BG};
+const Card HELLO_CARD = {hello_open, hello_update, hello_keys, 0, ON_PAPER};

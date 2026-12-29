@@ -89,7 +89,7 @@ static void sleep_keys(void)
     }
 }
 
-const Card SLEEP_CARD = {sleep_draw, sleep_update, sleep_keys, 0, PAGE_BG};
+const Card SLEEP_CARD = {sleep_draw, sleep_update, sleep_keys, 0, ON_PAPER};
 
 /* ---- the dark ---------------------------------------------------------------------- */
 
@@ -178,7 +178,7 @@ static void asleep_keys(void)
     if (in.hit) wake();
 }
 
-const Card ASLEEP_CARD = {asleep_draw, asleep_update, asleep_keys, 0, 0};
+const Card ASLEEP_CARD = {asleep_draw, asleep_update, asleep_keys, 0, ON_BLACK};
 
 void sleep_rung(void)
 {

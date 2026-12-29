@@ -37,7 +37,7 @@ static char *w_day(char *p, u32 at, u32 now)
 }
 
 /* A moon as on whatever says "night", and some stars. */
-#define MOONLIGHT HEX(0xEDE6CE)
+#define MOONLIGHT (DAYLIT ? HEX(0xE8C35A) : HEX(0xEDE6CE))
 static void night_sky(u16 *fb)
 {
     static const u8 STAR[][3] = {{92, 18, 200}, {146, 12, 150}, {152, 38, 220}, {84, 40, 130}, {104, 8, 120}};

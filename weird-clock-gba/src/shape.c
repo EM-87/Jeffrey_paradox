@@ -199,7 +199,7 @@ HOT void ring_put(u16 *fb, Rect clip, int cx, int cy, int r, int half, u16 c, in
 void toggle_put(u16 *fb, Rect clip, int x, int y, int at, int dim)
 {
     /* The app's: a track, and a knob wider than it. */
-    u16 track = mix(QUIET_BOX, PRIMARY_BOX, at), knob = mix(HEX(0xB9C0CC), PRIMARY, at);
+    u16 track = mix(QUIET_BOX, PRIMARY_BOX, at), knob = mix(paint->knob, PRIMARY, at);
     if (dim) { track = mix(CARD, track, 128); knob = mix(CARD, knob, 128); }
     box_round(fb, clip, (Rect){x + 1, y + 2, x + TOGGLE_W - 1, y + TOGGLE_H - 2}, 4, track, 256);
     int r = TOGGLE_H * 128 - 64;

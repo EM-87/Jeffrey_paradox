@@ -60,12 +60,16 @@ void first_over(void);
 extern Screen scr;
 extern Wind wind;
 
+/* What a card is on, and so what it is painted in (render.h): paper, light
+ * or dark by the look there is; the digits' own; or, whatever the look, the
+ * night, the sky and nothing at all. */
+enum { ON_PAPER, ON_DIGITS, ON_NIGHT, ON_SKY, ON_BLACK };
 typedef struct {
     void (*draw)(void);
     void (*update)(void);
     void (*keys)(void);
     void (*settle)(void);
-    u16 page;                        /* the colour behind it */
+    u8 on;
 } Card;
 extern const Card CLOCK_CARD, DIGITAL_CARD, SUNDIAL_CARD, HEMI_CARD, MOON_CARD, ORRERY_CARD, SETTINGS_CARD, SET_CARD;
 extern const Card PLACES_CARD, HELLO_CARD;
@@ -217,6 +221,9 @@ int settings_asked(void);
 /* The dial everyone is to wear, from the save. */
 void apply_look(void);
 const Theme *theme_now(void);
+/* Whether paper is light: as it was told; or while the sun is up where the
+ * clock is. */
+int look_daylit(void);
 /* The place is another: the clock is taken to show its time. */
 void place_changed(void);
 /* The clock says so many seconds more, and it is the same instant: what was

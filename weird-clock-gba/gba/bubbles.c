@@ -77,7 +77,7 @@ static Rect bare_rect(int up)
 
 /* One, onto its empty page; and which columns it takes of each row, which
  * are the same ones as long as its name is. */
-static void paint(int k)
+static void bubble_put(int k)
 {
     Bubble *u = &b[k];
     Rect r = world_rect(k), to = world_dial_rect(k), from = bare_rect(u->city.up);
@@ -163,7 +163,7 @@ void bubbles_again(void)
     for (int k = 0; k < CITIES; k++) {
         if (!b[k].there) continue;
         b[k].stale = 2;
-        paint(k);
+        bubble_put(k);
         put(k);
     }
 }
@@ -241,7 +241,7 @@ void bubbles_step(void)
     }
     for (int k = 0; k < CITIES; k++) {
         if (!b[k].there || !b[k].stale) continue;
-        paint(k);
+        bubble_put(k);
         if (b[k].on) put(k);
         break;
     }

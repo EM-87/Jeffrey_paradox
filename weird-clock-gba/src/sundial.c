@@ -61,12 +61,19 @@ int sundial_motto(int doy) { return (doy < 1 ? 0 : doy - 1) % MOTTOES + 1; }
 #define FULL_REACH 1.45                /* the longest shadow, of the radius */
 #define TIP_FADE 0.62                  /* where the shadow starts to go */
 
-#define PLATE   HEX(0x323443)          /* the face, a tenth of the way to white */
-#define FACE_RIM HEX(0x4A5163)
-#define TICK    HEX(0xE8E8E8)
-#define MINOR   HEX(0x6B7284)
-#define NUMERAL HEX(0xE8E8E8)
-#define CLOCK_SHADOW HEX(0x2D6CDF)
+/* What it is cut in: slate, a tenth of the way from the night's face to
+ * white; and by day limestone, on which the shadow is the darkest thing
+ * there is, and blue, as they are under a sky. */
+typedef struct { u16 plate, rim, tick, minor, shadow, clock, clock_said; u8 depth, clock_depth; } Stone;
+static const Stone STONE[2] = {
+    {HEX(0x323443), HEX(0x4A5163), HEX(0xE8E8E8), HEX(0x6B7284), 0, HEX(0x2D6CDF), HEX(0x5C8DF6), 150, 150},
+    {HEX(0xE6DDC6), HEX(0x8A7B5C), HEX(0x3A3226), HEX(0x8F815F), HEX(0x101830), HEX(0x2D6CDF), HEX(0x2E5FD0), 190, 130}};
+#define CUT_IN   (&STONE[DAYLIT])
+#define PLATE    (CUT_IN->plate)
+#define FACE_RIM (CUT_IN->rim)
+#define TICK     (CUT_IN->tick)
+#define MINOR    (CUT_IN->minor)
+#define NUMERAL  TICK
 
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 typedef char motto_fits[DIAL_R == MOTTO_R ? 1 : -1];      /* else draw them again */
@@ -273,7 +280,7 @@ static void draw_gnomon(u16 *fb)
 /* The motto of the day round the rim (drawEngraving). */
 static void draw_motto(u16 *fb, const SunSky *k)
 {
-    icon_put(fb, SCREEN, PX, PY, sundial_motto(k->doy), &F_MOTTO, blend(PAGE_BG, HEX(0x8A93A8), 210), 256);
+    icon_put(fb, SCREEN, PX, PY, sundial_motto(k->doy), &F_MOTTO, blend(PAGE_BG, INK_2, 210), 256);
 }
 
 static void centred(u16 *fb, int y, const char *s, u16 c)
@@ -332,9 +339,9 @@ void sundial_draw_plate(u16 *fb, const u16 *still, u16 *scratch, const SunSky *k
          * up. Both darker than Android's (70 and 96 of 255): on the
          * console's screen, on a dark plate, those were hard to find. */
         if (k->civil && k->alt > 0.0 && sundial_shadow(k->lat, k->clock_hours, k->clock_alt, &a))
-            draw_wedge(fb, a, sundial_reach(k->clock_alt), CLOCK_SHADOW, 150);
+            draw_wedge(fb, a, sundial_reach(k->clock_alt), CUT_IN->clock, CUT_IN->clock_depth);
         if (sundial_shadow(k->lat, k->hours, k->alt, &a))
-            draw_wedge(fb, a, sundial_reach(k->alt), 0, 150);
+            draw_wedge(fb, a, sundial_reach(k->alt), CUT_IN->shadow, CUT_IN->depth);
         draw_gnomon(fb);
     }
     if (regime == SUN_DAY) return;
@@ -376,7 +383,7 @@ int sundial_write(u16 *fb, SunNote *was, const SunNote *now, Rect *dirty)
         if (now->there >= 0) p = w_hour(w_str(p, own || lang || hours12 ? "" : "allí "), now->there);
         else if (own) p = w_hour(p, now->clock);
         *p = 0;
-        dirty[n++] = around_line(fb, TOP_RIGHT, 31, 43, 41, buf, &F_SMALL, own ? HEX(0x5C8DF6) : CYAN, PAGE_BG);
+        dirty[n++] = around_line(fb, TOP_RIGHT, 31, 43, 41, buf, &F_SMALL, own ? CUT_IN->clock_said : CYAN, PAGE_BG);
     }
     if (all || was->rise != now->rise || was->set != now->set || was->polar != now->polar) {
         for (int k = 0; k < 2; k++) {
