@@ -1,15 +1,15 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 29 de diciembre de 2026 (versión 40.44). Una fila por clave de `Prefs`:
+Generado del código el 29 de diciembre de 2026 (versión 40.45). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
-Claves: 183. Sin ninguna prueba que las nombre: 15.
+Claves: 184. Sin ninguna prueba que las nombre: 15.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
-| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 113 |
-| `pref_face_asked` | no | MainActivity | 122 |
+| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 115 |
+| `pref_face_asked` | no | MainActivity | 124 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
 | `pref_electron_fit` | no | ElectronActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |
@@ -91,6 +91,7 @@ Claves: 183. Sin ninguna prueba que las nombre: 15.
 | `pref_planets_volume` | sí | Face, MainActivity, SettingsActivity | 4 |
 | `pref_sky_song_volume` | no | — | 1 |
 | `pref_orrery_future` | sí | Face, FutureLog, SettingsActivity | 4 |
+| `pref_all_of_time` | sí | Face, SettingsActivity | 2 |
 | `pref_future_seen` | no | FutureLog | 2 |
 | `pref_future_works` | sí | Face, SettingsActivity | 2 |
 | `pref_calendar_numerals` | sí | Face | 4 |
@@ -190,7 +191,7 @@ Claves: 183. Sin ninguna prueba que las nombre: 15.
 | `pref_past_days` | sí | Face, MainActivity | 3 |
 | `pref_timer_on_dial` | no | MainActivity | 2 |
 | `pref_selected_hours` | no | MainActivity, WidgetRenderer | 1 |
-| `pref_overlay_asked` | no | Backup, MainActivity | 122 |
+| `pref_overlay_asked` | no | Backup, MainActivity | 124 |
 
 ## Sin ninguna prueba que las nombre
 

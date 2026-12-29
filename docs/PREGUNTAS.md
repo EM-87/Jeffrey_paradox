@@ -389,3 +389,9 @@ B-E7 — Ayuda en la app (A3.5): opciones para enseñar los gestos a quien no lo
 * **El reloj de arena** va por volumen, con su embudo, su montón a 34 grados, su caída libre y sus rayas de minutos; también los pequeños, el del widget y el que flota.
 * **Las agujas caídas** se quedan quietas en 1,3 segundos. Antes temblaban para siempre, y gastaban batería mientras hubiera una en el suelo.
 * **El tráiler**: las 27 tomas están grabadas, en la rama `trailer-demo`. Nada del modo demo está en la app.
+
+**Todo el tiempo que hay (40.45, 29 de diciembre).** El planetario, desde el principio hasta que no queda nada, encargado el 28:
+
+* **Treinta paradas**, contadas y dibujadas, y los cinco choques que tienen día (1908, 1994, 2009, 2013 y 2021). El repaso, con sus fuentes y lo que se discute, en [`TIEMPO.md`](TIEMPO.md).
+* **Lo de volver a empezar** no lo dice la teoría aceptada: es una conjetura de Penrose. Está puesto como lo pidió, en blanco y en negro, y el texto de esa parada lo aclara.
+* **Los mapas** de antes de hace 540 millones de años y los del futuro son inventados. Los de hace 540 y 66 millones son de Merdith y otros (CC BY 4.0), y la app los nombra: esa licencia lo exige.

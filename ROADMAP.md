@@ -2852,3 +2852,51 @@ Lo que queda, y lo que conviene saber:
   milisegundo.
 - **Las 27 tomas del tráiler están grabadas**, con el modo demo en su rama (`trailer-demo`): nada de eso está en la app.
 - **Lo siguiente**: el planetario desde el nacimiento del universo hasta su final.
+
+## Todo el tiempo que hay: la 40.45 (29 de diciembre)
+
+> Es una locura, pero estaría bien incluir tiempo prehistórico en orrery, es decir, llegar hasta el nacimiento del
+> universo, lógicamente pasada la prehistoria necesitaríamos una progresión del tiempo logarítmica, ya que pasamos a mover
+> millones de años […] pero también deberíamos hacer el final de la vida del universo, viendo cómo el Sol se apaga y se
+> transforma en enana […] y sería un buen toque, que al llegar al final o al principio, se reiniciara como marca la teoría
+> vigente, es decir, empieza en blanco, y acaba en negro.
+
+- **Pasado el último siglo, la flecha sigue.** Dieciocho paradas hacia atrás, hasta el principio, y doce hacia delante,
+  hasta que no queda nada. Entre una y la siguiente los años van por proporciones: de 300 000 a 66 millones es un paso.
+- **Alrededor hay un anillo de puntos que es todo el tiempo**: hoy arriba, el pasado a la izquierda, el futuro a la
+  derecha, y los dos extremos se tocan abajo. Se toca un punto y va; se lleva con el dedo y va detrás. El Sol trae a casa.
+- **Con la flecha mantenida se da la vuelta entera en 29 segundos**, más despacio en cada parada para que se lea.
+- **Empieza en blanco y acaba en negro, y del negro se pasa al blanco.** Pero eso no lo dice la teoría aceptada: es una
+  conjetura de Penrose, y el texto de esa parada lo cuenta así.
+- **Cada parada se ve y se cuenta.** El mundo al que le pasa algo se acerca como un globo con su propio mapa: el choque que
+  hizo la Luna, la roca del Yucatán sobre la costa de entonces, el Sol gigante que se va comiendo planetas.
+- **Los mapas** de hace 540 y 66 millones de años son de una reconstrucción publicada, y la app dice de quién. Los de Marte,
+  Mercurio, la Luna y Júpiter, de la NASA. Los demás son inventados, porque no hay de dónde sacarlos.
+- **Dónde está**: en el globo, tarjeta de los planetas: con las flechas, pasado el último siglo; en Ajustes › Sistema
+  solar › «Todo el tiempo»; y en la ayuda, que lo enseña.
+
+> Hay también meteoritos famosos impactando con otros planetas del sistema solar, debería hacerte un repaso histórico
+> preciso.
+
+- **El repaso está en [`docs/TIEMPO.md`](docs/TIEMPO.md)**: cada suceso con su fecha, su fuente y lo que se discute.
+- **Los cinco choques que tienen día** están en el calendario: Tunguska (1908), el cometa Shoemaker-Levy 9 contra Júpiter
+  (1994), el que encontró un aficionado en Júpiter (2009), Cheliábinsk (2013) y el que notó un robot en Marte (2021). Al
+  llegar a ese día se ve caer. Las flechas se paran en 1908 y en 1994.
+- **Los once trozos mayores del cometa caen a sus horas**, con la semana en cuatro segundos, y dejan las marcas a la escala
+  de las fotos del Hubble. Lo que no es de verdad es el giro: Júpiter daría trece vueltas en esos cuatro segundos.
+
+Y un fallo viejo que salió con esto: **al sacudir el planetario caían tres agujas de reloj invisibles**, y los planetas se
+posaban en ellas.
+
+Rotas a propósito 30 cosas de lo nuevo. Tres no las notaba ninguna prueba al principio y ya tienen la suya.
+
+Suite entera: 3 109 pruebas, 0 fallos. Lint: 0 errores y 117 avisos. APK 40.45 (versión 226), 9 902 560 bytes, md5
+`c92adb3740537f77c1eedc07beaeb5ff`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **Aún no la ha visto ningún teléfono.** Aquí, pintar un globo de esos cuesta menos de un milisegundo; en el M31 está por
+  medir.
+- **En horizontal, y al lado del globo**, no hay sitio debajo para el texto: sale sobre el cielo y se va a los trece
+  segundos. Si se toca el mundo, vuelve.
+- **La vida del Sol y la de las estrellas** salen de un cálculo cada una; hay otros, y dan fechas algo distintas.
