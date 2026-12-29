@@ -59,7 +59,7 @@ static void alarms_update(void)
         knob = list.knob;
         alarmui_draw_switch(back, &alarms, &list);
         mark(alarmui_switch_rect(&list, &alarms));
-    }
+    } else in.rest = AT_REST;
 }
 
 static void alarms_keys(void)
@@ -105,7 +105,7 @@ static void editor_update(int types, int minute, void (*form)(void), void (*whol
         return;
     }
     if (!typing) form_dial_move(minute);
-    if (!stale) return;
+    if (!stale) { in.rest = AT_REST; return; }
     stale = 0;
     form();
     form_marks();
@@ -273,6 +273,7 @@ static void calendar_update(void)
 {
     if (now_secs / 86400 != minute_shown) { go(MODE_CALENDAR, CUT); return; }
     put_cross();
+    in.rest = AT_REST;
 }
 
 /* Two ways of holding it. Over the months, as it opens: up and down a month,
@@ -348,7 +349,7 @@ static void day_list_draw(void)
 
 static void day_update(void)
 {
-    if (!stale) return;
+    if (!stale) { in.rest = AT_REST; return; }
     stale = 0;
     day_draw(back, &dl, &reminders);
     form_marks();

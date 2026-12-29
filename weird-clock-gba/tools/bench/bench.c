@@ -27,7 +27,9 @@
  *   depth:hex    and how deep it has been since
  *   irq+  irq?   the same two for the interrupts' stack
  *   sram:file    the cartridge's memory, to a file; sav=file starts with it
- *   clock        what the cartridge's clock says, and how long it has been
+ *   clock        what the cartridge's clock says, and how long it has been on
+ *   awake        and for how much of that it has not been stopped, seconds,
+ *                since the last time this was asked
  *   lit:n        until there is something on the screen, n frames at the
  *   heard:n      most, or to be heard: and what that clock says then
  *   io  hex:adr  the display's registers; 512 bytes from there
@@ -161,6 +163,7 @@ static void chip_look(void)
 }
 
 static int stops;
+static int64_t stopped;                  /* and for how long, all of them */
 static int64_t tap_after = -1;
 static uint32_t tap_key;
 
@@ -183,6 +186,7 @@ static void on_sleep(void *c)
         if (k > 40 * 86400LL) { by = "nothing: it would sleep on"; break; }
     }
     t = chip_secs();
+    stopped += t - from;
     printf("stop %d at %02d:%02d:%02d, IE %04x, DISPCNT %04x, SOUNDCNT_X %04x: woken by %s after %lld s, at %02d:%02d:%02d\n", stops,
            (int)(from / 3600 % 24), (int)(from / 60 % 60), (int)(from % 60), ie, core->busRead16(core, 0x4000000),
            core->busRead16(core, 0x4000084), by, (long long)(t - from), (int)(t / 3600 % 24), (int)(t / 60 % 60), (int)(t % 60));
@@ -381,6 +385,11 @@ int main(int argc, char **argv)
             char says[40];
             strftime(says, sizeof says, "%F %T", gmtime(&t));
             printf("clock %s, %lld s on\n", says, (long long)(t - t0 - put_on));
+        } else if (!strncmp(c, "awake", 5)) {
+            static int64_t was;
+            int64_t up = chip_secs() - t0 - put_on - stopped;
+            printf("awake %lld s\n", (long long)(up - was));
+            was = up;
         } else if (!strncmp(c, "lit:", 4) || !strncmp(c, "heard:", 6)) {
             int lit = c[0] == 'l', left = atoi(strchr(c, ':') + 1), got = 0;
             for (; left > 0 && !got; left--) { run(1); got = lit ? is_lit() : loud > 100; }

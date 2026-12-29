@@ -17,15 +17,19 @@
 #define SEEN (36 * MS)
 #define BEFORE (200 * MS)
 
-/* By night, softer (ten decibels, as on the phone) or not at all. */
+/* By night, softer (ten decibels, as on the phone) or not at all; and to
+ * save the battery, not at all either. */
 #define SOFT (LOUD * 5 / 16)
 static int by_night(void) { return sd.hush == 0 ? LOUD : sd.hush == 1 ? SOFT : 0; }
-static int own(void) { return settings_night(&sd, now_secs) ? by_night() : LOUD; }
+static int own_at(u32 t) { return sd.saver ? 0 : settings_night(&sd, t) ? by_night() : LOUD; }
+static int own(void) { return own_at(now_secs); }
 
-/* Something rings, or the time is being set, or nobody is there. */
+/* Something rings, or the time is being set. The dark is not quiet: the
+ * hours are heard in it, and the cartridge that can wakes the console up for
+ * them (sleep.c). */
 static int quiet_card(void)
 {
-    return ringing() || scr.mode == MODE_DAWN || scr.mode == MODE_ASLEEP || scr.mode == MODE_SET || watches_sounding();
+    return ringing() || scr.mode == MODE_DAWN || scr.mode == MODE_SET || watches_sounding();
 }
 
 static void strike(int chimes, int hour, int minute, int vol, u32 at)
@@ -57,7 +61,7 @@ static void year_bells(void)
     int t = party_since(in.frac), second = party_since(0);
     if (t == NIGHT_FAR || t < was) next = 0;
     was = t;
-    if (t == NIGHT_FAR || quiet_card()) return;
+    if (t == NIGHT_FAR || !newyear_rings() || quiet_card() || scr.mode == MODE_ASLEEP) return;
     for (; next < BELLS_RUNG; next++) {
         Stroke b = newyear_bell(next);
         if (b.at - t > SOON) return;
@@ -72,9 +76,31 @@ static void year_bells(void)
     }
 }
 
+static u32 said;                     /* the last second there was anything to be asked for */
+
+u32 chimes_lead(void)
+{
+    u32 s = now_secs + 1;
+    if (s == said || sd.saver) return 0;
+    int asked = settings_asked();
+    int any = s % 900 == 0 || (sd.tick && scr.mode == MODE_CLOCK) || (sd.beep && scr.mode == MODE_DIGITAL) ||
+              asked == ST_TICK || asked == ST_BEEP || asked == ST_FLIPS;
+    return any ? BEFORE : 0;
+}
+
+u32 chimes_next(void)
+{
+    Ring r[RINGS];
+    u32 t = now_secs - now_secs % 900u;
+    for (int i = 0; i <= 24 * 4 && sd.chimes; i++) {
+        t += 900;
+        if (own_at(t) > 0 && bells_peal(sd.bell, sd.chimes, (int)(t % 86400 / 3600), (int)(t / 60 % 60), r)) return t;
+    }
+    return NEVER;
+}
+
 void chimes_tick(void)
 {
-    static u32 said;
     if (!clock_exact()) return;
     year_bells();
     u32 at = clock_edge(), since = cycles() - at, s = now_secs;
@@ -84,11 +110,11 @@ void chimes_tick(void)
     int follows = s == said + 1;     /* or the time has been set, or it was asleep */
     said = s;
     if (quiet_card()) return;
-    int vol = own(), asked = settings_asked();
+    int vol = own_at(s), asked = settings_asked();
     at += SEEN;
-    /* That midnight has its own, and a rehearsal is of no hour. */
-    int year, midnight = !sd.no_party && newyear_since(s, 0, &year) == 0;
-    if (s % 60 == 0 && follows && !midnight && !party_rehearsing()) strike(sd.chimes, (int)(s % 86400 / 3600), (int)(s / 60 % 60), vol, at);
+    /* That midnight has its own, for whoever is up. */
+    int year, midnight = newyear_rings() && scr.mode != MODE_ASLEEP && newyear_since(s, 0, &year) == 0;
+    if (s % 60 == 0 && follows && !midnight) strike(sd.chimes, (int)(s % 86400 / 3600), (int)(s / 60 % 60), vol, at);
     if (sd.tick && (asked == ST_TICK || (scr.mode == MODE_CLOCK && !wind_busy(&wind)))) sound_at(SND_TICK, vol, at, 1, 0);
     if (sd.beep && (asked == ST_BEEP || scr.mode == MODE_DIGITAL)) beep(vol, at);
     if (sd.flips && asked == ST_FLIPS) card_falls(1, vol, at);

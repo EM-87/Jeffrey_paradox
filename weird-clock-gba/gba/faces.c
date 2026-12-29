@@ -37,7 +37,7 @@ void apply_look(void)
 {
     lang = sd.lang;
     hours12 = sd.hours12;
-    screen_look(settings_sides(&sd), settings_hours(&sd), settings_numerals(&sd), !sd.no_date);
+    screen_look(settings_sides(&sd), settings_hours(&sd), settings_numerals(&sd), !sd.no_date, !sd.saver);
 }
 
 const Theme *theme_now(void) { return &THEMES[sd.theme % THEME_COUNT]; }
@@ -49,12 +49,11 @@ void place_changed(void)
 }
 
 /* What every face does with the buttons it has no use for: L and R the face
- * before and after, the sides the cards beside, START the settings; and B,
- * the end of a rehearsal (party.c). Whether any was pressed. */
+ * before and after, the sides the cards beside, START the settings. Whether
+ * any was pressed. */
 static int face_keys(void)
 {
-    if (party_rehearsing() && (in.hit & K_B)) party_over();
-    else if (in.hit & (K_L | K_R)) {
+    if (in.hit & (K_L | K_R)) {
         sd.face = (u8)face_beside(sd.face, (in.hit & K_R) ? 1 : -1);
         save_now();
         go(face_mode(), DISSOLVE);
@@ -97,19 +96,32 @@ static void clock_hands(u16 at[HANDS])
     static u32 secs;
     static int frac = -1, hours;
     int f = shown_frac, glide = 1;
+    u32 s = shown_secs;
     if (!wind_busy(&wind)) {
-        if (sd.motion == MOTION_TICK) glide = f = 0;
+        /* With no second hand the minute's goes from one to the next. */
+        if (scr.dial.no_seconds) { s -= s % 60; glide = f = 0; }
+        else if (sd.motion == MOTION_TICK) glide = f = 0;
         else if (sd.motion == MOTION_CALIBRE) f = f >> 13 << 13;
     }
     /* From one jump to the next they are where they were. */
-    if (secs != shown_secs || frac != f || hours != scr.dial.hours) {
-        secs = shown_secs;
+    if (secs != s || frac != f || hours != scr.dial.hours) {
+        secs = s;
         frac = f;
         hours = scr.dial.hours;
-        dial_angles(&scr.dial, (int)(shown_secs % 86400u), f, glide, were);
+        dial_angles(&scr.dial, (int)(s % 86400u), f, glide, were);
     }
     for (int h = 0; h < HANDS; h++) at[h] = were[h];
     at[HAND_FAST] = 0;
+}
+
+/* How many frames they stay where they are: to the next second, or to the
+ * beat within it, eight of them. */
+static int hands_rest(void)
+{
+    if (wind_busy(&wind)) return 0;
+    if (scr.dial.no_seconds || sd.motion == MOTION_TICK) return AT_REST;
+    if (sd.motion != MOTION_CALIBRE) return 0;
+    return (8192 - (shown_frac & 8191)) / FRAME_Q16 - 1;
 }
 
 /* Where a time of day is on the dial: twelve hours a turn, or 24. */
@@ -210,6 +222,7 @@ static void clock_update(void)
     clock_hands(at);
     hands_move(at);
     bubbles_step();
+    if (bubbles_still()) in.rest = (short)hands_rest();
 }
 
 static void clock_keys(void)
@@ -225,8 +238,10 @@ static void clock_keys(void)
      * (the hour hand wound fast), the hands still turn, and the spring still
      * swings, at their own speed. */
     long long t = live(), was = live_was + wind.x;
+    /* With no second hand to be wound, it is the minute's that is. */
+    unsigned keys = in.held | (scr.dial.no_seconds ? K_A : 0);
     for (int i = 0; i < in.frames; i++)
-        wind_step(&wind, in.held, i ? 0 : (int)(t - live_was), scr.dial.hours);
+        wind_step(&wind, keys, i ? 0 : (int)(t - live_was), scr.dial.hours);
     live_was = t;
     if (wind_busy(&wind)) hands_wound(was, t + wind.x, wind.hand);
 }
@@ -247,6 +262,7 @@ static void hhmmss(char *out, u32 secs)
     int hour = (int)(s / 3600);
     if (hours12) hour = (hour + 11) % 12 + 1;
     w_2(w_2(w_2(out, hour), (int)(s / 60 % 60)), (int)(s % 60));
+    if (sd.saver) out[4] = 0;
 }
 
 /* The next alarm, minutes of the day, if it is within one; or -1. It makes
@@ -300,11 +316,12 @@ static void digital_draw(void)
     static const char *const REST[DSTYLES] = {[DS_SEGMENT] = "888888", [DS_CARD] = "000000",
                                               [DS_ROLLER] = "000000", [DS_LUMITIME] = "000000"};
     const char *rest = starting() ? REST[sd.digital_style] : 0;
-    char now[DCELLS + 1];
+    char now[DCELLS + 1], at_rest[DCELLS + 1];
     Rect dirty[DCELLS + 1];
     hhmmss(now, face_secs());
     digital_ask();
-    digital_open(&dg, sd.digital_style, theme_now(), rest ? rest : now, dg_cities, back);
+    if (rest) { *w_str(at_rest, rest) = 0; if (sd.saver) at_rest[4] = 0; }
+    digital_open(&dg, sd.digital_style, theme_now(), rest ? at_rest : now, dg_cities, back);
     digital_note();
     if (!rest) digital_move(dirty);
     while (dg_left) digital_city();
@@ -328,6 +345,7 @@ static void digital_update(void)
         digital_ask();
         if (dg_cities != had) go(MODE_DIGITAL, DISSOLVE);
     } else if (dg_left) mark(digital_city());
+    else if (!n) in.rest = AT_REST;
 }
 
 static void digital_keys(void)
@@ -412,6 +430,7 @@ static int look_due(void)
         sky_minute = face_secs() / 60;
     }
     if (words_due) { words_due = 0; return WORDS; }
+    if (!face_due) in.rest = AT_REST;
     if (face_due != 1) return 0;
     face_due = 0;
     return FACE;
@@ -671,7 +690,10 @@ static void moon_update(void)
     int minute = face_secs() / 60 != sky_minute, gone = moon_trip.days != moon_drawn;
     int still = !moon_trip.home && !(in.held & (K_UP | K_DOWN));
     int times = moon_said.rise == MOON_UNSAID && moon_said.set == MOON_UNSAID;
-    if (!minute && !gone && moon_turn == moon_held() && !(times && still)) return;
+    if (!minute && !gone && moon_turn == moon_held() && !(times && still)) {
+        if (still) in.rest = AT_REST;
+        return;
+    }
     Rect dirty[MOON_LINES];
     int n = 0;
     if (minute || gone || moon_turn != moon_held()) {
@@ -751,7 +773,10 @@ static void orrery_open(void)
 
 static void orrery_update(void)
 {
-    if (face_secs() / 60 == sky_minute && orr_trip.days == orr_drawn) return;
+    if (face_secs() / 60 == sky_minute && orr_trip.days == orr_drawn) {
+        if (!orr_trip.home) in.rest = AT_REST;
+        return;
+    }
     Rect dirty[ORRERY_LINES];
     int n = orrery_put(dirty, 0);
     for (int i = 0; i < n; i++) mark(dirty[i]);
@@ -818,6 +843,7 @@ static void settings_card_update(void)
         settings_draw(back, &setui, &sd, now_secs, source);
         form_marks();
     }
+    in.rest = (short)hands_rest();
 }
 
 static SetClock editor;
@@ -845,9 +871,6 @@ static void settings_card_keys(void)
         break;
     case SET_SLEEP:
         go(MODE_SLEEP, DISSOLVE);
-        break;
-    case SET_PARTY:
-        party_rehearse();
         break;
     case SET_LOOK:
         save_now();
@@ -1047,7 +1070,7 @@ static void set_draw(void)
 
 static void set_update(void)
 {
-    if (editor.secs == set_shown && editor.field == set_field) return;
+    if (editor.secs == set_shown && editor.field == set_field) { in.rest = AT_REST; return; }
     DateTime t;
     civil_from_secs(editor.secs, &t);
     if (screen_set_label(&scr, &t)) {
@@ -1114,6 +1137,7 @@ static void hello_update(void)
     }
     hello_hands(at);
     hands_move(at);
+    in.rest = first_knows() ? (short)hands_rest() : AT_REST;
 }
 
 static void hello_keys(void)

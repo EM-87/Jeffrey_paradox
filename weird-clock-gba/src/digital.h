@@ -30,6 +30,7 @@ enum { DS_SEGMENT, DS_PLAIN, DS_CARD, DS_ROLLER, DS_LUMITIME, DSTYLES };
 
 typedef struct {
     int style;
+    int cells;                   /* how many there are: without the seconds, four */
     char shown[DCELLS];          /* what each cell shows, or is turning to */
     char from[DCELLS];           /* and what it was */
     int t0[DCELLS];              /* when its change began, ms; -1 still */
@@ -48,8 +49,8 @@ Rect digital_star_rect(void);
 /* The line under the time, left of the seconds. */
 Rect digital_note_rect(void);
 
-/* The whole face: hhmmss the time, in a theme's colour; with room at the
- * foot for the cities', or none. */
+/* The whole face: hhmmss the time, or hhmm if there are to be no seconds, in
+ * a theme's colour; with room at the foot for the cities', or none. */
 void digital_open(Digital *d, int style, const Theme *theme, const char *hhmmss, int cities, u16 *fb);
 /* Whether any of its numbers is turning. */
 int digital_turning(const Digital *d);

@@ -1,5 +1,5 @@
 /* party.c — the last night of a year (src/newyear.h) over whatever face the
- * clock has, and its rehearsal on any other day (app.h).
+ * clock has (app.h). Nothing in it tells of this, nor in the manual.
  *
  * What falls is sprites, of the console's own, and so is all of it on the
  * faces with no hands, which never know. On a dial the grapes stand where the
@@ -21,12 +21,6 @@
 #include "../src/snowfall.h"
 #include "../src/world.h"
 
-static u32 ahead;                    /* seconds the faces are ahead of the clock: it is being rehearsed */
-
-u32 face_secs(void) { return now_secs + ahead; }
-long long face_utc(void) { return utc_now() + ahead; }
-int party_rehearsing(void) { return ahead != 0; }
-
 /* How long ago the year began, by a time and so much of a second (Q16). It
  * is asked several times a pass on every day there is: one that has nothing
  * of it is known whole. */
@@ -34,7 +28,6 @@ static int since_at(u32 secs, int frac, int *year)
 {
     static u32 dull_from, dull_to;
     if (secs >= dull_from && secs < dull_to) return NIGHT_FAR;
-    if (!ahead && sd.no_party) return NIGHT_FAR;
     int t = newyear_since(secs, frac * 1000 >> 16, year);
     if (t == NIGHT_FAR) {
         dull_from = secs;
@@ -310,10 +303,9 @@ static void nothing(void)
     gold_seen(0);
 }
 
-/* A card is going. Its sprites go now, and with the faces the rehearsal. */
-void party_leave(int mode)
+/* A card is going, and its sprites now. */
+void party_leave(void)
 {
-    if (ahead && !IS_FACE(mode)) { ahead = 0; sound_hush(); }
     nothing();
     glided = falling = 0;
     if (!here) return;
@@ -373,7 +365,6 @@ void party_step(void)
     if (!IS_FACE(scr.mode)) return;
     if (gliding()) { glided = 1; return; }
     if (!here && veil_busy()) return;
-    if (ahead && newyear_rehearsed(party_since(in.frac))) { party_over(); return; }
     look();
     if (!here) {
         if (since == NIGHT_FAR) return;
@@ -411,29 +402,4 @@ void party_step(void)
     if (since == NIGHT_FAR && !falling && !changed && !depth) here = 0;
 }
 
-/* ---- the rehearsal ------------------------------------------------------------------- */
-
-void party_rehearse(void)
-{
-    int mode = face_mode();
-    if (mode == MODE_CLOCK) {
-        /* From now, for the hands to go there. */
-        go(mode, FROM_ABOVE);
-        ahead = newyear_ahead(now_secs);
-        go(mode, HAND_OVER);
-    } else {
-        ahead = newyear_ahead(now_secs);
-        go(mode, FROM_ABOVE);
-    }
-    help_wanted();
-}
-
-/* And back to now; the paper goes little by little. */
-void party_over(void)
-{
-    if (!ahead) return;
-    ahead = 0;
-    sound_hush();
-    nothing();
-    go(scr.mode, on_dial() ? HAND_OVER : DISSOLVE);
-}
+int party_still(void) { return !here || (since < -13 * 60000 && !falling && depth == deep() && !sunk); }

@@ -59,10 +59,11 @@ void save_defaults(SaveData *d)
     d->night_to = 7;
     d->chimes = d->bell = 0;
     d->hush = 1;
-    d->tick = d->beep = d->flips = 0;
-    d->no_party = d->no_rise = 0;
+    d->tick = d->beep = d->flips = 1;
+    d->no_rise = 0;
     d->lang = SPANISH;
     d->hours12 = 0;
+    d->saver = d->look = d->ink = d->thin = 0;
     d->on_watch = 0;
     watches_clear(&d->watches);
 }
@@ -159,12 +160,17 @@ int save_pack(const SaveData *d, u8 *buf)
     p = put8(p, d->tick);
     p = put8(p, d->beep);
     p = put8(p, d->flips);
-    p = put8(p, d->no_party);
+    p = put8(p, 0);                  /* there was a time when the last night of a year could be done without */
     for (int i = 0; i < MAX_ALARMS; i++) p = put8(p, d->alarms.a[i].sound);
     p = put8(p, d->no_rise);
     for (int i = 0; i < MAX_ALARMS; i++) p = put8(p, (u32)(d->alarms.a[i].dawn | d->alarms.a[i].mission << 4));
     p = put8(p, d->lang);
     p = put8(p, d->hours12);
+    p = put8(p, d->saver);
+    p = put8(p, d->look);
+    p = put8(p, d->ink);
+    p = put8(p, d->thin);
+    for (int i = 0; i < MAX_REMINDERS; i++) p = put16(p, d->reminders.r[i].read);
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
@@ -212,7 +218,7 @@ static int unpack(SaveData *d, const u8 *buf)
         }
     if (version >= 3) {
         p = get8(p, &v); d->face = (u8)(v < FACES ? v : 0);
-        p = get8(p, &v); d->digital_style = (u8)(v < 16 ? v : 0);
+        p = get8(p, &v); d->digital_style = (u8)(v < 5 ? v : 0);
     }
     if (version >= 4) {
         p = get8(p, &v); d->place = (u16)(v < (u32)PLACE_COUNT ? v : PLACE_HOME);
@@ -269,7 +275,7 @@ static int unpack(SaveData *d, const u8 *buf)
         p = get8(p, &v); d->tick = (u8)(v ? 1 : 0);
         p = get8(p, &v); d->beep = (u8)(v < 3 ? v : 0);
         p = get8(p, &v); d->flips = (u8)(v ? 1 : 0);
-        p = get8(p, &v); d->no_party = (u8)(v ? 1 : 0);
+        p = get8(p, &v);
         for (int i = 0; i < MAX_ALARMS; i++) {
             p = get8(p, &v);
             d->alarms.a[i].sound = (u8)(v < ALARM_SOUNDS ? v : 0);
@@ -286,6 +292,19 @@ static int unpack(SaveData *d, const u8 *buf)
     if (version >= 12) {
         p = get8(p, &v); d->lang = (u8)(v < LANGUAGES ? v : SPANISH);
         p = get8(p, &v); d->hours12 = (u8)(v ? 1 : 0);
+    }
+    if (version >= 13) {
+        p = get8(p, &v); d->saver = (u8)(v ? 1 : 0);
+        p = get8(p, &v); d->look = (u8)(v < LOOKS ? v : 0);
+        p = get8(p, &v); d->ink = (u8)(v < INKS ? v : 0);
+        p = get8(p, &v); d->thin = (u8)(v ? 1 : 0);
+        for (int i = 0; i < MAX_REMINDERS; i++) { p = get16(p, &v); d->reminders.r[i].read = (u16)v; }
+    } else {
+        /* It came silent, all of it, and now it does not: whoever had never
+         * touched them has them as they come. */
+        if (!d->tick && !d->beep && !d->flips) d->tick = d->beep = d->flips = 1;
+        /* The Lumitime was an orange lamp; the lamp is an ink now. */
+        if (d->digital_style == 4) { d->digital_style = 0; d->ink = INKS - 1; }
     }
     int n = (int)(p - buf);
     p = get16(p, &v);

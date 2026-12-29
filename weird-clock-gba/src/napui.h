@@ -4,8 +4,9 @@
  * Asleep the console spends next to nothing, and nothing in it goes on: it
  * is the cartridge that has to wake it, and hardly any does (gba/power.h).
  * With one that does there is nothing to choose. Without, and something to
- * ring, there is: awake with the screen dark, and it rings; or asleep, and
- * it does not. The first is the one offered. */
+ * ring, there is: asleep, and it will not ring; or awake with the screen
+ * dark, and it will. Asleep is what was asked for, and what is offered: with
+ * the hour that is not going to ring put out, for it to be seen. */
 #ifndef NAPUI_H
 #define NAPUI_H
 
@@ -21,8 +22,11 @@ typedef struct {
 
 enum { NAP_NONE, NAP_MOVED, NAP_GO, NAP_BACK };
 
-/* The rest is known: the one of the two that loses nothing is chosen. */
+/* The rest is known: asleep is chosen, if the time goes on without the
+ * console. */
 void nap_open(Nap *n);
+/* And for when nobody is there to choose: whether nothing is lost by it. */
+int nap_safe(const Nap *n);
 /* Whether there is anything to choose. */
 int nap_choice(const Nap *n);
 int nap_step(Nap *n, unsigned hit);

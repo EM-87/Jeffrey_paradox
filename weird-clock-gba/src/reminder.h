@@ -25,6 +25,7 @@ typedef struct {
     u16 minute;              /* of the day */
     u16 lead;                /* minutes early it rings */
     u16 id;
+    u16 read;                /* the last day it was put away on, days from 2000, or 0 (day_note) */
     char label[LABEL_LEN * 2 + 1];  /* UTF-8 */
 } Reminder;
 

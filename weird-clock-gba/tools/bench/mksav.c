@@ -19,7 +19,8 @@
 static const struct { const char *name; size_t at; } BYTES[] = {
     OF(face), OF(digital_style), OF(sun_civil), OF(hemi_view), OF(theme), OF(shape), OF(hours24), OF(numerals),
     OF(motion), OF(no_date), OF(no_sky), OF(nap), OF(dim), OF(night_from), OF(night_to), OF(chimes), OF(bell),
-    OF(hush), OF(tick), OF(beep), OF(flips), OF(no_party), OF(no_rise), OF(lang), OF(hours12),
+    OF(hush), OF(tick), OF(beep), OF(flips), OF(no_rise), OF(lang), OF(hours12),
+    OF(saver), OF(look), OF(ink), OF(thin),
 };
 #define THE(name) {#name, offsetof(Alarm, name)}
 static const struct { const char *name; size_t at; } ALARM[] = {THE(days), THE(dawn), THE(mission), THE(snooze), THE(sound)};

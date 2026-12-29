@@ -655,21 +655,22 @@ void digital_open(Digital *d, int style, const Theme *theme, const char *hhmmss,
     colours(style, theme);
     fill_rect(fb, SCREEN, DIGITAL_BG);
     colon(fb, COLON_X * 256, 18 - up_time, 78, 900, lit_c);
-    for (int i = 0; i < DCELLS; i++) {
+    d->cells = hhmmss[4] ? DCELLS : 4;
+    for (int i = 0; i < DCELLS; i++) d->t0[i] = -1;
+    for (int i = 0; i < d->cells; i++) {
         d->shown[i] = d->from[i] = hhmmss[i];
-        d->t0[i] = -1;
         d->past[i] = 0;
         if (style == DS_LUMITIME && i >= 4) continue;
         still(fb, style, i, hhmmss[i]);
     }
-    if (style == DS_LUMITIME) star(fb, 0);
+    if (style == DS_LUMITIME && d->cells > 4) star(fb, 0);
 }
 
 int digital_step(Digital *d, const char *hhmmss, int ms, int star_ms, u16 *fb, Rect *dirty)
 {
     int n = 0, style = d->style, of = CHANGE_MS[style];
     d->began = 0;
-    for (int i = 0; i < DCELLS; i++) {
+    for (int i = 0; i < d->cells; i++) {
         if (style == DS_LUMITIME && i >= 4) continue;
         Rect c = digital_cell(style, i);
         if (hhmmss[i] != d->shown[i]) {
@@ -703,7 +704,7 @@ int digital_step(Digital *d, const char *hhmmss, int ms, int star_ms, u16 *fb, R
                     digital_sweep(t, of) >> 8);
         dirty[n++] = c;
     }
-    if (style == DS_LUMITIME && (d->star_ms < 0 || star_ms - d->star_ms >= 100 || star_ms < d->star_ms)) {
+    if (style == DS_LUMITIME && d->cells > 4 && (d->star_ms < 0 || star_ms - d->star_ms >= 100 || star_ms < d->star_ms)) {
         d->star_ms = star_ms;
         star(fb, star_ms);
         dirty[n++] = digital_star_rect();

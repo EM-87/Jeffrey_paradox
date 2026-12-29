@@ -72,6 +72,7 @@ int frames_gone(void)
 }
 
 void frames_forget(void) { asked = vblanks; }
+void frames_rested(void) { asked = vblanks - 1; }
 
 u32 cycles(void)
 {
@@ -81,12 +82,14 @@ u32 cycles(void)
 }
 
 static unsigned was, swallowed;
+static volatile unsigned read_as;    /* as they were when they were last read */
 
 void keys_read(unsigned *held, unsigned *hit, unsigned *released)
 {
     IME = 0;
     unsigned h = key_was, p = key_hit;
     key_hit = 0;
+    read_as = h;
     IME = 1;
     swallowed &= h;
     h &= ~swallowed;
@@ -96,6 +99,8 @@ void keys_read(unsigned *held, unsigned *hit, unsigned *released)
     *released = (was | p) & ~h;
     was = h;
 }
+
+int keys_new(void) { return key_hit || key_was != read_as; }
 
 void keys_forget(void)
 {
@@ -133,3 +138,4 @@ int veil_busy(void) { return veil_by || veil < 16; }
 
 void dim_to(int level) { dim_end = (signed char)level; }
 int dim_now(void) { return dim; }
+int dim_moving(void) { return dim != dim_end; }

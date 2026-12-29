@@ -8,11 +8,12 @@
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
 /* The dial's shape, hours and numerals, as the settings have them. */
-static int look_sides, look_hours = 12, look_numerals = NUM_ARABIC, look_date = 1;
+static int look_sides, look_hours = 12, look_numerals = NUM_ARABIC, look_date = 1, look_seconds = 1;
 
-void screen_look(int sides, int hours, int numerals, int date)
+void screen_look(int sides, int hours, int numerals, int date, int seconds)
 {
     look_date = date;
+    look_seconds = seconds;
     look_sides = sides;
     look_hours = hours;
     look_numerals = numerals;
@@ -41,7 +42,7 @@ void screen_init(Screen *s, int mode, const Theme *theme)
     s->late = 0;
     int watch = mode == MODE_STOPWATCH || mode == MODE_COUNTDOWN;
     Dial d = {.hours = 12, .numerals = NUM_ARABIC, .theme = theme, .sides = look_sides,
-              .no_seconds = NO_SECONDS(mode), .fast = watch, .watch = watch};
+              .no_seconds = NO_SECONDS(mode) || (!watch && !look_seconds), .fast = watch, .watch = watch};
     place_dial(&d, mode);
     /* The shape on every dial; the hours and numerals on those that tell
      * the time, not on the chronographs', which count minutes. The date on

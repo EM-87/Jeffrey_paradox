@@ -24,11 +24,11 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
 
 **Batería y sueño**
 
-- [ ] «Dormir ahora» duerme la consola de verdad, no solo a oscuras.
-- [ ] Dormida sola, que despierte un minuto antes de una alarma o de las campanadas y se
+- [x] «Dormir ahora» duerme la consola de verdad, no solo a oscuras.
+- [x] Dormida sola, que despierte un minuto antes de una alarma o de las campanadas y se
   vuelva a dormir después (con un cartucho que sepa llamarla).
-- [ ] Con la pantalla quieta, el procesador a cero.
-- [ ] Un modo de ahorro que se entienda: sin segundero ni sonidos, un refresco por minuto.
+- [x] Con la pantalla quieta, el procesador a cero.
+- [x] Un modo de ahorro que se entienda: sin segundero ni sonidos, un refresco por minuto.
 
 **Mandos.** L y R son los botones más incómodos: solo para lo que está fuera de la tarjeta.
 
@@ -76,8 +76,8 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
 **Lo demás**
 
 - [ ] Un motor de sonido que calcule en la consola las campanas, el tictac y los planetas.
-- [ ] Tictac, bip y tarjetas, encendidos de fábrica.
-- [ ] Nochevieja, escondida: sin ajuste y siempre puesta. En español con uvas; en inglés,
+- [x] Tictac, bip y tarjetas, encendidos de fábrica.
+- [x] Nochevieja, escondida: sin ajuste y siempre puesta. En español con uvas; en inglés,
   cuenta atrás y confeti.
 - [ ] Un resplandor hacia dentro, muy suave, en la casilla elegida.
 

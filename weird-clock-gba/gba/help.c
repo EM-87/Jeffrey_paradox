@@ -29,10 +29,6 @@ static const Hint AWAY[] = {
 static const Hint DIGITS[] = {{5, 157, 0, {DIGITS_SAY}}};
 /* With the other cities at the foot, in the middle of where they are. */
 static const Hint DIGITS_OVER[] = {{27, 148, 0, {DIGITS_SAY}}};
-/* While the last night of a year is rehearsed. */
-static const Hint REHEARSAL[] = {
-    L(4, 143, GL GR " cara", GL GR " face"), L(4, 155, GB " terminar", GB " end it")};
-static const Hint REHEARSAL_LINE[] = {L(5, 157, GL GR " cara   " GB " terminar", GL GR " face   " GB " end it")};
 static const Hint SUN[] = {
     L(4, 119, GA " oficial", GA " official"), L(4, 131, GUD " ciudad", GUD " city"), AHEAD};
 static const Hint EARTH[] = {L(4, 119, GA " vista", GA " view"), L(4, 131, GUD " ciudad", GUD " city"), AHEAD};
@@ -64,11 +60,6 @@ static void say(void)
 {
     u16 page = card_page();
     Rect over = {0, 0, 0, 0};
-    if (party_rehearsing()) {
-        if (scr.mode == MODE_DIGITAL) SAY(REHEARSAL_LINE);
-        else SAY(REHEARSAL);
-        return;
-    }
     switch (scr.mode) {
     case MODE_CLOCK: SAY(CLOCK); break;
     case MODE_DIGITAL:

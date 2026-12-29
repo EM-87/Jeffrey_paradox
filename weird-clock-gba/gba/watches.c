@@ -102,6 +102,7 @@ u32 watches_due(void)
 }
 
 int watches_sounding(void) { return sounding; }
+int watches_ending(void) { return cd.running && countdown_remaining(&cd, in.now) < 1200; }
 int watches_missed(void) { return !missed ? 0 : sd.on_watch == 3 ? MODE_HOURGLASS : MODE_COUNTDOWN; }
 
 int watches_left(void)
@@ -231,6 +232,7 @@ static void watch_update(void)
     }
     hands_move(at);
     put_reading();
+    if (!watch_running() && !wind_busy(&wind)) in.rest = AT_REST;
 }
 
 /* ---- the hourglass ------------------------------------------------------------------- */
@@ -303,6 +305,7 @@ static void glass_update(void)
         return;
     }
     if (sand_fall(&sand, truth(), in.frames)) sand_draw(back, cache, &sand, &to_screen);
+    else if (!cd.running) in.rest = AT_REST;
     put_reading();
     int show = !cd.running;
     if ((show ? (int)(cd.total / 1000) : -1) != lengths_shown) put_lengths(show);

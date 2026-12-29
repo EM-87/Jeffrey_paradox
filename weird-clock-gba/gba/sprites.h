@@ -36,6 +36,9 @@ void dock_none(void);
  * hints are on the screen, or coming to it. */
 int sprites_busy(void);
 int hints_there(void);
+/* For how many frames nothing of all this changes by itself: many, if there
+ * is nothing. */
+int sprites_still(void);
 /* Something said in gold over a card, in a face of its own, up to four pieces
  * of thirty-two pixels: from x, ending there (2) or in the middle of it (1).
  * It is seen as much as gold_seen says, of 16; 0, and there is none. */

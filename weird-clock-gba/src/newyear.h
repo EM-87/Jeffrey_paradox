@@ -10,7 +10,11 @@
  * Madrid, measured on the phone from three broadcasts.
  *
  * All of it goes by how long ago the year began, in milliseconds: from the
- * first of the twelve, and before it less than nothing. */
+ * first of the twelve, and before it less than nothing.
+ *
+ * That is so in Spanish. The grapes, the ball and those bells mean nothing
+ * elsewhere: in another language the last ten seconds are counted down, and
+ * the paper is thrown as the year begins. */
 #ifndef NEWYEAR_H
 #define NEWYEAR_H
 
@@ -27,13 +31,8 @@
 /* How long ago the year began, if it is the last day of one or the first
  * ten minutes of the next, or NIGHT_FAR; and which. */
 int newyear_since(u32 secs, int ms, int *year);
-/* How many seconds ahead of now the next one is to be seen from, if it is
- * to be rehearsed: a few before the ball is let go. And whether that is
- * over. */
-u32 newyear_ahead(u32 now);
-int newyear_rehearsed(int since);
-/* How many days there are to the next: 0, it is tonight. */
-int newyear_days(u32 now);
+/* Whether it is the one with the grapes and the bells, by the language. */
+int newyear_rings(void);
 
 /* How much there is of the grape at the hour k, 1 to 12: of 256. */
 int newyear_grape(int k, int since);
@@ -41,7 +40,7 @@ int newyear_grape(int k, int since);
 int newyear_ball(int since);
 int newyear_fall(int since);
 /* What is said, and how much of it is there, of 16. */
-enum { SAID_NOTHING, SAID_QUARTERS, SAID_HAPPY };
+enum { SAID_NOTHING, SAID_QUARTERS, SAID_HAPPY, SAID_COUNT };   /* and SAID_COUNT + n, n to go */
 int newyear_said(int since, int *seen);
 void newyear_words(char *buf, int said, int year);
 char *said_split(char *words);       /* in two lines, after its colon: the second, or 0 */

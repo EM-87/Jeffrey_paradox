@@ -262,12 +262,13 @@ void go(int mode, int how)
     for (int h = 0; h < HANDS; h++) from[h] = card ? scr.dial.ang[h] : 0;
     if (!card) { x = 120; y = 80; }
     travel.on = 0;
+    if (scr.mode == MODE_ASLEEP) stage_dark(0);
     card = CARDS[mode];
     if (another) {
         hints_none();
         look_home();
         bubbles_leave();
-        party_leave(mode);
+        party_leave();
     }
     if (how == DISSOLVE) {
         stage_page(card->page);
@@ -382,6 +383,36 @@ static void night_tick(void)
     dim_to(!ringing() && scr.mode != MODE_DAWN && !watches_sounding() && !party_near() && (asked || night) ? settings_dim(&sd) : 0);
 }
 
+/* ---- at rest -----------------------------------------------------------------------------
+ * After a pass in which nothing has moved, and nothing is about to, the
+ * processor stops until a button does or the second is about to change: to
+ * look sixty times a second whether anything has happened, and find that it
+ * has not, was most of what it did. */
+static int resting(void)
+{
+    if (in.rest <= 0 || in.held || in.released || at_rest || travel.on || save_due || stage_waiting() || veil_busy() ||
+        dim_moving() || !party_still() || watches_ending() || !clock_exact()) return 0;
+    int still = sprites_still();
+    return still < in.rest ? still : in.rest;
+}
+
+static void rest(void)
+{
+    int most = resting();
+    if (most <= 0) return;
+    /* The cartridge is asked for its second some frames before it is due
+     * (clock.c); and what is to be heard on it, before that. */
+    if (sd.saver) sound_idle();
+    u32 edge = clock_edge(), lead = chimes_lead(), from = frame_count();
+    u32 until = CYCLES_PER_SECOND - (lead > 5 * CYCLES_PER_FRAME ? lead : 5 * CYCLES_PER_FRAME);
+    int any = 0;
+    while (!keys_new() && cycles() - edge < until && (int)(frame_count() - from) < most) {
+        any = 1;
+        frame_wait();
+    }
+    if (any) frames_rested();
+}
+
 /* ---- the measurements ------------------------------------------------------------------------
  * A and B held, SELECT: how much of the time the processor is awake, the
  * longest pass of the last second and what a reading of the cartridge's
@@ -435,6 +466,7 @@ int main(void)
     keys_forget();
     for (;;) {
         frame_wait();
+        rest();
         u32 woke = cycles();
         show();
         measure();
@@ -454,6 +486,7 @@ int main(void)
             if ((in.held & (K_A | K_B)) == (K_A | K_B)) { measuring = !measuring; go(scr.mode, CUT); in.hit = 0; }
             else if (scr.mode != MODE_RING) other_row();
         }
+        in.rest = 0;
         card->keys();
         card->update();
         party_step();

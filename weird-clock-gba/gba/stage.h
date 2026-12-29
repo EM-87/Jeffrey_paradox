@@ -26,6 +26,11 @@ void mark_all(void);
 /* At the vertical blank: it goes. Faster than the beam from the top down,
  * so that a whole screen does not tear either. */
 void present(void);
+/* Whether there is anything to go. */
+int stage_waiting(void);
+/* All of it off but the page's colour, which is black: with nothing to read
+ * from memory for it; and on again. */
+void stage_dark(int dark);
 
 /* One buffer's rectangle to another. */
 void stage_copy(u16 *dst, const u16 *src, Rect r);

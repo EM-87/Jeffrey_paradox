@@ -3,9 +3,11 @@
  *
  * Asleep it is stopped (power.h) and everything here starts again from the
  * cartridge's clock when it wakes: the time, the watches, what rings. With
- * something to ring and a cartridge that can call, it is left with the time
- * to do it; with one that cannot, or with no clock in it, "asleep" is only
- * dark: the processor halted between frames, and it rings all the same.
+ * something to ring, or an hour to strike, and a cartridge that can call, it
+ * is called a minute before, waits for it in the dark, and stops again when
+ * it is over. With one that cannot, or with no clock in it, there is also to
+ * be only dark: the processor at rest, and it rings all the same. That is
+ * what it does when it goes by itself and there is something to ring.
  *
  * A button brings back the card there was. What rings does so over the
  * dark and goes back to it when it is put off or rings itself out. */
@@ -16,7 +18,8 @@
 #include "../src/napui.h"
 #include "../src/settings.h"
 
-#define SOON 62                      /* seconds: what is due within them is waited for awake */
+#define SOON 62                      /* seconds: what is due within them is waited for awake, */
+#define EARLY 60                     /* and it is called so long before */
 #define A_MINUTE 60000
 
 static int wakes = -1;               /* WAKE_*, once it has been asked */
@@ -71,7 +74,7 @@ static void sleep_draw(void)
 
 static void sleep_update(void)
 {
-    if (now_secs / 60 == minute_shown) return;
+    if (now_secs / 60 == minute_shown) { in.rest = AT_REST; return; }
     look();
     sleep_put();
     mark_all();
@@ -97,12 +100,14 @@ static void asleep_draw(void)
     save_now();                      /* it may well be switched off now */
 }
 
-/* The minute of the day of the cartridge's clock to be called at. It calls
- * at that minute every day: when that is not today, on the way there too,
- * and if it is this very minute, at the one before, or it would now. */
+/* The minute of the day of the cartridge's clock to be called at: the one
+ * before, if that is yet to come. It calls at that minute every day: when
+ * that is not today, on the way there too, and if it is this very minute, at
+ * the one before, or it would now. */
 static int calling_minute(u32 at)
 {
-    u32 there = (at - (u32)rtc_offset) / 60, now = (now_secs - (u32)rtc_offset) / 60;
+    u32 there = (at - EARLY - (u32)rtc_offset) / 60, now = (now_secs - (u32)rtc_offset) / 60;
+    if (there <= now) there = (at - (u32)rtc_offset) / 60;
     return (int)((there % 1440 == now % 1440 ? there + 1439 : there) % 1440);
 }
 
@@ -122,11 +127,14 @@ static void wake(void)
     in.held = in.hit = in.released = 0;
 }
 
-/* When it has to be awake next, if the cartridge can see to it. */
+/* When it has to be awake next, if the cartridge can see to it: for what
+ * rings, or to strike the hour. */
 static u32 next_due(void)
 {
     const char *what;
-    u32 at = can_wake() == WAKE_NO ? NEVER : ring_wake(&what);
+    if (can_wake() == WAKE_NO) return NEVER;
+    u32 at = ring_wake(&what), bells = chimes_next();
+    if (bells < at) at = bells;
     if (at == NEVER || (int)(at - now_secs) <= 0) return at;
     /* The clock has to be moved to summer time on the way, or what rings
      * after would ring an hour off. */
@@ -136,12 +144,14 @@ static u32 next_due(void)
 
 static void asleep_update(void)
 {
-    if (!deep) return;
+    /* Black already, there is nothing to be read for it. */
+    if (!veil_busy() && !stage_waiting()) stage_dark(1);
+    if (!deep || failed >= 8) { in.rest = AT_REST; return; }
     still = in.held ? 0 : still + in.frames;
     if (wait > 0) { wait -= in.frames; return; }
-    if (still < 12 || failed >= 8 || veil_busy() || sound_busy() || !clock_settled()) return;
+    if (still < 12 || veil_busy() || sound_busy() || !clock_settled()) return;
     u32 at = next_due(), before;
-    if (at != NEVER && (int)(at - now_secs) < SOON) return;
+    if (at != NEVER && (int)(at - now_secs) < SOON) { in.rest = AT_REST; return; }
     watches_save();
     sound_off();                         /* until it is up for good: it may click */
     unsigned keys;
@@ -203,7 +213,8 @@ void sleep_tick(void)
     int after = dozing ? A_MINUTE : settings_nap(&sd) * A_MINUTE;
     if (!after || in.now - touched < after) return;
     if (watched()) return;
+    /* By itself it is not to lose anything: asleep, unless something is to
+     * ring that would not. */
     look();
-    nap_open(&nap);
-    sleep_now(nap.deep, scr.mode == MODE_SLEEP ? face_mode() : scr.mode);
+    sleep_now(nap_safe(&nap), scr.mode == MODE_SLEEP ? face_mode() : scr.mode);
 }

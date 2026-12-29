@@ -21,9 +21,11 @@
  * as one of more than 256, and the other cities. 10: what it does by night,
  * when it sleeps by itself, all that sounds, and what each alarm sounds
  * like. 11: each alarm's dawn and mission, and whether they are loud from
- * the start. 12: the language, and the hours out of twelve. A save of an
- * older version is read, and written back as the new one. */
-#define SAVE_VERSION 12
+ * the start. 12: the language, and the hours out of twelve. 13: the battery
+ * saver, the light and dark looks, the digits' colour and weight, and until
+ * when each note has been read. A save of an older version is read, and
+ * written back as the new one. */
+#define SAVE_VERSION 13
 #define FACES 6
 #define ZONE_UNKNOWN (-32768)
 /* A jump on the second, as quartz; eight beats a second, as a mechanical
@@ -33,6 +35,8 @@ enum { MOTION_TICK, MOTION_CALIBRE, MOTION_SMOOTH, MOTIONS };
 enum { CHIME_NONE, CHIME_HOURS, CHIME_HALVES, CHIME_QUARTERS, CHIMES };
 enum { BELL_COUNT, BELL_SHIP, BELL_GONG, BELL_BEEP, BELL_HORN, BELLS };
 #define NAPS 5
+enum { LOOK_AUTO, LOOK_DARK, LOOK_LIGHT, LOOKS };
+#define INKS 5
 /* The cities whose time is shown beside this one's (WorldClocks). */
 #define CITIES 4
 #define NO_CITY 0xFFFF
@@ -58,10 +62,12 @@ typedef struct {
     u8 chimes, bell;         /* what is struck of the hour, CHIME_*; and how, BELL_* */
     u8 hush;                 /* and by night: the same, softer, or not at all */
     u8 tick, beep, flips;    /* the tick, a digital beep (or two), the cards' clack */
-    u8 no_party;             /* nothing on New Year's Eve */
     u8 no_rise;              /* the alarms as loud as they go from the start */
     u8 lang;                 /* which language it speaks (words.h) */
     u8 hours12;              /* the hours out of twelve, and which half of the day */
+    u8 saver;                /* no seconds and no sounds but what rings */
+    u8 look;                 /* LOOK_*: by the sun, or always one of the two */
+    u8 ink, thin;            /* the digits' colour, and their plain type's weight (digital.h) */
     u8 on_watch;             /* the card it was on: 1 the stopwatch, 2 the countdown, 3 the glass */
     Watches watches;         /* and what those had (chrono.h) */
 } SaveData;

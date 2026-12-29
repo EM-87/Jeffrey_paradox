@@ -86,6 +86,13 @@ void present(void)
     }
 }
 
+int stage_waiting(void) { return npending || to_screen.y0 < to_screen.y1; }
+
+void stage_dark(int dark)
+{
+    DISPCNT = dark ? 0x0000 : 0x1443;
+}
+
 void push(Rect r, int from)
 {
     static const u8 LEFT[] = {205, 160, 122, 90, 63, 41, 24, 12, 4, 0};

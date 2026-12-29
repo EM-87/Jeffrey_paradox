@@ -4,6 +4,7 @@
 #include "civil.h"
 #include "mix.h"
 #include "nighttab.h"
+#include "shape.h"
 #include "text.h"
 #include "words.h"
 
@@ -15,7 +16,9 @@
 #define BALL_STAYS 4000
 #define SAYS 500                     /* to be read, or gone */
 #define FLURRY 7000
-#define SEEN_FROM 34                 /* seconds before, when it is rehearsed */
+#define COUNTED 10000                /* in another language: from so long before */
+
+int newyear_rings(void) { return lang == SPANISH; }
 
 int newyear_since(u32 secs, int ms, int *year)
 {
@@ -36,38 +39,20 @@ int newyear_since(u32 secs, int ms, int *year)
     return (kind < 0 ? s - DAY : s) * 1000 + ms;
 }
 
-static u32 next_year(u32 now)
-{
-    DateTime t;
-    civil_from_secs(now, &t);
-    return (u32)civil_days(t.year + 1, 1, 1) * DAY;
-}
-
-u32 newyear_ahead(u32 now)
-{
-    u32 at = next_year(now);
-    if (at - now <= SEEN_FROM) at = next_year(at);
-    return at - SEEN_FROM - now;
-}
-
-int newyear_rehearsed(int since) { return since == NIGHT_FAR || since > LAST_STROKE + 8000 || since < -(SEEN_FROM + 1) * 1000; }
-
-int newyear_days(u32 now) { return (int)(next_year(now) / DAY - now / DAY) - 1; }
-
 /* How much of so long has gone by, of n. */
 static int share(int ms, int of, int n) { return ms <= 0 ? 0 : ms >= of ? n : ms * n / of; }
 static int least(int a, int b) { return a < b ? a : b; }
 
 int newyear_grape(int k, int since)
 {
-    if (since == NIGHT_FAR) return 0;
+    if (since == NIGHT_FAR || !newyear_rings()) return 0;
     return least(share(since - (FIRST_GRAPE + (k - 1) * 60000), COMES, 256),
                  256 - share(since - (k - 1) * STROKE_EVERY, EATEN, 256));
 }
 
 int newyear_ball(int since)
 {
-    if (since == NIGHT_FAR) return 0;
+    if (since == NIGHT_FAR || !newyear_rings()) return 0;
     return least(share(since - BALL_UP, COMES, 256), 256 - share(since - LAST_STROKE - BALL_STAYS, COMES, 256));
 }
 
@@ -76,6 +61,15 @@ int newyear_fall(int since) { return share(since - BALL_LETS_GO, BALL_LANDS - BA
 int newyear_said(int since, int *seen)
 {
     static const int FROM[] = {0, -15790, LAST_STROKE + 1200}, TO[] = {0, -400, NIGHT_OVER};
+    if (!newyear_rings()) {
+        *seen = 0;
+        if (since < -COUNTED || since >= NIGHT_OVER) return SAID_NOTHING;
+        if (since >= 0) { *seen = least(share(since, SAYS, 16), share(NIGHT_OVER - since, SAYS, 16)); return SAID_HAPPY; }
+        /* Each is there at once, and has nearly gone when the next comes. */
+        int left = -since % 1000;
+        *seen = left < 320 && left ? 4 + share(left, 320, 12) : 16;
+        return SAID_COUNT + (-since + 999) / 1000;
+    }
     for (int i = SAID_QUARTERS; i <= SAID_HAPPY; i++) {
         if (since <= FROM[i] || since >= TO[i]) continue;
         *seen = least(share(since - FROM[i], SAYS, 16), share(TO[i] - since, SAYS, 16));
@@ -90,6 +84,7 @@ void newyear_words(char *buf, int said, int year)
     *buf = 0;
     if (said == SAID_QUARTERS) *w_str(buf, T("Los cuartos: ¡todavía no!", "The quarters: not yet!")) = 0;
     else if (said == SAID_HAPPY) *w_str(w_num(w_str(buf, T("¡Feliz ", "Happy ")), year), "!") = 0;
+    else if (said > SAID_COUNT) *w_num(buf, said - SAID_COUNT) = 0;
 }
 
 char *said_split(char *words)
@@ -103,7 +98,7 @@ char *said_split(char *words)
 int newyear_air(int since)
 {
     if (since == NIGHT_FAR || since >= NIGHT_OVER) return AIR_CLEAR;
-    return since < LAST_STROKE + EATEN ? AIR_SNOW : AIR_PAPER;
+    return since < (newyear_rings() ? LAST_STROKE + EATEN : 0) ? AIR_SNOW : AIR_PAPER;
 }
 
 int newyear_snows(int since)
@@ -192,6 +187,8 @@ void lying_draw(u16 *fb, const Dial *d, int depth)
 Rect said_rect(const Dial *d, int said)
 {
     int half = said == SAID_QUARTERS ? 25 : 35;
+    /* The seconds to go, large: over the moon, which is there. */
+    if (said > SAID_COUNT) return (Rect){d->cx - 20, d->cy + 14, d->cx + 20, d->cy + 44};
     return (Rect){d->cx - half, d->cy + 10, d->cx + half, d->cy + 26};
 }
 
@@ -199,8 +196,14 @@ void said_draw(u16 *fb, const Dial *d, int said, int year, int seen)
 {
     char buf[48], *line[2] = {buf, 0};
     if (!said || !seen) return;
-    const Font *f = said == SAID_HAPPY ? &F_BOLD : &F_TINY;
+    const Font *f = said == SAID_HAPPY ? &F_BOLD : said > SAID_COUNT ? &F_BIG : &F_TINY;
     newyear_words(buf, said, year);
+    if (said > SAID_COUNT) {
+        Rect r = said_rect(d, said);
+        disc_put(fb, r, d->cx * 256, (d->cy + 29) * 256, 13 * 256, d->theme->face, 256);
+        text_put(fb, r, d->cx * 256 - text_wide(f, buf) / 2, d->cy + 40, buf, f, face_pale(d->theme) ? GOLD_DARK : GOLD, seen * 16);
+        return;
+    }
     /* The quarters' takes two lines: from one side of the dial to the other
      * there are hours. */
     if (said == SAID_QUARTERS) line[1] = said_split(buf);

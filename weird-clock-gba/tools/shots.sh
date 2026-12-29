@@ -63,7 +63,8 @@ LAST="rtc=2026-12-31T23:59:42 100"
 scene nochevieja rtc=2026-12-31T23:54:30 1000 @1_uvas 17900 @2_cuartos 1500 @3_campanadas 2300 @4_feliz
 scene nochevieja_digitos $LAST $(T R 500) @1_cuartos 1100 @2_campanadas 1900 @3_feliz
 scene nochevieja_caras $LAST $(T L 150) @1_planetas $(T L 150) @2_luna $(T L 150) @3_tierra $(T L 150) @4_nocturnal 2740 @5_feliz
-scene ensayo $NIGHT $(T t 200) $(T R 60) $(T R 60) $(T d 12) $(T d 12) $(T d 12) $(T d 12) $(T d 12) $(T d 60) @1_ajuste +a 10 -a 45 @2_van 200 @3_estan 900 +b 10 -b 40 @4_vuelven 100 @5_ahora
+# In English, only a countdown; to be asked for with WITH="lang=1".
+scene new_year $LAST 280 @1_ten 500 @2_two 200 @3_happy $(T R 300) @4_digits
 scene sin_reloj rtc=none 200 @1 $(T t 300) @2 $(T t 100) $(T s 120) @3_dormir
 wait
 echo "$(ls "$OUT"/*.png | wc -l) photographs in $OUT"

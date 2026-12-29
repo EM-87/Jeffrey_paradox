@@ -40,6 +40,8 @@ static Mixer mixer;
 static s8 ring[2 * MIX_OUT + SPARE] __attribute__((aligned(4)));
 static u8 lot;                       /* the one the interrupt finds free */
 static volatile u8 running;
+static volatile u32 stopped;         /* cycles() when it did */
+static u8 off;                       /* the hardware is */
 
 /* The queue starts empty: sixteen are taken at the first sample and sixteen
  * at the second or the third, and then each sixteen samples: the last of a
@@ -54,6 +56,7 @@ static volatile u8 running;
 
 void sound_init(void)
 {
+    off = 0;
     SOUNDCNT_X = 0x80;               /* the sound is on */
     SOUNDCNT_L = 0x1177;             /* the square wave on both sides, as loud as it goes */
     SOUNDCNT_H = 0x0002;
@@ -62,6 +65,7 @@ void sound_init(void)
 static void start(void)
 {
     u32 *r = (u32 *)ring;
+    if (off) sound_init();
     for (unsigned i = 0; i < sizeof ring / 4; i++) r[i] = 0;
     lot = 0;
     mixer.quiet = 0;
@@ -89,6 +93,7 @@ HOT_NEAR static void halt(void)
     IF = IRQ_TIMER1;
     SOUNDCNT_H = 0x0802;
     running = 0;
+    stopped = cycles();
 }
 
 void sound_off(void)
@@ -102,6 +107,14 @@ void sound_off(void)
 }
 
 void sound_on(void) { sound_init(); }
+
+/* The square wave goes on for a while after the rest has stopped. */
+void sound_idle(void)
+{
+    if (off || running || cycles() - stopped < CYCLES_PER_SECOND) return;
+    off = 1;
+    SOUNDCNT_X = 0;
+}
 
 /* ---- the interrupt ------------------------------------------------------------- */
 

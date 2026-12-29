@@ -788,25 +788,40 @@ static void test_save(void)
         }
         CHECK(same);
         /* One from before they were kept has none of them. */
-        int twelve = 2, eleven = twelve + 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
+        int thirteen = 4 + 2 * MAX_REMINDERS, twelve = thirteen + 2, eleven = twelve + 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
         int before = n - 2 - ten - (1 + 6 + 1 + 6 + 6 + 4 + 4 + 4 + 1 + 1 + MAX_LAPS * 13) - 2 - 2 * CITIES;
         CHECK(as_version(buf, 8, before) && save_unpack(&e, buf) && e.hemi_view == 2 && !e.on_watch);
         CHECK(!e.watches.sw_running && !e.watches.cd_running && !e.watches.nlaps && !e.watches.sw_ms);
         /* Nor has one from before the nights what was chosen of them. */
         d.nap = 3; d.dim = 2; d.night_from = 0; d.night_to = 23; d.chimes = CHIME_QUARTERS; d.bell = BELL_HORN;
-        d.hush = 2; d.tick = d.flips = d.no_party = 1; d.beep = 2;
+        d.hush = 2; d.tick = d.flips = 0; d.beep = 2;
         d.alarms.a[4].sound = SOUND_ROOSTER;
         d.no_rise = 1;
         d.lang = ENGLISH;
         d.hours12 = 1;
+        d.saver = 1; d.look = LOOK_LIGHT; d.ink = 3; d.thin = 1;
+        d.digital_style = 4;
+        d.reminders.r[7].read = 9861;
         for (int i = 0; i < MAX_ALARMS; i++) { d.alarms.a[i].dawn = (u8)(i % DAWNS); d.alarms.a[i].mission = (u8)(i % (MISSION_LEVELS + 1)); }
         n = save_pack(&d, buf);
         CHECK(n <= SAVE_BYTES && save_unpack(&e, buf));
         CHECK(e.no_rise == 1 && e.lang == ENGLISH && e.hours12 == 1);
+        CHECK(e.saver && e.look == LOOK_LIGHT && e.ink == 3 && e.thin && e.reminders.r[7].read == 9861 && !e.reminders.r[6].read);
         for (int i = 0; i < MAX_ALARMS; i++) CHECK(e.alarms.a[i].dawn == i % DAWNS && e.alarms.a[i].mission == i % (MISSION_LEVELS + 1));
         CHECK(e.nap == 3 && e.dim == 2 && e.night_from == 0 && e.night_to == 23 && e.chimes == CHIME_QUARTERS);
-        CHECK(e.bell == BELL_HORN && e.hush == 2 && e.tick && e.flips && e.no_party && e.beep == 2);
+        CHECK(e.bell == BELL_HORN && e.hush == 2 && !e.tick && !e.flips && e.beep == 2);
         CHECK(e.alarms.a[4].sound == SOUND_ROOSTER && !e.alarms.a[5].sound && e.on_watch == 2);
+        /* From before the battery was to be saved: it is not; the orange lamp
+         * is an ink; and what was chosen of its sounds stays. */
+        CHECK(as_version(buf, 12, n - 2 - thirteen) && save_unpack(&e, buf));
+        CHECK(!e.saver && !e.look && !e.thin && !e.reminders.r[7].read && e.lang == ENGLISH && e.hours12);
+        CHECK(e.digital_style == 0 && e.ink == INKS - 1 && !e.tick && !e.flips && e.beep == 2);
+        /* Unless nothing was: then it has them as they come now. */
+        d.beep = 0; d.digital_style = 2;
+        CHECK(save_pack(&d, buf) == n && save_unpack(&e, buf) && !e.tick && !e.beep && !e.flips);
+        CHECK(as_version(buf, 12, n - 2 - thirteen) && save_unpack(&e, buf) && e.tick && e.beep == 1 && e.flips && e.digital_style == 2 && !e.ink);
+        d.beep = 2;
+        save_pack(&d, buf);
         /* From before it spoke English: Spanish, and out of twenty-four. */
         CHECK(as_version(buf, 11, n - 2 - twelve) && save_unpack(&e, buf));
         CHECK(e.no_rise == 1 && e.lang == SPANISH && !e.hours12 && e.alarms.a[7].dawn == 7 % DAWNS);
@@ -1505,22 +1520,22 @@ static void test_dials(void)
     static const int DIALS[] = {MODE_CLOCK, MODE_SETTINGS, MODE_SET, MODE_ALARM_EDIT, MODE_REM_EDIT, MODE_STOPWATCH, MODE_COUNTDOWN};
     static const int SIDES[] = {0, 6, 8, 12};
     for (int k = 0; k < 4; k++) {
-        screen_look(SIDES[k], 12, NUM_ARABIC, 1);
+        screen_look(SIDES[k], 12, NUM_ARABIC, 1, 1);
         for (unsigned i = 0; i < sizeof DIALS / sizeof *DIALS; i++) {
             screen_init(&s, DIALS[i], &THEMES[0]);
             int r = s.dial.r >> 8;
             CHECK(s.dial.cx - r >= 0 && s.dial.cx + r <= SCR_W && s.dial.cy - r >= 0 && s.dial.cy + r <= SCR_H);
         }
     }
-    screen_look(0, 12, NUM_ARABIC, 1);
+    screen_look(0, 12, NUM_ARABIC, 1, 1);
     screen_init(&s, MODE_CLOCK, &THEMES[0]);
     CHECK(screen_set_label(&s, &t) && !strcmp(s.label, "sáb 26 dic") && !screen_set_label(&s, &t));
     screen_init(&s, MODE_SETTINGS, &THEMES[0]);
     CHECK(screen_set_label(&s, &t) && !strcmp(s.label, "sáb 26"));
-    screen_look(0, 12, NUM_ARABIC, 0);
+    screen_look(0, 12, NUM_ARABIC, 0, 1);
     screen_init(&s, MODE_CLOCK, &THEMES[0]);
     CHECK(!s.dial.label);
-    screen_look(0, 12, NUM_ARABIC, 1);
+    screen_look(0, 12, NUM_ARABIC, 1, 1);
 
     /* The hands drawn only where they were and are give the picture they
      * would give drawn whole. */
@@ -1648,8 +1663,16 @@ static void test_settings(void)
         CHECK(set_press(&u, K_R, &d) == SET_MOVED && settings_tab(u.row) == (t + 1) % TABS);
     }
     CHECK(u.row == ST_PLACE);
-    CHECK(set_press(&u, K_L, &d) == SET_MOVED && settings_tab(u.row) == TABS - 1);
-    while (u.row < ST_DIM) set_press(&u, K_DOWN, &d);
+    CHECK(set_press(&u, K_L, &d) == SET_MOVED && settings_tab(u.row) == TAB_BATTERY);
+    /* What the battery is saved with is seen on the dial. */
+    CHECK(u.row == ST_SLEEP && set_press(&u, K_A, &d) == SET_SLEEP);
+    set_press(&u, K_DOWN, &d);
+    CHECK(u.row == ST_NAP && !settings_nap(&d) && set_press(&u, K_A, &d) == SET_KEPT && settings_nap(&d) == 1);
+    CHECK(set_press(&u, K_LEFT, &d) == SET_KEPT && set_press(&u, K_LEFT, &d) == SET_KEPT && settings_nap(&d) == 60);
+    set_press(&u, K_DOWN, &d);
+    CHECK(u.row == ST_SAVER && !d.saver && set_press(&u, K_A, &d) == SET_LOOK && d.saver);
+    CHECK(set_press(&u, K_LEFT, &d) == SET_LOOK && !d.saver && set_press(&u, K_DOWN, &d) == SET_NONE);
+    CHECK(set_press(&u, K_L, &d) == SET_MOVED && u.row == ST_DIM);
     CHECK(!settings_dim(&d) && set_press(&u, K_RIGHT, &d) == SET_KEPT && settings_dim(&d) > 0);
     CHECK(settings_night(&d, 23 * 3600) && settings_night(&d, 86400 * 5) && !settings_night(&d, 7 * 3600)
           && settings_night(&d, 7 * 3600 - 1) && !settings_night(&d, 22 * 3600 - 1));
@@ -1657,9 +1680,6 @@ static void test_settings(void)
     CHECK(settings_night(&d, 3600) && !settings_night(&d, 0) && !settings_night(&d, 6 * 3600));
     d.night_to = 1;
     for (int h = 0; h < 24; h++) CHECK(!settings_night(&d, (u32)h * 3600));
-    set_press(&u, K_UP, &d);
-    CHECK(u.row == ST_NAP && !settings_nap(&d) && set_press(&u, K_A, &d) == SET_KEPT && settings_nap(&d) == 1);
-    CHECK(set_press(&u, K_LEFT, &d) == SET_KEPT && set_press(&u, K_LEFT, &d) == SET_KEPT && settings_nap(&d) == 60);
     /* What sounds is heard as it is chosen, and A only hears it again. */
     u.row = ST_CHIMES;
     CHECK(set_press(&u, K_LEFT, &d) == SET_HEARD && d.chimes == CHIME_QUARTERS);
@@ -1667,7 +1687,7 @@ static void test_settings(void)
     set_press(&u, K_DOWN, &d);
     for (int i = 0; i < BELLS; i++) CHECK(set_press(&u, K_RIGHT, &d) == SET_HEARD && d.bell == (i + 1) % BELLS);
     set_press(&u, K_DOWN, &d);
-    CHECK(set_press(&u, K_A, &d) == SET_KEPT && d.tick == 1);
+    CHECK(d.tick && set_press(&u, K_A, &d) == SET_KEPT && !d.tick);
     u.row = ST_SKY;
     CHECK(set_press(&u, K_DOWN, &d) == SET_NONE);
     CHECK(set_press(&u, K_A, &d) == SET_LOOK && d.no_sky == 1);
@@ -1680,17 +1700,18 @@ static void test_settings(void)
         for (d.numerals = 0; d.numerals < NUMERAL_STYLES; d.numerals++)
             for (d.hours24 = 0; d.hours24 < 2; d.hours24++) {
                 static Screen s;
-                screen_look(settings_sides(&d), settings_hours(&d), settings_numerals(&d), 1);
+                screen_look(settings_sides(&d), settings_hours(&d), settings_numerals(&d), 1, 1);
                 screen_init(&s, MODE_CLOCK, &THEMES[d.theme]);
                 screen_prerender(fb_a, &s);
             }
-    screen_look(0, 12, NUM_ARABIC, 1);
+    screen_look(0, 12, NUM_ARABIC, 1, 1);
     CHECK(set_press(&u, K_B, &d) == SET_BACK);
 }
 
 /* The card that puts the console to sleep: only without the wire, and with
- * something to ring, is there anything to choose, and what loses nothing is
- * what is offered. */
+ * something to ring, is there anything to choose. Asleep is what is offered,
+ * wherever the time goes on without the console; and when nobody is there to
+ * choose, only if nothing is lost by it. */
 static void test_nap(void)
 {
     u32 now = (u32)utc_of(2026, 12, 27, 23), at = (u32)utc_of(2026, 12, 28, 7);
@@ -1701,7 +1722,7 @@ static void test_nap(void)
         nap_open(&n);
         int rings = n.at != NEVER, choice = n.clock && !n.wakes && rings;
         CHECK(nap_choice(&n) == choice);
-        CHECK(n.deep == (n.clock && (n.wakes || !rings)));
+        CHECK(n.deep == n.clock && nap_safe(&n) == (n.clock && (n.wakes || !rings)));
         int was = n.deep;
         CHECK(nap_step(&n, K_RIGHT) == (choice ? NAP_MOVED : NAP_NONE) && n.deep == (choice ? !was : was));
         CHECK(nap_step(&n, K_A) == NAP_GO && nap_step(&n, K_B) == NAP_BACK && nap_step(&n, 0) == NAP_NONE);
@@ -2182,7 +2203,7 @@ static void test_world(void)
     static const int SIDES[] = {0, 4, 6, 8, 12};
     for (int k = 0; k < 5; k++) {
         Screen sc;
-        screen_look(SIDES[k], 12, NUM_ARABIC, 1);
+        screen_look(SIDES[k], 12, NUM_ARABIC, 1, 1);
         screen_init(&sc, MODE_CLOCK, &THEMES[k]);
         fill_rect(big, (Rect){0, 0, SCR_W, SCR_H}, PAGE_BG);
         fill_rect(small, (Rect){0, 0, SCR_W, SCR_H}, PAGE_BG);
@@ -2210,7 +2231,7 @@ static void test_world(void)
         if (both || out) printf("shape %d: both %d out %d\n", SIDES[k], both, out);
         CHECK(!both && !out);
     }
-    screen_look(0, 12, NUM_ARABIC, 1);
+    screen_look(0, 12, NUM_ARABIC, 1, 1);
 }
 
 static void test_around(void)
@@ -3174,19 +3195,6 @@ static void test_newyear(void)
     CHECK(newyear_since(at_date(2027, 1, 1, 0, 9, 59), 999, &year) == 599999);
     CHECK(newyear_since(at_date(2027, 1, 1, 0, 10, 0), 0, &year) == NIGHT_FAR);
     CHECK(newyear_since(at_date(2028, 12, 31, 12, 0, 0), 0, &year) == -43200000 && year == 2029);
-    CHECK(newyear_days(at_date(2026, 12, 27, 9, 0, 0)) == 4 && newyear_days(at_date(2026, 12, 31, 23, 0, 0)) == 0
-          && newyear_days(at_date(2027, 1, 1, 0, 0, 0)) == 364);
-    /* Rehearsed from whatever moment, it is the same one; and from the last
-     * half minute of a year, the next year's. */
-    static const u32 FROM[] = {852076800u, 851903999u, 820454400u, 852076800u - 40, 86400u * 366};
-    for (unsigned i = 0; i < sizeof FROM / sizeof *FROM; i++) {
-        int since = newyear_since(FROM[i] + newyear_ahead(FROM[i]), 0, &year);
-        CHECK(since == -34000 && !newyear_rehearsed(since));
-    }
-    u32 late = at_date(2026, 12, 31, 23, 59, 40);
-    CHECK(late + newyear_ahead(late) == at_date(2027, 12, 31, 23, 59, 26));
-    CHECK(newyear_rehearsed(LAST_STROKE + 8001) && newyear_rehearsed(NIGHT_FAR) && !newyear_rehearsed(LAST_STROKE + 7000));
-
     /* A grape a minute; twelve of them from a minute to twelve until the
      * first stroke; and then one less at each. */
     for (int k = 1; k <= STROKES; k++) {
@@ -3227,6 +3235,20 @@ static void test_newyear(void)
     CHECK(newyear_bell(9).at == 0 && newyear_bell(9).what == SND_HOUR && newyear_bell(BELLS_RUNG - 1).at == LAST_STROKE);
     CHECK(abs(newyear_bell(0).at + ROLL_TURNS * BALL_TURN_BLOCKS * SOUND_BLOCK * 1000 / MIX_RATE - BALL_LANDS) <= 1);
     CHECK(abs(mix_ms(SND_BALL_COMES) - ROLL_FIRST * mix_ms(SND_BALL)) <= ROLL_FIRST);
+
+    /* In English there are none of them: ten seconds counted down, and the
+     * paper as the year begins. */
+    CHECK(newyear_rings());
+    lang = ENGLISH;
+    CHECK(!newyear_rings() && !newyear_grape(3, -30000) && !newyear_ball(-20000));
+    CHECK(newyear_air(-1) == AIR_SNOW && newyear_air(0) == AIR_PAPER && newyear_said(-10001, &seen) == SAID_NOTHING);
+    for (int t = -10000; t < 0; t += 125) CHECK(newyear_said(t, &seen) == SAID_COUNT + (-t + 999) / 1000 && seen >= 4 && seen <= 16);
+    CHECK(newyear_said(-4500, &seen) == SAID_COUNT + 5 && seen == 16);
+    newyear_words(s, SAID_COUNT + 5, 2027);
+    CHECK(!strcmp(s, "5") && newyear_said(500, &seen) == SAID_HAPPY && seen == 16);
+    newyear_words(s, SAID_HAPPY, 2027);
+    CHECK(!strcmp(s, "Happy 2027!"));
+    lang = SPANISH;
 }
 
 /* On every dial there is: each thing keeps to its rectangle, and what is
@@ -3237,7 +3259,7 @@ static void test_newyear_dial(void)
     static const int SIDES[] = {0, 4, 6, 8, 12}, NUMERALS[] = {NUM_ARABIC, NUM_ROMAN, NUM_NONE};
     for (int look = 0; look < 30; look++) {
         Screen sc;
-        screen_look(SIDES[look % 5], look % 2 ? 24 : 12, NUMERALS[look % 3], 1);
+        screen_look(SIDES[look % 5], look % 2 ? 24 : 12, NUMERALS[look % 3], 1, 1);
         screen_init(&sc, MODE_CLOCK, &THEMES[look % THEME_COUNT]);
         const Dial *d = &sc.dial;
         str_take(sc.label, "jue 31 dic");
@@ -3301,7 +3323,7 @@ static void test_newyear_dial(void)
             CHECK(!out);
         }
     }
-    screen_look(0, 12, NUM_ARABIC, 1);
+    screen_look(0, 12, NUM_ARABIC, 1, 1);
 }
 
 static void test_snowfall(void)
@@ -3311,7 +3333,7 @@ static void test_snowfall(void)
     for (int k = 0; k < 6; k++) {
         Screen sc;
         Falling f;
-        screen_look(k < 5 ? SIDES[k] : 0, 12, NUM_ARABIC, 1);
+        screen_look(k < 5 ? SIDES[k] : 0, 12, NUM_ARABIC, 1, 1);
         screen_init(&sc, MODE_CLOCK, &THEMES[0]);
         if (k < 5) snow_in_dial(&s, &sc.dial, 77u + (u32)k);
         else snow_in_screen(&s, 5);

@@ -18,6 +18,9 @@
 void sound_init(void);
 void sound_off(void);                /* all of it, there and then: before the console stops */
 void sound_on(void);
+/* Nothing is to sound for a while: if nothing has for a second, the hardware
+ * is switched off until something does. */
+void sound_idle(void);
 
 /* From being asked for to being heard, cycles: what is for sooner is late. */
 #define SOUND_LAG (272 * 1024)

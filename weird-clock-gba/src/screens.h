@@ -46,8 +46,9 @@ typedef struct {
 } Screen;
 
 /* The dial every card is to wear from now on (settings.h): its shape, its
- * hours, its numerals, and whether the clock's has the date on it. */
-void screen_look(int sides, int hours, int numerals, int date);
+ * hours, its numerals, and whether the clock's has the date on it and a
+ * second hand. */
+void screen_look(int sides, int hours, int numerals, int date, int seconds);
 void screen_init(Screen *s, int mode, const Theme *theme);
 /* The date on the dial. Whether it changed (then it is to be drawn). */
 int screen_set_label(Screen *s, const DateTime *t);

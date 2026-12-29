@@ -207,6 +207,13 @@ int bubbles_sink(void)
     return n;
 }
 
+int bubbles_still(void)
+{
+    if (count < 0 || (count && face_secs() / 60 != minute)) return 0;
+    for (int k = 0; k < CITIES; k++) if (b[k].there && (b[k].state != HERE || b[k].stale)) return 0;
+    return 1;
+}
+
 void bubbles_step(void)
 {
     if (gliding()) return;

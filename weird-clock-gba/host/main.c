@@ -76,7 +76,7 @@ static void clocks(void)
         {"reloj_dodecagono", 12, 12, NUM_ROMAN, 1}, {"reloj_octogono", 8, 12, NUM_NONE, 2},
     };
     for (unsigned i = 0; i < sizeof LOOK / sizeof *LOOK; i++) {
-        screen_look(LOOK[i].sides, LOOK[i].hours, LOOK[i].numerals, 1);
+        screen_look(LOOK[i].sides, LOOK[i].hours, LOOK[i].numerals, 1, 1);
         screen_init(&scr, MODE_CLOCK, &THEMES[LOOK[i].theme % THEME_COUNT]);
         static DayNight sky;
         daynight_of(&sky, PLACE_HOME, NOW);
@@ -92,7 +92,7 @@ static void clocks(void)
         dial(MODE_CLOCK, NOW);
         save(LOOK[i].name);
     }
-    screen_look(0, 12, NUM_ARABIC, 1);
+    screen_look(0, 12, NUM_ARABIC, 1, 1);
 }
 
 static void digits(void)

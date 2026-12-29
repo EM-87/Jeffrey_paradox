@@ -2,7 +2,6 @@
 #include "settings.h"
 #include "form.h"
 #include "keys.h"
-#include "newyear.h"
 #include "place.h"
 #include "screens.h"
 #include "setclock.h"
@@ -13,17 +12,19 @@
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
 static const char *const TAB_NAME[LANGUAGES][TABS] = {
-    {"Reloj", "Esfera", "Sonido", "Noche"}, {"Clock", "Dial", "Sound", "Night"}};
-static const u8 FIRST[TABS + 1] = {ST_TIME, ST_THEME, ST_CHIMES, ST_SLEEP, ST_ROWS};
+    {"Reloj", "Esfera", "Sonido", "Noche", "Batería"}, {"Clock", "Dial", "Sound", "Night", "Battery"}};
+static const u8 FIRST[TABS + 1] = {ST_TIME, ST_THEME, ST_CHIMES, ST_DIM, ST_SLEEP, ST_ROWS};
 static const char *const ROW_NAME[LANGUAGES][ST_ROWS] = {
     {"Hora", "Lugar", "Ciudad 1", "Ciudad 2", "Ciudad 3", "Ciudad 4", "Idioma",
      "Tema", "Forma", "Horas", "Números", "Segundero", "Fecha", "Sol y luna",
-     "Campanadas", "Campana", "Tictac", "Bip", "Tarjetas", "Alarmas", "Nochevieja",
-     "Dormir ahora", "Dormir sola", "Atenuar", "Sonidos", "Desde las", "Hasta las"},
+     "Campanadas", "Campana", "Tictac", "Bip", "Tarjetas", "Alarmas",
+     "Atenuar", "Sonidos", "Desde las", "Hasta las",
+     "Dormir ahora", "Dormir sola", "Ahorro"},
     {"Time", "Place", "City 1", "City 2", "City 3", "City 4", "Language",
      "Theme", "Shape", "Hours", "Numerals", "Second hand", "Date", "Sun and moon",
-     "Hourly bells", "Bell style", "Tick", "Beep", "Flip cards", "Alarms", "New Year's Eve",
-     "Sleep now", "Auto sleep", "Dim", "Sounds", "From", "Until"}};
+     "Hourly bells", "Bell style", "Tick", "Beep", "Flip cards", "Alarms",
+     "Dim", "Sounds", "From", "Until",
+     "Sleep now", "Auto sleep", "Battery saver"}};
 
 static const char *const LANG_NAME[LANGUAGES] = {"Español", "English"};
 static const char *const THEME_NAME[LANGUAGES][6] = {
@@ -120,12 +121,12 @@ static int change(SettingsUI *u, SaveData *d, int by)
     case ST_BEEP: d->beep = turn(d->beep, BEEPS, by); return SET_KEPT;
     case ST_FLIPS: d->flips = !d->flips; return SET_HEARD;
     case ST_RISE: d->no_rise = !d->no_rise; return SET_KEPT;
-    case ST_PARTY: d->no_party = !d->no_party; return SET_KEPT;
     case ST_HUSH: d->hush = turn(d->hush, HUSHES, by); return SET_HEARD;
     case ST_NAP: d->nap = turn(d->nap, NAPS, by); return SET_KEPT;
     case ST_DIM: d->dim = turn(d->dim, DIMS, by); return SET_KEPT;
     case ST_FROM: d->night_from = turn(d->night_from, 24, by); return SET_KEPT;
     case ST_TO: d->night_to = turn(d->night_to, 24, by); return SET_KEPT;
+    case ST_SAVER: d->saver = !d->saver; return SET_LOOK;
     }
     return SET_NONE;
 }
@@ -138,7 +139,6 @@ static int opens(int row)
     case ST_PLACE: return SET_PLACE;
     case ST_CITY: case ST_CITY_2: case ST_CITY_3: case ST_CITY_4: return SET_CITY;
     case ST_SLEEP: return SET_SLEEP;
-    case ST_PARTY: return SET_PARTY;
     case ST_CHIMES: case ST_BELL: case ST_HUSH: return SET_HEAR;
     }
     return SET_NONE;
@@ -187,11 +187,15 @@ static void draw_tabs(u16 *fb, int on)
     static const Rect ALL = {0, 0, SCR_W, TABS_H};
     if (!form_part(fb, ALL, (u32)on)) return;
     const char *const *name = TAB_NAME[lang];
-    int wide = 0, gap = 17, x;
-    for (int t = 0; t < TABS; t++) wide += text_px(&F_TEXT, name[t]) + (t ? gap : 0);
+    /* The buttons at the sides, and the names as far apart as there is room. */
+    int wide = 0, x;
+    for (int t = 0; t < TABS; t++) wide += text_px(&F_TEXT, name[t]);
+    int gap = (SCR_W - 2 * 21 - wide) / (TABS - 1);
+    if (gap > 17) gap = 17;
+    wide += gap * (TABS - 1);
     x = (SCR_W - wide) / 2;
-    icon_put(fb, SCREEN, x - 20, 10, KEY_L, &F_KEYS, INK_2, 256);
-    icon_put(fb, SCREEN, x + wide + 20, 10, KEY_R, &F_KEYS, INK_2, 256);
+    icon_put(fb, SCREEN, 10, 10, KEY_L, &F_KEYS, INK_2, 256);
+    icon_put(fb, SCREEN, SCR_W - 10, 10, KEY_R, &F_KEYS, INK_2, 256);
     for (int t = 0; t < TABS; t++) {
         int w = text_px(&F_TEXT, name[t]);
         text_left(fb, SCREEN, x, 14, name[t], &F_TEXT, t == on ? INK : INK_3);
@@ -221,12 +225,12 @@ static const char *value(const SaveData *d, int row, u32 now, char *buf)
     case ST_BEEP: return BEEP_NAME[lang][d->beep % BEEPS];
     case ST_FLIPS: return d->flips ? FORM_ON : FORM_OFF;
     case ST_RISE: return RISE_NAME[lang][d->no_rise & 1];
-    case ST_PARTY: return d->no_party ? FORM_OFF : FORM_ON;
     case ST_HUSH: return HUSH_NAME[lang][d->hush % HUSHES];
     case ST_NAP: return NAP_NAME[lang][d->nap % NAPS];
     case ST_DIM: return DIM_NAME[lang][d->dim % DIMS];
     case ST_FROM: *w_hour(buf, d->night_from * 60) = 0; return buf;
     case ST_TO: *w_hour(buf, d->night_to * 60) = 0; return buf;
+    case ST_SAVER: return d->saver ? FORM_ON : FORM_OFF;
     }
     return "";
 }
@@ -285,12 +289,8 @@ static int note(const SaveData *d, int row, u32 now, int source, char *p)
     case ST_FLIPS: *w_str(p, T("de los dígitos", "of the digits")) = 0; break;
     case ST_RISE: *w_str(p, d->no_rise ? T("fuertes desde ya", "loud from the start") :
                                          T("suben en un minuto", "louder over a minute")) = 0; break;
-    case ST_PARTY: {
-        int days = newyear_days(now);
-        if (days < 2) *w_str(p, days ? T("es mañana", "it is tomorrow") : T("es esta noche", "it is tonight")) = 0;
-        else *w_str(w_num(w_str(p, T("faltan ", "")), days), T(" días", " days to go")) = 0;
-        break;
-    }
+    case ST_SAVER: *w_str(p, T("solo suenan las alarmas", "only the alarms sound")) = 0; break;
+    case ST_SLEEP: *w_str(p, T("casi no gasta", "uses next to nothing")) = 0; break;
     case ST_NAP: *w_str(p, T("si nadie la toca", "if nobody touches it")) = 0; break;
     case ST_DIM: *w_str(p, T("por la noche", "at night")) = 0; break;
     case ST_HUSH: *w_str(p, T("del reloj, de noche", "the clock's, at night")) = 0; break;
@@ -327,7 +327,6 @@ void settings_draw(u16 *fb, const SettingsUI *u, const SaveData *d, u32 now, int
         o == SET_PLACE ? T(GA " elegir   " GSELECT " dormir   " GB " volver", GA " choose   " GSELECT " sleep   " GB " back") :
         o == SET_CITY ? T(GLR " poner o quitar   " GA " elegir   " GB " volver", GLR " add or remove   " GA " choose   " GB " back") :
         o == SET_SLEEP ? T(GA " dormir   " GB " volver", GA " sleep   " GB " back") :
-        o == SET_PARTY ? T(GLR " cambiar   " GA " ensayar   " GB " volver", GLR " change   " GA " rehearse   " GB " back") :
         o == SET_HEAR ? T(GLR " cambiar   " GA " oír   " GSELECT " dormir   " GB " volver",
                           GLR " change   " GA " hear   " GSELECT " sleep   " GB " back") :
         T(GLR " cambiar   " GSELECT " dormir   " GB " volver", GLR " change   " GSELECT " sleep   " GB " back");

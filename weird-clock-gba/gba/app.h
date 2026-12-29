@@ -39,7 +39,13 @@ typedef struct {
     ms_t now;                        /* the chronographs' clock */
     int frames;                      /* how many since the last pass */
     u8 second;                       /* the clock shows another than it did */
+    /* How many frames the card can do without another, which it says in each
+     * pass, or none: with nothing else moving either, and until a button is
+     * pressed or the second is about to change, the processor rests. */
+    short rest;
 } Pass;
+#define AT_REST 64                   /* longer than there is to the next second */
+#define FRAME_Q16 1097               /* a frame, of the 65536 of a second */
 extern Pass in;
 
 extern SaveData sd;
@@ -116,6 +122,7 @@ void form_marks(void);
 void bubbles_leave(void);
 void bubbles_again(void);
 void bubbles_step(void);
+int bubbles_still(void);             /* they are all where they are to be, and as they are to be */
 int bubbles_sink(void);
 
 /* ---- what rings (ringing.c) ----------------------------------------------------- */
@@ -164,8 +171,13 @@ void sleep_rung(void);
 void sleep_heard(int by_hand);
 
 /* ---- what is heard (chimes.c) ---------------------------------------------------- */
-/* Every frame: the hours, the tick and the beep, each on its second. */
+/* Every frame: the hours, the tick and the beep, each on its second; how
+ * long before the next one it has to be asked for, cycles, or 0 if there is
+ * nothing to be heard then; and when the hour is struck next, local seconds,
+ * or NEVER. */
 void chimes_tick(void);
+u32 chimes_lead(void);
+u32 chimes_next(void);
 void cards_turned(unsigned cells);   /* the digits' that begin to, a bit each */
 void hands_wound(long long before, long long after, int hand);     /* seconds Q8; WIND_* */
 void click(int times);
@@ -175,28 +187,29 @@ void cheated(void);
 void chimes_example(int row);
 void alarm_example(int sound);
 
+/* Universal time, seconds since 2000: what the clock says, by the offset it
+ * is known to keep. */
+long long utc_now(void);
+/* The time the faces are to show, which is the clock's. */
+static inline u32 face_secs(void) { return now_secs; }
+static inline long long face_utc(void) { return utc_now(); }
+
 /* ---- the last night of a year (party.c) ------------------------------------------
- * The time the faces are to show, which is the clock's: or that of the end
- * of the year, if it is being rehearsed. */
-u32 face_secs(void);
-long long face_utc(void);
-/* The time on the clock's dial, wound or not, and Q16 of its second. */
+ * The time on the clock's dial, wound or not, and Q16 of its second. */
 void clock_shows(u32 *secs, int *frac);
 /* How long ago the year began, ms (src/newyear.h), with so much gone of the
  * second, Q16; and whether it is near: from thirteen minutes before, until
  * it is a day like any other. */
 int party_since(int frac);
 int party_near(void);
-/* A card is going, and which comes; the clock's dial has been drawn again
+/* A card is going; the clock's dial has been drawn again
  * in the cache, bare, or only that much of it; and every frame, after the
  * card. */
-void party_leave(int mode);
+void party_leave(void);
 void party_dress(void);
 void party_again(Rect r);
 void party_step(void);
-void party_rehearse(void);
-int party_rehearsing(void);
-void party_over(void);
+int party_still(void);               /* nothing of it moves, nor is about to */
 
 /* ---- shared by the cards ------------------------------------------------------- */
 /* The settings' row that is being asked about (ST_*), or -1. */
@@ -206,9 +219,6 @@ void apply_look(void);
 const Theme *theme_now(void);
 /* The place is another: the clock is taken to show its time. */
 void place_changed(void);
-/* Universal time, seconds since 2000: what the clock says, by the offset it
- * is known to keep. */
-long long utc_now(void);
 /* The clock says so many seconds more, and it is the same instant: what was
  * put off is as far away as it was. */
 void time_shift(int by);
@@ -224,6 +234,7 @@ void watches_save(void);
 void watches_tick(void);             /* every frame, whatever the card: the countdown runs out */
 u32 watches_due(void);               /* when it will, local seconds, or NEVER */
 int watches_sounding(void);          /* it has, and beeps */
+int watches_ending(void);            /* it is about to, within a second */
 int watches_hush(void);              /* no more, for an alarm rings: whether it was over the dark */
 int watches_missed(void);            /* the card to say so on, if it did unheard; or 0 */
 /* The card is this one now; and the card to open on: a watch that was left

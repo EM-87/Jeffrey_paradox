@@ -10,7 +10,8 @@ static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
 int nap_choice(const Nap *n) { return n->clock && !n->wakes && n->at != NEVER; }
 
-void nap_open(Nap *n) { n->deep = n->clock && (n->wakes || n->at == NEVER); }
+void nap_open(Nap *n) { n->deep = n->clock; }
+int nap_safe(const Nap *n) { return n->clock && (n->wakes || n->at == NEVER); }
 
 int nap_step(Nap *n, unsigned hit)
 {
@@ -62,18 +63,20 @@ void nap_draw(u16 *fb, const Nap *n, u32 now)
     night_sky(fb);
     int any = n->at != NEVER, choice = nap_choice(n);
     if (any) {
-        hour_mid(fb, SCREEN, 120, 82, (int)(n->at % 86400 / 60), &F_BIG, INK);
+        int lost = choice && n->deep;
+        hour_mid(fb, SCREEN, 120, 82, (int)(n->at % 86400 / 60), &F_BIG, lost ? INK_3 : INK);
         p = w_day(buf, n->at, now);
         p = w_str(p, " · ");
         *w_str(p, n->what) = 0;
         int w = text_px(&F_SMALL, buf), room = 220;
-        if (w <= room) text_mid(fb, SCREEN, 120, 96, buf, &F_SMALL, INK_2);
-        else text_fit(fb, SCREEN, 10, 96, buf, &F_SMALL, INK_2, room);
+        u16 c = lost ? INK_3 : INK_2;
+        if (w <= room) text_mid(fb, SCREEN, 120, 96, buf, &F_SMALL, c);
+        else text_fit(fb, SCREEN, 10, 96, buf, &F_SMALL, c, room);
     } else text_mid(fb, SCREEN, 120, 78, T("Nada pendiente", "Nothing due"), &F_BOLD, INK);
     if (choice) {
-        draw_box(fb, (Rect){6, 103, 117, 136}, T("A oscuras", "In the dark"),
+        draw_box(fb, (Rect){6, 103, 117, 136}, T("Dormida", "Asleep"), T("no sonará", "it will not ring"), n->deep, 1);
+        draw_box(fb, (Rect){123, 103, 234, 136}, T("Solo a oscuras", "Only dark"),
                  T("sonará, y gasta más", "it rings, and uses more"), !n->deep, 0);
-        draw_box(fb, (Rect){123, 103, 234, 136}, T("Dormida", "Asleep"), T("no sonará", "it will not ring"), n->deep, 1);
     } else {
         /* What there is to know, in a line or two. */
         const char *one, *two = 0;

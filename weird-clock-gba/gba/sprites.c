@@ -168,6 +168,22 @@ void hints_after(int frames) { hints_late = (u32)frames; }
 int sprites_busy(void) { return hints_on || dock_on; }
 int hints_there(void) { return hints_on && frame_count() - hints_at < 0x80000000u; }
 
+/* What was shown t frames ago has yet to come, comes, stays or goes. */
+static int stays(int on, u32 t, int stay)
+{
+    if (!on) return 1000;
+    if (t > 0x80000000u) return (int)-t - 1;
+    return t >= COME && t < (u32)(COME + stay) ? (int)(COME + stay - t) - 1 : 0;
+}
+
+int sprites_still(void)
+{
+    if (bell_on || glowing) return 0;
+    u32 now = frame_count();
+    int a = stays(hints_on, now - hints_at, HINTS_STAY), b = stays(dock_on, now - dock_at, DOCK_STAY);
+    return a < b ? a : b;
+}
+
 void hints_none(void)
 {
     if (!hints_on) return;
