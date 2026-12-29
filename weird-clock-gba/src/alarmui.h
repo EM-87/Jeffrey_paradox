@@ -125,7 +125,7 @@ void alarmui_draw_ring(u16 *fb, const RingLook *r);
 void alarmui_draw_dawn(u16 *fb, int light, int minute, const char *label, int rings_at);
 
 /* What an alarm says of itself, that rings in so many seconds: "dentro de
- * 7 h 40 min", "se salta la próxima", "apagada". */
-void alarm_label(char *buf, const Alarm *a, u32 now, u32 in);
+ * 7 h 40 min" (or, brief, "en 7 h 40 min"), "se salta la próxima", "apagada". */
+void alarm_label(char *buf, const Alarm *a, u32 now, u32 in, int brief);
 
 #endif

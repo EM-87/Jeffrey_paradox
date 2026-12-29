@@ -98,10 +98,11 @@ int kb_step(Keyboard *k, unsigned held, unsigned hit)
 void kb_draw(u16 *fb, const Keyboard *k, const char *title)
 {
     Rect all = {0, 0, SCR_W, SCR_H};
-    static const char KEYS[] = GB " borra   " GL " mayúsculas   " GR " espacio   " GSTART " listo";
+    const char *keys = T(GB " borra   " GL " mayúsculas   " GR " espacio   " GSTART " listo",
+                         GB " delete   " GL " capitals   " GR " space   " GSTART " done");
     if (form_page(fb, &all, 1, says(4, title))) {
         text_left(fb, all, 9, 13, title, &F_SMALL, INK_2);
-        keys_put(fb, all, 120 - keys_wide(KEYS, &F_TINY) / 2, 156, KEYS, &F_TINY, INK_2, INK_2);
+        keys_put(fb, all, 120 - keys_wide(keys, &F_TINY) / 2, 156, keys, &F_TINY, INK_2, INK_2);
     }
     /* The text so far, where the next letter goes, and how many are left. */
     Rect box = {5, 18, 235, 35};

@@ -103,7 +103,7 @@ static void digits(void)
     Rect dirty[DCELLS + 1];
     for (int k = 0; k < DSTYLES; k++) {
         digital_open(&d, k, &THEMES[0], "221436", 0, fb);
-        digital_draw_note(fb, &d, "sáb 26 dic", 7 * 60 + 30);
+        digital_draw_note(fb, &d, "sáb 26 dic", 7 * 60 + 30, 22 * 60 + 14);
         /* And the last figure on its way to the next. */
         for (int ms = 0; ms <= 208; ms += 16) digital_step(&d, "221437", ms, 1500 + ms, fb, dirty);
         save(NAME[k]);
@@ -303,7 +303,7 @@ static void place_shot(const char *name, int asking, const char *file)
     static SaveData d;
     PlaceUI u;
     int i = 0, x, y;
-    while (strcmp(PLACES[i].name, name)) i++;
+    while (strcmp(PLACES[i].names[SPANISH], name)) i++;
     save_defaults(&d);
     d.place = (u16)i;
     placeui_open(&u, &d, -1);

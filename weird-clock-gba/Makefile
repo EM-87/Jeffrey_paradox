@@ -161,7 +161,7 @@ $(BENCH): tools/bench/bench.c | $(BUILD)
 $(BUILD)/mksav: $(HOSTOBJ) $(BUILD)/host/tools/bench/mksav.c.o
 	$(CC) $(SAN) $^ -o $@ -lm
 
-shots: $(ROM) $(BENCH)
+shots: $(ROM) $(BENCH) $(BUILD)/mksav
 	./tools/shots.sh $(ROM) $(BUILD)/shots
 
 film: $(ROM) $(BENCH) $(BUILD)/mksav

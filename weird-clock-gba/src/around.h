@@ -46,5 +46,7 @@ void around_restore(u16 *fb, const u16 *still, int x0, int x1);
 Rect around_row(int y, int x0, int x1);
 Rect around_about(u16 *fb, int n, const char *s, u16 page);
 Rect around_low(u16 *fb, int n, const char *s, u16 c, u16 page);
+/* One of those with an hour in it, which is longer out of twelve. */
+Rect around_when(u16 *fb, int n, const char *s, u16 c, u16 page);
 
 #endif

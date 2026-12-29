@@ -54,6 +54,14 @@ int form_changed(Rect *r);
 u32 says(u32 before, const char *s);
 u32 says_n(u32 before, int n);
 
+/* A time of day in one of the large faces; and, if the hours are out of
+ * twelve, which half of it, in a small one after the figures: how wide it
+ * all is; drawn with its left end at x, and where it ends; and with x in the
+ * middle of it. */
+int hour_wide(int minute, const Font *f);
+int hour_put(u16 *fb, Rect clip, int x, int y, int minute, const Font *f, u16 ink);
+void hour_mid(u16 *fb, Rect clip, int x, int y, int minute, const Font *f, u16 ink);
+
 /* The title of a screen, top left. */
 void form_title(u16 *fb, const char *s);
 /* And across from it what R does in a list: a new one (the app's round
@@ -64,6 +72,9 @@ void form_new(u16 *fb);
 #define FORM_ROWS 3
 Rect form_card_rect(int row);
 void form_card(u16 *fb, int row, int on);
+/* Its hour, in large, to its right end at x; which half of the day it is in,
+ * if the hours are out of twelve, goes under it. */
+void form_card_hour(u16 *fb, int row, int x, int minute, u16 ink);
 void form_scroll(u16 *fb, int top, int n);
 /* The same for the rows of a form, so many in sight from a height to
  * another. */

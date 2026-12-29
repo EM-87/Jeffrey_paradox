@@ -88,7 +88,7 @@ void hemi_sky(const Place *p, u32 local, SunDay sun, int view, Earth *e, EarthNo
     e->moon_east = e->moon_phase / 65536.0 * 360.0;
     e->zone_lon = wrap(place_offset_utc(p, utc) / 4.0);
     e->month = t.month;
-    pn->name = p->name;
+    pn->name = place_name(p);
     pn->lat = p->lat;
     pn->lon = p->lon;
     pn->clock = t.hour * 60 + t.min;
@@ -424,10 +424,10 @@ __attribute__((noinline)) static void draw_cities(u16 *fb, const Earth *e, const
         double x = CX + at[0] * r, y = CY + at[1] * r;
         seen[i] = at[2] < 0 ? BEHIND : 1.0;
         spot(fb, x, y, CITY_R, CITY_RING, 0.4, c, seen[i]);
-        char *q = w_hhmm(said[i], city[i].minute);
+        char *q = w_hour(said[i], city[i].minute);
         if (city[i].days) q = w_str(q, city[i].days < 0 ? " -1" : " +1");
         *q = 0;
-        int name = text_px(&F_TINY, p->name);
+        int name = text_px(&F_TINY, place_name(p));
         dot[i] = (Dot){(int)floor(x), (int)floor(y),
                        (name > WORD_NAME ? WORD_NAME : name) + 4 + text_px(&F_TINY, said[i]) + 6, 5};
         word[city[i].slot] = word_at(side_of[city[i].slot], &dot[i]);
@@ -455,7 +455,7 @@ __attribute__((noinline)) static void draw_cities(u16 *fb, const Earth *e, const
         int k = (int)(256 * (seen[i] < 1.0 ? WORD_BEHIND : 1.0)), name = dot[i].w - 10 - text_px(&F_TINY, said[i]);
         u16 c = blend(0, world_colour(city[i].slot), k);
         box_round(fb, SCREEN, w, 4, 0, 160 * k >> 8);
-        text_fit(fb, w, w.x0 + 3, w.y1 - 2, PLACES[city[i].place].name, &F_TINY, c, name);
+        text_fit(fb, w, w.x0 + 3, w.y1 - 2, place_name(&PLACES[city[i].place]), &F_TINY, c, name);
         text_put(fb, w, (w.x0 + 7 + name) * 256, w.y1 - 2, said[i], &F_TINY, INK, k);
     }
 }
@@ -504,15 +504,15 @@ int hemi_write(u16 *fb, EarthNote *was, const EarthNote *now, Rect *dirty)
     }
     /* The two hours, in the colours of the beads that point at them. */
     if (all || was->clock != now->clock) {
-        *w_hhmm(buf, now->clock) = 0;
+        *w_hour(buf, now->clock) = 0;
         dirty[n++] = around_line(fb, TOP_RIGHT, 3, 21, 17, buf, &F_BOLD, INK, SPACE);
     }
-    if (all) dirty[n++] = around_line(fb, TOP_RIGHT, 21, 31, 28, "hora oficial", &F_TINY, OFFICIAL, SPACE);
+    if (all) dirty[n++] = around_line(fb, TOP_RIGHT, 21, 31, 28, T("hora oficial", "official time"), &F_TINY, OFFICIAL, SPACE);
     if (all || was->solar != now->solar) {
-        *w_hhmm(buf, now->solar) = 0;
+        *w_hour(buf, now->solar) = 0;
         dirty[n++] = around_line(fb, LOW_RIGHT, 134, 148, 146, buf, &F_BOLD, INK, SPACE);
     }
-    if (all) dirty[n++] = around_line(fb, LOW_RIGHT, 148, 158, 156, "hora solar", &F_TINY, blend(YOU, INK, 40), SPACE);
+    if (all) dirty[n++] = around_line(fb, LOW_RIGHT, 148, 158, 156, T("hora solar", "solar time"), &F_TINY, blend(YOU, INK, 40), SPACE);
     *was = *now;
     return n;
 }

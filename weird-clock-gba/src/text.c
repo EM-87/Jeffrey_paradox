@@ -64,6 +64,65 @@ static const u8 *shares(u8 mine[16], int alpha)
     return mine;
 }
 
+#ifndef __arm__
+/* ---- watched, for the tests ------------------------------------------------ */
+
+int text_cuts, text_overs;
+char text_bad[2][80];
+/* What the last lines left on each of two screens: a pixel that still has
+ * the colour that one of them gave it is that one's. */
+static struct Left { const u16 *fb; int line; u16 is; } left_by[2][SCR_W * SCR_H];
+static char lines[256][80];
+static int line, cut_line = -1, over_line;
+
+void text_forget(void) { line += 1000; }
+
+static void begin(const char *s)
+{
+    int n = 0;
+    line++;
+    for (; s[n] && n < 79; n++) lines[line & 255][n] = s[n];
+    lines[line & 255][n] = 0;
+}
+
+static struct Left *left_at(const u16 *fb, int i)
+{
+    static const u16 *screen[2];
+    int k = screen[1] == fb;
+    if (screen[k] != fb) { screen[1] = screen[0]; screen[0] = fb; }
+    return &left_by[k][i];
+}
+
+static void bad(int k, int other)
+{
+    for (int i = 0; i < 80; i++) { text_bad[0][i] = lines[line & 255][i]; text_bad[1][i] = k ? lines[other & 255][i] : 0; }
+}
+
+/* A letter about to be put, and once it has been. */
+static void watch(const u16 *fb, Rect clip, int x, int y, const Glyph *g, int put)
+{
+    const u8 *src = FONT_COVER + g->off;
+    int stride = (g->w + 1) >> 1, on = 0, other = 0, out = 0;
+    for (int j = 0; j < g->h; j++, src += stride)
+        for (int i = 0; i < g->w; i++) {
+            int a = i & 1 ? src[i >> 1] >> 4 : src[i >> 1] & 15, px = x + g->x + i, py = y - g->y + j;
+            if (a < 5) continue;
+            if (py < clip.y0 || py >= clip.y1 || py < 0 || py >= SCR_H) continue;
+            if (px < clip.x0 || px >= clip.x1 || px < 0 || px >= SCR_W) { out++; continue; }
+            struct Left *l = left_at(fb, py * SCR_W + px);
+            u16 is = fb[py * SCR_W + px];
+            if (put) *l = (struct Left){fb, line, is};
+            else if (l->fb == fb && l->is == is && l->line != line && line - l->line < 200) { on++; other = l->line; }
+        }
+    if (put) return;
+    if (out && cut_line != line) { cut_line = line; text_cuts++; bad(0, 0); }
+    if (on > 1 && over_line != line) { over_line = line; text_overs++; bad(1, other); }
+}
+#else
+#define begin(s) (void)0
+#define watch(fb, clip, x, y, g, put) (void)0
+#endif
+
 int text_wide(const Font *f, const char *s)
 {
     int w = 0, code;
@@ -74,7 +133,8 @@ int text_wide(const Font *f, const char *s)
     return w * 4;
 }
 
-int text_put(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u16 c, int alpha)
+/* A line, or some more of one. */
+static int put_on(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u16 c, int alpha)
 {
     u8 mine[16];
     const u8 *share = shares(mine, alpha);
@@ -83,10 +143,19 @@ int text_put(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u16
         int i = find(f, code);
         if (i < 0) continue;
         int at = x + half;
-        put_glyph(fb, clip, at >> 8, y, &f->glyphs[i * f->phases + ((at & 255) / step)], c, share);
+        const Glyph *g = &f->glyphs[i * f->phases + ((at & 255) / step)];
+        watch(fb, clip, at >> 8, y, g, 0);
+        put_glyph(fb, clip, at >> 8, y, g, c, share);
+        watch(fb, clip, at >> 8, y, g, 1);
         x += f->adv[i] * 4;
     }
     return x;
+}
+
+int text_put(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u16 c, int alpha)
+{
+    begin(s);
+    return put_on(fb, clip, x, y, s, f, c, alpha);
 }
 
 void text_left(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u16 c)
@@ -107,6 +176,12 @@ void text_right(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, 
 void text_fit(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u16 c, int room)
 {
     if (text_px(f, s) <= room) { text_left(fb, clip, x, y, s, f, c); return; }
+    begin(s);
+#ifndef __arm__
+    text_cuts++;
+    cut_line = line;
+    bad(0, 0);
+#endif
     int left = room * 256 - text_wide(f, "…"), at = x * 256;
     char one[5];
     while (*s) {
@@ -117,9 +192,9 @@ void text_fit(u16 *fb, Rect clip, int x, int y, const char *s, const Font *f, u1
         one[n] = 0;
         left -= text_wide(f, one);
         if (left < 0) break;
-        at = text_put(fb, clip, at, y, one, f, c, 256);
+        at = put_on(fb, clip, at, y, one, f, c, 256);
     }
-    text_put(fb, clip, at, y, "…", f, c, 256);
+    put_on(fb, clip, at, y, "…", f, c, 256);
 }
 
 void icon_put(u16 *fb, Rect clip, int cx, int cy, int icon, const Font *f, u16 c, int alpha)

@@ -41,7 +41,8 @@ SERIF = "/usr/share/fonts/truetype/noto/NotoSerif-%s.ttf"
 
 ASCII = "".join(chr(c) for c in range(32, 127))
 SPANISH = "ÁÉÍÓÚÜÑáãéíóúüñ¿¡ºª°·–—…‹›×−′″"
-ALL = ASCII + SPANISH
+OTHERS = "Åçöø"                           # that the places' names have as well
+ALL = ASCII + SPANISH + OTHERS
 DIGITS = "0123456789"
 
 # name, file, size in pixels, phases, characters
@@ -56,9 +57,9 @@ FACES = [
     ("F_BOLD", ROBOTO % "Bold", 12.66, 4, ALL),
     # The dial's: numerals of 0.16 of a radius of 74 pixels, as Android.
     ("F_NUM", ROBOTO % "Regular", 12.0, 4, DIGITS + "IVX"),
-    # Times one reads from across the table; and the sums of an alarm that
-    # has to be earned.
-    ("F_MID", ROBOTO % "Regular", 21.1, 4, DIGITS + ":-.,'\"hms +×√=x?"),
+    # Times one reads from across the table, and which half of the day the
+    # largest are in; and the sums of an alarm that has to be earned.
+    ("F_MID", ROBOTO % "Regular", 21.1, 4, DIGITS + ":-.,'\"hmsap +×√=x?"),
     ("F_BIG", ROBOTO % "Regular", 45.0, 1, DIGITS + ":- "),
     # What is cut in stone, upright: the sundial's hours.
     ("F_CUT", SERIF % "Bold", 8.0, 4, "ABCDEFGHIJKLMNOPQRSTUVWXYZ "),
@@ -519,7 +520,8 @@ def main():
     emit(out, "F_MOTTO", list(range(1, len(rows) + 1)), rows, [0] * len(rows), 1, 0)
     low = DIAL_R * .84 * .885
     rows = [straight("SEPTENTRIO", SERIF % "Bold", 6.72, 0, low, 0), straight("MERIDIES", SERIF % "Bold", 6.72, 0, low, 0),
-            straight("CHEATER", ROBOTO % "Bold", 19.8, 0, 0, -18)]
+            straight("¡TRAMPOSO!", ROBOTO % "Bold", 17.66, 0, 0, -18), straight("CHEATER!", ROBOTO % "Bold", 17.66, 0, 0, -18),
+            straight("Weird Clock", ROBOTO % "Bold", 26, 0, 0, 0)]
     emit(out, "F_ENGRAVED", list(range(1, len(rows) + 1)), rows, [0] * len(rows), 1, 0)
     rows = moons(*MOON, MOON_AGES)
     emit(out, "F_MOON", list(range(1, len(rows) + 1)), rows, [0] * len(rows), 1, 0)
@@ -545,7 +547,7 @@ def main():
                  "#define MOTTOES %d\n#define MOTTO_R %d\n#define RING_TURNS %d\n"
                  "/* F_MOON's: the whole moon, and from there what is lit of it by its age. */\n"
                  "enum { MOON_WHOLE = 1, MOON_NEW, MOON_AGES = %d };\n"
-                 "enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER };\n#endif\n"
+                 "enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER, ENGRAVED_CHEATER_EN, ENGRAVED_NAME };\n#endif\n"
                  % (",\n       ".join(names), ",\n       ".join(keys), ",\n       ".join(bell_),
                     len(MOTTOES), DIAL_R, RING_TURNS, MOON_AGES))
     with open(sys.argv[2], "wb") as fh:

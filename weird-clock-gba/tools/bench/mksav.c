@@ -3,11 +3,11 @@
  *
  *   mksav OUT NAME=VALUE...
  *
- * place= and city= (up to four) take a place by its name, as it is written
- * in the program, and there as in a label a _ is a space; the numbers are
- * save.h's. alarm=HHMM is one more alarm, of
- * every day, and what follows is that one's: label= days= dawn= mission=
- * snooze= sound=; and rem=YYYYMMDDHHMM one more reminder, with its label=. */
+ * place= and city= (up to four) take a place by its name in Spanish, as it is
+ * written in the program, and there as in a label a _ is a space; the numbers
+ * are save.h's. alarm=HHMM is one more alarm, of every day, and what follows
+ * is that one's: label= days= dawn= mission= snooze= sound=; and
+ * rem=YYYYMMDDHHMM one more reminder, with its label=. */
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,14 +19,14 @@
 static const struct { const char *name; size_t at; } BYTES[] = {
     OF(face), OF(digital_style), OF(sun_civil), OF(hemi_view), OF(theme), OF(shape), OF(hours24), OF(numerals),
     OF(motion), OF(no_date), OF(no_sky), OF(nap), OF(dim), OF(night_from), OF(night_to), OF(chimes), OF(bell),
-    OF(hush), OF(tick), OF(beep), OF(flips), OF(no_party), OF(no_rise),
+    OF(hush), OF(tick), OF(beep), OF(flips), OF(no_party), OF(no_rise), OF(lang), OF(hours12),
 };
 #define THE(name) {#name, offsetof(Alarm, name)}
 static const struct { const char *name; size_t at; } ALARM[] = {THE(days), THE(dawn), THE(mission), THE(snooze), THE(sound)};
 
 static u16 place_named(const char *name)
 {
-    for (int i = 0; i < PLACE_COUNT; i++) if (!strcmp(PLACES[i].name, name)) return (u16)i;
+    for (int i = 0; i < PLACE_COUNT; i++) if (!strcmp(PLACES[i].names[SPANISH], name)) return (u16)i;
     fprintf(stderr, "no place is called %s\n", name);
     exit(1);
 }

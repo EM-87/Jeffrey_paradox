@@ -58,7 +58,7 @@ int screen_set_label(Screen *s, const DateTime *t)
     char buf[16];
     if (s->dial.r < 50 * 256) {
         /* A small one has room for "sáb 26", as a watch's window. */
-        char *p = w_str(buf, DAY_3[t->wday]);
+        char *p = w_str(buf, DAY_3[lang][t->wday]);
         *p++ = ' ';
         *w_num(p, t->day) = 0;
     } else fmt_date(buf, t);
@@ -172,7 +172,7 @@ void screen_draw_ended(u16 *fb, int glass, const char *day, const char *at)
     Rect r = screen_ended_rect(glass);
     fill_rect(fb, r, PAGE_BG);
     if (!at) return;
-    const char *line[3] = {"terminó", day && day[0] ? day : at, day && day[0] ? at : ""};
+    const char *line[3] = {T("terminó", "ended"), day && day[0] ? day : at, day && day[0] ? at : ""};
     for (int i = 0; i < 3; i++)
         text_left(fb, r, r.x0 + 1, r.y0 + 14 + i * ENDED_STEP, line[i], &F_SMALL, TEXT_2);
 }
@@ -212,7 +212,7 @@ void screen_draw_ghosts(u16 *fb, const Screen *s, const Stopwatch *w, ms_t now)
     /* The stamp: in the second hand's red, a quarter of the radius high,
      * turned 18 degrees back, over the middle of the dial. */
     if (a)
-        icon_put(fb, SCREEN, s->dial.cx, s->dial.cy, ENGRAVED_CHEATER, &F_ENGRAVED, s->dial.theme->second, a);
+        icon_put(fb, SCREEN, s->dial.cx, s->dial.cy, T(ENGRAVED_CHEATER, ENGRAVED_CHEATER_EN), &F_ENGRAVED, s->dial.theme->second, a);
 }
 
 /* ---- the glass's lengths --------------------------------------------------- */

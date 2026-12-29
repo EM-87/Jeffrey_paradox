@@ -41,6 +41,10 @@ void world_put(SaveData *d, int slot, int place);
 char *world_say(char *p, const City *c);
 /* How far a place's clocks are ahead of others: "+8 h", "-3:30 h". */
 char *world_ahead(char *p, int min);
+/* The day there, if it is another than here (days, -1 or 1): "ayer" or
+ * "mañana"; or, where there is no room for that, in English or beside an hour
+ * out of twelve, "Tue", which day of the week it is there. */
+const char *world_day(int days, int wday);
 
 /* ---- the small dials ------------------------------------------------------------ */
 

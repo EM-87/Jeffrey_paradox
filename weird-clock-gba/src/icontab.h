@@ -43,5 +43,5 @@ enum { BELL_BODY = 33,
 #define RING_TURNS 64
 /* F_MOON's: the whole moon, and from there what is lit of it by its age. */
 enum { MOON_WHOLE = 1, MOON_NEW, MOON_AGES = 64 };
-enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER };
+enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER, ENGRAVED_CHEATER_EN, ENGRAVED_NAME };
 #endif

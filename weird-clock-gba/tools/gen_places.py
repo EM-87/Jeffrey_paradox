@@ -3,8 +3,11 @@
 time zone database, and tests/placeref.h, what Python's own reading of that
 database says the offsets are, to check ours against.
 
-    gen_places.py [ZONEINFO]      default /usr/share/zoneinfo
+    gen_places.py ZONEINFO
 
+ZONEINFO is where the zone files are, in the short form (zic -b slim) that
+Python's tzdata package has them in, and Debian's /usr/share/zoneinfo not:
+    pip install --target DIR tzdata; gen_places.py DIR/tzdata/zoneinfo
 By hand, when there is a new tzdata or a new city; what it writes is kept.
 The rules are taken from the line of text every zone file ends in, a POSIX
 TZ string ("CET-1CEST,M3.5.0,M10.5.0/3"): what holds from the last change
@@ -19,7 +22,9 @@ import sys
 import unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ZONEINFO = sys.argv[1] if len(sys.argv) > 1 else '/usr/share/zoneinfo'
+if len(sys.argv) != 2:
+    sys.exit(__doc__)
+ZONEINFO = sys.argv[1]
 EPOCH = 946684800                        # 2000-01-01, UNIX time
 FROM = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc).timestamp()
 
@@ -70,6 +75,24 @@ COUNTRY = {
     'VU': 'Vanuatu', 'WF': 'Wallis y Futuna', 'WS': 'Samoa', 'YE': 'Yemen', 'YT': 'Mayotte', 'ZA': 'Sudáfrica',
     'ZM': 'Zambia', 'ZW': 'Zimbabue',
 }
+# And in English, where the database's own list of them (iso3166.tab) says it
+# at more length, or as nobody does.
+IN_ENGLISH = {
+    'AE': 'UAE', 'AG': 'Antigua and Barbuda', 'AS': 'American Samoa', 'BA': 'Bosnia', 'BL': 'Saint Barthélemy',
+    'BQ': 'Dutch Caribbean', 'CC': 'Cocos Islands', 'CD': 'DR Congo', 'CG': 'Congo', 'CI': 'Ivory Coast',
+    'CZ': 'Czechia', 'GB': 'United Kingdom', 'GS': 'South Georgia', 'HK': 'China', 'IO': 'Indian Ocean',
+    'KN': 'Saint Kitts', 'KP': 'North Korea', 'KR': 'South Korea', 'LC': 'Saint Lucia', 'MF': 'Saint Martin',
+    'MM': 'Myanmar', 'MO': 'China', 'MP': 'Northern Marianas', 'PM': 'St Pierre and Miquelon',
+    'PN': 'Pitcairn Islands', 'SH': 'Saint Helena', 'SJ': 'Svalbard', 'ST': 'São Tomé', 'SX': 'Saint Martin',
+    'SZ': 'Eswatini', 'TC': 'Turks and Caicos', 'TF': 'French Southern Lands', 'TT': 'Trinidad and Tobago',
+    'UM': 'United States', 'VC': 'Saint Vincent', 'VG': 'Virgin Islands', 'VI': 'Virgin Islands',
+    'WF': 'Wallis and Futuna', 'WS': 'Samoa',
+}
+# Where the hours are written out of twelve: what the CLDR (48) has first.
+TWELVE = set("""
+    AE AG AL AR AS AU BB BD BH BM BN BO BS BT CA CL CO CR CU CY DJ DM DO DZ EC EG EH ER ET FJ FM GD GH GM GR GT GU GY
+    HK HN IN IQ JM JO KH KI KN KP KR KW KY LB LC LR LS LY MH MO MP MR MW MX MY NA NI NZ OM PA PE PG PH PK PR PS PW PY
+    QA SA SB SD SG SL SO SS SV SY SZ TC TD TN TO TT TW UM US UY VC VE VG VI VU WS YE ZM""".split())
 
 
 def degrees(s):
@@ -127,11 +150,12 @@ def rule_of(tz):
     return std, (on, off, summer - std)
 
 
-def plain(s):
-    """What it is put in order by: Spanish, without accents or signs."""
+def plain(s, english=0):
+    """What it is put in order by: without accents or signs, but for the
+    Spanish letter that has one."""
     out = ''
     for c in unicodedata.normalize('NFC', s.lower()):
-        if c == 'ñ':
+        if c == 'ñ' and not english:
             out += 'n~'
         elif c == 'ø':
             out += 'o'
@@ -147,6 +171,9 @@ def main():
         if not line.startswith('#'):
             f = line.rstrip('\n').split('\t')
             tab[f[2]] = (f[0], degrees(f[1]))
+    english = dict(line.rstrip('\n').split('\t') for line in open(os.path.join(ZONEINFO, 'iso3166.tab'), encoding='utf-8')
+                   if not line.startswith('#'))
+    english.update(IN_ENGLISH)
     first = None
     for line in open(os.path.join(ROOT, 'tools/cities.txt'), encoding='utf-8'):
         line = line.rstrip('\n')
@@ -159,8 +186,10 @@ def main():
             country, (lat, lon) = tab[f[0]]
         else:
             lat, lon, country = round(float(f[2]) * 100), round(float(f[3]) * 100), f[4]
-        places.append((f[1], lat, lon, f[0], country))
-    assert len({p[0] for p in places}) == len(places)
+        names = f[1].split('=')
+        places.append(((names[0], names[-1]), lat, lon, f[0], country))
+    for tongue in (0, 1):
+        assert len({p[0][tongue] for p in places}) == len(places)
 
     # The rules, each once; the changes written out, where they are.
     rules, jumps = [None], []
@@ -183,12 +212,18 @@ def main():
         if rule not in rules:
             rules.append(rule)
         zones[z] = (std, rules.index(rule))
-    lands = sorted({COUNTRY[p[4]] for p in places}, key=plain)
+    def land(c):
+        return COUNTRY[c], english[c], int(c in TWELVE)
+    lands = sorted({land(p[4]) for p in places}, key=lambda c: (plain(c[0]), c))
 
-    order = sorted(range(len(places)), key=lambda i: plain(places[i][0]))
-    letters = {}
-    for at, i in enumerate(order):
-        letters.setdefault(plain(places[i][0])[0].upper(), at)
+    # In each language, the order of its names, and where each letter starts.
+    orders = []
+    for tongue in (0, 1):
+        order = sorted(range(len(places)), key=lambda i: plain(places[i][0][tongue], tongue))
+        letters = {}
+        for at, i in enumerate(order):
+            letters.setdefault(plain(places[i][0][tongue], tongue)[0].upper(), at)
+        orders.append((order, letters))
     # The tour of the world: the first of them, from west to east, with only
     # one of the Spanish.
     tour = sorted((i for i in range(first) if places[i][4] != 'ES' or i == 0), key=lambda i: places[i][2])
@@ -202,9 +237,9 @@ def main():
         w = f.write
         w('/* placetab.h: made by tools/gen_places.py from tools/cities.txt and the IANA\n'
           ' * time zone database, version %s. Not by hand. */\n\n' % version)
-        w('static const char *const COUNTRIES[] = {\n')
+        w('static const struct { const char *names[LANGUAGES]; u8 twelve; } COUNTRIES[] = {\n')
         for c in lands:
-            w('    "%s",\n' % c)
+            w('    {{"%s", "%s"}, %d},\n' % c)
         w('};\n\nstatic const DstRule RULES[] = {\n')
         for r in rules:
             if not r:
@@ -219,12 +254,18 @@ def main():
         w('\n};\n\nconst Place PLACES[] = {\n')
         for name, lat, lon, zone, c in places:
             std, r = zones[zone]
-            w('    {"%s", %d, %d, %d, %d, %d},\n' % (name, lat, lon, std, r, lands.index(COUNTRY[c])))
-        w('};\n\nconst u16 PLACE_ORDER[] = {')
-        for i, j in enumerate(order):
-            w('%s%d,' % ('\n    ' if i % 16 == 0 else ' ', j))
-        w('\n};\n\nconst char PLACE_LETTERS[] = "%s";\nconst u16 PLACE_AT[] = {%s, %d};\n' % (
-            ''.join(letters), ', '.join(str(v) for v in letters.values()), len(order)))
+            w('    {{"%s", "%s"}, %d, %d, %d, %d, %d},\n' % (
+                name + (lat, lon, std, r, lands.index(land(c)))))
+        w('};\n')
+        for (order, letters), tongue in zip(orders, ('ES', 'EN')):
+            w('\nstatic const u16 ORDER_%s[] = {' % tongue)
+            for i, j in enumerate(order):
+                w('%s%d,' % ('\n    ' if i % 16 == 0 else ' ', j))
+            w('\n};\nstatic const u16 AT_%s[] = {%s, %d};\n' % (
+                tongue, ', '.join(str(v) for v in letters.values()), len(order)))
+        w('\nconst u16 *const PLACE_ORDER[LANGUAGES] = {ORDER_ES, ORDER_EN};\n'
+          'const char *const PLACE_LETTERS[LANGUAGES] = {"%s", "%s"};\n'
+          'const u16 *const PLACE_AT[LANGUAGES] = {AT_ES, AT_EN};\n' % tuple(''.join(l) for _, l in orders))
         w('\nstatic const u8 TOUR[] = {%s};\n' % ', '.join(str(i) for i in tour))
 
     # What the offsets are, as Python reads them: a winter's and a summer's
@@ -244,7 +285,7 @@ def main():
         w('#define REF_JAN %du\n#define REF_JUL %du\n' % (jan, jul))
         w('static const short REF_YEAR[][2] = {\n')
         for p in places:
-            w('    {%d, %d},   /* %s */\n' % (offset(p[3], jan), offset(p[3], jul), p[0]))
+            w('    {%d, %d},   /* %s */\n' % (offset(p[3], jan), offset(p[3], jul), p[0][0]))
         w('};\n\n/* place, UTC, minutes: the second before a change, and the change. */\n')
         w('static const struct { short place; u32 at; short is; } REF_CHANGE[] = {\n')
         done = set()

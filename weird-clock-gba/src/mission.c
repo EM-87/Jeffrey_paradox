@@ -153,14 +153,14 @@ static int shaken(int left)
 
 void mission_draw(u16 *fb, const Mission *m, const char *say)
 {
-    static const char FEET[] = GB " borrar   " GSTART " listo";
+    const char *feet = T(GB " borrar   " GSTART " listo", GB " delete   " GSTART " done");
     static const Rect LEFT = {0, 0, PAD_X, SCR_H}, RIGHT = {PAD_X, 0, SCR_W, SCR_H};
     static const Rect WORDS = {4, 8, PAD_X - 4, 22};
     const Problem *p = &m->p;
     /* Another sum is another page: they are not all as tall. */
     if (form_page(fb, &SCREEN, 1, says(says(says(6, say), p->text), p->more))) {
         text_fit(fb, SCREEN, text_px(&F_SMALL, say) < 120 ? MIDDLE - text_px(&F_SMALL, say) / 2 : 5, WORDS.y1 - 4, say, &F_SMALL, INK_2, 120);
-        keys_put(fb, LEFT, MIDDLE - keys_wide(FEET, &F_TINY) / 2, 152, FEET, &F_TINY, INK_3, INK_3);
+        keys_put(fb, LEFT, MIDDLE - keys_wide(feet, &F_TINY) / 2, 152, feet, &F_TINY, INK_3, INK_3);
     }
     int lines = p->more[0] ? 3 : 2, y = 86 - (lines * 27 - 27) / 2;
     if (form_part(fb, (Rect){0, y - 20, PAD_X, y + 27 * (lines - 1) - 19}, says(says(1, p->text), p->more))) {

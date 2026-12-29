@@ -38,7 +38,7 @@ void cal_draw_title(u16 *fb, const Month *m)
 {
     Rect r = cal_title_rect();
     fill_rect(fb, r, CARD);
-    char buf[24], *p = w_str(buf, MONTH_NAMES[m->month - 1]);
+    char buf[24], *p = w_str(buf, MONTH_NAMES[lang][m->month - 1]);
     *p++ = ' ';
     *w_num(p, m->year) = 0;
     text_mid(fb, r, 120, 17, buf, &F_BOLD, INK);
@@ -99,13 +99,16 @@ void cal_draw_weeks(u16 *fb, const Month *m)
 
 void cal_draw(u16 *fb, const Month *m)
 {
-    static const char *const WD[7] = {"LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"};
+    static const char *const NAME[LANGUAGES][7] = {
+        {"LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"}, {"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"}};
     fill_rect(fb, SCREEN, PAGE_BG);
     box_round(fb, SCREEN, (Rect){4, 3, 236, 157}, 12, CARD, 256);
     cal_draw_title(fb, m);
     icon_put(fb, SCREEN, 34, 12, ICON_LEFT, &F_ICON, CYAN, 256);
     icon_put(fb, SCREEN, 206, 12, ICON_RIGHT, &F_ICON, CYAN, 256);
-    for (int c = 0; c < 7; c++)
-        text_put(fb, SCREEN, (LEFT * 2 + COL * (2 * c + 1)) * 128 - text_wide(&F_TINY, WD[c]) / 2, 29, WD[c], &F_TINY, MINOR, 256);
+    for (int c = 0; c < 7; c++) {
+        const char *day = NAME[lang][c];
+        text_put(fb, SCREEN, (LEFT * 2 + COL * (2 * c + 1)) * 128 - text_wide(&F_TINY, day) / 2, 29, day, &F_TINY, MINOR, 256);
+    }
     cal_draw_weeks(fb, m);
 }

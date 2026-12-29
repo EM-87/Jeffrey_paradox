@@ -1,13 +1,15 @@
 #!/bin/bash
 # shots.sh ROM OUTDIR [SCENE...]: the ROM on the bench (bench/bench.c), gone
 # round with the buttons and photographed: every scene, or those named, at
-# the same time. OUTDIR/scene_n_what.png, three times as large.
+# the same time. OUTDIR/scene_n_what.png, three times as large. WITH, what is
+# set (bench/mksav.c): WITH="lang=1 hours12=1", all of it in English.
 set -e
-BENCH=$(dirname $0)/../build/bench
+BUILD=$(dirname $0)/../build
 ROM=$1 OUT=$2; shift 2
 WANTED=${*:-.}
 mkdir -p "$OUT"
 RAW=$(mktemp -d)
+"$BUILD/mksav" $RAW/set.sav $WITH
 
 # A key for ten frames, and then so many more; two at a time; and one held.
 T() { echo "+$1 10 -$1 $2"; }
@@ -16,7 +18,7 @@ scene() {
     name=$1; shift
     [[ " $WANTED " == *" $name "* || $WANTED == . ]] || return 0
     mkdir -p $RAW/$name
-    ( "$BENCH" "$ROM" $RAW/$name save=sram "$@" > $RAW/$name.txt || cat $RAW/$name.txt
+    ( "$BUILD/bench" "$ROM" $RAW/$name save=sram sav=$RAW/set.sav "$@" > $RAW/$name.txt || cat $RAW/$name.txt
       for f in $RAW/$name/*.ppm; do convert $f -filter point -resize 300% "$OUT/${name}_$(basename $f .ppm).png"; done ) &
     while [ $(jobs -rp | wc -l) -ge $(nproc) ]; do sleep 0.05; done
 }
@@ -52,7 +54,7 @@ LAST="rtc=2026-12-31T23:59:42 100"
 scene nochevieja rtc=2026-12-31T23:54:30 1000 @1_uvas 17900 @2_cuartos 1500 @3_campanadas 2300 @4_feliz
 scene nochevieja_digitos $LAST $(T R 500) @1_cuartos 1100 @2_campanadas 1900 @3_feliz
 scene nochevieja_caras $LAST $(T L 150) @1_planetas $(T L 150) @2_luna $(T L 150) @3_tierra $(T L 150) @4_nocturnal 2740 @5_feliz
-scene ensayo $NIGHT $(T t 200) $(T d 12) $(T d 12) $(T d 12) $(T d 12) $(T d 12) $(T d 60) @1_ajuste +a 10 -a 45 @2_van 200 @3_estan 900 +b 10 -b 40 @4_vuelven 100 @5_ahora
+scene ensayo $NIGHT $(T t 200) $(T R 60) $(T R 60) $(T d 12) $(T d 12) $(T d 12) $(T d 12) $(T d 12) $(T d 60) @1_ajuste +a 10 -a 45 @2_van 200 @3_estan 900 +b 10 -b 40 @4_vuelven 100 @5_ahora
 scene sin_reloj rtc=none 200 @1 $(T t 300) @2 $(T t 100) $(T s 120) @3_dormir
 wait
 echo "$(ls "$OUT"/*.png | wc -l) photographs in $OUT"

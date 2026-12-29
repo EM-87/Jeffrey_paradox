@@ -19,7 +19,7 @@
 #ifndef PLACE_H
 #define PLACE_H
 
-#include "types.h"
+#include "words.h"
 
 /* Summer time: it starts on the w1-th d1 (0 Sunday; the fifth is the last)
  * of month m1, t1 minutes into it by the clock there was, and ends so too;
@@ -31,7 +31,7 @@ typedef struct {
 } DstRule;
 
 typedef struct {
-    const char *name;
+    const char *names[LANGUAGES];
     short lat, lon;       /* hundredths of a degree, north and east positive */
     short std;            /* standard offset from UTC, minutes east */
     u8 rule, land;
@@ -40,13 +40,18 @@ typedef struct {
 extern const Place PLACES[];
 extern const int PLACE_COUNT;
 #define PLACE_HOME 0      /* Madrid, where the clock starts */
-const char *place_land(const Place *p);   /* its country */
+/* What it is called, and its country, in the language it speaks. */
+static inline const char *place_name(const Place *p) { return p->names[lang]; }
+const char *place_land(const Place *p);
+/* Whether the hours are written there out of twelve. */
+int place_twelve(const Place *p);
 
-/* By name: the places in order, the letters any of them starts with, and
- * where each letter starts in it (and, last, where it ends). */
-extern const u16 PLACE_ORDER[];
-extern const char PLACE_LETTERS[];
-extern const u16 PLACE_AT[];
+/* By name, which in each language is another order: the places in it, the
+ * letters any of them starts with, and where each letter starts in it (and,
+ * last, where it ends). */
+extern const u16 *const PLACE_ORDER[LANGUAGES];
+extern const char *const PLACE_LETTERS[LANGUAGES];
+extern const u16 *const PLACE_AT[LANGUAGES];
 int place_rank(int place);                /* where one is in that order */
 
 /* Round the world: the next of some fifty well-known ones to the east (dir
@@ -72,7 +77,7 @@ long long place_next_change(const Place *p, long long utc, long long until);
 /* The offset a place's local time is in, for a clock just set to it. */
 int place_zone_of(const Place *p, u32 local);
 
-/* "40°25'N  3°42'O": a coordinate, whole degrees and minutes. */
+/* "40°25'N  3°42'O", or 'W': a coordinate, whole degrees and minutes. */
 void place_fmt_lat(char *buf, int lat);
 void place_fmt_lon(char *buf, int lon);
 

@@ -251,7 +251,9 @@ void orrery_draw(u16 *fb, const OrrerySky *s, Rect where[ORRERY_PARTS])
 
 int orrery_write(u16 *fb, OrreryDate *was, const OrreryDate *now, Rect *dirty)
 {
-    static const char *const NAME[8] = {"Mercurio", "Venus", "Tierra", "Marte", "Júpiter", "Saturno", "Urano", "Neptuno"};
+    static const char *const NAME[LANGUAGES][8] = {
+        {"Mercurio", "Venus", "Tierra", "Marte", "Júpiter", "Saturno", "Urano", "Neptuno"},
+        {"Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"}};
     char buf[32], *p;
     int n = 0;
     if (was->day != now->day || was->month != now->month || was->year != now->year) {
@@ -265,10 +267,10 @@ int orrery_write(u16 *fb, OrreryDate *was, const OrreryDate *now, Rect *dirty)
     if (was->offset != now->offset || !was->day) {
         /* How far from today: in days, and past a couple of years in those. */
         long d = now->offset, a = d < 0 ? -d : d;
-        p = w_str(buf, d > 0 ? "+" : d < 0 ? "−" : "hoy");
+        p = w_str(buf, d > 0 ? "+" : d < 0 ? "−" : T("hoy", "today"));
         if (d) {
-            if (a < 1000) { p = w_num(p, (int)a); p = w_str(p, a == 1 ? " día" : " días"); }
-            else { p = w_num(p, (int)(a * 100 / 36525)); p = w_str(p, " años"); }
+            if (a < 1000) { p = w_num(p, (int)a); p = w_str(p, a == 1 ? T(" día", " day") : T(" días", " days")); }
+            else { p = w_num(p, (int)(a * 100 / 36525)); p = w_str(p, T(" años", " years")); }
         }
         *p = 0;
         dirty[n++] = around_line(fb, TOP_RIGHT, 3, 17, 14, buf, &F_SMALL, INK_2, PAGE_BG);
@@ -280,9 +282,9 @@ int orrery_write(u16 *fb, OrreryDate *was, const OrreryDate *now, Rect *dirty)
         old = old > 4 ? 4 : old;
         old += !!old;
         if (now->aligned) {
-            dirty[n++] = around_low(fb, row++, "alineados", INK_2, PAGE_BG);
+            dirty[n++] = around_low(fb, row++, T("alineados", "in line"), INK_2, PAGE_BG);
             for (int b = 7; b >= 0 && row < 5; b--)
-                if (now->aligned >> b & 1) dirty[n++] = around_low(fb, row++, NAME[b], blend(LINE, INK, 70), PAGE_BG);
+                if (now->aligned >> b & 1) dirty[n++] = around_low(fb, row++, NAME[lang][b], blend(LINE, INK, 70), PAGE_BG);
         }
         for (; row < old; row++) dirty[n++] = around_low(fb, row, "", INK, PAGE_BG);
     }

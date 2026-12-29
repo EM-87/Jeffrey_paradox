@@ -23,8 +23,9 @@ static const Eclipse *eclipse_on(int day)
     return 0;
 }
 
-static const char *const SHOWER_NAME[SHOWERS] = {
-    "Cuadrántidas", "Líridas", "Eta Acuáridas", "Perseidas", "Oriónidas", "Leónidas", "Gemínidas", "Úrsidas"};
+static const char *const SHOWER_NAME[LANGUAGES][SHOWERS] = {
+    {"Cuadrántidas", "Líridas", "Eta Acuáridas", "Perseidas", "Oriónidas", "Leónidas", "Gemínidas", "Úrsidas"},
+    {"Quadrantids", "Lyrids", "Eta Aquariids", "Perseids", "Orionids", "Leonids", "Geminids", "Ursids"}};
 static const unsigned char SHOWER[SHOWERS][2] = {{1, 3}, {4, 22}, {5, 6}, {8, 12}, {10, 21}, {11, 17}, {12, 14}, {12, 22}};
 
 int sky_shower(int month, int d)
@@ -65,21 +66,18 @@ int sky_event(int day)
 
 void fmt_sky(char *buf, int day)
 {
-    static const char *const GRADE[] = {"total", "anular", "parcial"}, *const BODY[] = {"Marte", "Júpiter", "Saturno"};
+    static const char *const ECLIPSE[LANGUAGES][2][3] = {
+        {{"Eclipse total de sol", "Eclipse anular de sol", "Eclipse parcial de sol"},
+         {"Eclipse total de luna", "", "Eclipse parcial de luna"}},
+        {{"Total solar eclipse", "Ring of fire eclipse", "Partial solar eclipse"},
+         {"Total lunar eclipse", "", "Partial lunar eclipse"}}};
+    static const char *const BODY[LANGUAGES][3] = {{"Marte", "Júpiter", "Saturno"}, {"Mars", "Jupiter", "Saturn"}};
     char *p = buf;
     const Eclipse *e = eclipse_on(day);
     int y, m, d, k;
     civil_from_days(day, &y, &m, &d);
-    if (e) {
-        p = w_str(p, "Eclipse ");
-        p = w_str(p, GRADE[e->grade]);
-        p = w_str(p, e->moon ? " de luna" : " de sol");
-    } else if ((k = sky_shower(m, d)) >= 0) {
-        p = w_str(p, SHOWER_NAME[k]);
-        p = w_str(p, ", máximo esta noche");
-    } else if ((k = sky_opposed(day)) >= 0) {
-        p = w_str(p, BODY[k]);
-        p = w_str(p, " en su punto más brillante");
-    }
+    if (e) p = w_str(p, ECLIPSE[lang][e->moon][e->grade]);
+    else if ((k = sky_shower(m, d)) >= 0) p = w_str(w_str(p, SHOWER_NAME[lang][k]), T(", máximo esta noche", " peak tonight"));
+    else if ((k = sky_opposed(day)) >= 0) p = w_str(w_str(p, BODY[lang][k]), T(" en su punto más brillante", " at its brightest"));
     *p = 0;
 }

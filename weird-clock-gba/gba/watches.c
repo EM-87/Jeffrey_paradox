@@ -168,9 +168,9 @@ static void put_ended(void)
         u32 local = (u32)(ran_out / 1000 + zone * 60), days = now_secs / 86400 - local / 86400;
         DateTime t;
         civil_from_secs(local, &t);
-        if (days == 1) p = w_str(p, "ayer");
-        else if (days) { p = w_str(p, "el "); p = w_num(p, t.day); *p++ = ' '; p = w_str(p, MONTH_3[t.month - 1]); }
-        *w_hhmm(w_str(at, "a las "), t.hour * 60 + t.min) = 0;
+        if (days == 1) p = w_str(p, T("ayer", "yesterday"));
+        else if (days) { p = w_str(p, T("el ", "on ")); p = w_num(p, t.day); *p++ = ' '; p = w_str(p, MONTH_3[lang][t.month - 1]); }
+        *w_hour(w_str(at, T("a las ", "at ")), t.hour * 60 + t.min) = 0;
     }
     *p = 0;
     screen_draw_ended(back, glass, day, ran_out ? at : 0);

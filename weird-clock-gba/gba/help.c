@@ -8,39 +8,50 @@
 #include "../src/form.h"
 #include "../src/world.h"
 
-/* From the left; ending at. */
-#define L(x, y, s) {x, y, 0, s}
-#define R(x, y, s) {x, y, 1, s}
+/* From the left; ending at: in Spanish and in English. */
+#define L(x, y, es, en) {x, y, 0, {es, en}}
+#define R(x, y, es, en) {x, y, 1, {es, en}}
 /* What all the faces with a dial have: the corner the dial leaves at the
  * foot, and the two cards at the sides. */
-#define FACE(up, a) L(4, 119, a), L(4, 131, up), L(4, 143, GL GR " cara"), L(4, 155, GSTART " ajustes"), \
-                    L(3, 84, IFROM ICALENDAR), R(238, 84, IALARM ITO)
+#define AHEAD L(4, 143, GL GR " cara", GL GR " face"), L(4, 155, GSTART " ajustes", GSTART " settings"), \
+              L(3, 84, IFROM ICALENDAR, IFROM ICALENDAR), R(238, 84, IALARM ITO, IALARM ITO)
 
 static const Hint CLOCK[] = {
-    L(4, 131, GUD " cuerda"), L(4, 143, GL GR " cara"), L(4, 155, GSTART " ajustes"),
-    L(3, 84, IFROM ICALENDAR), R(238, 84, IALARM ITO), R(237, 155, GSELECT " " IWATCH)};
-static const Hint WINDING[] = {L(4, 143, GA " el minutero"), L(4, 155, GB " las horas")};
-static const Hint WINDING_WATCH[] = {R(237, 143, GA " el minutero"), R(237, 155, GB " las horas")};
-static const Hint AWAY[] = {L(4, 143, GUD " otra ciudad"), L(4, 155, GB " volver")};
-static const Hint DIGITS[] = {L(5, 157, GUD " mecanismo   " GL GR " cara   " GSTART " ajustes")};
+    L(4, 131, GUD " cuerda", GUD " wind"), AHEAD, R(237, 155, GSELECT " " IWATCH, GSELECT " " IWATCH)};
+static const Hint WINDING[] = {
+    L(4, 143, GA " el minutero", GA " minutes"), L(4, 155, GB " las horas", GB " hours")};
+static const Hint WINDING_WATCH[] = {
+    R(237, 143, GA " el minutero", GA " minutes"), R(237, 155, GB " las horas", GB " hours")};
+static const Hint AWAY[] = {
+    L(4, 143, GUD " otra ciudad", GUD " another city"), L(4, 155, GB " volver", GB " back")};
+#define DIGITS_SAY GUD " mecanismo   " GL GR " cara   " GSTART " ajustes", \
+                   GUD " mechanism   " GL GR " face   " GSTART " settings"
+static const Hint DIGITS[] = {{5, 157, 0, {DIGITS_SAY}}};
 /* With the other cities at the foot, in the middle of where they are. */
-static const Hint DIGITS_OVER[] = {L(27, 148, GUD " mecanismo   " GL GR " cara   " GSTART " ajustes")};
+static const Hint DIGITS_OVER[] = {{27, 148, 0, {DIGITS_SAY}}};
 /* While the last night of a year is rehearsed. */
-static const Hint REHEARSAL[] = {L(4, 143, GL GR " cara"), L(4, 155, GB " terminar")};
-static const Hint REHEARSAL_LINE[] = {L(5, 157, GL GR " cara   " GB " terminar")};
-static const Hint SUN[] = {FACE(GUD " ciudad", GA " oficial")};
-static const Hint EARTH[] = {FACE(GUD " ciudad", GA " vista")};
-static const Hint TRIP[] = {FACE(GUD " viajar", GA " hoy")};
+static const Hint REHEARSAL[] = {
+    L(4, 143, GL GR " cara", GL GR " face"), L(4, 155, GB " terminar", GB " end it")};
+static const Hint REHEARSAL_LINE[] = {L(5, 157, GL GR " cara   " GB " terminar", GL GR " face   " GB " end it")};
+static const Hint SUN[] = {
+    L(4, 119, GA " oficial", GA " official"), L(4, 131, GUD " ciudad", GUD " city"), AHEAD};
+static const Hint EARTH[] = {L(4, 119, GA " vista", GA " view"), L(4, 131, GUD " ciudad", GUD " city"), AHEAD};
+static const Hint TRIP[] = {L(4, 119, GA " hoy", GA " today"), L(4, 131, GUD " viajar", GUD " travel"), AHEAD};
 static const Hint WATCH[] = {
-    L(4, 13, GL " " IFLAG), L(4, 25, GL " " IRESET), L(136, 13, GR " " IPLAY), R(237, 155, GUD " dar cuerda"),
-    R(237, 143, GB " corona")};
+    L(4, 13, GL " " IFLAG, GL " " IFLAG), L(4, 25, GL " " IRESET, GL " " IRESET),
+    L(136, 13, GR " " IPLAY, GR " " IPLAY), R(237, 155, GUD " dar cuerda", GUD " wind it"),
+    R(237, 143, GB " corona", GB " crown")};
 static const Hint TIMER[] = {
-    L(4, 13, GL " " IRESET), L(136, 13, GR " " IPLAY), R(237, 131, GUD " segundos"), R(237, 143, GA GUD " minutos"),
-    R(237, 155, GB GUD " horas")};
+    L(4, 13, GL " " IRESET, GL " " IRESET), L(136, 13, GR " " IPLAY, GR " " IPLAY),
+    R(237, 131, GUD " segundos", GUD " seconds"), R(237, 143, GA GUD " minutos", GA GUD " minutes"),
+    R(237, 155, GB GUD " horas", GB GUD " hours")};
 static const Hint GLASS[] = {
-    L(4, 13, GL " " IRESET), R(237, 13, GR " " IPLAY), L(4, 143, GA " duración"), L(4, 155, GUD " la vuelta")};
-static const Hint MONTHS[] = {R(230, 152, GUD " mes   " GA " día   " GSTART " hoy")};
-static const Hint DAYS[] = {R(230, 152, GA " abrir   " GB " meses   " GSTART " hoy")};
+    L(4, 13, GL " " IRESET, GL " " IRESET), R(237, 13, GR " " IPLAY, GR " " IPLAY),
+    L(4, 143, GA " duración", GA " length"), L(4, 155, GUD " la vuelta", GUD " turn it over")};
+static const Hint MONTHS[] = {
+    R(230, 152, GUD " mes   " GA " día   " GSTART " hoy", GUD " month   " GA " day   " GSTART " today")};
+static const Hint DAYS[] = {
+    R(230, 152, GA " abrir   " GB " meses   " GSTART " hoy", GA " open   " GB " months   " GSTART " today")};
 
 #define SAY(h) hints_say(h, (int)(sizeof h / sizeof *h), page, over)
 

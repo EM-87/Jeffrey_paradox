@@ -33,6 +33,8 @@ static int face_beside(int face, int by)
 
 void apply_look(void)
 {
+    lang = sd.lang;
+    hours12 = sd.hours12;
     screen_look(settings_sides(&sd), settings_hours(&sd), settings_numerals(&sd), !sd.no_date);
 }
 
@@ -229,7 +231,7 @@ const Card CLOCK_CARD = {clock_draw, clock_update, clock_keys, clock_settle, PAG
 /* ---- the digits ------------------------------------------------------------------ */
 
 static Digital dg;
-static int dg_day, dg_alarm;
+static int dg_half, dg_alarm;     /* the half of a day it is for */
 static City dg_city[CITIES];
 static int dg_cities, dg_left;   /* how many there are; and are yet to be drawn */
 static u32 dg_minute;
@@ -237,7 +239,9 @@ static u32 dg_minute;
 static void hhmmss(char *out, u32 secs)
 {
     u32 s = secs % 86400u;
-    w_2(w_2(w_2(out, (int)(s / 3600)), (int)(s / 60 % 60)), (int)(s % 60));
+    int hour = (int)(s / 3600);
+    if (hours12) hour = (hour + 11) % 12 + 1;
+    w_2(w_2(w_2(out, hour), (int)(s / 60 % 60)), (int)(s % 60));
 }
 
 /* The next alarm, minutes of the day, if it is within one; or -1. It makes
@@ -254,9 +258,9 @@ static void digital_note(void)
     char date[16];
     civil_from_secs(face_secs(), &t);
     fmt_date(date, &t);
-    dg_day = (int)(face_secs() / 86400u);
+    dg_half = (int)(face_secs() / 43200u);
     dg_alarm = next_minute();
-    digital_draw_note(back, &dg, date, dg_alarm);
+    digital_draw_note(back, &dg, date, dg_alarm, t.hour * 60 + t.min);
 }
 
 static int digital_move(Rect *dirty)
@@ -307,7 +311,7 @@ static void digital_update(void)
     if (starting()) return;
     int n = digital_move(dirty);
     for (int i = 0; i < n; i++) mark(dirty[i]);
-    if ((int)(face_secs() / 86400u) != dg_day || (n && next_minute() != dg_alarm)) {
+    if ((int)(face_secs() / 43200u) != dg_half || (n && next_minute() != dg_alarm)) {
         digital_note();
         mark(digital_note_rect());
     }
@@ -595,7 +599,7 @@ static int moon_minute(long long utc)
 static int moon_words(int times, Rect *dirty)
 {
     const Place *p = &PLACES[sd.place];
-    MoonNote m = {p->name, moon_name(moon_seen.phase), moon_seen.lit};
+    MoonNote m = {place_name(p), moon_name(moon_seen.phase), moon_seen.lit};
     DateTime t;
     m.days = (int)moon_trip.days;
     if (!m.days) { m.alt = moon_seen.alt; m.az = moon_seen.az; }

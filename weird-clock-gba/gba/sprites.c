@@ -45,6 +45,7 @@ static int hints_on, dock_on;
 static Hint said[HINTS_MAX];
 static int nsaid;
 static u16 said_page;
+static int said_lang;
 static Rect said_over;
 #define PAGE_INDEX 16                    /* the page itself, where a ramp has nothing */
 
@@ -115,10 +116,10 @@ static int line_put(int first, int most, int x, int y, int w, const char *say, c
 
 static int same(const Hint *h, int n, u16 page, Rect over)
 {
-    if (n != nsaid || page != said_page) return 0;
+    if (n != nsaid || page != said_page || lang != said_lang) return 0;
     if (over.x0 != said_over.x0 || over.y0 != said_over.y0 || over.x1 != said_over.x1 || over.y1 != said_over.y1) return 0;
     for (int i = 0; i < n; i++)
-        if (h[i].x != said[i].x || h[i].y != said[i].y || h[i].right != said[i].right || h[i].say != said[i].say) return 0;
+        if (h[i].x != said[i].x || h[i].y != said[i].y || h[i].right != said[i].right || h[i].say[lang] != said[i].say[lang]) return 0;
     return 1;
 }
 
@@ -129,6 +130,7 @@ void hints_say(const Hint *h, int n, u16 page, Rect over)
     int shown = hints_on;
     if (shown) hints_none();
     said_page = page;
+    said_lang = lang;
     said_over = over;
     OBJ_PALETTE[PAGE_INDEX] = page;
     nsaid = n;
@@ -138,8 +140,9 @@ void hints_say(const Hint *h, int n, u16 page, Rect over)
     npieces = 0;
     for (int i = 0; i < n; i++) {
         said[i] = h[i];
-        int w = keys_wide(h[i].say, &F_TINY);
-        npieces = line_put(npieces, PIECES, h[i].right ? h[i].x - w : h[i].x, h[i].y, w, h[i].say, &F_TINY, RAMP_TEXT);
+        const char *say = h[i].say[lang];
+        int w = keys_wide(say, &F_TINY);
+        npieces = line_put(npieces, PIECES, h[i].right ? h[i].x - w : h[i].x, h[i].y, w, say, &F_TINY, RAMP_TEXT);
     }
     if (!rect_empty(over) && npieces < PIECES)
         dma_fill16(OBJ_TILES + (PIECES_AT + npieces * PIECE_TILES) * 32, PAGE_INDEX * 0x0101, PIECE_TILES * 32);

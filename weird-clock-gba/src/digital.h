@@ -13,6 +13,9 @@
  * within the console's reach. It draws where it is told; nothing is kept.
  * With other cities (world.h) all of it moves up, and under it there is a row
  * of theirs, each its name and its time in the same mechanism.
+ * With the hours out of twelve, the sun after noon and the moon before it,
+ * where another clock says PM and AM (DigitalReadout.Token): by the seconds,
+ * and a small one by each of the small times.
  * Cut: the comet panel (its curved nine bars), bedside zoom, burning out
  * bars, setting the time on the drums.
  */
@@ -22,7 +25,6 @@
 #include "render.h"
 
 enum { DS_SEGMENT, DS_PLAIN, DS_CARD, DS_ROLLER, DS_LUMITIME, DSTYLES };
-extern const char *const DS_NAME[DSTYLES];
 
 #define DCELLS 6                 /* HH MM SS */
 
@@ -55,8 +57,9 @@ int digital_turning(const Digital *d);
 Rect digital_city_rect(int i, int n);
 void digital_draw_city(u16 *fb, const Digital *d, int i, int n, const char *name, int minute);
 /* And the line under it: the date, and the next alarm if there is one
- * within the day, minutes of the day, or -1. */
-void digital_draw_note(u16 *fb, const Digital *d, const char *date, int alarm);
+ * within the day, minutes of the day, or -1; and, out of twelve, which half
+ * of the day it is, now being its minute. */
+void digital_draw_note(u16 *fb, const Digital *d, const char *date, int alarm, int now);
 
 /* A frame at ms (any clock that goes on: the cells keep when they began on
  * it): cells whose number changed begin to change, those changing move.

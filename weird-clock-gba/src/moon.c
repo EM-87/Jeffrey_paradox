@@ -168,24 +168,28 @@ int moon_name(u16 phase)
 int moon_write(u16 *fb, MoonNote *was, const MoonNote *now, Rect *dirty)
 {
     const u16 page = MOON_PAGE;
-    static const char *const NAME[8] = {"Luna nueva", "Creciente", "Cuarto creciente", "Gibosa creciente",
-                                        "Luna llena", "Gibosa menguante", "Cuarto menguante", "Menguante"};
-    static const char *const WIND[8] = {"N", "NE", "E", "SE", "S", "SO", "O", "NO"};
+    static const char *const NAME[LANGUAGES][8] = {
+        {"Luna nueva", "Creciente", "Cuarto creciente", "Gibosa creciente",
+         "Luna llena", "Gibosa menguante", "Cuarto menguante", "Menguante"},
+        {"New moon", "Waxing crescent", "First quarter", "Waxing gibbous",
+         "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"}};
+    static const char *const WIND[LANGUAGES][8] = {
+        {"N", "NE", "E", "SE", "S", "SO", "O", "NO"}, {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}};
     char buf[32], *p;
     int n = 0, all = !was->place;
     if (all || was->phase != now->phase || was->lit != now->lit || was->alt != now->alt || was->az != now->az) {
         char lit[8], where[16];
         *w_str(w_num(lit, now->lit), " %") = 0;
         p = where;
-        if (now->alt > 0) p = w_str(w_str(w_num(p, now->alt), "° al "), WIND[(now->az * 2 + 45) / 90 & 7]);
+        if (now->alt > 0) p = w_str(w_str(w_num(p, now->alt), T("° al ", "° ")), WIND[lang][(now->az * 2 + 45) / 90 & 7]);
         *p = 0;
-        around_title(fb, NAME[now->phase], lit, where, INK, page, dirty);
+        around_title(fb, NAME[lang][now->phase], lit, where, INK, page, dirty);
         n = AROUND_PLACE;
     }
     int another = now->day != was->day || now->month != was->month || now->year != was->year;
     if (all || !was->days != !now->days || (now->days ? another : was->minute != now->minute)) {
         if (now->days) fmt_day(buf, now->year, now->month, now->day, 1);
-        else *w_hhmm(buf, now->minute) = 0;
+        else *w_hour(buf, now->minute) = 0;
         dirty[n++] = around_line(fb, TOP_RIGHT, 3, 21, 17, buf, now->days ? &F_TEXT : &F_BOLD, now->days ? CYAN : INK, page);
     }
     if (all || was->days != now->days || was->place != now->place || was->other_year != now->other_year ||
@@ -194,7 +198,7 @@ int moon_write(u16 *fb, MoonNote *was, const MoonNote *now, Rect *dirty)
         char year[8] = "";
         int d = now->days < 0 ? -now->days : now->days;
         p = w_str(buf, now->days > 0 ? "+" : "−");
-        p = w_str(w_num(p, d), d == 1 ? " día" : " días");
+        p = w_str(w_num(p, d), d == 1 ? T(" día", " day") : T(" días", " days"));
         *p = 0;
         if (now->other_year) *w_num(year, now->year) = 0;
         around_under(fb, now->days ? buf : now->place, year, page, dirty + n);
@@ -207,12 +211,13 @@ int moon_write(u16 *fb, MoonNote *was, const MoonNote *now, Rect *dirty)
         for (int k = 0; k < 2; k++) {
             int at = k ? now->rise : now->set;
             p = line[k];
-            if (at >= 0) p = w_hhmm(w_str(p, !k ? "se pone " : now->next == 0 ? "salió " : "sale "), at);
-            else if (at == MOON_NEVER) p = w_str(p, k ? "no sale" : "no se pone");
+            const char *does = !k ? T("se pone ", "sets ") : now->next == 0 ? T("salió ", "rose ") : T("sale ", "rises ");
+            if (at >= 0) p = w_hour(w_str(p, does), at);
+            else if (at == MOON_NEVER) p = w_str(p, k ? T("no sale", "won't rise") : T("no se pone", "won't set"));
             *p = 0;
         }
         int one = !*line[0];
-        for (int k = 0; k < 2; k++) dirty[n++] = around_low(fb, k, line[k ^ one], now->next == (k ^ one) ? INK : INK_2, page);
+        for (int k = 0; k < 2; k++) dirty[n++] = around_when(fb, k, line[k ^ one], now->next == (k ^ one) ? INK : INK_2, page);
     }
     *was = *now;
     return n;

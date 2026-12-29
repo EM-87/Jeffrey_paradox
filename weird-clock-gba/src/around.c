@@ -16,11 +16,17 @@ Rect around_room(int corner, int y0, int y1)
 
 Rect around_line(u16 *fb, int corner, int y0, int y1, int y, const char *s, const Font *f, u16 c, u16 page)
 {
-    Rect r = around_room(corner, y0, y1);
-    fill_rect(fb, r, page);
-    int wide = r.x1 - r.x0 - EDGE;
+    /* Each row is cleared as far as the disc lets it. What is written there
+     * has the room there is at the row of its capitals nearest the disc: up
+     * to a margin, or if it needs it to the screen's edge. */
+    for (int k = y0; k < y1; k++) fill_rect(fb, around_room(corner, k, k + 1), page);
+    Rect r = around_room(corner, corner == LOW_RIGHT ? y1 - 1 : y0, corner == LOW_RIGHT ? y1 : y0 + 1);
+    Rect at = corner == LOW_RIGHT ? around_room(corner, y - f->cap, y - f->cap + 1) : around_room(corner, y - 1, y);
+    r.y0 = y0;
+    r.y1 = y1;
+    int w = text_px(f, s), wide = at.x1 - at.x0 - EDGE;
     if (corner == TOP_LEFT) text_fit(fb, r, EDGE, y, s, f, c, wide);
-    else if (text_px(f, s) > wide) text_fit(fb, r, r.x0, y, s, f, c, wide);
+    else if (w > wide) text_fit(fb, r, at.x0, y, s, f, c, wide + EDGE - 1);
     else text_right(fb, r, SCR_W - EDGE, y, s, f, c);
     return r;
 }
@@ -30,20 +36,23 @@ Rect around_name(u16 *fb, const char *s, u16 c, u16 page)
     return around_line(fb, TOP_LEFT, 3, 17, 14, s, &F_TEXT, c, page);
 }
 
-/* Between a name's words: where to break it so that the first part is no
- * wider than one, nor the second than two; or -1. */
-static int broken(const char *s, char *first, int one, int two, const Font *f)
+/* A name in two: as evenly as its spaces and hyphens let it, the first part
+ * no wider than one, nor the second than two. The first is copied; returns
+ * the second, or 0 if it cannot be done. */
+static const char *broken(const char *s, char *first, int one, int two, const Font *f)
 {
-    int best = -1, least = 1000;
-    for (int i = 0; s[i]; i++) {
+    int best = 0, least = 1000;
+    for (int i = 0; s[i] && i < 31; i++) {
         first[i] = s[i];
-        if (s[i] != ' ' || i > 30) continue;
-        first[i] = 0;
+        if (s[i] != ' ' && s[i] != '-') continue;
+        first[i + (s[i] == '-')] = 0;
         int a = text_px(f, first), b = text_px(f, s + i + 1), worst = a > b ? a : b;
-        first[i] = ' ';
-        if (a <= one && b <= two && worst < least) { least = worst; best = i; }
+        first[i] = s[i];
+        if (a <= one && b <= two && worst < least) { least = worst; best = i + 1; }
     }
-    return best;
+    if (!best) return 0;
+    first[best - (s[best - 1] == ' ')] = 0;
+    return s + best;
 }
 
 void around_under(u16 *fb, const char *one, const char *two, u16 page, Rect dirty[2])
@@ -51,8 +60,8 @@ void around_under(u16 *fb, const char *one, const char *two, u16 page, Rect dirt
     char s[64];
     Rect a = around_room(TOP_RIGHT, 21, 30), b = around_room(TOP_RIGHT, 30, 40);
     if (!*two && text_px(&F_TINY, one) > a.x1 - a.x0 - EDGE) {
-        int at = broken(one, s, a.x1 - a.x0 - EDGE, b.x1 - b.x0 - EDGE, &F_TINY);
-        if (at > 0) { two = one + at + 1; s[at] = 0; one = s; }
+        const char *rest = broken(one, s, a.x1 - a.x0 - EDGE, b.x1 - b.x0 - EDGE, &F_TINY);
+        if (rest) { two = rest; one = s; }
     }
     dirty[0] = around_line(fb, TOP_RIGHT, 21, 30, 28, one, &F_TINY, INK_2, page);
     dirty[1] = around_line(fb, TOP_RIGHT, 30, 40, 37, two, &F_TINY, INK_2, page);
@@ -72,13 +81,12 @@ int around_title(u16 *fb, const char *name, const char *first, const char *secon
     }
     Rect line = around_room(TOP_LEFT, 3, 17), small = around_room(TOP_LEFT, 3, 15);
     Rect one = around_room(TOP_LEFT, 3, 14), two = around_room(TOP_LEFT, 13, 24);
-    int at = -1;
+    const char *rest;
     if (text_px(&F_TEXT, name) <= line.x1 - EDGE) text_left(fb, line, EDGE, y = 14, name, &F_TEXT, c);
     else if (text_px(&F_SMALL, name) <= small.x1 - EDGE) text_left(fb, small, EDGE, y = 12, name, &F_SMALL, c);
-    else if ((at = broken(name, s, one.x1 - EDGE, two.x1 - EDGE, &F_SMALL)) > 0) {
-        s[at] = 0;
+    else if ((rest = broken(name, s, one.x1 - EDGE, two.x1 - EDGE, &F_SMALL)) != 0) {
         text_left(fb, one, EDGE, 11, s, &F_SMALL, c);
-        text_left(fb, two, EDGE, y = 21, name + at + 1, &F_SMALL, c);
+        text_left(fb, two, EDGE, y = 21, rest, &F_SMALL, c);
     } else {
         text_fit(fb, small, EDGE, y = 12, name, &F_SMALL, c, small.x1 - EDGE);
         fits = 0;
@@ -117,7 +125,11 @@ Rect around_about(u16 *fb, int n, const char *s, u16 page)
     return around_line(fb, TOP_LEFT, 18 + 9 * n, 27 + 9 * n, 25 + 9 * n, s, &F_TINY, INK_2, page);
 }
 
-Rect around_low(u16 *fb, int n, const char *s, u16 c, u16 page)
+static Rect low(u16 *fb, int n, const char *s, const Font *f, u16 c, u16 page)
 {
-    return around_line(fb, LOW_RIGHT, 145 - 11 * n, 156 - 11 * n, 154 - 11 * n, s, &F_SMALL, c, page);
+    const int y0 = 145 - 11 * n, y1 = y0 + 11;
+    return around_line(fb, LOW_RIGHT, y0, y1, y1 - 2, s, f, c, page);
 }
+
+Rect around_low(u16 *fb, int n, const char *s, u16 c, u16 page) { return low(fb, n, s, &F_SMALL, c, page); }
+Rect around_when(u16 *fb, int n, const char *s, u16 c, u16 page) { return low(fb, n, s, hours12 ? &F_TINY : &F_SMALL, c, page); }

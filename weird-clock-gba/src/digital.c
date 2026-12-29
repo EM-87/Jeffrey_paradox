@@ -8,8 +8,6 @@
 
 extern const u8 DIGIT_PIX[];                     /* fonts.S */
 
-const char *const DS_NAME[DSTYLES] = {"Segmentos", "Imprenta", "Paletas", "Rodillos", "Lumitime"};
-
 #define NEON      HEX(0xFF6A1E)                  /* DigitalClockView.NEON */
 static const int CHANGE_MS[DSTYLES] = {0, 0, 640, 520, 540};
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
@@ -547,13 +545,60 @@ static void put_beside(u16 *fb, const DigitSet *s, int x, int y, int ch)
         }
 }
 
-/* A time of the small ones, from (x, y). */
+/* The sun, which is for the afternoon, or the moon: which half of the day a
+ * time out of twelve is in, round (cx, cy) in Q8 (DigitalClockView.drawToken).
+ * Neither the sky's nor the moon's own: always the same two. A small sun has
+ * no room for its rays. */
+static void token(u16 *fb, Rect clip, int cx, int cy, int r, int sun)
+{
+    if (sun) {
+        if (r < 4 * 256) { disc_put(fb, clip, cx, cy, r * 85 / 100, lit_c, 256); return; }
+        disc_put(fb, clip, cx, cy, r * 62 / 100, lit_c, 256);
+        for (int i = 0; i < 8; i++) {
+            u16 a = (u16)(i * 8192);
+            int x = icos(a) * r >> 14, y = isin(a) * r >> 14;
+            draw_stroke(fb, clip, cx + x * 97 / 100, cy + y * 97 / 100, cx + x * 135 / 100, cy + y * 135 / 100, 150, 1, lit_c);
+        }
+        return;
+    }
+    /* A disc with another out of it: how much of each pixel, of sixteen. */
+    int bx = cx + r * 62 / 100, by = cy - r * 24 / 100, b = r * 92 / 100;
+    for (int y = (cy - r) >> 8; y <= (cy + r) >> 8; y++)
+        for (int x = (cx - r) >> 8; x <= (cx + r) >> 8; x++) {
+            int in = 0;
+            for (int k = 0; k < 16; k++) {
+                int px = x * 256 + 32 + (k & 3) * 64, py = y * 256 + 32 + (k >> 2) * 64;
+                in += (px - cx) * (px - cx) + (py - cy) * (py - cy) < r * r && (px - bx) * (px - bx) + (py - by) * (py - by) >= b * b;
+            }
+            if (in && x >= clip.x0 && x < clip.x1 && y >= clip.y0 && y < clip.y1) {
+                u16 *p = &fb[y * SCR_W + x];
+                *p = blend(*p, lit_c, in * 16);
+            }
+        }
+}
+
+/* A time of the small ones, from (x, y). Out of twelve it has no nought in
+ * front, or four of them with their tokens would be one line; and its token on
+ * its right. */
+#define TOKEN_R 3
+#define TOKEN_GAP 4
+static int low_from(const Low *l, int minute) { return hours12 && (minute / 60 + 11) % 12 < 9 ? l->at[1] : 0; }
+static int low_wide(const Low *l, int minute)
+{
+    return l->wide - low_from(l, minute) + (hours12 ? TOKEN_GAP + 2 * TOKEN_R : 0);
+}
 static void low(u16 *fb, int style, const Low *l, int x, int y, int minute)
 {
     char t[8];
-    *w_hhmm(t, minute) = 0;
+    int hour = minute / 60, from = low_from(l, minute);
+    if (hours12) {
+        token(fb, SCREEN, (x + low_wide(l, minute) - TOKEN_R) * 256, (y + LOW_H / 2) * 256, TOKEN_R * 256, minute >= 720);
+        hour = (hour + 11) % 12 + 1;
+    }
+    x -= from;
+    *w_2(w_str(w_2(t, hour), ":"), minute % 60) = 0;
     colon(fb, x * 256 + l->wide * 128, y, LOW_H, 260, lit_c);
-    for (int k = 0; k < 4; k++) {
+    for (int k = from ? 1 : 0; k < 4; k++) {
         int ch = t[k < 2 ? k : k + 1], at = x + l->at[k];
         switch (style) {
         case DS_SEGMENT: put_beside(fb, &SEG_LOW, at, y, ch); break;
@@ -573,14 +618,20 @@ static void low(u16 *fb, int style, const Low *l, int x, int y, int minute)
     }
 }
 
-void digital_draw_note(u16 *fb, const Digital *d, const char *date, int alarm)
+/* The time's own token: between the alarm and the seconds. */
+#define TOKEN_X 175
+#define TOKEN_Y 132
+
+void digital_draw_note(u16 *fb, const Digital *d, const char *date, int alarm, int now)
 {
     Rect r = digital_note_rect();
     fill_rect(fb, r, DIGITAL_BG);
     text_left(fb, r, 8, r.y0 + 24, date, &F_TEXT, blend(DIGITAL_BG, lit_c, 150));
+    if (hours12) token(fb, r, TOKEN_X * 256, (TOKEN_Y - up_rest) * 256, 5 * 256, now >= 720);
     if (alarm < 0) return;
-    icon_put(fb, r, 92, r.y0 + 20, ICON_BELL, &F_DOCK, lit_c, 256);
-    low(fb, d->style, &ALARM, NEXT_X, NEXT_Y - up_rest, alarm);
+    int x = NEXT_X - (hours12 ? 6 : 0);                         /* the two tokens, apart */
+    icon_put(fb, r, x - 12, r.y0 + 20, ICON_BELL, &F_DOCK, lit_c, 256);
+    low(fb, d->style, &ALARM, x, NEXT_Y - up_rest, alarm);
 }
 
 void digital_draw_city(u16 *fb, const Digital *d, int i, int n, const char *name, int minute)
@@ -591,7 +642,7 @@ void digital_draw_city(u16 *fb, const Digital *d, int i, int n, const char *name
     if (w <= room) text_mid(fb, r, mid, CITY_Y - 4, name, &F_TINY, INK_2);
     else text_fit(fb, r, r.x0 + 2, CITY_Y - 4, name, &F_TINY, INK_2, room);
     const Low *l = d->style == DS_SEGMENT || d->style == DS_LUMITIME ? &CITY_BARS : &CITY;
-    low(fb, d->style, l, mid - l->wide / 2, CITY_Y, minute);
+    low(fb, d->style, l, mid - low_wide(l, minute) / 2, CITY_Y, minute);
 }
 
 void digital_open(Digital *d, int style, const Theme *theme, const char *hhmmss, int cities, u16 *fb)

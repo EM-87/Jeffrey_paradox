@@ -308,10 +308,10 @@ void sundial_draw_still(u16 *fb, const SunSky *k)
     }
     draw_plate_disc(fb);
     if (!dial) {
-        /* "Aquí este reloj es plano": a horizontal dial at the equator has
-         * every hour line on top of the noon line. */
-        centred(fb, PY - 2, "AQVI ESTE RELOJ", blend(PLATE, NUMERAL, 190));
-        centred(fb, PY + 9, "ES PLANO", blend(PLATE, NUMERAL, 190));
+        /* A horizontal dial at the equator has every hour line on top of the
+         * noon line. */
+        centred(fb, PY - 2, T("AQVI ESTE RELOJ", "THIS DIAL IS"), blend(PLATE, NUMERAL, 190));
+        centred(fb, PY + 9, T("ES PLANO", "FLAT HERE"), blend(PLATE, NUMERAL, 190));
         return;
     }
     draw_hours(fb, k->lat);
@@ -362,27 +362,29 @@ int sundial_write(u16 *fb, SunNote *was, const SunNote *now, Rect *dirty)
     }
     if (all || was->solar != now->solar) {
         if (now->solar < 0) buf[0] = 0;
-        else *w_hhmm(buf, now->solar) = 0;
+        else *w_hour(buf, now->solar) = 0;
         dirty[n++] = around_line(fb, TOP_RIGHT, 3, 21, 17, buf, &F_BOLD, INK, PAGE_BG);
         if (all || (was->solar < 0) != (now->solar < 0))
-            dirty[n++] = around_line(fb, TOP_RIGHT, 21, 30, 28, now->solar < 0 ? "" : "hora solar", &F_TINY, INK_2, PAGE_BG);
+            dirty[n++] = around_line(fb, TOP_RIGHT, 21, 30, 28, now->solar < 0 ? "" : T("hora solar", "solar time"), &F_TINY, INK_2, PAGE_BG);
     }
     if (all || was->clock != now->clock || was->there != now->there) {
         /* The clock's, in its shadow's blue; or, of somewhere else, whether
-         * that shadow is shown or not. */
+         * that shadow is shown or not; and that it is there, if there is
+         * room to say so. */
         int own = now->clock >= 0;
         p = buf;
-        if (now->there >= 0) p = w_hhmm(w_str(p, own ? "" : "allí "), now->there);
-        else if (own) p = w_hhmm(p, now->clock);
+        if (now->there >= 0) p = w_hour(w_str(p, own || lang || hours12 ? "" : "allí "), now->there);
+        else if (own) p = w_hour(p, now->clock);
         *p = 0;
         dirty[n++] = around_line(fb, TOP_RIGHT, 31, 43, 41, buf, &F_SMALL, own ? HEX(0x5C8DF6) : CYAN, PAGE_BG);
     }
     if (all || was->rise != now->rise || was->set != now->set || was->polar != now->polar) {
         for (int k = 0; k < 2; k++) {
-            if (now->polar) p = w_str(buf, now->polar == 1 ? (k ? "sol de" : "medianoche") : (k ? "noche" : "polar"));
-            else p = w_hhmm(w_str(buf, k ? "sale " : "se pone "), k ? now->rise : now->set);
+            if (now->polar == 1) p = w_str(buf, k ? T("sol de", "midnight") : T("medianoche", "sun"));
+            else if (now->polar) p = w_str(buf, k ? T("noche", "polar") : T("polar", "night"));
+            else p = w_hour(w_str(buf, k ? T("sale ", "rises ") : T("se pone ", "sets ")), k ? now->rise : now->set);
             *p = 0;
-            dirty[n++] = around_low(fb, k, buf, INK_2, PAGE_BG);
+            dirty[n++] = around_when(fb, k, buf, INK_2, PAGE_BG);
         }
     }
     *was = *now;
@@ -408,7 +410,7 @@ void sundial_sky(const Place *p, u32 local, SunDay sun, int civil, SunSky *k, Su
     k->clock_alt = sun_altitude(lat, k->clock_hours * 15.0, sun.dec);
     k->doy = civil_days(t.year, t.month, t.day) - civil_days(t.year, 1, 1) + 1;
     k->civil = civil;
-    pn->name = p->name;
+    pn->name = place_name(p);
     pn->lat = p->lat;
     pn->lon = p->lon;
     /* The sun's time: the shadow's by day, the nocturnal's by night, and

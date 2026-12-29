@@ -1,6 +1,7 @@
 /* form.c — see form.h. */
 #include "form.h"
 #include "shape.h"
+#include "words.h"
 
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
@@ -104,6 +105,7 @@ int form_page(u16 *fb, const Rect *areas, int n, u32 what)
 {
     part = 1;
     nchanged = given = 0;
+    what = says_n(what, lang);
     anew = !known || there[0] != what;
     if (!anew) return 0;
     there[0] = what;
@@ -132,6 +134,34 @@ int form_changed(Rect *r)
     return 1;
 }
 
+/* ---- the time ------------------------------------------------------------------ */
+
+static const Font *half_font(const Font *f) { return f == &F_BIG ? &F_MID : &F_SMALL; }
+
+int hour_wide(int minute, const Font *f)
+{
+    char buf[8];
+    *w_figures(buf, minute) = 0;
+    return text_px(f, buf) + (hours12 ? f->cap / 5 + text_px(half_font(f), HALF_OF(minute)) : 0);
+}
+
+int hour_put(u16 *fb, Rect clip, int x, int y, int minute, const Font *f, u16 ink)
+{
+    char buf[8];
+    *w_figures(buf, minute) = 0;
+    x = (text_put(fb, clip, x * 256, y, buf, f, ink, 256) + 255) >> 8;
+    if (hours12) x = (text_put(fb, clip, (x + f->cap / 5) * 256, y, HALF_OF(minute), half_font(f), ink, 256) + 255) >> 8;
+    return x;
+}
+
+void hour_mid(u16 *fb, Rect clip, int x, int y, int minute, const Font *f, u16 ink)
+{
+    char buf[8];
+    if (hours12) { hour_put(fb, clip, x - hour_wide(minute, f) / 2, y, minute, f, ink); return; }
+    *w_figures(buf, minute) = 0;
+    text_mid(fb, clip, x, y, buf, f, ink);
+}
+
 /* ---- lists ------------------------------------------------------------------- */
 
 void form_title(u16 *fb, const char *s) { text_left(fb, SCREEN, 9, 15, s, &F_BOLD, INK); }
@@ -153,6 +183,15 @@ Rect form_card_rect(int row)
 void form_card(u16 *fb, int row, int on)
 {
     box_lined(fb, SCREEN, form_card_rect(row), 8, on ? 320 : 256, on ? PRIMARY : CARD_LINE, on ? CARD_UP : CARD);
+}
+
+void form_card_hour(u16 *fb, int row, int x, int minute, u16 ink)
+{
+    int y = form_card_rect(row).y0;
+    char buf[8];
+    *w_figures(buf, minute) = 0;
+    text_right(fb, SCREEN, x, y + (hours12 ? 24 : 28), buf, &F_MID, ink);
+    if (hours12) text_right(fb, SCREEN, x, y + 36, HALF_OF(minute), &F_TINY, ink);
 }
 
 void form_bar(u16 *fb, int y0, int y1, int top, int shown, int n)

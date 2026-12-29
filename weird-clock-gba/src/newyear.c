@@ -88,8 +88,8 @@ int newyear_said(int since, int *seen)
 void newyear_words(char *buf, int said, int year)
 {
     *buf = 0;
-    if (said == SAID_QUARTERS) *w_str(buf, "Los cuartos: ¡todavía no!") = 0;
-    else if (said == SAID_HAPPY) *w_str(w_num(w_str(buf, "¡Feliz "), year), "!") = 0;
+    if (said == SAID_QUARTERS) *w_str(buf, T("Los cuartos: ¡todavía no!", "The quarters: not yet!")) = 0;
+    else if (said == SAID_HAPPY) *w_str(w_num(w_str(buf, T("¡Feliz ", "Happy ")), year), "!") = 0;
 }
 
 char *said_split(char *words)

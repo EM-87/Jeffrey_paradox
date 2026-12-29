@@ -9,11 +9,12 @@
 
 #include "../src/render.h"
 #include "../src/text.h"
+#include "../src/words.h"
 
 typedef struct {
     short x, y;                  /* where it starts, and its baseline */
     u8 right;                    /* or where it ends */
-    const char *say;             /* with the buttons in it (form.h) */
+    const char *say[LANGUAGES];          /* with the buttons in it (form.h), in each language */
 } Hint;
 #define HINTS_MAX 7
 

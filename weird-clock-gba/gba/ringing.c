@@ -61,7 +61,7 @@ u32 next_ring(void)
 static const char *name_of(int idx, int rem)
 {
     const char *name = rem ? reminders.r[idx].label : alarms.a[idx].label;
-    return name[0] ? name : rem ? "Recordatorio" : "Alarma";
+    return name[0] ? name : rem ? T("Recordatorio", "Reminder") : T("Alarma", "Alarm");
 }
 
 u32 ring_next(const char **what)
@@ -69,7 +69,7 @@ u32 ring_next(const char **what)
     u32 at = next_ring(), watch = watches_due();
     if (at != NEVER) *what = name_of(at < next.alarm_at ? first_back() : next.alarm, 0);
     if (next.rem_at < at) { at = next.rem_at; *what = name_of(next.rem, 1); }
-    if (watch < at) { at = watch; *what = "Cuenta atrás"; }
+    if (watch < at) { at = watch; *what = T("Cuenta atrás", "Countdown"); }
     return at;
 }
 
@@ -153,7 +153,7 @@ static void dawn_begin(void)
 void dawn_try(const Alarm *a)
 {
     dawn.before = scr.mode;
-    dawn.label = a->label[0] ? a->label : "Alarma";
+    dawn.label = a->label[0] ? a->label : T("Alarma", "Alarm");
     dawn.alarm_minute = a->times[0];
     dawn.tried = 1;
     dawn.minutes = dawn_minutes(a->dawn);
@@ -352,8 +352,8 @@ void mission_try(const Alarm *a)
 
 static void sum_draw(void)
 {
-    char *p = w_str(about, trying ? "De prueba" : name_of(ring.idx, 0));
-    if (!trying) p = w_hhmm(w_str(p, " · "), ring.minute);
+    char *p = w_str(about, trying ? T("De prueba", "To try it") : name_of(ring.idx, 0));
+    if (!trying) p = w_hour(w_str(p, " · "), ring.minute);
     *p = 0;
     form_forget();
     mission_draw(back, &sum, about);

@@ -6,11 +6,12 @@
 
 const int PLACE_COUNT = sizeof PLACES / sizeof PLACES[0];
 
-const char *place_land(const Place *p) { return COUNTRIES[p->land]; }
+const char *place_land(const Place *p) { return COUNTRIES[p->land].names[lang]; }
+int place_twelve(const Place *p) { return COUNTRIES[p->land].twelve; }
 
 int place_rank(int place)
 {
-    for (int i = 0; i < PLACE_COUNT; i++) if (PLACE_ORDER[i] == place) return i;
+    for (int i = 0; i < PLACE_COUNT; i++) if (PLACE_ORDER[lang][i] == place) return i;
     return 0;
 }
 
@@ -122,4 +123,4 @@ static void fmt_coord(char *buf, int v, char pos, char neg)
 }
 
 void place_fmt_lat(char *buf, int lat) { fmt_coord(buf, lat, 'N', 'S'); }
-void place_fmt_lon(char *buf, int lon) { fmt_coord(buf, lon, 'E', 'O'); }
+void place_fmt_lon(char *buf, int lon) { fmt_coord(buf, lon, 'E', T('O', 'W')); }

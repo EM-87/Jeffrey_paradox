@@ -55,25 +55,29 @@ int day_step(DayList *l, const Reminders *rs, unsigned held, unsigned hit, int *
 static void lead_text(char *buf, int lead)
 {
     char *p = buf;
-    if (!lead) p = w_str(p, "a la hora");
-    else if (lead < 60) { p = w_num(p, lead); p = w_str(p, " min antes"); }
-    else if (lead < 1440) { p = w_num(p, lead / 60); p = w_str(p, " h antes"); }
-    else if (lead < 10080) p = w_str(p, "el día antes");
-    else p = w_str(p, "una semana antes");
+    if (!lead) p = w_str(p, T("a la hora", "on the dot"));
+    else if (lead < 60) p = w_str(w_num(p, lead), T(" min antes", " min early"));
+    else if (lead < 1440) p = w_str(w_num(p, lead / 60), T(" h antes", " h early"));
+    else if (lead < 10080) p = w_str(p, T("el día antes", "a day early"));
+    else p = w_str(p, T("7 días antes", "a week early"));
     *p = 0;
 }
 
-static const char *const REPEAT_NAME[] = {"nunca", "cada semana", "cada mes", "cada año"};
+/* On its card, where there is less room, in a word. */
+static const char *const EACH[LANGUAGES][REPEATS] = {
+    {"", "semanal", "mensual", "anual"}, {"", "weekly", "monthly", "yearly"}};
+static const char *const REPEAT_NAME[LANGUAGES][REPEATS] = {
+    {"nunca", "cada semana", "cada mes", "cada año"}, {"never", "every week", "every month", "every year"}};
 
 void day_draw(u16 *fb, const DayList *l, const Reminders *rs)
 {
     char buf[64], *p = buf;
     int day = civil_days(l->y, l->m, l->d);
-    p = w_str(p, DAY_NAMES[civil_weekday(day)]);
+    p = w_str(p, DAY_NAMES[lang][civil_weekday(day)]);
     *p++ = ' ';
     p = w_num(p, l->d);
-    p = w_str(p, " de ");
-    p = w_str(p, MONTH_NAMES[l->m - 1]);
+    p = w_str(p, T(" de ", " "));
+    p = w_str(p, MONTH_NAMES[lang][l->m - 1]);
     *p = 0;
     int idx[DAY_MAX], n = rems_on_day(rs, l->y, l->m, l->d, idx, DAY_MAX);
     if (form_page(fb, &SCREEN, 1, says(says_n((u32)!n, day), buf))) {
@@ -81,7 +85,8 @@ void day_draw(u16 *fb, const DayList *l, const Reminders *rs)
         form_new(fb);
         if (!n) {
             fmt_sky(buf, day);
-            form_empty(fb, ICON_CALENDAR, buf[0] ? buf : "Nada para este día", GR " nuevo recordatorio");
+            form_empty(fb, ICON_CALENDAR, buf[0] ? buf : T("Nada para este día", "Nothing for this day"),
+                       T(GR " nuevo recordatorio", GR " new reminder"));
         }
     }
     form_scroll(fb, l->top, n);
@@ -95,15 +100,15 @@ void day_draw(u16 *fb, const DayList *l, const Reminders *rs)
         form_card(fb, k, sel);
         int x = c.x0 + 43, y = (c.y0 + c.y1) / 2;
         dial_draw_coin(fb, SCREEN, c.x0 + 22, y, 15, m->minute, 0);
-        text_fit(fb, SCREEN, x, c.y0 + 18, m->label[0] ? m->label : "Recordatorio", &F_TEXT, INK, 104);
+        text_fit(fb, SCREEN, x, c.y0 + 18, m->label[0] ? m->label : T("Recordatorio", "Reminder"), &F_TEXT, INK, 104);
         p = buf;
-        if (m->repeat) { p = w_str(p, REPEAT_NAME[m->repeat]); if (m->rings && m->lead) p = w_str(p, " · "); }
-        else if (!m->rings || !m->lead) p = w_str(p, m->rings ? "suena a la hora" : "solo marca el día");
+        if (m->repeat) { p = w_str(p, EACH[lang][m->repeat]); if (m->rings && m->lead) p = w_str(p, " · "); }
+        else if (!m->rings) p = w_str(p, T("solo marca el día", "it only marks the day"));
+        else if (!m->lead) p = w_str(p, T("suena a la hora", "rings on the dot"));
         *p = 0;
         if (m->rings && m->lead) lead_text(p, m->lead);
         text_fit(fb, SCREEN, x, c.y0 + 31, buf, &F_SMALL, m->rings ? ACCENT : INK_2, 112);
-        *w_hhmm(buf, m->minute) = 0;
-        text_right(fb, SCREEN, c.x1 - 26, y + 7, buf, &F_MID, INK);
+        form_card_hour(fb, k, c.x1 - 26, m->minute, INK);
         icon_put(fb, SCREEN, c.x1 - 14, y, ICON_BELL, &F_ICON, m->rings ? PRIMARY : INK_3, m->rings ? 256 : 120);
     }
 }
@@ -202,27 +207,27 @@ int rem_edit_step(RemEdit *e, unsigned held, unsigned hit, unsigned released)
 
 void rem_edit_draw(u16 *fb, const RemEdit *e)
 {
-    if (e->typing) { kb_draw(fb, &e->kb, "Nombre del recordatorio"); return; }
+    if (e->typing) { kb_draw(fb, &e->kb, T("Nombre del recordatorio", "The reminder's name")); return; }
     const Reminder *w = &e->w;
     char buf[32];
-    form_beside(fb, e->slot >= 0 ? "Recordatorio" : "Nuevo recordatorio");
+    form_beside(fb, e->slot >= 0 ? T("Recordatorio", "Reminder") : T("Nuevo recordatorio", "New reminder"));
     form_hour(fb, w->minute, "", e->field == R_TIME);
     fmt_day(buf, w->year, w->month, w->day, 1);
-    form_row(fb, form_line(0), "Día", buf, e->field == R_DATE, 0);
-    form_row(fb, form_line(1), "Nombre", w->label[0] ? w->label : "ninguno", e->field == R_LABEL, 0);
-    form_row(fb, form_line(2), "Suena", w->rings ? FORM_ON : FORM_OFF, e->field == R_RINGS, 0);
+    form_row(fb, form_line(0), T("Día", "Day"), buf, e->field == R_DATE, 0);
+    form_row(fb, form_line(1), T("Nombre", "Name"), w->label[0] ? w->label : T("ninguno", "none"), e->field == R_LABEL, 0);
+    form_row(fb, form_line(2), T("Suena", "It rings"), w->rings ? FORM_ON : FORM_OFF, e->field == R_RINGS, 0);
     lead_text(buf, w->lead);
-    form_row(fb, form_line(3), "Avisa", buf, e->field == R_LEAD, !w->rings);
-    form_row(fb, form_line(4), "Se repite", REPEAT_NAME[w->repeat], e->field == R_REPEAT, 0);
+    form_row(fb, form_line(3), T("Avisa", "Warn me"), buf, e->field == R_LEAD, !w->rings);
+    form_row(fb, form_line(4), T("Se repite", "Repeats"), REPEAT_NAME[lang][w->repeat], e->field == R_REPEAT, 0);
     if (nfields(e) > 6) form_delete(fb, form_line(5), e->field == R_DELETE);
     const char *h = "";
     switch (e->field) {
-    case R_TIME: h = GUD " minuto   " GA GUD " hora"; break;
-    case R_DATE: h = GUD " día   " GA GUD " mes"; break;
-    case R_LABEL: h = GA " escribirlo"; break;
-    case R_RINGS: h = GA " sí o no"; break;
-    case R_LEAD: case R_REPEAT: h = GUD " cambiar"; break;
-    case R_DELETE: h = GA " eliminar este recordatorio"; break;
+    case R_TIME: h = T(GUD " minuto   " GA GUD " hora", GUD " minute   " GA GUD " hour"); break;
+    case R_DATE: h = T(GUD " día   " GA GUD " mes", GUD " day   " GA GUD " month"); break;
+    case R_LABEL: h = T(GA " escribirlo", GA " write it"); break;
+    case R_RINGS: h = T(GA " sí o no", GA " yes or no"); break;
+    case R_LEAD: case R_REPEAT: h = T(GUD " cambiar", GUD " change"); break;
+    case R_DELETE: h = T(GA " eliminar este recordatorio", GA " delete this reminder"); break;
     }
-    form_legend(fb, h, GL GR " campo   " GSTART " guardar   " GB " salir");
+    form_legend(fb, h, T(GL GR " campo   " GSTART " guardar   " GB " salir", GL GR " field   " GSTART " save   " GB " leave"));
 }

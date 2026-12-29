@@ -33,6 +33,7 @@
 #include "../src/screens.h"
 #include "../src/settings.h"
 #include "../src/napui.h"
+#include "../src/sundial.h"
 #include "../src/daynight.h"
 #include "../src/skyevents.h"
 #include "../src/keyboard.h"
@@ -786,7 +787,7 @@ static void test_save(void)
         }
         CHECK(same);
         /* One from before they were kept has none of them. */
-        int eleven = 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
+        int twelve = 2, eleven = twelve + 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
         int before = n - 2 - ten - (1 + 6 + 1 + 6 + 6 + 4 + 4 + 4 + 1 + 1 + MAX_LAPS * 13) - 2 - 2 * CITIES;
         CHECK(as_version(buf, 8, before) && save_unpack(&e, buf) && e.hemi_view == 2 && !e.on_watch);
         CHECK(!e.watches.sw_running && !e.watches.cd_running && !e.watches.nlaps && !e.watches.sw_ms);
@@ -795,14 +796,19 @@ static void test_save(void)
         d.hush = 2; d.tick = d.flips = d.no_party = 1; d.beep = 2;
         d.alarms.a[4].sound = SOUND_ROOSTER;
         d.no_rise = 1;
+        d.lang = ENGLISH;
+        d.hours12 = 1;
         for (int i = 0; i < MAX_ALARMS; i++) { d.alarms.a[i].dawn = (u8)(i % DAWNS); d.alarms.a[i].mission = (u8)(i % (MISSION_LEVELS + 1)); }
         n = save_pack(&d, buf);
         CHECK(n <= SAVE_BYTES && save_unpack(&e, buf));
-        CHECK(e.no_rise == 1);
+        CHECK(e.no_rise == 1 && e.lang == ENGLISH && e.hours12 == 1);
         for (int i = 0; i < MAX_ALARMS; i++) CHECK(e.alarms.a[i].dawn == i % DAWNS && e.alarms.a[i].mission == i % (MISSION_LEVELS + 1));
         CHECK(e.nap == 3 && e.dim == 2 && e.night_from == 0 && e.night_to == 23 && e.chimes == CHIME_QUARTERS);
         CHECK(e.bell == BELL_HORN && e.hush == 2 && e.tick && e.flips && e.no_party && e.beep == 2);
         CHECK(e.alarms.a[4].sound == SOUND_ROOSTER && !e.alarms.a[5].sound && e.on_watch == 2);
+        /* From before it spoke English: Spanish, and out of twenty-four. */
+        CHECK(as_version(buf, 11, n - 2 - twelve) && save_unpack(&e, buf));
+        CHECK(e.no_rise == 1 && e.lang == SPANISH && !e.hours12 && e.alarms.a[7].dawn == 7 % DAWNS);
         /* From before the dawns and the sums: it had neither, and it rises. */
         CHECK(as_version(buf, 10, n - 2 - eleven) && save_unpack(&e, buf));
         CHECK(e.nap == 3 && e.beep == 2 && e.alarms.a[4].sound == SOUND_ROOSTER && !e.no_rise);
@@ -952,7 +958,7 @@ static void test_alarmui(void)
     CHECK(e.field == F_MISSION && e.w.id == 9 && e.w.times[0] == 480 && !e.w.dawn && !e.w.mission);
 
     char buf[48];
-    alarm_label(buf, &as.a[0], wed, alarm_next(&as.a[0], wed) - wed);
+    alarm_label(buf, &as.a[0], wed, alarm_next(&as.a[0], wed) - wed, 0);
     CHECK(!strcmp(buf, "dentro de 20 h 45 min"));
 }
 
@@ -1267,16 +1273,34 @@ static void test_shapes(void)
 static void test_words(void)
 {
     char b[64];
-    *w_in(b, 0) = 0;                       CHECK(!strcmp(b, "ahora"));
-    *w_in(b, 1) = 0;                       CHECK(!strcmp(b, "dentro de 1 min"));
-    *w_in(b, 59 * 60 + 1) = 0;             CHECK(!strcmp(b, "dentro de 1 h"));
-    *w_in(b, 7 * 3600 + 40 * 60) = 0;      CHECK(!strcmp(b, "dentro de 7 h 40 min"));
-    *w_in(b, 47 * 3600) = 0;               CHECK(!strcmp(b, "dentro de 47 h"));
-    *w_in(b, 3 * 86400) = 0;               CHECK(!strcmp(b, "dentro de 3 días"));
+    static const struct { u32 secs; const char *said[LANGUAGES]; } IN[] = {
+        {0, {"ahora", "now"}}, {1, {"dentro de 1 min", "in 1 min"}}, {59 * 60 + 1, {"dentro de 1 h", "in 1 h"}},
+        {7 * 3600 + 40 * 60, {"dentro de 7 h 40 min", "in 7 h 40 min"}}, {47 * 3600, {"dentro de 47 h", "in 47 h"}},
+        {3 * 86400, {"dentro de 3 días", "in 3 days"}}};
+    for (lang = 0; lang < LANGUAGES; lang++)
+        for (unsigned i = 0; i < sizeof IN / sizeof *IN; i++) {
+            *w_in(b, IN[i].secs, 0) = 0;
+            CHECK(!strcmp(b, IN[i].said[lang]));
+        }
+    lang = SPANISH;
+    *w_in(b, 3660, 1) = 0;                 CHECK(!strcmp(b, "en 1 h 1 min"));
+    /* The hours out of twenty-four, and out of twelve. */
+    static const struct { int minute; const char *said[2]; } HOUR[] = {
+        {0, {"00:00", "12:00 am"}}, {5, {"00:05", "12:05 am"}}, {450, {"07:30", "7:30 am"}}, {719, {"11:59", "11:59 am"}},
+        {720, {"12:00", "12:00 pm"}}, {779, {"12:59", "12:59 pm"}}, {780, {"13:00", "1:00 pm"}}, {1439, {"23:59", "11:59 pm"}}};
+    for (hours12 = 0; hours12 < 2; hours12++)
+        for (unsigned i = 0; i < sizeof HOUR / sizeof *HOUR; i++) {
+            *w_hour(b, HOUR[i].minute) = 0;
+            CHECK(!strcmp(b, HOUR[i].said[hours12]));
+        }
+    hours12 = 0;
     *w_num(b, 0) = 0;                      CHECK(!strcmp(b, "0"));
     *w_num(b, -2147483647 - 1) = 0;        CHECK(!strcmp(b, "−2147483648"));
     fmt_day(b, 2026, 12, 26, 1);           CHECK(!strcmp(b, "sáb 26 dic"));
     fmt_day(b, 2027, 1, 1, 0);             CHECK(!strcmp(b, "1 ene"));
+    lang = ENGLISH;
+    fmt_day(b, 2026, 12, 26, 1);           CHECK(!strcmp(b, "Sat 26 Dec"));
+    lang = SPANISH;
     CHECK(str_same("abc", "abc") && !str_same("abc", "ab") && !str_same("", "a"));
     strcpy(b, "uno");
     CHECK(str_take(b, "dos") && !str_take(b, "dos") && !strcmp(b, "dos"));
@@ -1287,9 +1311,12 @@ static void test_words(void)
                                        "40°25'N  3°42'O", "−1.234,5 %", "laborables, todos…"};
     const Font *const FACE[] = {&F_TINY, &F_SMALL, &F_TEXT, &F_BOLD};
     int ok = 1;
+    const int said = (int)(sizeof SAID / sizeof *SAID);
     for (int f = 0; f < 4; f++)
-        for (unsigned i = 0; i < sizeof SAID / sizeof *SAID; i++) {
-            const char *q = SAID[i];
+        for (int i = 0; i < said + 2 * LANGUAGES * PLACE_COUNT; i++) {
+            lang = (i - said + 2 * LANGUAGES * PLACE_COUNT) / PLACE_COUNT % LANGUAGES;
+            const Place *place = &PLACES[i < said ? 0 : (i - said) % PLACE_COUNT];
+            const char *q = i < said ? SAID[i] : i - said < LANGUAGES * PLACE_COUNT ? place_name(place) : place_land(place);
             while (*q) {
                 char one[8] = {0};
                 const char *r = q;
@@ -1299,6 +1326,7 @@ static void test_words(void)
                 q = r;
             }
         }
+    lang = SPANISH;
     CHECK(ok);
     /* A text stays inside its clip, and what is measured is what is drawn. */
     fill_rect(fb_a, FULL, 0);
@@ -1837,7 +1865,7 @@ static void test_only_what_changed(void)
 
 static const Place *place_named(const char *name)
 {
-    for (int i = 0; i < PLACE_COUNT; i++) if (!strcmp(PLACES[i].name, name)) return &PLACES[i];
+    for (int i = 0; i < PLACE_COUNT; i++) if (!strcmp(PLACES[i].names[SPANISH], name)) return &PLACES[i];
     return 0;
 }
 
@@ -1862,7 +1890,7 @@ static void test_place(void)
         CHECK(place_next_change(m, from, from + 86400) == from + 86400);
         CHECK(place_next_change(place_named("Tokio"), from, from + 400 * 86400LL) == from + 400 * 86400LL);
     }
-    CHECK(!strcmp(PLACES[PLACE_HOME].name, "Madrid"));
+    CHECK(!strcmp(place_name(&PLACES[PLACE_HOME]), "Madrid"));
     /* 2026's changes, from the IANA database, in UTC. */
     CHECK(changes("Madrid", 2026, 3, 29, 1, 0, 60, 120));
     CHECK(changes("Madrid", 2026, 10, 25, 1, 0, 120, 60));
@@ -1897,14 +1925,14 @@ static void test_place(void)
     for (int i = 0; i < PLACE_COUNT; i++) {
         const Place *p = &PLACES[i];
         if (place_offset_utc(p, REF_JAN) != REF_YEAR[i][0] || place_offset_utc(p, REF_JUL) != REF_YEAR[i][1]) {
-            printf("offset of %s: %d %d\n", p->name, place_offset_utc(p, REF_JAN), place_offset_utc(p, REF_JUL));
+            printf("offset of %s: %d %d\n", place_name(p), place_offset_utc(p, REF_JAN), place_offset_utc(p, REF_JUL));
             ok = 0;
         }
     }
     for (int i = 0; i < (int)(sizeof REF_CHANGE / sizeof *REF_CHANGE); i++) {
         const Place *p = &PLACES[REF_CHANGE[i].place];
         if (place_offset_utc(p, REF_CHANGE[i].at) != REF_CHANGE[i].is) {
-            printf("%s at %u: %d, not %d\n", p->name, (unsigned)REF_CHANGE[i].at,
+            printf("%s at %u: %d, not %d\n", place_name(p), (unsigned)REF_CHANGE[i].at,
                    place_offset_utc(p, REF_CHANGE[i].at), REF_CHANGE[i].is);
             ok = 0;
         }
@@ -1916,24 +1944,38 @@ static void test_place(void)
         const Place *p = &PLACES[i];
         if (p->lat < -9000 || p->lat > 9000 || p->lon < -18000 || p->lon > 18000) ok = 0;
         if (p->std % 15 || p->std < -720 || p->std > 840 || !place_land(p)[0]) ok = 0;
-        for (int k = 0; k < i; k++) if (!strcmp(PLACES[k].name, p->name)) ok = 0;
+        for (int k = 0; k < i; k++)
+            for (int l = 0; l < LANGUAGES; l++) if (!strcmp(PLACES[k].names[l], p->names[l])) ok = 0;
     }
     CHECK(ok);
-    /* By name: each once, and each letter's where it says. */
-    static u8 met[2000];
-    for (int i = 0; i < PLACE_COUNT; i++) met[PLACE_ORDER[i]]++;
-    for (int i = 0; i < PLACE_COUNT; i++) ok &= met[i] == 1 && PLACE_ORDER[place_rank(i)] == i;
-    CHECK(ok);
-    int letters = (int)strlen(PLACE_LETTERS);
-    CHECK(PLACE_AT[0] == 0 && PLACE_AT[letters] == PLACE_COUNT);
-    for (int l = 0; l < letters; l++) {
-        ok &= PLACE_AT[l] < PLACE_AT[l + 1];
-        for (int i = PLACE_AT[l]; i < PLACE_AT[l + 1]; i++) {
-            const char *nm = PLACES[PLACE_ORDER[i]].name;
-            if ((nm[0] & 0x80) == 0 && nm[0] != PLACE_LETTERS[l]) ok = 0;
+    /* By name, in each language: each once, and each letter's where it says. */
+    for (lang = 0; lang < LANGUAGES; lang++) {
+        static u8 met[2000];
+        const u16 *order = PLACE_ORDER[lang], *from = PLACE_AT[lang];
+        memset(met, 0, sizeof met);
+        for (int i = 0; i < PLACE_COUNT; i++) met[order[i]]++;
+        for (int i = 0; i < PLACE_COUNT; i++) ok &= met[i] == 1 && order[place_rank(i)] == i;
+        CHECK(ok);
+        int letters = (int)strlen(PLACE_LETTERS[lang]);
+        CHECK(from[0] == 0 && from[letters] == PLACE_COUNT);
+        for (int l = 0; l < letters; l++) {
+            ok &= from[l] < from[l + 1];
+            for (int i = from[l]; i < from[l + 1]; i++) {
+                const char *nm = place_name(&PLACES[order[i]]);
+                if ((nm[0] & 0x80) == 0 && nm[0] != PLACE_LETTERS[lang][l]) ok = 0;
+            }
         }
+        CHECK(ok);
     }
-    CHECK(ok);
+    lang = ENGLISH;
+    CHECK(!strcmp(place_name(place_named("Nueva York")), "New York") && !strcmp(place_land(place_named("Nueva York")), "United States"));
+    lang = SPANISH;
+    CHECK(!strcmp(place_land(place_named("Nueva York")), "Estados Unidos"));
+    /* Where the hours are out of twelve. */
+    static const char *const TWELVE[] = {"Nueva York", "Sídney", "Nueva Delhi", "El Cairo", "Toronto", "Manila"},
+                      *const NOT[] = {"Madrid", "París", "Londres", "Berlín", "Tokio", "Roma"};
+    for (unsigned i = 0; i < sizeof TWELVE / sizeof *TWELVE; i++) CHECK(place_twelve(place_named(TWELVE[i])));
+    for (unsigned i = 0; i < sizeof NOT / sizeof *NOT; i++) CHECK(!place_twelve(place_named(NOT[i])));
     /* Round the world and back, the same way and the other, from anywhere. */
     for (int home = 0; home < PLACE_COUNT; home += 97) {
         int at = home, n = 0, west = 0, turns = 0;
@@ -1952,6 +1994,10 @@ static void test_place(void)
     CHECK(!strcmp(buf, "40°25'N"));
     place_fmt_lon(buf, -370);
     CHECK(!strcmp(buf, "3°42'O"));
+    lang = ENGLISH;
+    place_fmt_lon(buf, -370);
+    CHECK(!strcmp(buf, "3°42'W"));
+    lang = SPANISH;
     place_fmt_lon(buf, 15121);
     CHECK(!strcmp(buf, "151°12'E"));
 }
@@ -1982,10 +2028,10 @@ static void test_placeui(void)
     CHECK(placeui_place(&u) == PLACE_HOME && u.top < u.row && u.top + 3 > u.row);
     CHECK(place_press(&u, K_A, utc) == PU_CHOSEN && place_press(&u, K_B, utc) == PU_BACK);
     /* M's first, then L's, and round by Z; and forward. */
-    CHECK(place_press(&u, K_L, utc) == PU_MOVED && !strcmp(PLACES[placeui_place(&u)].name, "Macao") && u.top == u.row - 1);
-    CHECK(place_press(&u, K_L, utc) == PU_MOVED && PLACES[placeui_place(&u)].name[0] == 'L');
+    CHECK(place_press(&u, K_L, utc) == PU_MOVED && !strcmp(place_name(&PLACES[placeui_place(&u)]), "Macao") && u.top == u.row - 1);
+    CHECK(place_press(&u, K_L, utc) == PU_MOVED && place_name(&PLACES[placeui_place(&u)])[0] == 'L');
     for (int i = 0; i < 12; i++) place_press(&u, K_L, utc);
-    CHECK(PLACES[placeui_place(&u)].name[0] == 'Z');
+    CHECK(place_name(&PLACES[placeui_place(&u)])[0] == 'Z');
     CHECK(place_press(&u, K_R, utc) == PU_MOVED && u.row == 0 && u.top == 0);
     CHECK(place_press(&u, K_UP, utc) == PU_NONE && place_press(&u, K_LEFT, utc) == PU_NONE);
     for (int i = 0; i < PLACE_COUNT; i++) place_press(&u, K_DOWN, utc);
@@ -2014,6 +2060,21 @@ static void test_placeui(void)
     d.city[2] = (u16)place_index("Lima");
     placeui_open(&u, &d, 2);
     CHECK(placeui_place(&u) == place_index("Lima"));
+    /* In English it is another list: London is where Londres is not. */
+    lang = ENGLISH;
+    place_open(&u, place_index("Londres"));
+    CHECK(placeui_place(&u) == place_index("Londres") && u.row == place_rank(place_index("Londres")));
+    int last = -1;
+    char was[64] = "";
+    placeui_step(&u, K_L, K_L, PLACE_HOME, utc);
+    for (int i = 0; i < 40; i++) {
+        const char *nm = place_name(&PLACES[placeui_place(&u)]);
+        if (nm[0] >= 'A' && was[0] >= 'A' && !(nm[0] & 0x80) && nm[0] != was[0]) last = i;
+        strcpy(was, nm);
+        place_press(&u, K_R, utc);
+    }
+    CHECK(last > 20);
+    lang = SPANISH;
 }
 
 /* ---- the world clock ---------------------------------------------------------------- */
@@ -2115,18 +2176,21 @@ static void test_around(void)
     static u16 ones[SCR_W * SCR_H];
     memset(ones, 0xFF, sizeof ones);
     memset(fb_a, 0, sizeof fb_a);
-    for (int i = 0; i < PLACE_COUNT; i++) {
+    for (int i = 0; i < PLACE_COUNT * LANGUAGES; i++) {
         Rect dirty[AROUND_PLACE];
-        if (!around_place(fb_a, PLACES[i].name, PLACES[i].lat, PLACES[i].lon, 0x7FFF, 0, dirty)) {
-            printf("does not fit: %s\n", PLACES[i].name);
+        lang = i / PLACE_COUNT;
+        const Place *p = &PLACES[i % PLACE_COUNT];
+        if (!around_place(fb_a, place_name(p), p->lat, p->lon, 0x7FFF, 0, dirty)) {
+            printf("does not fit: %s\n", place_name(p));
             ok = 0;
         }
         for (int k = 0; k < AROUND_PLACE; k++) ok &= dirty[k].x1 <= SCR_W / 2 && dirty[k].y1 <= 46;
         /* And leaves nothing of the one before it. */
         memset(fb_b, 0, sizeof fb_b);
-        around_place(fb_b, PLACES[i].name, PLACES[i].lat, PLACES[i].lon, 0x7FFF, 0, dirty);
-        if (memcmp(fb_a, fb_b, sizeof fb_a)) { printf("something left under %s\n", PLACES[i].name); ok = 0; }
+        around_place(fb_b, place_name(p), p->lat, p->lon, 0x7FFF, 0, dirty);
+        if (memcmp(fb_a, fb_b, sizeof fb_a)) { printf("something left under %s\n", place_name(p)); ok = 0; }
     }
+    lang = SPANISH;
     CHECK(ok);
     memset(fb_a, 0, sizeof fb_a);
     around_restore(fb_a, ones, 34, 218);
@@ -2152,7 +2216,7 @@ static void test_worldmap(void)
         ok &= top >= 0 && top + PU_MAP_H <= 120 && x >= 0 && x <= SCR_W * 256 && y >= 0 && y < PU_MAP_H * 256;
     }
     CHECK(ok);
-    Place nought = {"", 0, 0, 0, 0, 0};
+    Place nought = {{"", ""}, 0, 0, 0, 0, 0};
     map_spot(&nought, 0, 6, &x, &y);
     CHECK(x == 120 * 256 && y == 54 * 256);
     /* At noon in Greenwich in March it is day there and night across the
@@ -2505,7 +2569,7 @@ static void test_nextring(void)
         }
         wrong += bad;
         if (bad && wrong < 4) {
-            printf("%s, from %lld, jump %lld: %d wanted, %d got\n", p->name, from, jump, k, m);
+            printf("%s, from %lld, jump %lld: %d wanted, %d got\n", place_name(p), from, jump, k, m);
             for (int i = 0; i < k || i < m; i++)
                 printf("  %s%d %8lld   %s%d %8lld\n", i < k ? want[i].rem ? "r" : "a" : "-", i < k ? want[i].idx : 0, i < k ? want[i].utc - jump : 0,
                        i < m ? got[i].rem ? "r" : "a" : "-", i < m ? got[i].idx : 0, i < m ? got[i].utc - jump : 0);
@@ -3329,9 +3393,270 @@ static void test_ringing(void)
     }
 }
 
+/* ---- all it says ------------------------------------------------------------ */
+
+/* In both languages, and the hours both ways. */
+static const int LEAD_OF[] = {0, 5, 10, 15, 30, 60, 120, 1440, 10080};
+#define EVERY_WAY for (int way = 0; way < 4 && (lang = way & 1, hours12 = way >> 1, 1); way++)
+
+/* Whether nothing was cut since the last time, nor written over anything else
+ * (text.h); but what, which may be. */
+static int whole(const char *where, const char *but)
+{
+    int bad = text_overs || (text_cuts && !(but && !strcmp(text_bad[0], but)));
+    if (bad) printf("%s, %d %d: %d cut, %d over another: '%s' '%s'\n", where, lang, hours12, text_cuts, text_overs, text_bad[0], text_bad[1]);
+    text_cuts = text_overs = 0;
+    text_forget();
+    return !bad;
+}
+
+static void test_said_forms(void)
+{
+    static SaveData d;
+    static Alarms as;
+    static Reminders rs;
+    static const u8 SOME[] = {0, ALL_DAYS, WEEKDAYS, WEEKENDS, 0x2A};
+    u32 now = (u32)utc_of(2026, 9, 30, 12) + 34 * 60;
+    whole("", 0);
+    EVERY_WAY {
+        const char *const name = T("Medicinas", "Medicines");
+        /* The settings: every row, with everything it can say. */
+        SettingsUI u;
+        int ok = 1;
+        save_defaults(&d);
+        settings_open(&u);
+        for (u.row = 0; u.row < ST_ROWS; u.row++)
+            for (int k = 0; k < 26; k++) {
+                form_forget();
+                settings_draw(fb_a, &u, &d, now + (u32)k * 15 * 86400, k % 3);
+                ok &= whole("the settings", 0);
+                set_press(&u, K_RIGHT, &d);
+            }
+        for (int k = 0; k < PLACE_COUNT; k++) {
+            d.city[0] = (u16)k;
+            u.row = ST_CITY;
+            form_forget();
+            settings_draw(fb_a, &u, &d, now, 0);
+            ok &= whole("a city", place_name(&PLACES[k]));
+        }
+        CHECK(ok);
+        /* The list of alarms: whatever it is one says of itself. */
+        for (int k = 0; k < 400; k++) {
+            AlarmList l;
+            Alarm *a = &as.a[0];
+            list_open(&l);
+            alarm_new(a, 1, k * 107 % 1440);
+            a->days = SOME[k % 5];
+            a->ntimes = (u8)(1 + k / 5 % MAX_TIMES);
+            for (int t = 1; t < a->ntimes; t++) a->times[t] = (u16)((k * 107 + 211 * t) % 1440);
+            if (k & 1) strcpy(a->label, name);
+            l.in[0] = (u32)(k * 6007 % (7 * 86400));
+            if (k % 7 == 0) l.back[0] = now + (u32)k * 97;
+            if (k % 11 == 0) a->enabled = 0;
+            if (k % 13 == 0 && a->days) alarm_skip_next(a, now);
+            if (k % 11 == 0 && k % 2) { l.offer = 9; l.offer_id = 1; }
+            form_forget();
+            alarmui_draw_list(fb_a, &as, &l, now);
+            ok &= whole("the alarms", 0);
+        }
+        /* Its editor: every row, and everything it can be. */
+        for (int k = 0; k < 2 * (F_DELETE + 1); k++) {
+            static AlarmEdit e;
+            edit_open(&e, &as, k > F_DELETE ? 0 : -1, 2, 754);
+            if (k == 3) strcpy(e.w.label, name);
+            for (int i = 0; i < k % (F_DELETE + 1); i++) edit_press(&e, K_R);
+            for (int i = 0; i < 24; i++) {
+                form_forget();
+                alarmui_draw_edit(fb_a, &e);
+                ok &= whole("an alarm", 0);
+                edit_press(&e, e.field == F_TIME && i % 3 == 0 ? K_RIGHT : i % 3 == 1 && e.field <= F_DAYS ? K_A : i < 12 ? K_UP : K_DOWN);
+            }
+        }
+        CHECK(ok);
+        /* A day, and a reminder's. */
+        for (int k = 0; k < 60; k++) {
+            static DayList dl;
+            static RemEdit e;
+            Reminder *r = &rs.r[0];
+            rem_new(r, 1, 2026, 1 + k % 12, 1 + k % 28, k * 107 % 1440);
+            r->repeat = (u8)(k % REPEATS);
+            r->rings = (u8)(k % 5 != 0);
+            if (k & 1) strcpy(r->label, name);
+            r->lead = (u16)LEAD_OF[k % 9];
+            day_open(&dl, r->year, r->month, r->day);
+            form_forget();
+            day_draw(fb_a, &dl, &rs);
+            ok &= whole("a day", 0);
+            rem_edit_open(&e, &rs, k & 1 ? 0 : -1, 2, 2026, 9, 1 + k % 30, k * 107 % 1440);
+            for (int i = 0; i < k % 7; i++) { rem_edit_step(&e, K_R, K_R, 0); rem_edit_step(&e, 0, 0, K_R); }
+            for (int i = 0; i < 12; i++) {
+                form_forget();
+                rem_edit_draw(fb_a, &e);
+                ok &= whole("a reminder", 0);
+                rem_edit_step(&e, K_UP, K_UP, 0);
+                rem_edit_step(&e, 0, 0, K_UP);
+            }
+        }
+        CHECK(ok);
+        /* The time to be set, and the keyboard. */
+        for (int k = 0; k < 40; k++) {
+            static SetClock s;
+            static Keyboard kb;
+            setclock_open(&s, now + (u32)k * 11 * 86400 + (u32)k * 3607);
+            s.field = k % SC_FIELDS;
+            form_forget();
+            setclock_draw(fb_a, &s, k % 3);
+            ok &= whole("to set it", 0);
+            kb_open(&kb, k & 1 ? "MMMMMMMMMMMMMMMM" + 16 - LABEL_LEN : name, LABEL_LEN);
+            kb.row = k % KB_ROWS;
+            kb.col = k % KB_COLS;
+            kb_draw(fb_a, &kb, T("Nombre del recordatorio", "The reminder's name"));
+            ok &= whole("the keyboard", 0);
+        }
+        CHECK(ok);
+    }
+    lang = SPANISH;
+    hours12 = 0;
+}
+
+static void test_said_cards(void)
+{
+    static SaveData d;
+    u32 now = (u32)utc_of(2026, 9, 30, 12) + 34 * 60;
+    whole("", 0);
+    EVERY_WAY {
+        const char *const name = T("Medicinas", "Medicines");
+        int ok = 1;
+        /* The places: the list from one end to the other, and the question
+         * there is over one with another time. */
+        static PlaceUI u;
+        save_defaults(&d);
+        for (int k = 0; k < PLACE_COUNT; k++) {
+            d.place = PLACE_ORDER[lang][k];
+            placeui_open(&u, &d, -1);
+            if (k & 1) placeui_step(&u, K_A, K_A, PLACE_HOME, place_to_utc(&PLACES[PLACE_HOME], now));
+            form_forget();
+            placeui_draw(fb_a, &u, PLACE_HOME, now);
+            ok &= whole("the places", 0);
+        }
+        CHECK(ok);
+        /* To sleep; and what there is to stop when it rings. */
+        for (int k = 0; k < 64; k++) {
+            Nap n = {k & 1, k >> 1 & 1, k & 4 ? now + 3600u * (u32)(k * 5) : NEVER, k & 8 ? name : T("Cuenta atrás", "Countdown"), 9};
+            nap_open(&n);
+            if (k & 16) nap_step(&n, K_RIGHT);
+            nap_draw(fb_a, &n, now);
+            ok &= whole("to sleep", 0);
+            RingLook r = {k & 8 ? name : T("Recordatorio", "Reminder"), 630 + k * 3, k & 1 ? 12 : k & 2, k & 4 ? 10 : 0, k & 16 ? 3 : 0, k & 1, 1};
+            alarmui_draw_ring(fb_a, &r);
+            ok &= whole("what rings", 0);
+            alarmui_draw_dawn(fb_a, k * 4, 1200 + k, name, 754);
+            ok &= whole("the dawn", 0);
+        }
+        CHECK(ok);
+        /* The sums, every one of every rung. */
+        for (int k = 0; k < 200; k++) {
+            static Mission m;
+            mission_open(&m, 1 + k % MISSION_LEVELS, (u32)k * 7919u);
+            if (k & 8) { m.typed[0] = '9'; m.typed[1] = '0'; m.typed[2] = '9'; m.typed[3] = '1'; m.typed[4] = 0; }
+            form_forget();
+            mission_draw(fb_a, &m, hours12 ? "Medicines · 12:38 pm" : "Medicinas · 12:38");
+            ok &= whole("a sum", 0);
+        }
+        CHECK(ok);
+        /* The months, and the words of the sky under them. */
+        for (int k = 0; k < 24; k++) {
+            Month mo = {2026 + k / 12, 1 + k % 12, 1 + k, 0x55555555, 0x33333333};
+            cal_draw(fb_a, &mo);
+            ok &= whole("a month", 0);
+        }
+        for (int day = civil_days(2026, 1, 1); day < civil_days(2060, 1, 1); day++) {
+            static DayList dl;
+            static const Reminders none;
+            if (sky_event(day) == SKY_NOTHING) continue;
+            int y, m, of;
+            civil_from_days(day, &y, &m, &of);
+            day_open(&dl, y, m, of);
+            form_forget();
+            day_draw(fb_a, &dl, &none);
+            ok &= whole("the sky of a day", 0);
+        }
+        CHECK(ok);
+    }
+    lang = SPANISH;
+    hours12 = 0;
+}
+
+/* What is said round the faces. */
+static void test_said_round(void)
+{
+    static const int MINUTE[] = {0, 754, 1439, 600, 1330, 77};
+    whole("", 0);
+    EVERY_WAY {
+        int ok = 1;
+        Rect dirty[16];
+        for (int k = 0; k < PLACE_COUNT; k++) {
+            const Place *p = &PLACES[k];
+            int m1 = MINUTE[k % 6], m2 = MINUTE[k / 6 % 6];
+            MoonNote moon = {place_name(p), k % 8, k % 101, k % 91, k * 7 % 360, m1, k % 3 ? 0 : k % 2 ? k * 60 : -k, 2026, 1 + k % 12, 28,
+                             k % 6 == 3, k % 13 ? m2 : MOON_NEVER, k % 17 ? m1 : MOON_NEVER, k % 3 - 1};
+            MoonNote no_moon = {0};
+            fill_rect(fb_a, FULL, MOON_PAGE);
+            moon_write(fb_a, &no_moon, &moon, dirty);
+            ok &= whole("the moon", 0);
+            SunNote sun = {place_name(p), p->lat, p->lon, k % 5 ? m1 : -1, k % 3 ? -1 : m2, m2, m1, k % 9 < 3 ? k % 9 : 0, k % 4 ? -1 : m2};
+            SunNote no_sun = {0};
+            fill_rect(fb_a, FULL, PAGE_BG);
+            sundial_write(fb_a, &no_sun, &sun, dirty);
+            ok &= whole("the sundial", 0);
+            EarthNote earth = {place_name(p), p->lat, p->lon, m1, m2, k & 1};
+            EarthNote no_earth = {0};
+            fill_rect(fb_a, FULL, EARTH_BG);
+            hemi_write(fb_a, &no_earth, &earth, dirty);
+            ok &= whole("the earth", 0);
+            OrreryDate day = {1 + k * 5, 1 + k % 12, 28, k % 7, k % 5 ? (k - 300) * 2417L : k % 3 - 1, k % 3 ? 0 : (unsigned)k & 255};
+            OrreryDate no_day = {0};
+            fill_rect(fb_a, FULL, PAGE_BG);
+            orrery_write(fb_a, &no_day, &day, dirty);
+            ok &= whole("the planets", 0);
+        }
+        CHECK(ok);
+        /* The digits' line: what there is on it is not on anything else. */
+        for (int k = 0; k < DSTYLES * 12; k++) {
+            static Digital d;
+            char date[16];
+            int wday = civil_weekday(civil_days(2026, 1 + k % 12, 28));
+            fmt_day(date, 2026, 1 + k % 12, 28, 1);
+            (void)wday;
+            digital_open(&d, k % DSTYLES, &THEMES[0], "123456", 0, fb_a);
+            memcpy(fb_b, fb_a, sizeof fb_b);
+            digital_draw_note(fb_a, &d, date, 754, 754);
+            ok &= whole("the digits", 0);
+            /* Its bell and the alarm after it, further on than the date; and
+             * the sun or the moon after that. */
+            int ends = 8 + text_px(&F_TEXT, date);
+            if (ends > 86) { printf("%s ends at %d\n", date, ends); ok = 0; }
+            int lit = 0, free = 1;
+            Rect n = digital_note_rect();
+            for (int y = n.y0; y < n.y1; y++)
+                for (int x = 0; x < SCR_W; x++) {
+                    if (x > 167 && x < n.x1) lit += fb_a[y * SCR_W + x] != DIGITAL_BG && x < 184;
+                    if (x >= n.x1) free &= fb_a[y * SCR_W + x] == fb_b[y * SCR_W + x];
+                }
+            ok &= free && (hours12 ? lit > 30 : !lit);
+        }
+        CHECK(ok);
+    }
+    lang = SPANISH;
+    hours12 = 0;
+}
+
 int main(void)
 {
     test_dawn();
+    test_said_forms();
+    test_said_cards();
+    test_said_round();
     test_mission();
     test_ringing();
     test_newyear();

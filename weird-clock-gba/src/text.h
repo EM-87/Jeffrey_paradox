@@ -73,4 +73,13 @@ void icon_plot(TextPlot plot, void *to, int cx, int cy, int icon, const Font *f)
 /* The next character of a UTF-8 string, advancing it; 0 at the end. */
 int utf8_next(const char **s);
 
+#ifndef __arm__
+/* For the tests, not on the console: the lines that did not fit, for they
+ * were cut or went over a side of where they were put; those put on top of
+ * another; and the last of either, and that other. */
+extern int text_cuts, text_overs;
+extern char text_bad[2][80];
+void text_forget(void);          /* there are none on any screen */
+#endif
+
 #endif

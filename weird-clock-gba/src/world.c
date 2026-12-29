@@ -51,7 +51,7 @@ int world_offer(const SaveData *d)
                                         "Los Ángeles", "Dubái", "Pekín"};
     for (unsigned k = 0; k < sizeof FIRST / sizeof *FIRST; k++)
         for (int i = 0; i < PLACE_COUNT; i++) {
-            if (!str_same(PLACES[i].name, FIRST[k])) continue;
+            if (!str_same(PLACES[i].names[SPANISH], FIRST[k])) continue;
             int there = PLACES[i].std == PLACES[d->place].std;
             for (int j = 0; j < CITIES; j++) there |= d->city[j] == i;
             if (!there) return i;
@@ -68,7 +68,7 @@ void world_put(SaveData *d, int slot, int place)
 
 char *world_say(char *p, const City *c)
 {
-    p = w_str(p, PLACES[c->place].name);
+    p = w_str(p, place_name(&PLACES[c->place]));
     return c->days ? w_str(p, c->days < 0 ? " -1" : " +1") : p;
 }
 
@@ -79,6 +79,12 @@ char *world_ahead(char *p, int min)
     p = w_num(p, min / 60);
     if (min % 60) { *p++ = ':'; p = w_2(p, min % 60); }
     return w_str(p, " h");
+}
+
+const char *world_day(int days, int wday)
+{
+    if (!days) return "";
+    return lang || hours12 ? DAY_3[lang][wday] : days < 0 ? "ayer" : "mañana";
 }
 
 /* ---- the small dials ------------------------------------------------------------ */
