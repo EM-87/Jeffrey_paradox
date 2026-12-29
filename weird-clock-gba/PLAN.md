@@ -3,8 +3,8 @@
 Qué se decidió y por qué. Cómo se usa está en el [`README.md`](README.md), y lo que
 hace cada módulo, al principio de su `.h`.
 
-El port se hizo entre el 26 y el 29 de diciembre de 2026. Las ocho primeras fases
-se probaron en la consola, una a una; lo que vino después, solo en el emulador.
+El port se hizo entre el 26 y el 29 de diciembre de 2026. Hasta la fase 13 se ha probado
+en la consola; la 14, solo en el emulador.
 
 | Fase | Qué trajo |
 |---|---|
@@ -19,12 +19,14 @@ se probaron en la consola, una a una; lo que vino después, solo en el emulador.
 | 8 | Los primeros ajustes |
 | 9 a 12 | El aspecto de la app, los sonidos, dormir, 677 ciudades, el reloj mundial, Nochevieja, el amanecer, la misión y la Luna |
 | 13 | El inglés, las doce horas, el primer arranque y los eclipses |
+| 14 | Lo que salió al repasarlo todo en la consola ([la lista](SIGUIENTE.md#la-revisión-del-29-de-diciembre)): otros mandos, notas, un calendario y un cronómetro para cada cara, claro y oscuro, las caras que se apartan, el globo que gira, los planetas que cantan y todo el tiempo que hay |
 
 ## Qué se porta
 
 La referencia es la 40.40 de Android (`a982a8b`, 25-12-2026). Su código y sus
-pruebas son la especificación: se copian, no se reinterpretan. Lo posterior (el
-módulo ETA, la clave de Play Store) es cosa de Android.
+pruebas son la especificación: se copian, no se reinterpretan. De lo posterior se
+trajo, de la 40.45 (`f8c1b08`), la inercia de los planetas y del globo, y todo el tiempo
+que hay. Lo demás (el módulo ETA, la clave de Play Store) es cosa de Android.
 
 Se quedó fuera:
 
@@ -33,10 +35,14 @@ Se quedó fuera:
 - **Lo que se descarga:** el tiempo, las nubes, la foto del día.
 - **Lo que es del teléfono:** widgets, asistente, notificaciones, Wear OS, la
   agenda, alarmas con cualquier archivo de audio.
-- **Lo que no aportaba en esta pantalla:** el zoom de los planetas, sus cometas y
-  su futuro lejano; los relojes de sol de pared y ecuatorial; el calendario del año
-  entero.
+- **Lo que no aportaba en esta pantalla:** el zoom de los planetas y sus cometas; los
+  relojes de sol de pared y ecuatorial; el calendario del año entero; las alarmas de
+  ejemplo con varias tomas.
+- **El cronómetro digital de la app** y su cuenta atrás de anillo: con botones no se
+  manejan bien. Los dígitos y las caras del cielo llevan el de gráficos.
 - **El reloj de un electrón.**
+- **El Lumitime,** que estuvo hasta la fase 13. Su estrella de segundos no se entendía en
+  esta pantalla; quedan su naranja y el modo en que se encienden sus barras.
 
 El amanecer, la misión y dar la vuelta al reloj de arena también estaban en la lista
 de lo descartado. Volvieron cuando se vio cómo hacerlos con botones.
@@ -49,7 +55,7 @@ de lo descartado. Volvieron cuando se vio cómo hacerlos con botones.
 - **La consola de referencia es una GBA SP AGS-101.** Se fotografió una carta de
   color en ella: a ojo se distingue hasta el primer escalón de gris sobre el negro.
   Por eso no hay corrección de color y los temas son los de Android, tal cual.
-- **Multiboot, descartado:** la ROM ocupa 4 MB, y sin cartucho no hay reloj.
+- **Multiboot, descartado:** la ROM pasa de 4 MB, y sin cartucho no hay reloj.
 
 ## El aspecto
 
@@ -64,29 +70,46 @@ con cifras. Se leía bien, pero no se parecía a la app. Se rehízo entero:
   [`shape.h`](src/shape.h)), los mismos de la app.
 - **Lo que hacen los botones se dice al entrar y se quita.** Vuelve si alguien pulsa
   uno que no hace nada.
-- **Nada salta:** las tarjetas se deslizan, giran o se funden, y volver a hoy acelera
-  y frena.
+- **Nada salta:** las tarjetas se deslizan, giran o se funden; volver a hoy acelera y
+  frena; y lo que se suelta en marcha sigue un poco por su inercia.
+- **Claro de día y oscuro de noche,** por la salida y la puesta del sol, porque la consola
+  no lo dice. Son dos juegos de colores con los mismos nombres (`PAINTS`, en
+  [`render.c`](src/render.c)): cada pantalla pide «tinta» o «tarjeta», nunca un color. Las
+  del cielo son siempre de noche.
+- **Todo se tiene que leer.** Las pruebas miden el contraste de cada texto con lo que
+  tiene debajo, en los dos juegos.
 
 ## Navegación
 
-- **Una rejilla de 3×2, la de Android.** ← → van por la fila y SELECT cambia de fila
-  en la misma columna. En los bordes no se da la vuelta: el espacio se entiende mejor
-  si tiene paredes.
-- **L y R cambian de esfera:** es la misma tarjeta con otra cara.
-- **↑ es siempre adelante.** Sin nada, la aguja más rápida; con A, la siguiente; con
-  B, la de las horas. Vale para la cuerda, para poner en hora y para los editores.
-- **L o R posponen la alarma y L+R la apagan,** porque son los únicos botones a mano
-  con la SP cerrada. Al primero se esperan 150 ms por si llega el otro: si no, alguien
+- **Una fila de tres,** calendario, cara y alarmas, y debajo de la cara su cronómetro, con
+  SELECT. En los bordes no se da la vuelta: el espacio se entiende mejor si tiene paredes.
+- **Cada cara tiene su calendario y su cronómetro,** como en la app. El reloj de arena no
+  es una tarjeta más: es el cronómetro del reloj de sol.
+- **La primera pulsación aparta la cara** y enseña al lado lo que no cabía; la segunda va a
+  la tarjeta. Así hay sitio para más datos sin añadir una tarjeta ni un ajuste. Quien va
+  deprisa pulsa dos veces y no se entera.
+- **L y R, lo menos posible.** Son los botones más incómodos de alcanzar, así que quedan
+  para lo que está fuera de la tarjeta: cambiar de cara, de pestaña o de mes. Y para la
+  alarma, con la SP cerrada.
+- **En listas y editores, ↑ ↓ mueven y ← → cambian,** que es como se ven en la pantalla.
+  START es siempre algo nuevo; SELECT, editar.
+- **En una cara, ↑ es adelante.** Sin nada, la aguja más rápida; con A, la siguiente; con
+  B, la de las horas.
+- **L o R posponen la alarma, como A y B, y L+R la apagan,** porque son los únicos botones
+  a mano con la SP cerrada. Al primero se esperan 150 ms por si llega el otro: si no, alguien
   medio dormido que quisiera apagarla la pospondría.
 - **El calendario tiene dos niveles:** se abre sobre los meses, A baja a los días y B
   sube.
+- **En un día se escriben notas, no alarmas:** primero el texto, y que suene es
+  secundario. Aquí no hay notificaciones, así que la enseña el propio reloj, en un papel
+  sobre la cara, la primera vez que ese día hay alguien delante.
 - **Una pulsación no se pierde** aunque la pantalla se esté dibujando: las recoge la
   interrupción del borrado vertical.
 
 ## Los ajustes
 
 La app tiene más de cien. Aquí están los que cambian lo que se ve o se oye, con sus
-mismos nombres, en cuatro pestañas que caben enteras sin desplazarse. Cada cambio se
+mismos nombres, en cinco pestañas que caben enteras sin desplazarse. Cada cambio se
 ve o se oye en el acto y se guarda solo.
 
 ## Los idiomas
@@ -114,9 +137,10 @@ ve o se oye en el acto y se guarda solo.
 - **Lo que hace el hardware sale gratis:** mover y girar la imagen entera, fundirla, y
   los sprites de las pistas, la nieve y el confeti.
 - **Los bucles por píxel van en ARM en la memoria interna,** sin divisiones ni coma
-  flotante.
-- **El procesador se para hasta el siguiente fotograma.** En reposo trabaja entre el 1
-  y el 4 % del tiempo.
+  flotante. No caben todos a la vez: los de cada tarjeta se turnan
+  ([`parts.c`](gba/parts.c)).
+- **El procesador se para hasta el siguiente fotograma.** En reposo trabaja entre el 0,3 y
+  el 2,5 % del tiempo; los dígitos, que mueven sus segundos, un 11 %.
 - **Un cambio de tarjeta cuesta un cuarto de segundo de cálculo, como mucho.** Se dibuja
   mientras la anterior se va.
 
@@ -150,8 +174,12 @@ En un despertador, lo peor es que no suene. Ante la duda, suena.
 
 La consola parada solo despierta por un botón, por el cable o porque la llama el
 cartucho, y casi ninguno lo hace. Por eso el programa no lo da por hecho: hace una
-prueba. Si la llamada llega, la consola duerme del todo y la alarma la despierta. Si no,
-lo que propone es quedarse a oscuras y despierta, que gasta más pero suena.
+prueba. Si la llamada llega, la consola duerme del todo, se despierta un minuto antes de lo
+que tenga que sonar y se vuelve a dormir después. Si no, lo que propone es quedarse a
+oscuras y despierta, que gasta más pero suena.
+
+Despierta, lo que gasta es la pantalla: el procesador ya está parado casi todo el tiempo.
+Por eso el ahorro de verdad es dormir.
 
 ## Guardado
 
@@ -168,6 +196,10 @@ lo que propone es quedarse a oscuras y despierta, que gasta más pero suena.
 
 - **El sol** es el de Android, a una centésima de grado del de la NOAA. Va en doubles por
   software, así que se calcula una vez por minuto.
+- **El calendario de los planetas se acaba porque se acaba lo que se sabe,** no la memoria.
+  Los elementos orbitales de Standish valen de 3000 a. C. a 3000 d. C.; más allá, dónde
+  estuviera cada uno sería inventado. Lo que sigue va por paradas, y cuenta lo que sí se
+  sabe de cada una.
 - **La Luna** y **los planetas** van en enteros: ángulos en vueltas de 32 bits, senos por
   tabla y arcotangentes por CORDIC. En doubles los planetas viajaban a tirones; así, un
   paso son unos dos fotogramas.
@@ -186,9 +218,14 @@ aritmética de la app, calculada en el PC y guardada en la ROM. Se mezclan hasta
 vez, y lo que tiene que sonar en un instante exacto se pide con antelación. Las dos
 grabaciones, los lobos y el bebé, son las del móvil.
 
+Lo que cantan los planetas sí se calcula en la consola mientras suena
+([`organ.h`](src/organ.h)), porque depende de adónde se viaje y a qué velocidad. Una
+campana es siempre la misma: hacerla en directo costaría entre quince y cuarenta veces más
+procesador, y batería, para oír exactamente lo mismo.
+
 ## Las pruebas
 
-- **`make test`** prueba el núcleo en el ordenador: más de seis mil comprobaciones, contra
+- **`make test`** prueba el núcleo en el ordenador: más de 27.000 comprobaciones, contra
   valores de la app, almanaques y la base de datos de husos leída por Python.
 - **El banco** ([`tools/bench/`](tools/bench/)) prueba la ROM entera: fotos, sonido, carga
   del procesador, pila, y si despierta para lo que tiene que sonar.
@@ -213,6 +250,6 @@ Trampas de esta consola en las que se cayó una vez:
 
 ## Lo que falta
 
-- **Probarlo en la consola:** todo lo posterior a la fase 8. Lo que más, dormir y
-  despertar, el sonido por el altavoz y escribir la hora en un chip de verdad.
+- **Probar la fase 14 en la consola.** Por dónde empezar está en
+  [`SIGUIENTE.md`](SIGUIENTE.md).
 - **Una idea suelta:** el calendario del año entero con sus lunas.

@@ -8,8 +8,9 @@ from the start of a change to its end (DigitalClockView, 40.40).
   (leafAngle).
 - DRUM: a drum's turn, x 256: the step response of a damped spring, which
   goes six or seven per cent past and comes back (drumTurn).
-- SWEEP: the Lumitime's shutter, a share of a turn x 65536, accelerating
-  and decelerating (AccelerateDecelerateInterpolator).
+- SWEEP: the shutter that uncovers the lit bars, the Lumitime's, a share of
+  a turn x 65536, accelerating and decelerating
+  (AccelerateDecelerateInterpolator).
 """
 import math, sys
 

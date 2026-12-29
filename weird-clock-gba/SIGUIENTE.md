@@ -5,22 +5,25 @@ El port está completo ([`README.md`](README.md)) y las decisiones, en
 
 ## Lo que falta
 
-**Probar en la consola** lo que solo se ha visto en el emulador. Por orden de riesgo:
+**Probar en la consola** la ROM 14, que solo se ha visto en el emulador. Por orden de
+riesgo:
 
-1. Dormir: START y SELECT. Que se despierte con un botón y con la hora bien.
-2. A oscuras, con una alarma puesta para dentro de unos minutos: que suene.
-3. El sonido por el altavoz: START → Sonido, y A sobre cada fila.
-4. Poner en hora, apagar y encender: que la hora siga ahí.
-5. La Luna y los planetas viajando: que no haya tirones.
-6. Nochevieja: START → Sonido → Nochevieja → A.
-7. Una partida de una versión anterior: que las alarmas sigan, y que no pregunte el idioma.
-8. El primer arranque, sin partida: que pregunte una sola vez.
+1. Con la partida de la 13b: que las alarmas sigan, que no pregunte el idioma, y que en los
+   huecos libres aparezcan las de ejemplo, apagadas.
+2. Dormir: START y SELECT. Que se despierte con un botón y con la hora bien.
+3. A oscuras, con una alarma puesta para dentro de unos minutos: que suene.
+4. Los planetas por el altavoz: que lo que cantan suene limpio mientras se viaja.
+5. Que no haya tirones: el globo girado con A y la cruceta, los planetas y su tiempo
+   entero, el día corriendo en el reloj de sol.
+6. El aspecto claro (START → Noche → Aspecto): que se lea todo en esa pantalla.
+7. Una nota para hoy: que salga en su papel al volver a encender.
+8. Poner en hora, apagar y encender: que la hora siga ahí.
 
 **Una idea,** si se quiere seguir: el calendario del año entero con sus lunas.
 
 ## La revisión del 29 de diciembre
 
-Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
+Lo que salió al repasar la ROM 13b en la consola. Está hecho todo, en la 14.
 
 **Batería y sueño**
 
@@ -110,11 +113,13 @@ make shots wakes measure
 - Lo que se escriba en pantalla va en los dos idiomas, y a 12 y a 24 horas:
   `WITH="lang=1 hours12=1" ./tools/shots.sh build/weirdclock.gba build/shots_en`.
 
-La ROM tiene un tope propio de 4 MB, y la memoria externa está casi llena: las tres copias
-de la pantalla ocupan 225 de los 256 KB.
+La ROM pasa de los 4 MB y puede llegar a 32. Lo que está casi lleno es la memoria: en la
+externa, las tres copias de la pantalla ocupan 225 de los 256 KB; y en la interna los
+bucles de cada tarjeta se turnan (`gba/parts.c`).
 
 ## Lo acordado
 
-- La referencia es Weird Clock de Android 40.40 (`a982a8b`). Fuera quedan el módulo ETA, la
-  clave de Play Store y el reloj de un electrón.
+- La referencia es Weird Clock de Android 40.40 (`a982a8b`), y la 40.45 (`f8c1b08`) para la
+  inercia y todo el tiempo que hay. Fuera quedan el módulo ETA, la clave de Play Store y el reloj de un
+  electrón.
 - Se trabaja en la rama `claude/amazing-hopper-uv2q0p`, sin pull request mientras no se pida.
