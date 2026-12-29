@@ -35,6 +35,9 @@ static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? 
 void box_round(u16 *fb, Rect clip, Rect r, int rad, u16 c, int alpha);
 /* The same with a line of width Q8 round it, inside its edge. */
 void box_lined(u16 *fb, Rect clip, Rect r, int rad, int width, u16 line, u16 fill);
+/* And with a little of the line's light let in, three pixels of it: what has
+ * the cursor on it. */
+void box_lit(u16 *fb, Rect clip, Rect r, int rad, int width, u16 line, u16 fill);
 /* A disc, and a ring whose line is half wide either side of r; all Q8. */
 void disc_put(u16 *fb, Rect clip, int cx, int cy, int r, u16 c, int alpha);
 HOT void ring_put(u16 *fb, Rect clip, int cx, int cy, int r, int half, u16 c, int alpha);

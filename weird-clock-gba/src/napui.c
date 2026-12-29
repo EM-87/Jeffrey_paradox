@@ -50,7 +50,7 @@ static void night_sky(u16 *fb)
 static void draw_box(u16 *fb, Rect r, const char *name, const char *about, int on, int warn)
 {
     int x = (r.x0 + r.x1) / 2;
-    if (on) box_lined(fb, SCREEN, r, 7, 256, PRIMARY, CARD_UP);
+    if (on) box_lit(fb, SCREEN, r, 7, 256, PRIMARY, CARD_UP);
     else box_lined(fb, SCREEN, r, 7, 256, CARD_LINE, CARD);
     text_mid(fb, SCREEN, x, r.y0 + 14, name, &F_TEXT, on ? INK : INK_2);
     text_mid(fb, SCREEN, x, r.y0 + 27, about, &F_TINY, warn && on ? RED : on ? CYAN : INK_3);

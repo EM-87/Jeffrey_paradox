@@ -61,6 +61,51 @@ void box_lined(u16 *fb, Rect clip, Rect r, int rad, int width, u16 line, u16 fil
     box_round(fb, clip, in, rad - whole > 0 ? rad - whole : 0, fill, 256);
 }
 
+/* How much of the line there is so far in from the edge, of 256, both Q8:
+ * all of it, and then what it lets in, less and less. */
+#define LET_IN 72
+#define FADES (3 * 256)
+static int let_in(int deep, int width)
+{
+    int in = deep + 128 - width;                 /* the pixel's own far side */
+    if (in <= 0) return 256;
+    int left = FADES + 128 - in, glow = left <= 0 ? 0 : LET_IN * left / FADES * left / FADES;
+    return in >= 256 ? glow : 256 - in + (glow * in >> 8);
+}
+
+void box_lit(u16 *fb, Rect clip, Rect r, int rad, int width, u16 line, u16 fill)
+{
+    enum { DEEP = 5 };
+    u16 at[DEEP];
+    for (int k = 0; k < DEEP; k++) at[k] = blend(fill, line, let_in(k * 256 + 128, width));
+    fill_rect(fb, rect_clip((Rect){r.x0 + rad, r.y0 + DEEP, r.x1 - rad, r.y1 - DEEP}, clip), fill);
+    fill_rect(fb, rect_clip((Rect){r.x0 + DEEP, r.y0 + rad, r.x0 + rad, r.y1 - rad}, clip), fill);
+    fill_rect(fb, rect_clip((Rect){r.x1 - rad, r.y0 + rad, r.x1 - DEEP, r.y1 - rad}, clip), fill);
+    for (int k = 0; k < DEEP; k++) {
+        span(fb, clip, r.x0 + rad, r.x1 - rad, r.y0 + k, at[k], 256);
+        span(fb, clip, r.x0 + rad, r.x1 - rad, r.y1 - 1 - k, at[k], 256);
+    }
+    for (int y = r.y0 + rad; y < r.y1 - rad; y++)
+        for (int k = 0; k < DEEP; k++) {
+            if (y < clip.y0 || y >= clip.y1) break;
+            if (r.x0 + k >= clip.x0 && r.x0 + k < clip.x1) fb[y * SCR_W + r.x0 + k] = at[k];
+            if (r.x1 - 1 - k >= clip.x0 && r.x1 - 1 - k < clip.x1) fb[y * SCR_W + r.x1 - 1 - k] = at[k];
+        }
+    for (int j = 0; j < rad; j++)
+        for (int i = 0; i < rad; i++) {
+            int dx = (rad - i) * 256 - 128, dy = (rad - j) * 256 - 128;
+            int deep = rad * 256 - (int)isqrt((u32)(dx * dx + dy * dy)), cov = clamp256(deep + 128);
+            if (!cov) continue;
+            u16 c = blend(fill, line, let_in(deep < 128 ? 128 : deep, width));
+            const int xs[2] = {r.x0 + i, r.x1 - 1 - i}, ys[2] = {r.y0 + j, r.y1 - 1 - j};
+            for (int k = 0; k < 4; k++) {
+                int x = xs[k & 1], y = ys[k >> 1];
+                if (x < clip.x0 || x >= clip.x1 || y < clip.y0 || y >= clip.y1) continue;
+                fb[y * SCR_W + x] = blend(fb[y * SCR_W + x], c, cov);
+            }
+        }
+}
+
 void disc_put(u16 *fb, Rect clip, int cx, int cy, int r, u16 c, int alpha)
 {
     ring_put(fb, clip, cx, cy, 0, r, c, alpha);

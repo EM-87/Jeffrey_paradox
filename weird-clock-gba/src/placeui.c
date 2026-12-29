@@ -184,7 +184,8 @@ static void row_put(u16 *fb, int k, const PlaceUI *u, int home, long long utc, u
 static void answer(u16 *fb, Rect r, u32 secs, u32 now, const char *how, int on)
 {
     if (!form_part(fb, r, says_n(says(on, how), (int)(secs / 60)))) return;
-    box_lined(fb, SCREEN, r, 6, on ? 320 : 256, on ? PRIMARY : CARD_LINE, on ? CARD_UP : CARD);
+    if (on) box_lit(fb, SCREEN, r, 6, 320, PRIMARY, CARD_UP);
+    else box_lined(fb, SCREEN, r, 6, 256, CARD_LINE, CARD);
     int minute = (int)(secs % 86400u / 60);
     int days = (int)(secs / 86400u) - (int)(now / 86400u), mid = (r.x0 + r.x1) / 2;
     /* The time, and if it is another day there, which, beside it. */

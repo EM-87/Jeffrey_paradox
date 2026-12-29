@@ -127,8 +127,8 @@ void cal_draw_day(u16 *fb, const Month *m, int d, int cursor)
     Rect c = cal_cell(m->year, m->month, d);
     u16 card = cal_card(m->kind);
     fill_rect(fb, c, card);
-    if (cursor && m->kind == CAL_LATIN) box_lined(fb, SCREEN, c, 3, 256, minor_on(m->kind), mix(card, minor_on(m->kind), 80));
-    else if (cursor) box_lined(fb, SCREEN, c, 6, 256, PRIMARY, m->kind == CAL_PLAIN ? mix(card, PRIMARY, 60) : mix(CARD_UP, PRIMARY, 20));
+    if (cursor && m->kind == CAL_LATIN) box_lit(fb, SCREEN, c, 3, 256, minor_on(m->kind), mix(card, minor_on(m->kind), 80));
+    else if (cursor) box_lit(fb, SCREEN, c, 6, 256, PRIMARY, m->kind == CAL_PLAIN ? mix(card, PRIMARY, 60) : mix(CARD_UP, PRIMARY, 20));
     put_day(fb, m, d, c);
 }
 

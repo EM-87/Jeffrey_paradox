@@ -197,7 +197,8 @@ Rect form_card_rect(int row)
 
 void form_card(u16 *fb, int row, int on)
 {
-    box_lined(fb, SCREEN, form_card_rect(row), 8, on ? 320 : 256, on ? PRIMARY : CARD_LINE, on ? CARD_UP : CARD);
+    if (on) box_lit(fb, SCREEN, form_card_rect(row), 8, 320, PRIMARY, CARD_UP);
+    else box_lined(fb, SCREEN, form_card_rect(row), 8, 256, CARD_LINE, CARD);
 }
 
 int form_card_hour(u16 *fb, int row, int x, int minute, u16 ink)
@@ -235,7 +236,7 @@ void form_empty(u16 *fb, int icon, const char *line, const char *how)
 
 /* ---- forms -------------------------------------------------------------------- */
 
-void form_cursor(u16 *fb, Rect r) { box_lined(fb, SCREEN, r, 5, 256, PRIMARY, CARD_UP); }
+void form_cursor(u16 *fb, Rect r) { box_lit(fb, SCREEN, r, 5, 256, PRIMARY, CARD_UP); }
 
 void form_row(u16 *fb, Rect r, const char *name, const char *value, int on, int dim)
 {

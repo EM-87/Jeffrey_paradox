@@ -89,7 +89,9 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
 - [x] Tictac, bip y tarjetas, encendidos de fábrica.
 - [x] Nochevieja, escondida: sin ajuste y siempre puesta. En español con uvas; en inglés,
   cuenta atrás y confeti.
-- [ ] Un resplandor hacia dentro, muy suave, en la casilla elegida.
+- [x] Un resplandor hacia dentro, muy suave, en la casilla elegida (`box_lit`, en
+  `src/shape.c`): tres píxeles que se apagan, en todas las listas, los editores y los
+  calendarios. También es un experimento: `LET_IN` a cero lo quita.
 
 ## Antes de dar algo por bueno
 

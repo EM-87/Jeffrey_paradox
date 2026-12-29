@@ -1798,9 +1798,49 @@ static void test_saturn(void)
     CHECK(wrong == 0);
 }
 
+/* The box with the cursor on it: as the plain one but for the light that its
+ * line lets in, which only goes down from the edge in, is gone in four
+ * pixels and is the same all round; and nothing of it out of the box, or of
+ * what it is given to draw in. */
+static void lit_boxes(void)
+{
+    static const struct { Rect r; int rad, width; } OF[] = {
+        {{4, 22, 236, 64}, 8, 320}, {{10, 30, 143, 45}, 5, 256}, {{120, 20, 157, 47}, 5, 256}, {{30, 40, 61, 60}, 6, 256}, {{30, 40, 60, 60}, 3, 256}};
+    int ok = 1;
+    for (int k = 0; k < 5; k++) {
+        const Rect r = OF[k].r;
+        fill_rect(fb_a, FULL, 0);
+        fill_rect(fb_b, FULL, 0);
+        box_lined(fb_a, FULL, r, OF[k].rad, OF[k].width, 0x7FFF, 0x1084);
+        box_lit(fb_b, FULL, r, OF[k].rad, OF[k].width, 0x7FFF, 0x1084);
+        for (int y = 0; y < SCR_H; y++)
+            for (int x = 0; x < SCR_W; x++) {
+                int a = fb_a[y * SCR_W + x] & 31, b = fb_b[y * SCR_W + x] & 31;
+                int in = x - r.x0 < r.x1 - 1 - x ? x - r.x0 : r.x1 - 1 - x, down = y - r.y0 < r.y1 - 1 - y ? y - r.y0 : r.y1 - 1 - y;
+                if (in < 0 || down < 0) { ok &= !b; continue; }
+                /* The corner's own middle is as deep as it gets. */
+                int deep = in < down ? in : down;
+                if (deep >= 5 && (in >= OF[k].rad || down >= OF[k].rad)) ok &= b == 4;
+                ok &= b >= a - 3 && b <= a + 9;
+                ok &= fb_b[y * SCR_W + x] == fb_b[(r.y0 + r.y1 - 1 - y) * SCR_W + r.x0 + r.x1 - 1 - x];
+                if (down >= OF[k].rad && in > 0 && in < 8) ok &= b <= (fb_b[y * SCR_W + x + (x - r.x0 < r.x1 - 1 - x ? -1 : 1)] & 31);
+            }
+        ok &= (fb_b[(r.y0 + r.y1) / 2 * SCR_W + r.x0] & 31) == 31 && (fb_b[(r.y0 + r.y1) / 2 * SCR_W + r.x0 + 2] & 31) > 4;
+        /* As much of it as there is room for. */
+        const Rect c = {r.x0 + 3, r.y0 + 2, r.x1 - 7, r.y1 - 4};
+        fill_rect(fb_a, FULL, 0);
+        box_lit(fb_a, c, r, OF[k].rad, OF[k].width, 0x7FFF, 0x1084);
+        for (int y = 0; y < SCR_H; y++)
+            for (int x = 0; x < SCR_W; x++)
+                ok &= fb_a[y * SCR_W + x] == (x >= c.x0 && x < c.x1 && y >= c.y0 && y < c.y1 ? fb_b[y * SCR_W + x] : 0);
+    }
+    CHECK(ok);
+}
+
 static void test_shapes(void)
 {
     u32 seed = 12345;
+    lit_boxes();
 #define RND(n) ((int)((seed = seed * 1103515245u + 12345u) >> 8) % (n))
     int worst = 0;
     for (int n = 0; n < 300; n++) {

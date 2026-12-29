@@ -20,7 +20,8 @@ int hello_place(void) { return lang == ENGLISH ? place_named("Londres") : PLACE_
 static void language(u16 *fb, Rect r, const char *name, int on)
 {
     if (!form_part(fb, r, (u32)on + 1)) return;
-    box_lined(fb, SCREEN, r, 8, on ? 320 : 256, on ? PRIMARY : CARD_LINE, on ? CARD_UP : CARD);
+    if (on) box_lit(fb, SCREEN, r, 8, 320, PRIMARY, CARD_UP);
+    else box_lined(fb, SCREEN, r, 8, 256, CARD_LINE, CARD);
     text_mid(fb, SCREEN, (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 + 5, name, &F_BOLD, on ? INK : INK_2);
 }
 
