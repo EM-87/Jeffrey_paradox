@@ -9251,7 +9251,7 @@ class ClockView @JvmOverloads constructor(
             facePath, zodiacShown, resources,
             future, breathing, restedMs, sweptMs, if (ringLight.on) ringLight.lit else null
         )
-        moment?.let { DeepDial.draw(canvas, cx, cy, r, deepTheme(), facePath, fade, it, ::longitudeInDeep) }
+        moment?.let { DeepDial.draw(canvas, resources, cx, cy, r, deepTheme(), facePath, fade, it, ::longitudeInDeep) }
         // A work not told of breathes, which takes frames, for a while.
         if (restedAt != 0L && FutureDial.breathes(restedMs)) postInvalidateOnAnimation()
         // A century gone by under a finger is felt, as an hour is on a dial.

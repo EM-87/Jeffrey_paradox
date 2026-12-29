@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import com.em87.weirdclock.DeepTime.Station
 import com.em87.weirdclock.DeepTime.over
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
 
@@ -35,9 +36,9 @@ internal class DeepSky(private val clock: () -> Long) {
     private var again = false
     private var over = false
 
-    /** Where it stood the frame before; and the last of them it has gone by, to be felt. */
+    /** Where it stood the frame before; and where it stood when it was last asked what had gone by. */
     private var stoodAt = 0.0
-    private var passed = 0
+    private var felt = 0.0
 
     /** Whether the sky is anywhere but at its calendar. */
     fun away(): Boolean = road.away() || told != null
@@ -95,10 +96,12 @@ internal class DeepSky(private val clock: () -> Long) {
 
     /** Whether it has gone by one of them since this was last asked, for whoever turns it to feel. */
     fun goneBy(): Boolean {
-        val at = floor(road.at() + 1e-6).toInt()
-        if (at == passed) return false
-        passed = at
-        return true
+        val by = between(felt, road.at())
+        val on = felt + by
+        val last = if (by > 0) floor(on + 1e-6) else ceil(on - 1e-6)
+        val gone = if (by > 0) last > felt + 1e-6 else by < 0 && last < felt - 1e-6
+        felt = road.at()
+        return gone
     }
 
     /** Whether it has come to rest on one of them just now, for it to be said: once each time. */
@@ -119,7 +122,7 @@ internal class DeepSky(private val clock: () -> Long) {
         said = null
         over = false
         stoodAt = 0.0
-        passed = 0
+        felt = 0.0
     }
 
     /** For the tests: wherever it was going, there, and what happens there over. */

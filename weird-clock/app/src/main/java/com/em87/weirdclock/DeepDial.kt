@@ -1,18 +1,21 @@
 package com.em87.weirdclock
 
+import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LightingColorFilter
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import com.em87.weirdclock.DeepGlobe.World
 import com.em87.weirdclock.DeepTime.Station
 import com.em87.weirdclock.DeepTime.over
 import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.ln
@@ -32,9 +35,9 @@ import kotlin.math.sqrt
  * stands still is not drawn again.
  *
  * Symbols, as the orbits are. The planets are as big as a dot has to be to
- * be seen, and the one something happens to is brought nearer while it does;
- * the giant Sun is as wide as the ring of the Earth because that is how far
- * it gets.
+ * be seen, and the one something happens to is brought nearer while it does,
+ * and is a globe with its map on it, see [DeepGlobe]; the giant Sun is as
+ * wide as the ring of the Earth because that is how far it gets.
  */
 internal object DeepDial {
 
@@ -63,7 +66,8 @@ internal object DeepDial {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val points = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-    private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; isDither = true }
+    private val picture = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val oval = RectF()
 
     /** How much of the sky at [s] is not the calendar's, at its zoom. */
@@ -74,11 +78,13 @@ internal object DeepDial {
      * [face]; [longitudeOf] says where the calendar left the planets.
      */
     fun draw(
-        canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, face: Path, fade: Float,
+        canvas: Canvas, resources: Resources, cx: Float, cy: Float, r: Float, theme: ClockTheme, face: Path, fade: Float,
         at: Moment, longitudeOf: (Orrery.Body) -> Double
     ) {
         val a = ((1.0 - DeepTime.calendarShare(at.s)) * fade).toFloat()
         if (a <= 0.004f) return
+        val sheet = DeepGlobe.sheet(resources)
+        picture.colorFilter = if (theme.dimmed) LightingColorFilter(night(Color.WHITE, theme) and 0xFFFFFF, 0) else null
         canvas.save()
         canvas.clipPath(face)
         fill.color = mix(theme.face, Color.BLACK, over(DeepTime.wrapped(at.s), 8.5, 10.0).toFloat())
@@ -91,20 +97,14 @@ internal object DeepDial {
             drawDisc(canvas, cx, cy, r, theme, at, a)
             drawVeil(canvas, cx, cy, r, theme, at, a)
             drawOrbits(canvas, cx, cy, r, theme, at, a)
-            drawSun(canvas, cx, cy, r, theme, at, a)
-            drawBodies(canvas, cx, cy, r, theme, at, a, longitudeOf)
+            drawSun(canvas, sheet, cx, cy, r, theme, at, a)
+            drawBodies(canvas, sheet, cx, cy, r, theme, at, a, longitudeOf)
             drawStarGoingBy(canvas, cx, cy, r, theme, at, a)
             drawHole(canvas, cx, cy, r, theme, at, a)
         }
-        if (fog > 0f) drawFog(canvas, cx, cy, r, theme, face, DeepTime.heat(at.s).toFloat(), a * fog)
+        if (fog > 0f) drawFog(canvas, sheet, cx, cy, r, theme, face, DeepTime.heat(at.s).toFloat(), a, fog)
         val begun = DeepTime.begun(at.s).toFloat()
-        if (begun > 0f) {
-            for (n in 3 downTo 0) {
-                fill.color = night(Color.WHITE, theme)
-                fill.alpha = (255 * a * if (n == 0) 1f else 0.28f).toInt()
-                canvas.drawCircle(cx, cy, r * 1.06f * begun * (1f + 0.07f * n), fill)
-            }
-        }
+        if (begun > 0f) glow(canvas, cx, cy, r * 1.32f * begun, night(Color.WHITE, theme), a, solid = 0.8f)
         drawRail(canvas, cx, cy, r, theme, at.s, a, maxOf(fog, begun))
         canvas.restore()
     }
@@ -145,32 +145,67 @@ internal object DeepDial {
         canvas.drawCircle(x, y, r * 0.0175f, fill)
     }
 
+    // ------------------------------------------------------------- light
+
+    /** Light round a point, or a ball of it: whole out to [solid] of the way, and from there down to nothing without an edge to be seen. */
+    private fun glow(canvas: Canvas, x: Float, y: Float, radius: Float, colour: Int, a: Float, solid: Float = 0f) {
+        if (radius < 0.5f || a <= 0.002f) return
+        val c = colour and 0xFFFFFF
+        for (n in 0..4) {
+            glowColours[n] = ((255 * a.coerceAtMost(1f) * GLOW_LIGHT[n]).toInt() shl 24) or c
+            glowStops[n] = solid + (1f - solid) * n / 4f
+        }
+        shade.shader = RadialGradient(x, y, radius, glowColours, glowStops, Shader.TileMode.CLAMP)
+        shade.alpha = 255
+        canvas.drawCircle(x, y, radius, shade)
+        shade.shader = null
+    }
+
+    private val glowColours = IntArray(5)
+    private val glowStops = FloatArray(5)
+    private val GLOW_LIGHT = floatArrayOf(1f, 0.84f, 0.5f, 0.17f, 0f)
+
+    /** A globe of [DeepGlobe]'s, as wide as [radius] each way. */
+    private fun put(canvas: Canvas, map: Bitmap, x: Float, y: Float, radius: Float, a: Float) {
+        if (a <= 0.002f) return
+        picture.alpha = (255 * a.coerceAtMost(1f)).toInt()
+        oval.set(x - radius, y - radius, x + radius, y + radius)
+        canvas.drawBitmap(map, null, oval, picture)
+    }
+
+    /** The one something happens to, what falls on it, its moon, and what is as wide as the sky. */
+    private val globe by lazy { DeepGlobe.Ball(176) }
+    private val falling by lazy { DeepGlobe.Ball(72) }
+    private val moon by lazy { DeepGlobe.Ball(56) }
+    private val wide by lazy { DeepGlobe.Ball(224) }
+
     // ----------------------------------------------- the beginning, all light
 
     /**
      * Nothing but light: white, and as it cools down to three thousand
      * degrees the colour of a lamp's wire. By then it is not the same all
      * over, by a part in a hundred thousand: it is what everything there is
-     * grew from, and shown here as much more than it is, as it always is.
+     * grew from. What is drawn is what there is, as WMAP found it all over
+     * the sky, with the cold spot of Eridanus not far from the middle; shown, as it
+     * always is, as much more than it is. And as it goes it goes red.
      */
-    private fun drawFog(canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, face: Path, heat: Float, a: Float) {
+    private fun drawFog(
+        canvas: Canvas, sheet: IntArray, cx: Float, cy: Float, r: Float, theme: ClockTheme, face: Path, heat: Float, a: Float, fog: Float
+    ) {
         val warm = if (heat < 0.5f) mix(LAMP, LAMP_HOT, heat * 2f) else mix(LAMP_HOT, Color.WHITE, heat * 2f - 1f)
         fill.color = night(warm, theme)
-        fill.alpha = (255 * a).toInt()
+        fill.alpha = (255 * a * fog).toInt()
         canvas.drawPath(face, fill)
         val seen = 1f - (heat * 2.4f).coerceAtMost(1f)
-        if (seen <= 0f) return
-        for (n in 0 until SPOTS) {
-            fill.color = night(if (n % 2 == 0) 0xFFFFE2B8.toInt() else 0xFFE07A2E.toInt(), theme)
-            val x = cx + r * spots[n * 3]
-            val y = cy + r * spots[n * 3 + 1]
-            val size = r * spots[n * 3 + 2]
-            for (k in 1..3) {
-                fill.alpha = (17 * a * seen).toInt()
-                canvas.drawCircle(x, y, size * k / 3f, fill)
-            }
-        }
+        // A little more than the dial, for the edge of the ball not to be in it.
+        if (seen > 0f) put(canvas, wide.look(FIRST_LIGHT, sheet), cx, cy, r * 1.09f, a * fog * seen)
+        if (fog >= 1f) return
+        fill.color = night(0xFF5E1206.toInt(), theme)
+        fill.alpha = (255 * a * fog * (1f - fog)).toInt()
+        canvas.drawPath(face, fill)
     }
+
+    private val FIRST_LIGHT = DeepGlobe.Look(World.FIRST_LIGHT, flat = true)
 
     // ----------------------------------------------------- stars, galaxies
 
@@ -254,13 +289,11 @@ internal object DeepDial {
         canvas.save()
         canvas.translate(x, y)
         canvas.rotate(turn)
-        for (k in 7 downTo 1) {
-            val reach = radius * 0.115f * k
-            fill.color = night(mix(0xFFFFE6B8.toInt(), 0xFF6D86C8.toInt(), k / 7f), theme)
-            fill.alpha = (15 * a).toInt()
-            oval.set(-reach, -reach * (tilt + 0.1f), reach, reach * (tilt + 0.1f))
-            canvas.drawOval(oval, fill)
-        }
+        canvas.save()
+        canvas.scale(1f, tilt + 0.08f)
+        glow(canvas, 0f, 0f, radius * 1.02f, night(0xFF6D86C8.toInt(), theme), 0.17f * a)
+        glow(canvas, 0f, 0f, radius * 0.42f, night(0xFFFFE2B4.toInt(), theme), 0.42f * a)
+        canvas.restore()
         for (group in 0..2) {
             val from = GROUPS[group]
             val until = GROUPS[group + 1]
@@ -312,19 +345,24 @@ internal object DeepDial {
     private fun drawDisc(canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, at: Moment, a: Float) {
         val there = DeepTime.disc(at.s).toFloat() * a
         if (there <= 0f) return
-        stroke.strokeWidth = r * 0.036f
         for (n in 0 until RINGS) {
-            val out = 0.07f + 0.86f * n / RINGS
+            val out = (n + 0.5f) / RINGS
             // Swept clean where a planet has come together.
             var left = 1f
             for (body in Orrery.planets) {
                 val off = abs(out - Orrery.ringFraction(body) * ZOOM)
-                if (off < 0.045f) left = minOf(left, 1f - DeepTime.thereIs(body, at.s).toFloat() * (1f - off / 0.045f))
+                if (off < 0.05f) left = minOf(left, 1f - DeepTime.thereIs(body, at.s).toFloat() * (1f - off / 0.05f))
             }
-            stroke.color = night(mix(0xFFFFC27A.toInt(), 0xFF7A4630.toInt(), sqrt(out)), theme)
-            stroke.alpha = (118 * there * left * grain[n] * (1.12f - out)).toInt().coerceIn(0, 255)
-            canvas.drawCircle(cx, cy, r * out, stroke)
+            val edge = ((0.95f - out) / 0.2f).coerceIn(0f, 1f) * (out / 0.07f).coerceIn(0f, 1f)
+            val light = 0.62f * there * left * grain[n] * (1.1f - 0.72f * out) * edge
+            discColours[n] = ((255 * light).toInt().coerceIn(0, 255) shl 24) or
+                (night(mix(0xFFFFC27A.toInt(), 0xFF7A4630.toInt(), sqrt(out)), theme) and 0xFFFFFF)
+            discStops[n] = out
         }
+        shade.shader = RadialGradient(cx, cy, r, discColours, discStops, Shader.TileMode.CLAMP)
+        shade.alpha = 255
+        canvas.drawCircle(cx, cy, r, shade)
+        shade.shader = null
         var used = 0
         for (n in 0 until MOTES) {
             val out = 0.09 + 0.8 * abs(motes[n * 3])
@@ -338,22 +376,39 @@ internal object DeepDial {
         canvas.drawPoints(scratch, 0, used, points)
     }
 
+    private val discColours = IntArray(RINGS)
+    private val discStops = FloatArray(RINGS)
+
     /** What the Sun lets go of at the end: thin, and gone in no time. */
     private fun drawVeil(canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, at: Moment, a: Float) {
         val shows = DeepTime.veilShows(at.s).toFloat() * a
         if (shows <= 0f) return
         val out = r * (0.36f + 0.62f * DeepTime.veil(at.s).toFloat())
-        for (n in 0 until 9) {
-            val back = n / 8f
-            stroke.color = night(mix(0xFFFF7B5C.toInt(), 0xFF6FE0D2.toInt(), back), theme)
-            stroke.strokeWidth = r * 0.05f
-            stroke.alpha = (58 * shows * (1f - 0.7f * abs(back - 0.35f))).toInt()
-            canvas.drawCircle(cx, cy, out * (1f - 0.075f * n), stroke)
+        for (n in VEIL_STOPS.indices) {
+            veilColours[n] = ((255 * shows * VEIL_LIGHT[n]).toInt() shl 24) or (night(VEIL_COLOURS[n], theme) and 0xFFFFFF)
         }
-        fill.color = night(0xFF6FE0D2.toInt(), theme)
-        fill.alpha = (16 * shows).toInt()
-        canvas.drawCircle(cx, cy, out * 0.5f, fill)
+        shade.shader = RadialGradient(cx, cy, out * 1.04f, veilColours, VEIL_STOPS, Shader.TileMode.CLAMP)
+        shade.alpha = 255
+        canvas.drawCircle(cx, cy, out * 1.04f, shade)
+        shade.shader = null
+        // In threads, as they are.
+        points.color = night(0xFFFFB79A.toInt(), theme)
+        points.strokeWidth = r * 0.004f
+        for (n in 0 until MOTES) {
+            val far = out * (0.6f + 0.36f * abs(motes[n * 3]))
+            val angle = motes[n * 3 + 1] * PI
+            points.alpha = (120 * shows * abs(motes[n * 3 + 2])).toInt()
+            canvas.drawPoint(cx + (far * cos(angle)).toFloat(), cy + (far * sin(angle)).toFloat(), points)
+        }
     }
+
+    /** From the middle of it out: green where it is lit hardest, and red at the edge. */
+    private val VEIL_STOPS = floatArrayOf(0f, 0.38f, 0.56f, 0.7f, 0.82f, 0.9f, 1f)
+    private val VEIL_LIGHT = floatArrayOf(0.1f, 0.13f, 0.34f, 0.3f, 0.42f, 0.2f, 0f)
+    private val VEIL_COLOURS = intArrayOf(
+        0xFF6FE0D2.toInt(), 0xFF6FE0D2.toInt(), 0xFF6FE0D2.toInt(), 0xFFB0B49C.toInt(), 0xFFFF8A66.toInt(), 0xFFE0523C.toInt(), 0xFFB03A30.toInt()
+    )
+    private val veilColours = IntArray(VEIL_STOPS.size)
 
     private fun drawOrbits(canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, at: Moment, a: Float) {
         val held = 1f - DeepTime.adrift(at.s).toFloat()
@@ -372,36 +427,37 @@ internal object DeepDial {
 
     // --------------------------------------------------------------- the Sun
 
-    private fun drawSun(canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, at: Moment, a: Float) {
+    private fun drawSun(canvas: Canvas, sheet: IntArray, cx: Float, cy: Float, r: Float, theme: ClockTheme, at: Moment, a: Float) {
         val light = DeepTime.sunLight(at.s).toFloat() * a
         if (light <= 0f) return
         // The last total eclipse is one the Moon does not make: brought near to be seen.
         val eclipse = if (at.told == Station.ECLIPSE) at.shows else 0f
-        val size = r * SUN * DeepTime.sunSize(at.s).toFloat() * (1f + 1.35f * eclipse)
+        val size = r * SUN * DeepTime.sunSize(at.s).toFloat() * (1f + 1.6f * eclipse)
         val red = DeepTime.sunRed(at.s).toFloat()
         val white = DeepTime.sunWhite(at.s).toFloat()
-        val limb = mix(mix(OrreryDial.sunColour(theme), night(0xFFDB3D17.toInt(), theme), red), night(0xFFF2F7FF.toInt(), theme), white)
-        val heart = mix(mix(OrreryDial.sunColour(theme), night(0xFFFFB347.toInt(), theme), red), night(Color.WHITE, theme), white)
-        val swollen = ((size / r - 0.09f) / 0.2f).coerceIn(0f, 1f)
-        fill.color = limb
-        fill.alpha = (60 * light).toInt()
-        canvas.drawCircle(cx, cy, size * (1.75f - 0.62f * swollen), fill)
+        val colour = mix(mix(OrreryDial.sunColour(theme), night(0xFFE8531E.toInt(), theme), red), night(0xFFF2F7FF.toInt(), theme), white)
+        val swollen = maxOf(((size / r - 0.09f) / 0.2f).coerceIn(0f, 1f), eclipse)
+        fill.color = colour
+        fill.alpha = (60 * light * (1f - swollen)).toInt()
+        canvas.drawCircle(cx, cy, size * 1.75f, fill)
+        glow(canvas, cx, cy, size * (2.6f - 1.2f * swollen), colour, 0.62f * light * maxOf(swollen, white), solid = 0.34f + 0.3f * swollen)
         fill.alpha = (255 * light).toInt()
         canvas.drawCircle(cx, cy, size, fill)
-        // A giant is seen into: brighter to the middle, and no edge to speak of.
-        if (red > 0f || swollen > 0f) for (n in 1..7) {
-            fill.color = mix(limb, heart, n / 7f)
-            fill.alpha = (150 * light).toInt()
-            canvas.drawCircle(cx, cy, size * (1f - 0.125f * n), fill)
+        // A giant is seen into: a few cells of it, each wider than the Sun it
+        // was, and no edge to speak of.
+        if (red > 0f && size > r * 0.07f) {
+            canvas.save()
+            canvas.rotate((-at.s * 70.0 % 360.0).toFloat(), cx, cy)
+            put(canvas, wide.look(GIANT, sheet), cx, cy, size * 1.01f, light * red)
+            canvas.restore()
         }
         if (at.told == Station.GIANT && at.shows > 0f) {
             // The Earth, going: a spark in the edge of it, and then not.
             val left = (1f - over(at.toldMs.toDouble(), 300.0, 3_000.0).toFloat()) * at.shows
             val x = cx + size * 0.93f * cos(0.7f)
             val y = cy - size * 0.93f * sin(0.7f)
-            fill.color = night(0xFFFFF0C8.toInt(), theme)
-            fill.alpha = (70 * left * a).toInt()
-            canvas.drawCircle(x, y, r * 0.05f, fill)
+            glow(canvas, x, y, r * 0.09f, night(0xFFFFF0C8.toInt(), theme), 0.75f * left * a)
+            fill.color = night(0xFFFFF6DC.toInt(), theme)
             fill.alpha = (255 * left * a).toInt()
             canvas.drawCircle(x, y, r * 0.02f * left, fill)
         }
@@ -415,10 +471,12 @@ internal object DeepDial {
         }
     }
 
+    private val GIANT = DeepGlobe.Look(World.GIANT, lat = 12f, lon = 20f)
+
     // ----------------------------------------------------------- the planets
 
     private fun drawBodies(
-        canvas: Canvas, cx: Float, cy: Float, r: Float, theme: ClockTheme, at: Moment, a: Float, longitudeOf: (Orrery.Body) -> Double
+        canvas: Canvas, sheet: IntArray, cx: Float, cy: Float, r: Float, theme: ClockTheme, at: Moment, a: Float, longitudeOf: (Orrery.Body) -> Double
     ) {
         val near = subject(at.told)
         val lit = a * DeepTime.daylight(at.s).toFloat()
@@ -442,9 +500,9 @@ internal object DeepDial {
                 there *= 1f - matter
             }
             if (mine) {
-                val radius = dot + (r * CLOSE - dot) * at.shows
-                Globe(canvas, x, y, radius, angle, r, theme, at, lit).draw(body)
-                if (body == Orrery.Body.EARTH) drawMoon(canvas, x, y, dot, radius, r, theme, at, lit, longitudeOf)
+                val radius = dot + (nearRadius(body, r, ring) - dot) * at.shows
+                Globe(canvas, sheet, x, y, radius, angle, r, theme, at, lit).draw(body)
+                if (body == Orrery.Body.EARTH) drawMoon(canvas, sheet, x, y, radius, at.shows, angle, r, theme, at, lit, longitudeOf)
                 continue
             }
             val dim = lit * there * (if (near != null) 1f - 0.5f * at.shows else 1f)
@@ -472,8 +530,14 @@ internal object DeepDial {
                 oval.set(x - dot * 2f, y - dot * 0.6f, x + dot * 2f, y + dot * 0.6f)
                 if (stroke.alpha > 0) canvas.drawOval(oval, stroke)
             }
-            if (body == Orrery.Body.EARTH) drawMoon(canvas, x, y, dot, dot, r, theme, at, dim, longitudeOf)
+            if (body == Orrery.Body.EARTH) drawMoon(canvas, sheet, x, y, dot, 0f, angle, r, theme, at, dim, longitudeOf)
         }
+    }
+
+    /** How big it is brought near: clear of the Sun on one side and of the ring of all there is on the other, and Saturn with its own. */
+    private fun nearRadius(body: Orrery.Body, r: Float, ring: Float): Float {
+        val room = r * (RAIL - 0.035f) - ring
+        return minOf(r * CLOSE, ring - r * 0.08f, if (body == Orrery.Body.SATURN) room / RINGS_OUT else room)
     }
 
     /** Where round the Sun [body] is there, from where the calendar left it. */
@@ -551,17 +615,20 @@ internal object DeepDial {
     }
 
     /**
-     * The Moon round the Earth, a [dot] the Earth's and [radius] what that is
-     * drawn at now: before it was made nothing, and at the station it is made
-     * at, what was thrown up coming together.
+     * The Moon round the Earth, that is a [radius] wide and brought so
+     * [near]: before it was made nothing, and at the station it is made at,
+     * what was thrown up coming together. Near, it is as big as it is against
+     * the Earth, if not as far off as it is by a long way.
      */
     private fun drawMoon(
-        canvas: Canvas, x: Float, y: Float, dot: Float, radius: Float, r: Float, theme: ClockTheme, at: Moment, a: Float,
-        longitudeOf: (Orrery.Body) -> Double
+        canvas: Canvas, sheet: IntArray, x: Float, y: Float, radius: Float, near: Float, sunAngle: Double, r: Float, theme: ClockTheme,
+        at: Moment, a: Float, longitudeOf: (Orrery.Body) -> Double
     ) {
-        val nearer = radius / dot.coerceAtLeast(1e-3f)
-        val ring = Orrery.MOON_RING * r * zoomAt(at.s) * DeepTime.moonOut(at.s).toFloat() * (1f + (nearer - 1f) * 0.62f)
-        val size = OrreryDial.dotRadius(Orrery.Body.MOON, r, zoomAt(at.s)) * (1f + (nearer - 1f) * 0.38f)
+        val out = DeepTime.moonOut(at.s).toFloat()
+        val far = Orrery.MOON_RING * r * zoomAt(at.s) * out
+        val ring = far + (radius * MOON_NEAR * out - far) * near
+        val dot = OrreryDial.dotRadius(Orrery.Body.MOON, r, zoomAt(at.s))
+        val size = dot + (radius * MOON_SIZE - dot) * near
         val turned = DeepTime.turns(at.s) * 360.0 * (365.25 / Orrery.periodDays(Orrery.Body.MOON))
         val angle = Math.toRadians(longitudeOf(Orrery.Body.MOON) + turned)
         var there = DeepTime.thereIs(Orrery.Body.MOON, at.s).toFloat()
@@ -570,26 +637,26 @@ internal object DeepDial {
             val gathered = over(since, 900.0, 3_700.0).toFloat()
             val thrown = over(since, 0.0, 900.0).toFloat()
             points.color = night(0xFFFFB070.toInt(), theme)
-            points.alpha = (225 * a * at.shows * (1f - 0.9f * gathered)).toInt()
-            points.strokeWidth = r * 0.0065f
+            points.alpha = (235 * a * at.shows * (1f - 0.9f * gathered)).toInt()
+            points.strokeWidth = r * 0.0075f
             for (n in 0 until MOTES) {
                 val from = motes[n * 3 + 1] * PI + since / 1_500.0
                 val to = from + turnTo(from, angle) * gathered
-                val out = (radius + (ring - radius) * thrown) * (1f + 0.26f * motes[n * 3] * (1f - gathered))
-                canvas.drawPoint(x + (out * cos(to)).toFloat(), y - (out * sin(to)).toFloat(), points)
+                val off = (radius + (ring - radius) * thrown) * (1f + 0.2f * motes[n * 3] * (1f - gathered))
+                canvas.drawPoint(x + (off * cos(to)).toFloat(), y - (off * sin(to)).toFloat(), points)
             }
             there = maxOf(there, gathered * at.shows)
         }
         if (there <= 0f) return
         val swept = abs(at.went * TURN_DEGREES * 13.37)
-        val wide = Math.toDegrees(2.0 * size / ring)
+        val across = Math.toDegrees(2.0 * size / ring)
         stroke.color = theme.minorTick
         stroke.alpha = (62 * a * there).toInt()
         stroke.strokeWidth = r * 0.0028f
         canvas.drawCircle(x, y, ring, stroke)
-        if (swept > wide) {
+        if (swept > across) {
             stroke.color = OrreryDial.colourOf(Orrery.Body.MOON, theme)
-            stroke.alpha = (255 * a * there * (wide / (swept + wide)).coerceAtLeast(wide / 360.0).pow(1.0 / 2.2)).toInt()
+            stroke.alpha = (255 * a * there * (across / (swept + across)).coerceAtLeast(across / 360.0).pow(1.0 / 2.2)).toInt()
             stroke.strokeWidth = size * 2f
             canvas.drawCircle(x, y, ring, stroke)
             return
@@ -598,8 +665,14 @@ internal object DeepDial {
         val my = y - (ring * sin(angle)).toFloat()
         val young = 1f - over(DeepTime.wrapped(at.s), -13.0, -12.2).toFloat()
         fill.color = mix(OrreryDial.colourOf(Orrery.Body.MOON, theme), night(0xFFE8703A.toInt(), theme), young * 0.75f)
-        fill.alpha = (255 * a * there).toInt()
+        fill.alpha = (255 * a * there * (1f - near)).toInt()
         canvas.drawCircle(mx, my, size * sqrt(there), fill)
+        if (near <= 0f) return
+        val look = DeepGlobe.Look(
+            World.MOLTEN, World.MOON, 1f - young, lat = 4f, lon = 8f,
+            sunX = (-cos(sunAngle) * LIT_ACROSS).toFloat(), sunY = (sin(sunAngle) * LIT_ACROSS).toFloat(), sunZ = LIT_NEAR
+        )
+        put(canvas, moon.look(look, sheet), mx, my, size * sqrt(there), a * there * near)
     }
 
     /** The short way round from one angle to another. */
@@ -614,177 +687,207 @@ internal object DeepDial {
 
     // ---------------------------------------------------- one of them, near
 
+    /** Where on a world what is told of happens, north and east; and whether it is to be seen by night. */
+    private class Place(val lat: Double, val lon: Double, val byNight: Boolean = false)
+
+    /** Where it is, if it is anywhere. The crater of the dinosaurs is where its rock was then: sixty-six million years have carried it west. */
+    private fun placeOf(told: Station?): Place? = when (told) {
+        Station.MOON -> Place(6.0, -14.0)
+        Station.URANUS -> Place(8.0, 0.0)
+        Station.HELLAS -> Place(-42.4, 70.5)
+        Station.CALORIS -> Place(31.5, 162.7)
+        Station.VREDEFORT -> Place(8.0, 34.0)
+        Station.CHICXULUB -> Place(24.9, -62.1)
+        Station.PEOPLE -> Place(31.9, -8.9, byNight = true)
+        Station.ARIZONA -> Place(35.0, -111.0)
+        Station.TEMPLE -> Place(37.2, 38.9, byNight = true)
+        else -> null
+    }
+
+    /** And from over where it is looked at, if it is about the whole of it: turned to the light, but for the ones that are seen from the side of what goes round them. */
+    private fun middleOf(told: Station?): Place = when (told) {
+        Station.LIFE -> Place(2.0, 28.0)
+        Station.OXYGEN -> Place(4.0, -118.0)
+        Station.ANIMALS -> Place(-30.0, 100.0)
+        Station.VEGA -> Place(0.0, 18.0)
+        Station.PHOBOS -> Place(4.0, -62.0)
+        Station.SEAS -> Place(4.0, -95.0)
+        else -> Place(17.5, 0.0)
+    }
+
     /** A planet brought near enough to be a globe, lit from where the Sun is, and what happens to it. */
     private class Globe(
-        val canvas: Canvas, val x: Float, val y: Float, val radius: Float, angle: Double, val r: Float, val theme: ClockTheme,
-        val at: Moment, val a: Float
+        val canvas: Canvas, val sheet: IntArray, val x: Float, val y: Float, val radius: Float, angle: Double, val r: Float,
+        val theme: ClockTheme, val at: Moment, val a: Float
     ) {
+        /** Which way the Sun is not. */
         private val ux = cos(angle).toFloat()
         private val uy = -sin(angle).toFloat()
         private val ms = at.toldMs
+
+        /** How far off square its axis is drawn, and from over where on it it is seen, turning as it does and slower and slower. */
+        private val lean = if (at.told == Station.VEGA) -23.4 else 0.0
+        private val place = placeOf(at.told)
+        private val over: DoubleArray
+
+        init {
+            val seen = place ?: middleOf(at.told)
+            val level = place == null && at.told?.let { it.body != Orrery.Body.EARTH } ?: true
+            val still = if (level) doubleArrayOf(seen.lat, seen.lon) else {
+                val side = if (place == null) -0.3f else if (place.byNight) 0.6f else -0.14f
+                val along = if (place == null) 0f else if (place.byNight) -0.1f else 0.3f
+                DeepGlobe.facing(seen.lat, seen.lon, (ux * side + uy * along).toDouble(), (uy * side - ux * along).toDouble())
+            }
+            over = doubleArrayOf(still[0], still[1] + TURNS_BY * (1.0 - over(ms.toDouble(), 0.0, EVENT_MS.toDouble())))
+        }
+
+        /** Where the place is on the glass by now, across and down. */
+        private val spot = place?.let { DeepGlobe.spotOf(it.lat, it.lon, over[0], over[1]) } ?: floatArrayOf(0f, 0f, 1f)
+        private val hx = x + spot[0] * radius
+        private val hy = y + spot[1] * radius
+
+        /** The map of it, as it is then: into another by so much, seen through this or that. */
+        private fun ball(world: World, into: World = world, share: Float = 0f, tint: Int = 0, tinted: Float = 0f, rim: Int = 0, rimmed: Float = 0f) {
+            val turn = Math.toRadians(lean)
+            val sx = -ux * LIT_ACROSS
+            val sy = -uy * LIT_ACROSS
+            // In steps too small to be seen, for it not to be painted at every frame.
+            fun near(value: Float, steps: Float) = Math.round(value * steps) / steps
+            val look = DeepGlobe.Look(
+                world, into, near(share, 48f), near(over[0].toFloat(), 5f), near(over[1].toFloat(), 5f),
+                (sx * cos(turn) + sy * sin(turn)).toFloat(), (sy * cos(turn) - sx * sin(turn)).toFloat(), LIT_NEAR,
+                tint, near(tinted, 48f), rim, near(rimmed, 48f)
+            )
+            canvas.save()
+            canvas.rotate(lean.toFloat(), x, y)
+            put(canvas, globe.look(look, sheet), x, y, radius, a)
+            canvas.restore()
+        }
 
         fun draw(body: Orrery.Body) {
             when (body) {
                 Orrery.Body.EARTH -> earth()
                 Orrery.Body.MARS -> mars()
-                Orrery.Body.MERCURY -> mercury()
+                Orrery.Body.MERCURY -> {
+                    ball(World.MERCURY)
+                    strike()
+                }
                 Orrery.Body.SATURN -> saturn()
                 Orrery.Body.URANUS -> uranus()
-                else -> disc(colourAt(body, theme, at))
+                else -> {
+                    fill.color = colourAt(body, theme, at)
+                    fill.alpha = (255 * a).toInt()
+                    canvas.drawCircle(x, y, radius, fill)
+                }
             }
         }
 
-        private fun disc(colour: Int, alpha: Float = 1f) {
-            fill.color = colour
-            fill.alpha = (255 * a * alpha).toInt()
-            canvas.drawCircle(x, y, radius, fill)
-        }
-
-        private fun patch(px: Float, py: Float, size: Float, colour: Int, alpha: Float) {
-            fill.color = colour
-            fill.alpha = (255 * a * alpha).toInt().coerceIn(0, 255)
-            canvas.drawCircle(x + px * radius, y + py * radius, size * radius, fill)
-        }
-
-        /** White from a pole down, [share] of the way to the middle. */
-        private fun cap(share: Float, top: Boolean, colour: Int, alpha: Float = 1f) {
-            if (share <= 0.01f) return
-            val half = Math.toDegrees(acos((1f - share).toDouble())).toFloat()
-            fill.color = colour
-            fill.alpha = (255 * a * alpha).toInt()
-            oval.set(x - radius, y - radius, x + radius, y + radius)
-            canvas.drawArc(oval, (if (top) 270f else 90f) - half, half * 2f, false, fill)
-        }
-
-        /** The night on the side away from the Sun, and the edge turning away all round. */
-        private fun night() {
-            shade.shader = RadialGradient(
-                x - ux * radius * 0.5f, y - uy * radius * 0.5f, radius * 1.62f,
-                intArrayOf(0x00000004, 0x00000004, 0xB8000004.toInt(), 0xE0000004.toInt()), floatArrayOf(0f, 0.5f, 0.86f, 1f), Shader.TileMode.CLAMP
-            )
-            shade.alpha = (255 * a).toInt()
-            canvas.drawCircle(x, y, radius + 0.5f, shade)
-            shade.shader = null
-        }
+        private fun during(from: Float, to: Float): Float = over(ms.toDouble(), from.toDouble(), to.toDouble()).toFloat()
 
         private fun earth() {
-            val s = at.s
-            val haze = hazeNow(at)
-            val steam = steamNow(at)
-            var molten = DeepTime.molten(s).toFloat()
-            // The crust it had, until it was struck.
-            if (at.told == Station.MOON) molten *= 1f - 0.45f * at.shows * (1f - over(ms.toDouble(), HIT_MS.toDouble(), HIT_MS + 250.0).toFloat())
-            val bare = DeepTime.bare(s).toFloat()
-            var sea = night(0xFF2C6DB6.toInt(), theme)
-            sea = mix(sea, night(0xFFB0834F.toInt(), theme), bare)
-            sea = mix(sea, night(0xFFE2571E.toInt(), theme), molten)
-            disc(sea)
-            val land = mix(mix(night(0xFFA5815A.toInt(), theme), night(0xFF4F9150.toInt(), theme), DeepTime.green(s).toFloat()), night(0xFF6B2415.toInt(), theme), molten)
-            for (n in 0 until LAND.size / 3) patch(LAND[n * 3], LAND[n * 3 + 1], LAND[n * 3 + 2], land, 1f - 0.35f * bare)
+            // Air, over whatever there was under it.
+            glow(canvas, x, y, radius * 1.16f, night(0xFF7FB6FF.toInt(), theme), if (at.told == Station.MOON || at.told == Station.SEAS) 0f else 0.5f * a, solid = 0.8f)
             when (at.told) {
-                Station.LIFE -> sprinkle(26, 0xFF7FE08A.toInt(), 0.05f, shore = true)
-                Station.ANIMALS -> sprinkle(38, 0xFFFFD9C2.toInt(), 0.036f, shore = false)
-                else -> Unit
+                // The crust it had, until it was struck.
+                Station.MOON -> ball(World.MOLTEN, tint = 0xFF1A0C0A.toInt(), tinted = 0.62f * (1f - during(HIT_MS, HIT_MS + 300f)), rim = 0xFFFF7A30.toInt(), rimmed = 0.7f)
+                Station.LIFE -> ball(World.OLD, World.ALIVE, during(400f, 4_400f), HAZE, 0.34f, 0xFFFFB070.toInt(), 0.8f)
+                Station.OXYGEN -> {
+                    val clears = during(500f, 4_200f)
+                    ball(World.ALIVE, World.ALIVE, 0f, HAZE, 0.6f * (1f - clears), mix(0xFFFFB070.toInt(), 0xFF9CCBFF.toInt(), clears), 0.8f)
+                }
+                Station.VREDEFORT -> ball(World.ALIVE, tint = DUST, tinted = 0.4f * dust(), rim = AIR, rimmed = 0.8f)
+                Station.ANIMALS -> {
+                    ball(World.ANIMALS, rim = AIR, rimmed = 0.8f)
+                    swimmers()
+                }
+                // The dust of it, all round, for years; and then they were gone.
+                Station.CHICXULUB -> ball(World.DINOSAURS, tint = DUST, tinted = 0.78f * dust(), rim = AIR, rimmed = 0.8f * (1f - dust()))
+                Station.ARIZONA -> ball(World.ICE_AGE, rim = AIR, rimmed = 0.8f)
+                Station.SEAS -> {
+                    val steam = during(500f, 2_400f) * (1f - 0.72f * during(2_600f, 4_800f))
+                    ball(World.FUTURE, World.DRY, during(1_300f, 3_600f), 0xFFF4F1EA.toInt(), 0.86f * steam, 0xFFFFE9C8.toInt(), 0.7f)
+                }
+                else -> ball(World.TODAY, rim = AIR, rimmed = 0.8f)
             }
-            val ice = DeepTime.ice(s).toFloat()
-            val white = night(0xFFF1F7FF.toInt(), theme)
-            cap(ice * 1.1f, top = true, colour = white)
-            cap(ice * 0.8f, top = false, colour = white)
-            disc(white, ((ice - 0.5f) / 0.4f).coerceIn(0f, 1f))
-            disc(night(0xFFD0904E.toInt(), theme), 0.72f * haze * (1f - molten))
-            disc(night(0xFFF4F1EA.toInt(), theme), steam)
             if (at.told?.struck == true) strike()
-            // The dust of it, all round, for years.
-            if (at.told == Station.CHICXULUB) {
-                disc(night(0xFF4A3B30.toInt(), theme), 0.68f * at.shows * over(ms.toDouble(), HIT_MS + 500.0, HIT_MS + 3_300.0).toFloat())
-            }
-            night()
-            if (at.told == Station.PEOPLE || at.told == Station.TEMPLE) fire()
-            stroke.color = night(mix(0xFF9CCBFF.toInt(), 0xFFFFA060.toInt(), maxOf(haze, molten)), theme)
-            stroke.alpha = (105 * a * (1f - bare)).toInt()
-            stroke.strokeWidth = radius * 0.055f
-            canvas.drawCircle(x, y, radius, stroke)
+            if (place?.byNight == true) fire()
             if (at.told == Station.VEGA) axis()
         }
 
-        /** So many of them, one after another, by the shore or out at sea. */
-        private fun sprinkle(many: Int, colour: Int, size: Float, shore: Boolean) {
-            val come = over(ms.toDouble(), 300.0, 4_200.0).toFloat() * many
+        /** What a blow has thrown up over all of it, and how much of that is still there when there is no more to be seen. */
+        private fun dust(): Float = at.shows * during(HIT_MS + 350f, HIT_MS + 2_000f) * (1f - 0.6f * during(HIT_MS + 2_600f, EVENT_MS))
+
+        /** So many of them, one after another, in the shallow water by the shores. */
+        private fun swimmers() {
+            val where = shallows ?: DeepGlobe.shallows(World.ANIMALS, sheet, 90).also { shallows = it }
+            val many = where.size / 2
+            val come = during(300f, 4_300f) * many
+            val stir = 0.012f * (1f - during(EVENT_MS - 1_200f, EVENT_MS))
             for (n in 0 until many) {
                 val seen = (come - n).coerceIn(0f, 1f) * at.shows
                 if (seen <= 0f) break
-                val angle = motes[n * 3 + 1] * PI
-                if (shore) {
-                    val k = n % (LAND.size / 3) * 3
-                    patch(LAND[k] + (LAND[k + 2] * cos(angle)).toFloat(), LAND[k + 1] + (LAND[k + 2] * sin(angle)).toFloat(), size, night(colour, theme), 0.8f * seen)
-                } else {
-                    val out = 0.88f * sqrt(abs(motes[n * 3]))
-                    patch((out * cos(angle)).toFloat(), (out * sin(angle)).toFloat(), size, night(colour, theme), 0.9f * seen)
-                }
+                val (px, py, pz) = DeepGlobe.spotOf(where[n * 2].toDouble(), where[n * 2 + 1].toDouble(), over[0], over[1])
+                if (pz < 0.12f) continue
+                val lit = (-(px * ux + py * uy) * LIT_ACROSS + pz * LIT_NEAR + 0.14f).coerceIn(0.1f, 0.6f) / 0.6f
+                fill.color = night(SWIMMERS[n % SWIMMERS.size], theme)
+                fill.alpha = (235 * a * seen * lit).toInt()
+                canvas.drawCircle(
+                    x + (px + stir * sin(ms / 170f + n)) * radius, y + (py + stir * cos(ms / 210f + n * 2)) * radius,
+                    radius * (0.017f + 0.012f * (n % 3)), fill
+                )
             }
         }
 
         /** One light, on the side where it is night. */
         private fun fire() {
-            val lit = over(ms.toDouble(), 700.0, 1_800.0).toFloat() * at.shows
+            val lit = during(700f, 1_800f) * at.shows
             if (lit <= 0f) return
-            val flicker = 0.8f + 0.2f * sin(ms / 95f) * (1f - over(ms.toDouble(), EVENT_MS - 1_500.0, EVENT_MS.toDouble()).toFloat())
-            val fx = x + ux * radius * 0.52f - uy * radius * 0.12f
-            val fy = y + uy * radius * 0.52f + ux * radius * 0.12f
-            fill.color = night(0xFFFF9A3C.toInt(), theme)
-            fill.alpha = (75 * a * lit * flicker).toInt()
-            canvas.drawCircle(fx, fy, radius * 0.19f, fill)
-            fill.color = night(0xFFFFE0A0.toInt(), theme)
+            val flicker = 0.84f + 0.16f * sin(ms / 95f) * (1f - during(EVENT_MS - 1_500f, EVENT_MS))
+            glow(canvas, hx, hy, radius * 0.34f, night(0xFFFF8A2C.toInt(), theme), 0.62f * a * lit * flicker)
+            fill.color = night(0xFFFFE6AE.toInt(), theme)
             fill.alpha = (255 * a * lit * flicker).toInt()
-            canvas.drawCircle(fx, fy, radius * 0.065f, fill)
+            canvas.drawCircle(hx, hy, radius * 0.04f, fill)
         }
 
         /** Where its axis points, and the star that is there. */
         private fun axis() {
-            val lean = Math.toRadians(23.4)
-            val dx = -sin(lean).toFloat()
-            val dy = -cos(lean).toFloat()
-            val grown = over(ms.toDouble(), 300.0, 2_000.0).toFloat() * at.shows
-            val far = radius + (r * 0.46f - radius) * grown
+            val dx = sin(Math.toRadians(lean)).toFloat()
+            val dy = -cos(Math.toRadians(lean)).toFloat()
+            val star = radius + r * 0.3f
+            val far = radius + (star - radius) * during(300f, 2_000f) * at.shows
             stroke.color = theme.numeral
-            stroke.alpha = (150 * a * at.shows).toInt()
+            stroke.alpha = (170 * a * at.shows).toInt()
             stroke.strokeWidth = r * 0.0035f
-            canvas.drawLine(x - dx * radius * 1.28f, y - dy * radius * 1.28f, x - dx * radius, y - dy * radius, stroke)
+            canvas.drawLine(x - dx * radius * 1.22f, y - dy * radius * 1.22f, x - dx * radius, y - dy * radius, stroke)
             var from = radius
             while (from < far - r * 0.05f) {
                 val to = minOf(from + r * 0.018f, far - r * 0.05f)
                 canvas.drawLine(x + dx * from, y + dy * from, x + dx * to, y + dy * to, stroke)
                 from += r * 0.034f
             }
-            val shine = over(ms.toDouble(), 1_700.0, 2_600.0).toFloat() * at.shows
-            sparkle(canvas, x + dx * r * 0.46f, y + dy * r * 0.46f, r * 0.042f * shine, night(0xFFD5E4FF.toInt(), theme), a * shine)
+            val shine = during(1_700f, 2_600f) * at.shows
+            sparkle(canvas, x + dx * star, y + dy * star, r * 0.05f * shine, night(0xFFD5E4FF.toInt(), theme), a * shine)
         }
 
         private fun mars() {
-            val young = over(-DeepTime.wrapped(at.s), 8.8, 9.6).toFloat()
-            disc(mix(OrreryDial.colourOf(Orrery.Body.MARS, theme), night(0xFF9A6A58.toInt(), theme), young * 0.5f))
-            patch(-0.28f, -0.3f, 0.36f, night(0xFF3F6C98.toInt(), theme), 0.55f * young)
-            patch(0.2f, -0.44f, 0.26f, night(0xFF3F6C98.toInt(), theme), 0.55f * young)
-            patch(-0.3f, 0.28f, 0.27f, night(0xFF7C3A22.toInt(), theme), 0.55f)
-            patch(0.12f, 0.12f, 0.3f, night(0xFF7C3A22.toInt(), theme), 0.45f)
-            cap(0.13f, top = true, colour = night(0xFFF1F4F8.toInt(), theme))
-            cap(0.07f, top = false, colour = night(0xFFF1F4F8.toInt(), theme))
-            if (at.told?.struck == true) strike()
-            night()
-            if (at.told != Station.PHOBOS) return
+            if (at.told != Station.PHOBOS) {
+                ball(World.MARS, tint = DUST, tinted = 0.3f * dust(), rim = 0xFFFFD0A8.toInt(), rimmed = 0.5f)
+                strike()
+                return
+            }
             // Round and nearer, drawn out, and a ring.
-            val apart = over(ms.toDouble(), 1_500.0, 4_600.0).toFloat()
+            val apart = during(1_500f, 4_600f)
             val turn = ms / 620f
             val sweep = 9f + 351f * apart
-            val near = radius * (2.25f - 0.4f * apart)
-            stroke.color = night(0xFFD9B49A.toInt(), theme)
+            val near = radius * (2.05f - 0.35f * apart)
             stroke.strokeCap = Paint.Cap.BUTT
             for (front in booleanArrayOf(false, true)) {
-                stroke.alpha = ((if (front) 225 else 110) * a * at.shows * (1f - 0.25f * apart)).toInt()
-                stroke.strokeWidth = radius * (0.15f - 0.05f * apart)
+                if (front) ball(World.MARS, rim = 0xFFFFD0A8.toInt(), rimmed = 0.5f)
+                stroke.color = night(0xFFD9B49A.toInt(), theme)
+                stroke.alpha = ((if (front) 235 else 150) * a * at.shows * (1f - 0.2f * apart)).toInt()
+                stroke.strokeWidth = radius * (0.11f + 0.05f * apart)
                 oval.set(x - near, y - near * 0.3f, x + near, y + near * 0.3f)
-                val start = Math.toDegrees(turn.toDouble()).toFloat() % 360f
-                halfRing(start - sweep, sweep, front)
+                halfRing(Math.toDegrees(turn.toDouble()).toFloat() % 360f - sweep, sweep, front)
             }
             stroke.strokeCap = Paint.Cap.ROUND
         }
@@ -792,7 +895,7 @@ internal object DeepDial {
         /** Of an arc of the ellipse in [oval], the part before the planet or the part behind it. */
         private fun halfRing(start: Float, sweep: Float, front: Boolean) {
             if (sweep >= 359f) {
-                canvas.drawArc(oval, if (front) 0f else 205f, if (front) 180f else 130f, false, stroke)
+                canvas.drawArc(oval, if (front) 0f else 180f, 180f, false, stroke)
                 return
             }
             val from = ((start % 360f) + 360f) % 360f
@@ -803,79 +906,52 @@ internal object DeepDial {
             }
         }
 
-        private fun mercury() {
-            disc(OrreryDial.colourOf(Orrery.Body.MERCURY, theme))
-            val dark = night(0xFF5E5650.toInt(), theme)
-            patch(-0.4f, -0.35f, 0.13f, dark, 0.5f)
-            patch(-0.52f, 0.2f, 0.09f, dark, 0.5f)
-            patch(-0.1f, 0.55f, 0.15f, dark, 0.45f)
-            patch(0.15f, -0.6f, 0.08f, dark, 0.5f)
-            patch(0.4f, 0.5f, 0.07f, dark, 0.5f)
-            strike()
-            night()
-        }
-
         private fun saturn() {
-            val colour = OrreryDial.colourOf(Orrery.Body.SATURN, theme)
-            val made = if (at.told == Station.RINGS) over(ms.toDouble(), 1_400.0, 4_400.0).toFloat() else 1f
-            val rings = DeepTime.rings(at.s).toFloat() * (1f - at.shows) + at.shows * (0.18f + 0.82f * made)
+            val made = if (at.told == Station.RINGS) during(1_400f, 4_400f) else 1f
+            val rings = DeepTime.rings(at.s).toFloat() * (1f - at.shows) + at.shows * (0.14f + 0.86f * made)
             fun ring(front: Boolean) {
                 stroke.strokeCap = Paint.Cap.BUTT
-                for (n in 0..2) {
-                    val out = radius * (1.42f + 0.3f * n)
-                    stroke.color = mix(colour, night(0xFFFFF3D6.toInt(), theme), 0.3f * (2 - n) / 2f)
-                    stroke.strokeWidth = radius * 0.2f
-                    stroke.alpha = (225 * a * rings * (1f - 0.22f * n)).toInt()
-                    oval.set(x - out, y - out * 0.3f, x + out, y + out * 0.3f)
+                for (n in SATURNS.indices step 4) {
+                    val out = radius * SATURNS[n]
+                    stroke.color = night(mix(0xFF8F7A58.toInt(), 0xFFFFF0D0.toInt(), SATURNS[n + 2]), theme)
+                    stroke.strokeWidth = radius * SATURNS[n + 1]
+                    stroke.alpha = (255 * a * rings * SATURNS[n + 3]).toInt()
+                    oval.set(x - out, y - out * TIPPED, x + out, y + out * TIPPED)
                     canvas.drawArc(oval, if (front) 0f else 180f, 180f, false, stroke)
                 }
                 stroke.strokeCap = Paint.Cap.ROUND
             }
             ring(front = false)
-            disc(colour)
-            stroke.color = night(0xFFA88552.toInt(), theme)
-            for (n in -1..1) {
-                val half = radius * sqrt(1f - 0.18f * n * n) * 0.93f
-                stroke.alpha = (90 * a).toInt()
-                stroke.strokeWidth = radius * 0.09f
-                canvas.drawLine(x - half * 0.94f, y + n * radius * 0.4f, x + half * 0.94f, y + n * radius * 0.4f, stroke)
-            }
-            night()
+            ball(World.SATURN)
             ring(front = true)
             // The moon there may have been, too near, coming apart.
             if (at.told == Station.RINGS && made < 1f) {
                 val turn = 2.4f - ms / 700f
-                val out = radius * 2f
-                patchAt(x + out * cos(turn), y - out * 0.3f * sin(turn), radius * 0.16f * (1f - made), night(0xFFE9E4DA.toInt(), theme), at.shows)
+                val out = radius * 1.86f
+                fill.color = night(0xFFE9E4DA.toInt(), theme)
+                fill.alpha = (255 * a * at.shows).toInt()
+                canvas.drawCircle(x + out * cos(turn), y - out * TIPPED * sin(turn), radius * 0.13f * (1f - made), fill)
             }
-        }
-
-        private fun patchAt(px: Float, py: Float, size: Float, colour: Int, alpha: Float) {
-            fill.color = colour
-            fill.alpha = (255 * a * alpha).toInt()
-            canvas.drawCircle(px, py, size, fill)
         }
 
         private fun uranus() {
-            disc(OrreryDial.colourOf(Orrery.Body.URANUS, theme))
+            ball(World.URANUS, rim = 0xFFE8FFFF.toInt(), rimmed = 0.4f)
             if (at.told?.struck == true) strike()
-            night()
             // Its axis, upright until then.
-            val over = over(ms.toDouble(), HIT_MS + 100.0, HIT_MS + 2_400.0).toFloat()
-            val lean = Math.toRadians(98.0 * over)
-            val dx = sin(lean).toFloat()
-            val dy = -cos(lean).toFloat()
+            val tipped = 98f * during(HIT_MS + 100f, HIT_MS + 2_400f)
+            val dx = sin(Math.toRadians(tipped.toDouble())).toFloat()
+            val dy = -cos(Math.toRadians(tipped.toDouble())).toFloat()
             stroke.color = theme.numeral
-            stroke.alpha = (190 * a * at.shows).toInt()
+            stroke.alpha = (200 * a * at.shows).toInt()
             stroke.strokeWidth = r * 0.0045f
             for (way in intArrayOf(-1, 1)) {
-                canvas.drawLine(x + dx * radius * 1.02f * way, y + dy * radius * 1.02f * way, x + dx * radius * 1.5f * way, y + dy * radius * 1.5f * way, stroke)
+                canvas.drawLine(x + dx * radius * 1.02f * way, y + dy * radius * 1.02f * way, x + dx * radius * 1.26f * way, y + dy * radius * 1.26f * way, stroke)
             }
             // And which way it turns, round the middle of it.
             canvas.save()
-            canvas.rotate(98f * over, x, y)
-            stroke.alpha = (120 * a * at.shows).toInt()
-            oval.set(x - radius * 1.28f, y - radius * 0.26f, x + radius * 1.28f, y + radius * 0.26f)
+            canvas.rotate(tipped, x, y)
+            stroke.alpha = (130 * a * at.shows).toInt()
+            oval.set(x - radius * 1.14f, y - radius * 0.24f, x + radius * 1.14f, y + radius * 0.24f)
             canvas.drawArc(oval, 8f, 164f, false, stroke)
             canvas.restore()
         }
@@ -886,48 +962,58 @@ internal object DeepDial {
          */
         private fun strike() {
             val told = at.told ?: return
-            // On the side that can be seen, and in from where there is room.
-            val hx = x - ux * radius * 0.2f + uy * radius * 0.3f
-            val hy = y - uy * radius * 0.2f - ux * radius * 0.3f
-            val dx = ux * 0.42f + uy * 0.9075f
-            val dy = uy * 0.42f - ux * 0.9075f
+            val dx = -ux * 0.3f + uy * 0.954f
+            val dy = -uy * 0.3f - ux * 0.954f
+            // Two that were worlds themselves; and a rock, not as small as it was or there would be nothing to see.
             val rock = radius * when (told) {
                 Station.MOON -> 0.53f
                 Station.URANUS -> 0.36f
-                Station.HELLAS -> 0.1f
-                Station.CALORIS -> 0.09f
-                Station.ARIZONA -> 0.028f
-                else -> 0.055f
+                Station.HELLAS -> 0.075f
+                Station.CALORIS -> 0.075f
+                Station.ARIZONA -> 0.02f
+                else -> 0.045f
             }
             if (ms < HIT_MS) {
                 val along = (ms / HIT_MS).coerceIn(0f, 1f)
                 val off = r * 0.6f * (1f - along * along)
                 val px = hx + dx * off
                 val py = hy + dy * off
-                stroke.color = night(0xFFFFC890.toInt(), theme)
-                for (n in 1..5) {
-                    stroke.alpha = (70 * a * at.shows * along * (1f - n / 6f)).toInt()
-                    stroke.strokeWidth = rock * 1.6f * (1f - 0.13f * n)
-                    canvas.drawLine(px, py, px + dx * r * 0.035f * n, py + dy * r * 0.035f * n, stroke)
+                if (told == Station.MOON || told == Station.URANUS) {
+                    val look = DeepGlobe.Look(
+                        if (told == Station.MOON) World.MARS else World.MERCURY, tint = 0xFF6A3A2A.toInt(), tinted = 0.4f, lon = 40f * along,
+                        sunX = -ux * LIT_ACROSS, sunY = -uy * LIT_ACROSS, sunZ = LIT_NEAR
+                    )
+                    put(canvas, falling.look(look, sheet), px, py, rock, a * at.shows)
+                    return
                 }
-                patchAt(px, py, maxOf(rock, r * 0.0055f), night(if (told == Station.MOON) 0xFFB0583A.toInt() else 0xFFD9C6B0.toInt(), theme), at.shows)
+                val big = maxOf(rock, r * 0.006f)
+                stroke.color = night(0xFFFFC890.toInt(), theme)
+                for (n in 1..9) {
+                    stroke.alpha = (62 * a * at.shows * along * (1f - n / 10f)).toInt()
+                    stroke.strokeWidth = big * 1.7f * (1f - 0.08f * n)
+                    canvas.drawLine(px, py, px + dx * r * 0.022f * n, py + dy * r * 0.022f * n, stroke)
+                }
+                glow(canvas, px, py, big * 3f, night(0xFFFFB870.toInt(), theme), 0.5f * a * at.shows * along)
+                fill.color = night(0xFFFFE9CE.toInt(), theme)
+                fill.alpha = (255 * a * at.shows).toInt()
+                canvas.drawCircle(px, py, big, fill)
                 return
             }
             val since = ms - HIT_MS
             val mark = radius * when (told) {
                 Station.MOON, Station.URANUS -> 0f
-                Station.HELLAS -> 0.34f
-                Station.CALORIS -> 0.32f
-                Station.ARIZONA -> 0.045f
-                else -> 0.1f
+                Station.HELLAS -> 0.29f
+                Station.CALORIS -> 0.26f
+                Station.ARIZONA -> 0.035f
+                else -> 0.07f
             }
             if (mark > 0f) {
                 val cooled = over(since.toDouble(), 300.0, 3_900.0).toFloat()
-                val hot = if (cooled < 0.5f) mix(0xFFFFF0B8.toInt(), 0xFFFF6A20.toInt(), cooled * 2f) else mix(0xFFFF6A20.toInt(), 0xFF43302A.toInt(), cooled * 2f - 1f)
-                patchAt(hx, hy, mark, night(hot, theme), at.shows * (1f - 0.3f * cooled))
-                stroke.color = night(0xFFE8D6C0.toInt(), theme)
+                val hot = if (cooled < 0.5f) mix(0xFFFFF0B8.toInt(), 0xFFFF6A20.toInt(), cooled * 2f) else mix(0xFFFF6A20.toInt(), 0xFF6E3524.toInt(), cooled * 2f - 1f)
+                glow(canvas, hx, hy, mark * 1.5f, night(hot, theme), at.shows * a * (1f - 0.62f * cooled), solid = 0.45f)
+                stroke.color = night(0xFFF0DEC8.toInt(), theme)
                 stroke.alpha = (150 * a * at.shows * cooled).toInt()
-                stroke.strokeWidth = maxOf(mark * 0.12f, r * 0.002f)
+                stroke.strokeWidth = maxOf(mark * 0.09f, r * 0.002f)
                 canvas.drawCircle(hx, hy, mark, stroke)
             }
             if (since < 1_700f) {
@@ -935,25 +1021,51 @@ internal object DeepDial {
                 stroke.color = night(0xFFFFE3B0.toInt(), theme)
                 stroke.alpha = (210 * a * at.shows * (1f - out)).toInt()
                 stroke.strokeWidth = r * 0.006f * (1f - 0.6f * out)
-                canvas.drawCircle(hx, hy, radius * (0.25f + 1.9f * sqrt(out)), stroke)
+                canvas.drawCircle(hx, hy, radius * (0.2f + 1.3f * sqrt(out)), stroke)
                 points.color = night(0xFFFFC070.toInt(), theme)
                 points.alpha = (230 * a * at.shows * (1f - out)).toInt()
                 points.strokeWidth = r * 0.0065f
-                for (n in 0 until 22) {
+                for (n in 0 until 26) {
                     val angle = motes[n * 3 + 1] * PI
-                    val far = radius * (0.3f + (1.1f + 1.2f * abs(motes[n * 3])) * sqrt(out))
+                    val far = radius * (0.2f + (0.8f + 0.9f * abs(motes[n * 3])) * sqrt(out))
                     canvas.drawPoint(hx + (far * cos(angle)).toFloat(), hy + (far * sin(angle)).toFloat(), points)
                 }
             }
-            if (since < 650f) {
-                val out = since / 650f
-                val big = if (told == Station.MOON || told == Station.URANUS) 1.5f else if (told == Station.ARIZONA) 0.45f else 1f
-                fill.color = night(0xFFFFF8E4.toInt(), theme)
-                fill.alpha = (245 * a * at.shows * (1f - out) * (1f - out)).toInt()
-                canvas.drawCircle(hx, hy, radius * big * (0.5f + 0.9f * out), fill)
+            if (since < 750f) {
+                val out = since / 750f
+                val big = when (told) {
+                    Station.MOON, Station.URANUS -> 1.5f
+                    Station.ARIZONA -> 0.4f
+                    else -> 0.9f
+                }
+                glow(canvas, hx, hy, radius * big * (0.7f + 0.9f * out), night(0xFFFFF8E4.toInt(), theme), a * at.shows * (1f - out) * (1f - out), solid = 0.3f)
             }
         }
     }
+
+    private var shallows: FloatArray? = null
+    private val SWIMMERS = intArrayOf(0xFFFFB3A0.toInt(), 0xFFFFE0A8.toInt(), 0xFFF58FB0.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFA85A.toInt())
+
+    /** Saturn's rings, from the inside: how far out, how wide, how light and how much of it there is, in radii of the planet; and how far they lean. */
+    private val SATURNS = floatArrayOf(
+        1.32f, 0.12f, 0.1f, 0.4f, 1.47f, 0.18f, 0.6f, 0.85f, 1.65f, 0.18f, 0.95f, 1f, 1.8f, 0.12f, 0.7f, 0.95f, 1.98f, 0.17f, 0.45f, 0.75f
+    )
+    private const val TIPPED = 0.3f
+    private const val RINGS_OUT = 2.07f
+
+    /** An orange smoke before there was any air to breathe, the colour of the air since, and what a blow throws up. */
+    private const val HAZE = 0xFFD98F4A.toInt()
+    private const val AIR = 0xFF9CCBFF.toInt()
+    private const val DUST = 0xFF3E3027.toInt()
+
+    /** How far a globe turns while something happens to it, in degrees; and how its light comes, from the Sun and from over the shoulder of whoever looks. */
+    private const val TURNS_BY = 16.0
+    private const val LIT_ACROSS = 0.86f
+    private const val LIT_NEAR = 0.51f
+
+    /** How far the Moon is of the Earth, brought near, and how big, in radii of it. */
+    private const val MOON_NEAR = 1.72f
+    private const val MOON_SIZE = 0.273f
 
     /** A star with rays, for one that is told of. */
     private fun sparkle(canvas: Canvas, x: Float, y: Float, size: Float, colour: Int, a: Float) {
@@ -1015,12 +1127,11 @@ internal object DeepDial {
         val hole = DeepTime.hole(at.s).toFloat() * (1f - here * (if (at.toldMs > 2_900f) 1f else 0f))
         if (hole > 0f) {
             val size = r * 0.2f * DeepTime.holeSize(at.s).toFloat() * (1f - here * going * going * 0.97f)
-            for (n in 4 downTo 0) {
-                stroke.color = night(mix(0xFFFFE6BE.toInt(), 0xFF7E8CC0.toInt(), n / 4f), theme)
-                stroke.alpha = ((if (n == 0) 215 else 34) * hole * a).toInt()
-                stroke.strokeWidth = maxOf(size * 0.05f * (1f + n * 2.4f), r * 0.0022f)
-                canvas.drawCircle(cx, cy, size * (1.03f + 0.09f * n), stroke)
-            }
+            glow(canvas, cx, cy, size * 2.1f, night(0xFF7E8CC0.toInt(), theme), 0.5f * hole * a, solid = 0.44f)
+            stroke.color = night(0xFFFFE6BE.toInt(), theme)
+            stroke.alpha = (225 * hole * a).toInt()
+            stroke.strokeWidth = maxOf(size * 0.05f, r * 0.0022f)
+            canvas.drawCircle(cx, cy, size * 1.03f, stroke)
             fill.color = Color.BLACK
             fill.alpha = (255 * hole * a).toInt()
             canvas.drawCircle(cx, cy, size, fill)
@@ -1028,11 +1139,7 @@ internal object DeepDial {
         val byItself = if (at.toldMs > 2_900f) over(at.toldMs.toDouble(), 2_900.0, 2_980.0) * (1.0 - over(at.toldMs.toDouble(), 2_980.0, 4_600.0)) else 0.0
         val flash = maxOf(DeepTime.flash(at.s).toFloat() * (1f - here), byItself.toFloat() * here)
         if (flash <= 0f) return
-        for (n in 1..6) {
-            fill.color = night(0xFFEFF4FF.toInt(), theme)
-            fill.alpha = ((if (n == 1) 255 else 50) * flash * a).toInt()
-            canvas.drawCircle(cx, cy, r * 0.03f * n * (0.4f + 2f * sqrt(flash)), fill)
-        }
+        glow(canvas, cx, cy, r * 0.42f * (0.3f + 1.4f * sqrt(flash)), night(0xFFEFF4FF.toInt(), theme), flash * a, solid = 0.1f)
     }
 
     // ------------------------------------------------------------- scratch
@@ -1050,7 +1157,7 @@ internal object DeepDial {
 
     /** As wide as the Sun is on the calendar's sky, and one brought near. */
     private const val SUN = 0.055f
-    private const val CLOSE = 0.1f
+    private const val CLOSE = 0.17f
 
     /** When what falls gets there. */
     private const val HIT_MS = 950f
@@ -1062,9 +1169,8 @@ internal object DeepDial {
     private const val LAMP_HOT = 0xFFFFE4BE.toInt()
 
     private const val STARS = 210
-    private const val SPOTS = 90
     private const val MOTES = 170
-    private const val RINGS = 32
+    private const val RINGS = 72
     private const val STREAM = 70
 
     /** The arms, what is between them and the middle: from which grain on, and how each is. */
@@ -1073,15 +1179,8 @@ internal object DeepDial {
     private val GROUP_LIGHT = intArrayOf(165, 95, 150)
     private val GROUP_SIZE = floatArrayOf(0.0052f, 0.004f, 0.0056f)
 
-    /** Land, in circles that run into one another: where from the middle and how wide, in radii of the globe. */
-    private val LAND = floatArrayOf(
-        -0.4f, -0.3f, 0.25f, -0.24f, -0.12f, 0.2f, -0.5f, -0.05f, 0.14f, -0.16f, 0.24f, 0.17f, -0.1f, 0.46f, 0.12f,
-        0.34f, -0.42f, 0.2f, 0.5f, -0.2f, 0.18f, 0.36f, 0.04f, 0.16f, 0.52f, 0.12f, 0.1f, 0.3f, 0.36f, 0.11f
-    )
-
     /** For each star where it is, how bright, how warm, and which of them it is to come out. */
     private val stars: FloatArray
-    private val spots: FloatArray
     private val motes: FloatArray
     private val grains: FloatArray
     private val grain: FloatArray
@@ -1098,14 +1197,6 @@ internal object DeepDial {
             stars[n * 5 + 2] = dice.nextDouble().pow(3.2).toFloat()
             stars[n * 5 + 3] = dice.nextFloat()
             stars[n * 5 + 4] = (n + 0.5f) / STARS
-        }
-        spots = FloatArray(SPOTS * 3)
-        for (n in 0 until SPOTS) {
-            val out = sqrt(dice.nextDouble())
-            val angle = dice.nextDouble() * 2.0 * PI
-            spots[n * 3] = (out * cos(angle)).toFloat()
-            spots[n * 3 + 1] = (out * sin(angle)).toFloat()
-            spots[n * 3 + 2] = 0.03f + 0.12f * dice.nextFloat() * dice.nextFloat()
         }
         motes = FloatArray(MOTES * 3) { dice.nextFloat() * 2f - 1f }
         grain = FloatArray(RINGS) { 0.55f + 0.45f * dice.nextFloat() }
