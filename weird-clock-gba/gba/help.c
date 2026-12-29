@@ -42,6 +42,13 @@ static const Hint WATCH[] = {
 static const Hint TIMER[] = {
     L(3, 13, IFROM IWATCH, IFROM IWATCH), R(237, 131, GA " " IPLAY, GA " " IPLAY),
     R(237, 143, GB " " IRESET, GB " " IRESET), R(237, 155, GSELECT " " ICLOCK, GSELECT " " ICLOCK)};
+/* As charts, the buttons beside their signs, and B if it has one. */
+#define SIGN_A R(134, 157, GA, GA)
+#define SIGN_B L(25, 157, GB, GB)
+#define WATCH_CHART R(237, 13, ITIMER ITO, ITIMER ITO), R(237, 143, GUD " cuerda", GUD " wind"), \
+                    R(237, 155, GSELECT " " ICLOCK, GSELECT " " ICLOCK), SIGN_A
+static const Hint CHART_NEW[] = {WATCH_CHART}, CHART_USED[] = {WATCH_CHART, SIGN_B};
+static const Hint TIMER_CHART[] = {L(3, 13, IFROM IWATCH, IFROM IWATCH), SIGN_A, SIGN_B, R(237, 155, GSELECT " " ICLOCK, GSELECT " " ICLOCK)};
 static const Hint GLASS[] = {
     R(237, 131, GA " " IPLAY, GA " " IPLAY), R(237, 143, GB " " IRESET, GB " " IRESET),
     R(237, 155, GSELECT " " ICLOCK, GSELECT " " ICLOCK), L(4, 143, GUD " duración", GUD " length"),
@@ -52,6 +59,13 @@ static const Hint MONTHS[] = {R(230, 152, GUD " mes   " GA " día   " GSTART " n
 static const Hint OTHERS[] = {R(230, 152, GUD " mes   " GA " día   " GSELECT " hoy", GUD " month   " GA " day   " GSELECT " today")};
 static const Hint DAYS[] = {R(230, 152, GA " abrir   " GB " meses   " GSTART " nota", GA " open   " GB " months   " GSTART " note")};
 static const Hint OTHERS_DAYS[] = {R(230, 152, GA " abrir   " GB " meses   " GSELECT " hoy", GA " open   " GB " months   " GSELECT " today")};
+/* And under what is said beside the wreath. */
+#define MOONS_SAY R(237, 131, GUD " luna", GUD " moon"), R(237, 143, GA " día", GA " day")
+#define NIGHTS_SAY R(237, 131, GA " abrir", GA " open"), R(237, 143, GB " lunas", GB " moons")
+static const Hint MOONS[] = {MOONS_SAY, R(237, 155, GSTART " nota", GSTART " note")};
+static const Hint OTHER_MOONS[] = {MOONS_SAY, R(237, 155, GSELECT " hoy", GSELECT " today")};
+static const Hint NIGHTS[] = {NIGHTS_SAY, R(237, 155, GSTART " nota", GSTART " note")};
+static const Hint OTHERS_NIGHTS[] = {NIGHTS_SAY, R(237, 155, GSELECT " hoy", GSELECT " today")};
 
 #define SAY(h) hints_say(h, (int)(sizeof h / sizeof *h), page, over)
 
@@ -75,12 +89,20 @@ static void say(void)
     case MODE_HEMI: SAY(EARTH); break;
     case MODE_MOON: SAY(MOON); break;
     case MODE_ORRERY: SAY(TRIP); break;
-    case MODE_STOPWATCH: SAY(WATCH); break;
-    case MODE_COUNTDOWN: SAY(TIMER); break;
+    case MODE_STOPWATCH:
+        if (!watch_charted()) SAY(WATCH);
+        else if (watch_new()) SAY(CHART_NEW);
+        else SAY(CHART_USED);
+        break;
+    case MODE_COUNTDOWN: if (watch_charted()) SAY(TIMER_CHART); else SAY(TIMER); break;
     case MODE_HOURGLASS: SAY(GLASS); break;
     case MODE_CALENDAR:
-        page = CARD;
-        if (calendar_on_days()) { if (calendar_of_today()) SAY(DAYS); else SAY(OTHERS_DAYS); }
+        page = calendar_card();
+        if (calendar_lunar()) {
+            if (calendar_on_days()) { if (calendar_of_today()) SAY(NIGHTS); else SAY(OTHERS_NIGHTS); }
+            else if (calendar_of_today()) SAY(MOONS);
+            else SAY(OTHER_MOONS);
+        } else if (calendar_on_days()) { if (calendar_of_today()) SAY(DAYS); else SAY(OTHERS_DAYS); }
         else if (calendar_of_today()) SAY(MONTHS);
         else SAY(OTHERS);
         break;

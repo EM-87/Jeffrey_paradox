@@ -29,7 +29,10 @@ enum { ICON_CALENDAR = 33,
        ICON_SUNRISE = 58,
        ICON_SIGMA = 59,
        ICON_NOTE = 60,
-       ICON_PENCIL = 61 };
+       ICON_PENCIL = 61,
+       ICON_PLAY = 62,
+       ICON_PAUSE = 63,
+       ICON_RESTORE = 64 };
 enum { KEY_A = 33,
        KEY_B = 34,
        KEY_L = 35,
@@ -50,5 +53,6 @@ enum { BELL_BODY = 33,
 #define RING_TURNS 64
 /* F_MOON's: the whole moon, and from there what is lit of it by its age. */
 enum { MOON_WHOLE = 1, MOON_NEW, MOON_AGES = 64 };
-enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER, ENGRAVED_CHEATER_EN, ENGRAVED_NAME };
+enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER, ENGRAVED_CHEATER_EN, ENGRAVED_NAME,
+       ENGRAVED_CHEATER_S, ENGRAVED_CHEATER_S_EN };
 #endif

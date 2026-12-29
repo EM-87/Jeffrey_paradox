@@ -61,9 +61,9 @@ u32 rem_ring_at(const Reminder *r, u32 now);
 
 /* Those that fall on a day, by the time of day: how many, their indices. */
 int rems_on_day(const Reminders *l, int y, int m, int d, int *out, int max);
-/* Bit d-1 set for each day of the month with one: with an hour before noon,
- * or after; and with none, the whole day's. */
-void rems_month(const Reminders *l, int y, int m, u32 *morning, u32 *evening, u32 *whole);
+/* Which of n days, from one on, have any: bit k of those with an hour before
+ * noon, of those with one after, and of those with none. */
+void rems_days(const Reminders *l, int first, int n, u32 *morning, u32 *evening, u32 *whole);
 /* What rings in (from, from + span]. */
 int rems_rings_between(const Reminders *l, u32 from, u32 span, u32 *out, int max);
 /* The ones that never repeat and are more than a year gone: removed.

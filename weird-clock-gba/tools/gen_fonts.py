@@ -62,9 +62,13 @@ FACES = [
     # Times one reads from across the table, and which half of the day the
     # largest are in; and the sums of an alarm that has to be earned.
     ("F_MID", ROBOTO % "Regular", 21.1, 4, DIGITS + ":-.,'\"hmsap +×√=x?"),
+    # And between the two, the days of a calendar that is nothing else.
+    ("F_DAY", ROBOTO % "Regular", 18.0, 4, DIGITS),
     ("F_BIG", ROBOTO % "Regular", 45.0, 1, DIGITS + ":- "),
     # What is cut in stone, upright: the sundial's hours.
     ("F_CUT", SERIF % "Bold", 8.0, 4, "ABCDEFGHIJKLMNOPQRSTUVWXYZ "),
+    # And over its calendar.
+    ("F_CUT_L", SERIF % "Bold", 11.0, 4, "ABCDEFGHIJKLMNOPQRSTUVWXYZ "),
 ]
 
 # ---- the icons -------------------------------------------------------------
@@ -130,6 +134,10 @@ BELL = [
 
 # The chronographs' signs, as VolumeKeysHint draws them.
 PLAYPAUSE = fill("M2.5,5.2L12.4,12L2.5,18.8Z") + fill("M14.4,5.2h3v13.6h-3Z") + fill("M19.6,5.2h3v13.6h-3Z")
+PLAY = fill("M6.4,4L20.4,12L6.4,20Z")
+PAUSE = fill("M6,4.4h4.2v15.2h-4.2Z") + fill("M13.8,4.4h4.2v15.2h-4.2Z")
+# What was put away, back again (FlatGlyph.RESTORE).
+RESTORE = line("M10.2,18.4H15.2A5.1,5.1 0 0,0 15.2,8.2H8.4", 2.2) + fill("M3.4,8.2L9.6,3.4V13Z")
 FLAG = line("M6,3.4V20.6", 2) + fill("M6,3.4L19.6,7.4L6,11.6Z")
 RESET = (line("M16.4,5.1A8.2,8.2 0 1,1 7.6,5.1", 2.2) + fill("M17.6,0.9L19.8,7.6L12.8,6.9Z"))
 BACKSPACE = line("M8.6,5.4H20.4V18.6H8.6L3,12Z") + line("M11.4,9.4L16.6,14.6M16.6,9.4L11.4,14.6")
@@ -172,6 +180,9 @@ DRAWN = [
     ("SIGMA", drawable("ic_sigma")),
     ("NOTE", NOTE),
     ("PENCIL", PENCIL),
+    ("PLAY", PLAY),
+    ("PAUSE", PAUSE),
+    ("RESTORE", RESTORE),
 ]
 
 
@@ -505,6 +516,8 @@ def main():
         emit(out, name, *face_table(name, path, size, phases, chars))
     emit(out, "F_SEG", *readout_table(14.0, 1.5))
     emit(out, "F_SEG_S", *readout_table(9.0, 1.05))
+    # Alone in the middle of the rings (charts.h).
+    emit(out, "F_SEG_L", *readout_table(18.0, 1.9))
     # The icons: a face each for the sizes, the codes those of the enum in
     # text.h, in the same order; y counts from the top.
     for face, size in (("F_ICON", SMALL_), ("F_DOCK", DOCK_), ("F_ICON_BIG", BIG_)):
@@ -534,7 +547,8 @@ def main():
     low = DIAL_R * .84 * .885
     rows = [straight("SEPTENTRIO", SERIF % "Bold", 6.72, 0, low, 0), straight("MERIDIES", SERIF % "Bold", 6.72, 0, low, 0),
             straight("¡TRAMPOSO!", ROBOTO % "Bold", 17.66, 0, 0, -18), straight("CHEATER!", ROBOTO % "Bold", 17.66, 0, 0, -18),
-            straight("Weird Clock", ROBOTO % "Bold", 26, 0, 0, 0)]
+            straight("Weird Clock", ROBOTO % "Bold", 26, 0, 0, 0),
+            straight("¡TRAMPOSO!", ROBOTO % "Bold", 11, 0, 0, -12), straight("CHEATER!", ROBOTO % "Bold", 12.5, 0, 0, -12)]
     emit(out, "F_ENGRAVED", list(range(1, len(rows) + 1)), rows, [0] * len(rows), 1, 0)
     rows = moons(*MOON, MOON_AGES)
     emit(out, "F_MOON", list(range(1, len(rows) + 1)), rows, [0] * len(rows), 1, 0)
@@ -560,7 +574,8 @@ def main():
                  "#define MOTTOES %d\n#define MOTTO_R %d\n#define RING_TURNS %d\n"
                  "/* F_MOON's: the whole moon, and from there what is lit of it by its age. */\n"
                  "enum { MOON_WHOLE = 1, MOON_NEW, MOON_AGES = %d };\n"
-                 "enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER, ENGRAVED_CHEATER_EN, ENGRAVED_NAME };\n#endif\n"
+                 "enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER, ENGRAVED_CHEATER_EN, ENGRAVED_NAME,\n"
+                 "       ENGRAVED_CHEATER_S, ENGRAVED_CHEATER_S_EN };\n#endif\n"
                  % (",\n       ".join(names), ",\n       ".join(keys), ",\n       ".join(bell_),
                     len(MOTTOES), DIAL_R, RING_TURNS, MOON_AGES))
     with open(sys.argv[2], "wb") as fh:

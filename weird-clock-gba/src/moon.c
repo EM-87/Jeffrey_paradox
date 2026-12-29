@@ -112,7 +112,7 @@ static void prepare(Row *w, const short *sun, const short *east, const short *no
     for (int i = 0; i < GLOWS; i++) w->glow[i] = (u8)(earth + ((64 - earth) * moon_glow[i] >> 6));
 }
 
-__attribute__((noinline)) static void moon_ball(u16 *fb, const MoonSky *s, u16 turn)
+__attribute__((noinline)) static void moon_ball(u16 *fb, const MoonSky *s, u16 turn, int every)
 {
     Row w;
     short sun[3], east[3], north[3];
@@ -130,7 +130,7 @@ __attribute__((noinline)) static void moon_ball(u16 *fb, const MoonSky *s, u16 t
     w.step = packed(eu, ev);
     w.dlit = 2 * across;
     const int out = MOON_R * MOON_R + MOON_R;
-    for (int y = -MOON_R; y <= MOON_R; y++) {
+    for (int y = -MOON_R; y <= MOON_R; y += every) {
         int half = moon_half[y + MOON_R][0];
         u16 *row = fb + (MOON_Y + y) * SCR_W + MOON_X, *from = row - half;
         /* From an even pixel of the chequer. */
@@ -203,7 +203,7 @@ static u32 shade_left(int d, int dark, int dusk, int in)
     return left;
 }
 
-__attribute__((noinline)) static void moon_shade(u16 *fb, const MoonSky *s, u16 turn)
+__attribute__((noinline)) static void moon_shade(u16 *fb, const MoonSky *s, u16 turn, int every)
 {
     Shade h;
     short at[3];
@@ -217,18 +217,19 @@ __attribute__((noinline)) static void moon_shade(u16 *fb, const MoonSky *s, u16 
     for (h.shift = 0; (far * far - h.first) >> h.shift >= SHADES - 1; h.shift++) {}
     for (int i = 0; i < SHADES; i++)
         h.left[i] = shade_left((int)isqrt((u32)(h.first + (i << h.shift) + (1 << h.shift >> 1))), dark, dusk, in);
-    for (int y = -MOON_R; y <= MOON_R; y++) {
+    for (int y = -MOON_R; y <= MOON_R; y += every) {
         int half = moon_half[y + MOON_R][0], dx = -half - cx, dy = y - cy;
         shade_row(fb + (MOON_Y + y) * SCR_W + MOON_X - half, 2 * half + 1, dx * dx + dy * dy - h.first, 2 * dx + 1,
                   (half + y) & 1 ? ~0u : 0, &h);
     }
 }
 
-void moon_draw(u16 *fb, const MoonSky *s, u16 turn)
+void moon_draw_rows(u16 *fb, const MoonSky *s, u16 turn, int every)
 {
-    moon_ball(fb, s, turn);
-    if (s->dusk) moon_shade(fb, s, turn);
+    moon_ball(fb, s, turn, every);
+    if (s->dusk) moon_shade(fb, s, turn, every);
 }
+void moon_draw(u16 *fb, const MoonSky *s, u16 turn) { moon_draw_rows(fb, s, turn, 1); }
 
 Rect moon_rect(void) { return (Rect){MOON_X - MOON_R - 1, MOON_Y - MOON_R - 1, MOON_X + MOON_R + 2, MOON_Y + MOON_R + 2}; }
 
@@ -244,17 +245,27 @@ int moon_name(u16 phase)
     return (quarter * 2 + (off < 0 ? 7 : 1)) & 7;
 }
 
-int moon_write(u16 *fb, MoonNote *was, const MoonNote *now, Rect *dirty)
+const char *moon_called(int phase)
 {
-    const u16 page = MOON_PAGE;
     static const char *const NAME[LANGUAGES][8] = {
         {"Luna nueva", "Creciente", "Cuarto creciente", "Gibosa creciente",
          "Luna llena", "Gibosa menguante", "Cuarto menguante", "Menguante"},
         {"New moon", "Waxing crescent", "First quarter", "Waxing gibbous",
          "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"}};
+    return NAME[lang][phase];
+}
+
+const char *moon_eclipsed(int grade)
+{
     static const char *const SHADOW[LANGUAGES][EC_GRADES] = {
         {"Eclipse total", "", "Eclipse parcial", "Eclipse penumbral"},
         {"Total eclipse", "", "Partial eclipse", "Penumbral eclipse"}};
+    return SHADOW[lang][grade];
+}
+
+int moon_write(u16 *fb, MoonNote *was, const MoonNote *now, Rect *dirty)
+{
+    const u16 page = MOON_PAGE;
     static const char *const WIND[LANGUAGES][8] = {
         {"N", "NE", "E", "SE", "S", "SO", "O", "NO"}, {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}};
     char buf[32], *p;
@@ -268,7 +279,7 @@ int moon_write(u16 *fb, MoonNote *was, const MoonNote *now, Rect *dirty)
         p = where;
         if (now->alt > 0) p = w_str(w_str(w_num(p, now->alt), T("° al ", "° ")), WIND[lang][(now->az * 2 + 45) / 90 & 7]);
         *p = 0;
-        around_title(fb, now->eclipse ? SHADOW[lang][now->eclipse - 1] : NAME[lang][now->phase], lit, where, INK, page, dirty);
+        around_title(fb, now->eclipse ? moon_eclipsed(now->eclipse - 1) : moon_called(now->phase), lit, where, INK, page, dirty);
         n = AROUND_PLACE;
     }
     int another = now->day != was->day || now->month != was->month || now->year != was->year;

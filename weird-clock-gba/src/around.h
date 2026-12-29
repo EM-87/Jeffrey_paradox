@@ -24,6 +24,10 @@ Rect around_room(int corner, int y0, int y1);
  * does not fit; between rows y0 and y1, which are what it clears. Returns
  * the rectangle. */
 Rect around_line(u16 *fb, int corner, int y0, int y1, int y, const char *s, const Font *f, u16 c, u16 page);
+/* A name in two: as evenly as its spaces and hyphens let it, the first part
+ * no wider than one, nor the second than two. The first is copied (64 at
+ * most); returns the second, or 0 if it cannot be done. */
+const char *broken(const char *s, char *first, int one, int two, const Font *f);
 /* What it is mostly made of: the name of the thing and two lines about it,
  * top left; and lines about it at the bottom right, from the last, n = 0,
  * up. */

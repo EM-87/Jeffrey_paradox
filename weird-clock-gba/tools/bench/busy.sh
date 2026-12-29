@@ -16,6 +16,8 @@ run() {
     while [ $(jobs -rp | wc -l) -ge $(nproc) ]; do sleep 0.02; done
 }
 run clock              busy:120
+run clock-wound        +u 60 busy:60 -u
+run clock-hour-wound   +b +u 60 busy:60 -u -b
 run clock-digital      +R busy:60 -R
 run digital            $(T R 200) busy:180
 run digital-sundial    $(T R 200) +R busy:90 -R
@@ -27,27 +29,37 @@ run moon               $(T L 200) $(T L 300) busy:120
 run moon-travelling    $(T L 200) $(T L 300) +u 60 busy:60 -u
 run moon-planets       $(T L 200) $(T L 300) +R busy:60 -R
 run planets            $(T L 200) busy:120
-run planets-clock      $(T L 200) +R busy:60 -R
 run planets-wound      $(T L 200) +u 60 busy:60 -u
+run planets-clock      $(T L 200) +R busy:60 -R
 run clock-calendar     +l busy:60 -l
 run calendar           $(T l 200) busy:120
 run calendar-month     $(T l 200) +d busy:60 -d
+run digits-calendar    $(T R 200) +l busy:60 -l
+run latin-calendar     $(T R 200) $(T R 200) +l busy:60 -l
+run latin-month        $(T R 200) $(T R 200) $(T l 200) +d busy:60 -d
+run moon-calendar      $(T L 200) $(T L 300) +l busy:60 -l
+run moons              $(T L 200) $(T L 300) $(T l 200) busy:120
+run moons-another      $(T L 200) $(T L 300) $(T l 200) $(T d 0) busy:60
+run moons-by-day       $(T L 200) $(T L 300) $(T l 200) $(T a 60) +r 40 busy:60 -r
 run clock-alarms       +r busy:60 -r
-run alarms-editor      $(T r 200) +R busy:60 -R
-run editor-minute      $(T r 200) $(T R 200) +u busy:60 -u
+run alarms-new         $(T r 200) +t busy:60 -t
+run editor-minute      $(T r 200) $(T t 200) +u busy:60 -u
 run clock-stopwatch    +s busy:60 -s
 run stopwatch          $(T s 200) busy:120
-run stopwatch-going    $(T s 200) $(T R 60) busy:120
-run stopwatch-lap      $(T s 200) $(T R 60) +L busy:60 -L
+run stopwatch-going    $(T s 200) $(T a 60) busy:120
+run stopwatch-lap      $(T s 200) $(T a 60) +b busy:60 -b
 run stopwatch-wound    $(T s 200) +u 60 busy:60 -u
 run stopwatch-down     $(T s 200) +r busy:60 -r
-run stopwatch-glass    $(T s 200) +l busy:60 -l
-run glass-going        $(T s 200) $(T l 200) $(T R 60) busy:120
-run glass-turned       $(T s 200) $(T l 200) $(T R 60) +u busy:60 -u
+run digits-chart       $(T R 200) +s busy:60 -s
+run chart-going        $(T R 200) $(T s 200) $(T a 60) busy:120
+run chart-wound        $(T R 200) $(T s 200) +u 60 busy:60 -u
+run chart-down         $(T R 200) $(T s 200) +r busy:60 -r
+run chart-down-going   $(T R 200) $(T s 200) $(T r 200) $(T a 60) busy:120
+run sundial-glass      $(T R 200) $(T R 200) +s busy:60 -s
+run glass-going        $(T R 200) $(T R 200) $(T s 200) $(T a 60) busy:120
+run glass-turned       $(T R 200) $(T R 200) $(T s 200) $(T a 60) +r busy:60 -r
 run clock-settings     +t busy:60 -t
 run settings-row       $(T t 200) +d busy:60 -d
 run settings-theme     $(T t 200) $(T R 200) +r busy:60 -r
-run clock-wound        +u 60 busy:60 -u
-run clock-hour-wound   +b +u 60 busy:60 -u -b
 wait
 cat $O/[0-9][0-9]

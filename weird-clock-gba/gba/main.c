@@ -256,13 +256,14 @@ static const Card *const CARDS[] = {
     [MODE_NOTE] = &NOTE_CARD,
 };
 
+static int on(const Card *c) { return c == &CALENDAR_CARD ? calendar_on() : c->on; }
 static u16 page_of(const Card *c)
 {
-    return c->on == ON_BLACK ? 0 : c->on == ON_SKY ? EARTH_BG : c->on == ON_DIGITS ? paint->digits : paint->page;
+    return on(c) == ON_BLACK ? 0 : on(c) == ON_SKY ? EARTH_BG : on(c) == ON_DIGITS ? paint->digits : paint->page;
 }
 u16 card_page(void) { return page_of(card); }
 
-static int daylit(const Card *c) { return c->on == ON_PAPER && look_daylit(); }
+static int daylit(const Card *c) { return on(c) == ON_PAPER && look_daylit(); }
 
 void look_at_clock(void)
 {
@@ -272,6 +273,12 @@ void look_at_clock(void)
     in.second = now_secs != last;
     last = now_secs;
 }
+
+/* The calendar, the face and the alarms are in a row, as on Android, and left
+ * and right go along it; and under the face is its watch, which SELECT goes
+ * down to and up from. A card comes in from where it is. */
+static int home(int mode) { return IS_FACE(mode) || mode == MODE_CALENDAR || mode == MODE_ALARMS || IS_CHRONO(mode); }
+static int has_dial(int mode) { return HAS_DIAL(mode) && !(IS_CHRONO(mode) && watch_charted()); }
 
 void go(int mode, int how)
 {
@@ -306,7 +313,7 @@ void go(int mode, int how)
     pose = (Pose){0};
     card->draw();
     look_at_clock();
-    if (at_rest && (mode == MODE_CLOCK || mode == MODE_STOPWATCH || mode == MODE_COUNTDOWN || mode == MODE_HELLO)) travel_begin(from, 0, 0);
+    if (at_rest && (mode == MODE_HELLO || (home(mode) && has_dial(mode)))) travel_begin(from, 0, 0);
     switch (how) {
     case HAND_OVER:
         travel_begin(from, scr.dial.cx - x, scr.dial.cy - y);
@@ -329,16 +336,11 @@ void go(int mode, int how)
     if (another) help_arrived();
 }
 
-/* The calendar, the face and the alarms are in a row, as on Android, and left
- * and right go along it; and under the face is its watch, which SELECT goes
- * down to and up from. A card comes in from where it is. */
-static int home(int mode) { return IS_FACE(mode) || mode == MODE_CALENDAR || mode == MODE_ALARMS || IS_CHRONO(mode); }
-
 void go_card(int mode, int how)
 {
     if (mode == MODE_CALENDAR) calendar_today();
     /* The clock and the stopwatch are one dial. */
-    if (HAS_DIAL(mode) && HAS_DIAL(scr.mode)) how = HAND_OVER;
+    if (has_dial(mode) && has_dial(scr.mode)) how = HAND_OVER;
     go(mode, how);
 }
 

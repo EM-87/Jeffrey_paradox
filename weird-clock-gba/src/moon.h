@@ -22,6 +22,9 @@
 /* The disc, over the page, turned clockwise by so much from how it is at its
  * highest. */
 void moon_draw(u16 *fb, const MoonSky *s, u16 turn);
+/* The same, but only its first row and every so many from there: for who
+ * makes it smaller. */
+void moon_draw_rows(u16 *fb, const MoonSky *s, u16 turn, int every);
 Rect moon_rect(void);
 
 /* What is said round it (around.h): what the phase is called, how much of it
@@ -48,6 +51,9 @@ typedef struct {
 /* What a phase is called: 0 new, 2 the first quarter, 4 full, 6 the last,
  * each on the day nearest its instant; and what is between them. */
 int moon_name(u16 phase);
+const char *moon_called(int phase);
+/* And an eclipse of it, by how much of it there is: EC_*. */
+const char *moon_eclipsed(int grade);
 
 #define MOON_LINES (AROUND_PLACE + 5)
 /* As the others': of it, what is not as it was, the rectangles into dirty;

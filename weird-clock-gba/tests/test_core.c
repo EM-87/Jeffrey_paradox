@@ -32,6 +32,7 @@
 #include "../src/words.h"
 #include "../src/sand.h"
 #include "../src/screens.h"
+#include "../src/charts.h"
 #include "../src/settings.h"
 #include "../src/napui.h"
 #include "../src/sundial.h"
@@ -48,6 +49,8 @@
 #include "../src/dawn.h"
 #include "../src/mission.h"
 #include "../src/moon.h"
+#include "../src/latin.h"
+#include "../src/lunation.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -1362,10 +1365,10 @@ static void test_reminders(void)
     int idx[8];
     CHECK(rems_on_day(&l, 2026, 12, 26, idx, 8) == 3 && idx[0] == 2 && idx[1] == 1 && idx[2] == 4);
     u32 mor, eve, all;
-    rems_month(&l, 2026, 12, &mor, &eve, &all);
+    rems_days(&l, civil_days(2026, 12, 1), 31, &mor, &eve, &all);
     CHECK(mor == ((1u << 4) | (1u << 11) | (1u << 18) | (1u << 25)) && eve == 1u << 25 && !all);
     l.r[2].timed = 0;
-    rems_month(&l, 2026, 12, &mor, &eve, &all);
+    rems_days(&l, civil_days(2026, 12, 1), 31, &mor, &eve, &all);
     CHECK(all == ((1u << 4) | (1u << 11) | (1u << 18) | (1u << 25)) && eve == 1u << 25 && mor == 1u << 25);
     l.r[2].timed = 1;
     u32 when;
@@ -2090,7 +2093,7 @@ static void test_screens(void)
     }
     for (int y = 2000; y < 2100; y += 9)
         for (int m = 1; m <= 12; m++) {
-            Month mo = {y, m, 1 + m, 0x55555555, 0x33333333};
+            Month mo = {.kind = (y / 9 + m) % 3, .year = y, .month = m, .today = 1 + m, .morning = 0x55555555, .evening = 0x33333333};
             cal_draw(fb_a, &mo);
             Rect a = cal_cell(y, m, 1), b = cal_cell(y, m, civil_days_in_month(y, m)), w = cal_weeks_rect();
             CHECK(a.x0 >= w.x0 && a.y0 >= w.y0 && b.y1 <= w.y1 && b.x1 <= w.x1);
@@ -4073,11 +4076,37 @@ static void test_said_cards(void)
         }
         CHECK(ok);
         /* The months, and the words of the sky under them. */
-        for (int k = 0; k < 24; k++) {
-            Month mo = {2026 + k / 12, 1 + k % 12, 1 + k, k, 0x55555555, 0x33333333, 0x0F0F0F0F};
+        for (int k = 0; k < 24 * 3; k++) {
+            Month mo = {.kind = k % 3, .year = 2026 + k / 36, .month = 1 + k / 3 % 12, .today = 1 + k / 3, .past = k / 3,
+                        .morning = 0x55555555, .evening = 0x33333333, .whole = 0x0F0F0F0F};
             cal_draw(fb_a, &mo);
             ok &= whole("a month", 0);
         }
+        /* In Latin, with the longest year there is, and each of its days as
+         * they called it. */
+        for (int m = 1; m <= 12; m++) {
+            Month mo = {.kind = CAL_LATIN, .year = 2088, .month = m};
+            cal_draw(fb_a, &mo);
+            ok &= whole("a month in Latin", 0);
+            for (int d = 1; d <= civil_days_in_month(2088, m); d++) {
+                cal_draw_title(fb_a, &mo, d);
+                ok &= whole("a day in Latin", 0);
+            }
+        }
+        /* Two years of moons, and every day of them. */
+        for (int day = civil_days(2028, 1, 20); day < civil_days(2030, 1, 20); day++) {
+            static Lunation l;
+            static MoonDay d;
+            const Place *home = &PLACES[day % 3 ? PLACE_HOME : place_named("Sídney")];
+            sky_from(home);
+            lunation_of(day, home, &l);
+            l.today = civil_days(2028, 12, 31);
+            lunation_day(&l, home, day, (long long)l.today * 86400, &d);
+            lunation_draw_page(fb_a, &l, &d);
+            ok &= whole("a moon's page", 0);
+        }
+        sky_from(0);
+        CHECK(ok);
         for (int day = civil_days(2026, 1, 1); day < civil_days(2060, 1, 1); day++) {
             static DayList dl;
             static const Reminders none;
@@ -4095,6 +4124,250 @@ static void test_said_cards(void)
     hours12 = 0;
 }
 
+/* ---- the calendars ----------------------------------------------------------------- */
+
+static int same_picture(const u16 *a, const u16 *b) { return !memcmp(a, b, SCR_W * SCR_H * sizeof *a); }
+
+static void test_latin(void)
+{
+    static const struct { short y; signed char m, d; const char *said; } DAY[] = {
+        {2026, 12, 25, "VIII KAL IAN"}, {2027, 3, 15, "ID MAR"}, {2027, 3, 14, "PRID ID MAR"}, {2027, 1, 1, "KAL IAN"},
+        {2027, 1, 5, "NON IAN"}, {2027, 7, 14, "PRID ID IVL"}, {2026, 12, 31, "PRID KAL IAN"}, {2027, 1, 14, "XIX KAL FEB"},
+        {2027, 2, 24, "VI KAL MAR"}, {2028, 2, 24, "BIS VI KAL MAR"}, {2028, 2, 25, "VI KAL MAR"}, {2028, 2, 23, "VII KAL MAR"},
+        {2028, 2, 29, "PRID KAL MAR"}, {2027, 9, 23, "IX KAL OCT"}, {2027, 10, 7, "NON OCT"}, {2027, 10, 2, "VI NON OCT"}};
+    char buf[40];
+    int ok = 1;
+    for (unsigned i = 0; i < sizeof DAY / sizeof *DAY; i++) {
+        w_latin(buf, DAY[i].y, DAY[i].m, DAY[i].d);
+        if (!str_same(buf, DAY[i].said)) { printf("  %d-%d-%d is not %s\n", DAY[i].y, DAY[i].m, DAY[i].d, buf); ok = 0; }
+    }
+    CHECK(ok);
+    /* The number goes down by one a day, or it is another mark's. */
+    for (int year = 2027; year < 2029; year++)
+        for (int m = 1; m <= 12; m++)
+            for (int d = 2; d <= civil_days_in_month(year, m); d++) {
+                w_latin(buf, year, m, d);
+                ok &= !latin_mark(m, d) == (buf[0] != 'N' && buf[0] != 'K' && !(buf[0] == 'I' && buf[1] == 'D'));
+            }
+    CHECK(ok);
+    w_roman(buf, 1999); CHECK(str_same(buf, "MCMXCIX"));
+    w_roman(buf, 2026); CHECK(str_same(buf, "MMXXVI"));
+}
+
+/* A day drawn again in its square is as it was; and with the cursor, and
+ * without it again. */
+static void test_calendars(void)
+{
+    int same = 1, inside = 1;
+    sky_from(&PLACES[PLACE_HOME]);
+    for (int k = 0; k < 12; k++) {
+        paint_take(k & 1);
+        Month m = {.kind = k % 3, .south = k > 8, .year = 2026 + k, .month = 1 + k * 5 % 12, .today = k & 2 ? 11 : 0, .past = k & 2 ? 10 : k & 4 ? 31 : 0,
+                   .morning = 0x12345678u >> k, .evening = 0x0F1E2D3Cu >> k, .whole = 0x11224488u >> k};
+        cal_draw(fb_a, &m);
+        memcpy(fb_b, fb_a, sizeof fb_a);
+        for (int d = civil_days_in_month(m.year, m.month); d; d--) {
+            Rect c = cal_cell(m.year, m.month, d);
+            cal_draw_day(fb_a, &m, d, 1);
+            for (int i = 0; i < SCR_W * SCR_H; i++) {
+                int x = i % SCR_W, y = i / SCR_W;
+                inside &= fb_a[i] == fb_b[i] || (x >= c.x0 && x < c.x1 && y >= c.y0 && y < c.y1);
+            }
+            cal_draw_day(fb_a, &m, d, 0);
+        }
+        same &= same_picture(fb_a, fb_b);
+    }
+    CHECK(same);
+    CHECK(inside);
+    paint_take(0);
+    sky_from(0);
+}
+
+static void test_lunation(void)
+{
+    static Lunation l, last;
+    static MoonDay d, was;
+    const Place *home = &PLACES[PLACE_HOME];
+    /* The whole century: each after the other, of so many days, and any day
+     * of them is of its own. */
+    int ok = 1, short_ = 0, n = 0, blue = 0;
+    lunation_of(5, home, &last);
+    CHECK(last.number == 953 && lunation_first(&last) == 5);
+    for (int day = last.on[QUARTERS]; day < civil_days(2099, 12, 31); day = last.on[QUARTERS]) {
+        lunation_of(day, home, &l);
+        int days = lunation_days(&l);
+        ok &= l.number == last.number + 1 && lunation_first(&l) == day && days >= 29 && days <= 30;
+        /* Within three minutes of its next one's, however it was come to. */
+        ok &= llabs(l.at[NEW_MOON] - last.at[QUARTERS]) < 60;
+        for (int q = 0; q < QUARTERS; q++) {
+            int apart = l.on[q + 1] - l.on[q];
+            ok &= apart >= 6 && apart <= 9 && abs((short)(moon_phase(l.at[q]) - q * 16384)) < 4;
+        }
+        last = l;
+        lunation_of(day + n % days, home, &l);
+        ok &= l.number == last.number && l.on[2] == last.on[2] && l.name == last.name;
+        short_ += days == 29;
+        blue += l.name == 12;
+        n++;
+    }
+    CHECK(ok);
+    /* A mean one is of 29.53 days; and a year in 2.7 has a thirteenth. */
+    CHECK(n > 1230 && n < 1240 && abs(short_ * 100 / n - 47) < 3 && blue > 34 && blue < 45);
+    lunation_of(0, home, &l);
+    CHECK(l.number == 952 && lunation_first(&l) == civil_days(1999, 12, 7));
+
+    /* Known ones. */
+    static const struct { short y; signed char m, d, name; short number; } FULL[] = {
+        {2026, 12, 24, 11, 1286}, {2026, 5, 31, 12, 1279}, {2023, 8, 31, 12, 1245}, {2020, 10, 1, 13, 1209}, {2020, 10, 31, 12, 1210},
+        {2027, 1, 22, 0, 1287}, {2025, 10, 7, 13, 1271}, {2025, 9, 7, 8, 1270}, {2025, 11, 5, 10, 1272}, {2026, 9, 26, 13, 1283}, {2028, 12, 31, 12, 1311}};
+    for (unsigned i = 0; i < sizeof FULL / sizeof *FULL; i++) {
+        int day = civil_days(FULL[i].y, FULL[i].m, FULL[i].d);
+        lunation_of(day, home, &l);
+        if (l.on[FULL_MOON] != day || l.name != FULL[i].name || l.number != FULL[i].number) {
+            printf("  the full moon of %d-%d-%d: %d days off, name %d, number %d\n", FULL[i].y, FULL[i].m, FULL[i].d, l.on[FULL_MOON] - day, l.name, l.number);
+            ok = 0;
+        }
+    }
+    CHECK(ok);
+    /* The harvest is half a year away on the other side; and there it is lit
+     * from the other one. */
+    lunation_of(civil_days(2027, 3, 22), &PLACES[place_named("Buenos Aires")], &l);
+    CHECK(l.south && l.name == 13);
+
+    /* From any day to any other of it, with the cursor and without it: as if
+     * it had been drawn anew; and what is not as it was is told. */
+    static u16 before[SCR_W * SCR_H], room[SCR_W * SCR_H];
+    static const struct { short y; signed char m, d; } PAGE[] = {{2026, 12, 29}, {2028, 12, 31}, {2027, 8, 2}, {2027, 6, 18}};
+    unsigned seed = 11;
+    int same = 1, told = 1;
+    for (int k = 0; k < 4; k++) {
+        const Place *p = k == 3 ? &PLACES[place_named("Sídney")] : home;
+        int day = civil_days(PAGE[k].y, PAGE[k].m, PAGE[k].d);
+        sky_from(p);
+        lunation_of(day, p, &l);
+        l.today = k == 1 ? lunation_first(&l) : k == 2 ? l.on[QUARTERS] - 1 : civil_days(2026, 12, 29);
+        l.morning = 0x2108421; l.evening = 0x2102021; l.whole = 0x2104811;
+        lunation_day(&l, p, day, day * 86400LL + 43200, &d);
+        lunation_draw(fb_a, room, &l, &d);
+        /* And whatever there was in the room it is drawn in, none of it shows. */
+        for (int i = 0; i < SCR_W * SCR_H; i++) room[i] = 0x7FFF;
+        lunation_draw(fb_b, room, &l, &d);
+        same &= same_picture(fb_a, fb_b);
+        for (int i = 0; i < 60; i++) {
+            Rect dirty[LUNATION_PARTS];
+            was = d;
+            seed = seed * 1103515245 + 12345;
+            /* A day on or back, mostly; and then the other end of it. */
+            int days = lunation_days(&l), to = was.day - lunation_first(&l) + (i % 7 == 6 ? (int)(seed >> 16) % days : i % 11 < 6 ? 1 : days - 1);
+            lunation_day(&l, p, lunation_first(&l) + (i % 9 == 8 ? was.day - lunation_first(&l) : to % days), day * 86400LL + 43200, &d);
+            d.cross = i % 9 == 8 ? !was.cross : was.cross;
+            if (!was.cross && !d.cross) d = was;
+            memcpy(before, fb_a, sizeof before);
+            Rect hub = lunation_draw_hub(fb_a, room, &d, 1);
+            int n = lunation_move(fb_a, &l, &was, &d, dirty);
+            told &= n <= LUNATION_PARTS;
+            lunation_draw(fb_b, room, &l, &d);
+            same &= same_picture(fb_a, fb_b);
+            for (int j = 0; j < SCR_W * SCR_H; j++) {
+                if (fb_a[j] == before[j]) continue;
+                int x = j % SCR_W, y = j / SCR_W, in = x >= hub.x0 && x < hub.x1 && y >= hub.y0 && y < hub.y1;
+                for (int r = 0; r < n; r++) in |= x >= dirty[r].x0 && x < dirty[r].x1 && y >= dirty[r].y0 && y < dirty[r].y1;
+                told &= in;
+            }
+        }
+    }
+    CHECK(same);
+    CHECK(told);
+    sky_from(0);
+    text_cuts = text_overs = 0;
+    text_forget();
+}
+
+/* ---- the charts ------------------------------------------------------------------ */
+
+
+static void test_charts(void)
+{
+    /* The scale: its ends, that it never goes back, and that it is right to a
+     * sixteenth of a pixel. */
+    double whole_ = chart_along(A_DAY_MS);
+    CHECK(chart_along(0) == 0 && chart_along(1000) == 0 && chart_along(999) == 0 && whole_ > 91 * 256 && whole_ < 92 * 256);
+    CHECK(chart_along(A_DAY_MS * 5) == (int)whole_ && chart_along(-60000) == chart_along(60000));
+    int back = 0, last = 0, off = 0;
+    for (ms_t ms = 1000; ms < A_DAY_MS; ms += 1 + ms / 911) {
+        int x = chart_along(ms);
+        back += x < last;
+        off += fabs(x - log(ms / 1000.) / log(86400) * whole_) > 16;
+        last = x;
+    }
+    CHECK(!back && !off);
+
+    /* Whatever happens to one, it is what it would be drawn anew; and what
+     * is not as it was is told. */
+    static Chart c, fresh;
+    static u16 was[SCR_W * SCR_H];
+    static Stopwatch w;
+    static Mask out;
+    Dial d = {.hours = 12, .theme = &THEMES[0], .cx = 80, .cy = 80, .r = 73 * 256};
+    unsigned seed = 7;
+    int ok = 1, told = 1;
+    for (int day = 0; day < 2; day++) {
+        paint_take(day);
+        const Theme *t = theme_worn(day ? 0 : 3);
+        stopwatch_init(&w);
+        for (int i = 0; i < 400; i++) {
+            static ms_t ms;
+            seed = seed * 1103515245 + 12345;
+            unsigned r = seed >> 16;
+            /* On by a frame, mostly; by a lot, sometimes; and below zero. */
+            if (!i || r % 23 == 0) ms = (ms_t)((r * 7919LL) % 90000000) - 3000000;
+            else ms += r % 5 ? 17 : r % 7 * 911;
+            if (r % 17 == 3) stopwatch_lap_or_reset(&w, 1000, ms, (u16[3]){0, 0, 0});
+            w.running = 1;
+            if (r % 41 == 5) w.nlaps = 0;
+            ChartLook l = {.ms = ms, .ran = r / 32 % 3 ? -1 : ms < 0 ? 0 : ms / 3, .total = i / 100 & 1 ? 300000 + i / 10 * 1000 : 0,
+                           .laps = w.laps, .nlaps = w.nlaps, .bead = i / 7 % 5 - 1, .start = i / 50 & 1 ? ICON_PLAY : ICON_PAUSE,
+                           .back = i / 30 % 4 ? ICON_FLAG + i / 30 % 4 : 0, .stamp = i / 60 % 3 * 120};
+            if (l.bead > 2) l.bead = -1;
+            u16 at[HANDS];
+            chrono_angles(&d, ms, at);
+            for (int h = 0; h < 3; h++) l.at[h] = at[h];
+            if (!i) { chart_draw(fb_a, &c, &l, t); continue; }
+            memcpy(was, fb_a, sizeof was);
+            mask_clear(&out);
+            /* Forty of them, and one more: they are as many. */
+            if (l.nlaps == MAX_LAPS) c.is.nlaps = -1;
+            chart_move(fb_a, &c, &l, t, &out);
+            chart_draw(fb_b, &fresh, &l, t);
+            ok &= same_picture(fb_a, fb_b);
+            for (int k = 0; k < SCR_W * SCR_H; k++)
+                if (fb_a[k] != was[k]) {
+                    int x = k % SCR_W, y = k / SCR_W;
+                    told &= y >= out.y0 && y < out.y1 && x >= out.lo[y] && x <= out.hi[y];
+                }
+        }
+        CHECK(ok);
+        CHECK(told);
+    }
+    paint_take(0);
+
+    /* A ring at nothing has nothing lit, and all of it at the end. */
+    ChartLook l = {.ran = -1, .bead = -1};
+    chart_draw(fb_a, &c, &l, &THEMES[0]);
+    for (int h = 0; h < 3; h++) l.at[h] = 65535;
+    chart_draw(fb_b, &c, &l, &THEMES[0]);
+    int lit = 0, still = 0;
+    for (int k = 0; k < SCR_W * SCR_H; k++) {
+        int x = k % SCR_W - 80, y = k / SCR_W - 80, r2 = x * x + y * y;
+        if (r2 < 62 * 62 || r2 > 78 * 78 || fb_a[k] == PAGE_BG) continue;
+        lit += fb_a[k] != fb_b[k];
+        still += fb_a[k] == fb_b[k];
+    }
+    CHECK(lit > 4500 && still < 60);
+    /* And the column is out of the rings' way. */
+    CHECK(chart_laps_rect().x0 > 160 && screen_under_rect(BY_RINGS).x0 > 160 && screen_ended_rect(BY_RINGS).x0 > 160);
+}
+
 /* What is said beside the watches. */
 static void test_said_watches(void)
 {
@@ -4103,15 +4376,32 @@ static void test_said_watches(void)
         int ok = 1;
         for (int hand = 0; hand < HANDS; hand++) {
             fill_rect(fb_a, FULL, PAGE_BG);
-            screen_draw_unit(fb_a, hand);
+            screen_draw_unit(fb_a, hand, hand & 1 ? BY_RINGS : BY_DIAL);
             ok &= whole("what sets the countdown", 0);
+            fill_rect(fb_a, FULL, PAGE_BG);
+            screen_draw_unit(fb_a, hand, hand & 1 ? BY_DIAL : BY_RINGS);
+            ok &= whole("what sets the other", 0);
         }
-        for (int glass = 0; glass < 2; glass++) {
+        for (int by = BY_DIAL; by <= BY_RINGS; by++) {
             char at_[24];
             *w_hour(w_str(at_, T("a las ", "at ")), 1438) = 0;
             fill_rect(fb_a, FULL, PAGE_BG);
-            screen_draw_ended(fb_a, glass, T("el 28 nov", "on 28 Nov"), at_);
+            screen_draw_ended(fb_a, by, T("el 28 nov", "on 28 Nov"), at_);
             ok &= whole("when it ran out", 0);
+        }
+        CHECK(ok);
+        /* A chart, with all it can have: and its laps, the most there are. */
+        static Chart c;
+        static Lap laps[MAX_LAPS];
+        for (int i = 0; i < MAX_LAPS; i++) laps[i] = (Lap){.ms = 1000LL << i / 2, .fake = i == 37};
+        for (int k = 0; k < 2; k++) {
+            ChartLook l = {.ms = k ? 86399990 : -35999990, .ran = k ? 86399990 : 4000, .total = A_DAY_MS, .laps = laps,
+                           .nlaps = MAX_LAPS, .at = {1, 40000, 65535}, .bead = k, .start = ICON_PLAY, .back = ICON_FLAG, .stamp = 256};
+            chart_draw(fb_a, &c, &l, &THEMES[0]);
+            chart_draw_laps(fb_a, laps, MAX_LAPS, &THEMES[0]);
+            screen_draw_unit(fb_a, -1, BY_RINGS);
+            chart_draw_laps(fb_a, laps, MAX_LAPS, &THEMES[0]);
+            ok &= whole("a chart", 0);
         }
         CHECK(ok);
     }
@@ -4190,6 +4480,10 @@ int main(void)
     test_said_forms();
     test_said_cards();
     test_said_watches();
+    test_latin();
+    test_calendars();
+    test_lunation();
+    test_charts();
     test_said_round();
     test_mission();
     test_ringing();

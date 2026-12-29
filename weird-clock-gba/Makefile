@@ -21,11 +21,11 @@ CFLAGS  ?= -std=c99 -Wall -Wextra -Wno-missing-field-initializers -O1 -g
 SAN     := -fsanitize=address,undefined -fno-sanitize-recover=all
 BUILD   := build
 CORE    := src/render.c src/shape.c src/text.c src/fonts.S src/words.c src/form.c src/civil.c \
-           src/keys.c src/setclock.c src/screens.c src/wind.c src/chrono.c src/sand.c src/alarm.c src/save.c src/alarmui.c \
+           src/keys.c src/setclock.c src/screens.c src/charts.c src/wind.c src/chrono.c src/sand.c src/alarm.c src/save.c src/alarmui.c \
            src/reminder.c src/calendar.c src/skyevents.c src/keyboard.c src/remindui.c src/digital.c src/place.c \
            src/sun.c src/daynight.c src/sundial.c src/nocturnal.c src/hemisphere.c src/orrery.c src/around.c \
            src/settings.c src/world.c src/newyear.c src/snowfall.c src/worldmap.c src/placeui.c src/helloui.c src/napui.c src/mix.c src/bells.c src/nextring.c \
-           src/dawn.c src/mission.c src/turns.c src/moonsky.c src/moon.c
+           src/dawn.c src/mission.c src/turns.c src/moonsky.c src/moon.c src/latin.c src/lunation.c
 EARTH   := $(BUILD)/earth.S
 MOON    := $(BUILD)/moon.S
 BLOBS   := assets/fonts.bin assets/digits.bin assets/sounds.bin
@@ -61,6 +61,9 @@ $(EARTH): tools/gen_earth.py $(wildcard assets/earth/*.webp) | $(BUILD)
 $(MOON): tools/gen_moon.py $(wildcard assets/moon/*.jpg) | $(BUILD)
 	python3 tools/gen_moon.py $@ $(BUILD)/moon.bin
 
+src/ringtab.h: tools/gen_rings.py
+	python3 tools/gen_rings.py $@
+
 src/mechtab.h: tools/gen_mech.py
 	python3 tools/gen_mech.py $@
 
@@ -69,7 +72,7 @@ src/nighttab.h: tools/gen_newyear.py
 
 # Every file by itself, with a note of the headers it reads; fonts.S has the
 # blobs in it.
-$(BUILD)/host/%.c.o: %.c | src/earthtab.h src/mechtab.h src/startab.h src/sintab.h src/nighttab.h
+$(BUILD)/host/%.c.o: %.c | src/earthtab.h src/ringtab.h src/mechtab.h src/startab.h src/sintab.h src/nighttab.h
 	@mkdir -p $(@D)
 	@echo "  $<"
 	$(CC) $(CFLAGS) $(SAN) -MMD -MP -c $< -o $@
@@ -122,7 +125,7 @@ gba: $(ROM)
 $(GBAFIX): tools/gbafix/gbafix.c | $(BUILD)
 	$(CC) -O2 -w $< -o $@ -lm
 
-$(BUILD)/arm/%.c.o: %.c | src/earthtab.h src/mechtab.h src/startab.h src/sintab.h src/nighttab.h
+$(BUILD)/arm/%.c.o: %.c | src/earthtab.h src/ringtab.h src/mechtab.h src/startab.h src/sintab.h src/nighttab.h
 	@mkdir -p $(@D)
 	@echo "  $< (arm)"
 	$(ARMCC) $(ARMFLAGS) -MMD -MP -c $< -o $@

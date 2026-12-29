@@ -57,6 +57,13 @@ scene despertar rtc=2026-12-26T22:57:20 400 $(T r 200) $(T t 60) $DOWN $DOWN $DO
     4500 @9_amanece 900 @a_amanece 900 @b_amanece 1300 @c_suena $BOTH 100 @d_cuenta $(T b 100) $(T a 150) $(T r 200) @e_vuelve $(T a 60) @f_quitada
 scene calendario $NIGHT $(T l 200) @1_mes $(T a 40) @2_dias $(T a 80) @3_dia $(T t 80) @4_nueva $(T a 60) @5_teclado $(T a 20) $(T r 20) $(T a 20) $(T s 20) $(T a 20) \
     $(T t 60) $DOWN $DOWN $DOWN $MORE @6_con_hora $(T t 80) @7_guardada $(T b 80) @8_marcada $(T b 60) $(T L 60) @9_mes_pasado
+# Each face's own: the digits', the sundial's, and the Moon's, which is not of
+# months: its wreath as it fills, a day of it, and the moon after.
+HAS="note=20261230 label=Pan rem=202612310930 label=Uvas rem=202612312000 label=Cena note=20270106 label=Reyes"
+scene calendarios $NIGHT $(T R 250) $(T l 200) @1_digitos $(T a 30) $(T r 30) @2_un_dia $(T b 30) $(T b 200) $(T R 250) $(T l 200) @3_latino $(T a 30) $(T l 30) @4_como_lo_decian \
+    $(T b 30) $(T b 200) $(T R 250) $(T R 250) +l 6 -l 12 @5_lunar_llega 60 @6_lunar $(T a 40) $(T r 40) @7_otra_noche $(T b 40) $(T d 6) @8_la_que_viene 40 @9_ya
+scene calendario_eclipse rtc=2028-12-29T20:00:00 400 $(T L 200) $(T L 300) $(T l 100) @1 $(T a 40) $(T r 20) $(T r 60) @2_luna_azul
+HAS=
 # The notes of a day, as they come up; those of one gone by; and one that rings.
 HAS="note=20261226 label=Llamar_a_Ana,_que_es_su_cumpleaños repeat=3 rem=202612262330 label=Sacar_la_basura rings=0 note=20261220 label=Pagar_el_seguro_del_coche_y_la_ITV,_que_caduca_en_enero rem=202612311030 label=Comprar_uvas"
 scene notas $NIGHT @1_sale 60 @2_primera $(T a 200) @3_segunda $(T a 200) @4_reloj $(T l 200) @5_mes $(T a 40) $(T l 20) $(T l 20) $(T l 20) $(T l 20) $(T l 20) $(T l 40) @6_pasado \
@@ -66,6 +73,9 @@ scene nota_suena rtc=2026-12-26T22:59:30 300 $(T b 200) 1500 @1 $(T a 200) @2_po
 HAS=
 scene cronometro $NIGHT $(T s 200) @1_parado $(T a 150) $(T b 130) $(T b 120) @2_vueltas +u 330 -u 100 $(T b 60) @3_tramposo $(T a 60) $(T b 60) $(T b 60) @4_corona
 scene cuenta $NIGHT $(T s 200) $(T r 200) @1_puesta $(T d 20) $(T d 20) $(T d 20) $(T d 20) $(T t 40) @2_horas $(T t 40) @3_segundos $(T a 200) @4_marcha 3400 @5_suena 8 @6_suena $(T a 100) @7_termino
+# The faces with no hands have them as charts.
+scene futurista $NIGHT $(T R 250) $(T s 200) @1_parado $(T a 150) $(T b 130) $(T b 120) @2_vueltas +u 330 -u 100 $(T b 60) @3_tramposo $(T a 60) $(T b 60) $(T b 60) @4_a_cero \
+    $(T r 60) @5_cuenta $(T d 20) $(T d 20) $(T d 20) $(T d 20) $(T a 200) @6_marcha 3400 @7_suena $(T a 100) @8_termino
 scene arena $NIGHT $(T R 250) $(T R 250) $(T s 200) @1_parado $(T d 60) @2_mas $(T u 60) $(T a 900) @3_marcha +u 8 @4_vuelta 7 @5_vuelta 7 @6_vuelta -u 60 @7_del_otro
 scene ajustes $NIGHT $(T t 200) @1_reloj $(T R 60) @2_esfera $(T r 40) $(T d 20) $(T r 40) @3_forma $(T d 20) $(T d 20) $(T r 40) @4_romanos $(T R 60) $(T r 60) @5_sonido \
     $(T R 60) $(T d 20) $(T d 40) @6_noche $(T s 120) @7_dormir $(T b 80) $(T R 60) @8_bateria $(T R 60) $(T a 120) @9_en_hora $(T b 100) $(T d 30) $(T a 200) @a_lugares $(T b 100) $(T b 200) @b_agujas

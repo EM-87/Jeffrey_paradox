@@ -42,6 +42,11 @@ double sundial_reach(double alt);                      /* of the plate's radius 
 int sundial_motto(int doy);            /* its number, from 1 */
 const char *roman_hour(int h);         /* 1..12, as Roman.of writes them */
 
+/* What it is cut in, by the look there is: slate or limestone. The plate and
+ * its rim; what is cut, and what is cut less deep. */
+typedef struct { u16 plate, rim, tick, minor, shadow, clock, clock_said; u8 depth, clock_depth; } Stone;
+const Stone *sundial_stone(void);
+
 /* Where the plate is: in the middle, a little low, so that the motto has
  * room over it. The nocturnal stands on it at night. */
 #define DIAL_X 120

@@ -247,7 +247,7 @@ static void agenda(void)
     alarmui_draw_ring(fb, &ring);
     save("sonando");
 
-    Month m = {2026, 12, 26, 25, 1u << 14 | 1u << 28, 1u << 20 | 1u << 14, 1u << 25};
+    Month m = {.year = 2026, .month = 12, .today = 26, .past = 25, .morning = 1u << 14 | 1u << 28, .evening = 1u << 20 | 1u << 14, .whole = 1u << 25};
     cal_draw(fb, &m);
     save("calendario");
     static Reminders rs;

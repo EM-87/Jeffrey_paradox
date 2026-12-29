@@ -260,10 +260,12 @@ void notes_tick(void);
 void set_clock_first(void);
 /* How far round the hourglass is, being turned over; or 0. */
 int glass_angle(u16 *angle);
-/* Whether the chronograph on the screen runs, or has nothing on it. */
-int watch_running(void), watch_at_zero(void);
-/* The one that goes with the face there is. */
-int watch_mode(void);
+/* Whether the chronograph on the screen runs, or has nothing on it; and
+ * whether there is nothing to bring back to the stopwatch's either. */
+int watch_running(void), watch_at_zero(void), watch_new(void);
+/* The one that goes with the face there is; and whether those of this face
+ * are charts, and not dials with hands. */
+int watch_mode(void), watch_charted(void);
 /* What the buttons do on the card there is now, as it is now (help.c); and
  * that it has just come, that they do something else from now on, that a
  * button does nothing on it, that its hands have been taken hold of, or that
@@ -274,5 +276,9 @@ void help_wanted(void);
 void help_winding(void);
 void help_away(void);
 int calendar_on_days(void), calendar_of_today(void);
+/* The calendar is the face's: whether its pages are the Moon's, and not
+ * months; what it is on, as a card's; and the colour its days are on. */
+int calendar_lunar(void), calendar_on(void);
+u16 calendar_card(void);
 
 #endif

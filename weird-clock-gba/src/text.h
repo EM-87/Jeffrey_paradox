@@ -12,8 +12,9 @@
  *   F_NOTE   capitals of 11: what somebody wrote
  *   F_NUM    the dial's numerals (Arabic and Roman)
  *   F_MID, F_BIG  times: digits, and little else
- *   F_CUT    what is cut in stone: a sundial's hours (capitals only)
- *   F_SEG, F_SEG_S  the chronographs' seven bars, 01':23":45
+ *   F_CUT, F_CUT_L  what is cut in stone: a sundial's hours, its calendar
+ *            and what is over it (capitals only)
+ *   F_SEG, F_SEG_S, F_SEG_L  the chronographs' seven bars, 01':23":45
  *
  * and the icons, which are glyphs like any other (icontab.h): F_ICON at 11
  * pixels, F_DOCK at 14, F_ICON_BIG at 17; F_KEYS, the console's buttons;
@@ -34,8 +35,8 @@ typedef struct {
     u8 phases, cap;              /* the height of a capital */
 } Font;
 
-extern const Font F_TINY, F_SMALL, F_TEXT, F_BOLD, F_NOTE, F_NUM, F_MID, F_BIG, F_CUT;
-extern const Font F_SEG, F_SEG_S;
+extern const Font F_TINY, F_SMALL, F_TEXT, F_BOLD, F_NOTE, F_NUM, F_MID, F_DAY, F_BIG, F_CUT, F_CUT_L;
+extern const Font F_SEG, F_SEG_S, F_SEG_L;
 extern const Font F_ICON, F_DOCK, F_ICON_BIG, F_KEYS, F_BELL;
 /* What does not stand upright, as pictures drawn from the middle of its
  * dial (icon_put): the mottoes, by number from 1, and ENGRAVED_*. */

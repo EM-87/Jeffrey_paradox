@@ -230,9 +230,9 @@ void moon_sky(long long utc, int lat, int lon, MoonSky *s)
     if (s->sun[2] < 0 || far >= (s->dusk + 256) * (s->dusk + 256)) s->dusk = 0;
 }
 
-u16 moon_phase(u32 utc)
+u16 moon_phase(long long utc)
 {
-    s64 d = days_q16((s64)utc + AHEAD);
+    s64 d = days_q16(utc + AHEAD);
     float t = centuries(d);
     Turns a = turns_at(d, t);
     return (u16)((longitude(&a, 0) - sun_longitude(&a, d, t)) >> 16);

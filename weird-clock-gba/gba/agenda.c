@@ -6,6 +6,7 @@
 #include "../src/alarmui.h"
 #include "../src/calendar.h"
 #include "../src/form.h"
+#include "../src/lunation.h"
 #include "../src/remindui.h"
 #include "../src/settings.h"
 #include "../src/shape.h"
@@ -221,102 +222,193 @@ static void rem_keys(void)
 const Card REM_EDIT_CARD = {rem_draw, rem_update, rem_keys, 0, ON_PAPER};
 
 /* A new one, for a day: if it is not gone by, and there is room. */
-static int note_new(int y, int m, int d)
+static int note_new(int day)
 {
-    int slot = 0;
+    int slot = 0, y, m, d;
     while (slot < MAX_REMINDERS && reminders.r[slot].used) slot++;
-    if (slot == MAX_REMINDERS || civil_days(y, m, d) < today()) return 0;
+    if (slot == MAX_REMINDERS || day < today()) return 0;
     new_slot = slot;
+    civil_from_days(day, &y, &m, &d);
     rem_edit_open(&re, &reminders, -1, rems_next_id(&reminders), y, m, d, today(), next_hour());
     go(MODE_REM_EDIT, DISSOLVE);
     return 1;
 }
 
-/* ---- the calendar -------------------------------------------------------------------------- */
+/* ---- the calendar --------------------------------------------------------------------------
+ * Each face's own (calendar.h). A page of it is so many days from one on: a
+ * month; or, the Moon's, a moon (lunation.h), and then `cache` is where the one
+ * in the middle is drawn. */
 
-static Month page;
-static int cal_day;                  /* the day the cross is on, or would be */
-static int cal_cross, cross_shown;   /* it is on the days, not on the months */
+static Month month EWRAM_BSS;
+static Lunation moon EWRAM_BSS;
+static MoonDay told EWRAM_BSS;       /* the day of it that is told about */
+static int page_first, page_days;
+static int chosen;                   /* the day the cross is on, or would be */
+static int cal_cross, cross_shown;   /* it is on the days, not on the pages */
 static int day_shown;
 static unsigned cal_dir;
-static int cal_held;
+static int cal_held, cal_wait;       /* for so many frames; and those until it does it again */
 #define WAIT_RELEASE 0x8000u         /* the arrow that came here is not the calendar's */
+static int unswept, sweep_back;      /* moons that are not yet in the wreath; and it is filled from its end */
+static int rough;                    /* the one in the middle is drawn in haste, and is to be seen to */
+#define SWEEP 4                      /* how many are in a pass */
 
+int calendar_lunar(void) { return face_mode() == MODE_MOON; }
+int calendar_on(void) { return calendar_lunar() ? ON_SKY : face_mode() == MODE_DIGITAL ? ON_DIGITS : ON_PAPER; }
+u16 calendar_card(void) { return calendar_lunar() ? card_page() : cal_card(month.kind); }
 int calendar_on_days(void) { return cal_cross; }
-int calendar_of_today(void) { return page.today > 0; }
+static int on_page(int day) { return day >= page_first && day < page_first + page_days; }
+int calendar_of_today(void) { return on_page(today()); }
+/* Those there can be notes on. */
+static int known(int day) { return day >= 0 && day <= civil_days(CIVIL_MAX_YEAR, 12, 31); }
 
-static void page_to(int y, int m)
+/* The page a day is on. */
+static void page_to(int day)
 {
-    DateTime t;
-    civil_from_secs(now_secs, &t);
-    page.year = y;
-    page.month = m;
-    int by = (t.year - y) * 12 + t.month - m;
-    page.today = by ? 0 : t.day;
-    page.past = by < 0 ? 0 : by ? 31 : t.day - 1;
-    rems_month(&reminders, y, m, &page.morning, &page.evening, &page.whole);
+    const Place *home = &PLACES[sd.place];
+    if (calendar_lunar()) {
+        lunation_of(day, home, &moon);
+        moon.today = today();
+        page_first = lunation_first(&moon);
+        page_days = lunation_days(&moon);
+        rems_days(&reminders, page_first, page_days, &moon.morning, &moon.evening, &moon.whole);
+        return;
+    }
+    int d;
+    civil_from_days(day, &month.year, &month.month, &d);
+    month.kind = face_mode() == MODE_DIGITAL ? CAL_PLAIN : face_mode() == MODE_SUNDIAL ? CAL_LATIN : CAL_SKY;
+    month.south = home->lat < 0;
+    page_first = day - d + 1;
+    page_days = civil_days_in_month(month.year, month.month);
+    int gone = today() - page_first;
+    month.past = gone < 0 ? 0 : gone < page_days ? gone : page_days;
+    month.today = calendar_of_today() ? gone + 1 : 0;
+    rems_days(&reminders, page_first, page_days, &month.morning, &month.evening, &month.whole);
+}
+
+/* The day of a page when nobody has chosen one: today, if it is of it; or the
+ * first; or when that moon is full. */
+static int page_day(void)
+{
+    int day = calendar_of_today() ? today() : calendar_lunar() ? moon.on[FULL_MOON] : page_first;
+    return day < 0 ? 0 : known(day) ? day : page_first;
 }
 
 void calendar_today(void)
 {
-    DateTime t;
-    civil_from_secs(now_secs, &t);
-    page_to(t.year, t.month);
-    cal_day = t.day;
+    page_to(today());
+    chosen = today();
     cal_cross = 0;
     cal_dir = WAIT_RELEASE;
 }
 
+/* The next so many moons in the wreath. */
+static void sweep(int n)
+{
+    for (; n && unswept; n--, unswept--) mark(lunation_draw_moon(back, &moon, sweep_back ? unswept - 1 : page_days - unswept, &told));
+}
+
+static void look_at_moon(MoonDay *d)
+{
+    lunation_day(&moon, &PLACES[sd.place], chosen, utc_now(), d);
+    d->cross = cal_cross;
+}
+
 static void put_cross(void)
 {
-    if (cross_shown && (!cal_cross || day_shown != cal_day)) {
-        cal_draw_day(back, &page, day_shown, 0);
-        mark(cal_cell(page.year, page.month, day_shown));
-    }
-    if (cal_cross && (!cross_shown || day_shown != cal_day)) {
-        cal_draw_day(back, &page, cal_day, 1);
-        mark(cal_cell(page.year, page.month, cal_day));
+    if (cross_shown == cal_cross && (!cal_cross || day_shown == chosen)) return;
+    if (calendar_lunar()) {
+        MoonDay to;
+        Rect dirty[LUNATION_PARTS];
+        sweep(unswept);
+        look_at_moon(&to);
+        if (to.day != told.day) { lunation_draw_hub(back, cache, &to, 0); rough = 1; }
+        for (int n = lunation_move(back, &moon, &told, &to, dirty); n; n--) mark(dirty[n - 1]);
+        told = to;
+    } else {
+        int d = chosen - page_first + 1, was = day_shown - page_first + 1;
+        if (cross_shown) { cal_draw_day(back, &month, was, 0); mark(cal_cell(month.year, month.month, was)); }
+        if (cal_cross) { cal_draw_day(back, &month, d, 1); mark(cal_cell(month.year, month.month, d)); }
+        /* What they called it. */
+        if (month.kind == CAL_LATIN) { cal_draw_title(back, &month, cal_cross ? d : 0); mark(cal_title_rect()); }
     }
     cross_shown = cal_cross;
-    day_shown = cal_day;
+    day_shown = chosen;
+}
+
+/* A moon's page, but for its wreath, which is on its way. */
+static void moon_page(int from)
+{
+    look_at_moon(&told);
+    lunation_draw_page(back, &moon, &told);
+    lunation_draw_hub(back, cache, &told, 0);
+    rough = 1;
+    unswept = page_days;
+    sweep_back = from == FROM_ABOVE || from == FROM_LEFT;
+    cross_shown = cal_cross;
+    day_shown = chosen;
 }
 
 static void calendar_draw(void)
 {
     sky_from(&PLACES[sd.place]);
-    page_to(page.year, page.month);
+    page_to(chosen);
     minute_shown = now_secs / 86400;
+    unswept = rough = 0;
     cross_shown = 0;
-    cal_draw(back, &page);
+    if (calendar_lunar()) { moon_page(CUT); return; }
+    cal_draw(back, &month);
     put_cross();
 }
 
-/* Another month: its weeks push the last one's out from that side; or are
- * just there, when they are being run through. */
-static void turn_page(int y, int m, int from)
+/* Another page. A month's weeks push the last one's out from that side, or are
+ * just there, when the pages are being run through; and a moon's wreath is
+ * filled again, once they are not. */
+static void turn_page(int from)
 {
-    if (y < CIVIL_MIN_YEAR || y > CIVIL_MAX_YEAR) return;
-    page_to(y, m);
-    cross_shown = 0;
-    cal_draw_title(back, &page);
-    cal_draw_weeks(back, &page);
-    if (cal_cross) { cal_draw_day(back, &page, cal_day, 1); cross_shown = 1; day_shown = cal_day; }
+    if (calendar_lunar()) {
+        moon_page(from);
+        mark_all();
+        return;
+    }
+    int d = cal_cross ? chosen - page_first + 1 : 0;
+    cal_draw_title(back, &month, d);
+    cal_draw_weeks(back, &month);
+    if (d) cal_draw_day(back, &month, d, 1);
+    cross_shown = cal_cross;
+    day_shown = chosen;
     mark(cal_title_rect());
     if (from == CUT) mark(cal_weeks_rect());
     else push(cal_weeks_rect(), from);
 }
 
+/* An arrow has just been pressed, or is held and does it again: after a while,
+ * and then every so often. By the frame, for a page may take some. */
+static int again(void)
+{
+    if (!cal_held) { cal_held = 1; cal_wait = 24; return 1; }
+    cal_held += in.frames;
+    cal_wait -= in.frames;
+    if (cal_wait > 0) return 0;
+    cal_wait = cal_held < 84 ? 6 : 3;
+    return 1;
+}
+static int running(void) { return cal_dir && cal_dir != WAIT_RELEASE && cal_held > 24; }
+
 static void calendar_update(void)
 {
     if (now_secs / 86400 != minute_shown) { go(MODE_CALENDAR, CUT); return; }
     put_cross();
+    if (running()) return;
+    if (unswept) { sweep(SWEEP); return; }
+    if (rough) { rough = 0; mark(lunation_draw_hub(back, cache, &told, 1)); return; }
     in.rest = AT_REST;
 }
 
-/* Two ways of holding it. Over the months, as it opens: up and down a month,
- * right back to the clock (and B), A down onto the days. On the days: the
- * cross a day or a week, A opens the day, B back up to the months. Both: L
- * and R a month, SELECT today, and START a note for the day. */
+/* Two ways of holding it. Over the pages, as it opens: up and down one, right
+ * back to the clock (and B), A down onto the days. On the days: the cross a
+ * day or a week, A opens the day, B back up to the pages. Both: L and R a
+ * page, SELECT today, and START a note for the day. */
 static void calendar_keys(void)
 {
     if (in.hit & K_B) {
@@ -327,7 +419,9 @@ static void calendar_keys(void)
     }
     if (in.hit & K_A) {
         if (cal_cross) {
-            day_open(&dl, page.year, page.month, cal_day, today());
+            int y, m, d;
+            civil_from_days(chosen, &y, &m, &d);
+            day_open(&dl, y, m, d, today());
             go(MODE_DAY, DISSOLVE);
         } else {
             cal_cross = 1;
@@ -338,44 +432,46 @@ static void calendar_keys(void)
     }
     if (in.hit & K_START) {
         from_day = 0;
-        if (!note_new(page.year, page.month, cal_day)) help_wanted();
+        if (!note_new(chosen)) help_wanted();
         return;
     }
     if (!cal_cross && (in.hit & K_RIGHT)) { go_card(face_mode(), FROM_RIGHT); return; }
-    DateTime t;
-    civil_from_secs(now_secs, &t);
-    int y = page.year, m = page.month, d = cal_day, from = CUT;
+    int day = chosen, by = 0, from = CUT, was = page_first;
     unsigned dir = in.held & (K_UP | K_DOWN | K_LEFT | K_RIGHT);
     if (!cal_cross) dir &= K_UP | K_DOWN;
     if (cal_dir == WAIT_RELEASE) { if (!dir) cal_dir = 0; dir = 0; }
     else if (dir != cal_dir) { cal_dir = dir; cal_held = 0; }
-    else if (dir) cal_held++;
-    if (dir && key_repeat(cal_held)) {
+    if (dir && again()) {
         if (cal_cross) {
             int step = dir == K_LEFT ? -1 : dir == K_RIGHT ? 1 : dir == K_UP ? -7 : dir == K_DOWN ? 7 : 0;
-            civil_from_days(civil_days(y, m, d) + step, &y, &m, &d);
+            day += step;
             from = step < 0 ? FROM_ABOVE : FROM_BELOW;
         } else {
-            int by = dir == K_DOWN ? 1 : -1;
-            m += by;
-            from = cal_held ? CUT : by > 0 ? FROM_BELOW : FROM_ABOVE;
+            by = dir == K_DOWN ? 1 : -1;
+            from = running() ? CUT : by > 0 ? FROM_BELOW : FROM_ABOVE;
         }
     }
     if (in.hit & (K_L | K_R)) {
-        m += (in.hit & K_R) ? 1 : -1;
-        from = (in.hit & K_R) ? FROM_RIGHT : FROM_LEFT;
+        by = (in.hit & K_R) ? 1 : -1;
+        from = by > 0 ? FROM_RIGHT : FROM_LEFT;
     }
-    if (m < 1) { m = 12; y--; }
-    if (m > 12) { m = 1; y++; }
-    /* Over the months the day is today's in this one, or the 1st. */
-    if (!cal_cross && (m != page.month || y != page.year)) d = t.year == y && t.month == m ? t.day : 1;
     if (in.hit & K_SELECT) {
-        from = t.year * 12 + t.month > y * 12 + m ? FROM_RIGHT : FROM_LEFT;
-        y = t.year; m = t.month; d = t.day;
+        day = today();
+        by = 0;
+        from = day > chosen ? FROM_RIGHT : FROM_LEFT;
     }
-    if (d > civil_days_in_month(y, m)) d = civil_days_in_month(y, m);
-    cal_day = d;
-    if (y != page.year || m != page.month) { turn_page(y, m, from); help_changed(); }
+    if (by) {
+        /* On the days, as far into that one as into this. */
+        int to = by > 0 ? page_first + page_days : page_first - 1, into = chosen - page_first;
+        if (!known(to)) return;
+        page_to(to);
+        day = page_first + (into < page_days ? into : page_days - 1);
+        if (!cal_cross || !known(day)) day = page_day();
+    }
+    if (!known(day)) return;
+    if (!on_page(day)) page_to(day);
+    chosen = day;
+    if (page_first != was) { turn_page(from); help_changed(); }
 }
 
 const Card CALENDAR_CARD = {calendar_draw, calendar_update, calendar_keys, 0, ON_PAPER};
@@ -404,13 +500,12 @@ static void day_keys(void)
     int slot = -1, res = day_step(&dl, &reminders, in.held, in.hit, &slot);
     switch (res) {
     case DAY_BACK:
-        page_to(dl.y, dl.m);
-        cal_day = dl.d;
+        chosen = civil_days(dl.y, dl.m, dl.d);
         go(MODE_CALENDAR, DISSOLVE);
         break;
     case DAY_NEW:
         from_day = 1;
-        note_new(dl.y, dl.m, dl.d);
+        note_new(civil_days(dl.y, dl.m, dl.d));
         break;
     case DAY_EDIT:
         from_day = 1;

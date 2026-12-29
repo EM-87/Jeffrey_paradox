@@ -36,10 +36,7 @@ Rect around_name(u16 *fb, const char *s, u16 c, u16 page)
     return around_line(fb, TOP_LEFT, 3, 17, 14, s, &F_TEXT, c, page);
 }
 
-/* A name in two: as evenly as its spaces and hyphens let it, the first part
- * no wider than one, nor the second than two. The first is copied; returns
- * the second, or 0 if it cannot be done. */
-static const char *broken(const char *s, char *first, int one, int two, const Font *f)
+const char *broken(const char *s, char *first, int one, int two, const Font *f)
 {
     int best = 0, least = 1000;
     for (int i = 0; s[i] && i < 31; i++) {

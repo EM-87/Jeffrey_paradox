@@ -1,6 +1,7 @@
 /* watches.c — what is behind SELECT on every face: the stopwatch and the
  * countdown, side by side; or, on the sundial, the hourglass (app.h). They go
- * on whatever card is on the screen.
+ * on whatever card is on the screen. By a face with hands they are dials with
+ * theirs; by the others, charts (src/charts.h).
  *
  * Buttons:
  *   A          start / stop
@@ -19,8 +20,10 @@
 #include "frame.h"
 #include "sound.h"
 #include "sprites.h"
+#include "../src/charts.h"
 #include "../src/sand.h"
 #include "../src/setclock.h"
+#include "../src/text.h"
 
 static const Rect ALL = {0, 0, SCR_W, SCR_H};
 
@@ -31,6 +34,7 @@ static Sand sand EWRAM_BSS;           /* a bit a grain: slow memory will do */
 static char reading[READING_LEN];    /* what is on the screen */
 static int stamp_shown, laps_stale;
 static ms_t under_shown;             /* the countdown's second line: hundredths, or below 0, what it is set by */
+static Chart chart EWRAM_BSS;
 static int unit = HAND_MINUTE;       /* and that is, by this hand */
 static int lengths_shown;            /* the glass's, and whether they were */
 
@@ -92,6 +96,8 @@ static int card_of(int mode)
     return mode == MODE_STOPWATCH ? 1 : mode == MODE_COUNTDOWN ? 2 : mode == MODE_HOURGLASS ? 3 : 0;
 }
 
+int watch_charted(void) { return face_mode() != MODE_CLOCK && face_mode() != MODE_SUNDIAL; }
+
 /* The countdown is a glass by the sundial. */
 static int countdown_mode(void) { return face_mode() == MODE_SUNDIAL ? MODE_HOURGLASS : MODE_COUNTDOWN; }
 
@@ -106,6 +112,7 @@ int watch_mode(void)
 void watches_card(int mode)
 {
     if (mode == MODE_STOPWATCH || mode == MODE_COUNTDOWN) last = (u8)mode;
+    else for (int h = 0; h < 3; h++) chart.is.at[h] = 0;
     if (card_of(mode) >= 2) missed = 0;
     if (card_of(mode) == sd.on_watch) return;
     sd.on_watch = (u8)card_of(mode);
@@ -130,6 +137,11 @@ int watches_left(void)
 
 int watch_running(void) { return scr.mode == MODE_STOPWATCH ? sw.running : cd.running; }
 int watch_at_zero(void) { return scr.mode == MODE_STOPWATCH && !sw.running && !stopwatch_elapsed(&sw, in.now); }
+
+int watch_new(void)
+{
+    return watch_at_zero() && !sw.last_run && !sw.nlaps && !stopwatch_stamp(&sw, in.now);
+}
 
 /* The reading as the real thing has it, unwound; and as it is shown. */
 static ms_t truth(void)
@@ -159,19 +171,24 @@ static void put_ghosts(void)
     if (scr.mode == MODE_STOPWATCH) screen_draw_ghosts(cache, &scr, &sw, in.now);
 }
 
-#define NOTHING_UNDER -100
+static int beside_what(void) { return scr.mode == MODE_HOURGLASS ? BY_GLASS : watch_charted() ? BY_RINGS : BY_DIAL; }
+
+/* Under the reading: how long it has run, which a chart has among its rings;
+ * or what it is set by. */
+enum { NOTHING_UNDER = -100, EMPTY_UNDER };
 static void put_under(void)
 {
-    ms_t run = cd.running ? (cd.total - countdown_remaining(&cd, in.now)) / 10 : -1 - unit;
+    int by = beside_what();
+    ms_t run = !cd.running ? -1 - unit : by == BY_RINGS ? EMPTY_UNDER : (cd.total - countdown_remaining(&cd, in.now)) / 10;
     if (run == under_shown) return;
     under_shown = run;
-    if (run < 0) screen_draw_unit(back, unit);
+    if (run < 0) screen_draw_unit(back, run == EMPTY_UNDER ? -1 : unit, by);
     else {
         char buf[READING_LEN];
         fmt_duration(buf, run * 10);
         screen_draw_under(back, buf);
     }
-    mark(screen_under_rect());
+    mark(screen_under_rect(by));
 }
 
 /* When it ran out, until it is used again. */
@@ -183,7 +200,7 @@ static void put_ended(void)
     ended_shown = ran_out;
     under_shown = NOTHING_UNDER;
     char day[16], at[16], *p = day;
-    int glass = scr.mode == MODE_HOURGLASS, zone = sd.rtc_zone == ZONE_UNKNOWN ? 0 : sd.rtc_zone;
+    int by = beside_what(), zone = sd.rtc_zone == ZONE_UNKNOWN ? 0 : sd.rtc_zone;
     if (ran_out) {
         u32 local = (u32)(ran_out / 1000 + zone * 60), days = now_secs / 86400 - local / 86400;
         DateTime t;
@@ -193,8 +210,8 @@ static void put_ended(void)
         *w_hour(w_str(at, T("a las ", "at ")), t.hour * 60 + t.min) = 0;
     }
     *p = 0;
-    screen_draw_ended(back, glass, day, ran_out ? at : 0);
-    mark(screen_ended_rect(glass));
+    screen_draw_ended(back, by, day, ran_out ? at : 0);
+    mark(screen_ended_rect(by));
 }
 
 /* Under the countdown's reading there is one of the two. */
@@ -228,14 +245,82 @@ static void watch_settle(void)
     else { under_shown = NOTHING_UNDER; ended_shown = 0; put_rows(); }
 }
 
+/* ---- the two of them as charts ------------------------------------------------------
+ * Their rings go from what they showed, which from any other card is
+ * nothing, to what they have to: with the card there, for it to be seen. */
+static struct { int on; ms_t t0; u16 from[3]; } sweep;
+#define SWEEP_MS 600
+
+static void chart_as(ChartLook *l)
+{
+    int watch = scr.mode == MODE_STOPWATCH, run = watch_running();
+    u16 at[HANDS];
+    *l = (ChartLook){.ms = shown(), .ran = -1, .bead = -1, .start = run ? ICON_PAUSE : ICON_PLAY};
+    if (watch) {
+        l->laps = sw.laps;
+        l->nlaps = sw.nlaps;
+        l->stamp = stopwatch_stamp(&sw, in.now);
+        l->back = run ? ICON_FLAG : l->ms ? ICON_RESET : watch_new() ? 0 : ICON_RESTORE;
+    } else {
+        l->total = cd.total;
+        if (run) l->ran = cd.total - l->ms;
+        else if (!ran_out) l->bead = unit;
+        l->back = run || l->ms ? ICON_RESET : ICON_RESTORE;
+    }
+    chrono_angles(&scr.dial, l->ms, at);
+    int f = 16384, ms = starting() ? SETTING_MS : SWEEP_MS;
+    if (sweep.on) {
+        if (!sweep.t0 || starting()) sweep.t0 = in.now;
+        if (in.now - sweep.t0 >= ms) sweep.on = 0;
+        else f = (16384 - icos((u16)((int)(in.now - sweep.t0) * 32768 / ms))) / 2;
+    }
+    for (int h = 0; h < 3; h++) l->at[h] = (u16)(sweep.on ? sweep.from[h] + ((at[h] - sweep.from[h]) * f >> 14) : at[h]);
+}
+
+static void chart_rows(void)
+{
+    if (scr.mode != MODE_STOPWATCH) { put_rows(); return; }
+    if (!laps_stale) return;
+    laps_stale = 0;
+    chart_draw_laps(back, sw.laps, sw.nlaps, scr.dial.theme);
+    mark(chart_laps_rect());
+    chart.is.nlaps = -1;             /* there may be as many as there were */
+}
+
+static void chart_new(void)
+{
+    ChartLook l;
+    for (int h = 0; h < 3; h++) sweep.from[h] = chart.is.at[h];
+    sweep.on = 1;
+    sweep.t0 = 0;
+    chart_as(&l);
+    sweep.t0 = 0;
+    chart_draw(back, &chart, &l, scr.dial.theme);
+    laps_stale = 1;
+    under_shown = NOTHING_UNDER;
+    ended_shown = 0;
+    chart_rows();
+}
+
+static void chart_update(void)
+{
+    ChartLook l;
+    chart_rows();
+    chart_as(&l);
+    chart_move(back, &chart, &l, scr.dial.theme, &to_screen);
+    if (!watch_running() && !wind_busy(&wind) && !sweep.on) in.rest = AT_REST;
+}
+
 static void watch_draw(void)
 {
+    if (watch_charted()) { chart_new(); return; }
     screen_prerender(plain, &scr);
     watch_settle();
 }
 
 static void watch_update(void)
 {
+    if (watch_charted()) { chart_update(); return; }
     u16 at[HANDS];
     chrono_angles(&scr.dial, shown(), at);
     if (gliding()) { hands_move(at); return; }
@@ -400,13 +485,14 @@ static void pushers(void)
     if (in.hit & (K_A | K_R)) start_stop();
     else if (in.hit & (K_B | K_L)) lap_or_back();
     else return;
+    help_changed();
     save_now();
 }
 
 static int beside(void)
 {
     if (!(in.hit & (scr.mode == MODE_STOPWATCH ? K_RIGHT : K_LEFT))) return 0;
-    go_card(scr.mode == MODE_STOPWATCH ? MODE_COUNTDOWN : MODE_STOPWATCH, HAND_OVER);
+    go_card(scr.mode == MODE_STOPWATCH ? MODE_COUNTDOWN : MODE_STOPWATCH, CUT);
     return 1;
 }
 

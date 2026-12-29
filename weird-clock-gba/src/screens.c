@@ -153,43 +153,47 @@ void screen_draw_laps(u16 *fb, const Screen *s, const Stopwatch *w)
     }
 }
 
-Rect screen_under_rect(void) { Rect r = {COLUMN_X - 1, LAP_Y - 14, SCR_W, LAP_Y + 16}; return r; }
+/* Where the column is, by what stands beside it. */
+static int column_of(int by) { return by == BY_RINGS ? 167 : COLUMN_X; }
+
+Rect screen_under_rect(int by) { Rect r = {column_of(by) - 1, LAP_Y - 14, SCR_W, LAP_Y + 16}; return r; }
 
 void screen_draw_under(u16 *fb, const char *text)
 {
-    Rect r = screen_under_rect();
+    Rect r = screen_under_rect(BY_DIAL);
     fill_rect(fb, r, PAGE_BG);
     text_put(fb, r, COLUMN_X * 256, LAP_Y, text, &F_SEG_S, CYAN, 170);
 }
 
-void screen_draw_unit(u16 *fb, int hand)
+void screen_draw_unit(u16 *fb, int hand, int by)
 {
     static const char *const UNIT[LANGUAGES][3] = {{GUD " horas", GUD " minutos", GUD " segundos"},
                                                    {GUD " hours", GUD " minutes", GUD " seconds"}};
-    Rect r = screen_under_rect();
+    Rect r = screen_under_rect(by);
     fill_rect(fb, r, PAGE_BG);
-    keys_put(fb, r, COLUMN_X, LAP_Y - 3, UNIT[lang][hand == HAND_HOUR ? 0 : hand == HAND_MINUTE ? 1 : 2], &F_SMALL, INK, INK_2);
-    keys_put(fb, r, COLUMN_X, LAP_Y + 11, T(GSTART " otra", GSTART " another"), &F_TINY, INK_3, INK_3);
+    if (hand < 0) return;
+    keys_put(fb, r, r.x0 + 1, LAP_Y - 3, UNIT[lang][hand == HAND_HOUR ? 0 : hand == HAND_MINUTE ? 1 : 2], &F_SMALL, INK, INK_2);
+    keys_put(fb, r, r.x0 + 1, LAP_Y + 11, T(GSTART " otra", GSTART " another"), &F_TINY, INK_3, INK_3);
 }
 
 #define ENDED_STEP 12
-Rect screen_ended_rect(int glass)
+Rect screen_ended_rect(int by)
 {
-    int y = glass ? GLASS_READING_Y + 18 : LAP_Y;
-    Rect r = {glass ? 172 : COLUMN_X - 1, y - 14, SCR_W, y + 2 * ENDED_STEP + 4};
+    int y = by == BY_GLASS ? GLASS_READING_Y + 18 : LAP_Y;
+    Rect r = {by == BY_GLASS ? 172 : column_of(by) - 1, y - 14, SCR_W, y + 2 * ENDED_STEP + 4};
     return r;
 }
 
-void screen_draw_ended(u16 *fb, int glass, const char *day, const char *at)
+void screen_draw_ended(u16 *fb, int by, const char *day, const char *at)
 {
-    Rect r = screen_ended_rect(glass);
+    Rect r = screen_ended_rect(by);
     fill_rect(fb, r, PAGE_BG);
     if (!at) return;
     const char *line[3] = {T("terminó", "ended"), day && day[0] ? day : at, day && day[0] ? at : ""};
     /* Beside the glass there is less room: from the right. */
     for (int i = 0; i < 3; i++) {
         int y = r.y0 + 14 + i * ENDED_STEP;
-        if (glass) text_right(fb, r, 237, y, line[i], &F_SMALL, INK_2);
+        if (by == BY_GLASS) text_right(fb, r, 237, y, line[i], &F_SMALL, INK_2);
         else text_left(fb, r, r.x0 + 1, y, line[i], &F_SMALL, INK_2);
     }
 }

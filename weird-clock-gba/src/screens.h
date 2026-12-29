@@ -67,16 +67,19 @@ Rect screen_draw_reading(u16 *fb, char was[READING_LEN], const char *now, int gl
 #define LAPS_SHOWN 6
 Rect screen_laps_rect(void);
 void screen_draw_laps(u16 *fb, const Screen *s, const Stopwatch *w);
+/* What it stands beside: a dial, the glass, or the rings (charts.h). */
+enum { BY_DIAL, BY_GLASS, BY_RINGS };
 /* The smaller row under the countdown's: how long it has run. */
-Rect screen_under_rect(void);
+Rect screen_under_rect(int by);
 void screen_draw_under(u16 *fb, const char *text);
-/* And there too, while it is stopped, what up and down set of it: HAND_*. */
-void screen_draw_unit(u16 *fb, int hand);
+/* And there too, while it is stopped, what up and down set of it: HAND_*, or
+ * -1 for nothing there. */
+void screen_draw_unit(u16 *fb, int hand, int by);
 /* When the countdown ran out, under its reading or the glass's, until it is
  * used again: "terminó", the day if it was not today's, "a las 21:40". No
  * at: nothing there. */
-Rect screen_ended_rect(int glass);
-void screen_draw_ended(u16 *fb, int glass, const char *day, const char *at);
+Rect screen_ended_rect(int by);
+void screen_draw_ended(u16 *fb, int by, const char *day, const char *at);
 /* What the glass's reading says: minutes and seconds, or hours. */
 void fmt_glass(char *buf, ms_t left);
 

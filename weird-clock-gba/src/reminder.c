@@ -88,15 +88,16 @@ int rems_on_day(const Reminders *l, int y, int m, int d, int *out, int max)
     return n;
 }
 
-void rems_month(const Reminders *l, int y, int m, u32 *morning, u32 *evening, u32 *whole)
+void rems_days(const Reminders *l, int first, int n, u32 *morning, u32 *evening, u32 *whole)
 {
     *morning = *evening = *whole = 0;
-    int days = civil_days_in_month(y, m);
-    for (int i = 0; i < MAX_REMINDERS; i++) {
-        const Reminder *r = &l->r[i];
-        if (!r->used) continue;
-        for (int d = 1; d <= days; d++)
-            if (rem_occurs_on(r, y, m, d)) *(!r->timed ? whole : r->minute < 720 ? morning : evening) |= 1u << (d - 1);
+    for (int k = 0; k < n; k++) {
+        int y, m, d;
+        civil_from_days(first + k, &y, &m, &d);
+        for (int i = 0; i < MAX_REMINDERS; i++) {
+            const Reminder *r = &l->r[i];
+            if (r->used && rem_occurs_on(r, y, m, d)) *(!r->timed ? whole : r->minute < 720 ? morning : evening) |= 1u << k;
+        }
     }
 }
 

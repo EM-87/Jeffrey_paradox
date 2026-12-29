@@ -46,15 +46,16 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
 
 **Calendario**
 
-- [ ] Uno para cada cara: con lunas y cielo en las agujas; solo números en los dígitos;
-  en romanos y en latín en el reloj de sol; y lunar en la Luna.
+- [x] Uno para cada cara: con lunas y cielo en las agujas; solo números en los dígitos;
+  en romanos y en latín en el reloj de sol; y lunar en la Luna, donde una página no es un
+  mes sino una lunación.
 - [x] Un día abre notas, no alarmas: primero el texto, y sonar es secundario. Y ese día
   hay que enseñarla.
 - [x] Los días pasados, atenuados o tachados, y sin poder añadirles nada.
 
 **Cronómetros.** Cada cara, el suyo, como en Android.
 
-- [ ] Las agujas, el que hay. Los dígitos y la Tierra, el futurista. El reloj de sol, el
+- [x] Las agujas, el que hay. Los dígitos y la Tierra, el futurista. El reloj de sol, el
   reloj de arena, que deja de ser una tarjeta.
 
 **Caras**

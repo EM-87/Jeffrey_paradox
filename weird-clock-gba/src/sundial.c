@@ -64,10 +64,10 @@ int sundial_motto(int doy) { return (doy < 1 ? 0 : doy - 1) % MOTTOES + 1; }
 /* What it is cut in: slate, a tenth of the way from the night's face to
  * white; and by day limestone, on which the shadow is the darkest thing
  * there is, and blue, as they are under a sky. */
-typedef struct { u16 plate, rim, tick, minor, shadow, clock, clock_said; u8 depth, clock_depth; } Stone;
 static const Stone STONE[2] = {
     {HEX(0x323443), HEX(0x4A5163), HEX(0xE8E8E8), HEX(0x6B7284), 0, HEX(0x2D6CDF), HEX(0x5C8DF6), 150, 150},
     {HEX(0xE6DDC6), HEX(0x8A7B5C), HEX(0x3A3226), HEX(0x8F815F), HEX(0x101830), HEX(0x2D6CDF), HEX(0x2E5FD0), 190, 130}};
+const Stone *sundial_stone(void) { return &STONE[DAYLIT]; }
 #define CUT_IN   (&STONE[DAYLIT])
 #define PLATE    (CUT_IN->plate)
 #define FACE_RIM (CUT_IN->rim)

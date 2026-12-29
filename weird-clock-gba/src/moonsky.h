@@ -40,7 +40,7 @@ int moon_rise_set(long long utc, int lat, int lon, long long *rise, long long *s
 int moon_pass(long long utc, int lat, int lon, long long *rise, long long *set);
 
 /* Its phase alone, of a turn. */
-u16 moon_phase(u32 utc);
+u16 moon_phase(long long utc);
 /* Its mean longitude's and its wanderings', from the date's equinox, d days
  * (Q16) from J2000.0 and t centuries: what the orrery turns it by. */
 u32 moon_longitude(long long d, float t);
