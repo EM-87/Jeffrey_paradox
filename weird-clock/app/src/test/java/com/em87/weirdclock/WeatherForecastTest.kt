@@ -731,6 +731,7 @@ class WeatherForecastTest {
         answering("open-meteo", "met.no", "wttr.in")
         WeatherStore.refresh(context, 40.42, -3.7)
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        assertEquals("in the settings", emptyList<String>(), prefs.all.keys.filter { "weather_" in it })
         val written = PhoneOnly.prefs(context).all.keys.filter { it.startsWith("pref_weather_") }
         assertEquals(setOf("pref_weather_cache", "pref_weather_forecast"), written.toSet())
         assertEquals(written.toSet(), WeatherStore.KEPT)
@@ -809,5 +810,14 @@ class WeatherForecastTest {
         }
         WeatherStore.refresh(context, 40.42, -3.7)
         assertEquals("kept from after it was switched off", emptySet<String>(), kept())
+        // And brought by a copy of another phone's settings, onto one with
+        // the weather off: gone from there the first time it is opened, and
+        // not kept here instead.
+        val shared = PreferenceManager.getDefaultSharedPreferences(context)
+        shared.edit().putBoolean(Prefs.OVERLAY_ASKED, true).putBoolean(Prefs.FACE_ASKED, true).commit()
+        for (key in WeatherStore.KEPT) shared.edit().putString(key, "{}").commit()
+        org.robolectric.Robolectric.buildActivity(MainActivity::class.java).use { it.setup() }
+        for (key in WeatherStore.KEPT) assertFalse("$key is still in the settings", shared.contains(key))
+        assertEquals("kept here instead", emptySet<String>(), kept())
     }
 }

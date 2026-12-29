@@ -109,6 +109,25 @@ class PlacesTest {
         assertEquals("where it works from", -5.77, Whereabouts.written(context)!!.longitude, 0.0)
     }
 
+    /**
+     * And not in memory either: what is worked with is what is written
+     * down, its block and no finer, so that a clock that was closed and
+     * one that never was know the same. And the same fix looked at again,
+     * which happens at every opening, moves nothing and writes nothing.
+     */
+    @Test
+    fun `what is in memory is no finer, and the same fix again says nothing`() {
+        val all = Places()
+        for (ago in 9 downTo 3) all.add(seen(today - ago, 3.0, 40.12345 + ago * 1e-5, -3.45678, network = 5L))
+        val spot = all.spots.single()
+        val again = Places.read(all.written())!!.spots.single()
+        assertEquals("which door", again.latitude, spot.latitude, 1e-12)
+        assertEquals("which door", again.longitude, spot.longitude, 1e-12)
+        val before = all.written()
+        assertFalse("the same fix is news", all.add(seen(today - 3, 3.0, 40.12345 + 3e-5, -3.45678, network = 5L)))
+        assertEquals("the same fix moved it", before, all.written())
+    }
+
     /** Where it is only by day is nobody's business, this clock's included: not a file, not a line. */
     @Test
     fun `where it spends the day is not kept`() {
@@ -142,6 +161,12 @@ class PlacesTest {
         assertEquals("the wrong one", 40.0, all.spots.single().latitude, 0.0)
         all.add(seen(today - 3, 7.5, 40.05, -3.0))
         assertEquals("a café at half past seven", 1, all.spots.size)
+        // Up at half past four, for a flight: an hour people are in bed at,
+        // and yet not so likely as the charger at three.
+        val flight = seen(today - 3, 4.5, 40.05, -3.0)
+        assertTrue("not an hour anybody would sleep at", Residence.atHome(flight) >= Residence.NIGHT_P)
+        all.add(flight)
+        assertEquals("the last of the two, and not the likelier", listOf(40.0), all.spots.map { it.latitude })
         // A place it has slept at before keeps its other nights.
         val two = Places()
         two.add(seen(today - 4, 3.0, 40.02, -3.0))

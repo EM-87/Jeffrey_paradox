@@ -66,20 +66,27 @@ object WeatherStore {
         return PhoneOnly.prefs(context)
     }
 
-    /** Takes them out of the shared file, where every build before this one wrote them: see [PhoneOnly.bringIn]. */
+    /**
+     * Takes them out of the shared file, where every build before this one
+     * wrote them: see [PhoneOnly.bringIn]. Told of on no known day, they
+     * are of today; and with the weather off they go, however they came to
+     * be here.
+     */
     fun moveOut(context: Context) {
         PhoneOnly.bringIn(context, KEPT)
         val own = PhoneOnly.prefs(context)
-        if (!own.contains(KEPT_AT) && KEPT.any { own.contains(it) }) own.edit().putLong(KEPT_AT, ThirtyDays.trueNow(context)).apply()
+        if (KEPT.none { own.contains(it) }) return
+        if (!wanted(context)) forget(context)
+        else if (!own.contains(KEPT_AT)) own.edit().putLong(KEPT_AT, ThirtyDays.trueNow(context)).apply()
     }
 
     /** When what is kept falls due, or null with nothing kept. */
     fun due(context: Context): Long? =
         kept(context).getLong(KEPT_AT, -1L).takeIf { it >= 0L }?.let { it + ThirtyDays.DAYS * ThirtyDays.DAY_MS }
 
-    /** Forgets it if it is over, it being [nowMs] by [ThirtyDays.trueNow], or if the weather is off, however it came to be. */
+    /** Forgets it if it is over, it being [nowMs] by [ThirtyDays.trueNow]. */
     fun expire(context: Context, nowMs: Long) {
-        if (nowMs > (due(context) ?: return) || !wanted(context)) forget(context)
+        if (nowMs > (due(context) ?: return)) forget(context)
     }
 
     /**
