@@ -2936,8 +2936,8 @@ Suite entera: 3 132 pruebas, 0 fallos. Lint: 0 errores y 117 avisos. APK 40.46 (
 
 Lo que queda, y lo que conviene saber:
 
-- **Aún no la ha visto ningún teléfono de verdad.** Al instalarla encima, lo aprendido se conserva: se pasa a la forma nueva y lo
-  viejo se borra.
+- **Aún no la ha visto ningún teléfono de verdad.** Al instalarla encima, lo aprendido se conserva: se pasa a la forma nueva
+  y lo viejo se borra.
 - **Más de treinta días fuera de casa** y la olvida. La vuelve a aprender en tres noches, o en más si se ha dormido semanas
   en otro sitio.
 - **En una mudanza**, la casa vieja lo sigue siendo 17 noches, y la nueva lo es a partir de la 29.
