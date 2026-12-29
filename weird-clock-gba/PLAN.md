@@ -197,9 +197,11 @@ Por eso el ahorro de verdad es dormir.
 - **El sol** es el de Android, a una centésima de grado del de la NOAA. Va en doubles por
   software, así que se calcula una vez por minuto.
 - **El calendario de los planetas se acaba porque se acaba lo que se sabe,** no la memoria.
-  Los elementos orbitales de Standish valen de 3000 a. C. a 3000 d. C.; más allá, dónde
-  estuviera cada uno sería inventado. Lo que sigue va por paradas, y cuenta lo que sí se
-  sabe de cada una.
+  Los elementos orbitales de Standish valen de 3000 a. C. a 3000 d. C. El calendario empieza
+  mil años antes, hacia la Creación según Kepler, que es donde empiezan las notas de la app;
+  comparado con las efemérides del JPL, ahí se aparta medio grado como mucho, menos de un
+  píxel. Más allá, dónde estuviera cada uno sería inventado. Lo que sigue va por paradas, y
+  cuenta lo que sí se sabe de cada una.
 - **La Luna** y **los planetas** van en enteros: ángulos en vueltas de 32 bits, senos por
   tabla y arcotangentes por CORDIC. En doubles los planetas viajaban a tirones; así, un
   paso son unos dos fotogramas.

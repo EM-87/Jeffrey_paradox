@@ -3627,6 +3627,19 @@ static void test_orrery(void)
         {9.98, {173.370, 270.234, 93.816, 207.366, 88.000, 1.031, 275.848, 323.491}}};
     for (unsigned i = 0; i < sizeof FAR / sizeof *FAR; i++)
         for (int b = 0; b < 8; b++) CHECK(orr_apart(orrery_longitude(b, FAR[i].t), FAR[i].lon[b]) < 0.02);
+    /* And against JPL's own (Horizons, DE441), from the calendar's first day to
+     * its last: the elements are good from 3000 BC on, and in the thousand
+     * years there are before that they are not half a pixel worse. */
+    static const struct { int jd; double lon[8]; } JPL[] = {
+        {262545, {339.560, 239.473, 82.016, 197.962, 303.985, 246.293, 198.426, 170.750}},
+        {389512, {134.552, 256.961, 300.679, 140.521, 61.051, 182.623, 249.827, 209.992}},
+        {625307, {261.568, 29.406, 145.422, 216.611, 208.327, 152.723, 126.853, 181.293}},
+        {1209702, {308.555, 307.455, 129.932, 113.887, 169.309, 258.773, 143.866, 76.343}},
+        {1940195, {296.979, 292.787, 109.619, 221.048, 26.985, 225.485, 70.451, 126.517}},
+        {2816787, {236.623, 346.907, 85.665, 224.211, 147.087, 25.615, 284.281, 327.834}}};
+    for (unsigned i = 0; i < sizeof JPL / sizeof *JPL; i++)
+        for (int b = 0; b < 8; b++)
+            CHECK(orr_apart(orrery_longitude(b, (JPL[i].jd - 2451545) / 36525.0), JPL[i].lon[b]) < (b < OR_JUPITER ? 0.08 : 0.6));
     /* An alignment, as Android's: fewer than three is none. */
     OrrerySky s;
     orrery_sky(0, &s);
