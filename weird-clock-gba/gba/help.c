@@ -38,6 +38,10 @@ static const Hint EARTH[] = {EARTH_SAYS};
 static const Hint POLE[] = {L(4, 95, GB " horas", GB " hours"), EARTH_SAYS};
 static const Hint TRIP[] = {
     L(4, 107, GA " hoy", GA " today"), L(4, 119, GUD " viajar", GUD " travel"), L(4, 131, GB " acorde", GB " chord"), ROUND(IWATCH)};
+/* Past the ends of the calendar, beside the disc: in the middle, where there
+ * is nothing said until it gets somewhere. */
+static const Hint BEYOND[] = {
+    R(237, 68, GUD " viajar", GUD " travel"), R(237, 80, GA " a hoy", GA " to today"), R(237, 92, GB " otra vez", GB " again")};
 static const Hint MOON[] = {
     L(4, 107, GA " hoy", GA " today"), L(4, 119, GUD " viajar", GUD " travel"), L(4, 131, GB " eclipse", GB " eclipse"), ROUND(IWATCH)};
 /* The watches: the other one, where it is, and the face over them. */
@@ -93,7 +97,7 @@ static void say(void)
     case MODE_SUNDIAL: SAY(SUN); break;
     case MODE_HEMI: if (sd.hemi_view <= HEMI_SOUTH) SAY(POLE); else SAY(EARTH); break;
     case MODE_MOON: SAY(MOON); break;
-    case MODE_ORRERY: SAY(TRIP); break;
+    case MODE_ORRERY: if (beyond()) { over = (Rect){0, 0, 0, 0}; SAY(BEYOND); } else SAY(TRIP); break;
     case MODE_STOPWATCH:
         if (!watch_charted()) SAY(WATCH);
         else if (watch_new()) SAY(CHART_NEW);
@@ -161,4 +165,13 @@ void help_away(void)
     Rect over = {0, 0, 0, 0};
     SAY(AWAY);
     show();
+}
+
+/* The calendar has been left behind. */
+void help_beyond(void)
+{
+    static u8 times;
+    if (times >= TIMES) return;
+    times++;
+    help_wanted();
 }

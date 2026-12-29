@@ -2,11 +2,17 @@
 @ too, and to the bit the same). By hand, for there are nine thousand places
 @ on it a picture: what the compiler makes of them takes half as long again.
 @
-@ In the fast memory while a world turns, as the rest of its loops.
+@ In the fast memory while a world turns, as the rest of its loops; and once
+@ more for the worlds that come near (orbspin.s), as orb_where and orb_colours,
+@ which are there when the globe's are not.
 
     .syntax unified
     .arm
+.ifdef ORB
+    .section .part.PART_ORB, "ax", %progbits
+.else
     .section .part.PART_SPIN, "ax", %progbits
+.endif
     .align 2
 
 @ void ball_where(SpinRow *row)
@@ -20,9 +26,15 @@
 @       with how many there are to do, less 64, in its last six bits
 @   r3  how far the pixels are along the map's two ways: a half each, Q8
 @   r4  where all of it goes; r5 the row's other numbers
+.ifdef ORB
+    .global orb_where
+    .type orb_where, %function
+orb_where:
+.else
     .global ball_where
     .type ball_where, %function
 ball_where:
+.endif
     push  {r4-r11, lr}
     ldmia r0!, {r1-r4}
     mov   r5, r0
@@ -74,9 +86,15 @@ ball_where:
 @       left; r3 what the sun is higher to the right than in the middle, with
 @       how many there are, less 64, in its last six bits; r4 and by how much
 @       more the next is; r5 the phase; r6 it and the other, added
+.ifdef ORB
+    .global orb_colours
+    .type orb_colours, %function
+orb_colours:
+.else
     .global ball_colours
     .type ball_colours, %function
 ball_colours:
+.endif
     push  {r4-r11, lr}
     ldmia r0, {r0-r6}
 1:  ldmia r0!, {r7-r10}

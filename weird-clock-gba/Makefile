@@ -25,11 +25,13 @@ CORE    := src/render.c src/shape.c src/text.c src/fonts.S src/words.c src/form.
            src/reminder.c src/calendar.c src/skyevents.c src/keyboard.c src/remindui.c src/digital.c src/place.c \
            src/sun.c src/daynight.c src/sundial.c src/nocturnal.c src/hemisphere.c src/orrery.c src/around.c \
            src/settings.c src/world.c src/newyear.c src/snowfall.c src/worldmap.c src/placeui.c src/helloui.c src/napui.c src/mix.c src/bells.c src/nextring.c \
-           src/dawn.c src/mission.c src/turns.c src/moonsky.c src/moon.c src/latin.c src/lunation.c src/flight.c src/song.c src/organ.c src/ball.c src/swing.c
+           src/dawn.c src/mission.c src/turns.c src/moonsky.c src/moon.c src/latin.c src/lunation.c src/flight.c src/song.c src/organ.c src/ball.c src/swing.c \
+           src/deeptime.c src/deepwords.c src/deepsky.c src/deepstory.c src/deepsays.c
 EARTH   := $(BUILD)/earth.S
 MOON    := $(BUILD)/moon.S
+DEEP    := $(BUILD)/deep.S
 BLOBS   := assets/fonts.bin assets/digits.bin assets/sounds.bin assets/song.bin
-HOSTOBJ := $(patsubst %,$(BUILD)/host/%.o,$(CORE)) $(BUILD)/host/earth.o $(BUILD)/host/moon.o
+HOSTOBJ := $(patsubst %,$(BUILD)/host/%.o,$(CORE)) $(BUILD)/host/earth.o $(BUILD)/host/moon.o $(BUILD)/host/deep.o
 
 .PHONY: all test gba shots film pictures measure wakes sky clean FORCE
 all: test $(BUILD)/png/reloj.png
@@ -61,6 +63,11 @@ $(EARTH): tools/gen_earth.py $(wildcard assets/earth/*.webp) | $(BUILD)
 $(MOON): tools/gen_moon.py $(wildcard assets/moon/*.jpg) | $(BUILD)
 	python3 tools/gen_moon.py $@ $(BUILD)/moon.bin
 
+# And what there is to be seen past either end of the planets' calendar, four
+# hundred.
+$(DEEP): tools/gen_deep.py assets/deep/deep_worlds.webp | $(BUILD)
+	python3 tools/gen_deep.py $@ $(BUILD)/deep.bin
+
 src/ringtab.h: tools/gen_rings.py
 	python3 tools/gen_rings.py $@
 
@@ -81,7 +88,7 @@ $(BUILD)/host/%.S.o: %.S $(BLOBS)
 	@mkdir -p $(@D)
 	$(CC) -c $< -o $@
 
-$(BUILD)/host/earth.o $(BUILD)/host/moon.o: $(BUILD)/host/%.o: $(BUILD)/%.S
+$(BUILD)/host/earth.o $(BUILD)/host/moon.o $(BUILD)/host/deep.o: $(BUILD)/host/%.o: $(BUILD)/%.S
 	@mkdir -p $(@D)
 	$(CC) -c $< -o $@
 
@@ -114,11 +121,11 @@ ARMCOPY  := arm-none-eabi-objcopy
 ARMFLAGS := -mcpu=arm7tdmi -mthumb -mthumb-interwork -O2 -std=c99 -Wall \
             -Wno-missing-field-initializers -ffunction-sections -fdata-sections
 ARMLD    := -T gba/gba.ld -nostartfiles -Wl,--gc-sections -specs=nosys.specs
-GBASRC   := gba/crt0.s gba/main.c gba/faces.c gba/earth.c gba/planets.c gba/bubbles.c gba/watches.c gba/agenda.c gba/ringing.c gba/help.c gba/sleep.c gba/power.c gba/parts.c gba/frame.c gba/stage.c \
-            gba/sprites.c gba/clock.c gba/rtc.c gba/sound.c gba/chimes.c gba/sram.c gba/party.c gba/ballspin.s
+GBASRC   := gba/crt0.s gba/main.c gba/faces.c gba/earth.c gba/planets.c gba/beyond.c gba/bubbles.c gba/watches.c gba/agenda.c gba/ringing.c gba/help.c gba/sleep.c gba/power.c gba/parts.c gba/frame.c gba/stage.c \
+            gba/sprites.c gba/clock.c gba/rtc.c gba/sound.c gba/chimes.c gba/sram.c gba/party.c gba/ballspin.s gba/orbspin.s
 ROM      := $(BUILD)/weirdclock.gba
 GBAFIX   := $(BUILD)/gbafix
-GBAOBJ   := $(patsubst %,$(BUILD)/arm/%.o,$(GBASRC) $(CORE)) $(BUILD)/arm/earth.o $(BUILD)/arm/moon.o
+GBAOBJ   := $(patsubst %,$(BUILD)/arm/%.o,$(GBASRC) $(CORE)) $(BUILD)/arm/earth.o $(BUILD)/arm/moon.o $(BUILD)/arm/deep.o
 
 gba: $(ROM)
 
@@ -138,7 +145,7 @@ $(BUILD)/arm/%.s.o: %.s
 	@mkdir -p $(@D)
 	$(ARMCC) $(ARMFLAGS) -c $< -o $@
 
-$(BUILD)/arm/earth.o $(BUILD)/arm/moon.o: $(BUILD)/arm/%.o: $(BUILD)/%.S
+$(BUILD)/arm/earth.o $(BUILD)/arm/moon.o $(BUILD)/arm/deep.o: $(BUILD)/arm/%.o: $(BUILD)/%.S
 	@mkdir -p $(@D)
 	$(ARMCC) $(ARMFLAGS) -c $< -o $@
 

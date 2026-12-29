@@ -137,7 +137,7 @@ void orrery_sky(long long utc, OrrerySky *s)
 
 Rect orrery_rect(void) { return (Rect){CX - R - 2, CY - R - 2, CX + R + 2, CY + R + 2}; }
 
-static const u16 COLOUR[OR_BODIES] = {
+const u16 ORRERY_INK[OR_BODIES] = {
     HEX(0x9E9689), HEX(0xE8C87A), HEX(0x4E8FD6), HEX(0xC1553A), HEX(0xCBA37A),
     HEX(0xDCC58C), HEX(0x8FD3D8), HEX(0x4C63C4), HEX(0xCFD3DA),
 };
@@ -149,10 +149,12 @@ static int q8(double v) { return (int)floor(v * 256.0 + 0.5); }
 /* The rings, evenly spaced from a fifth of the disc to 0.88 of it; the
  * planets' radii, a pixel at the least; all Q8. */
 #define RING_Q8(b) ((int)(R * (0.20 + 0.68 * (b) / 7.0) * 256))
-static const int RINGQ[8] = {RING_Q8(0), RING_Q8(1), RING_Q8(2), RING_Q8(3),
-                             RING_Q8(4), RING_Q8(5), RING_Q8(6), RING_Q8(7)};
+const int ORRERY_RING[8] = {RING_Q8(0), RING_Q8(1), RING_Q8(2), RING_Q8(3),
+                            RING_Q8(4), RING_Q8(5), RING_Q8(6), RING_Q8(7)};
+#define RINGQ ORRERY_RING
 #define DOT_Q8(b) ((int)((R * 0.052 * SIZE[b] < 1.1 ? 1.1 : R * 0.052 * SIZE[b]) * 256))
-#define MOON_RING_Q8 ((int)((R * 0.055 + 1.0) * 256))
+#define MOON_RING_Q8 ORRERY_MOON_RING
+int orrery_dot(int b) { return DOT_Q8(b); }
 
 static void point_on(int cx, int cy, int radius, u32 lon, int *x, int *y)
 {
@@ -274,7 +276,7 @@ void orrery_light(u16 *still, u16 *fb, const u32 *list, const u16 *ends, int b, 
 {
     u16 lone[32], thin[33];
     u8 much[32];
-    u32 ink = spread(COLOUR[b]);
+    u32 ink = spread(ORRERY_INK[b]);
     for (int g = 0; g < 32; g++) {
         much[g] = (u8)((g * lit + 128) >> 8);
         lone[g] = blend_spread(SPACE, ink, much[g]);
@@ -327,16 +329,16 @@ void orrery_draw(u16 *fb, const OrrerySky *s, Rect where[ORRERY_PARTS])
         if (b == OR_SATURN) {
             x = (x & ~255) + 128;          /* on a pixel's centre, with its ring */
             y = (y & ~255) + 128;
-            saturn_ring(fb, x >> 8, y >> 8, COLOUR[b]);
+            saturn_ring(fb, x >> 8, y >> 8, ORRERY_INK[b]);
         }
         where[b] = round_it(x, y, b == OR_SATURN ? SAT_W * 128 : b == OR_EARTH ? MOON_RING_Q8 + 256 : DOT_Q8(b));
-        disc_put(fb, box, x, y, DOT_Q8(b), COLOUR[b], 256);
+        disc_put(fb, box, x, y, DOT_Q8(b), ORRERY_INK[b], 256);
         if (b == OR_EARTH) {
             /* The Moon on its own small ring round the Earth. */
             int mx, my;
             ring_put(fb, box, x, y, MOON_RING_Q8, 64, RING, 90);
             point_on(x, y, MOON_RING_Q8, s->turn[OR_MOON], &mx, &my);
-            disc_put(fb, box, mx, my, 230, COLOUR[OR_MOON], 256);
+            disc_put(fb, box, mx, my, 230, ORRERY_INK[OR_MOON], 256);
         }
     }
 }

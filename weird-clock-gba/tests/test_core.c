@@ -20,6 +20,8 @@
 #include "../src/hemisphere.h"
 #include "../src/orrery.h"
 #include "../src/flight.h"
+#include "../src/deepsays.h"
+#include "../src/deeptime.h"
 #include "../src/song.h"
 #include "../src/organ.h"
 #include "../src/placeui.h"
@@ -5026,6 +5028,246 @@ static void test_said_round(void)
     hours12 = 0;
 }
 
+/* ---- all the time there is ------------------------------------------------------------ */
+
+/* The app's own sums (DeepTime), out of whole numbers. */
+static double slow(double s, double a, double b)
+{
+    double x = (s - a) / (b - a);
+    x = x < 0 ? 0 : x > 1 ? 1 : x;
+    return x * x * (3 - 2 * x);
+}
+
+static int when_is(double s, const char *es, const char *en)
+{
+    char buf[80];
+    int ok = 1;
+    for (lang = 0; lang < LANGUAGES; lang++) {
+        *deep_when(buf, (int)lround(s * A_STOP)) = 0;
+        if (strcmp(buf, lang ? en : es)) { ok = 0; printf("%g: %s\n", s, buf); }
+    }
+    lang = SPANISH;
+    return ok;
+}
+
+static void test_deep(void)
+{
+    /* What there is at every place of the road: the same as the app's, within
+     * a hundredth; and it never jumps, but from one kind of light to the other
+     * where the end is the beginning. */
+    double worst = 0, most = 0;
+    DeepLook was = {0}, d;
+    for (int i = 0; i <= DEEP_ROUND * 200; i++) {
+        double s = DEEP_BEGINNING + i / 200.0;
+        deep_look(&d, (int)lround(s * A_STOP));
+        if (s >= DEEP_BEGINNING + DEEP_ROUND) s -= DEEP_ROUND;
+        int all = s > DEEP_DARK;
+        double o = fabs(all ? DEEP_ROUND - s : s);
+#define SAME(field, app) do { double by = fabs(d.field / 4096.0 - (app)); if (by > worst) worst = by; \
+                              by = i % (DEEP_ROUND * 200) ? abs(d.field - was.field) / 4096.0 : 0; if (by > most) most = by; } while (0)
+        SAME(calendar, 1 - slow(o, 0, .8));
+        SAME(fog, all ? 0 : 1 - slow(s, -17, -16.55));
+        SAME(heat, slow(-s, 17, 17.9));
+        SAME(begun, slow(s, 12.35, 13));
+        SAME(stars, slow(s, -16.6, -15.4) * (1 - slow(s, 8.25, 9)) * slow(fabs(s), 0, .8));
+        SAME(galaxy, slow(s, -15.9, -15.2) * (1 - slow(s, -14.75, -14.3)));
+        SAME(disc, slow(s, -14.7, -14.05) * (1 - slow(s, -13.95, -12.9)));
+        SAME(there[OR_JUPITER], slow(s, -13.98, -13.75) * (1 - slow(s, 10, 10.12)));
+        SAME(there[OR_EARTH], slow(s, -13.5, -13.15) * (1 - slow(s, 5.88, 5.98)));
+        SAME(there[OR_MOON], slow(s, -13, -12.75) * (1 - slow(s, 5.88, 5.98)));
+        SAME(moon_out, .76 + .24 * slow(s, -13, -5) + .16 * slow(s, 2, 5));
+        SAME(rings, .32 + .68 * slow(s, -5, -4.6));
+        double young = 1 + .7 * (1 - slow(s, -14.2, -13.2)) - .1 * (1 - slow(s, -13, 0)), old = young + 5.9 * slow(s, 5.1, 6);
+        d.sun_size /= 6;
+        SAME(sun_size, (old + (.3 - old) * slow(s, 6.05, 6.45)) / 6);
+        SAME(sun, slow(s, -14.35, -14) * (1 - .45 * slow(s, 7, 8) - .55 * slow(s, 8, 8.9)));
+        SAME(sun_red, fmax(1 - slow(s, -14.1, -13.3), slow(s, 5.1, 5.9) * (1 - slow(s, 6.05, 6.3))));
+        SAME(sun_white, slow(s, 6.05, 6.35) * (1 - .6 * slow(s, 7.5, 8.5)));
+        SAME(veil_shows, slow(s, 6.05, 6.35) * (1 - slow(s, 6.9, 7.5)));
+        SAME(andromeda, slow(s, 7.2, 8) * (1 - slow(s, 8.1, 8.8)));
+        SAME(last_star, slow(s, 8.5, 8.85) * (1 - slow(s, 9, 9.12)));
+        SAME(hole, slow(s, 10.2, 10.7) * (1 - slow(s, 11, 11.08)));
+        SAME(hole_size, 1 - .7 * pow(slow(s, 10.5, 11), 2));
+        SAME(steam, slow(s, 4.55, 5) * (1 - slow(s, 5.1, 5.4)));
+        SAME(ice, .16 * slow(s, -8, -7) * (1 - slow(s, 3.6, 4.4)) + .22 * slow(s, -3.6, -3) * (1 - slow(s, -1.25, -.95)) +
+                  .84 * (1 - slow(fabs(s + 6.17), .03, .1)));
+        CHECK(abs(d.turns - (int)((all ? s - DEEP_ROUND : s) * 1.27 * 65536)) < 40);
+        was = d;
+    }
+#undef SAME
+    CHECK(worst < 0.004 && most < 0.2);
+
+    /* And when that is, in words. */
+    CHECK(when_is(-18, "hace 13.800 millones de años", "13.8 billion years ago"));
+    CHECK(when_is(-17, "380.000 años después del principio", "380,000 years after the beginning"));
+    CHECK(when_is(-16, "280 millones de años después del principio", "280 million years after the beginning"));
+    CHECK(when_is(-14, "hace 4.570 millones de años", "4.57 billion years ago"));
+    CHECK(when_is(-9, "hace 3.480 millones de años", "3.48 billion years ago"));
+    CHECK(when_is(-4, "hace 66 millones de años", "66 million years ago"));
+    CHECK(when_is(-1, "hace 11.600 años", "11,600 years ago"));
+    CHECK(when_is(0, "", ""));
+    CHECK(when_is(2, "dentro de 1,29 millones de años", "in 1.29 million years"));
+    CHECK(when_is(5, "dentro de mil millones de años", "in a billion years"));
+    CHECK(when_is(8, "dentro de 10.000 millones de años", "in 10 billion years"));
+    CHECK(when_is(9, "dentro de 100 billones de años", "in 100 trillion years"));
+    CHECK(when_is(10, "dentro de 10^37 años", "in 10^37 years"));
+    CHECK(when_is(11, "dentro de 10^100 años", "in 10^100 years"));
+    CHECK(when_is(11.5, "dentro de 10^200 años", "in 10^200 years"));
+    CHECK(when_is(12, "", "") && when_is(12.5, "", ""));
+    CHECK(when_is(-17.9, "10^−38 segundos después del principio", "10^−38 seconds after the beginning"));
+    /* A second into it is at 50.77 - 7.5 of the 56.35 powers there are. */
+    CHECK(when_is(-18 + 43.29 / 56.3493, "un segundo después del principio", "a second after the beginning"));
+    CHECK(when_is(-18 + 46 / 56.3493, "8 minutos después del principio", "8 minutes after the beginning"));
+    CHECK(when_is(-.5, "hace 8.300 años", "8,300 years ago"));
+    /* From one stop to the next, all of them go one way. */
+    for (int i = 0; i < DEEP_ROUND * 64; i++) {
+        char es[80], en[80];
+        lang = SPANISH;
+        *deep_when(es, DEEP_BEGINNING * A_STOP + i * (A_STOP / 64)) = 0;
+        lang = ENGLISH;
+        *deep_when(en, DEEP_BEGINNING * A_STOP + i * (A_STOP / 64)) = 0;
+        lang = SPANISH;
+        CHECK(strlen(es) < 60 && strlen(en) < 60 && !strstr(es, "  ") && !!*es == !!*en);
+    }
+    for (int k = DEEP_BEGINNING; k <= DEEP_DARK; k++) {
+        if (!k) continue;
+        for (lang = 0; lang < LANGUAGES; lang++) CHECK(strlen(deep_name(k)) > 5 && strlen(deep_story(k)) > 60 && strlen(deep_story(k)) < 230);
+        lang = SPANISH;
+        CHECK(deep_nearest(k * A_STOP + 20000) == k && deep_nearest(k * A_STOP - 20000) == k && deep_nearness(k * A_STOP) == ALL_OF);
+    }
+    CHECK(deep_nearest(DEEP_DARK * A_STOP + 40000) == DEEP_BEGINNING && !deep_nearness(A_STOP / 2));
+    /* All of the rail is of one way and the other of half a turn each. */
+    CHECK(deep_angle(0) == 0 && deep_angle(6 * A_STOP) > TURN(86) && deep_angle(6 * A_STOP) < TURN(87));
+    CHECK(deep_angle(-9 * A_STOP) > TURN(272) && deep_angle(-9 * A_STOP) < TURN(273));
+    CHECK(deep_angle(DEEP_DARK * A_STOP + 32767) - TURN(179.9) < TURN(0.2));
+}
+
+/* So long with a button held, or none, as the console has it. */
+static double drive(DeepRoad *r, int ms, float *jump)
+{
+    double at = r->at;
+    for (int t = 0; t < ms; t += 33) {
+        float was = r->speed;
+        road_step(r, 33);
+        if (jump && fabsf(r->speed - was) > *jump) *jump = fabsf(r->speed - was);
+    }
+    return r->at - at;
+}
+
+static void test_deep_road(void)
+{
+    /* A tap is a stop, and three of them three, and it takes its time. */
+    DeepRoad r = {0};
+    float jump = 0;
+    road_step_on(&r, -1);
+    drive(&r, 1400, &jump);
+    CHECK(!road_still(&r) && r.at < -.9);
+    drive(&r, 200, &jump);
+    CHECK(road_still(&r) && r.at == -1 && !r.speed && road_at(&r) == -A_STOP);
+    for (int i = 0; i < 3; i++) { road_step_on(&r, -1); drive(&r, 100, &jump); }
+    drive(&r, 3500, &jump);
+    CHECK(road_still(&r) && r.at == -4);
+    road_step_on(&r, 1);
+    drive(&r, 500, &jump);
+    road_step_on(&r, -1);
+    drive(&r, 3000, &jump);
+    CHECK(r.at == -4);
+    /* Held, it goes on through the stops, and slower by each. */
+    road_run(&r, -1);
+    double fast = 0, slowest = 9;
+    for (int i = 0; i < 100; i++) {
+        drive(&r, 33, &jump);
+        if (i > 25) { if (-r.speed > fast) fast = -r.speed; if (-r.speed < slowest) slowest = -r.speed; }
+    }
+    CHECK(fast > 1.9 && fast < 2.2 && slowest > .6 && slowest < .8 && r.at < -6);
+    /* Let go of, at the next one, and not past it. */
+    double next = floor(r.at);
+    road_let_go(&r);
+    drive(&r, 3600, &jump);
+    CHECK(road_still(&r) && (r.at == next || r.at == next + 1));
+    CHECK(jump < .4);
+    /* Round by the end: after the dark, the beginning. */
+    r = (DeepRoad){.at = DEEP_DARK};
+    road_step_on(&r, 1);
+    drive(&r, 700, 0);
+    CHECK(road_at(&r) > DEEP_DARK * A_STOP || road_at(&r) < -17 * A_STOP);
+    drive(&r, 1000, 0);
+    CHECK(r.at == DEEP_BEGINNING);
+    road_step_on(&r, -1);
+    drive(&r, 1700, 0);
+    CHECK(r.at == DEEP_DARK);
+    /* Home by the side it is on; and running it stops at the calendar. */
+    r = (DeepRoad){.at = -14};
+    road_home(&r);
+    drive(&r, 2000, 0);
+    CHECK(r.at > -14 && r.at < 0);
+    drive(&r, 1700, 0);
+    CHECK(r.at == 0 && road_still(&r));
+    r = (DeepRoad){.at = 10};
+    road_home(&r);
+    drive(&r, 3600, 0);
+    CHECK(r.at == 0 && road_still(&r));
+    r = (DeepRoad){.at = -1};
+    road_run(&r, 1);
+    drive(&r, 3000, 0);
+    CHECK(r.at == 0 && road_still(&r));
+    r = (DeepRoad){.at = 0};
+    road_run(&r, 1);
+    drive(&r, 1000, 0);
+    CHECK(r.at > .5 && r.way == 1);
+}
+
+/* What is told of every stop: all of it, in both languages, beside the disc
+ * and not on it, with nothing cut nor over anything else; and the counter,
+ * which is only written again if it reads otherwise. */
+static void test_deep_says(void)
+{
+    static u16 fb[SCR_W * SCR_H];
+    char was[DEEP_WHEN] = {0};
+    Rect took[2];
+    DeepSaid d;
+    whole("", 0);
+    for (lang = 0; lang < LANGUAGES; lang++)
+        for (int k = DEEP_BEGINNING; k <= DEEP_DARK; k++) {
+            char where[24];
+            snprintf(where, sizeof where, "deep stop %d", k);
+            fill_rect(fb, (Rect){0, 0, SCR_W, SCR_H}, PAGE_BG);
+            deep_set(&d, k);
+            CHECK(d.stop == k);
+            if (!k) { CHECK(!d.lines); continue; }
+            /* All the words there are. */
+            const char *all[3] = {deep_name(k), deep_story(k), deep_credit(k)};
+            int letters = 0, set = 0;
+            for (int i = 0; i < 3; i++) for (const char *p = all[i]; p && *p; p++) letters += *p != ' ';
+            for (int i = 0; i < d.lines; i++) for (int j = 0; j < d.line[i].n; j++) set += d.line[i].s[j] != ' ';
+            CHECK(letters == set && d.names >= 1 && d.names <= 2 && d.lines < DEEP_LINES);
+            for (int i = 0; i < d.lines; i++) deep_line(fb, &d, i, 256);
+            was[0] = 0;
+            CHECK(deep_counter(fb, k * A_STOP, 256, was, took) && !deep_counter(fb, k * A_STOP, 256, was, took));
+            CHECK(deep_counter(fb, k * A_STOP, 128, was, took));
+            CHECK(whole(where, 0));
+            /* The disc is where it goes to, and there is air round it. */
+            int on = 0;
+            for (int y = 0; y < SCR_H; y++)
+                for (int x = 0; x < SCR_W; x++) {
+                    int dx = 2 * (x - AROUND_X + DEEP_ASIDE) + 1, dy = 2 * (y - AROUND_Y) + 1;
+                    on += fb[y * SCR_W + x] != PAGE_BG && dx * dx + dy * dy < 4 * (AROUND_R + 3) * (AROUND_R + 3);
+                }
+            CHECK(!on);
+        }
+    lang = 0;
+    /* It goes to the left, never back, by two pixels at a time; and the words
+     * are there once it has got there. */
+    int before = 0;
+    for (int s = 0; s <= A_STOP; s += 64) {
+        int a = deep_aside(s);
+        CHECK(a >= before && !(a & 1) && a == deep_aside(-s));
+        CHECK(!deep_beside(s) || a == DEEP_ASIDE);
+        before = a;
+    }
+    CHECK(before == DEEP_ASIDE && deep_beside(A_STOP) == ALL_OF && !deep_aside(0));
+}
+
 /* ---- all of them ------------------------------------------------------------------- */
 
 #define T_(name) {#name, test_##name}
@@ -5038,7 +5280,7 @@ static const struct { const char *name; void (*run)(void); } TESTS[] = {
     T_(only_what_changed), T_(orrery_parts), T_(saturn), T_(shapes), T_(words), T_(sand), T_(keyboard),
     T_(daynight), T_(skyevents), T_(eclipses), T_(dials), T_(settings), T_(nap), T_(screens),
     T_(reminders), T_(alarmui), T_(notes), T_(save), T_(alarms), T_(stopwatch), T_(countdown),
-    T_(watches_kept), T_(flight), T_(song), T_(organ), T_(civil), T_(setclock), T_(fields), T_(spring), T_(wind),
+    T_(watches_kept), T_(flight), T_(deep), T_(deep_road), T_(deep_says), T_(song), T_(organ), T_(civil), T_(setclock), T_(fields), T_(spring), T_(wind),
 };
 #undef T_
 #define MANY (int)(sizeof TESTS / sizeof TESTS[0])

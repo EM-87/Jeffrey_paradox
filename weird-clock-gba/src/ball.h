@@ -80,4 +80,34 @@ void ball_edge_show(u16 *fb, const u16 *from, const Ball *b, int which, int of);
 /* What they draw in: the rows of it, for them to go to the screen. */
 void ball_mark(const Ball *b, Mask *m);
 
+/* A world that comes near (deepsky.h), of those of tools/gen_deep.py: small,
+ * no more than 46 pixels of radius, every one of them by itself, in 64
+ * colours of its own; which can be turning into others, have dust or steam
+ * over them, and an edge of another. It is drawn apart, some of its rows at
+ * a time, all of them being so many; and put, with its edge blended into
+ * what is there. */
+#define ORB_MOST 46
+#define ORB_COLOURS 64
+#define ORB_LIGHTS 12
+typedef struct {
+    const u8 *map, *colours;         /* the middle of its northern half, and those: first and last, four bytes each */
+    int turned;                      /* how much of what it turns into there is, of 256 */
+    u32 over, rim;                   /* what is over it, and at the edge, 0xRRGGBB; */
+    int covered, rimmed;             /* and how much of them, of 256 */
+    int glow;                        /* the least light on it, of 256 */
+    int shines;                      /* it is lit by itself, and not by the sun */
+} Orb;
+typedef struct { u16 of[BALL_VEILS * ORB_LIGHTS * ORB_COLOURS]; BallPhase phase[4]; } OrbDyes;
+/* What it is painted with, by its light: the first for each world, or when
+ * where the light comes from changes; and the second when anything else does. */
+void orb_shades(OrbDyes *to, const Orb *w);
+void orb_dye(OrbDyes *to, const Orb *w);
+/* Of its rows, one in so many, from which on, about mid, in a picture so
+ * wide: of b, its radius, how it is turned and where the sun is. Or, of 0,
+ * all of them two by two, each as the other: for one that is not to stay. */
+void orb_draw(u16 *mid, int wide, const Ball *b, const OrbDyes *with, int from, int of);
+/* Its middle at the corner of four pixels (x, y), an even x; and none of it
+ * outside of the disc at (cx, cy) of radius r. */
+void orb_put(u16 *fb, const u16 *mid, int wide, int radius, int x, int y, int cx, int cy, int r);
+
 #endif

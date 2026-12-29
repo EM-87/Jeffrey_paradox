@@ -5,7 +5,6 @@
 #define YEAR 365.25f
 #define SETS_OFF 4.0f                /* days a second, at the least */
 #define GROWS 650.0f                 /* ms, for a hand to have it e times as fast */
-#define HOLDS 260                    /* ms from which a press is more than one */
 /* A coast's last stretch: so fast, and so many days of it, which are three
  * seconds and a half; and a chord's, eleven. */
 #define LANDS_AT 400.0f

@@ -7,6 +7,7 @@
  *               settings
  *   earth.c     another of them, the earth, and the turning of it
  *   planets.c   and the last, the planets, and what they sing
+ *   beyond.c    and all the time there is past the ends of their calendar
  *   watches.c   the stopwatch, the countdown and the hourglass
  *   agenda.c    the alarms, the calendar and its days, their editors, and
  *               the notes on their day
@@ -25,6 +26,7 @@
 #ifndef APP_H
 #define APP_H
 
+#include "../src/orrery.h"
 #include "../src/screens.h"
 #include "../src/save.h"
 #include "../src/wind.h"
@@ -96,6 +98,22 @@ void go_card(int mode, int how);
 int face_keys(void);
 /* The planets' card is going: they are to be silent before another comes. */
 void planets_leave(void);
+/* The same card past either end of its calendar (beyond.c): whether it is;
+ * out of it, on, 1, or back, -1, with the button held or not, and how much its
+ * rings are lit yet; a pass of it, and whether it is there still; its
+ * buttons; and it is gone. Come back, whether it was on its way to today, or
+ * else which way the button that is held goes; and to which end. */
+int beyond(void);
+void beyond_go(int way, int running, const short rings[8], int sun);
+void beyond_draw(void);              /* all of the card, wherever it has got to */
+int beyond_update(void);
+void beyond_keys(void);
+void beyond_leave(void);
+int beyond_home(int *way);
+int beyond_side(void);
+/* The planets as they are at that end of it, -1 or 1, at this time of the
+ * day. */
+void planets_at_end(int side, OrrerySky *s);
 /* The mode of the clock's face, as saved; and the colour behind the card
  * there is. */
 int face_mode(void);
@@ -290,6 +308,7 @@ void help_changed(void);
 void help_wanted(void);
 void help_winding(void);
 void help_away(void);
+void help_beyond(void);
 int calendar_on_days(void), calendar_of_today(void);
 /* The calendar is the face's: whether its pages are the Moon's, and not
  * months; what it is on, as a card's; and the colour its days are on. */

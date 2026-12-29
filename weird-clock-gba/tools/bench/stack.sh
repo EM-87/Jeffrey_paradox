@@ -36,6 +36,9 @@ walk globe "face=3 hemi_view=2 city=Tokio city=Lima" 2026-06-21T17:41:30 400 +a 
 walk moon "face=5" $SOON 400 +u 90 -u 60 $(T a 300) $(T b 400) $CAL $SW
 walk eclipse "face=5" 2028-12-31T16:20:00 400 $(T b 400) $CAL
 walk planets "face=4" $SOON 400 +u 200 -u 60 $(T a 400) $CAL $SW
+# All the time there is, both ways, at a stop of each kind; and home.
+walk past "face=4" $SOON 400 +d 1040 -d 400 $(T d 300) $(T d 300) $(T b 300) +d 400 -d 400 $(T d 300) $(T a 300)
+walk future "face=4" $SOON 400 +u 560 -u 400 $(T u 300) $(T u 300) $(T b 300) +u 300 -u 400 $(T u 300) $(T l 100) $(T b 100)
 walk dawn "face=0" 2026-12-26T22:57:20 400 $(T r 100) $(T t 60) $D $D $D $D $D $D $M $(T a 700) $D $D $D $M $M $(T a 100) $(T a 12) $(T l 12) $(T a 12) $(T t 80) \
     $(T b 100) $(T t 60) $(T l 100) 7800 +L +R 8 -R -L 100 $(T a 60) $(T b 100) $(T L 150)
 walk runs-out "face=1" 2026-12-26T22:14:00 300 $(T s 60) $(T r 60) $D $D $D $D $(T a 3700) $(T a 100) $(T s 90)

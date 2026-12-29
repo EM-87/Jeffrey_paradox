@@ -30,19 +30,19 @@ typedef struct {
     int unit, radius;                /* half a pixel, of the radius: Q22; and it in those */
     int near;                        /* and a quarter of one squared, of the radius squared, for BALL_NEAR: Q20 */
     int up_c, up_s;                  /* how far north the middle of it is: cosine and sine, Q14 */
-    int on_c, on_s;                  /* and how far east; of BALL_REACH, Q8 */
+    int on_c, on_s;                  /* and how far east; of how far its map reaches, Q8 */
     int sun[3];                      /* Q14 */
 } Turned;
 
-static void turned(Turned *t, const Ball *b)
+static void turned(Turned *t, const Ball *b, int far)
 {
     t->radius = 2 * b->r;
     t->unit = ONE / t->radius;
     t->near = (1 << 28) / (b->r * b->r);
     t->up_c = cosq((u32)b->lat << 16) >> 16;
     t->up_s = sinq((u32)b->lat << 16) >> 16;
-    t->on_c = (int)((s64)cosq(b->lon) * (BALL_REACH << 8) >> 30);
-    t->on_s = (int)((s64)sinq(b->lon) * (BALL_REACH << 8) >> 30);
+    t->on_c = (int)((s64)cosq(b->lon) * (far << 8) >> 30);
+    t->on_s = (int)((s64)sinq(b->lon) * (far << 8) >> 30);
     for (int i = 0; i < 3; i++) t->sun[i] = b->sun[i];
 }
 
@@ -259,7 +259,12 @@ typedef struct {
 #if defined(__arm__) && !defined(NO_IWRAM)
 void ball_where(SpinRow *r);
 void ball_colours(SpinSides *s);
+/* The same, by the worlds near by. */
+void orb_where(SpinRow *r);
+void orb_colours(SpinSides *s);
 #else
+#define orb_where ball_where
+#define orb_colours ball_colours
 /* Of a row, from the middle out, both ways at once, for what is as far to
  * the right and to the left is as near, as far north, and so squeezed as
  * much: where each is on the map, and how high the sun is over the middle of
@@ -474,7 +479,7 @@ void ball_sun(Ball *b, u32 lon, int lat) { ball_at(b, lon, lat, b->sun); }
 /* What a still picture, or an edge, is worked out with. */
 static void fine(Fine *w, const Ball *b)
 {
-    turned(&w->t, b);
+    turned(&w->t, b, BALL_REACH);
     for (int i = 0; i < 256; i++) {
         const u8 *d = b->day + 4 * i, *n = b->night + 4 * i;
         w->day[i] = TEN(d[0], d[1], d[2]) | (u32)d[3] << 31;
@@ -530,7 +535,7 @@ static const u8 *halves_of(int radius)
 __attribute__((noinline)) static void spun(BallQuick *q, const Ball *b)
 {
     Spin w;
-    turned(&w.t, b);
+    turned(&w.t, b, BALL_REACH);
     for (int i = 0; i < 1024 / 4; i++) ((u32 *)(void *)w.near)[i] = ((const u32 *)(const void *)BALL_NEAR)[i];
     for (int i = 0; i < 260; i++) w.squeeze[i] = BALL_SQUEEZED[i];
     for (int i = 0; i < 4; i++) w.phase[i] = b->dyes->phase[i];
@@ -556,7 +561,7 @@ void ball_show(u16 *fb, const BallQuick *q)
 void ball_edge(u16 *fb, const Ball *b, int which, int of)
 {
     Turned t;
-    turned(&t, b);
+    turned(&t, b, BALL_REACH);
     const u8 *in = halves_of(2 * b->r - RIM_IN), *out = halves_of(2 * (b->r + BALL_AIR));
     NEEDS(PART_SPIN);
     limb_rows(fb, &t, b, in, out, which, of);
@@ -584,4 +589,200 @@ void ball_mark(const Ball *b, Mask *m)
     }
     if (y0 < m->y0) m->y0 = y0;
     if (y1 > m->y1) m->y1 = y1;
+}
+
+/* ---- a world near by ---------------------------------------------------------------- */
+
+#define ORB_REACH 63               /* of its map, from the pole to the equator (tools/gen_deep.py) */
+#define ORB_VEILED (ORB_LIGHTS * ORB_COLOURS)
+
+/* The lights there are, by how high what lights it is, in 64ths from an
+ * eighth down: the sun, which is all there from half way up; or itself, by
+ * how near to you each place is. */
+static const u8 LIT_BY[2][ORB_LIGHTS] = {{0, 3, 6, 9, 12, 15, 18, 21, 25, 29, 33, 39}, {8, 14, 20, 26, 32, 38, 44, 50, 56, 61, 66, 72}};
+/* Its edge, of 256. */
+static const u8 EDGE[BALL_VEILS] = {0, 28, 76, 150};
+
+static int orb_light(const Orb *w, int high)
+{
+    if (w->shines) return 128 + 2 * (high - 8);
+    /* Smoothly, from 0.14 below to 0.48 above. */
+    int x = (high * 4 + 4) * 256 / 159;
+    x = x > 256 ? 256 : x;
+    x = x * x * (768 - 2 * x) >> 16;
+    return w->glow + ((256 - w->glow) * x >> 8);
+}
+
+void orb_shades(OrbDyes *to, const Orb *w)
+{
+    const u8 *lit = LIT_BY[w->shines];
+    for (int f = 0; f < 4; f++) {
+        BallPhase *p = &to->phase[f];
+        int more = 2 * f + 1, i = 0;                         /* of 8 */
+        for (int h = 0; h <= HIGHS; h++) {
+            while (i < ORB_LIGHTS - 2 && h >= lit[i + 1]) i++;
+            int row = i + (h > lit[i] && (h - lit[i]) * 8 > more * (lit[i + 1] - lit[i]));
+            p->by[h] = (BallShade){w->map, to->of + row * ORB_COLOURS};
+        }
+        for (int n = 1; n <= 128; n++) {
+            /* The cube of how far from facing you it is. */
+            int off = 128 - n, veil = off * off / 64 * off >> 7, v = 0;
+            while (v < BALL_VEILS - 1 && (veil - EDGE[v]) * 8 > more * (EDGE[v + 1] - EDGE[v])) v++;
+            p->veil[128 - n] = (u16)(v * ORB_VEILED * 2);
+        }
+    }
+}
+
+/* Two colours of eight bits a channel, so much of 256 of the second. */
+static inline __attribute__((always_inline)) u32 between(u32 a, u32 b, u32 k)
+{
+    u32 rb = ((a & 0xFF00FF) * (256 - k) + (b & 0xFF00FF) * k) >> 8 & 0xFF00FF;
+    return rb | (((a >> 8 & 255) * (256 - k) + (b >> 8 & 255) * k) & 0xFF00);
+}
+
+HOT_IN(PART_ORB) static void orb_dyes(u16 *to, const u8 *of, const Orb *w, const u16 *light)
+{
+    u32 c[ORB_COLOURS];
+    for (int i = 0; i < ORB_COLOURS; i++) {
+        u32 a = *(const u32 *)(const void *)(of + 4 * i), b = *(const u32 *)(const void *)(of + 4 * (ORB_COLOURS + i));
+        a = between(a, b, (u32)w->turned);
+        c[i] = between(a, w->over, (u32)w->covered);
+    }
+    for (int v = 0; v < BALL_VEILS; v++) {
+        u32 edge = (u32)(EDGE[v] * w->rimmed >> 8);
+        for (int l = 0; l < ORB_LIGHTS; l++) {
+            u32 k = light[l];
+            for (int i = 0; i < ORB_COLOURS; i++) {
+                u32 a = edge ? between(c[i], w->rim, edge) : c[i];
+                u32 rb = (a & 0xFF00FF) * k + 0x04000400, g = (a >> 8 & 255) * k + 0x400;
+                rb = rb & 0xFF00FF00;
+                *to++ = (u16)((rb >> 11 & 31) | (g >> 11) << 5 | (rb >> 27) << 10);
+            }
+        }
+    }
+}
+
+void orb_dye(OrbDyes *to, const Orb *w)
+{
+    u16 light[ORB_LIGHTS];
+    Orb as = *w;
+    for (int l = 0; l < ORB_LIGHTS; l++) {
+        int k = orb_light(w, LIT_BY[w->shines][l]);
+        light[l] = (u16)(k > 248 ? 248 : k);
+    }
+    /* The map's colours have the red first, and in a word it is the last. */
+    as.over = (w->over & 0xFF00) | w->over >> 16 | (w->over & 255) << 16;
+    as.rim = (w->rim & 0xFF00) | w->rim >> 16 | (w->rim & 255) << 16;
+    NEEDS(PART_ORB);
+    orb_dyes(to->of, w->colours, &as, light);
+}
+
+typedef struct {
+    Turned t;
+    u8 near[1024], squeeze[260];
+    BallPhase phase[4];
+    Place2 place[ORB_MOST + 2];
+} Near;
+
+HOT_IN(PART_ORB) static void orb_rows(u16 *mid, int wide, Near *w, int r, const u8 *half, int from, int of)
+{
+    const Turned *t = &w->t;
+    const int unit = t->unit, x = unit >> 7, side = x * t->sun[0];
+    /* Half a pixel further than its edge there is still something of it. */
+    const u32 near = 0xFFFFFFFFu / (u32)((2 * r + 1) * (2 * r + 1)) << 2;
+    SpinRow k;
+    SpinSides s;
+    k.c1 = t->up_c * t->on_c >> 15;
+    k.s1 = t->up_c * t->on_s >> 15;
+    k.up_s = t->up_s;
+    k.sun = t->sun[2];
+    k.more = (2 * near & ~63u) | 1;
+    k.dacross = (int)(((u32)(x * t->on_c >> 14) << 16) + (u32)(x * t->on_s >> 14));
+    k.near = w->near;
+    s.dside = (side >> 6 & ~63) + 1;
+    /* From the top down; or from the middle out, above it and below by
+     * turns, for each to be wider than the one that is like it. */
+    for (int i = from; i < 2 * r; i += of ? of : i & 1 ? 3 : 1) {
+        int j = of ? i - r : i & 1 ? -1 - (i >> 1) : i >> 1;
+        if (!of && i >> 1 >= r) break;
+        int y = -(2 * j + 1), n = half[j < 0 ? -1 - j : j], up = y * unit >> 8, along = -up * t->up_s >> 14;
+        k.far = (u32)(y * y + 1) * (near >> 2);
+        k.dfar = (2 * near & ~63u) | (u32)(64 - n);
+        k.across = (int)(((u32)(x * t->on_c >> 15) << 16) + (u32)(x * t->on_s >> 15));
+        k.to = w->place;
+        k.c0 = along * t->on_c >> 7;
+        k.s0 = along * t->on_s >> 7;
+        k.axis = up * t->up_c >> 6;
+        k.high = (up * t->sun[1] >> 6) + ONE / 8;
+        orb_where(&k);
+        int first = j & 1 ? 3 : 0;
+        s.from = w->place;
+        s.right = s.left = mid + j * wide;
+        s.side = (side >> 7 & ~63) | (64 - n);
+        s.phase = w->phase[first].by;
+        s.both = (intptr_t)w->phase[first].by + (intptr_t)w->phase[first ^ 2].by;
+        orb_colours(&s);
+        if (!of) {
+            const u16 *a = mid + j * wide - n;
+            u16 *b = (u16 *)a + (j < 0 ? -wide : wide);
+            for (int c = 2 * n; c; c--) *b++ = *a++;
+        }
+    }
+}
+
+__attribute__((noinline)) void orb_draw(u16 *mid, int wide, const Ball *b, const OrbDyes *with, int from, int of)
+{
+    Near w;
+    u8 half[ORB_MOST];
+    turned(&w.t, b, ORB_REACH);
+    w.t.unit = ONE / (2 * b->r + 1);                       /* it is as large as all that is drawn of it */
+    for (int i = 0; i < 1024 / 4; i++) ((u32 *)(void *)w.near)[i] = ((const u32 *)(const void *)BALL_NEAR)[i];
+    for (int i = 0; i < 260; i++) w.squeeze[i] = BALL_SQUEEZED[i];
+    for (int i = 0; i < 4; i++) w.phase[i] = with->phase[i];
+    /* As far as any of a pixel is of it. */
+    for (int i = 0; i < b->r; i++) {
+        int n = reach(2 * i + 1, 2 * b->r + 1);
+        half[i] = (u8)(n > b->r ? b->r : n);
+    }
+    NEEDS(PART_ORB);
+    orb_rows(mid, wide, &w, b->r, half, from, of);
+}
+
+typedef struct { u32 w[4]; } Eight;
+
+HOT_IN(PART_ORB) void orb_put(u16 *fb, const u16 *mid, int wide, int radius, int x, int y, int cx, int cy, int r)
+{
+    const int rr = 4 * radius * radius, k = (32 << 16) / radius, most = 4 * r * r;
+    int n = radius, room = r;                                       /* how far this row goes, and the disc's */
+    for (int row = 0; row < radius; row++) {
+        int yy = (2 * row + 1) * (2 * row + 1);
+        /* Out to where there is a half of it left out, and half more. */
+        while (n && (2 * n - 1) * (2 * n - 1) + yy > rr + 4 * radius) n--;
+        for (int below = 0; below < 2; below++) {
+            int j = below ? row : -1 - row, on = y + j, dy = 2 * (on - cy) + 1;
+            if (on < 0 || on >= SCR_H || dy * dy >= most) continue;
+            while (room < r && (2 * room + 1) * (2 * room + 1) + dy * dy <= most) room++;
+            while (room && (2 * room - 1) * (2 * room - 1) + dy * dy > most) room--;
+            int lo = x - n, hi = x + n;
+            if (lo < cx - room) lo = cx - room;
+            if (hi > cx + room) hi = cx + room;
+            const u16 *from = mid + j * wide - x;
+            u16 *to = fb + on * SCR_W;
+            int i = lo;
+            for (; i < hi; i++) {
+                int d = 2 * (i - x) + 1, all = 128 + ((rr - d * d - yy) * k >> 16);
+                if (all >= 252) break;
+                to[i] = blend(to[i], from[i], all);
+            }
+            int end = hi;
+            for (; end > i; end--) {
+                int d = 2 * (end - x) - 1, all = 128 + ((rr - d * d - yy) * k >> 16);
+                if (all >= 252) break;
+                to[end - 1] = blend(to[end - 1], from[end - 1], all);
+            }
+            if (i & 1 && i < end) { to[i] = from[i]; i++; }
+            for (; i + 8 <= end; i += 8) *(Eight *)(void *)(to + i) = *(const Eight *)(const void *)(from + i);
+            for (; i < end; i++) to[i] = from[i];
+        }
+    }
 }

@@ -97,6 +97,7 @@ static void line_up(void)
 /* Nobody is to be in the church by the time there is a dial there. */
 void planets_leave(void)
 {
+    if (beyond()) { beyond_leave(); fly = (Flight){0}; }
     flight_wound(&fly, 0);
     sound_unsung();
     while (sound_singing()) {}
@@ -126,11 +127,9 @@ static void look(void)
     orrery_sky(now_utc() + in_secs(fly.at), &sky);
 }
 
-static void orrery_open(void)
+static void calendar(void)
 {
     Rect dirty[ORRERY_LINES];
-    /* Switched on, from a year ago: once round for us, and here. */
-    if (starting()) { fly.at = -365LL * A_DAY; flight_to(&fly, 0, FLY_THERE); unasked = 1; }
     for (int i = 0; i <= PIPES; i++) lit[i] = drawn[i] = 0;
     song.chord = -1;
     orrery_draw_still(back);
@@ -143,12 +142,54 @@ static void orrery_open(void)
     write(dirty);
 }
 
+static void orrery_open(void)
+{
+    if (beyond()) { beyond_draw(); return; }
+    /* Switched on, from a year ago: once round for us, and here. */
+    if (starting()) { fly.at = -365LL * A_DAY; flight_to(&fly, 0, FLY_THERE); unasked = 1; }
+    calendar();
+}
+
+/* ---- its ends ------------------------------------------------------------------------- */
+
+/* How far from today, and what there is to be seen there. */
+static s64 end(int side) { return ((side < 0 ? FIRST_DAY : LAST_DAY) - (s64)today()) * A_DAY; }
+void planets_at_end(int side, OrrerySky *s) { orrery_sky(now_utc() + in_secs(end(side)), s); }
+
+/* Held against one, or pressed again at it, it goes on (beyond.c). */
+static int leaves(void)
+{
+    int way = fly.way, run = fly.held >= HOLDS;
+    if (!way || fly.how != FLY_STILL || fly.at != end(way)) return 0;
+    if (!run && (way > 0 ? fly.goal <= fly.at : fly.goal >= fly.at)) return 0;
+    short rings[8] = {0};
+    for (int i = 0; i < PIPES; i++) rings[BODY[i]] = lit[i];
+    beyond_go(way, run, rings, lit[PIPES]);
+    sings = 0;
+    return 1;
+}
+
+/* And here it is again: on its way to today, or on, if it is held. */
+static void comes_back(void)
+{
+    int way, home = beyond_home(&way);
+    fly = (Flight){.at = end(beyond_side())};
+    if (home) flight_to(&fly, 0, FLY_THERE);
+    else if (way) { fly.way = (signed char)way; fly.held = HOLDS; fly.how = FLY_HELD; }
+    calendar();
+    mark_all();
+}
+
 static void orrery_update(void)
 {
     int ms = (in.frames * 16743 + 500) / 1000, moved = 0, still;
+    if (beyond()) {
+        if (!beyond_update()) comes_back();
+        return;
+    }
     if (!starting()) {
-        s64 now = (s64)today() * A_DAY;
-        moved = flight_step(&fly, ms, flight_centuries(fly.held), FIRST_DAY * (s64)A_DAY - now, LAST_DAY * (s64)A_DAY - now);
+        moved = flight_step(&fly, ms, flight_centuries(fly.held), end(-1), end(1));
+        if (!moved && leaves()) return;
     }
     still = fly.how == FLY_STILL && !fly.way;
     int minute = face_secs() / 60 != minute_seen;
@@ -215,6 +256,7 @@ static void to_a_chord(void)
 static void orrery_keys(void)
 {
     if (face_keys()) return;
+    if (beyond()) { beyond_keys(); return; }
     unsigned dir = in.held & (K_UP | K_DOWN);
     if (dir | (in.hit & (K_A | K_B))) unasked = 0;
     flight_wound(&fly, dir == K_UP ? 1 : dir == K_DOWN ? -1 : 0);

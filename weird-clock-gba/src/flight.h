@@ -15,6 +15,7 @@
 #include "turns.h"
 
 #define A_DAY 65536                  /* everything is in days, Q16, from now */
+#define HOLDS 260                    /* ms from which a press is more than one */
 
 typedef struct {
     s64 at, goal;                    /* where it is; and where it is going by itself */

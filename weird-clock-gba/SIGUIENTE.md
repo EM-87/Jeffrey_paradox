@@ -67,7 +67,7 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
 - [x] Desde los polos, sin el anillo de horas y más grande (B).
 - [x] Planetas: inercia al soltar, los sonidos de Kepler y algún premio: copas al alinearse,
   los anillos y el Sol encendidos en un acorde, y B, que lleva al siguiente.
-- [ ] Planetas: todo el tiempo del universo, como en la 40.45.
+- [x] Planetas: todo el tiempo del universo, como en la 40.45.
 - [ ] Dígitos: el color a elegir (celeste, blanco, verde y rojo); una letra más ligera en
   la imprenta; el Lumitime, fuera.
 - [ ] Tarjetas: más grandes y más juntas, y las bisagras más discretas.

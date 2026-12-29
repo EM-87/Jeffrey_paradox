@@ -74,6 +74,13 @@ void orrery_light_sun(u16 *still, int lit);
 Rect orrery_lit_rect(int body);
 /* How much of a pixel (dx, dy) from Saturn its ring covers, of 256. */
 int orrery_saturn_ring(int dx, int dy);
+/* What each is painted, and how large, for whoever else draws them
+ * (deepsky.h): its ring's radius and its own, Q8. */
+extern const u16 ORRERY_INK[OR_BODIES];
+extern const int ORRERY_RING[8];
+int orrery_dot(int body);
+#define ORRERY_MOON_RING ((int)((ORRERY_R * 0.055 + 1.0) * 256))
+#define ORRERY_SUN ((int)(ORRERY_R * 0.055 * 256))
 /* What is written round it (around.h), of it what is not as it was; the
  * rectangles drawn into dirty, at most ORRERY_LINES; returns how many. was
  * is brought up to date; before the first time, all of it is to be 0. */

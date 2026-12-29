@@ -144,6 +144,18 @@ def dog():
     return out
 
 
+def blow():
+    """A world struck: a crack, and the ground giving under it. Low as it is,
+    there is enough of it above for so small a speaker."""
+    t = seconds(1.4)
+    noise = np.random.default_rng(23).uniform(-1, 1, len(t))
+    falls = np.cumsum(2 * np.pi * (52.0 + 210.0 * np.exp(-t * 11.0)) / PHONE)
+    ground = lowpassed(lowpassed(noise, 0.07), 0.10) * 7.0 * np.exp(-t * 4.2)
+    crack = lowpassed(noise, 0.45) * 0.7 * np.exp(-t * 38.0)
+    out = np.tanh(1.7 * (np.sin(falls) * np.exp(-t * 3.4) + ground + crack)) * np.minimum(t / 0.003, 1)
+    return out * np.minimum((1.4 - t) / 0.35, 1)
+
+
 def cuckoo():
     """The crown's bird: two notes, the second a major third below."""
     out = np.zeros(int(0.63 * PHONE))
@@ -399,6 +411,8 @@ def sounds():
                         ("HIGH", np.tanh(DRIVE * cast(HIGH, 5.0, 0.5)), PHONE),
                         ("LOW", np.tanh(DRIVE * cast(LOW, 5.0, 0.5)), PHONE), ("HOUR", loud, PHONE)):
         add(name, x, False, 0.8 * np.abs(x).max() / full, at)
+    # The console's own, for all the time there is (gba/beyond.c).
+    add("BLOW", blow(), True, 0.75)
     return out
 
 

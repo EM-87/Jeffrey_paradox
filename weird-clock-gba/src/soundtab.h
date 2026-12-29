@@ -42,6 +42,7 @@ enum {
     SND_HIGH,
     SND_LOW,
     SND_HOUR,
+    SND_BLOW,
     SOUNDS
 };
 #define CARD_CUTS 5
@@ -92,6 +93,7 @@ static const Sound SOUND[SOUNDS] = {
     [SND_HIGH] = {618280, 1280, 0, 195},
     [SND_LOW] = {701480, 1280, 0, 188},
     [SND_HOUR] = {784680, 1792, 0, 205},
+    [SND_BLOW] = {901160, 180, 1, 192},
 };
 #endif
 
