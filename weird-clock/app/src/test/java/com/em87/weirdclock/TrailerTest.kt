@@ -162,61 +162,73 @@ class TrailerTest {
         studio.strike(stage)
     }
 
-    /** Every card of it turns on the cut: a second before ten past ten, and ten past ten. */
+    /** Every card of it but one turns on the cut, from a second before ten past ten, and then one to a stroke. */
     private fun flips(shot: TrailerStudio.Shot) {
         val clock = onTheSnare(shot, at(2026, 12, 24, 10, 10))
-        val stage = studio.open(Face.DIGITAL, clock(shot.from - 0.5), shot.night) { putString(Prefs.DIGIT_STYLE, Prefs.DIGITS_CARD) }
+        val stage = studio.open(Face.DIGITAL, clock(shot.from - 0.5), shot.night) {
+            putString(Prefs.DIGIT_STYLE, Prefs.DIGITS_CARD).putBoolean(Prefs.DIGITAL_SECONDS, true)
+        }
         studio.film(shot, stage, clock = clock)
         studio.strike(stage)
     }
 
-    /** Counting down on the stroke, and with ten seconds to go as the shot begins. */
+    /** Counting down on the stroke, with ten seconds to go as the shot begins: a dial with hands, between two screens. */
     private fun countdown(shot: TrailerStudio.Shot) {
         val clock = onTheSnare(shot, at(2026, 12, 24, 10, 10))
-        val stage = studio.open(Face.HEMISPHERE, clock(shot.from))
+        val stage = studio.open(Face.ANALOG, clock(shot.from), shot.night)
         stage.app.goToForTest(Card.REVERSE)
         studio.pass(1500)
-        stage.app.startCountdownForTest(COUNT_FROM_MS + Math.round(TrailerStudio.LEAD_FRAMES / TrailerStudio.FPS * PACE * 1000.0))
+        stage.app.windCountdownForTest(COUNT_FROM_MS)
+        studio.pass(1500)
+        // Wound by hand it stands at what it was wound to; the lead is run in on top of that.
+        (hidden(stage.app, "countdown") as Countdown).setTo(COUNT_FROM_MS + LEAD_MS)
+        checkNotNull(stage.app.countdownForTest()).onChronoStartStop?.invoke()
         studio.film(shot, stage, pace = PACE, clock = clock)
         studio.strike(stage)
     }
 
+    /** The globe's own stopwatch, three rings and a bar, some way into whatever it is timing. */
     private fun stopwatch(shot: TrailerStudio.Shot) {
         val clock = onTheSnare(shot, at(2026, 12, 24, 10, 10))
         val stage = studio.open(Face.HEMISPHERE, clock(shot.from))
         stage.app.goToForTest(Card.STOPWATCH)
         studio.pass(1500)
-        val watch = MainActivity::class.java.getDeclaredField("stopwatch").run { isAccessible = true; get(stage.app) } as Chronograph
-        watch.restore(TIMED_MS - Math.round(TrailerStudio.LEAD_FRAMES / TrailerStudio.FPS * PACE * 1000.0), android.os.SystemClock.elapsedRealtime(), true)
-        stage.app.applyPreferencesForTest()
+        (hidden(stage.app, "stopwatch") as Chronograph).restore(TIMED_MS - LEAD_MS, 0L, false)
+        (hidden(stage.app, "stopwatchClockView") as ClockView).onChronoStartStop?.invoke()
         studio.film(shot, stage, pace = PACE, clock = clock)
         studio.strike(stage)
     }
 
-    /** A Christmas Eve made up for it: four degrees and rain on the way, which three services agree on. */
+    private fun hidden(app: MainActivity, name: String): Any? =
+        MainActivity::class.java.getDeclaredField(name).run { isAccessible = true; get(app) }
+
+    /** A Christmas Eve made up for it, as the card is opened: four degrees, rain by the evening, snow in the night and sun after. */
     private fun weather(shot: TrailerStudio.Shot) {
         val clock = onTheSnare(shot, at(2026, 12, 24, 10, 10))
         val stage = studio.open(Face.ANALOG, clock(shot.from), shot.night) { putBoolean(Prefs.WEATHER, true) }
         fun agreed(value: Double) = Weather.Agreed(value, Weather.Trust.AGREED)
-        fun dress() {
-            val card = checkNotNull(stage.app.weatherCardForTest())
-            val now = at(2026, 12, 24, 10, 10)
-            card.sky = Weather.Sky(agreed(6.4), agreed(1009.0), agreed(62.0), agreed(0.0), agreed(17.0), false, 3, now)
-            card.hours = (1..36).map { h ->
-                val local = (10 + h) % 24
-                Weather.AgreedHour(
-                    at(2026, 12, 24, 10, 0) + h * 3_600_000L,
-                    agreed(7.5 + 5.0 * Math.cos((local - 15) / 24.0 * 2 * Math.PI)),
-                    agreed((62.0 + 9.0 * h).coerceAtMost(100.0) * if (h > 16) 0.45 else 1.0),
-                    agreed(if (h in 5..12) 0.4 + 1.6 * Math.sin((h - 5) / 7.0 * Math.PI) else 0.0), false
-                )
-            }
-            card.missing = WeatherCardView.Missing.NOTHING
+        val now = at(2026, 12, 24, 10, 10)
+        val sky = Weather.Sky(agreed(4.0), agreed(1009.0), agreed(55.0), agreed(0.0), agreed(17.0), false, 3, now)
+        val hours = (1..WeatherStore.FORECAST_HOURS).map { h ->
+            val warmth = 4.5 + 3.5 * Math.cos((10 + h - 15) / 24.0 * 2 * Math.PI) + 0.9 * Math.sin(h / 24.0)
+            val wet = if (h in 6..15) 0.5 + 1.8 * Math.sin((h - 5) / 11.0 * Math.PI) else if (h in 62..69) 0.6 else 0.0
+            val cloud = if (h < 18) 55.0 + 4.0 * h else if (h in 58..72) 90.0 else 18.0
+            Weather.AgreedHour(at(2026, 12, 24, 10, 0) + h * 3_600_000L, agreed(warmth), agreed(cloud.coerceAtMost(100.0)), agreed(wet), false)
         }
-        stage.app.goToForTest(Card.WEATHER)
+        fun dress() = checkNotNull(stage.app.weatherCardForTest()).let {
+            it.sky = sky
+            it.hours = hours
+            it.missing = WeatherCardView.Missing.NOTHING
+        }
         dress()
-        studio.pass(2500)
-        studio.film(shot, stage, clock = clock) { dress() }
+        var open = false
+        studio.film(shot, stage, clock = clock) { song ->
+            if (!open && song >= shot.from - WEATHER_OPENS_BEFORE) {
+                open = true
+                stage.app.goToForTest(Card.WEATHER)
+            }
+            dress()
+        }
         studio.strike(stage)
     }
 
@@ -225,14 +237,23 @@ class TrailerTest {
 
     // ------------------------------------------------------- the planetarium
 
-    /** The planetarium, wound off now by as much as [off] says as the song goes. */
-    private fun sky(shot: TrailerStudio.Shot, off: (Double) -> Long) {
+    /**
+     * The planetarium, wound off now by as much as [off] says as the song
+     * goes, and as close as [zoom] says: at one there are all its planets,
+     * and as near as it goes the year is on its rim.
+     */
+    private fun sky(shot: TrailerStudio.Shot, zoom: (Double) -> Float = { 1f }, off: (Double) -> Long) {
         val clock = onTheSnare(shot, at(2026, 12, 24, 10, 10))
         val stage = studio.open(Face.HEMISPHERE, clock(shot.from))
         stage.app.goToForTest(Card.CALENDAR)
-        studio.pass(1500)
+        // It comes in whole and closes in on the year by itself: that is let go by.
+        studio.pass(8000)
         val sky = checkNotNull(stage.app.orreryCardForTest())
-        studio.film(shot, stage, clock = clock) { song -> sky.turnedBeside = off(song) }
+        val near = ClockView::class.java.getDeclaredField("orreryZoom").apply { isAccessible = true }
+        studio.film(shot, stage, clock = clock) { song ->
+            near.setFloat(sky, zoom(song))
+            sky.turnedBeside = off(song)
+        }
         studio.strike(stage)
     }
 
@@ -241,7 +262,9 @@ class TrailerTest {
      * the Egypt of the pyramids, as the song climbs to where it falls — which
      * is where the shadow on the sundial comes in.
      */
-    private fun rewind(shot: TrailerStudio.Shot) = sky(shot) { song ->
+    private fun rewind(shot: TrailerStudio.Shot) = sky(shot, { song ->
+        1f + (Orrery.MAX_ZOOM - 1f) * (1 - eased((song - shot.from) / 1.4)).toFloat()
+    }) { song ->
         val t = ((song - shot.from) / (shot.to - shot.from)).coerceAtLeast(0.0)
         -(REWOUND_YEARS * YEAR_MS * (Math.exp(REWIND_HASTE * t) - 1) / (Math.exp(REWIND_HASTE) - 1)).toLong()
     }
@@ -302,7 +325,7 @@ class TrailerTest {
         val (stage, world) = world(clock(shot.from), if (fromThePole) "north" else "here") {
             if (!fromThePole) putFloat(Prefs.LAST_LATITUDE, 64f).putFloat(Prefs.LAST_LONGITUDE, 20f)
         }
-        studio.film(shot, stage, clock = clock) {
+        studio.film(shot, stage, forgets = true, clock = clock) {
             world.zoom = 2f
             studio.inFocus(world)
         }
@@ -328,7 +351,7 @@ class TrailerTest {
     /** Closing in on Spain by night, with the day going down over the ocean beside it. */
     private fun zoomIn(shot: TrailerStudio.Shot) {
         val (stage, world) = world(evening(shot.from), "here")
-        studio.film(shot, stage, clock = ::evening) { song ->
+        studio.film(shot, stage, forgets = true, clock = ::evening) { song ->
             world.zoom = 1f + eased((song - shot.from + 0.5) / (shot.to - shot.from + 1.0)).toFloat()
             studio.inFocus(world)
         }
@@ -377,6 +400,12 @@ class TrailerTest {
 
         /** What the stopwatch has been running for as its shot begins. */
         const val TIMED_MS = 754_000L
+
+        /** What goes by on them in the half second there is before a shot. */
+        val LEAD_MS = Math.round(TrailerStudio.LEAD_FRAMES / TrailerStudio.FPS * PACE * 1000.0)
+
+        /** The card comes in as the shot does. */
+        const val WEATHER_OPENS_BEFORE = 0.5
 
         const val YEAR_MS = 31_556_952_000.0
 

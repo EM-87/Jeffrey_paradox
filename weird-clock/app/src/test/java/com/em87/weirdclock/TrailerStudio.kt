@@ -68,6 +68,8 @@ internal class TrailerStudio(private val into: File) {
             .putString(Prefs.FACE, face.key)
             .putFloat(Prefs.LAST_LATITUDE, MADRID_LATITUDE).putFloat(Prefs.LAST_LONGITUDE, MADRID_LONGITUDE)
             .putBoolean(Prefs.HAND_SHADOWS, true).putBoolean(Prefs.GLASS_GLINT, true)
+            // Nobody here to be told what the volume keys do.
+            .putInt(Prefs.VOLUME_HINTS, 99).putBoolean(Prefs.VOLUME_KEYS_KNOWN, true)
             .apply(dress).commit()
         // No alarm to ring over a take, nor to stand on the dial.
         AlarmStore.forget()
@@ -99,9 +101,13 @@ internal class TrailerStudio(private val into: File) {
      * what is done to the screen besides. The phone's own clock goes on by
      * whole milliseconds, sixteen, seventeen and seventeen, which is a
      * sixtieth of a second and no drift, or at [pace] times that.
+     *
+     * For stills every picture is drawn all the same, for what turns over or
+     * falls goes on as it is drawn; but not of a scene that [forgets], where
+     * each instant is all there is to it.
      */
     fun film(
-        shot: Shot, stage: Stage, name: String = shot.file, pace: Double = 1.0,
+        shot: Shot, stage: Stage, name: String = shot.file, pace: Double = 1.0, forgets: Boolean = false,
         clock: (Double) -> Long, each: (Double) -> Unit = { }
     ): File {
         val file = File(into, "$name.mp4")
@@ -119,12 +125,12 @@ internal class TrailerStudio(private val into: File) {
             TimeKeeper.standingAtForTest = clock(song)
             looper.idleFor(Duration.ofMillis(due - gone))
             gone = due
-            // For a still everything moves as it does for the film, and only that one is drawn.
-            if (reel == null && stills.none { (it * (frames - 1)).toInt() == frame }) continue
+            val wanted = reel != null || stills.any { (it * (frames - 1)).toInt() == frame }
+            if (forgets && !wanted) continue
             each(song)
             val picture = draw(stage.app)
             reel?.add(picture)
-            if (reel == null) keep(picture, "%s_%03d".format(name, frame))
+            if (reel == null && wanted) keep(picture, "%s_%03d".format(name, frame))
         }
         reel?.close()
         println(
@@ -136,13 +142,19 @@ internal class TrailerStudio(private val into: File) {
 
     /** The screen as it is now, without what is on it only to be pressed. */
     fun draw(app: MainActivity): Bitmap {
-        for (id in NOT_IN_THE_PICTURE) app.findViewById<View>(id)?.visibility = View.INVISIBLE
         val screen = app.window.decorView
+        // There are two of some of them, one to a page.
+        for (id in NOT_IN_THE_PICTURE) hide(screen, id)
         // A screen short of the picture leaves a black line down its side, which was not seen until it was laid over a phone's.
         check(screen.width in WIDTH..WIDTH + 2 && screen.height in HEIGHT..HEIGHT + 2) { "the screen is ${screen.width} by ${screen.height}" }
         page.eraseColor(0)
         screen.draw(Canvas(page))
         return page
+    }
+
+    private fun hide(view: View, id: Int) {
+        if (view.id == id) view.visibility = View.INVISIBLE
+        else if (view is android.view.ViewGroup) for (n in 0 until view.childCount) hide(view.getChildAt(n), id)
     }
 
     /** A picture's points, to be mixed with another's. */
@@ -313,7 +325,8 @@ internal class TrailerStudio(private val into: File) {
 
         private val NOT_IN_THE_PICTURE = intArrayOf(
             R.id.settings_button, R.id.home_button_row, R.id.stopwatch_back_button, R.id.countdown_back_button,
-            R.id.weather_back_button, R.id.sand_back_button
+            R.id.weather_back_button, R.id.sand_back_button, R.id.reassemble_button,
+            R.id.s3_duration_group, R.id.sand_start_stop, R.id.sand_freeze
         )
 
         fun framesOf(shot: Shot): Int = Math.round((shot.to - shot.from) * FPS).toInt() + 2 * LEAD_FRAMES
