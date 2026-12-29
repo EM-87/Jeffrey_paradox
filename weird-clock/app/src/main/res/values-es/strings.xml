@@ -582,13 +582,17 @@
     <string name="pref_tick_precision_at">%1$d tics · peor retraso %2$d ms · %3$d perdidos · %4$d rechazados</string>
 
     <string name="pref_residence_title">Aprender dónde vives</string>
-    <string name="pref_residence_summary">Solo en este teléfono, sin copias ni envíos: con las posiciones que el móvil ya tiene, de noche, cargando, quieto y en la red de casa, para distinguir casa de un viaje. Al apagarlo se olvida.</string>
+    <string name="pref_residence_summary">Solo en este teléfono, sin copias ni envíos. No guarda posiciones: solo los sitios donde duerme el móvil, con cien metros de margen, y olvida el que no se visita en treinta días. Al apagarlo los olvida todos.</string>
     <string name="pref_residence_seen_title">Dónde vives</string>
     <string name="pref_residence_off">No está aprendiendo.</string>
-    <string name="pref_residence_nothing">Todavía ninguna posición.</string>
-    <string name="pref_residence_learning">Aún aprendiendo: %1$d de las %2$d noches que necesita, con %3$d posiciones.</string>
+    <string name="pref_residence_nothing">Todavía nada: cuenta noches.</string>
+    <string name="pref_residence_learning">Aún aprendiendo: %1$d de las %2$d noches que necesita.</string>
     <string name="pref_residence_found">Casa, tras %1$d noches, con %2$d m de margen.</string>
     <string name="pref_residence_found_network">Casa, tras %1$d noches, con %2$d m de margen; conoce su red.</string>
+    <string name="pref_residence_places">%1$s Sitios recordados: %2$d. Toca para olvidar.</string>
+    <string name="residence_forget_title">¿Olvidar dónde vives?</string>
+    <string name="residence_forget_message">Se borran ahora los sitios y la última posición. Volverá a aprenderlo en tres noches.</string>
+    <string name="residence_forget">Olvidar</string>
 
     <string name="pref_nightstand_title">Reloj de mesilla al cargar</string>
     <string name="pref_nightstand_summary">Al ponerlo a cargar de noche, en casa, el teléfono se enciende solo como reloj tumbado, sobre el bloqueo, y sigue encendido hasta que lo desenchufas.</string>

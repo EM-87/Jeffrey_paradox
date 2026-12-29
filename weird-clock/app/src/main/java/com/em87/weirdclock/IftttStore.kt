@@ -32,7 +32,9 @@ object IftttStore {
     private const val LAST = "pref_ifttt_last_"
 
     /**
-     * The preferences file the webhook key lives in, on its own.
+     * The preferences file the webhook key lives in, on its own but for
+     * where the phone last was, which has the same reasons to be there —
+     * see [Whereabouts.remember].
      *
      * Everything else this app remembers is in the one shared preferences
      * file, and Android's own backup — to the Google account, and across to

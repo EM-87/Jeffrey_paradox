@@ -293,7 +293,7 @@ class AlarmDialsTest {
             prefs.edit().clear().putString(Prefs.FACE, face.key).apply {
                 if (somewhere) putFloat(Prefs.LAST_LATITUDE, 0f).putFloat(Prefs.LAST_LONGITUDE, 0f)
             }.commit()
-            DayNight.configure(context)
+            if (somewhere) DayNight.configure(context) else Whereabouts.forget(context)
             val holder = bind(plain().apply { this.hour = hour; minute = 47 })
             return holder.iconDayNight.contentDescription.toString()
         }
@@ -316,7 +316,7 @@ class AlarmDialsTest {
             assertEquals("beside a dial, 3:47", day, glyph(3, Face.ANALOG, true))
         } finally {
             prefs.edit().clear().commit()
-            DayNight.configure(context)
+            Whereabouts.forget(context)
             PhoneZone.goHome()
         }
     }

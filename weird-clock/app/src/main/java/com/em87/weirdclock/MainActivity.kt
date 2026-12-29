@@ -1321,6 +1321,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // takes whole. The first opening takes it out — see
         // [IftttStore.moveKeyOut].
         IftttStore.moveKeyOut(this)
+        // And where it last was, which was there too: see
+        // [Whereabouts.moveOut].
+        Whereabouts.moveOut(this)
         restoreCountdown()
         // Somebody who has been using this app for weeks is not asked
         // which clock they want. They did not choose the dial — it was the
@@ -5206,11 +5209,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // radio at all — see [Whereabouts], which the weather widget's own
         // button goes through as well.
         Whereabouts.lastKnown(this)
-        return if (prefs.contains(Prefs.LAST_LONGITUDE)) {
-            prefs.getFloat(Prefs.LAST_LONGITUDE, 0f).toDouble()
-        } else {
-            null
-        }
+        return Whereabouts.written(this)?.longitude
     }
 
     // What the stored settings mean, in one place — see [DialSettings].

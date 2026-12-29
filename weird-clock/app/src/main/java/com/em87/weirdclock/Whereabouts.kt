@@ -12,8 +12,9 @@ import androidx.preference.PreferenceManager
  * The whole app runs on one coarse fix. The sunrise equation needs a
  * latitude and a longitude and nothing else; a fix a hundred kilometres
  * out moves sunset by a few minutes, and one measurement serves the year.
- * So this asks as little and as rarely as it can, and what it gets goes
- * into two floats in the settings — see [Prefs.LAST_LATITUDE].
+ * So this asks as little and as rarely as it can, and writes down less than
+ * it gets: two numbers to a hundredth of a degree — see [remember] — in the
+ * file that stays on the phone.
  *
  * Here rather than in the activity because two things need it now. The
  * app asks when it opens, and the weather widget has a button on it: a
@@ -191,12 +192,64 @@ object Whereabouts {
         }
     }
 
-    /** Both halves of a fix, written down and handed to everything that reads it. */
+    /** Where the app works from, as it is written down — see [remember]. */
+    class Here(val latitude: Double, val longitude: Double)
+
+    /** Where the app was last told to work from, or null when it never has been. */
+    fun written(context: Context): Here? {
+        moveOut(context)
+        val own = own(context)
+        if (!own.contains(Prefs.LAST_LATITUDE) || !own.contains(Prefs.LAST_LONGITUDE)) return null
+        return Here(coarse(own.getFloat(Prefs.LAST_LATITUDE, 0f).toDouble()), coarse(own.getFloat(Prefs.LAST_LONGITUDE, 0f).toDouble()))
+    }
+
+    /**
+     * Both halves of a fix, written down and handed to everything that
+     * reads them: to the nearest hundredth of a degree, a square a
+     * kilometre wide, which moves a sunset by two or three seconds and is
+     * all the weather is ever asked for; and in the file no backup takes,
+     * beside the webhook key — see [IftttStore.FILE] — because the settings
+     * go to the Google account and into the file the owner keeps, and what
+     * is written here is, most days, home.
+     */
     fun remember(context: Context, latitude: Double, longitude: Double) {
-        PreferenceManager.getDefaultSharedPreferences(context).edit()
-            .putFloat(Prefs.LAST_LATITUDE, latitude.toFloat())
-            .putFloat(Prefs.LAST_LONGITUDE, longitude.toFloat())
+        own(context).edit()
+            .putFloat(Prefs.LAST_LATITUDE, coarse(latitude).toFloat())
+            .putFloat(Prefs.LAST_LONGITUDE, coarse(longitude).toFloat())
             .apply()
         DayNight.configure(context)
     }
+
+    /** Nowhere, until there is another fix. */
+    fun forget(context: Context) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
+            .remove(Prefs.LAST_LATITUDE).remove(Prefs.LAST_LONGITUDE).apply()
+        own(context).edit().remove(Prefs.LAST_LATITUDE).remove(Prefs.LAST_LONGITUDE).apply()
+        DayNight.configure(context)
+    }
+
+    /**
+     * Takes it out of the settings, if it is there, where every build
+     * before this one wrote it, to the metre. Asked for on every read, when
+     * a new build is put on the phone and when the app is opened — like the
+     * key, and for its reasons: see [IftttStore.moveKeyOut].
+     */
+    fun moveOut(context: Context) {
+        val shared = PreferenceManager.getDefaultSharedPreferences(context)
+        if (!shared.contains(Prefs.LAST_LATITUDE) && !shared.contains(Prefs.LAST_LONGITUDE)) return
+        val moved = if (shared.contains(Prefs.LAST_LATITUDE) && shared.contains(Prefs.LAST_LONGITUDE)) {
+            own(context).edit()
+                .putFloat(Prefs.LAST_LATITUDE, coarse(shared.getFloat(Prefs.LAST_LATITUDE, 0f).toDouble()).toFloat())
+                .putFloat(Prefs.LAST_LONGITUDE, coarse(shared.getFloat(Prefs.LAST_LONGITUDE, 0f).toDouble()).toFloat())
+                .commit()
+        } else {
+            true
+        }
+        if (moved) shared.edit().remove(Prefs.LAST_LATITUDE).remove(Prefs.LAST_LONGITUDE).apply()
+    }
+
+    private fun own(context: Context) = context.getSharedPreferences(IftttStore.FILE, Context.MODE_PRIVATE)
+
+    /** [degrees], to a hundredth. */
+    fun coarse(degrees: Double): Double = Math.round(degrees * 100.0) / 100.0
 }

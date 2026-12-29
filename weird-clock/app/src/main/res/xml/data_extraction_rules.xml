@@ -4,7 +4,7 @@
     backup_rules.xml is ignored.
 
     The same single file, IftttStore.FILE, which holds the webhook key and
-    nothing else. Named twice because the two sections are separate: one
+    where the phone last was, and nothing else. Named twice because the two sections are separate: one
     says nothing about the other, and a section that is missing means
     everything goes. cloud-backup is the copy kept in the Google account;
     device-transfer is the one made across to a new phone while it is set

@@ -179,7 +179,14 @@ object Backup {
         // (see [IftttStore.FILE]) and so is not in the store this reads;
         // this is for the moment between a key arriving in the shared file
         // and being moved out of it.
-        Prefs.IFTTT_KEY
+        Prefs.IFTTT_KEY,
+        // Where this phone is: most days, where somebody lives, in a plain
+        // file that is made to be handed about. It has not been in the
+        // store this reads since [Whereabouts.moveOut]; this is for the
+        // moment before that, and for a file written before it, which must
+        // not put it back.
+        Prefs.LAST_LATITUDE,
+        Prefs.LAST_LONGITUDE
         // And what is on the two chronographs this minute, on a clock that
         // counts from when this phone was started.
     ) + WeatherStore.KEPT + StopwatchStore.KEPT + CountdownStore.KEPT

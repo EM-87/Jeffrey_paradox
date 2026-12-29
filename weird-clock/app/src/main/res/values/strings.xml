@@ -594,13 +594,17 @@
     <string name="pref_tick_precision_at">%1$d ticks · worst %2$d ms late · %3$d lost · %4$d refused</string>
 
     <string name="pref_residence_title">Learn where you live</string>
-    <string name="pref_residence_summary">On this phone only, never backed up or sent: the fixes the phone already has, at night, on the charger, lying still and on the home network, to tell home from a trip. Turning it off forgets it.</string>
+    <string name="pref_residence_summary">On this phone only, never backed up or sent. It keeps no fixes, only the places the phone sleeps at, to the nearest hundred metres, and forgets any you do not go back to in thirty days. Turning it off forgets them all.</string>
     <string name="pref_residence_seen_title">Where you live</string>
     <string name="pref_residence_off">Not learning.</string>
-    <string name="pref_residence_nothing">No fixes yet.</string>
-    <string name="pref_residence_learning">Still learning: %1$d of the %2$d nights it needs, from %3$d fixes.</string>
+    <string name="pref_residence_nothing">Nothing yet: it counts nights.</string>
+    <string name="pref_residence_learning">Still learning: %1$d of the %2$d nights it needs.</string>
     <string name="pref_residence_found">Home, from %1$d nights, to within %2$d m.</string>
     <string name="pref_residence_found_network">Home, from %1$d nights, to within %2$d m; its own network known.</string>
+    <string name="pref_residence_places">%1$s Places in mind: %2$d. Touch to forget.</string>
+    <string name="residence_forget_title">Forget where you live?</string>
+    <string name="residence_forget_message">The places and the last position are wiped now. It will learn again in three nights.</string>
+    <string name="residence_forget">Forget</string>
 
     <string name="pref_nightstand_title">Bedside clock on charge</string>
     <string name="pref_nightstand_summary">Put on its charger at night, at home, the phone comes up by itself as the clock on its side, over the lock, and stays lit until the charger comes out.</string>
