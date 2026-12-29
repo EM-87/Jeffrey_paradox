@@ -9,6 +9,7 @@ ROM=$1 OUT=$2; shift 2
 WANTED=${*:-.}
 mkdir -p "$OUT"
 RAW=$(mktemp -d)
+trap 'rm -r "$RAW"' EXIT
 "$BUILD/mksav" $RAW/set.sav $WITH
 
 # A key for ten frames, and then so many more; two at a time; and one held.

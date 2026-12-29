@@ -5,6 +5,7 @@ set -e
 T() { echo "+$1 10 -$1 $2"; }
 sym() { arm-none-eabi-nm "$ELF" | awk "/ $1\$/{print \$1}"; }
 O=$(mktemp -d)
+trap 'rm -r "$O"' EXIT
 ROM=$1 ELF=$2 SAV=${3:-$O/set.sav} BUILD=$(dirname $0)/../../build
 [ -n "$3" ] || $BUILD/mksav $SAV
 B=$(sym __bss_end)

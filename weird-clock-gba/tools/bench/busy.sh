@@ -3,6 +3,7 @@
 # long each move takes it: the busy frames of the first sixty after the key.
 B=$(dirname $0)/../../build/bench
 O=$(mktemp -d)
+trap 'rm -r "$O"' EXIT
 ROM=$1 SAV=${2:-$O/set.sav} AT=${RTC:-2026-12-26T22:14:00}
 [ -n "$2" ] || ${B%bench}mksav $SAV
 n=0

@@ -7,6 +7,7 @@
 ROM=$1
 B=$(dirname $0)/../../build
 O=$(mktemp -d)
+trap 'rm -r "$O"' EXIT
 n=0
 T() { echo "+$1 10 -$1 $2"; }
 # A new alarm, for the next hour, with a day of a minute before it or a sum
