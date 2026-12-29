@@ -2,12 +2,17 @@ package com.em87.weirdclock
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.View
+import androidx.core.graphics.ColorUtils
 import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * A small hourglass for the floating countdown bubble: sand proportional to
@@ -110,14 +115,21 @@ class HourglassView @JvmOverloads constructor(
         glassPaint.strokeWidth = w * 0.035f
         sandPaint.color = Sand.colour(theme)
 
-        val fraction = (remainingMs.toFloat() / totalMs).coerceIn(0f, 1f)
+        val fraction = (remainingMs.toDouble() / totalMs).coerceIn(0.0, 1.0)
         val bulbHeight = midY - glassTop
-        // Real hourglass filling: the bulbs are cones, so there's hardly any
-        // volume near the tips — sand level = sqrt of the volume fraction,
-        // not a linear bar. The top pile collapses fast at the end; the
-        // bottom pile shoots up at the start.
-        val topLevel = bulbHeight * kotlin.math.sqrt(fraction)
-        val bottomLevel = bulbHeight * (1f - kotlin.math.sqrt(fraction))
+        // By volume, and round, as the large one is: a hollow above, that
+        // goes down over the neck, and a heap below — see [SandBed]. It was
+        // the square root of what was left, which is the level in a glass
+        // as thick as a pane, and flat on top both above and below.
+        val sand = sandFor(cx - left, neckHalf, bulbHeight)
+        val cell = (cx - left) / ACROSS
+        val level = (sand.levelOf(sand.total) * cell).toFloat()
+        val dip = (sand.dipOf(fraction) * cell).toFloat()
+        val heap = (sand.heapOf(1.0 - fraction) * cell).toFloat()
+        val slope = SandBed.SLOPE.toFloat()
+        // How high the sand still reaches up the glass: as high as it was
+        // filled to, until the hollow is as wide as the glass is there.
+        val rim = min(level, max(0f, dip + neckHalf * slope) / (1f - slope * (cx - left - neckHalf) / bulbHeight))
 
         // Top sand: clip to the upper bulb, fill up from the neck.
         bulbPath.reset()
@@ -128,7 +140,20 @@ class HourglassView @JvmOverloads constructor(
         bulbPath.close()
         canvas.save()
         canvas.clipPath(bulbPath)
-        canvas.drawRect(left, midY - topLevel, right, midY, sandPaint)
+        if (fraction > 0.0) {
+            canvas.drawRect(left, midY - rim, right, midY, sandPaint)
+            // The hollow, and in it its far side.
+            val wide = (rim - dip) / slope
+            sandPath.reset()
+            sandPath.moveTo(cx - wide, midY - rim)
+            sandPath.lineTo(cx + wide, midY - rim)
+            sandPath.lineTo(cx, midY - dip)
+            sandPath.close()
+            val bright = sandPaint.color
+            sandPaint.color = ColorUtils.blendARGB(bright, Color.BLACK, HOLLOW)
+            canvas.drawPath(sandPath, sandPaint)
+            sandPaint.color = bright
+        }
         canvas.restore()
         canvas.drawPath(bulbPath, glassPaint)
 
@@ -141,7 +166,12 @@ class HourglassView @JvmOverloads constructor(
         bulbPath.close()
         canvas.save()
         canvas.clipPath(bulbPath)
-        canvas.drawRect(left, glassBottom - bottomLevel, right, glassBottom, sandPaint)
+        sandPath.reset()
+        sandPath.moveTo(cx - heap / slope, glassBottom)
+        sandPath.lineTo(cx, glassBottom - heap)
+        sandPath.lineTo(cx + heap / slope, glassBottom)
+        sandPath.close()
+        canvas.drawPath(sandPath, sandPaint)
         canvas.restore()
         canvas.drawPath(bulbPath, glassPaint)
 
@@ -150,7 +180,7 @@ class HourglassView @JvmOverloads constructor(
             sandPaint.alpha = if (SystemClock.uptimeMillis() / 250L % 2L == 0L) 255 else 170
             canvas.drawRect(
                 cx - w * 0.012f, midY,
-                cx + w * 0.012f, glassBottom - bottomLevel,
+                cx + w * 0.012f, glassBottom - heap,
                 sandPaint
             )
             sandPaint.alpha = 255
@@ -174,6 +204,24 @@ class HourglassView @JvmOverloads constructor(
 
         if (live && remainingMs > 0L) postInvalidateDelayed(250L)
     }
+
+    /** The sand of a glass this shape, to ask how high so much of it stands. */
+    private fun sandFor(bulbHalf: Float, neckHalf: Float, bulbHeight: Float): SandBed {
+        val shape = floatArrayOf(bulbHalf, neckHalf, bulbHeight)
+        sand?.let { if (shape.contentEquals(sandShape)) return it }
+        val cell = bulbHalf / ACROSS
+        val tall = (bulbHeight / cell).roundToInt()
+        return SandBed(2 * ACROSS + 1, 2 * tall + 1) { z ->
+            ((neckHalf + (bulbHalf - neckHalf) * z / tall) / cell)
+        }.also {
+            sand = it
+            sandShape = shape
+        }
+    }
+
+    private var sand: SandBed? = null
+    private var sandShape = FloatArray(0)
+    private val sandPath = Path()
 
     /** What is left, written the way a stopwatch writes it. */
     private fun label(): String {
@@ -280,6 +328,12 @@ class HourglassView @JvmOverloads constructor(
     private val barRect = RectF()
 
     private companion object {
+        /** How many cells there are from the middle of the glass to its edge, to reckon the sand in. */
+        const val ACROSS = 40
+
+        /** How far into the shade the far side of the hollow is. */
+        const val HOLLOW = 0.3f
+
         /** How wide a separator is against a digit, and its share of the row. */
         const val COLON_W = 0.40f
         const val COLON_CELLS = 0.8f

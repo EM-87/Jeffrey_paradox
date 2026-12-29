@@ -463,7 +463,9 @@ internal object GestureHelp {
                     rest(1400)
                 },
                 Gesture("day", R.string.help_day, R.string.help_day_words) {
-                    tap { page.spotOfDay(LAST_DAY_THERE_ALWAYS_IS) }
+                    // One that is not gone by: a day that is opens nothing,
+                    // and from the 29th on the 28th was one of those.
+                    tap { page.spotOfDay(maxOf(LAST_DAY_THERE_ALWAYS_IS, Calendar.getInstance().get(Calendar.DAY_OF_MONTH))) }
                     rest(1700)
                 }
             )

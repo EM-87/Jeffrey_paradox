@@ -911,7 +911,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             if (countdownRunning) {
                 HourglassWidgetProvider.push(this@MainActivity, countdownRemaining(), countdownTotalMs)
             }
-            s3Sand?.setTime(countdownTotalMs, countdownRemaining())
+            s3Sand?.setTime(countdownTotalMs, countdownRemaining(), countdownRunning)
 
             // Night falls (or lifts) while the app is open, or the paint's
             // night shown by day is over: re-dress the dial.
@@ -1568,6 +1568,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
                 // time wound on the dial, an alarm that rang — shows now.
                 if (Cards.pageAt(position, face) == PAGE_RIGHT) refreshAlarmsUi()
                 watchTheSand()
+            }
+
+            // Sand off the edge of the screen is only gone on with once a
+            // second. It is to be falling when a finger brings it in.
+            override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
+                if (positionOffsetPixels != 0) s3Sand?.invalidate()
             }
         })
         if (intent.getBooleanExtra(EXTRA_OPEN_ALARMS, false)) {
@@ -5055,7 +5061,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // part of that or not at all.
             it.maxGrains = 600
             it.glassScale = cv.dialScale
-            it.setTime(countdownTotalMs, countdownRemaining())
+            it.setTime(countdownTotalMs, countdownRemaining(), countdownRunning)
         }
         syncS3DurationChecks()
 
@@ -6031,7 +6037,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun updateCountdownUi() {
         countdownClockView?.chronoSettable = !countdownRunning
         countdownClockView?.chronoRunning = countdownRunning
-        s3Sand?.setTime(countdownTotalMs, countdownRemaining())
+        s3Sand?.setTime(countdownTotalMs, countdownRemaining(), countdownRunning)
         sandStartStop?.setText(if (countdownRunning) R.string.chrono_pause else R.string.chrono_start)
         syncS3DurationChecks()
     }
