@@ -1,0 +1,1805 @@
+diff --git a/weird-clock-gba/src/form.c b/weird-clock-gba/src/form.c
+index fcf539a..331b1b0 100644
+--- a/weird-clock-gba/src/form.c
++++ b/weird-clock-gba/src/form.c
+@@ -1,6 +1,7 @@
+ /* form.c — see form.h. */
+ #include "form.h"
+ #include "shape.h"
++#include "words.h"
+ 
+ static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
+ 
+@@ -104,6 +105,7 @@ int form_page(u16 *fb, const Rect *areas, int n, u32 what)
+ {
+     part = 1;
+     nchanged = given = 0;
++    what = says_n(what, lang);
+     anew = !known || there[0] != what;
+     if (!anew) return 0;
+     there[0] = what;
+@@ -132,6 +134,26 @@ int form_changed(Rect *r)
+     return 1;
+ }
+ 
++/* ---- the time ------------------------------------------------------------------ */
++
++static const Font *half_font(const Font *f) { return f == &F_BIG ? &F_MID : &F_SMALL; }
++
++int hour_wide(int minute, const Font *f)
++{
++    char buf[8];
++    *w_figures(buf, minute) = 0;
++    return text_px(f, buf) + (hours12 ? f->cap / 5 + text_px(half_font(f), HALF_OF(minute)) : 0);
++}
++
++int hour_put(u16 *fb, Rect clip, int x, int y, int minute, const Font *f, u16 ink)
++{
++    char buf[8];
++    *w_figures(buf, minute) = 0;
++    x = (text_put(fb, clip, x * 256, y, buf, f, ink, 256) + 255) >> 8;
++    if (hours12) x = (text_put(fb, clip, (x + f->cap / 5) * 256, y, HALF_OF(minute), half_font(f), ink, 256) + 255) >> 8;
++    return x;
++}
++
+ /* ---- lists ------------------------------------------------------------------- */
+ 
+ void form_title(u16 *fb, const char *s) { text_left(fb, SCREEN, 9, 15, s, &F_BOLD, INK); }
+diff --git a/weird-clock-gba/src/form.h b/weird-clock-gba/src/form.h
+index 90d8cb1..d94eaa8 100644
+--- a/weird-clock-gba/src/form.h
++++ b/weird-clock-gba/src/form.h
+@@ -54,6 +54,12 @@ int form_changed(Rect *r);
+ u32 says(u32 before, const char *s);
+ u32 says_n(u32 before, int n);
+ 
++/* A time of day in one of the large faces; and, if the hours are out of
++ * twelve, which half of it, in a small one after the figures: how wide it
++ * all is, and drawn with its left end at x, where it ends. */
++int hour_wide(int minute, const Font *f);
++int hour_put(u16 *fb, Rect clip, int x, int y, int minute, const Font *f, u16 ink);
++
+ /* The title of a screen, top left. */
+ void form_title(u16 *fb, const char *s);
+ /* And across from it what R does in a list: a new one (the app's round
+diff --git a/weird-clock-gba/src/place.c b/weird-clock-gba/src/place.c
+index c007c0b..8db085e 100644
+--- a/weird-clock-gba/src/place.c
++++ b/weird-clock-gba/src/place.c
+@@ -6,11 +6,12 @@
+ 
+ const int PLACE_COUNT = sizeof PLACES / sizeof PLACES[0];
+ 
+-const char *place_land(const Place *p) { return COUNTRIES[p->land]; }
++const char *place_land(const Place *p) { return COUNTRIES[p->land].names[lang]; }
++int place_twelve(const Place *p) { return COUNTRIES[p->land].twelve; }
+ 
+ int place_rank(int place)
+ {
+-    for (int i = 0; i < PLACE_COUNT; i++) if (PLACE_ORDER[i] == place) return i;
++    for (int i = 0; i < PLACE_COUNT; i++) if (PLACE_ORDER[lang][i] == place) return i;
+     return 0;
+ }
+ 
+@@ -122,4 +123,4 @@ static void fmt_coord(char *buf, int v, char pos, char neg)
+ }
+ 
+ void place_fmt_lat(char *buf, int lat) { fmt_coord(buf, lat, 'N', 'S'); }
+-void place_fmt_lon(char *buf, int lon) { fmt_coord(buf, lon, 'E', 'O'); }
++void place_fmt_lon(char *buf, int lon) { fmt_coord(buf, lon, 'E', T('O', 'W')); }
+diff --git a/weird-clock-gba/src/place.h b/weird-clock-gba/src/place.h
+index 0394ed2..f1ba23b 100644
+--- a/weird-clock-gba/src/place.h
++++ b/weird-clock-gba/src/place.h
+@@ -19,7 +19,7 @@
+ #ifndef PLACE_H
+ #define PLACE_H
+ 
+-#include "types.h"
++#include "words.h"
+ 
+ /* Summer time: it starts on the w1-th d1 (0 Sunday; the fifth is the last)
+  * of month m1, t1 minutes into it by the clock there was, and ends so too;
+@@ -31,7 +31,7 @@ typedef struct {
+ } DstRule;
+ 
+ typedef struct {
+-    const char *name;
++    const char *names[LANGUAGES];
+     short lat, lon;       /* hundredths of a degree, north and east positive */
+     short std;            /* standard offset from UTC, minutes east */
+     u8 rule, land;
+@@ -40,13 +40,18 @@ typedef struct {
+ extern const Place PLACES[];
+ extern const int PLACE_COUNT;
+ #define PLACE_HOME 0      /* Madrid, where the clock starts */
+-const char *place_land(const Place *p);   /* its country */
++/* What it is called, and its country, in the language it speaks. */
++static inline const char *place_name(const Place *p) { return p->names[lang]; }
++const char *place_land(const Place *p);
++/* Whether the hours are written there out of twelve. */
++int place_twelve(const Place *p);
+ 
+-/* By name: the places in order, the letters any of them starts with, and
+- * where each letter starts in it (and, last, where it ends). */
+-extern const u16 PLACE_ORDER[];
+-extern const char PLACE_LETTERS[];
+-extern const u16 PLACE_AT[];
++/* By name, which in each language is another order: the places in it, the
++ * letters any of them starts with, and where each letter starts in it (and,
++ * last, where it ends). */
++extern const u16 *const PLACE_ORDER[LANGUAGES];
++extern const char *const PLACE_LETTERS[LANGUAGES];
++extern const u16 *const PLACE_AT[LANGUAGES];
+ int place_rank(int place);                /* where one is in that order */
+ 
+ /* Round the world: the next of some fifty well-known ones to the east (dir
+@@ -72,7 +77,7 @@ long long place_next_change(const Place *p, long long utc, long long until);
+ /* The offset a place's local time is in, for a clock just set to it. */
+ int place_zone_of(const Place *p, u32 local);
+ 
+-/* "40°25'N  3°42'O": a coordinate, whole degrees and minutes. */
++/* "40°25'N  3°42'O", or 'W': a coordinate, whole degrees and minutes. */
+ void place_fmt_lat(char *buf, int lat);
+ void place_fmt_lon(char *buf, int lon);
+ 
+diff --git a/weird-clock-gba/src/placeui.c b/weird-clock-gba/src/placeui.c
+index 27ca76d..0ffc240 100644
+--- a/weird-clock-gba/src/placeui.c
++++ b/weird-clock-gba/src/placeui.c
+@@ -14,7 +14,7 @@ static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
+ #define ROW_Y 107
+ #define LETTERS_Y 96                      /* to ROW_Y */
+ 
+-int placeui_place(const PlaceUI *u) { return PLACE_ORDER[u->row]; }
++int placeui_place(const PlaceUI *u) { return PLACE_ORDER[lang][u->row]; }
+ 
+ /* The row in sight, with one more either side of it while there is one. */
+ static void look(PlaceUI *u)
+@@ -42,7 +42,7 @@ void placeui_open(PlaceUI *u, const SaveData *d, int slot)
+ static int letter_of(int row)
+ {
+     int k = 0;
+-    while (PLACE_LETTERS[k + 1] && PLACE_AT[k + 1] <= row) k++;
++    while (PLACE_LETTERS[lang][k + 1] && PLACE_AT[lang][k + 1] <= row) k++;
+     return k;
+ }
+ 
+@@ -71,6 +71,7 @@ int placeui_step(PlaceUI *u, unsigned held, unsigned hit, int home, long long ut
+     if (dir != u->dir) { u->dir = dir; u->held = 0; }
+     else if (dir) u->held++;
+     if (!dir || !key_repeat(u->held)) return PU_NONE;
++    const u16 *at = PLACE_AT[lang];
+     int was = u->row, k = letter_of(was), n = PLACE_COUNT;
+     int letters = letter_of(n - 1) + 1;
+     /* Held long enough, two at a time, and three. */
+@@ -82,8 +83,8 @@ int placeui_step(PlaceUI *u, unsigned held, unsigned hit, int home, long long ut
+     case K_RIGHT: u->row += ROWS; break;
+     /* Back to where the letter starts first, as a player goes back to the
+      * start of a song. */
+-    case K_L: u->row = PLACE_AT[was > PLACE_AT[k] ? k : (k + letters - 1) % letters]; break;
+-    case K_R: u->row = PLACE_AT[(k + 1) % letters]; break;
++    case K_L: u->row = at[was > at[k] ? k : (k + letters - 1) % letters]; break;
++    case K_R: u->row = at[(k + 1) % letters]; break;
+     default: return PU_NONE;
+     }
+     if (u->row < 0) u->row = 0;
+@@ -101,10 +102,11 @@ static void letters_put(u16 *fb, int at)
+ {
+     Rect r = {0, LETTERS_Y, SCR_W, ROW_Y};
+     if (!form_part(fb, r, (u32)at + 1)) return;
++    const char *letters = PLACE_LETTERS[lang];
+     int n = 0;
+-    while (PLACE_LETTERS[n]) n++;
++    while (letters[n]) n++;
+     for (int i = 0; i < n; i++) {
+-        char s[2] = {PLACE_LETTERS[i], 0};
++        char s[2] = {letters[i], 0};
+         int x = 9 + i * (SCR_W - 18) / (n - 1);
+         if (i == at) box_round(fb, SCREEN, (Rect){x - 5, LETTERS_Y, x + 5, LETTERS_Y + 10}, 4, PRIMARY_BOX, 256);
+         text_mid(fb, SCREEN, x, LETTERS_Y + 8, s, &F_TINY, i == at ? ON_BOX : INK_3);
+@@ -116,7 +118,7 @@ static void row_put(u16 *fb, int k, const PlaceUI *u, int home, long long utc, u
+     Rect r = {3, ROW_Y + k * ROW_H, SCR_W - 3, ROW_Y + (k + 1) * ROW_H};
+     int at = u->top + k, on = at == u->row, y = r.y0 + 10;
+     if (at >= PLACE_COUNT) { form_part(fb, r, 0); return; }
+-    int place = PLACE_ORDER[at];
++    int place = PLACE_ORDER[lang][at];
+     const Place *p = &PLACES[place];
+     int off = place_offset_utc(p, utc);
+     long long there = utc + off * 60;
+@@ -125,13 +127,15 @@ static void row_put(u16 *fb, int k, const PlaceUI *u, int home, long long utc, u
+     u32 what = says_n(says_n((u32)(place << 1 | on), minute), (days + 1) << 1 | (place == home));
+     if (!form_part(fb, r, what)) return;
+     if (on) form_cursor(fb, r);
++    const char *name = place_name(p);
+     char buf[24], *q = buf;
+-    *w_hhmm(buf, minute) = 0;
+-    int right = r.x1 - 6 - text_px(&F_SMALL, "00:00");
+-    text_left(fb, SCREEN, right, y, buf, &F_SMALL, on ? CYAN : INK);
+-    if (place == home) q = w_str(q, "aquí");
++    *w_hour(buf, minute) = 0;
++    int right = r.x1 - 6 - text_px(&F_SMALL, hours12 ? "00:00 pm" : "00:00");
++    if (hours12) text_right(fb, SCREEN, r.x1 - 6, y, buf, &F_SMALL, on ? CYAN : INK);
++    else text_left(fb, SCREEN, right, y, buf, &F_SMALL, on ? CYAN : INK);
++    if (place == home) q = w_str(q, T("aquí", "here"));
+     else {
+-        if (days) q = w_str(q, days < 0 ? "ayer  " : "mañana  ");
++        if (days) q = w_str(q, days < 0 ? T("ayer  ", "yesterday  ") : T("mañana  ", "tomorrow  "));
+         int by = off - (int)((long long)now - utc) / 60;
+         if (by) q = world_ahead(q, by);
+     }
+@@ -139,8 +143,8 @@ static void row_put(u16 *fb, int k, const PlaceUI *u, int home, long long utc, u
+     right -= 7;
+     text_right(fb, SCREEN, right, y, buf, &F_TINY, on ? INK_2 : INK_3);
+     right -= text_px(&F_TINY, buf) + 6;
+-    int x = r.x0 + 6, room = right - x, w = text_px(&F_SMALL, p->name);
+-    text_fit(fb, SCREEN, x, y, p->name, &F_SMALL, INK, room);
++    int x = r.x0 + 6, room = right - x, w = text_px(&F_SMALL, name);
++    text_fit(fb, SCREEN, x, y, name, &F_SMALL, INK, room);
+     /* The country, if there is room for enough of it, and it is not the
+      * same word again. */
+     x += w + 6;
+@@ -152,22 +156,21 @@ static void row_put(u16 *fb, int k, const PlaceUI *u, int home, long long utc, u
+     }
+     room = right - x;
+     const char *land = place_land(p);
+-    if (room >= 24 && !str_same(land, p->name)) text_fit(fb, SCREEN, x, y, land, &F_TINY, on ? INK_2 : INK_3, room);
++    if (room >= 24 && !str_same(land, name)) text_fit(fb, SCREEN, x, y, land, &F_TINY, on ? INK_2 : INK_3, room);
+ }
+ 
+ /* ---- the question ---------------------------------------------------------------- */
+ 
+ static void answer(u16 *fb, Rect r, u32 secs, u32 now, const char *how, int on)
+ {
+-    char buf[16];
+     if (!form_part(fb, r, says_n(says(on, how), (int)(secs / 60)))) return;
+     box_lined(fb, SCREEN, r, 6, on ? 320 : 256, on ? PRIMARY : CARD_LINE, on ? CARD_UP : CARD);
+-    *w_hhmm(buf, (int)(secs % 86400u / 60)) = 0;
++    int minute = (int)(secs % 86400u / 60);
+     int days = (int)(secs / 86400u) - (int)(now / 86400u), mid = (r.x0 + r.x1) / 2;
+     /* The time, and if it is another day there, which, beside it. */
+-    const char *day = days < 0 ? "ayer" : days ? "mañana" : "";
+-    int w = text_px(&F_MID, buf), all = days ? w + 5 + text_px(&F_TINY, day) : w;
+-    text_left(fb, SCREEN, mid - all / 2, r.y0 + 19, buf, &F_MID, on ? CYAN : INK);
++    const char *day = days < 0 ? T("ayer", "yesterday") : days ? T("mañana", "tomorrow") : "";
++    int w = hour_wide(minute, &F_MID), all = days ? w + 5 + text_px(&F_TINY, day) : w;
++    hour_put(fb, SCREEN, mid - all / 2, r.y0 + 19, minute, &F_MID, on ? CYAN : INK);
+     text_left(fb, SCREEN, mid - all / 2 + w + 5, r.y0 + 19, day, &F_TINY, INK_2);
+     text_mid(fb, SCREEN, mid, r.y0 + 30, how, &F_TINY, on ? INK : INK_2);
+ }
+@@ -175,15 +178,16 @@ static void answer(u16 *fb, Rect r, u32 secs, u32 now, const char *how, int on)
+ static void question(u16 *fb, const PlaceUI *u, long long utc, u32 now)
+ {
+     const Place *p = &PLACES[placeui_place(u)];
+-    char buf[48], *q = w_str(buf, "¿Qué hora es en ");
+-    q = w_str(w_str(q, p->name), "?");
++    char buf[48], *q = w_str(buf, T("¿Qué hora es en ", "What time is it in "));
++    q = w_str(w_str(q, place_name(p)), "?");
+     *q = 0;
+     Rect t = {0, LETTERS_Y, SCR_W, LETTERS_Y + 15};
+     if (form_part(fb, t, says(1, buf))) text_mid(fb, SCREEN, SCR_W / 2, LETTERS_Y + 11, buf, &F_SMALL, INK);
+-    answer(fb, (Rect){6, 112, 117, 146}, (u32)(utc + place_offset_utc(p, utc) * 60), now, "cambia con el lugar", !u->right);
+-    answer(fb, (Rect){123, 112, 234, 146}, now, now, "ya estaba en hora", u->right);
++    answer(fb, (Rect){6, 112, 117, 146}, (u32)(utc + place_offset_utc(p, utc) * 60), now,
++           T("cambia con el lugar", "it changes with the place"), !u->right);
++    answer(fb, (Rect){123, 112, 234, 146}, now, now, T("ya estaba en hora", "it was right already"), u->right);
+     if (form_part(fb, (Rect){0, 147, SCR_W, SCR_H}, 1)) {
+-        const char *s = GLR " elegir   " GA " aceptar   " GB " volver";
++        const char *s = T(GLR " elegir   " GA " aceptar   " GB " volver", GLR " choose   " GA " accept   " GB " back");
+         keys_put(fb, SCREEN, (SCR_W - keys_wide(s, &F_TINY)) / 2, 156, s, &F_TINY, INK_2, INK_2);
+     }
+ }
+diff --git a/weird-clock-gba/src/save.c b/weird-clock-gba/src/save.c
+index cdfaecf..f4f48f8 100644
+--- a/weird-clock-gba/src/save.c
++++ b/weird-clock-gba/src/save.c
+@@ -3,6 +3,7 @@
+ #include "dawn.h"
+ #include "mission.h"
+ #include "place.h"
++#include "words.h"
+ 
+ static const u8 MAGIC[4] = {'W', 'C', 'L', 'K'};
+ 
+@@ -60,6 +61,8 @@ void save_defaults(SaveData *d)
+     d->hush = 1;
+     d->tick = d->beep = d->flips = 0;
+     d->no_party = d->no_rise = 0;
++    d->lang = SPANISH;
++    d->hours12 = 0;
+     d->on_watch = 0;
+     watches_clear(&d->watches);
+ }
+@@ -160,6 +163,8 @@ int save_pack(const SaveData *d, u8 *buf)
+     for (int i = 0; i < MAX_ALARMS; i++) p = put8(p, d->alarms.a[i].sound);
+     p = put8(p, d->no_rise);
+     for (int i = 0; i < MAX_ALARMS; i++) p = put8(p, (u32)(d->alarms.a[i].dawn | d->alarms.a[i].mission << 4));
++    p = put8(p, d->lang);
++    p = put8(p, d->hours12);
+     int n = (int)(p - buf);
+     p = put16(p, checksum(buf, n));
+     return n + 2;
+@@ -278,6 +283,10 @@ static int unpack(SaveData *d, const u8 *buf)
+             d->alarms.a[i].mission = (u8)(v >> 4 <= MISSION_LEVELS ? v >> 4 : 0);
+         }
+     }
++    if (version >= 12) {
++        p = get8(p, &v); d->lang = (u8)(v < LANGUAGES ? v : SPANISH);
++        p = get8(p, &v); d->hours12 = (u8)(v ? 1 : 0);
++    }
+     int n = (int)(p - buf);
+     p = get16(p, &v);
+     return v == checksum(buf, n);
+diff --git a/weird-clock-gba/src/save.h b/weird-clock-gba/src/save.h
+index d6ae7cc..a850108 100644
+--- a/weird-clock-gba/src/save.h
++++ b/weird-clock-gba/src/save.h
+@@ -21,9 +21,9 @@
+  * as one of more than 256, and the other cities. 10: what it does by night,
+  * when it sleeps by itself, all that sounds, and what each alarm sounds
+  * like. 11: each alarm's dawn and mission, and whether they are loud from
+- * the start. A save of an older version is read, and written back as the
+- * new one. */
+-#define SAVE_VERSION 11
++ * the start. 12: the language, and the hours out of twelve. A save of an
++ * older version is read, and written back as the new one. */
++#define SAVE_VERSION 12
+ #define FACES 6
+ #define ZONE_UNKNOWN (-32768)
+ /* A jump on the second, as quartz; eight beats a second, as a mechanical
+@@ -60,6 +60,8 @@ typedef struct {
+     u8 tick, beep, flips;    /* the tick, a digital beep (or two), the cards' clack */
+     u8 no_party;             /* nothing on New Year's Eve */
+     u8 no_rise;              /* the alarms as loud as they go from the start */
++    u8 lang;                 /* which language it speaks (words.h) */
++    u8 hours12;              /* the hours out of twelve, and which half of the day */
+     u8 on_watch;             /* the card it was on: 1 the stopwatch, 2 the countdown, 3 the glass */
+     Watches watches;         /* and what those had (chrono.h) */
+ } SaveData;
+diff --git a/weird-clock-gba/src/setclock.c b/weird-clock-gba/src/setclock.c
+index 9932750..e9ca759 100644
+--- a/weird-clock-gba/src/setclock.c
++++ b/weird-clock-gba/src/setclock.c
+@@ -70,21 +70,24 @@ void setclock_draw(u16 *fb, const SetClock *s, int source)
+     DateTime t;
+     char buf[24];
+     civil_from_secs(s->secs, &t);
+-    form_beside(fb, "Poner en hora");
+-    form_hour(fb, t.hour * 60 + t.min, DAY_NAMES[t.wday], s->field == SC_TIME);
++    form_beside(fb, T("Poner en hora", "Set the time"));
++    form_hour(fb, t.hour * 60 + t.min, DAY_NAMES[lang][t.wday], s->field == SC_TIME);
+     *w_num(buf, t.day) = 0;
+-    form_row(fb, form_line(0), "Día", buf, s->field == SC_DAY, 0);
+-    form_row(fb, form_line(1), "Mes", MONTH_NAMES[t.month - 1], s->field == SC_MONTH, 0);
++    form_row(fb, form_line(0), T("Día", "Day"), buf, s->field == SC_DAY, 0);
++    form_row(fb, form_line(1), T("Mes", "Month"), MONTH_NAMES[lang][t.month - 1], s->field == SC_MONTH, 0);
+     *w_num(buf, t.year) = 0;
+-    form_row(fb, form_line(2), "Año", buf, s->field == SC_YEAR, 0);
++    form_row(fb, form_line(2), T("Año", "Year"), buf, s->field == SC_YEAR, 0);
+     if (source != SOURCE_RTC) {
+         Rect r = {COLUMN_LEFT, 98, SCR_W, 138};
+         int soft = source == SOURCE_SOFT;
+         if (form_part(fb, r, (u32)soft)) {
+-            text_left(fb, r, COLUMN_LEFT + 6, 114, soft ? "Este cartucho no" : "Al cartucho se le fue", &F_SMALL, RED);
+-            text_left(fb, r, COLUMN_LEFT + 6, 126, soft ? "tiene reloj" : "la hora: ponla otra vez", &F_SMALL, RED);
++            const char *one = soft ? T("Este cartucho no", "This cartridge has") : T("Al cartucho se le fue", "The cartridge lost");
++            const char *two = soft ? T("tiene reloj", "no clock in it") : T("la hora: ponla otra vez", "the time: set it again");
++            text_left(fb, r, COLUMN_LEFT + 6, 114, one, &F_SMALL, RED);
++            text_left(fb, r, COLUMN_LEFT + 6, 126, two, &F_SMALL, RED);
+         }
+     }
+-    form_legend(fb, s->field == SC_TIME ? GUD " minuto   " GA GUD " hora" : GUD " cambiar",
+-                GL GR " campo   " GSTART " guardar   " GB " salir");
++    form_legend(fb, s->field == SC_TIME ? T(GUD " minuto   " GA GUD " hora", GUD " minute   " GA GUD " hour") :
++                                          T(GUD " cambiar", GUD " change"),
++                T(GL GR " campo   " GSTART " guardar   " GB " salir", GL GR " field   " GSTART " save   " GB " leave"));
+ }
+diff --git a/weird-clock-gba/src/settings.c b/weird-clock-gba/src/settings.c
+index 3509395..cdb9a9b 100644
+--- a/weird-clock-gba/src/settings.c
++++ b/weird-clock-gba/src/settings.c
+@@ -12,33 +12,53 @@
+ 
+ static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
+ 
+-static const char *const TAB_NAME[TABS] = {"Reloj", "Esfera", "Sonido", "Noche"};
++static const char *const TAB_NAME[LANGUAGES][TABS] = {
++    {"Reloj", "Esfera", "Sonido", "Noche"}, {"Clock", "Dial", "Sound", "Night"}};
+ static const u8 FIRST[TABS + 1] = {ST_TIME, ST_THEME, ST_CHIMES, ST_SLEEP, ST_ROWS};
+-static const char *const ROW_NAME[ST_ROWS] = {
+-    "Hora", "Lugar", "Ciudad 1", "Ciudad 2", "Ciudad 3", "Ciudad 4", "Nochevieja",
+-    "Tema", "Forma", "Horas", "Números", "Segundero", "Fecha", "Sol y luna",
+-    "Campanadas", "Campana", "Tictac", "Bip", "Tarjetas", "Alarmas",
+-    "Dormir ahora", "Dormir sola", "Atenuar", "Sonidos", "Desde las", "Hasta las"};
++static const char *const ROW_NAME[LANGUAGES][ST_ROWS] = {
++    {"Hora", "Lugar", "Ciudad 1", "Ciudad 2", "Ciudad 3", "Ciudad 4", "Idioma",
++     "Tema", "Forma", "Horas", "Números", "Segundero", "Fecha", "Sol y luna",
++     "Campanadas", "Campana", "Tictac", "Bip", "Tarjetas", "Alarmas", "Nochevieja",
++     "Dormir ahora", "Dormir sola", "Atenuar", "Sonidos", "Desde las", "Hasta las"},
++    {"Time", "Place", "City 1", "City 2", "City 3", "City 4", "Language",
++     "Theme", "Shape", "Hours", "Numerals", "Second hand", "Date", "Sun and moon",
++     "Hourly bells", "Bell style", "Tick", "Beep", "Flip cards", "Alarms", "New Year's Eve",
++     "Sleep now", "Auto sleep", "Dim", "Sounds", "From", "Until"}};
+ 
+-static const char *const THEME_NAME[] = {"Medianoche", "Marfil", "Neón", "Terminal", "Atardecer", "Día"};
+-static const char *const SHAPE_NAME[SHAPES] = {"Redonda", "Cuadrada", "Hexágono", "Octógono", "Dodecágono"};
++static const char *const LANG_NAME[LANGUAGES] = {"Español", "English"};
++static const char *const THEME_NAME[LANGUAGES][6] = {
++    {"Medianoche", "Marfil", "Neón", "Terminal", "Atardecer", "Día"},
++    {"Midnight", "Ivory", "Neon", "Terminal", "Sunset", "Daylight"}};
++static const char *const SHAPE_NAME[LANGUAGES][SHAPES] = {
++    {"Redonda", "Cuadrada", "Hexágono", "Octógono", "Dodecágono"},
++    {"Round", "Square", "Hexagon", "Octagon", "Dodecagon"}};
+ static const u8 SIDES[SHAPES] = {0, 4, 6, 8, 12};
+-static const char *const NUMERAL_NAME[NUMERAL_STYLES] = {"Arábigos", "Romanos", "Ninguno"};
++static const char *const NUMERAL_NAME[LANGUAGES][NUMERAL_STYLES] = {
++    {"Arábigos", "Romanos", "Ninguno"}, {"Arabic", "Roman", "None"}};
+ static const u8 NUMERALS[NUMERAL_STYLES] = {NUM_ARABIC, NUM_ROMAN, NUM_NONE};
+-static const char *const MOTION_NAME[MOTIONS] = {"Cuarzo", "Mecánico", "Continuo"};
+-static const char *const CHIME_NAME[CHIMES] = {"No", "La hora", "Y la media", "Y los cuartos"};
+-static const char *const CHIME_SAYS[CHIMES] = {"", "a la hora en punto", "cada media hora", "cada cuarto de hora"};
+-static const char *const BELL_NAME[BELLS] = {"De pared", "De barco", "Gong", "Pitidos", "Cuerno"};
+-static const char *const BELL_SAYS[BELLS] = {"una por hora", "guardias de 4 horas", "un golpe", "uno por hora", "y el último, largo"};
++static const char *const MOTION_NAME[LANGUAGES][MOTIONS] = {
++    {"Cuarzo", "Mecánico", "Continuo"}, {"Quartz", "Mechanical", "Smooth"}};
++static const char *const CHIME_NAME[LANGUAGES][CHIMES] = {
++    {"No", "La hora", "Y la media", "Y los cuartos"}, {"Off", "The hour", "And half past", "And quarters"}};
++static const char *const CHIME_SAYS[LANGUAGES][CHIMES] = {
++    {"", "a la hora en punto", "cada media hora", "cada cuarto de hora"},
++    {"", "on the hour", "every half hour", "every quarter hour"}};
++static const char *const BELL_NAME[LANGUAGES][BELLS] = {
++    {"De pared", "De barco", "Gong", "Pitidos", "Cuerno"},
++    {"Grandfather", "Ship's bell", "Gong", "Beeps", "Horn"}};
++static const char *const BELL_SAYS[LANGUAGES][BELLS] = {
++    {"una por hora", "guardias de 4 horas", "un golpe", "uno por hora", "y el último, largo"},
++    {"it counts the hour", "watches of 4 hours", "a single strike", "they count the hour", "and the last one, long"}};
+ #define BEEPS 3
+-static const char *const BEEP_NAME[BEEPS] = {"No", "Uno", "Doble"};
+-static const char *const RISE_NAME[] = {"Crecientes", "De golpe"};
++static const char *const BEEP_NAME[LANGUAGES][BEEPS] = {{"No", "Uno", "Doble"}, {"Off", "One", "Double"}};
++static const char *const RISE_NAME[LANGUAGES][2] = {{"Crecientes", "De golpe"}, {"Rising", "At once"}};
+ #define HUSHES 3
+-static const char *const HUSH_NAME[HUSHES] = {"Igual", "Bajos", "Ninguno"};
+-static const char *const NAP_NAME[NAPS] = {"Nunca", "1 min", "5 min", "15 min", "1 hora"};
++static const char *const HUSH_NAME[LANGUAGES][HUSHES] = {{"Igual", "Bajos", "Ninguno"}, {"As by day", "Low", "None"}};
++static const char *const NAP_NAME[LANGUAGES][NAPS] = {
++    {"Nunca", "1 min", "5 min", "15 min", "1 hora"}, {"Never", "1 min", "5 min", "15 min", "1 hour"}};
+ static const u8 NAP_MIN[NAPS] = {0, 1, 5, 15, 60};
+ #define DIMS 3
+-static const char *const DIM_NAME[DIMS] = {"No", "Un poco", "Mucho"};
++static const char *const DIM_NAME[LANGUAGES][DIMS] = {{"No", "Un poco", "Mucho"}, {"Off", "A little", "A lot"}};
+ static const u8 DIM_BY[DIMS] = {0, 6, 10};
+ 
+ int settings_sides(const SaveData *d) { return SIDES[d->shape % SHAPES]; }
+@@ -85,7 +105,8 @@ static int change(SettingsUI *u, SaveData *d, int by)
+         return SET_KEPT;
+     }
+     switch (row) {
+-    case ST_PARTY: d->no_party = !d->no_party; return SET_KEPT;
++    case ST_TIME: d->hours12 = !d->hours12; return SET_LOOK;
++    case ST_LANG: d->lang = turn(d->lang, LANGUAGES, by); return SET_LOOK;
+     case ST_THEME: d->theme = turn(d->theme, THEME_COUNT, by); return SET_LOOK;
+     case ST_SHAPE: d->shape = turn(d->shape, SHAPES, by); return SET_LOOK;
+     case ST_HOURS: d->hours24 = !d->hours24; return SET_LOOK;
+@@ -99,6 +120,7 @@ static int change(SettingsUI *u, SaveData *d, int by)
+     case ST_BEEP: d->beep = turn(d->beep, BEEPS, by); return SET_KEPT;
+     case ST_FLIPS: d->flips = !d->flips; return SET_HEARD;
+     case ST_RISE: d->no_rise = !d->no_rise; return SET_KEPT;
++    case ST_PARTY: d->no_party = !d->no_party; return SET_KEPT;
+     case ST_HUSH: d->hush = turn(d->hush, HUSHES, by); return SET_HEARD;
+     case ST_NAP: d->nap = turn(d->nap, NAPS, by); return SET_KEPT;
+     case ST_DIM: d->dim = turn(d->dim, DIMS, by); return SET_KEPT;
+@@ -164,14 +186,15 @@ static void draw_tabs(u16 *fb, int on)
+ {
+     static const Rect ALL = {0, 0, SCR_W, TABS_H};
+     if (!form_part(fb, ALL, (u32)on)) return;
++    const char *const *name = TAB_NAME[lang];
+     int wide = 0, gap = 17, x;
+-    for (int t = 0; t < TABS; t++) wide += text_px(&F_TEXT, TAB_NAME[t]) + (t ? gap : 0);
++    for (int t = 0; t < TABS; t++) wide += text_px(&F_TEXT, name[t]) + (t ? gap : 0);
+     x = (SCR_W - wide) / 2;
+     icon_put(fb, SCREEN, x - 20, 10, KEY_L, &F_KEYS, INK_2, 256);
+     icon_put(fb, SCREEN, x + wide + 20, 10, KEY_R, &F_KEYS, INK_2, 256);
+     for (int t = 0; t < TABS; t++) {
+-        int w = text_px(&F_TEXT, TAB_NAME[t]);
+-        text_left(fb, SCREEN, x, 14, TAB_NAME[t], &F_TEXT, t == on ? INK : INK_3);
++        int w = text_px(&F_TEXT, name[t]);
++        text_left(fb, SCREEN, x, 14, name[t], &F_TEXT, t == on ? INK : INK_3);
+         if (t == on) box_round(fb, SCREEN, (Rect){x - 2, 17, x + w + 2, 19}, 1, PRIMARY, 256);
+         x += w + gap;
+     }
+@@ -180,29 +203,30 @@ static void draw_tabs(u16 *fb, int on)
+ static const char *value(const SaveData *d, int row, u32 now, char *buf)
+ {
+     int k = city_row(row);
+-    if (k >= 0) return d->city[k] < PLACE_COUNT ? PLACES[d->city[k]].name : "No";
++    if (k >= 0) return d->city[k] < PLACE_COUNT ? place_name(&PLACES[d->city[k]]) : T("No", "None");
+     switch (row) {
+-    case ST_TIME: *w_hhmm(buf, (int)(now % 86400 / 60)) = 0; return buf;
+-    case ST_PLACE: return PLACES[d->place].name;
+-    case ST_PARTY: return d->no_party ? FORM_OFF : FORM_ON;
+-    case ST_THEME: return THEME_NAME[d->theme % THEME_COUNT];
+-    case ST_SHAPE: return SHAPE_NAME[d->shape % SHAPES];
++    case ST_TIME: *w_hour(buf, (int)(now % 86400 / 60)) = 0; return buf;
++    case ST_PLACE: return place_name(&PLACES[d->place]);
++    case ST_LANG: return LANG_NAME[d->lang % LANGUAGES];
++    case ST_THEME: return THEME_NAME[lang][d->theme % THEME_COUNT];
++    case ST_SHAPE: return SHAPE_NAME[lang][d->shape % SHAPES];
+     case ST_HOURS: return d->hours24 ? "24" : "12";
+-    case ST_NUMERALS: return NUMERAL_NAME[d->numerals % NUMERAL_STYLES];
+-    case ST_SECONDS: return MOTION_NAME[d->motion % MOTIONS];
++    case ST_NUMERALS: return NUMERAL_NAME[lang][d->numerals % NUMERAL_STYLES];
++    case ST_SECONDS: return MOTION_NAME[lang][d->motion % MOTIONS];
+     case ST_DATE: return d->no_date ? FORM_OFF : FORM_ON;
+     case ST_SKY: return d->no_sky ? FORM_OFF : FORM_ON;
+-    case ST_CHIMES: return CHIME_NAME[d->chimes % CHIMES];
+-    case ST_BELL: return BELL_NAME[d->bell % BELLS];
++    case ST_CHIMES: return CHIME_NAME[lang][d->chimes % CHIMES];
++    case ST_BELL: return BELL_NAME[lang][d->bell % BELLS];
+     case ST_TICK: return d->tick ? FORM_ON : FORM_OFF;
+-    case ST_BEEP: return BEEP_NAME[d->beep % BEEPS];
++    case ST_BEEP: return BEEP_NAME[lang][d->beep % BEEPS];
+     case ST_FLIPS: return d->flips ? FORM_ON : FORM_OFF;
+-    case ST_RISE: return RISE_NAME[d->no_rise & 1];
+-    case ST_HUSH: return HUSH_NAME[d->hush % HUSHES];
+-    case ST_NAP: return NAP_NAME[d->nap % NAPS];
+-    case ST_DIM: return DIM_NAME[d->dim % DIMS];
+-    case ST_FROM: *w_hhmm(buf, d->night_from * 60) = 0; return buf;
+-    case ST_TO: *w_hhmm(buf, d->night_to * 60) = 0; return buf;
++    case ST_RISE: return RISE_NAME[lang][d->no_rise & 1];
++    case ST_PARTY: return d->no_party ? FORM_OFF : FORM_ON;
++    case ST_HUSH: return HUSH_NAME[lang][d->hush % HUSHES];
++    case ST_NAP: return NAP_NAME[lang][d->nap % NAPS];
++    case ST_DIM: return DIM_NAME[lang][d->dim % DIMS];
++    case ST_FROM: *w_hour(buf, d->night_from * 60) = 0; return buf;
++    case ST_TO: *w_hour(buf, d->night_to * 60) = 0; return buf;
+     }
+     return "";
+ }
+@@ -227,16 +251,17 @@ static int note(const SaveData *d, int row, u32 now, int source, char *p)
+         int off = place_offset_utc(&PLACES[d->city[k]], utc), by = off - (int)((long long)now - utc) / 60;
+         long long there = utc + off * 60 + 86400;
+         int days = (int)(there / 86400) - 1 - (int)(now / 86400u);
+-        p = w_hhmm(p, (int)(there % 86400 / 60));
+-        if (days) p = w_str(p, days < 0 ? " ayer" : " mañana");
++        p = w_hour(p, (int)(there % 86400 / 60));
++        if (days) p = w_str(p, days < 0 ? T(" ayer", " yesterday") : T(" mañana", " tomorrow"));
+         p = w_str(p, ", ");
+-        *(by ? world_ahead(p, by) : w_str(p, "como aquí")) = 0;
++        *(by ? world_ahead(p, by) : w_str(p, T("como aquí", "as here"))) = 0;
+         return 0;
+     }
+     switch (row) {
+     case ST_TIME:
+         if (source != SOURCE_RTC) {
+-            *w_str(p, source == SOURCE_SOFT ? "Cartucho sin reloj" : "Perdió la hora") = 0;
++            *w_str(p, source == SOURCE_SOFT ? T("Cartucho sin reloj", "Cartridge with no clock") :
++                                              T("Perdió la hora", "It lost the time")) = 0;
+             return 1;
+         }
+         DateTime t;
+@@ -252,29 +277,30 @@ static int note(const SaveData *d, int row, u32 now, int source, char *p)
+         p = w_str(p, "  ");
+         place_fmt_lon(p, PLACES[d->place].lon);
+         break;
++    case ST_LANG: *w_str(p, T("also in English", "también en español")) = 0; break;    /* to who does not read this one */
++    case ST_CHIMES: *w_str(p, CHIME_SAYS[lang][d->chimes % CHIMES]) = 0; break;
++    case ST_BELL: *w_str(p, BELL_SAYS[lang][d->bell % BELLS]) = 0; break;
++    case ST_TICK: *w_str(p, T("con las agujas", "with the hands")) = 0; break;
++    case ST_BEEP: *w_str(p, T("con los dígitos", "with the digits")) = 0; break;
++    case ST_FLIPS: *w_str(p, T("de los dígitos", "of the digits")) = 0; break;
++    case ST_RISE: *w_str(p, d->no_rise ? T("fuertes desde ya", "loud from the start") :
++                                         T("suben en un minuto", "louder over a minute")) = 0; break;
+     case ST_PARTY: {
+         int days = newyear_days(now);
+-        if (days < 2) *w_str(p, days ? "es mañana" : "es esta noche") = 0;
+-        else *w_str(w_num(w_str(p, "faltan "), days), " días") = 0;
++        if (days < 2) *w_str(p, days ? T("es mañana", "it is tomorrow") : T("es esta noche", "it is tonight")) = 0;
++        else *w_str(w_num(w_str(p, T("faltan ", "")), days), T(" días", " days to go")) = 0;
+         break;
+     }
+-    case ST_CHIMES: *w_str(p, CHIME_SAYS[d->chimes % CHIMES]) = 0; break;
+-    case ST_BELL: *w_str(p, BELL_SAYS[d->bell % BELLS]) = 0; break;
+-    case ST_TICK: *w_str(p, "con las agujas") = 0; break;
+-    case ST_BEEP: *w_str(p, "con los dígitos") = 0; break;
+-    case ST_FLIPS: *w_str(p, "de los dígitos") = 0; break;
+-    case ST_RISE: *w_str(p, d->no_rise ? "fuertes desde ya" : "suben en un minuto") = 0; break;
+-    case ST_NAP: *w_str(p, "si nadie la toca") = 0; break;
+-    case ST_DIM: *w_str(p, "por la noche") = 0; break;
+-    case ST_HUSH: *w_str(p, "del reloj, de noche") = 0; break;
+-    case ST_FROM: case ST_TO:
+-        if (d->night_from == d->night_to) *w_str(p, "sin noche") = 0;
+-        else {
+-            p = w_num(p, (d->night_to - d->night_from + 24) % 24);
+-            *w_str(p, " horas de noche") = 0;
+-        }
++    case ST_NAP: *w_str(p, T("si nadie la toca", "if nobody touches it")) = 0; break;
++    case ST_DIM: *w_str(p, T("por la noche", "at night")) = 0; break;
++    case ST_HUSH: *w_str(p, T("del reloj, de noche", "the clock's, at night")) = 0; break;
++    case ST_FROM: case ST_TO: {
++        int hours = (d->night_to - d->night_from + 24) % 24;
++        if (!hours) *w_str(p, T("sin noche", "no night")) = 0;
++        else *w_str(w_num(p, hours), hours == 1 ? T(" hora de noche", " hour of night") : T(" horas de noche", " hours of night")) = 0;
+         break;
+     }
++    }
+     return 0;
+ }
+ 
+@@ -288,7 +314,7 @@ void settings_draw(u16 *fb, const SettingsUI *u, const SaveData *d, u32 now, int
+         int i = FIRST[t] + k;
+         char buf[24];
+         Rect row = {4, ROW_Y + k * ROW_H, LIST_X1, ROW_Y + k * ROW_H + ROW_H};
+-        if (i < FIRST[t + 1]) form_row(fb, row, ROW_NAME[i], value(d, i, now, buf), i == u->row, idle(d, i));
++        if (i < FIRST[t + 1]) form_row(fb, row, ROW_NAME[lang][i], value(d, i, now, buf), i == u->row, idle(d, i));
+         else form_part(fb, row, 0);
+     }
+     char say[40];
+@@ -296,11 +322,14 @@ void settings_draw(u16 *fb, const SettingsUI *u, const SaveData *d, u32 now, int
+     Rect n = settings_note_rect();
+     if (form_part(fb, n, says((u32)wrong, say))) text_mid(fb, n, 191, 134, say, &F_TINY, wrong ? RED : INK_2);
+     int o = opens(u->row);
+-    form_legend(fb, o == SET_CLOCK ? GA " poner en hora   " GSELECT " dormir   " GB " volver" :
+-                    o == SET_PLACE ? GA " elegir   " GSELECT " dormir   " GB " volver" :
+-                    o == SET_CITY ? GLR " poner o quitar   " GA " elegir   " GB " volver" :
+-                    o == SET_SLEEP ? GA " dormir   " GB " volver" :
+-                    o == SET_PARTY ? GLR " cambiar   " GA " ensayar   " GB " volver" :
+-                    o == SET_HEAR ? GLR " cambiar   " GA " oír   " GSELECT " dormir   " GB " volver" :
+-                    GLR " cambiar   " GSELECT " dormir   " GB " volver", 0);
++    const char *does =
++        u->row == ST_TIME ? T(GLR " 12 o 24 h   " GA " poner en hora   " GB " volver", GLR " 12 or 24 h   " GA " set it   " GB " back") :
++        o == SET_PLACE ? T(GA " elegir   " GSELECT " dormir   " GB " volver", GA " choose   " GSELECT " sleep   " GB " back") :
++        o == SET_CITY ? T(GLR " poner o quitar   " GA " elegir   " GB " volver", GLR " add or remove   " GA " choose   " GB " back") :
++        o == SET_SLEEP ? T(GA " dormir   " GB " volver", GA " sleep   " GB " back") :
++        o == SET_PARTY ? T(GLR " cambiar   " GA " ensayar   " GB " volver", GLR " change   " GA " rehearse   " GB " back") :
++        o == SET_HEAR ? T(GLR " cambiar   " GA " oír   " GSELECT " dormir   " GB " volver",
++                          GLR " change   " GA " hear   " GSELECT " sleep   " GB " back") :
++        T(GLR " cambiar   " GSELECT " dormir   " GB " volver", GLR " change   " GSELECT " sleep   " GB " back");
++    form_legend(fb, does, 0);
+ }
+diff --git a/weird-clock-gba/src/settings.h b/weird-clock-gba/src/settings.h
+index c198c5b..40279c4 100644
+--- a/weird-clock-gba/src/settings.h
++++ b/weird-clock-gba/src/settings.h
+@@ -19,9 +19,9 @@
+ #include "render.h"
+ #include "save.h"
+ 
+-enum { ST_TIME, ST_PLACE, ST_CITY, ST_CITY_2, ST_CITY_3, ST_CITY_4, ST_PARTY,
++enum { ST_TIME, ST_PLACE, ST_CITY, ST_CITY_2, ST_CITY_3, ST_CITY_4, ST_LANG,
+        ST_THEME, ST_SHAPE, ST_HOURS, ST_NUMERALS, ST_SECONDS, ST_DATE, ST_SKY,
+-       ST_CHIMES, ST_BELL, ST_TICK, ST_BEEP, ST_FLIPS, ST_RISE,
++       ST_CHIMES, ST_BELL, ST_TICK, ST_BEEP, ST_FLIPS, ST_RISE, ST_PARTY,
+        ST_SLEEP, ST_NAP, ST_DIM, ST_HUSH, ST_FROM, ST_TO,
+        ST_ROWS };
+ enum { TAB_CLOCK, TAB_DIAL, TAB_SOUND, TAB_NIGHT, TABS };
+diff --git a/weird-clock-gba/src/words.c b/weird-clock-gba/src/words.c
+index 92f8064..740f81f 100644
+--- a/weird-clock-gba/src/words.c
++++ b/weird-clock-gba/src/words.c
+@@ -1,13 +1,23 @@
+ /* words.c — see words.h. */
+ #include "words.h"
+ 
+-const char *const DAY_3[7] = {"dom", "lun", "mar", "mié", "jue", "vie", "sáb"};
+-const char *const DAY_NAMES[7] = {"domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"};
+-const char *const MONTH_3[12] = {"ene", "feb", "mar", "abr", "may", "jun",
+-                                 "jul", "ago", "sep", "oct", "nov", "dic"};
+-const char *const MONTH_NAMES[12] = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+-                                     "agosto", "septiembre", "octubre", "noviembre", "diciembre"};
+-const char *const DAY_LETTER[7] = {"L", "M", "X", "J", "V", "S", "D"};
++int lang, hours12;
++
++const char *const DAY_3[LANGUAGES][7] = {
++    {"dom", "lun", "mar", "mié", "jue", "vie", "sáb"}, {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}};
++const char *const DAY_NAMES[LANGUAGES][7] = {
++    {"domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"},
++    {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}};
++const char *const MONTH_3[LANGUAGES][12] = {
++    {"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"},
++    {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}};
++const char *const MONTH_NAMES[LANGUAGES][12] = {
++    {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
++     "agosto", "septiembre", "octubre", "noviembre", "diciembre"},
++    {"January", "February", "March", "April", "May", "June", "July",
++     "August", "September", "October", "November", "December"}};
++const char *const DAY_LETTER[LANGUAGES][7] = {
++    {"L", "M", "X", "J", "V", "S", "D"}, {"M", "T", "W", "T", "F", "S", "S"}};
+ 
+ char *w_str(char *p, const char *s) { while (*s) *p++ = *s++; return p; }
+ 
+@@ -23,28 +33,38 @@ char *w_num(char *p, int v)
+ }
+ 
+ char *w_2(char *p, int v) { *p++ = (char)('0' + v / 10 % 10); *p++ = (char)('0' + v % 10); return p; }
+-char *w_hhmm(char *p, int m) { p = w_2(p, m / 60); *p++ = ':'; return w_2(p, m % 60); }
+ 
+-void fmt_hhmm(char *buf, int hour, int min) { *w_hhmm(buf, hour * 60 + min) = 0; }
++char *w_figures(char *p, int m)
++{
++    p = hours12 ? w_num(p, (m / 60 + 11) % 12 + 1) : w_2(p, m / 60);
++    *p++ = ':';
++    return w_2(p, m % 60);
++}
++
++char *w_hour(char *p, int m)
++{
++    p = w_figures(p, m);
++    return hours12 ? w_str(w_str(p, " "), HALF_OF(m)) : p;
++}
+ 
+ void fmt_day(char *buf, int y, int m, int d, int weekday)
+ {
+     char *p = buf;
+-    if (weekday) { p = w_str(p, DAY_3[civil_weekday(civil_days(y, m, d))]); *p++ = ' '; }
++    if (weekday) { p = w_str(p, DAY_3[lang][civil_weekday(civil_days(y, m, d))]); *p++ = ' '; }
+     p = w_num(p, d);
+     *p++ = ' ';
+-    p = w_str(p, MONTH_3[m - 1]);
++    p = w_str(p, MONTH_3[lang][m - 1]);
+     *p = 0;
+ }
+ 
+ void fmt_date(char *buf, const DateTime *t) { fmt_day(buf, t->year, t->month, t->day, 1); }
+ 
+-char *w_in(char *p, u32 secs)
++char *w_in(char *p, u32 secs, int brief)
+ {
+     u32 m = (secs + 59) / 60;
+-    if (m == 0) return w_str(p, "ahora");
+-    p = w_str(p, "dentro de ");
+-    if (m >= 2 * 1440) { p = w_num(p, (int)(m / 1440)); return w_str(p, " días"); }
++    if (m == 0) return w_str(p, T("ahora", "now"));
++    p = w_str(p, brief ? T("en ", "in ") : T("dentro de ", "in "));
++    if (m >= 2 * 1440) { p = w_num(p, (int)(m / 1440)); return w_str(p, T(" días", " days")); }
+     if (m >= 60) {
+         p = w_num(p, (int)(m / 60));
+         p = w_str(p, " h");
+diff --git a/weird-clock-gba/src/words.h b/weird-clock-gba/src/words.h
+index 9c51698..dab0a0a 100644
+--- a/weird-clock-gba/src/words.h
++++ b/weird-clock-gba/src/words.h
+@@ -1,30 +1,41 @@
+-/* words.h — the clock's Spanish, and small formatting: there is no printf
+- * on the console. Everything here writes at p and returns where it ends;
+- * none of it closes the string but the fmt_ ones. */
++/* words.h — what the clock says, in the app's two languages, and small
++ * formatting: there is no printf on the console. Everything here writes at p
++ * and returns where it ends; none of it closes the string but the fmt_ ones.
++ *
++ * Both languages are side by side where a thing is said, with T(), and a
++ * table of names has a row for each. */
+ #ifndef WORDS_H
+ #define WORDS_H
+ 
+ #include "civil.h"
+ 
+-extern const char *const DAY_3[7];       /* "dom" .. "sáb", Sunday first */
+-extern const char *const DAY_NAMES[7];   /* "domingo" */
+-extern const char *const MONTH_3[12];    /* "ene" */
+-extern const char *const MONTH_NAMES[12];
+-extern const char *const DAY_LETTER[7];  /* "L" .. "D", Monday first */
++enum { SPANISH, ENGLISH, LANGUAGES };
++/* Which of them it speaks, and whether the hours are out of twelve, with
++ * which half of the day it is, and not out of twenty-four; from the save
++ * (gba/faces.c, apply_look). */
++extern int lang, hours12;
++#define T(es, en) (lang ? (en) : (es))
++
++extern const char *const DAY_3[LANGUAGES][7];       /* "dom" .. "sáb", Sunday first */
++extern const char *const DAY_NAMES[LANGUAGES][7];   /* "domingo" */
++extern const char *const MONTH_3[LANGUAGES][12];    /* "ene" */
++extern const char *const MONTH_NAMES[LANGUAGES][12];
++extern const char *const DAY_LETTER[LANGUAGES][7];  /* "L" .. "D", Monday first */
+ 
+ char *w_str(char *p, const char *s);
+ char *w_num(char *p, int v);             /* any whole number, with its sign */
+ char *w_2(char *p, int v);               /* two figures */
+-char *w_hhmm(char *p, int minute_of_day);
++/* A time of day: "07:30", or "7:30 am"; and without which half of the day,
++ * for what says that some other way. */
++char *w_hour(char *p, int minute_of_day);
++char *w_figures(char *p, int minute_of_day);
++#define HALF_OF(minute) ((minute) < 720 ? "am" : "pm")
+ 
+-void fmt_hhmm(char *buf, int hour, int min);              /* "07:30" */
+ void fmt_date(char *buf, const DateTime *t);              /* "sáb 26 dic" */
+ void fmt_day(char *buf, int y, int m, int d, int weekday);/* the same, or "26 dic" */
+-/* How long until something: "dentro de 7 h 40 min", "dentro de 3 días". */
+-char *w_in(char *p, u32 secs);
+-/* The bit of a day (Alarm.days, Sunday the first) of a column that starts
+- * on Monday. */
+-static inline int day_bit(int col) { return (col + 1) % 7; }
++/* How long until something: "dentro de 7 h 40 min", "dentro de 3 días"; or,
++ * where there is no room for that, "en 7 h 40 min". */
++char *w_in(char *p, u32 secs, int brief);
+ 
+ int str_same(const char *a, const char *b);
+ /* a takes b's; whether that changed it. */
+diff --git a/weird-clock-gba/src/world.c b/weird-clock-gba/src/world.c
+index d8833ac..ba12f42 100644
+--- a/weird-clock-gba/src/world.c
++++ b/weird-clock-gba/src/world.c
+@@ -51,7 +51,7 @@ int world_offer(const SaveData *d)
+                                         "Los Ángeles", "Dubái", "Pekín"};
+     for (unsigned k = 0; k < sizeof FIRST / sizeof *FIRST; k++)
+         for (int i = 0; i < PLACE_COUNT; i++) {
+-            if (!str_same(PLACES[i].name, FIRST[k])) continue;
++            if (!str_same(PLACES[i].names[SPANISH], FIRST[k])) continue;
+             int there = PLACES[i].std == PLACES[d->place].std;
+             for (int j = 0; j < CITIES; j++) there |= d->city[j] == i;
+             if (!there) return i;
+@@ -68,7 +68,7 @@ void world_put(SaveData *d, int slot, int place)
+ 
+ char *world_say(char *p, const City *c)
+ {
+-    p = w_str(p, PLACES[c->place].name);
++    p = w_str(p, place_name(&PLACES[c->place]));
+     return c->days ? w_str(p, c->days < 0 ? " -1" : " +1") : p;
+ }
+ 
+diff --git a/weird-clock-gba/tools/cities.txt b/weird-clock-gba/tools/cities.txt
+index f290987..a33596b 100644
+--- a/weird-clock-gba/tools/cities.txt
++++ b/weird-clock-gba/tools/cities.txt
+@@ -3,6 +3,7 @@
+ # With a time zone alone, the zone's own city, where the IANA tz database's
+ # zone.tab has it (public domain):       Zone | what it is called here
+ # With coordinates, another city:        Zone | name | north | east | country
++# A name is the Spanish one, and after a = the English, where it is another.
+ #
+ # THE ORDER IS THE SAVE'S: a place is kept by its number, so new ones go at
+ # the end and nothing is ever taken out. The clock shows them by name.
+@@ -12,21 +13,21 @@
+ Europe/Madrid|Madrid|40.42|-3.70|ES
+ Europe/Madrid|Barcelona|41.39|2.17|ES
+ Europe/Madrid|Valencia|39.47|-0.38|ES
+-Europe/Madrid|Sevilla|37.39|-5.98|ES
++Europe/Madrid|Sevilla=Seville|37.39|-5.98|ES
+ Europe/Madrid|Zaragoza|41.65|-0.89|ES
+ Europe/Madrid|Málaga|36.72|-4.42|ES
+ Europe/Madrid|Bilbao|43.26|-2.93|ES
+ Europe/Madrid|A Coruña|43.37|-8.40|ES
+ Europe/Madrid|Palma|39.57|2.65|ES
+ Atlantic/Canary|Las Palmas|28.10|-15.41|ES
+-Europe/Lisbon|Lisboa|38.72|-9.13|PT
++Europe/Lisbon|Lisboa=Lisbon|38.72|-9.13|PT
+ Pacific/Honolulu|Honolulu|21.31|-157.86|US
+ America/Anchorage|Anchorage|61.22|-149.90|US
+-America/Los_Angeles|Los Ángeles|34.05|-118.24|US
++America/Los_Angeles|Los Ángeles=Los Angeles|34.05|-118.24|US
+ America/Denver|Denver|39.74|-104.99|US
+-America/Mexico_City|México|19.43|-99.13|MX
++America/Mexico_City|México=Mexico City|19.43|-99.13|MX
+ America/Chicago|Chicago|41.88|-87.63|US
+-America/New_York|Nueva York|40.71|-74.01|US
++America/New_York|Nueva York=New York|40.71|-74.01|US
+ America/Bogota|Bogotá|4.71|-74.07|CO
+ America/Guayaquil|Quito|-0.18|-78.47|EC
+ America/Lima|Lima|-12.05|-77.04|PE
+@@ -35,37 +36,37 @@ America/Santiago|Santiago|-33.45|-70.67|CL
+ America/Argentina/Buenos_Aires|Buenos Aires|-34.60|-58.38|AR
+ America/Sao_Paulo|São Paulo|-23.55|-46.63|BR
+ America/Argentina/Ushuaia|Ushuaia|-54.80|-68.30|AR
+-Atlantic/Reykjavik|Reikiavik|64.15|-21.95|IS
+-Europe/London|Londres|51.51|-0.13|GB
++Atlantic/Reykjavik|Reikiavik=Reykjavik|64.15|-21.95|IS
++Europe/London|Londres=London|51.51|-0.13|GB
+ Africa/Lagos|Lagos|6.45|3.40|NG
+-Europe/Paris|París|48.86|2.35|FR
+-Europe/Rome|Roma|41.90|12.48|IT
+-Europe/Berlin|Berlín|52.52|13.40|DE
+-Europe/Stockholm|Estocolmo|59.33|18.07|SE
++Europe/Paris|París=Paris|48.86|2.35|FR
++Europe/Rome|Roma=Rome|41.90|12.48|IT
++Europe/Berlin|Berlín=Berlin|52.52|13.40|DE
++Europe/Stockholm|Estocolmo=Stockholm|59.33|18.07|SE
+ Arctic/Longyearbyen|Longyearbyen|78.22|15.65|SJ
+-Europe/Athens|Atenas|37.98|23.73|GR
++Europe/Athens|Atenas=Athens|37.98|23.73|GR
+ Europe/Helsinki|Helsinki|60.17|24.94|FI
+-Africa/Cairo|El Cairo|30.04|31.24|EG
+-Africa/Johannesburg|Johannesburgo|-26.20|28.05|ZA
+-Europe/Istanbul|Estambul|41.01|28.98|TR
+-Europe/Moscow|Moscú|55.76|37.62|RU
++Africa/Cairo|El Cairo=Cairo|30.04|31.24|EG
++Africa/Johannesburg|Johannesburgo=Johannesburg|-26.20|28.05|ZA
++Europe/Istanbul|Estambul=Istanbul|41.01|28.98|TR
++Europe/Moscow|Moscú=Moscow|55.76|37.62|RU
+ Africa/Nairobi|Nairobi|-1.28|36.82|KE
+-Asia/Tehran|Teherán|35.69|51.42|IR
+-Asia/Dubai|Dubái|25.27|55.30|AE
++Asia/Tehran|Teherán=Tehran|35.69|51.42|IR
++Asia/Dubai|Dubái=Dubai|25.27|55.30|AE
+ Asia/Karachi|Karachi|24.86|67.01|PK
+-Asia/Kolkata|Bombay|19.08|72.88|IN
+-Asia/Kathmandu|Katmandú|27.72|85.32|NP
+-Asia/Dhaka|Daca|23.81|90.41|BD
++Asia/Kolkata|Bombay=Mumbai|19.08|72.88|IN
++Asia/Kathmandu|Katmandú=Kathmandu|27.72|85.32|NP
++Asia/Dhaka|Daca=Dhaka|23.81|90.41|BD
+ Asia/Bangkok|Bangkok|13.75|100.50|TH
+-Asia/Singapore|Singapur|1.29|103.85|SG
++Asia/Singapore|Singapur=Singapore|1.29|103.85|SG
+ Australia/Perth|Perth|-31.95|115.86|AU
+ Asia/Hong_Kong|Hong Kong|22.32|114.17|HK
+-Asia/Shanghai|Pekín|39.90|116.40|CN
++Asia/Shanghai|Pekín=Beijing|39.90|116.40|CN
+ Asia/Manila|Manila|14.60|120.98|PH
+-Asia/Seoul|Seúl|37.57|126.98|KR
+-Asia/Tokyo|Tokio|35.68|139.69|JP
+-Australia/Adelaide|Adelaida|-34.93|138.60|AU
+-Australia/Sydney|Sídney|-33.87|151.21|AU
++Asia/Seoul|Seúl=Seoul|37.57|126.98|KR
++Asia/Tokyo|Tokio=Tokyo|35.68|139.69|JP
++Australia/Adelaide|Adelaida=Adelaide|-34.93|138.60|AU
++Australia/Sydney|Sídney=Sydney|-33.87|151.21|AU
+ Pacific/Auckland|Auckland|-36.85|174.76|NZ
+ Antarctica/McMurdo|McMurdo|-77.85|166.67|AQ
+ # --- up to here ---
+@@ -128,139 +129,139 @@ Atlantic/Canary|La Laguna|28.49|-16.32|ES
+ # Europe
+ Europe/Andorra|Andorra la Vella
+ Europe/Tirane|Tirana
+-Europe/Vienna|Viena
+-Europe/Vienna|Salzburgo|47.80|13.04|AT
++Europe/Vienna|Viena=Vienna
++Europe/Vienna|Salzburgo=Salzburg|47.80|13.04|AT
+ Europe/Vienna|Innsbruck|47.26|11.39|AT
+ Europe/Vienna|Graz|47.07|15.44|AT
+ Europe/Mariehamn|Mariehamn
+ Europe/Sarajevo|Sarajevo
+-Europe/Brussels|Bruselas
+-Europe/Brussels|Amberes|51.22|4.40|BE
+-Europe/Brussels|Brujas|51.21|3.22|BE
+-Europe/Sofia|Sofía
++Europe/Brussels|Bruselas=Brussels
++Europe/Brussels|Amberes=Antwerp|51.22|4.40|BE
++Europe/Brussels|Brujas=Bruges|51.21|3.22|BE
++Europe/Sofia|Sofía=Sofia
+ Europe/Sofia|Varna|43.21|27.91|BG
+ Europe/Minsk|Minsk
+-Europe/Zurich|Zúrich
+-Europe/Zurich|Ginebra|46.20|6.15|CH
+-Europe/Zurich|Basilea|47.56|7.59|CH
+-Europe/Zurich|Berna|46.95|7.45|CH
++Europe/Zurich|Zúrich=Zurich
++Europe/Zurich|Ginebra=Geneva|46.20|6.15|CH
++Europe/Zurich|Basilea=Basel|47.56|7.59|CH
++Europe/Zurich|Berna=Bern|46.95|7.45|CH
+ Asia/Nicosia|Nicosia
+ Asia/Famagusta|Famagusta
+-Europe/Prague|Praga
++Europe/Prague|Praga=Prague
+ Europe/Prague|Brno|49.20|16.61|CZ
+-Europe/Berlin|Múnich|48.14|11.58|DE
+-Europe/Berlin|Hamburgo|53.55|9.99|DE
+-Europe/Berlin|Fráncfort|50.11|8.68|DE
+-Europe/Berlin|Colonia|50.94|6.96|DE
++Europe/Berlin|Múnich=Munich|48.14|11.58|DE
++Europe/Berlin|Hamburgo=Hamburg|53.55|9.99|DE
++Europe/Berlin|Fráncfort=Frankfurt|50.11|8.68|DE
++Europe/Berlin|Colonia=Cologne|50.94|6.96|DE
+ Europe/Berlin|Stuttgart|48.78|9.18|DE
+ Europe/Berlin|Düsseldorf|51.23|6.78|DE
+-Europe/Berlin|Dresde|51.05|13.74|DE
++Europe/Berlin|Dresde=Dresden|51.05|13.74|DE
+ Europe/Berlin|Leipzig|51.34|12.37|DE
+-Europe/Berlin|Núremberg|49.45|11.08|DE
+-Europe/Copenhagen|Copenhague
++Europe/Berlin|Núremberg=Nuremberg|49.45|11.08|DE
++Europe/Copenhagen|Copenhague=Copenhagen
+ Europe/Copenhagen|Aarhus|56.16|10.21|DK
+-Europe/Tallinn|Tallin
++Europe/Tallinn|Tallin=Tallinn
+ Europe/Helsinki|Turku|60.45|22.27|FI
+ Europe/Helsinki|Rovaniemi|66.50|25.73|FI
+ Atlantic/Faroe|Tórshavn
+ Europe/Paris|Lyon|45.76|4.84|FR
+-Europe/Paris|Marsella|43.30|5.37|FR
++Europe/Paris|Marsella=Marseille|43.30|5.37|FR
+ Europe/Paris|Toulouse|43.60|1.44|FR
+-Europe/Paris|Burdeos|44.84|-0.58|FR
+-Europe/Paris|Niza|43.70|7.27|FR
++Europe/Paris|Burdeos=Bordeaux|44.84|-0.58|FR
++Europe/Paris|Niza=Nice|43.70|7.27|FR
+ Europe/Paris|Nantes|47.22|-1.55|FR
+-Europe/Paris|Estrasburgo|48.58|7.75|FR
++Europe/Paris|Estrasburgo=Strasbourg|48.58|7.75|FR
+ Europe/Paris|Lille|50.63|3.06|FR
+-Europe/Paris|Perpiñán|42.70|2.89|FR
+-Europe/Paris|Bayona|43.49|-1.47|FR
+-Europe/London|Edimburgo|55.95|-3.19|GB
++Europe/Paris|Perpiñán=Perpignan|42.70|2.89|FR
++Europe/Paris|Bayona=Bayonne|43.49|-1.47|FR
++Europe/London|Edimburgo=Edinburgh|55.95|-3.19|GB
+ Europe/London|Glasgow|55.86|-4.25|GB
+-Europe/London|Mánchester|53.48|-2.24|GB
++Europe/London|Mánchester=Manchester|53.48|-2.24|GB
+ Europe/London|Liverpool|53.41|-2.98|GB
+ Europe/London|Birmingham|52.48|-1.90|GB
+ Europe/London|Bristol|51.45|-2.59|GB
+ Europe/London|Cardiff|51.48|-3.18|GB
+ Europe/London|Belfast|54.60|-5.93|GB
+ Europe/London|Greenwich|51.48|0.00|GB
+-Europe/Guernsey|Guernesey
++Europe/Guernsey|Guernesey=Guernsey
+ Europe/Jersey|Jersey
+-Europe/Isle_of_Man|Isla de Man
++Europe/Isle_of_Man|Isla de Man=Isle of Man
+ Europe/Gibraltar|Gibraltar
+-Europe/Athens|Salónica|40.64|22.94|GR
+-Europe/Athens|Heraclión|35.34|25.14|GR
++Europe/Athens|Salónica=Thessaloniki|40.64|22.94|GR
++Europe/Athens|Heraclión=Heraklion|35.34|25.14|GR
+ Europe/Zagreb|Zagreb
+ Europe/Zagreb|Split|43.51|16.44|HR
+ Europe/Zagreb|Dubrovnik|42.65|18.09|HR
+ Europe/Budapest|Budapest
+-Europe/Dublin|Dublín
++Europe/Dublin|Dublín=Dublin
+ Europe/Dublin|Cork|51.90|-8.47|IE
+ Atlantic/Reykjavik|Akureyri|65.68|-18.09|IS
+-Europe/Rome|Milán|45.46|9.19|IT
+-Europe/Rome|Nápoles|40.85|14.27|IT
+-Europe/Rome|Turín|45.07|7.69|IT
+-Europe/Rome|Florencia|43.77|11.26|IT
+-Europe/Rome|Venecia|45.44|12.32|IT
+-Europe/Rome|Bolonia|44.49|11.34|IT
+-Europe/Rome|Génova|44.41|8.93|IT
++Europe/Rome|Milán=Milan|45.46|9.19|IT
++Europe/Rome|Nápoles=Naples|40.85|14.27|IT
++Europe/Rome|Turín=Turin|45.07|7.69|IT
++Europe/Rome|Florencia=Florence|43.77|11.26|IT
++Europe/Rome|Venecia=Venice|45.44|12.32|IT
++Europe/Rome|Bolonia=Bologna|44.49|11.34|IT
++Europe/Rome|Génova=Genoa|44.41|8.93|IT
+ Europe/Rome|Palermo|38.12|13.36|IT
+ Europe/Rome|Cagliari|39.22|9.12|IT
+ Europe/Vaduz|Vaduz
+-Europe/Vilnius|Vilna
+-Europe/Luxembourg|Luxemburgo
++Europe/Vilnius|Vilna=Vilnius
++Europe/Luxembourg|Luxemburgo=Luxembourg
+ Europe/Riga|Riga
+-Europe/Monaco|Mónaco
+-Europe/Chisinau|Chisináu
++Europe/Monaco|Mónaco=Monaco
++Europe/Chisinau|Chisináu=Chisinau
+ Europe/Podgorica|Podgorica
+-Europe/Skopje|Skopie
+-Europe/Malta|La Valeta
+-Europe/Amsterdam|Ámsterdam
+-Europe/Amsterdam|Róterdam|51.92|4.48|NL
+-Europe/Amsterdam|La Haya|52.08|4.31|NL
++Europe/Skopje|Skopie=Skopje
++Europe/Malta|La Valeta=Valletta
++Europe/Amsterdam|Ámsterdam=Amsterdam
++Europe/Amsterdam|Róterdam=Rotterdam|51.92|4.48|NL
++Europe/Amsterdam|La Haya=The Hague|52.08|4.31|NL
+ Europe/Oslo|Oslo
+ Europe/Oslo|Bergen|60.39|5.32|NO
+ Europe/Oslo|Trondheim|63.43|10.40|NO
+ Europe/Oslo|Tromsø|69.65|18.96|NO
+ Europe/Oslo|Hammerfest|70.66|23.68|NO
+-Europe/Warsaw|Varsovia
+-Europe/Warsaw|Cracovia|50.06|19.94|PL
++Europe/Warsaw|Varsovia=Warsaw
++Europe/Warsaw|Cracovia=Krakow|50.06|19.94|PL
+ Europe/Warsaw|Gdansk|54.35|18.65|PL
+-Europe/Warsaw|Breslavia|51.11|17.03|PL
+-Europe/Lisbon|Oporto|41.15|-8.61|PT
++Europe/Warsaw|Breslavia=Wroclaw|51.11|17.03|PL
++Europe/Lisbon|Oporto=Porto|41.15|-8.61|PT
+ Europe/Lisbon|Faro|37.02|-7.93|PT
+-Europe/Lisbon|Coímbra|40.21|-8.43|PT
++Europe/Lisbon|Coímbra=Coimbra|40.21|-8.43|PT
+ Atlantic/Madeira|Funchal
+ Atlantic/Azores|Ponta Delgada
+-Europe/Bucharest|Bucarest
++Europe/Bucharest|Bucarest=Bucharest
+ Europe/Bucharest|Cluj-Napoca|46.77|23.60|RO
+-Europe/Belgrade|Belgrado
+-Europe/Kaliningrad|Kaliningrado
+-Europe/Moscow|San Petersburgo|59.94|30.31|RU
+-Europe/Moscow|Kazán|55.79|49.12|RU
++Europe/Belgrade|Belgrado=Belgrade
++Europe/Kaliningrad|Kaliningrado=Kaliningrad
++Europe/Moscow|San Petersburgo=Saint Petersburg|59.94|30.31|RU
++Europe/Moscow|Kazán=Kazan|55.79|49.12|RU
+ Europe/Moscow|Sochi|43.60|39.73|RU
+-Europe/Moscow|Múrmansk|68.97|33.09|RU
+-Europe/Volgograd|Volgogrado
+-Europe/Astrakhan|Astracán
+-Europe/Saratov|Sarátov
++Europe/Moscow|Múrmansk=Murmansk|68.97|33.09|RU
++Europe/Volgograd|Volgogrado=Volgograd
++Europe/Astrakhan|Astracán=Astrakhan
++Europe/Saratov|Sarátov=Saratov
+ Europe/Samara|Samara
+-Europe/Kirov|Kírov
+-Europe/Stockholm|Gotemburgo|57.71|11.97|SE
++Europe/Kirov|Kírov=Kirov
++Europe/Stockholm|Gotemburgo=Gothenburg|57.71|11.97|SE
+ Europe/Stockholm|Malmö|55.60|13.00|SE
+ Europe/Stockholm|Kiruna|67.86|20.23|SE
+-Europe/Ljubljana|Liubliana
++Europe/Ljubljana|Liubliana=Ljubljana
+ Europe/Bratislava|Bratislava
+ Europe/San_Marino|San Marino
+ Europe/Istanbul|Ankara|39.93|32.86|TR
+-Europe/Istanbul|Esmirna|38.42|27.14|TR
++Europe/Istanbul|Esmirna=Izmir|38.42|27.14|TR
+ Europe/Istanbul|Antalya|36.90|30.70|TR
+-Europe/Kyiv|Kiev
+-Europe/Kyiv|Leópolis|49.84|24.03|UA
++Europe/Kyiv|Kiev=Kyiv
++Europe/Kyiv|Leópolis=Lviv|49.84|24.03|UA
+ Europe/Kyiv|Odesa|46.48|30.73|UA
+-Europe/Kyiv|Járkov|49.99|36.23|UA
+-Europe/Vatican|El Vaticano
++Europe/Kyiv|Járkov=Kharkiv|49.99|36.23|UA
++Europe/Vatican|El Vaticano=Vatican City
+ # North America
+ America/New_York|Boston|42.36|-71.06|US
+ America/New_York|Washington|38.91|-77.04|US
+-America/New_York|Filadelfia|39.95|-75.17|US
++America/New_York|Filadelfia=Philadelphia|39.95|-75.17|US
+ America/New_York|Miami|25.76|-80.19|US
+ America/New_York|Orlando|28.54|-81.38|US
+ America/New_York|Atlanta|33.75|-84.39|US
+@@ -269,14 +270,14 @@ America/New_York|Cleveland|41.50|-81.69|US
+ America/New_York|Charlotte|35.23|-80.84|US
+ America/Detroit|Detroit
+ America/Kentucky/Louisville|Louisville
+-America/Indiana/Indianapolis|Indianápolis
++America/Indiana/Indianapolis|Indianápolis=Indianapolis
+ America/Chicago|Houston|29.76|-95.37|US
+ America/Chicago|Dallas|32.78|-96.80|US
+ America/Chicago|Austin|30.27|-97.74|US
+ America/Chicago|San Antonio|29.42|-98.49|US
+-America/Chicago|Nueva Orleans|29.95|-90.07|US
+-America/Chicago|Mineápolis|44.98|-93.27|US
+-America/Chicago|San Luis|38.63|-90.20|US
++America/Chicago|Nueva Orleans=New Orleans|29.95|-90.07|US
++America/Chicago|Mineápolis=Minneapolis|44.98|-93.27|US
++America/Chicago|San Luis=St. Louis|38.63|-90.20|US
+ America/Chicago|Kansas City|39.10|-94.58|US
+ America/Chicago|Nashville|36.16|-86.78|US
+ America/Chicago|Memphis|35.15|-90.05|US
+@@ -319,7 +320,7 @@ America/Nuuk|Nuuk
+ America/Scoresbysund|Ittoqqortoormiit
+ America/Thule|Thule
+ America/Miquelon|Saint-Pierre|46.78|-56.18|PM
+-Atlantic/Bermuda|Bermudas
++Atlantic/Bermuda|Bermudas=Bermuda
+ America/Mexico_City|Guadalajara (MX)|20.67|-103.35|MX
+ America/Mexico_City|Puebla|19.04|-98.20|MX
+ America/Mexico_City|León (MX)|21.12|-101.68|MX
+@@ -338,41 +339,41 @@ America/Mazatlan|Mazatlán
+ America/Hermosillo|Hermosillo
+ America/Tijuana|Tijuana
+ # Central America and the Caribbean
+-America/Guatemala|Guatemala
+-America/Belize|Belice
++America/Guatemala|Guatemala=Guatemala City
++America/Belize|Belice=Belize
+ America/El_Salvador|San Salvador
+ America/Tegucigalpa|Tegucigalpa
+ America/Managua|Managua
+ America/Costa_Rica|San José
+-America/Panama|Panamá
+-America/Havana|La Habana
++America/Panama|Panamá=Panama City
++America/Havana|La Habana=Havana
+ America/Havana|Santiago de Cuba|20.02|-75.82|CU
+ America/Nassau|Nassau
+ America/Jamaica|Kingston
+-America/Port-au-Prince|Puerto Príncipe
++America/Port-au-Prince|Puerto Príncipe=Port-au-Prince
+ America/Santo_Domingo|Santo Domingo
+ America/Santo_Domingo|Punta Cana|18.58|-68.40|DO
+ America/Puerto_Rico|San Juan
+ America/Cayman|George Town
+-America/Grand_Turk|Gran Turca
++America/Grand_Turk|Gran Turca=Grand Turk
+ America/Tortola|Road Town
+ America/St_Thomas|Saint Thomas
+-America/Anguilla|Anguila
++America/Anguilla|Anguila=Anguilla
+ America/Lower_Princes|Philipsburg
+ America/Marigot|Marigot
+-America/St_Barthelemy|San Bartolomé
++America/St_Barthelemy|San Bartolomé=Saint Barthélemy
+ America/St_Kitts|Basseterre
+ America/Antigua|Antigua
+ America/Montserrat|Montserrat
+-America/Guadeloupe|Guadalupe
++America/Guadeloupe|Guadalupe=Guadeloupe
+ America/Dominica|Roseau
+ America/Martinique|Fort-de-France
+ America/St_Lucia|Castries
+ America/St_Vincent|Kingstown
+ America/Barbados|Bridgetown
+ America/Grenada|Saint George's
+-America/Port_of_Spain|Puerto España
+-America/Curacao|Curazao
++America/Port_of_Spain|Puerto España=Port of Spain
++America/Curacao|Curazao=Curaçao
+ America/Aruba|Aruba
+ America/Kralendijk|Kralendijk
+ # South America
+@@ -387,7 +388,7 @@ America/Guayaquil|Guayaquil
+ America/Guayaquil|Cuenca (EC)|-2.90|-79.00|EC
+ Pacific/Galapagos|Galápagos
+ America/Lima|Arequipa|-16.40|-71.54|PE
+-America/Lima|Cuzco|-13.53|-71.97|PE
++America/Lima|Cuzco=Cusco|-13.53|-71.97|PE
+ America/Lima|Trujillo (PE)|-8.11|-79.03|PE
+ America/Lima|Iquitos|-3.75|-73.25|PE
+ America/La_Paz|La Paz
+@@ -403,7 +404,7 @@ America/Santiago|Antofagasta|-23.65|-70.40|CL
+ America/Santiago|Puerto Montt|-41.47|-72.94|CL
+ America/Coyhaique|Coyhaique
+ America/Punta_Arenas|Punta Arenas
+-Pacific/Easter|Isla de Pascua
++Pacific/Easter|Isla de Pascua=Easter Island
+ America/Argentina/Cordoba|Córdoba (AR)
+ America/Argentina/Cordoba|Rosario|-32.95|-60.64|AR
+ America/Argentina/Buenos_Aires|La Plata|-34.92|-57.95|AR
+@@ -418,95 +419,95 @@ America/Argentina/San_Juan|San Juan (AR)
+ America/Argentina/Mendoza|Mendoza
+ America/Argentina/San_Luis|San Luis (AR)
+ America/Argentina/Rio_Gallegos|Río Gallegos
+-America/Sao_Paulo|Río de Janeiro|-22.91|-43.20|BR
++America/Sao_Paulo|Río de Janeiro=Rio de Janeiro|-22.91|-43.20|BR
+ America/Sao_Paulo|Brasilia|-15.79|-47.88|BR
+ America/Sao_Paulo|Belo Horizonte|-19.92|-43.94|BR
+ America/Sao_Paulo|Curitiba|-25.43|-49.27|BR
+ America/Sao_Paulo|Porto Alegre|-30.03|-51.23|BR
+ America/Sao_Paulo|Florianópolis|-27.60|-48.55|BR
+-America/Bahia|Salvador de Bahía
++America/Bahia|Salvador de Bahía=Salvador
+ America/Recife|Recife
+ America/Fortaleza|Fortaleza
+ America/Fortaleza|Natal|-5.79|-35.21|BR
+ America/Maceio|Maceió
+ America/Belem|Belém
+-America/Manaus|Manaos
++America/Manaus|Manaos=Manaus
+ America/Santarem|Santarém
+ America/Porto_Velho|Porto Velho
+ America/Boa_Vista|Boa Vista
+ America/Campo_Grande|Campo Grande
+ America/Cuiaba|Cuiabá
+-America/Rio_Branco|Río Branco
++America/Rio_Branco|Río Branco=Rio Branco
+ America/Noronha|Fernando de Noronha
+-America/Cayenne|Cayena
++America/Cayenne|Cayena=Cayenne
+ America/Paramaribo|Paramaribo
+ America/Guyana|Georgetown
+ Atlantic/Stanley|Stanley
+-Atlantic/South_Georgia|Georgia del Sur
++Atlantic/South_Georgia|Georgia del Sur=South Georgia
+ # Africa
+ Africa/Casablanca|Casablanca
+ Africa/Casablanca|Rabat|34.02|-6.84|MA
+ Africa/Casablanca|Marrakech|31.63|-8.00|MA
+ Africa/Casablanca|Fez|34.03|-5.00|MA
+-Africa/Casablanca|Tánger|35.77|-5.80|MA
++Africa/Casablanca|Tánger=Tangier|35.77|-5.80|MA
+ Africa/Casablanca|Agadir|30.42|-9.60|MA
+-Africa/El_Aaiun|El Aaiún
+-Africa/Algiers|Argel
+-Africa/Algiers|Orán|35.70|-0.63|DZ
+-Africa/Tunis|Túnez
+-Africa/Tripoli|Trípoli
+-Africa/Tripoli|Bengasi|32.12|20.09|LY
+-Africa/Cairo|Alejandría|31.20|29.92|EG
++Africa/El_Aaiun|El Aaiún=Laayoune
++Africa/Algiers|Argel=Algiers
++Africa/Algiers|Orán=Oran|35.70|-0.63|DZ
++Africa/Tunis|Túnez=Tunis
++Africa/Tripoli|Trípoli=Tripoli
++Africa/Tripoli|Bengasi=Benghazi|32.12|20.09|LY
++Africa/Cairo|Alejandría=Alexandria|31.20|29.92|EG
+ Africa/Cairo|Luxor|25.69|32.64|EG
+-Africa/Cairo|Asuán|24.09|32.90|EG
+-Africa/Khartoum|Jartum
+-Africa/Juba|Yuba
+-Africa/Nouakchott|Nuakchot
++Africa/Cairo|Asuán=Aswan|24.09|32.90|EG
++Africa/Khartoum|Jartum=Khartoum
++Africa/Juba|Yuba=Juba
++Africa/Nouakchott|Nuakchot=Nouakchott
+ Africa/Dakar|Dakar
+ Africa/Banjul|Banjul
+-Africa/Bissau|Bisáu
+-Africa/Conakry|Conakri
++Africa/Bissau|Bisáu=Bissau
++Africa/Conakry|Conakri=Conakry
+ Africa/Freetown|Freetown
+ Africa/Monrovia|Monrovia
+ Africa/Bamako|Bamako
+-Africa/Bamako|Tombuctú|16.77|-3.01|ML
+-Africa/Ouagadougou|Uagadugú
+-Africa/Abidjan|Abiyán
+-Africa/Accra|Acra
++Africa/Bamako|Tombuctú=Timbuktu|16.77|-3.01|ML
++Africa/Ouagadougou|Uagadugú=Ouagadougou
++Africa/Abidjan|Abiyán=Abidjan
++Africa/Accra|Acra=Accra
+ Africa/Lome|Lomé
+-Africa/Porto-Novo|Portonovo
++Africa/Porto-Novo|Portonovo=Porto-Novo
+ Africa/Niamey|Niamey
+-Africa/Lagos|Abuya|9.06|7.49|NG
++Africa/Lagos|Abuya=Abuja|9.06|7.49|NG
+ Africa/Lagos|Kano|12.00|8.52|NG
+-Africa/Ndjamena|Yamena
++Africa/Ndjamena|Yamena=N'Djamena
+ Africa/Bangui|Bangui
+-Africa/Douala|Duala
+-Africa/Douala|Yaundé|3.87|11.52|CM
++Africa/Douala|Duala=Douala
++Africa/Douala|Yaundé=Yaoundé|3.87|11.52|CM
+ Africa/Malabo|Malabo
+ Africa/Malabo|Bata|1.86|9.77|GQ
+-Africa/Sao_Tome|Santo Tomé
++Africa/Sao_Tome|Santo Tomé=São Tomé
+ Africa/Libreville|Libreville
+ Africa/Brazzaville|Brazzaville
+-Africa/Kinshasa|Kinsasa
++Africa/Kinshasa|Kinsasa=Kinshasa
+ Africa/Lubumbashi|Lubumbashi
+ Africa/Luanda|Luanda
+-Africa/Addis_Ababa|Adís Abeba
++Africa/Addis_Ababa|Adís Abeba=Addis Ababa
+ Africa/Asmara|Asmara
+-Africa/Djibouti|Yibuti
+-Africa/Mogadishu|Mogadiscio
++Africa/Djibouti|Yibuti=Djibouti
++Africa/Mogadishu|Mogadiscio=Mogadishu
+ Africa/Nairobi|Mombasa|-4.05|39.67|KE
+ Africa/Kampala|Kampala|0.32|32.58|UG
+ Africa/Kigali|Kigali
+-Africa/Bujumbura|Buyumbura
+-Africa/Dar_es_Salaam|Dar es-Salam
+-Africa/Dar_es_Salaam|Zanzíbar|-6.16|39.20|TZ
++Africa/Bujumbura|Buyumbura=Bujumbura
++Africa/Dar_es_Salaam|Dar es-Salam=Dar es Salaam
++Africa/Dar_es_Salaam|Zanzíbar=Zanzibar|-6.16|39.20|TZ
+ Africa/Lusaka|Lusaka
+ Africa/Harare|Harare
+ Africa/Blantyre|Blantyre
+ Africa/Maputo|Maputo
+ Africa/Gaborone|Gaborone
+ Africa/Windhoek|Windhoek
+-Africa/Johannesburg|Ciudad del Cabo|-33.93|18.42|ZA
++Africa/Johannesburg|Ciudad del Cabo=Cape Town|-33.93|18.42|ZA
+ Africa/Johannesburg|Durban|-29.86|31.02|ZA
+ Africa/Johannesburg|Pretoria|-25.75|28.19|ZA
+ Africa/Maseru|Maseru|-29.31|27.48|LS
+@@ -520,114 +521,114 @@ Indian/Mahe|Victoria
+ Atlantic/Cape_Verde|Praia
+ Atlantic/St_Helena|Jamestown
+ # Asia
+-Asia/Jerusalem|Jerusalén
++Asia/Jerusalem|Jerusalén=Jerusalem
+ Asia/Jerusalem|Tel Aviv|32.08|34.78|IL
+ Asia/Jerusalem|Haifa|32.79|34.99|IL
+ Asia/Gaza|Gaza
+-Asia/Hebron|Hebrón
+-Asia/Hebron|Belén|31.70|35.20|PS
++Asia/Hebron|Hebrón=Hebron
++Asia/Hebron|Belén=Bethlehem|31.70|35.20|PS
+ Asia/Beirut|Beirut
+-Asia/Damascus|Damasco
+-Asia/Damascus|Alepo|36.20|37.16|SY
+-Asia/Amman|Ammán
++Asia/Damascus|Damasco=Damascus
++Asia/Damascus|Alepo=Aleppo|36.20|37.16|SY
++Asia/Amman|Ammán=Amman
+ Asia/Amman|Petra|30.32|35.48|JO
+-Asia/Baghdad|Bagdad
++Asia/Baghdad|Bagdad=Baghdad
+ Asia/Baghdad|Mosul|36.34|43.13|IQ
+-Asia/Kuwait|Kuwait
+-Asia/Riyadh|Riad
+-Asia/Riyadh|La Meca|21.43|39.83|SA
++Asia/Kuwait|Kuwait=Kuwait City
++Asia/Riyadh|Riad=Riyadh
++Asia/Riyadh|La Meca=Mecca|21.43|39.83|SA
+ Asia/Riyadh|Medina|24.47|39.61|SA
+-Asia/Riyadh|Yeda|21.54|39.17|SA
+-Asia/Aden|Adén|12.79|45.03|YE
+-Asia/Aden|Saná|15.35|44.21|YE
+-Asia/Muscat|Mascate|23.59|58.41|OM
+-Asia/Dubai|Abu Dabi|24.45|54.38|AE
++Asia/Riyadh|Yeda=Jeddah|21.54|39.17|SA
++Asia/Aden|Adén=Aden|12.79|45.03|YE
++Asia/Aden|Saná=Sanaa|15.35|44.21|YE
++Asia/Muscat|Mascate=Muscat|23.59|58.41|OM
++Asia/Dubai|Abu Dabi=Abu Dhabi|24.45|54.38|AE
+ Asia/Qatar|Doha
+ Asia/Bahrain|Manama|26.23|50.58|BH
+-Asia/Tehran|Isfahán|32.65|51.67|IR
++Asia/Tehran|Isfahán=Isfahan|32.65|51.67|IR
+ Asia/Tehran|Shiraz|29.61|52.54|IR
+-Asia/Baku|Bakú
+-Asia/Yerevan|Ereván
+-Asia/Tbilisi|Tiflis
+-Asia/Yekaterinburg|Ekaterimburgo
++Asia/Baku|Bakú=Baku
++Asia/Yerevan|Ereván=Yerevan
++Asia/Tbilisi|Tiflis=Tbilisi
++Asia/Yekaterinburg|Ekaterimburgo=Yekaterinburg
+ Asia/Omsk|Omsk
+ Asia/Novosibirsk|Novosibirsk
+ Asia/Tomsk|Tomsk
+ Asia/Krasnoyarsk|Krasnoyarsk
+ Asia/Irkutsk|Irkutsk
+-Asia/Chita|Chitá
++Asia/Chita|Chitá=Chita
+ Asia/Yakutsk|Yakutsk
+ Asia/Vladivostok|Vladivostok
+-Asia/Magadan|Magadán
+-Asia/Sakhalin|Sajalín
++Asia/Magadan|Magadán=Magadan
++Asia/Sakhalin|Sajalín=Sakhalin
+ Asia/Kamchatka|Kamchatka
+-Asia/Anadyr|Anádyr
++Asia/Anadyr|Anádyr=Anadyr
+ Asia/Almaty|Almaty
+-Asia/Almaty|Astaná|51.17|71.43|KZ
++Asia/Almaty|Astaná=Astana|51.17|71.43|KZ
+ Asia/Aqtobe|Aktobe
+ Asia/Aqtau|Aktau|43.65|51.17|KZ
+-Asia/Tashkent|Taskent|41.30|69.24|UZ
+-Asia/Samarkand|Samarcanda|39.65|66.96|UZ
+-Asia/Samarkand|Bujará|39.77|64.42|UZ
+-Asia/Ashgabat|Asjabad
+-Asia/Dushanbe|Dusambé
+-Asia/Bishkek|Biskek
++Asia/Tashkent|Taskent=Tashkent|41.30|69.24|UZ
++Asia/Samarkand|Samarcanda=Samarkand|39.65|66.96|UZ
++Asia/Samarkand|Bujará=Bukhara|39.77|64.42|UZ
++Asia/Ashgabat|Asjabad=Ashgabat
++Asia/Dushanbe|Dusambé=Dushanbe
++Asia/Bishkek|Biskek=Bishkek
+ Asia/Kabul|Kabul
+ Asia/Karachi|Lahore|31.55|74.34|PK
+ Asia/Karachi|Islamabad|33.72|73.04|PK
+-Asia/Kolkata|Calcuta
+-Asia/Kolkata|Nueva Delhi|28.61|77.21|IN
+-Asia/Kolkata|Bangalore|12.97|77.59|IN
++Asia/Kolkata|Calcuta=Kolkata
++Asia/Kolkata|Nueva Delhi=New Delhi|28.61|77.21|IN
++Asia/Kolkata|Bangalore=Bengaluru|12.97|77.59|IN
+ Asia/Kolkata|Chennai|13.09|80.27|IN
+ Asia/Kolkata|Hyderabad|17.38|78.46|IN
+ Asia/Kolkata|Ahmedabad|23.03|72.59|IN
+ Asia/Kolkata|Jaipur|26.92|75.79|IN
+ Asia/Kolkata|Agra|27.18|78.02|IN
+-Asia/Kolkata|Benarés|25.32|83.01|IN
++Asia/Kolkata|Benarés=Varanasi|25.32|83.01|IN
+ Asia/Colombo|Colombo
+ Indian/Maldives|Malé
+-Asia/Thimphu|Timbu
+-Asia/Yangon|Rangún
++Asia/Thimphu|Timbu=Thimphu
++Asia/Yangon|Rangún=Yangon
+ Asia/Yangon|Mandalay|21.97|96.08|MM
+ Asia/Bangkok|Chiang Mai|18.79|98.98|TH
+ Asia/Bangkok|Phuket|7.89|98.40|TH
+-Asia/Vientiane|Vientián
++Asia/Vientiane|Vientián=Vientiane
+ Asia/Vientiane|Luang Prabang|19.89|102.13|LA
+-Asia/Phnom_Penh|Nom Pen
+-Asia/Phnom_Penh|Siem Riep|13.36|103.86|KH
+-Asia/Ho_Chi_Minh|Ho Chi Minh
+-Asia/Bangkok|Hanói|21.03|105.85|VN
++Asia/Phnom_Penh|Nom Pen=Phnom Penh
++Asia/Phnom_Penh|Siem Riep=Siem Reap|13.36|103.86|KH
++Asia/Ho_Chi_Minh|Ho Chi Minh=Ho Chi Minh City
++Asia/Bangkok|Hanói=Hanoi|21.03|105.85|VN
+ Asia/Kuala_Lumpur|Kuala Lumpur
+ Asia/Kuching|Kuching
+-Asia/Brunei|Brunéi
+-Asia/Jakarta|Yakarta
++Asia/Brunei|Brunéi=Brunei
++Asia/Jakarta|Yakarta=Jakarta
+ Asia/Jakarta|Surabaya|-7.25|112.75|ID
+ Asia/Pontianak|Pontianak
+-Asia/Makassar|Makasar
++Asia/Makassar|Makasar=Makassar
+ Asia/Makassar|Bali|-8.65|115.22|ID
+ Asia/Jayapura|Jayapura
+ Asia/Dili|Dili
+-Asia/Manila|Cebú|10.32|123.89|PH
++Asia/Manila|Cebú=Cebu|10.32|123.89|PH
+ Asia/Manila|Davao|7.07|125.61|PH
+-Asia/Shanghai|Shanghái
+-Asia/Shanghai|Cantón|23.13|113.26|CN
++Asia/Shanghai|Shanghái=Shanghai
++Asia/Shanghai|Cantón=Guangzhou|23.13|113.26|CN
+ Asia/Shanghai|Shenzhen|22.54|114.06|CN
+ Asia/Shanghai|Chengdu|30.67|104.07|CN
+ Asia/Shanghai|Chongqing|29.56|106.55|CN
+ Asia/Shanghai|Wuhan|30.59|114.30|CN
+ Asia/Shanghai|Xi'an|34.26|108.94|CN
+-Asia/Shanghai|Nankín|32.06|118.78|CN
++Asia/Shanghai|Nankín=Nanjing|32.06|118.78|CN
+ Asia/Shanghai|Hangzhou|30.27|120.16|CN
+ Asia/Shanghai|Tianjin|39.14|117.18|CN
+ Asia/Shanghai|Harbin|45.75|126.65|CN
+ Asia/Shanghai|Lhasa|29.65|91.10|CN
+-Asia/Urumqi|Urumchi
+-Asia/Macau|Macao
+-Asia/Taipei|Taipéi
++Asia/Urumqi|Urumchi=Urumqi
++Asia/Macau|Macao=Macau
++Asia/Taipei|Taipéi=Taipei
+ Asia/Taipei|Kaohsiung|22.62|120.31|TW
+-Asia/Ulaanbaatar|Ulán Bator
++Asia/Ulaanbaatar|Ulán Bator=Ulaanbaatar
+ Asia/Hovd|Hovd
+-Asia/Pyongyang|Pionyang
++Asia/Pyongyang|Pionyang=Pyongyang
+ Asia/Seoul|Busan|35.18|129.08|KR
+ Asia/Seoul|Incheon|37.46|126.71|KR
+ Asia/Seoul|Daegu|35.87|128.60|KR
+@@ -635,7 +636,7 @@ Asia/Seoul|Daejeon|36.35|127.38|KR
+ Asia/Seoul|Gwangju|35.16|126.85|KR
+ Asia/Seoul|Jeju|33.50|126.53|KR
+ Asia/Tokyo|Osaka|34.69|135.50|JP
+-Asia/Tokyo|Kioto|35.01|135.77|JP
++Asia/Tokyo|Kioto=Kyoto|35.01|135.77|JP
+ Asia/Tokyo|Nagoya|35.18|136.91|JP
+ Asia/Tokyo|Sapporo|43.06|141.35|JP
+ Asia/Tokyo|Fukuoka|33.59|130.40|JP
+@@ -661,9 +662,9 @@ Pacific/Chatham|Chatham
+ Pacific/Port_Moresby|Port Moresby
+ Pacific/Guadalcanal|Honiara|-9.43|159.95|SB
+ Pacific/Efate|Port Vila
+-Pacific/Noumea|Numea
++Pacific/Noumea|Numea=Nouméa
+ Pacific/Fiji|Suva
+-Pacific/Tongatapu|Nukualofa
++Pacific/Tongatapu|Nukualofa=Nuku'alofa
+ Pacific/Apia|Apia
+ Pacific/Pago_Pago|Pago Pago
+ Pacific/Niue|Niue
+@@ -672,8 +673,8 @@ Pacific/Tahiti|Papeete
+ Pacific/Marquesas|Marquesas
+ Pacific/Pitcairn|Pitcairn
+ Pacific/Guam|Guam
+-Pacific/Saipan|Saipán
+-Pacific/Palau|Palaos
++Pacific/Saipan|Saipán=Saipan
++Pacific/Palau|Palaos=Palau
+ Pacific/Pohnpei|Pohnpei
+ Pacific/Chuuk|Chuuk
+ Pacific/Majuro|Majuro
+@@ -686,9 +687,9 @@ Pacific/Fakaofo|Tokelau
+ Pacific/Wallis|Mata-Utu
+ Pacific/Midway|Midway
+ Pacific/Wake|Wake
+-Indian/Christmas|Isla de Navidad
+-Indian/Cocos|Islas Cocos
+-Indian/Chagos|Diego García
++Indian/Christmas|Isla de Navidad=Christmas Island
++Indian/Cocos|Islas Cocos=Cocos Islands
++Indian/Chagos|Diego García=Diego Garcia
+ Indian/Kerguelen|Kerguelen
+ Antarctica/Vostok|Vostok
+ Antarctica/Troll|Troll
+diff --git a/weird-clock-gba/tools/gen_fonts.py b/weird-clock-gba/tools/gen_fonts.py
+index 2f71840..75ffca0 100644
+--- a/weird-clock-gba/tools/gen_fonts.py
++++ b/weird-clock-gba/tools/gen_fonts.py
+@@ -41,7 +41,8 @@ SERIF = "/usr/share/fonts/truetype/noto/NotoSerif-%s.ttf"
+ 
+ ASCII = "".join(chr(c) for c in range(32, 127))
+ SPANISH = "ÁÉÍÓÚÜÑáãéíóúüñ¿¡ºª°·–—…‹›×−′″"
+-ALL = ASCII + SPANISH
++OTHERS = "Åçöø"                           # that the places' names have as well
++ALL = ASCII + SPANISH + OTHERS
+ DIGITS = "0123456789"
+ 
+ # name, file, size in pixels, phases, characters
+@@ -56,9 +57,9 @@ FACES = [
+     ("F_BOLD", ROBOTO % "Bold", 12.66, 4, ALL),
+     # The dial's: numerals of 0.16 of a radius of 74 pixels, as Android.
+     ("F_NUM", ROBOTO % "Regular", 12.0, 4, DIGITS + "IVX"),
+-    # Times one reads from across the table; and the sums of an alarm that
+-    # has to be earned.
+-    ("F_MID", ROBOTO % "Regular", 21.1, 4, DIGITS + ":-.,'\"hms +×√=x?"),
++    # Times one reads from across the table, and which half of the day the
++    # largest are in; and the sums of an alarm that has to be earned.
++    ("F_MID", ROBOTO % "Regular", 21.1, 4, DIGITS + ":-.,'\"hmsap +×√=x?"),
+     ("F_BIG", ROBOTO % "Regular", 45.0, 1, DIGITS + ":- "),
+     # What is cut in stone, upright: the sundial's hours.
+     ("F_CUT", SERIF % "Bold", 8.0, 4, "ABCDEFGHIJKLMNOPQRSTUVWXYZ "),
+@@ -519,7 +520,8 @@ def main():
+     emit(out, "F_MOTTO", list(range(1, len(rows) + 1)), rows, [0] * len(rows), 1, 0)
+     low = DIAL_R * .84 * .885
+     rows = [straight("SEPTENTRIO", SERIF % "Bold", 6.72, 0, low, 0), straight("MERIDIES", SERIF % "Bold", 6.72, 0, low, 0),
+-            straight("CHEATER", ROBOTO % "Bold", 19.8, 0, 0, -18)]
++            straight("¡TRAMPOSO!", ROBOTO % "Bold", 17.66, 0, 0, -18), straight("CHEATER!", ROBOTO % "Bold", 17.66, 0, 0, -18),
++            straight("Weird Clock", ROBOTO % "Bold", 26, 0, 0, 0)]
+     emit(out, "F_ENGRAVED", list(range(1, len(rows) + 1)), rows, [0] * len(rows), 1, 0)
+     rows = moons(*MOON, MOON_AGES)
+     emit(out, "F_MOON", list(range(1, len(rows) + 1)), rows, [0] * len(rows), 1, 0)
+@@ -545,7 +547,7 @@ def main():
+                  "#define MOTTOES %d\n#define MOTTO_R %d\n#define RING_TURNS %d\n"
+                  "/* F_MOON's: the whole moon, and from there what is lit of it by its age. */\n"
+                  "enum { MOON_WHOLE = 1, MOON_NEW, MOON_AGES = %d };\n"
+-                 "enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER };\n#endif\n"
++                 "enum { ENGRAVED_NORTH = 1, ENGRAVED_SOUTH, ENGRAVED_CHEATER, ENGRAVED_CHEATER_EN, ENGRAVED_NAME };\n#endif\n"
+                  % (",\n       ".join(names), ",\n       ".join(keys), ",\n       ".join(bell_),
+                     len(MOTTOES), DIAL_R, RING_TURNS, MOON_AGES))
+     with open(sys.argv[2], "wb") as fh:
+diff --git a/weird-clock-gba/tools/gen_places.py b/weird-clock-gba/tools/gen_places.py
+index fb7e77a..2d9c35a 100644
+--- a/weird-clock-gba/tools/gen_places.py
++++ b/weird-clock-gba/tools/gen_places.py
+@@ -3,8 +3,11 @@
+ time zone database, and tests/placeref.h, what Python's own reading of that
+ database says the offsets are, to check ours against.
+ 
+-    gen_places.py [ZONEINFO]      default /usr/share/zoneinfo
++    gen_places.py ZONEINFO
+ 
++ZONEINFO is where the zone files are, in the short form (zic -b slim) that
++Python's tzdata package has them in, and Debian's /usr/share/zoneinfo not:
++    pip install --target DIR tzdata; gen_places.py DIR/tzdata/zoneinfo
+ By hand, when there is a new tzdata or a new city; what it writes is kept.
+ The rules are taken from the line of text every zone file ends in, a POSIX
+ TZ string ("CET-1CEST,M3.5.0,M10.5.0/3"): what holds from the last change
+@@ -19,7 +22,9 @@ import sys
+ import unicodedata
+ 
+ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+-ZONEINFO = sys.argv[1] if len(sys.argv) > 1 else '/usr/share/zoneinfo'
++if len(sys.argv) != 2:
++    sys.exit(__doc__)
++ZONEINFO = sys.argv[1]
+ EPOCH = 946684800                        # 2000-01-01, UNIX time
+ FROM = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc).timestamp()
+ 
+@@ -70,6 +75,24 @@ COUNTRY = {
+     'VU': 'Vanuatu', 'WF': 'Wallis y Futuna', 'WS': 'Samoa', 'YE': 'Yemen', 'YT': 'Mayotte', 'ZA': 'Sudáfrica',
+     'ZM': 'Zambia', 'ZW': 'Zimbabue',
+ }
++# And in English, where the database's own list of them (iso3166.tab) says it
++# at more length, or as nobody does.
++IN_ENGLISH = {
++    'AE': 'UAE', 'AG': 'Antigua and Barbuda', 'AS': 'American Samoa', 'BA': 'Bosnia', 'BL': 'Saint Barthélemy',
++    'BQ': 'Dutch Caribbean', 'CC': 'Cocos Islands', 'CD': 'DR Congo', 'CG': 'Congo', 'CI': 'Ivory Coast',
++    'CZ': 'Czechia', 'GB': 'United Kingdom', 'GS': 'South Georgia', 'HK': 'China', 'IO': 'Indian Ocean',
++    'KN': 'Saint Kitts', 'KP': 'North Korea', 'KR': 'South Korea', 'LC': 'Saint Lucia', 'MF': 'Saint Martin',
++    'MM': 'Myanmar', 'MO': 'China', 'MP': 'Northern Marianas', 'PM': 'Saint Pierre and Miquelon',
++    'PN': 'Pitcairn Islands', 'SH': 'Saint Helena', 'SJ': 'Svalbard', 'ST': 'São Tomé', 'SX': 'Saint Martin',
++    'SZ': 'Eswatini', 'TC': 'Turks and Caicos', 'TF': 'French Southern Lands', 'TT': 'Trinidad and Tobago',
++    'UM': 'United States', 'VC': 'Saint Vincent', 'VG': 'Virgin Islands', 'VI': 'Virgin Islands',
++    'WF': 'Wallis and Futuna', 'WS': 'Samoa',
++}
++# Where the hours are written out of twelve: what the CLDR (48) has first.
++TWELVE = set("""
++    AE AG AL AR AS AU BB BD BH BM BN BO BS BT CA CL CO CR CU CY DJ DM DO DZ EC EG EH ER ET FJ FM GD GH GM GR GT GU GY
++    HK HN IN IQ JM JO KH KI KN KP KR KW KY LB LC LR LS LY MH MO MP MR MW MX MY NA NI NZ OM PA PE PG PH PK PR PS PW PY
++    QA SA SB SD SG SL SO SS SV SY SZ TC TD TN TO TT TW UM US UY VC VE VG VI VU WS YE ZM""".split())
+ 
+ 
+ def degrees(s):
+@@ -127,11 +150,12 @@ def rule_of(tz):
+     return std, (on, off, summer - std)
+ 
+ 
+-def plain(s):
+-    """What it is put in order by: Spanish, without accents or signs."""
++def plain(s, english=0):
++    """What it is put in order by: without accents or signs, but for the
++    Spanish letter that has one."""
+     out = ''
+     for c in unicodedata.normalize('NFC', s.lower()):
+-        if c == 'ñ':
++        if c == 'ñ' and not english:
+             out += 'n~'
+         elif c == 'ø':
+             out += 'o'
+@@ -147,6 +171,9 @@ def main():
+         if not line.startswith('#'):
+             f = line.rstrip('\n').split('\t')
+             tab[f[2]] = (f[0], degrees(f[1]))
++    english = dict(line.rstrip('\n').split('\t') for line in open(os.path.join(ZONEINFO, 'iso3166.tab'), encoding='utf-8')
++                   if not line.startswith('#'))
++    english.update(IN_ENGLISH)
+     first = None
+     for line in open(os.path.join(ROOT, 'tools/cities.txt'), encoding='utf-8'):
+         line = line.rstrip('\n')
+@@ -159,8 +186,10 @@ def main():
+             country, (lat, lon) = tab[f[0]]
+         else:
+             lat, lon, country = round(float(f[2]) * 100), round(float(f[3]) * 100), f[4]
+-        places.append((f[1], lat, lon, f[0], country))
+-    assert len({p[0] for p in places}) == len(places)
++        names = f[1].split('=')
++        places.append(((names[0], names[-1]), lat, lon, f[0], country))
++    for tongue in (0, 1):
++        assert len({p[0][tongue] for p in places}) == len(places)
+ 
+     # The rules, each once; the changes written out, where they are.
+     rules, jumps = [None], []
+@@ -183,12 +212,18 @@ def main():
+         if rule not in rules:
+             rules.append(rule)
+         zones[z] = (std, rules.index(rule))
+-    lands = sorted({COUNTRY[p[4]] for p in places}, key=plain)
++    def land(c):
++        return COUNTRY[c], english[c], int(c in TWELVE)
++    lands = sorted({land(p[4]) for p in places}, key=lambda c: (plain(c[0]), c))
+ 
+-    order = sorted(range(len(places)), key=lambda i: plain(places[i][0]))
+-    letters = {}
+-    for at, i in enumerate(order):
+-        letters.setdefault(plain(places[i][0])[0].upper(), at)
++    # In each language, the order of its names, and where each letter starts.
++    orders = []
++    for tongue in (0, 1):
++        order = sorted(range(len(places)), key=lambda i: plain(places[i][0][tongue], tongue))
++        letters = {}
++        for at, i in enumerate(order):
++            letters.setdefault(plain(places[i][0][tongue], tongue)[0].upper(), at)
++        orders.append((order, letters))
+     # The tour of the world: the first of them, from west to east, with only
+     # one of the Spanish.
+     tour = sorted((i for i in range(first) if places[i][4] != 'ES' or i == 0), key=lambda i: places[i][2])
+@@ -202,9 +237,9 @@ def main():
+         w = f.write
+         w('/* placetab.h: made by tools/gen_places.py from tools/cities.txt and the IANA\n'
+           ' * time zone database, version %s. Not by hand. */\n\n' % version)
+-        w('static const char *const COUNTRIES[] = {\n')
++        w('static const struct { const char *names[LANGUAGES]; u8 twelve; } COUNTRIES[] = {\n')
+         for c in lands:
+-            w('    "%s",\n' % c)
++            w('    {{"%s", "%s"}, %d},\n' % c)
+         w('};\n\nstatic const DstRule RULES[] = {\n')
+         for r in rules:
+             if not r:
+@@ -219,12 +254,18 @@ def main():
+         w('\n};\n\nconst Place PLACES[] = {\n')
+         for name, lat, lon, zone, c in places:
+             std, r = zones[zone]
+-            w('    {"%s", %d, %d, %d, %d, %d},\n' % (name, lat, lon, std, r, lands.index(COUNTRY[c])))
+-        w('};\n\nconst u16 PLACE_ORDER[] = {')
+-        for i, j in enumerate(order):
+-            w('%s%d,' % ('\n    ' if i % 16 == 0 else ' ', j))
+-        w('\n};\n\nconst char PLACE_LETTERS[] = "%s";\nconst u16 PLACE_AT[] = {%s, %d};\n' % (
+-            ''.join(letters), ', '.join(str(v) for v in letters.values()), len(order)))
++            w('    {{"%s", "%s"}, %d, %d, %d, %d, %d},\n' % (
++                name + (lat, lon, std, r, lands.index(land(c)))))
++        w('};\n')
++        for (order, letters), tongue in zip(orders, ('ES', 'EN')):
++            w('\nstatic const u16 ORDER_%s[] = {' % tongue)
++            for i, j in enumerate(order):
++                w('%s%d,' % ('\n    ' if i % 16 == 0 else ' ', j))
++            w('\n};\nstatic const u16 AT_%s[] = {%s, %d};\n' % (
++                tongue, ', '.join(str(v) for v in letters.values()), len(order)))
++        w('\nconst u16 *const PLACE_ORDER[LANGUAGES] = {ORDER_ES, ORDER_EN};\n'
++          'const char *const PLACE_LETTERS[LANGUAGES] = {"%s", "%s"};\n'
++          'const u16 *const PLACE_AT[LANGUAGES] = {AT_ES, AT_EN};\n' % tuple(''.join(l) for _, l in orders))
+         w('\nstatic const u8 TOUR[] = {%s};\n' % ', '.join(str(i) for i in tour))
+ 
+     # What the offsets are, as Python reads them: a winter's and a summer's
+@@ -244,7 +285,7 @@ def main():
+         w('#define REF_JAN %du\n#define REF_JUL %du\n' % (jan, jul))
+         w('static const short REF_YEAR[][2] = {\n')
+         for p in places:
+-            w('    {%d, %d},   /* %s */\n' % (offset(p[3], jan), offset(p[3], jul), p[0]))
++            w('    {%d, %d},   /* %s */\n' % (offset(p[3], jan), offset(p[3], jul), p[0][0]))
+         w('};\n\n/* place, UTC, minutes: the second before a change, and the change. */\n')
+         w('static const struct { short place; u32 at; short is; } REF_CHANGE[] = {\n')
+         done = set()
