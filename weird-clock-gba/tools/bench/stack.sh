@@ -29,8 +29,8 @@ walk alarms "face=0" $SOON 400 $(T r 90) $(T t 60) $D $D $D $D $(T a 60) $(T a 2
 walk settings "face=0" $SOON 400 $(T t 90) $(T R 40) $(T r 60) $D $M $(T R 40) $(T r 40) $(T R 40) $D $M $(T R 40) $(T R 40) $D $(T a 90) $(T R 40) $(T u 40) $(T b 60) $(T s 90) $(T b 60) $(T b 90)
 walk cities "face=0 city=Tokio city=Lima" 2026-06-21T14:14:00 400 $CAL $(T R 200) $(T R 200) $(T R 200) $(T a 200)
 walk digits "face=1 digital_style=1" $SOON 400 $(T d 200) $(T d 200) $CAL $SW
-walk sundial "face=2" 2026-06-21T17:42:00 400 $(T a 200) $(T u 200) $(T b 200) $CAL $(T s 90) $(T a 200) +u 30 -u 60 $(T s 90)
-walk night "face=2" $SOON 400 $(T u 200) $(T b 200) $(T s 90) $(T s 90)
+walk sundial "face=2" 2026-06-21T17:42:00 400 $(T a 200) +u 200 -u 200 +a $(T u 10) -a 200 $(T b 200) $CAL $(T s 90) $(T a 200) +u 30 -u 60 $(T s 90)
+walk night "face=2" $SOON 400 +d 200 -d 200 +a $(T u 10) -a 200 $(T b 200) $(T s 90) $(T s 90)
 walk earth "face=3 city=Tokio city=Lima" 2026-06-21T17:42:00 400 $(T a 200) $(T a 200) $(T u 200) $(T b 200) $CAL $SW
 walk globe "face=3 hemi_view=2 city=Tokio city=Lima" 2026-06-21T17:41:30 400 +a +r 60 -r +u 40 -u -a 200 $(T a 200) $(T b 200) +a +l 60 -l +d 30 -d -a 900
 walk moon "face=5" $SOON 400 +u 90 -u 60 $(T a 300) $(T b 400) $CAL $SW

@@ -36,7 +36,8 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
   cuenta atrás.
 - [x] Editor de alarma: ↑ ↓ cambian de campo y ← → el valor.
 - [x] Teclado: B borra y A escribe, bien; pensar otra vez L, R y SELECT.
-- [ ] Reloj de sol: que cambiar de ciudad no sea tan fácil como ↑ ↓.
+- [x] Reloj de sol: que cambiar de ciudad no sea tan fácil como ↑ ↓. Ahora es A mantenida
+  con ↑ ↓; y ↑ ↓ solas hacen correr el día, que al soltarlas vuelve a su hora.
 
 **Alarmas**
 

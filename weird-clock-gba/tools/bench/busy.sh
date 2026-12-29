@@ -22,6 +22,8 @@ run clock-digital      +R busy:60 -R
 run digital            $(T R 200) busy:180
 run digital-sundial    $(T R 200) +R busy:90 -R
 run sundial            $(T R 200) $(T R 200) busy:120
+run sundial-day        $(T R 200) $(T R 200) +u busy:240 -u
+run sundial-city       $(T R 200) $(T R 200) +a $(T u 10) -a busy:60
 run sundial-earth      $(T R 200) $(T R 200) +R busy:60 -R
 run earth              $(T R 200) $(T R 200) $(T R 200) busy:120
 run earth-turned       $(T R 200) $(T R 200) $(T R 200) +a +r 10 busy:60 -r -a

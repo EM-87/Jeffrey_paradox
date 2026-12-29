@@ -32,11 +32,6 @@ typedef struct {
 
 enum { SC_EDITING, SC_SAVE, SC_CANCEL };
 
-/* How many minutes the hand goes at a time, held so long: one, and once it
- * has been spinning a while, five, so that half a day round is a few seconds
- * and not twelve. */
-int minute_step(int held);
-
 /* Opens on the time it is now, seconds dropped. */
 void setclock_open(SetClock *s, u32 now);
 /* One frame: the buttons held and the ones just pressed. Returns

@@ -11,7 +11,10 @@ void setclock_open(SetClock *s, u32 now)
     s->f = (Fields){0};
 }
 
-int minute_step(int held) { return held >= 90 ? 5 : 1; }
+/* How many minutes the hand goes at a time, held so long: one, and once it
+ * has been spinning a while, five, so that half a day round is a few seconds
+ * and not twelve. */
+static int minute_step(int held) { return held >= 90 ? 5 : 1; }
 
 static u32 add(u32 secs, long long delta)
 {

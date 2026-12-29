@@ -1,10 +1,9 @@
 /* nocturnal.c — see nocturnal.h. Nocturnal.kt, standing (inHand null).
  *
- * The geometry in doubles once a minute: the precession and the sidereal
- * time, a dozen sines. The stars and the pixels in integers: each star's
- * J2000 direction in Q14 through the precession matrix in Q14, turned by
- * the sidereal time, and projected; the sky's glow by each pixel's
- * altitude, a division a pixel.
+ * Of a place and a day, once: each star's J2000 direction through the
+ * precession matrix, both in Q14, and projected; as the pole is in the
+ * middle, all that is left to do with it afterwards is to turn it by the
+ * sidereal time. The sky's glow by each pixel's altitude.
  */
 #include "nocturnal.h"
 #include "sundial.h"
@@ -12,6 +11,7 @@
 #include "text.h"
 #include "sun.h"
 #include "startab.h"
+#include "turns.h"
 #include <math.h>
 
 #define PI 3.14159265358979323846
@@ -34,6 +34,7 @@
 #define FIGURE_INK HEX(0xAFC4FF)
 
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
+#define Q8_(v) ((int)((v) * 256.0 + 0.5))        /* of what is known beforehand */
 
 static int q8(double v) { return (int)floor(v * 256.0 + 0.5); }
 static int q14(double v) { return (int)floor(v * 16384.0 + 0.5); }
@@ -86,74 +87,30 @@ static void precession(double t, double m[9])
         }
 }
 
-static double arm_of(const NightSky *s, const double m[9])
+/* The right ascension of the star that the arm goes through, of the date. */
+static double pointer(double lat, const double m[9])
 {
-    int p = s->lat >= 0 ? NORTH_POINTER : SOUTH_POINTER;
-    double v[3];
-    for (int i = 0; i < 3; i++)
-        v[i] = (m[i * 3] * STAR_XYZ[p][0] + m[i * 3 + 1] * STAR_XYZ[p][1] +
-                m[i * 3 + 2] * STAR_XYZ[p][2]) / 16384.0;
-    double h = noct_gmst(s->utc) + s->lon * RAD - atan2(v[1], v[0]);
-    double a = s->lat >= 0 ? -h : h;
-    return a - 2.0 * PI * floor(a / (2.0 * PI));
+    int p = lat >= 0 ? NORTH_POINTER : SOUTH_POINTER;
+    double v[2];
+    for (int i = 0; i < 2; i++)
+        v[i] = m[i * 3] * STAR_XYZ[p][0] + m[i * 3 + 1] * STAR_XYZ[p][1] + m[i * 3 + 2] * STAR_XYZ[p][2];
+    return atan2(v[1], v[0]);
 }
+
+/* From here on, of a turn (turns.h). The sidereal time of the place; and the
+ * arm, which is as far from that as the pointer is. */
+static u32 in_turns(double a) { return (u32)(long long)floor(a / (2.0 * PI) * 4294967296.0 + 0.5); }
+static u32 sidereal(const NightSky *s) { return in_turns(noct_gmst(s->utc) + s->lon * RAD); }
+static u32 arm_at(const NightSky *s, u32 lst, u32 ra) { return s->lat >= 0 ? ra - lst : lst - ra; }
 
 double noct_arm(const NightSky *s)
 {
     double m[9];
     precession(sun_centuries(s->utc), m);
-    return arm_of(s, m);
+    return arm_at(s, sidereal(s), in_turns(pointer(s->lat, m))) / 4294967296.0 * 2.0 * PI;
 }
 
 /* ---- drawing ------------------------------------------------------------- */
-
-/* A convex polygon, Q8 corners, each edge antialiased or, where it is
- * shared with another polygon, a hard half of the pixels (so the two meet
- * without a seam): hard[i] 1 takes d >= 0, 2 takes d > 0. */
-HOT_IN(PART_SUNDIAL) static void convex_rows(u16 *fb, const int (*p)[2], int n, const int *hard, const int *nx,
-                            const int *ny, Rect box, u16 c, int alpha);
-
-static void fill_convex(u16 *fb, const int (*p)[2], int n, const int *hard, u16 c, int alpha)
-{
-    int nx[6], ny[6], x0 = 1 << 30, x1 = -(1 << 30), y0 = 1 << 30, y1 = -(1 << 30);
-    /* Clockwise on the screen or not: the normals point in either way. */
-    long long area = 0;
-    for (int i = 0; i < n; i++) {
-        const int *a = p[i], *b = p[(i + 1) % n];
-        area += (long long)a[0] * b[1] - (long long)b[0] * a[1];
-    }
-    for (int i = 0; i < n; i++) {
-        const int *a = p[i], *b = p[(i + 1) % n];
-        double ex = b[0] - a[0], ey = b[1] - a[1], len = hypot(ex, ey);
-        double mx = -ey / len, my = ex / len;
-        if (area < 0) { mx = -mx; my = -my; }
-        nx[i] = q14(mx);
-        ny[i] = q14(my);
-        if (a[0] < x0) x0 = a[0];
-        if (a[0] > x1) x1 = a[0];
-        if (a[1] < y0) y0 = a[1];
-        if (a[1] > y1) y1 = a[1];
-    }
-    Rect box = {(x0 >> 8) - 1, (y0 >> 8) - 1, (x1 >> 8) + 2, (y1 >> 8) + 2};
-    NEEDS(PART_SUNDIAL);
-    convex_rows(fb, p, n, hard, nx, ny, box, c, alpha);
-}
-
-HOT_IN(PART_SUNDIAL) static void convex_rows(u16 *fb, const int (*p)[2], int n, const int *hard, const int *nx,
-                            const int *ny, Rect box, u16 c, int alpha)
-{
-    for (int y = box.y0; y < box.y1; y++)
-        for (int x = box.x0; x < box.x1; x++) {
-            int cov = 256;
-            for (int i = 0; i < n && cov; i++) {
-                int d = ((x * 256 + 128 - p[i][0]) * nx[i] + (y * 256 + 128 - p[i][1]) * ny[i]) >> 14;
-                int e = hard[i] == 1 ? (d >= 0 ? 256 : 0) : hard[i] == 2 ? (d > 0 ? 256 : 0)
-                                                          : clamp256(d + 128);
-                if (e < cov) cov = e;
-            }
-            if (cov) fb[y * SCR_W + x] = blend(fb[y * SCR_W + x], c, cov * alpha >> 8);
-        }
-}
 
 /* The window: the sky by each pixel's altitude, brighter to the horizon
  * by the airmass (skyPixels), and the ground under it. Facing the pole,
@@ -192,193 +149,229 @@ static void draw_window(u16 *fb, double lat)
     window_rows(fb, step, cphi >> 6, sphi >> 6);
 }
 
+/* What of the sky is of the place and the day: the stars that there are in
+ * the window, each where it is at no sidereal time, Q8 pixels right of the
+ * pole and up from it, and how far up it has to be not to be under the
+ * ground; which of them the figures' lines go between; and where the
+ * pointer is. */
+#define MOST_UP 240
+#define NONE 255
+typedef struct { short x, y, low, star; } Round;
+static Round sky[MOST_UP] EWRAM_BSS;
+static u8 ends[FIGURE_LINES][2] EWRAM_BSS;
+static u16 share[MAGS] EWRAM_BSS;            /* 64 over the square of a halo, Q16 */
+static int nsky;
+static u32 pointer_ra;
+
+static void work_out(const NightSky *s)
+{
+    static long long of_utc;
+    static double of_lat;
+    long long since = s->utc - of_utc;
+    if (nsky && s->lat == of_lat && since < 129600 && since > -129600) return;
+    of_utc = s->utc;
+    of_lat = s->lat;
+    double m[9];
+    precession(sun_centuries(s->utc), m);
+    pointer_ra = in_turns(pointer(s->lat, m));
+    int mq[9], side = s->lat >= 0 ? 1 : -1;
+    for (int i = 0; i < 9; i++) mq[i] = q14(m[i]);
+    int cphi = q14(cos(s->lat * RAD)), sphi = q14(sin(s->lat * RAD));
+    if (cphi < 1) cphi = 1;
+    int gq = q8(RW / tan(REACH / 2.0 * RAD));
+    const int edge = q14(cos((REACH + 1.0) * RAD)), rwq4 = (int)(RW * RW * 256.0);
+    for (int m = 0; m < MAGS; m++) share[m] = (u16)((64 << 16) / (STAR_HALO[m] * STAR_HALO[m] >> 8));
+    u8 at[STARS];
+    nsky = 0;
+    for (int i = 0; i < STARS; i++) {
+        const short *v = STAR_XYZ[i];
+        at[i] = NONE;
+        int vz = (mq[6] * v[0] + mq[7] * v[1] + mq[8] * v[2]) >> 14, ahead = side * vz;
+        if (ahead < edge || nsky == MOST_UP) continue;
+        int k = gq * 16384 / (16384 + ahead);                            /* Q8 pixels a unit */
+        int x = side * k * ((mq[3] * v[0] + mq[4] * v[1] + mq[5] * v[2]) >> 14) >> 14;
+        int y = k * ((mq[0] * v[0] + mq[1] * v[1] + mq[2] * v[2]) >> 14) >> 14;
+        if ((x >> 4) * (x >> 4) + (y >> 4) * (y >> 4) > rwq4) continue;  /* past the window */
+        int low = -((vz * sphi >> 14) * k >> 14) * 16384 / cphi;
+        sky[nsky] = (Round){(short)x, (short)y, (short)(low < -32000 ? -32000 : low > 32000 ? 32000 : low), (short)i};
+        at[i] = (u8)nsky++;
+    }
+    for (int f = 0; f < FIGURE_LINES; f++)
+        for (int e = 0; e < 2; e++) ends[f][e] = at[FIGURE[f][e]];
+}
+
+/* Where one of them is, turned; and whether it is over the ground. */
+static inline __attribute__((always_inline)) int turned(const Round *p, int c, int s, int *x, int *y)
+{
+    int up = (p->y * c + p->x * s) >> 14;
+    *x = CX * 256 + ((p->x * c - p->y * s) >> 14);
+    *y = CY * 256 - up;
+    return up >= p->low;
+}
+
 /* A star: a soft disc, the Gaussian of starLight, as wide as its
  * magnitude makes it and at least a pixel, the colour of its
  * temperature (tools/gen_stars.py). */
 typedef char stars_fit[STAR_DIAL_R == DIAL_R ? 1 : -1];
 
-HOT_IN(PART_SUNDIAL) static void draw_star(u16 *fb, int sx, int sy, int mag10, u16 rgb)
+HOT_IN(PART_SUNDIAL) static void draw_stars(u16 *fb, const Round *p, int n, int c, int s)
 {
-    int m = mag10 - MAG_LO;
-    m = m < 0 ? 0 : m >= MAGS ? MAGS - 1 : m;
-    int alpha = STAR_ALPHA[m];
-    int hr = STAR_HALO[m], hr2 = hr * hr >> 8;                   /* Q8 */
-    for (int y = (sy - hr) >> 8; y <= (sy + hr) >> 8; y++)
-        for (int x = (sx - hr) >> 8; x <= (sx + hr) >> 8; x++) {
-            int dx = x * 256 + 128 - sx, dy = y * 256 + 128 - sy;
-            int d2 = (dx * dx + dy * dy) >> 8;                    /* Q8 */
-            if (d2 >= hr2) continue;
-            int u = d2 * 64 / hr2;                                /* (d/halo)², 0..63 */
-            /* exp(−u² / 2σ²), σ = 0.352 of the halo */
-            static const unsigned char G[64] = {
-                255, 239, 224, 210, 197, 185, 173, 162, 152, 142, 133, 125, 117, 110, 103, 96,
-                90, 85, 79, 74, 70, 65, 61, 57, 54, 50, 47, 44, 41, 39, 36, 34,
-                32, 30, 28, 26, 25, 23, 22, 20, 19, 18, 17, 16, 15, 14, 13, 12,
-                11, 10, 10, 9, 8, 8, 7, 7, 6, 6, 5, 5, 5, 4, 4, 4};
-            int a = G[u] * alpha >> 8;
-            u16 *px = &fb[y * SCR_W + x];
-            *px = blend(*px, rgb, a);
-        }
+    /* exp(−u² / 2σ²), σ = 0.352 of the halo */
+    static const unsigned char G[64] = {
+        255, 239, 224, 210, 197, 185, 173, 162, 152, 142, 133, 125, 117, 110, 103, 96,
+        90, 85, 79, 74, 70, 65, 61, 57, 54, 50, 47, 44, 41, 39, 36, 34,
+        32, 30, 28, 26, 25, 23, 22, 20, 19, 18, 17, 16, 15, 14, 13, 12,
+        11, 10, 10, 9, 8, 8, 7, 7, 6, 6, 5, 5, 5, 4, 4, 4};
+    for (; n; n--, p++) {
+        int sx, sy;
+        if (!turned(p, c, s, &sx, &sy)) continue;
+        int m = STAR_MAG[p->star] - MAG_LO;
+        m = m < 0 ? 0 : m >= MAGS ? MAGS - 1 : m;
+        int alpha = STAR_ALPHA[m];
+        u16 rgb = STAR_RGB[p->star];
+        int hr = STAR_HALO[m], hr2 = hr * hr >> 8;                /* Q8 */
+        int inv = share[m];                                       /* (d/halo)², 0..63 */
+        for (int y = (sy - hr) >> 8; y <= (sy + hr) >> 8; y++)
+            for (int x = (sx - hr) >> 8; x <= (sx + hr) >> 8; x++) {
+                int dx = x * 256 + 128 - sx, dy = y * 256 + 128 - sy;
+                int d2 = (dx * dx + dy * dy) >> 8;                /* Q8 */
+                if (d2 >= hr2) continue;
+                u16 *px = &fb[y * SCR_W + x];
+                *px = blend(*px, rgb, G[d2 * inv >> 16] * alpha >> 8);
+            }
+    }
 }
 
-/* The brass ring round the window, both its edges a line. */
-static void draw_ring(u16 *fb)
+/* A line as fine as a hair, three fifths of a pixel, from one point to another
+ * (Q8): a figure's, for which there is no time for more. */
+HOT_IN(PART_SUNDIAL) static void hair(u16 *fb, int ax, int ay, int bx, int by, u16 c)
+{
+    int dx = bx - ax, dy = by - ay, flat = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy);
+    if (!flat) { int t = ax; ax = ay; ay = t; t = bx; bx = by; by = t; t = dx; dx = dy; dy = t; }
+    if (dx < 0) { ax = bx; ay = by; dx = -dx; dy = -dy; }
+    if (dx < 256) return;
+    /* The middle of a pixel along it, and where the line is across: the two it is between. */
+    int along = flat ? 1 : SCR_W, over = flat ? SCR_W : 1, lean = dy * 256 / dx;
+    int at = (ax + 127) >> 8, y = ay + ((at * 256 + 128 - ax) * lean >> 8) - 128;
+    u16 *p = fb + at * along;
+    for (int n = dx >> 8; n; n--, p += along, y += lean) {
+        u16 *q = p + (y >> 8) * over;
+        int much = (y & 255) * 154 >> 8;
+        q[0] = blend(q[0], c, 154 - much);
+        q[over] = blend(q[over], c, much);
+    }
+}
+
+/* The brass ring round the window, both its edges a line; and its hours,
+ * turned for the date: the sun's time now under the arm (ringAngle). In turns
+ * of 65536. Those that are night are the brightest, by the sun's altitude at
+ * each: by its sine, which between 2 and 10 degrees down is near enough
+ * straight. */
+static void draw_ring(u16 *fb, const NightSky *s)
 {
     const int in = R * 256 * 84 / 100, out = R * 256;
     ring_put(fb, SCREEN, CX * 256, CY * 256, (in + out) / 2, (out - in) / 2, RING, 256);
     ring_put(fb, SCREEN, CX * 256, CY * 256, out, 115, BRASS, 256);
     ring_put(fb, SCREEN, CX * 256, CY * 256, in, 115, BRASS, 256);
+
+    int side = s->lat >= 0 ? 1 : -1;
+    u32 noon = arm_at(s, sidereal(s), pointer_ra) + (u32)(side * (long long)((s->solar - 12.0) * (4294967296.0 / 24.0)));
+    for (int q = 0; q < 96; q++) {
+        u32 a = noon - (u32)(side * (q - 48)) * TURN(3.75);
+        int from = Q8_(RW), to = from + (q % 4 == 0 ? Q8_(R * TICK) : q % 2 == 0 ? Q8_(R * 0.035) : Q8_(R * 0.02));
+        int x = sinq(a) >> 16, y = -(cosq(a) >> 16);
+        draw_stroke(fb, SCREEN, CX * 256 + (from * x >> 14), CY * 256 + (from * y >> 14),
+                    CX * 256 + (to * x >> 14), CY * 256 + (to * y >> 14), q % 4 == 0 ? Q8_(0.35) : Q8_(0.25), 0, BRASS);
+    }
+    double ka = sin(s->lat * RAD) * sin(s->dec * RAD), kb = cos(s->lat * RAD) * cos(s->dec * RAD);
+    const double dusk = sin(-2.0 * RAD), dark = sin(-10.0 * RAD);
+    for (int hour = 0; hour < 24; hour++) {
+        u32 turn = noon - (u32)(side * (hour - 12)) * TURN(15);
+        u16 a = (u16)(turn >> 16);
+        int x = CX * 256 + (Q8_(R * NUMERALS) * (sinq(turn) >> 16) >> 14), y = CY * 256 - (Q8_(R * NUMERALS) * (cosq(turn) >> 16) >> 14);
+        if (hour == 12) {
+            draw_stroke(fb, SCREEN, x, y, x, y, Q8_(R * 0.016), 1, blend(RING, BRASS, 150));
+            continue;
+        }
+        double sa = ka + kb * icos((u16)((hour - 12) * 65536 / 24)) / 16384.0, l = (dusk - sa) / (dusk - dark);
+        l = l < 0 ? 0 : l > 1 ? 1 : l * l * (3.0 - 2.0 * l);
+        /* Turned round the ring, their feet to the pole; and in the lower
+         * half of it the other way up, so that none is upside down. */
+        const char *n = roman_hour(hour % 12 ? hour % 12 : 12);
+        int over = a > 16384 && a < 49152;
+        numeral_turned(fb, SCREEN, x, y, n, (u16)(a + (over ? 32768 : 0)), blend(RING, BRASS, (int)(DAY_HOUR + (255 - DAY_HOUR) * l) + 1));
+    }
 }
 
-void noct_draw_still(u16 *fb, double lat)
+void noct_draw_still(u16 *fb, const NightSky *s)
 {
-    draw_window(fb, lat);
+    work_out(s);
+    draw_window(fb, s->lat);
     /* Which way it faces, under the pole. */
-    icon_put(fb, SCREEN, CX, CY, lat >= 0 ? ENGRAVED_NORTH : ENGRAVED_SOUTH, &F_ENGRAVED,
+    icon_put(fb, SCREEN, CX, CY, s->lat >= 0 ? ENGRAVED_NORTH : ENGRAVED_SOUTH, &F_ENGRAVED,
              blend(GROUND, BRASS, 170), 256);
-    draw_ring(fb);
+    draw_ring(fb, s);
 }
 
-void noct_draw(u16 *fb, const NightSky *s)
+/* The arm: a blade beside the line through the pointer, a boss with the sky
+ * through its hole, which is the pole, and the line, broken where a bright
+ * star is. c and s: the sky's turning. */
+enum { BOSS = Q8_(R * 0.058), HOLE = Q8_(R * 0.03), FOOT = BOSS * 3 / 4, GAP = Q8_(R * 0.012), WIDE = Q8_(R * 0.026),
+       TO = Q8_(RW), APEX = Q8_(RW + R * (TICK - 0.004)), TIP = Q8_(R * 0.012 + R * 0.026 * 0.45), ROUND = Q8_(1.8), NEAR = Q8_(1.6) };
+typedef char arm_reaches[APEX + 256 <= NOCT_FAR * 256 ? 1 : -1];
+
+static void draw_arm(u16 *fb, u32 arm, int side, int c, int s)
 {
-    noct_draw_still(fb, s->lat);
-    noct_draw_moving(fb, s);
+    int ux = sinq(arm) >> 16, uy = -(cosq(arm) >> 16), nx = -uy * side, ny = ux * side;
+#define P(t, o) {CX * 256 + ((ux * (t) + nx * (o)) >> 14), CY * 256 + ((uy * (t) + ny * (o)) >> 14)}
+    int inside[2][2] = {P(FOOT, GAP + WIDE / 2), P(TO, (GAP + TIP) / 2)};
+    int outline[5][2] = {P(FOOT, GAP), P(TO, GAP), P(APEX, 0), P(TO, TIP), P(FOOT, GAP + WIDE)};
+    draw_stroke(fb, SCREEN, inside[0][0], inside[0][1], inside[1][0], inside[1][1], Q8_(0.62), 0, BLADE);
+    for (int i = 0; i < 4; i++)
+        draw_stroke(fb, SCREEN, outline[i][0], outline[i][1], outline[i + 1][0], outline[i + 1][1], Q8_(0.3), 1, BRASS);
+    ring_put(fb, SCREEN, CX * 256, CY * 256, (BOSS + HOLE) / 2, (BOSS - HOLE) / 2, BLADE, 256);
+    ring_put(fb, SCREEN, CX * 256, CY * 256, BOSS, 102, BRASS, 256);
+    ring_put(fb, SCREEN, CX * 256, CY * 256, HOLE, 102, BRASS, 256);
+
+    int from[16], to[16], gaps = 0;
+    for (int i = 0; i < nsky && gaps < 16; i++) {
+        int x, y;
+        if (STAR_MAG[sky[i].star] > 30 || !turned(&sky[i], c, s, &x, &y)) continue;
+        x -= CX * 256;
+        y -= CY * 256;
+        int along = (x * ux + y * uy) >> 14, across = (x * nx + y * ny) >> 14;
+        if (along <= BOSS || along >= APEX || across >= NEAR || across <= -NEAR) continue;
+        int g = gaps++;
+        while (g > 0 && from[g - 1] > along - ROUND) { from[g] = from[g - 1]; to[g] = to[g - 1]; g--; }
+        from[g] = along - ROUND;
+        to[g] = along + ROUND;
+    }
+    u16 line = blend(BLADE, BRASS, 235);
+    for (int g = 0, here = BOSS; g <= gaps; g++) {
+        int stop = g < gaps ? from[g] : APEX;
+        if (stop > here) {
+            int a[2] = P(here, 0), b[2] = P(stop, 0);
+            draw_stroke(fb, SCREEN, a[0], a[1], b[0], b[1], Q8_(0.3), 0, line);
+        }
+        if (g < gaps && to[g] > here) here = to[g];
+    }
+#undef P
 }
 
 void noct_draw_moving(u16 *fb, const NightSky *s)
 {
-    int north = s->lat >= 0, side = north ? 1 : -1;
-    double t = sun_centuries(s->utc), m[9];
-    precession(t, m);
-    int mq[9];
-    for (int i = 0; i < 9; i++) mq[i] = q14(m[i]);
-    double lst = noct_gmst(s->utc) + s->lon * RAD;
-    int cl = q14(cos(lst)), sl = q14(sin(lst));
-    int cphi = q14(cos(s->lat * RAD)), sphi = q14(sin(s->lat * RAD));
-    double glass = RW / tan(REACH / 2.0 * RAD);
-    int gq = q8(glass);
-    const int edge = q14(cos((REACH + 1.0) * RAD));
-    const int rwq4 = (int)(RW * RW * 256.0);
-
-    /* Where each star is on the screen, Q8; 0x7FFF off it or underground. */
-    static short at_x[STARS] EWRAM_BSS, at_y[STARS] EWRAM_BSS;
-    for (int i = 0; i < STARS; i++) {
-        const short *v0 = STAR_XYZ[i];
-        int vx = (mq[0] * v0[0] + mq[1] * v0[1] + mq[2] * v0[2]) >> 14;
-        int vy = (mq[3] * v0[0] + mq[4] * v0[1] + mq[5] * v0[2]) >> 14;
-        int vz = (mq[6] * v0[0] + mq[7] * v0[1] + mq[8] * v0[2]) >> 14;
-        int ahead = side * vz;
-        at_x[i] = 0x7FFF;
-        if (ahead < edge) continue;
-        int X = side * ((-sl * vx + cl * vy) >> 14), Y = (cl * vx + sl * vy) >> 14;
-        if (((Y * cphi) >> 14) + ((vz * sphi) >> 14) < 0) continue;     /* below the horizon */
-        int k = gq * 16384 / (16384 + ahead);                            /* Q8 pixels a unit */
-        int x = CX * 256 + (k * X >> 14), y = CY * 256 - (k * Y >> 14);
-        int dx = (x >> 4) - CX * 16, dy = (y >> 4) - CY * 16;            /* Q4 */
-        if (dx * dx + dy * dy > rwq4) continue;                          /* past the window */
-        at_x[i] = (short)(x >> 2);                                        /* Q6, to fit a short */
-        at_y[i] = (short)(y >> 2);
-    }
+    work_out(s);
+    int side = s->lat >= 0 ? 1 : -1;
+    u32 lst = sidereal(s);
+    int cl = cosq(lst) >> 16, sl = side * (sinq(lst) >> 16);
     /* The figures, faint, under the stars. */
     u16 fig = blend(HEX(0x111935), FIGURE_INK, 72);
-    for (int f = 0; f < FIGURE_LINES; f++) {
-        int a = FIGURE[f][0], b = FIGURE[f][1];
-        if (at_x[a] == 0x7FFF || at_x[b] == 0x7FFF) continue;
-        draw_stroke(fb, SCREEN, at_x[a] << 2, at_y[a] << 2, at_x[b] << 2, at_y[b] << 2, q8(0.3), 1, fig);
-    }
     NEEDS(PART_SUNDIAL);
-    for (int i = 0; i < STARS; i++) {
-        if (at_x[i] == 0x7FFF) continue;
-        draw_star(fb, at_x[i] << 2, at_y[i] << 2, STAR_MAG[i], STAR_RGB[i]);
+    for (int f = 0; f < FIGURE_LINES; f++) {
+        int ax, ay, bx, by, a = ends[f][0], b = ends[f][1];
+        if (a == NONE || b == NONE || !turned(&sky[a], cl, sl, &ax, &ay) || !turned(&sky[b], cl, sl, &bx, &by)) continue;
+        hair(fb, ax, ay, bx, by, fig);
     }
-    /* The ring of hours, turned for the date: the sun's time now under the
-     * arm (ringAngle). */
-    double arm = arm_of(s, m);
-    /* The ring's angles in turns of 65536, to the table's sines: two
-     * hundred of the library's would be a good part of a second. */
-    u16 arm16 = (u16)(int)floor(arm / (2.0 * PI) * 65536.0 + 0.5);
-    int now16 = (int)floor(s->solar / 24.0 * 65536.0 + 0.5);
-    int rwq = q8(RW);
-    for (int q = 0; q < 96; q++) {
-        u16 a = (u16)(arm16 - side * (q * 65536 / 96 - now16));
-        int len = q8(R * (q % 4 == 0 ? TICK : q % 2 == 0 ? 0.035 : 0.02));
-        int sa = isin(a), ca = icos(a);
-        draw_stroke(fb, SCREEN, CX * 256 + (rwq * sa >> 14), CY * 256 - (rwq * ca >> 14),
-                    CX * 256 + ((rwq + len) * sa >> 14), CY * 256 - ((rwq + len) * ca >> 14),
-                    q8(q % 4 == 0 ? 0.35 : 0.25), 0, BRASS);
-    }
-    double mid = R * NUMERALS;
-    /* Which hours are night today: the sun's altitude at each, by its
-     * sine, which between 2 and 10 degrees down is near enough straight. */
-    double ka = sin(s->lat * RAD) * sin(s->dec * RAD), kb = cos(s->lat * RAD) * cos(s->dec * RAD);
-    const double dusk = sin(-2.0 * RAD), dark = sin(-10.0 * RAD);
-    for (int hour = 0; hour < 24; hour++) {
-        u16 a16 = (u16)(arm16 - side * (hour * 65536 / 24 - now16));
-        double x = CX + mid * isin(a16) / 16384.0, y = CY - mid * icos(a16) / 16384.0;
-        if (hour == 12) {
-            draw_stroke(fb, SCREEN, q8(x), q8(y), q8(x), q8(y), q8(R * 0.016), 1, blend(RING, BRASS, 150));
-            continue;
-        }
-        /* Brighter the hours that are night today, where the place is. */
-        double sa = ka + kb * icos((u16)((hour - 12) * 65536 / 24)) / 16384.0;
-        double lit = (dusk - sa) / (dusk - dark);
-        lit = lit < 0 ? 0 : lit > 1 ? 1 : lit * lit * (3.0 - 2.0 * lit);
-        int alpha = (int)((DAY_HOUR + (255 - DAY_HOUR) * lit) * 256 / 255);
-        /* Turned round the ring, their feet to the pole; and in the lower
-         * half of it the other way up, so that none is upside down. */
-        const char *n = roman_hour(hour % 12 ? hour % 12 : 12);
-        int over = a16 > 16384 && a16 < 49152;
-        numeral_turned(fb, SCREEN, q8(x), q8(y), n, (u16)(a16 + (over ? 32768 : 0)), blend(RING, BRASS, alpha));
-    }
-
-    /* The arm: a blade beside the line through the pointer, a boss round
-     * the hole at the pole, and the line, broken where a bright star is. */
-    double ux = sin(arm), uy = -cos(arm), nx = -uy * side, ny = ux * side;
-    double boss = R * 0.058, gap = R * 0.012, wide = R * 0.026, hole = R * 0.03;
-    double apex = RW + R * (TICK - 0.004), foot = boss * 0.75;
-#define P(t, o) {q8(CX + ux * (t) + nx * (o)), q8(CY + uy * (t) + ny * (o))}
-    int quad[4][2] = {P(foot, gap), P(RW, gap), P(RW, gap + wide * 0.45), P(foot, gap + wide)};
-    int tri[3][2] = {P(RW, gap), P(apex, 0), P(RW, gap + wide * 0.45)};
-    int qh[4] = {0, 1, 0, 0}, th[3] = {0, 0, 2};
-    fill_convex(fb, quad, 4, qh, BLADE, 256);
-    fill_convex(fb, tri, 3, th, BLADE, 256);
-    int outline[5][2] = {P(foot, gap), P(RW, gap), P(apex, 0), P(RW, gap + wide * 0.45), P(foot, gap + wide)};
-#undef P
-    for (int i = 0; i < 5; i++) {
-        const int *a = outline[i], *b = outline[(i + 1) % 5];
-        draw_stroke(fb, SCREEN, a[0], a[1], b[0], b[1], q8(0.3), 1, BRASS);
-    }
-    /* The boss, with the sky through its hole. */
-    int bq = q8(boss), hq = q8(hole), lw = q8(0.3);
-    for (int y = CY - 5; y <= CY + 5; y++)
-        for (int x = CX - 5; x <= CX + 5; x++) {
-            int dx = x * 256 + 128 - CX * 256, dy = y * 256 + 128 - CY * 256;
-            int d = (int)isqrt((u32)(dx * dx + dy * dy));
-            int cov = clamp256(bq - d + 128) * clamp256(d - hq + 128) >> 8;
-            int e1 = clamp256(lw - (d > bq ? d - bq : bq - d) + 128);
-            int e2 = clamp256(lw - (d > hq ? d - hq : hq - d) + 128);
-            u16 *px = &fb[y * SCR_W + x];
-            *px = blend(blend(blend(*px, BLADE, cov), BRASS, e1), BRASS, e2);
-        }
-    double from[16], to[16];
-    int gaps = 0;
-    for (int i = 0; i < STARS && gaps < 16; i++) {
-        if (at_x[i] == 0x7FFF || STAR_MAG[i] > 30) continue;
-        double dx = at_x[i] / 64.0 - CX, dy = at_y[i] / 64.0 - CY;
-        double along = dx * ux + dy * uy, across = fabs(dx * nx + dy * ny);
-        if (along <= boss || along >= apex || across >= 1.6) continue;
-        int g = gaps++;
-        while (g > 0 && from[g - 1] > along - 1.8) { from[g] = from[g - 1]; to[g] = to[g - 1]; g--; }
-        from[g] = along - 1.8;
-        to[g] = along + 1.8;
-    }
-    u16 edge_c = blend(BLADE, BRASS, 235);
-    double here = boss;
-    for (int g = 0; g <= gaps; g++) {
-        double stop = g < gaps ? from[g] : apex;
-        if (stop > here)
-            draw_stroke(fb, SCREEN, q8(CX + ux * here), q8(CY + uy * here), q8(CX + ux * stop),
-                        q8(CY + uy * stop), q8(0.3), 0, edge_c);
-        if (g < gaps && to[g] > here) here = to[g];
-    }
+    draw_stars(fb, sky, nsky, cl, sl);
+    draw_arm(fb, arm_at(s, lst, pointer_ra), side, cl, sl);
 }

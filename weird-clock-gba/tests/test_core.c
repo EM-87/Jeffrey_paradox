@@ -3181,6 +3181,64 @@ static void test_nocturnal(void)
     CHECK(a > 60.0 && a < 120.0);
 }
 
+/* The day going by on the sundial: at each hour of it, what the sky is then;
+ * and however it got there, the plate is what it would be drawn at once,
+ * and nothing has changed but what it says has. */
+static void test_day_goes(void)
+{
+    static u16 day[SCR_W * SCR_H], night[SCR_W * SCR_H], was[SCR_W * SCR_H];
+    static const struct { const char *place; int mo, d, civil; } AT[] = {
+        {"Madrid", 6, 21, 1}, {"Madrid", 12, 26, 0}, {"Sídney", 12, 21, 1}, {"Tromsø", 6, 21, 1}, {"Quito", 3, 20, 0}};
+    for (int i = 0; i < 5; i++) {
+        const Place *p = the_place(AT[i].place);
+        DateTime t = {2026, AT[i].mo, AT[i].d, 11, 20, 0, 0};
+        u32 now = civil_to_secs(&t);
+        SunDay sun = sun_at(place_to_utc(p, now));
+        SunSky k0, k, there;
+        SunNote n0, n, note;
+        sundial_sky(p, now, sun, AT[i].civil, &k0, &n0);
+        sundial_draw_day(day, &k0);
+        sundial_draw_night(night, &k0);
+        SunRun run = {0};
+        Mask new;
+        int same = 1, kept = 1, wide = 0, closed = 0;
+        for (int j = 0; j < SCR_W * SCR_H; j++) fb_a[j] = day[j];
+        for (int step = 0; step <= 144; step++) {
+            float far = step * 2.5f;                  /* ten minutes at a time */
+            k = k0;
+            n = n0;
+            sundial_later(&k, &n, far);
+            sundial_sky(p, now + (u32)(step * 600), sun, AT[i].civil, &there, &note);
+            double off = (k.hours - there.hours) - 24.0 * floor((k.hours - there.hours + 12.0) / 24.0);
+            same &= k.utc == there.utc && fabs(off) < 0.001 && fabs(k.alt - there.alt) < 0.02 && n.rise == n0.rise;
+            if (AT[i].civil) same &= n.clock == (11 * 60 + 20 + step * 10) % 1440 && fabs(k.clock_alt - there.clock_alt) < 0.02;
+            same &= note.solar < 0 || abs(note.solar - n.solar) <= 1;
+            for (int j = 0; j < SCR_W * SCR_H; j++) was[j] = fb_a[j];
+            mask_clear(&new);
+            int wants = sundial_wants(&run, &k);
+            int yet = sundial_draw_plate(fb_a, &run, wants & WANTS_DAY ? day : 0, wants & WANTS_NIGHT ? night : 0, &k, 34, &new);
+            for (int j = 0; j < SCR_W * SCR_H; j++)
+                if (fb_a[j] != was[j] && (j / SCR_W < new.y0 || j / SCR_W >= new.y1 || j % SCR_W < new.lo[j / SCR_W] || j % SCR_W > new.hi[j / SCR_W])) kept = 0;
+            if (yet) { closed++; continue; }
+            /* At once, over the still picture. */
+            SunRun one = {0};
+            int regime = sundial_regime(&k);
+            for (int j = 0; j < SCR_W * SCR_H; j++) fb_b[j] = day[j];
+            sundial_draw_plate(fb_b, &one, regime != SUN_NIGHT ? day : 0, regime != SUN_DAY ? night : 0, &k, 0, &new);
+            for (int j = 0; j < SCR_W * SCR_H; j++) wide += fb_a[j] != fb_b[j];
+        }
+        CHECK(same);
+        CHECK(kept);
+        CHECK(wide == 0);
+        /* Where there is a night, it takes its time to open, and to close. */
+        CHECK(i == 3 ? !closed : closed >= 8);
+    }
+    /* The clock's shadow comes out of the sun's. */
+    SunSky k = {.lat = 40, .hours = 1, .clock_hours = 3, .dec = 10, .alt = 50};
+    sundial_clock_at(&k, 13.5);
+    CHECK(k.civil && fabs(k.clock_hours + 10.5) < 1e-9 && k.clock_alt < 0);
+}
+
 /* The orrery against dates from the almanac: at an opposition or an
  * inferior conjunction two planets share a heliocentric longitude; at a
  * full moon the Moon stands where the Earth does, seen from the Sun. */
@@ -5284,7 +5342,7 @@ static const struct { const char *name; void (*run)(void); } TESTS[] = {
     T_(said_settings), T_(said_forms), T_(dawn), T_(said_cards), T_(said_watches), T_(latin), T_(calendars), T_(lunation),
     T_(charts), T_(said_round), T_(mission), T_(ringing), T_(newyear), T_(newyear_dial), T_(snowfall),
     T_(bells), T_(mix), T_(place), T_(placeui), T_(hello), T_(world), T_(earth_cities), T_(ball), T_(swing), T_(around),
-    T_(worldmap), T_(sun), T_(nocturnal), T_(hemisphere), T_(orrery), T_(moonsky), T_(moonsky_anywhere),
+    T_(worldmap), T_(sun), T_(nocturnal), T_(day_goes), T_(hemisphere), T_(orrery), T_(moonsky), T_(moonsky_anywhere),
     T_(moon), T_(zone), T_(nextring), T_(twice_kept), T_(digital), T_(digital_steps),
     T_(only_what_changed), T_(orrery_parts), T_(saturn), T_(shapes), T_(words), T_(sand), T_(keyboard),
     T_(daynight), T_(skyevents), T_(eclipses), T_(dials), T_(settings), T_(nap), T_(screens),

@@ -19,6 +19,7 @@
 #include "../src/setclock.h"
 #include "../src/settings.h"
 #include "../src/napui.h"
+#include "../src/around.h"
 #include "../src/sundial.h"
 #include "../src/worldmap.h"
 
@@ -123,8 +124,13 @@ static void skies(void)
         SunNote note, was = {0};
         sundial_sky(p, t, sun_at(place_to_utc(p, t)), SUN[i].civil, &k, &note);
         fill_rect(fb, ALL, PAGE_BG);
-        sundial_draw_still(still, &k);
-        sundial_draw_plate(fb, still, scratch, &k);
+        sundial_draw_day(still, &k);
+        sundial_draw_night(scratch, &k);
+        around_restore(fb, still, sundial_plate_rect().x0, sundial_plate_rect().x1);
+        SunRun run = {0};
+        Mask new;
+        mask_clear(&new);
+        sundial_draw_plate(fb, &run, still, scratch, &k, 0, &new);
         sundial_write(fb, &was, &note, dirty);
         save(SUN[i].name);
     }

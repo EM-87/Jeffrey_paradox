@@ -25,6 +25,8 @@ static const Hint WINDING[] = {
     L(4, 143, GA " el minutero", GA " minutes"), L(4, 155, GB " las horas", GB " hours")};
 static const Hint AWAY[] = {
     L(4, 143, GUD " otra ciudad", GUD " another city"), L(4, 155, GB " volver", GB " back")};
+static const Hint SUN_AWAY[] = {
+    L(4, 143, GA GUD " ciudad", GA GUD " city"), L(4, 155, GB " volver", GB " back")};
 /* The digits' leave it none: two lines at the foot. Those that are type may
  * be lighter or heavier. */
 #define BARS_SAY(x, y) L(x, y, GUD " mecanismo   " GA " color", GUD " mechanism   " GA " colour")
@@ -34,7 +36,8 @@ static const Hint BARS[] = {BARS_SAY(5, 147), DIGITS_SAY(5, 158)}, TYPE[] = {TYP
 /* With the other cities at the foot, in the middle of where they are. */
 static const Hint BARS_OVER[] = {BARS_SAY(27, 142), DIGITS_SAY(27, 153)}, TYPE_OVER[] = {TYPE_SAYS(27, 142), DIGITS_SAY(27, 153)};
 static const Hint SUN[] = {
-    L(4, 119, GA " oficial", GA " official"), L(4, 131, GUD " ciudad", GUD " city"), ROUND(IGLASS)};
+    L(4, 107, GUD " el día", GUD " the day"), L(4, 119, GA " oficial", GA " official"),
+    L(4, 131, GA GUD " ciudad", GA GUD " city"), ROUND(IGLASS)};
 #define EARTH_SAYS L(4, 107, GA " vista", GA " view"), L(4, 119, GUD " ciudad", GUD " city"), \
                    L(4, 131, GA GCROSS " girar", GA GCROSS " turn"), ROUND(IWATCH)
 static const Hint EARTH[] = {EARTH_SAYS};
@@ -169,7 +172,7 @@ void help_away(void)
     times++;
     u16 page = card_page();
     Rect over = {0, 0, 0, 0};
-    SAY(AWAY);
+    if (scr.mode == MODE_SUNDIAL) SAY(SUN_AWAY); else SAY(AWAY);
     show();
 }
 

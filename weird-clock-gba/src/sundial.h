@@ -55,16 +55,30 @@ const Stone *sundial_stone(void);
 
 /* The plate and its motto. */
 Rect sundial_plate_rect(void);
-/* In two layers. What stands still for a place, a day and the regime
- * (the plate and its lines and the motto by day, the nocturnal's sky and
- * ring by night) into still, and then each minute that and what moves
- * over it into fb: the shadows and the gnomon, or the stars, the hours
- * and the arm (still 0: it is there). In the twilight the nocturnal is drawn whole in scratch,
- * a screen, and laid over the plate as far as the twilight has gone. */
+/* In layers. What stands still for a place and a day, by day (the plate, its
+ * lines, its gnomon) and by night (the nocturnal's sky and its ring of
+ * hours), both with the motto round it; and over the one or the other what
+ * moves: the shadows, or the stars and the arm. As the twilight goes the
+ * night opens on the plate from the middle, like a diaphragm. */
 enum { SUN_DAY, SUN_TWILIGHT, SUN_NIGHT };
 int sundial_regime(const SunSky *k);
-void sundial_draw_still(u16 *still, const SunSky *k);
-void sundial_draw_plate(u16 *fb, const u16 *still, u16 *scratch, const SunSky *k);
+void sundial_draw_day(u16 *still, const SunSky *k);
+void sundial_draw_night(u16 *still, const SunSky *k);
+/* What there is of it on fb: nothing, if it is all 0; the plate, whole but
+ * for where the shadows are; the nocturnal, whole; or something of both. */
+typedef struct {
+    enum { ON_NOTHING, ON_PLATE, ON_RING, ON_BOTH } on;
+    Rect at;                       /* the shadows */
+    int open;                      /* how far from the middle it is night, Q8 pixels */
+} SunRun;
+/* Which of the two pictures the next will have something of. */
+enum { WANTS_DAY = 1, WANTS_NIGHT = 2 };
+int sundial_wants(const SunRun *r, const SunSky *k);
+/* The plate over what there was of it, so many milliseconds after that; day
+ * and night: the pictures, or 0 if it is not wanted. What is new is added to
+ * out. Whether the night is still opening on it, or closing: with the day
+ * going by it would be too quick to be seen, and takes a time of its own. */
+int sundial_draw_plate(u16 *fb, SunRun *r, const u16 *day, const u16 *night, const SunSky *k, int ms, Mask *out);
 
 /* What is written round it. solar: the sun's time, minutes of the day, or
  * -1 when there is no sun to tell it. clock: the clock's, while its own
@@ -83,6 +97,12 @@ typedef struct {
  * of time are the costly part, so the caller keeps them, a minute old at
  * most: sun_at(place_to_utc(...)). */
 void sundial_sky(const Place *p, u32 local, SunDay sun, int civil, SunSky *k, SunNote *n);
+/* The same day, so many degrees of it later or, less than none, before: 15 an
+ * hour. There is always a time to tell while it goes by. */
+void sundial_later(SunSky *k, SunNote *n, float degrees);
+/* The clock's shadow, whether it is asked for or not, where it is at an hour
+ * of the sun's (from noon). */
+void sundial_clock_at(SunSky *k, double hours);
 
 /* The corners (around.h), of them what is not as it was; what was drawn
  * into dirty, at most SUN_LINES; returns how many. was is brought up to

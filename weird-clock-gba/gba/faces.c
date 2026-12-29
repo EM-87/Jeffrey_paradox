@@ -14,6 +14,7 @@
 #include "../src/settings.h"
 #include "../src/skyevents.h"
 #include "../src/sundial.h"
+#include "../src/swing.h"
 #include "../src/world.h"
 #include "../src/worldmap.h"
 
@@ -375,21 +376,12 @@ const Card DIGITAL_CARD = {digital_draw, digital_update, digital_keys, 0, ON_DIG
 
 /* ---- the four that look at the sky -------------------------------------------------
  *
- * What stands still in each of them is in `plain`, and all of it is worked
- * out once a minute, in which the shadow and the earth move a quarter of a
- * degree.
- *
- * Up and down go round the world on the first two: the sky and the time in
- * some fifty other places, now. Only to look: the clock stays where it is,
- * and so do these when they are come back to. */
+ * All of it is worked out once a minute, in which the shadow and the earth
+ * move a quarter of a degree. The first two go round the world as well: the
+ * sky and the time in some fifty other places, now. Only to look: the clock
+ * stays where it is, and so do these when they are come back to. */
 
 static int away = -1;            /* the place looked at, if it is not the clock's */
-static u32 sky_minute;           /* the one on the screen */
-/* What is not of the place, or the minute, there is now: the words round
- * the face, and the face. The words come first, on their own, and with the
- * button held they are all there is until it is let go: a face takes some
- * ten frames. */
-static int words_due, face_due;
 
 void look_home(void) { away = -1; }
 
@@ -419,100 +411,206 @@ void look_on(int dir)
     if (away == sd.place) away = -1;
 }
 
-/* The buttons of the sundial's; whether any of them was pressed. */
-static int look_keys(void)
-{
-    static int held;
-    unsigned dir = in.held & (K_UP | K_DOWN);
-    held = (in.hit & dir) ? 0 : held + 1;
-    if (dir == K_UP || dir == K_DOWN) {
-        if (!key_repeat(held)) return held > 0;
-        if (away < 0) help_away();
-        look_on(dir == K_UP ? 1 : -1);
-        words_due = 1;
-        face_due = held > 0 ? 2 : 1;             /* 2: going by */
-        return 1;
-    }
-    if (face_due == 2) face_due = 1;
-    if (!(in.hit & K_B) || away < 0) return 0;
-    away = -1;
-    words_due = face_due = 1;
-    return 1;
-}
+/* ---- the sundial ---------------------------------------------------------------------
+ *
+ * What stands still on it is in `plain` by day and in `cache` by night, each
+ * drawn when it is first wanted. Up and down send the day on, or back, and
+ * let go of it comes to its hour by itself (swing.h): a turn is a day. */
 
-/* What there is to do this pass: the words, the face, or neither. */
-enum { WORDS = 1, FACE = 2 };
-static int look_due(void)
-{
-    if (in.second && face_secs() / 60 != sky_minute) {
-        words_due = face_due = 1;
-        sky_minute = face_secs() / 60;
-    }
-    if (words_due) { words_due = 0; return WORDS; }
-    if (!face_due) in.rest = AT_REST;
-    if (face_due != 1) return 0;
-    face_due = 0;
-    return FACE;
-}
+static SunSky sun_sky EWRAM_BSS;                 /* now, in the place that is looked at */
+static SunNote sun_note EWRAM_BSS, sun_said EWRAM_BSS;
+static SunRun sun_run EWRAM_BSS;                 /* what there is of its plate on the screen */
+static u32 sun_minute;           /* the one that is of */
+static u32 still_for[2], round_for;  /* what each of the two is of, and what is round the plate */
+static Swing sun_way;            /* how far the day is from its hour */
+static Swing clock_way;          /* and the clock's shadow: from its hour, or on its way out from the sun's */
+static signed char day_wound;    /* which way the button that is held sends it */
+static u8 running;               /* something of that is going, or has just come */
+/* What there is to be done at rest: the words round the face, and the face.
+ * The words come first, on their own, and with the buttons held they are all
+ * there is until they are let go. */
+static u8 words_due, face_due;
+#define RUNS 75.0f               /* degrees a second: five hours */
 
-static void look_opened(void)
+static void sun_look(void)
 {
-    sky_minute = face_secs() / 60;
-    words_due = face_due = 0;
-}
-
-static SunNote sun_said;
-static u32 sun_still;            /* what plain has: the place, the day and the regime */
-
-static u32 sundial_now(SunSky *k, SunNote *note)
-{
+    sun_minute = face_secs() / 60;
     u32 there = time_seen();
-    sundial_sky(&PLACES[place_seen()], there, sun_now(), sd.sun_civil, k, note);
-    if (away >= 0) note->there = (int)(there % 86400 / 60);
-    return (u32)place_seen() << 16 | (u32)k->doy << 2 | (u32)sundial_regime(k);
+    sundial_sky(&PLACES[place_seen()], there, sun_now(), sd.sun_civil, &sun_sky, &sun_note);
+    if (away >= 0) sun_note.there = (int)(there % 86400 / 60);
+}
+
+/* The place and the day: the motto is that day's. */
+static u32 sun_day(void) { return (u32)place_seen() << 9 | (u32)sun_sky.doy; }
+
+/* By night the ring of hours is turned a quarter of a degree in six hours. */
+static const u16 *still(int night)
+{
+    u32 key = sun_day() << 2 | (night ? (u32)(sun_sky.utc / 21600) & 3 : 0);
+    u16 *at = night ? cache : plain;
+    if (still_for[night] != key) (night ? sundial_draw_night : sundial_draw_day)(at, &sun_sky);
+    still_for[night] = key;
+    return at;
+}
+
+static void round_it(const u16 *still)
+{
+    if (sun_day() == round_for) return;
+    round_for = sun_day();
+    around_restore(back, still, sundial_plate_rect().x0, sundial_plate_rect().x1);
+    if (sun_run.on) sun_run.on = ON_BOTH;
+    mark(sundial_plate_rect());
+}
+
+/* Whether the night has yet to open, or to close. */
+static int sun_plate(const SunSky *k, int ms)
+{
+    int wants = sundial_wants(&sun_run, k);
+    const u16 *day = wants & WANTS_DAY ? still(0) : 0, *night = wants & WANTS_NIGHT ? still(1) : 0;
+    round_it(day ? day : night);
+    return sundial_draw_plate(back, &sun_run, day, night, k, ms, &to_screen);
+}
+
+static void sun_words(const SunNote *n)
+{
+    Rect dirty[SUN_LINES];
+    int k = sundial_write(back, &sun_said, n, dirty);
+    for (int i = 0; i < k; i++) mark(dirty[i]);
+}
+
+/* As it goes by. */
+static int sun_going(int ms)
+{
+    SunSky k = sun_sky;
+    SunNote n = sun_note;
+    sundial_later(&k, &n, sun_way.at);
+    if (clock_way.how != SWING_HOME) sundial_clock_at(&k, (sd.sun_civil ? k.clock_hours : k.hours) + clock_way.at / 15.0);
+    int yet = sun_plate(&k, ms);
+    sun_words(&n);
+    return yet;
+}
+
+/* It comes to its hour from a few before, as long as those are of the same
+ * light: from a whole day before, when it is switched on. */
+static void sun_comes(void)
+{
+    float far = starting() ? 360 : 60;
+    while (!starting() && far > 4) {
+        SunSky k = sun_sky;
+        SunNote n = sun_note;
+        sundial_later(&k, &n, -far);
+        if (sundial_regime(&k) == sundial_regime(&sun_sky)) break;
+        far /= 2;
+    }
+    if (far > 4) swing_roll(&sun_way, -far);
 }
 
 static void sundial_draw(void)
 {
-    Rect dirty[SUN_LINES];
-    SunSky k;
-    SunNote note;
-    look_opened();
-    sun_still = sundial_now(&k, &note);
-    sundial_draw_still(back, &k);
-    stage_copy(plain, back, sundial_plate_rect());
-    sundial_draw_plate(back, 0, cache, &k);
+    still_for[0] = still_for[1] = 0;
+    sun_way = clock_way = (Swing){0};
+    sun_run = (SunRun){0};
     sun_said = (SunNote){0};
-    sundial_write(back, &sun_said, &note, dirty);
+    day_wound = running = words_due = face_due = 0;
+    sun_look();
+    round_for = sun_day();
+    stage_copy(back, still(sundial_regime(&sun_sky) == SUN_NIGHT), ALL);
+    if (starting()) { still(0); still(1); }
+    if (arriving()) sun_comes();
+    running = sun_way.how != SWING_HOME;
+    sun_going(0);
 }
 
 static void sundial_update(void)
 {
-    int due = look_due();
-    if (!due) return;
-    SunSky k;
-    SunNote note;
-    u32 key = sundial_now(&k, &note);
-    if (due == WORDS) {
-        Rect dirty[SUN_LINES];
-        int n = sundial_write(back, &sun_said, &note, dirty);
-        for (int i = 0; i < n; i++) mark(dirty[i]);
+    if (in.second && face_secs() / 60 != sun_minute && face_due != 2) {
+        sun_look();
+        words_due = face_due = 1;
+    }
+    if (starting()) return;
+    static u8 opening;
+    int ms = (in.frames * 16743 + 500) / 1000;
+    int moved = swing_step(&sun_way, day_wound, sun_way.how == SWING_ROLLS ? 4 * RUNS : RUNS, ms);
+    if (sun_way.how == SWING_HELD) {
+        /* Half a day on is half a day back. */
+        if (sun_way.at > 180) sun_way.at -= 360;
+        if (sun_way.at < -180) sun_way.at += 360;
+    }
+    moved |= swing_step(&clock_way, 0, 4 * RUNS, ms);
+    if (sun_way.how != SWING_HOME || clock_way.how != SWING_HOME || opening) {
+        running = 1;
+        if (moved || opening) opening = (u8)sun_going(ms);
         return;
     }
-    if (key != sun_still) sundial_draw_still(plain, &k);
-    sun_still = key;
-    sundial_draw_plate(back, plain, cache, &k);
-    mark(sundial_plate_rect());
+    if (running) { running = 0; words_due = face_due = 1; }
+    if (words_due) {
+        words_due = 0;
+        sun_words(&sun_note);
+    } else if (face_due == 1) {
+        face_due = 0;
+        sun_plate(&sun_sky, 1000);
+    } else if (!face_due) {
+        /* And then the other of the two, for the day to be wound. */
+        still(0);
+        still(1);
+        in.rest = AT_REST;
+    }
 }
 
+/* Another place, or home again: what is said of it, at once; and once that is
+ * all, it goes from the hour there was to the one there is there. */
+static void sun_elsewhere(int going_by)
+{
+    static double was;
+    if (face_due != 2) was = sun_sky.hours + sun_way.at / 15.0;
+    sun_look();
+    words_due = 1;
+    face_due = 2;
+    if (going_by) return;
+    face_due = 1;
+    float far = (float)((was - sun_sky.hours) * 15.0);
+    while (far > 180) far -= 360;
+    while (far < -180) far += 360;
+    if (far > 1 || far < -1) swing_roll(&sun_way, far);
+}
+
+/* Up and down wind the day; with A held they go round the world; and A by
+ * itself, or it back again, is the shadow of the clock's own hour. */
 static void sundial_keys(void)
 {
-    if (look_keys()) return;
-    if (in.hit & K_A) {
+    static u8 alone, chosen;
+    static int held;
+    unsigned dir = in.held & (K_UP | K_DOWN);
+    day_wound = 0;
+    if (in.hit & K_A) alone = 1, held = 0;
+    if (in.held & K_A) {
+        if (dir) alone = 0;
+        held = (in.hit & dir) ? 0 : held + 1;
+        if ((dir == K_UP || dir == K_DOWN) && key_repeat(held)) {
+            if (away < 0) help_away();
+            look_on(dir == K_UP ? 1 : -1);
+            sun_elsewhere(1);
+            chosen = 1;
+        } else if (!dir && chosen) { chosen = 0; sun_elsewhere(0); }
+        return;
+    }
+    if (chosen) { chosen = 0; sun_elsewhere(0); held = -1; }
+    if (alone) {
+        /* The clock's shadow comes out of the sun's, and goes back into it. */
+        float apart = (float)((sun_sky.clock_hours - sun_sky.hours) * 15.0);
+        alone = 0;
         sd.sun_civil = !sd.sun_civil;
         save_now();
+        sun_look();
         words_due = face_due = 1;
-    } else if (!face_keys() && (in.hit & K_B)) help_wanted();
+        if (sun_sky.alt > 0) swing_roll(&clock_way, clock_way.at + (sd.sun_civil ? -apart : apart));
+        return;
+    }
+    /* What was held with it does not wind the day, once it is let go. */
+    if (held < 0) { if (dir) return; held = 0; }
+    if (dir == K_UP || dir == K_DOWN) day_wound = dir == K_UP ? 1 : -1;
+    else if ((in.hit & K_B) && away >= 0) { away = -1; sun_elsewhere(0); }
+    else if (!face_keys() && (in.hit & K_B)) help_wanted();
 }
 
 const Card SUNDIAL_CARD = {sundial_draw, sundial_update, sundial_keys, 0, ON_PAPER};
@@ -603,6 +701,7 @@ static int moon_words(int times, Rect *dirty)
 
 /* An eclipse is told of a day before, and until its dark is gone. Another day
  * that has one is shown not at this time of it but at that one's. */
+static u32 moon_for;             /* the minute that is of */
 static void moon_picture(void)
 {
     const Place *p = &PLACES[sd.place];
@@ -617,7 +716,7 @@ static void moon_picture(void)
     if (moon_shadow >= 0 && moon_shadow_at >= to) moon_shadow = -1;
     if (moon_shadow >= 0 && moon_drawn && moon_fly.how == FLY_STILL) utc = moon_shadow_at;
     moon_sky(utc, p->lat, p->lon, &moon_seen);
-    sky_minute = face_secs() / 60;
+    moon_for = face_secs() / 60;
 }
 
 /* To an instant: slowly at the end, for the Earth's shadow to be seen coming
@@ -664,7 +763,7 @@ static void moon_open(void)
 
 static void moon_update(void)
 {
-    int minute = face_secs() / 60 != sky_minute, how = moon_fly.how, gone = 0;
+    int minute = face_secs() / 60 != moon_for, how = moon_fly.how, gone = 0;
     if (!starting()) {
         s64 now = (s64)today() * A_DAY;
         gone = flight_step(&moon_fly, (in.frames * 16743 + 500) / 1000, moon_most(moon_fly.held),

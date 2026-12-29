@@ -37,11 +37,12 @@ double noct_nightness(double alt);
 double noct_gmst(long long utc);
 /* The angle of the arm, radians clockwise from the top of the screen. */
 double noct_arm(const NightSky *s);
-/* All of it, centred on the plate (sundial.h); or in two: what stands
- * still for a place (the window's sky and ground, the ring), and over it
- * what turns (the stars, the hours, the arm). */
-void noct_draw(u16 *fb, const NightSky *s);
-void noct_draw_still(u16 *fb, double lat);
+/* Centred on the plate (sundial.h). What stands still for a place and the
+ * day: the window's sky and its ground, and the ring with its hours, that
+ * the arm goes round with the sun and so has to be turned a degree a day
+ * only; and over it what goes round: the figures, the stars and the arm. */
+void noct_draw_still(u16 *fb, const NightSky *s);
 void noct_draw_moving(u16 *fb, const NightSky *s);
+#define NOCT_FAR 67             /* how far from the middle any of that comes */
 
 #endif
