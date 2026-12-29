@@ -33,7 +33,7 @@ NIGHT="rtc=2026-12-26T22:14:00 400" DAY="rtc=2026-06-21T17:42:00 400"
 scene bienvenida new rtc=2026-12-26T22:14:00 26 @1_en_reposo 260 @2_idioma $(T r 40) @3_idioma $(T a 100) @4_lugar $(T R 60) @5_letra $(T b 100) $(T l 40) $(T a 100) @6_lugar $(T a 200) @7_reloj
 scene bienvenida_sin_reloj new rtc=none 260 @1_idioma $(T r 40) $(T a 100) $(T R 8) $(T R 8) $(T d 60) @2_lugar $(T a 100) @3_hora $(T t 200) @4_reloj
 scene arranque rtc=2026-12-26T22:14:00 26 @1_en_reposo 24 @2_se_pone 12 @3_se_pone 40 @4_en_hora
-scene caras $NIGHT @1_agujas $(T R 250) @2_segmentos $(T d 250) @3_imprenta $(T d 250) @4_paletas $(T d 250) @5_rodillos $(T d 250) @6_lumitime \
+scene caras $NIGHT @1_agujas $(T R 250) @2_segmentos $(T d 250) @3_imprenta $(T d 250) @4_paletas $(T d 250) @5_rodillos $(T a 250) $(T b 250) @6_blancos_y_finos \
     $(T R 250) @7_nocturnal $(T R 250) @8_tierra $(T a 300) @9_globo $(T R 300) @a_luna $(T R 250) @b_planetas
 scene dia $DAY @1_agujas $(T R 250) $(T R 250) @2_reloj_de_sol $(T a 250) @3_azul $(T R 250) @4_tierra $(T u 300) @5_otra_ciudad
 # The earth coming round to where you are; turned by hand, and on its way

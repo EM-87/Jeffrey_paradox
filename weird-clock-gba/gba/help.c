@@ -5,6 +5,7 @@
  * on them, and need none. */
 #include "app.h"
 #include "sprites.h"
+#include "../src/digital.h"
 #include "../src/form.h"
 #include "../src/hemisphere.h"
 #include "../src/shape.h"
@@ -24,12 +25,14 @@ static const Hint WINDING[] = {
     L(4, 143, GA " el minutero", GA " minutes"), L(4, 155, GB " las horas", GB " hours")};
 static const Hint AWAY[] = {
     L(4, 143, GUD " otra ciudad", GUD " another city"), L(4, 155, GB " volver", GB " back")};
-/* The digits' leave it none: two lines at the foot. */
-#define DIGITS_SAY(x, y) L(x, y, GUD " mecanismo   " GL GR " cara", GUD " mechanism   " GL GR " face"), \
-                         L(x, y + 11, GSTART " ajustes   " GSELECT " " IWATCH, GSTART " settings   " GSELECT " " IWATCH)
-static const Hint DIGITS[] = {DIGITS_SAY(5, 147)};
+/* The digits' leave it none: two lines at the foot. Those that are type may
+ * be lighter or heavier. */
+#define BARS_SAY(x, y) L(x, y, GUD " mecanismo   " GA " color", GUD " mechanism   " GA " colour")
+#define TYPE_SAYS(x, y) L(x, y, GUD " mecanismo   " GA " color   " GB " letra", GUD " mechanism   " GA " colour   " GB " type")
+#define DIGITS_SAY(x, y) L(x, y, GL GR " cara   " GSTART " ajustes   " GSELECT " " IWATCH, GL GR " face   " GSTART " settings   " GSELECT " " IWATCH)
+static const Hint BARS[] = {BARS_SAY(5, 147), DIGITS_SAY(5, 158)}, TYPE[] = {TYPE_SAYS(5, 147), DIGITS_SAY(5, 158)};
 /* With the other cities at the foot, in the middle of where they are. */
-static const Hint DIGITS_OVER[] = {DIGITS_SAY(27, 142)};
+static const Hint BARS_OVER[] = {BARS_SAY(27, 142), DIGITS_SAY(27, 153)}, TYPE_OVER[] = {TYPE_SAYS(27, 142), DIGITS_SAY(27, 153)};
 static const Hint SUN[] = {
     L(4, 119, GA " oficial", GA " official"), L(4, 131, GUD " ciudad", GUD " city"), ROUND(IGLASS)};
 #define EARTH_SAYS L(4, 107, GA " vista", GA " view"), L(4, 119, GUD " ciudad", GUD " city"), \
@@ -91,8 +94,11 @@ static void say(void)
     switch (scr.mode) {
     case MODE_CLOCK: SAY(CLOCK); break;
     case MODE_DIGITAL:
-        if (world_any(&sd) && !party_near()) { over = (Rect){0, 128, SCR_W, SCR_H}; SAY(DIGITS_OVER); }
-        else SAY(DIGITS);
+        if (world_any(&sd) && !party_near()) {
+            over = (Rect){0, 128, SCR_W, SCR_H};
+            if (sd.digital_style == DS_SEGMENT) SAY(BARS_OVER); else SAY(TYPE_OVER);
+        } else if (sd.digital_style == DS_SEGMENT) SAY(BARS);
+        else SAY(TYPE);
         break;
     case MODE_SUNDIAL: SAY(SUN); break;
     case MODE_HEMI: if (sd.hemi_view <= HEMI_SOUTH) SAY(POLE); else SAY(EARTH); break;

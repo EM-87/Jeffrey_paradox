@@ -98,14 +98,14 @@ static void clocks(void)
 static void digits(void)
 {
     static const char *const NAME[DSTYLES] = {
-        "digital_segmentos", "digital_liso", "digital_paletas", "digital_rodillos", "digital_lumitime"};
+        "digital_segmentos", "digital_liso", "digital_paletas", "digital_rodillos"};
     static Digital d;
-    Rect dirty[DCELLS + 1];
+    Rect dirty[DCELLS];
     for (int k = 0; k < DSTYLES; k++) {
-        digital_open(&d, k, &THEMES[0], "221436", 0, fb);
+        digital_open(&d, k, 0, 0, "221436", 0, fb);
         digital_draw_note(fb, &d, "sáb 26 dic", 7 * 60 + 30, 22 * 60 + 14);
         /* And the last figure on its way to the next. */
-        for (int ms = 0; ms <= 208; ms += 16) digital_step(&d, "221437", ms, 1500 + ms, fb, dirty);
+        for (int ms = 0; ms <= 208; ms += 16) digital_step(&d, "221437", ms, fb, dirty);
         save(NAME[k]);
     }
 }

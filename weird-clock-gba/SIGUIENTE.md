@@ -60,7 +60,7 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
 
 **Caras**
 
-- [ ] Claro de día y oscuro de noche, por horario: fondo y esferas. En el reloj de sol, la
+- [x] Claro de día y oscuro de noche, por horario: fondo y esferas. En el reloj de sol, la
   sombra sobre claro.
 - [x] El globo se gira a voluntad (A y la cruceta), con inercia, y rueda hasta la ciudad que
   se elige; y al llegar a la tarjeta, hasta la tuya.
@@ -68,9 +68,9 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
 - [x] Planetas: inercia al soltar, los sonidos de Kepler y algún premio: copas al alinearse,
   los anillos y el Sol encendidos en un acorde, y B, que lleva al siguiente.
 - [x] Planetas: todo el tiempo del universo, como en la 40.45.
-- [ ] Dígitos: el color a elegir (celeste, blanco, verde y rojo); una letra más ligera en
-  la imprenta; el Lumitime, fuera.
-- [ ] Tarjetas: más grandes y más juntas, y las bisagras más discretas.
+- [x] Dígitos: el color a elegir con A (celeste, blanco, verde, rojo y el naranja que era
+  del Lumitime, que se va); la letra, media, fina o negra, con B; de día, papel y cristal.
+- [x] Tarjetas: más grandes y más juntas, y las bisagras más discretas.
 - [ ] Una segunda pulsación de ← o →: la primera aparta la esfera y enseña al lado hora,
   fecha y lo demás. En las agujas, la Tierra, la Luna y quizá el sol. El mapa de tarjetas
   sobra o se cambia.

@@ -1030,9 +1030,9 @@ static void test_save(void)
     CHECK(e.reminders.r[5].year == 2027 && e.reminders.r[5].month == 2 && e.reminders.r[5].day == 28);
     CHECK(e.reminders.r[5].minute == 600 && e.reminders.r[5].lead == 1440 && e.reminders.r[5].repeat == REPEAT_YEARLY);
     CHECK(e.reminders.r[5].text == 9 && e.reminders.r[5].timed && e.reminders.r[5].id == 3);
-    d.face = 1; d.digital_style = 4;
+    d.face = 1; d.digital_style = 3;
     n = save_pack(&d, buf);
-    CHECK(save_unpack(&e, buf) && e.face == 1 && e.digital_style == 4);
+    CHECK(save_unpack(&e, buf) && e.face == 1 && e.digital_style == 3);
     CHECK(e.place == PLACE_HOME && !e.sun_civil);
     d.face = 2; d.place = 56; d.sun_civil = 1;
     n = save_pack(&d, buf);
@@ -1105,14 +1105,14 @@ static void test_save(void)
         d.no_rise = 1;
         d.lang = ENGLISH;
         d.hours12 = 1;
-        d.saver = 1; d.look = LOOK_LIGHT; d.ink = 3; d.thin = 1;
+        d.saver = 1; d.look = LOOK_LIGHT; d.ink = 3; d.weight = 2;
         d.digital_style = 4;
         d.reminders.r[7].read = 9861;
         for (int i = 0; i < MAX_ALARMS; i++) { d.alarms.a[i].dawn = (u8)(i % DAWNS); d.alarms.a[i].mission = (u8)(i % (MISSION_LEVELS + 1)); }
         n = save_pack(&d, buf);
         CHECK(n <= SAVE_BYTES && save_unpack(&e, buf));
         CHECK(e.no_rise == 1 && e.lang == ENGLISH && e.hours12 == 1);
-        CHECK(e.saver && e.look == LOOK_LIGHT && e.ink == 3 && e.thin && e.reminders.r[7].read == 9861 && !e.reminders.r[6].read);
+        CHECK(e.saver && e.look == LOOK_LIGHT && e.ink == 3 && e.weight == 2 && !e.digital_style && e.reminders.r[7].read == 9861 && !e.reminders.r[6].read);
         for (int i = 0; i < MAX_ALARMS; i++) CHECK(e.alarms.a[i].dawn == i % DAWNS && e.alarms.a[i].mission == i % (MISSION_LEVELS + 1));
         CHECK(e.nap == 3 && e.dim == 2 && e.night_from == 0 && e.night_to == 23 && e.chimes == CHIME_QUARTERS);
         CHECK(e.bell == BELL_HORN && e.hush == 2 && !e.tick && !e.flips && !e.song && e.beep == 2);
@@ -1120,7 +1120,7 @@ static void test_save(void)
         /* From before the battery was to be saved: it is not; the orange lamp
          * is an ink; and what was chosen of its sounds stays. */
         CHECK(as_version(buf, 12, n - 2 - thirteen) && save_unpack(&e, buf));
-        CHECK(!e.saver && !e.look && !e.thin && !e.no_ring && !e.reminders.r[7].read && e.lang == ENGLISH && e.hours12 && e.song);
+        CHECK(!e.saver && !e.look && !e.weight && !e.no_ring && !e.reminders.r[7].read && e.lang == ENGLISH && e.hours12 && e.song);
         /* Its reminders all had an hour, and what they were called is a
          * note's text now. */
         CHECK(e.reminders.r[5].timed && e.reminders.r[5].minute == 600 && e.reminders.r[5].text == 6 && !strcmp(texts[6], "Dentista ñu"));
@@ -1654,18 +1654,24 @@ static void test_digital(void)
     CHECK(ok && digital_sweep(0, 540) == 0 && digital_sweep(540, 540) == 65536);
     CHECK(digital_sweep(54, 540) < 65536 / 20 && digital_sweep(270, 540) == 32768);
     /* The four big ones side by side, the seconds under them, on the right;
-     * all inside the screen, and the line of the date clear of them. */
-    for (int k = 0; k < DSTYLES; k++) {
+     * all inside the screen, and the line of the date clear of them. A
+     * lamp's glow, and a leaf at its nearest, may come as far as the next
+     * one's. */
+    for (int k = 0; k < DSTYLES * 4; k++) {
+        static Digital d;
+        static u16 fb[SCR_W * SCR_H];
+        paint = &PAINTS[k / DSTYLES & 1];
+        digital_open(&d, k % DSTYLES, 0, 0, "123456", k < DSTYLES * 2 ? 0 : 2, fb);
         Rect note = digital_note_rect();
-        /* The Lumitime's seconds are its star. */
-        for (int i = 0; i < (k == DS_LUMITIME ? 5 : DCELLS); i++) {
-            Rect c = k == DS_LUMITIME && i == 4 ? digital_star_rect() : digital_cell(k, i);
+        for (int i = 0; i < DCELLS; i++) {
+            Rect c = digital_cell(&d, i);
             CHECK(c.x0 >= 0 && c.x1 <= SCR_W && c.y0 >= 0 && c.y1 <= SCR_H);
-            if (i && i != 4) CHECK(c.x0 >= digital_cell(k, i - 1).x1 - 1);
+            if (i && i != 4) CHECK(c.x0 >= digital_cell(&d, i - 1).x1 - 4);
             CHECK(rect_empty(rect_clip(c, note)));
         }
-        CHECK((k == DS_LUMITIME ? digital_star_rect() : digital_cell(k, 4)).y0 >= digital_cell(k, 0).y1 - 1);
+        CHECK(digital_cell(&d, 4).y0 >= digital_cell(&d, 0).y1 - 1);
     }
+    paint = &PAINTS[0];
 }
 
 /* What a screen is made of: the same picture whether a thing is drawn at
@@ -1677,19 +1683,20 @@ static void test_digital_steps(void)
 {
     /* Turning from one time to the next ends exactly where opening on the
      * next would have started, in every mechanism, and never draws outside
-     * what it says it did. */
+     * what it says it did: by night and by day, in whatever colour and
+     * however heavy. */
     static Digital d, e;
     static u16 before[SCR_W * SCR_H];
-    for (int k = 0; k < DSTYLES; k++) {
-        Rect dirty[DCELLS + 1];
+    for (int k = 0; k < DSTYLES * 4; k++) {
+        Rect dirty[DCELLS];
+        int style = k % DSTYLES, ink = k % INKS, weight = k % DWEIGHTS;
+        paint = &PAINTS[k / DSTYLES & 1];
         /* The other cities at the foot, or not: they are on nothing else. */
-        int cities = k & 1 ? 0 : CITIES;
-        digital_open(&d, k, &THEMES[0], "195959", cities, fb_a);
+        int cities = k < DSTYLES * 2 ? 0 : CITIES;
         for (int i = 0; i < CITIES; i++) {
-            digital_open(&e, k, &THEMES[0], "195959", CITIES, fb_b);
+            digital_open(&e, style, ink, weight, "195959", CITIES, fb_b);
             Rect c = digital_city_rect(i, CITIES), all = digital_note_rect();
-            for (int j = 0; j < (k == DS_LUMITIME ? 4 : DCELLS); j++) all = rect_union(all, digital_cell(k, j));
-            if (k == DS_LUMITIME) all = rect_union(all, digital_star_rect());
+            for (int j = 0; j < DCELLS; j++) all = rect_union(all, digital_cell(&e, j));
             CHECK(rect_empty(rect_clip(c, all)) && all.y0 >= 0 && c.x0 >= 0 && c.x1 <= SCR_W);
             memcpy(before, fb_b, sizeof before);
             digital_draw_city(fb_b, &e, i, CITIES, "San Francisco +1", 1439 - i);
@@ -1699,12 +1706,13 @@ static void test_digital_steps(void)
                     out += before[y * SCR_W + x] != fb_b[y * SCR_W + x] && (x < c.x0 || x >= c.x1 || y < c.y0 || y >= c.y1);
             CHECK(!out);
         }
-        digital_open(&d, k, &THEMES[0], "195959", cities, fb_a);
-        int inside = 1, star = 5000;
-        for (int ms = 0; ms <= 800; ms += 16) {
+        /* Also if there is another when it is not yet done with one. */
+        digital_open(&d, style, ink, weight, "195959", cities, fb_a);
+        int inside = 1, till = k & 1 ? 0 : 200;
+        for (int ms = 0; ms <= till + 800; ms += 16) {
             memcpy(before, fb_a, sizeof before);
-            int n = digital_step(&d, "200000", ms, star, fb_a, dirty);
-            CHECK(n <= DCELLS + 1);
+            int n = digital_step(&d, ms < till ? "213456" : "200000", ms, fb_a, dirty);
+            CHECK(n <= DCELLS);
             for (int y = 0; y < SCR_H; y++)
                 for (int x = 0; x < SCR_W; x++) {
                     if (before[y * SCR_W + x] == fb_a[y * SCR_W + x]) continue;
@@ -1715,10 +1723,11 @@ static void test_digital_steps(void)
                 }
         }
         CHECK(inside);
-        digital_open(&e, k, &THEMES[0], "200000", cities, fb_b);
-        digital_step(&e, "200000", 0, star, fb_b, dirty);
+        digital_open(&e, style, ink, weight, "200000", cities, fb_b);
+        digital_step(&e, "200000", 0, fb_b, dirty);
         CHECK(!memcmp(fb_a, fb_b, sizeof fb_a));
     }
+    paint = &PAINTS[0];
 }
 
 /* ---- what everything is drawn with --------------------------------------- */
@@ -5005,7 +5014,7 @@ static void test_said_round(void)
             static Digital d;
             char date[16];
             fmt_day(date, 2026, 1 + k % 12, 28, 1);
-            digital_open(&d, k % DSTYLES, &THEMES[0], "123456", 0, fb_a);
+            digital_open(&d, k % DSTYLES, k % INKS, k % DWEIGHTS, "123456", 0, fb_a);
             memcpy(fb_b, fb_a, sizeof fb_b);
             digital_draw_note(fb_a, &d, date, 754, 754);
             ok &= whole("the digits", 0);

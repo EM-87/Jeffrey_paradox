@@ -298,8 +298,7 @@ static int digital_move(Rect *dirty)
 {
     char now[DCELLS + 1];
     hhmmss(now, face_secs());
-    int star = (int)(face_secs() % 480u) * 1000 + (in.frac * 1000 >> 16);
-    int n = digital_step(&dg, now, (int)in.now, star, back, dirty);
+    int n = digital_step(&dg, now, (int)in.now, back, dirty);
     if (dg.style == DS_CARD && dg.began) cards_turned(dg.began);
     return n;
 }
@@ -322,16 +321,16 @@ static Rect digital_city(void)
 
 static void digital_draw(void)
 {
-    /* At rest: all of its bars lit, as they are tried; or at nought. */
-    static const char *const REST[DSTYLES] = {[DS_SEGMENT] = "888888", [DS_CARD] = "000000",
-                                              [DS_ROLLER] = "000000", [DS_LUMITIME] = "000000"};
+    /* At rest: all of its bars lit, as they are tried; nothing yet; or at
+     * nought. */
+    static const char *const REST[DSTYLES] = {[DS_SEGMENT] = "888888", [DS_PLAIN] = "      ", [DS_CARD] = "000000", [DS_ROLLER] = "000000"};
     const char *rest = starting() ? REST[sd.digital_style] : 0;
     char now[DCELLS + 1], at_rest[DCELLS + 1];
-    Rect dirty[DCELLS + 1];
+    Rect dirty[DCELLS];
     hhmmss(now, face_secs());
     digital_ask();
     if (rest) { *w_str(at_rest, rest) = 0; if (sd.saver) at_rest[4] = 0; }
-    digital_open(&dg, sd.digital_style, theme_now(), rest ? at_rest : now, dg_cities, back);
+    digital_open(&dg, sd.digital_style, sd.ink, sd.weight, rest ? at_rest : now, dg_cities, back);
     digital_note();
     if (!rest) digital_move(dirty);
     while (dg_left) digital_city();
@@ -339,7 +338,7 @@ static void digital_draw(void)
 
 static void digital_update(void)
 {
-    Rect dirty[DCELLS + 1];
+    Rect dirty[DCELLS];
     if (starting()) return;
     int n = digital_move(dirty);
     for (int i = 0; i < n; i++) mark(dirty[i]);
@@ -358,13 +357,18 @@ static void digital_update(void)
     else if (!n) in.rest = AT_REST;
 }
 
+/* The mechanism; the colour; and how heavy it is, if it is type. */
 static void digital_keys(void)
 {
-    if (in.hit & (K_UP | K_DOWN)) {
-        sd.digital_style = (u8)((sd.digital_style + ((in.hit & K_UP) ? DSTYLES - 1 : 1)) % DSTYLES);
-        save_now();
-        go(MODE_DIGITAL, DISSOLVE);
-    } else if (!face_keys() && (in.hit & (K_A | K_B))) help_wanted();
+    if (in.hit & (K_UP | K_DOWN)) sd.digital_style = (u8)((sd.digital_style + ((in.hit & K_UP) ? DSTYLES - 1 : 1)) % DSTYLES);
+    else if (in.hit & K_A) sd.ink = (u8)((sd.ink + 1) % INKS);
+    else if ((in.hit & K_B) && sd.digital_style != DS_SEGMENT) sd.weight = (u8)((sd.weight + 1) % DWEIGHTS);
+    else {
+        if (!face_keys() && (in.hit & K_B)) help_wanted();
+        return;
+    }
+    save_now();
+    go(MODE_DIGITAL, DISSOLVE);
 }
 
 const Card DIGITAL_CARD = {digital_draw, digital_update, digital_keys, 0, ON_DIGITS};

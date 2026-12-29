@@ -225,7 +225,6 @@ static void picture(void)
 /* Whether anything has. */
 static int moved(void)
 {
-    if (starting()) return 0;
     int ms = in.frames * 16743 / 1000, by = 0;
     const int ways[SWINGS] = {[DAY] = look.view == HEMI_HERE ? 0 : way_x, [TURNED] = look.view == HEMI_HERE ? way_x : 0, [TIPPED] = way_y};
     for (int i = 0; i < SWINGS; i++) by |= swing_step(&sw[i], ways[i], MOST[i], ms);
@@ -321,6 +320,7 @@ static void hemisphere_update(void)
         if (sw[DAY].how == SWING_HOME) write(&note);
         if (row == DRAWN) row = 0;
     }
+    if (starting()) return;          /* it is about to come rolling */
     if (moved()) { picture(); return; }
     if (row != DRAWN) draw_on();
     else in.rest = AT_REST;

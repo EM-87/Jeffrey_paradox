@@ -31,7 +31,8 @@ NIGHT=2026-12-26T22:14:20 MORNING=2026-12-26T10:08:25
 
 $B/bench "$ROM" $RAW rtc=$MORNING save=sram 300 $ENGLISH @bienvenida $(T a 130) @donde_estas > /dev/null &
 pic "$CITIES alarm=1230 rem=202612261800" $MORNING 620 @agujas
-for k in 0:segmentos 1:imprenta 3:rodillos 4:lumitime; do pic "face=1 digital_style=${k%:*}" $MORNING 620 @digital_${k#*:}; done
+for k in 0:segmentos 1:imprenta 3:rodillos; do pic "face=1 digital_style=${k%:*}" $MORNING 620 @digital_${k#*:}; done
+pic "face=1 digital_style=0 ink=1 look=2" $MORNING 620 @digital_cristal
 pic "face=1 digital_style=2 $CITIES" 2026-12-26T10:08:45 911 @digital_paletas
 pic "face=2 sun_civil=1" 2026-06-21T17:42:00 620 @sol
 pic "face=2" $NIGHT 620 @nocturnal

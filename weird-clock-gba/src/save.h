@@ -69,7 +69,7 @@ typedef struct {
     u8 hours12;              /* the hours out of twelve, and which half of the day */
     u8 saver;                /* no seconds and no sounds but what rings */
     u8 look;                 /* LOOK_*: by the sun, or always one of the two */
-    u8 ink, thin;            /* the digits' colour, and their plain type's weight (digital.h) */
+    u8 ink, weight;          /* the digits' colour, and how heavy their type is (digital.h) */
     u8 no_ring;              /* the earth from over a pole without its hours, and larger */
     u8 on_watch;             /* the card it was on: 1 the stopwatch, 2 the countdown, 3 the glass */
     Watches watches;         /* and what those had (chrono.h) */

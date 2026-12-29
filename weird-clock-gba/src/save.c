@@ -63,7 +63,7 @@ void save_defaults(SaveData *d)
     d->no_rise = 0;
     d->lang = SPANISH;
     d->hours12 = 0;
-    d->saver = d->look = d->ink = d->thin = d->no_ring = 0;
+    d->saver = d->look = d->ink = d->weight = d->no_ring = 0;
     d->on_watch = 0;
     watches_clear(&d->watches);
 }
@@ -175,7 +175,7 @@ int save_pack(const SaveData *d, u8 *buf)
     p = put8(p, d->saver);
     p = put8(p, d->look);
     p = put8(p, d->ink);
-    p = put8(p, d->thin);
+    p = put8(p, d->weight);
     p = put8(p, d->song);
     p = put8(p, d->no_ring);
     int n = (int)(p - buf);
@@ -308,7 +308,7 @@ static int unpack(SaveData *d, const u8 *buf)
         p = get8(p, &v); d->saver = (u8)(v ? 1 : 0);
         p = get8(p, &v); d->look = (u8)(v < LOOKS ? v : 0);
         p = get8(p, &v); d->ink = (u8)(v < INKS ? v : 0);
-        p = get8(p, &v); d->thin = (u8)(v ? 1 : 0);
+        p = get8(p, &v); d->weight = (u8)(v < 3 ? v : 0);
         p = get8(p, &v); d->song = (u8)(v ? 1 : 0);
         p = get8(p, &v); d->no_ring = (u8)(v ? 1 : 0);
     } else {
@@ -316,10 +316,11 @@ static int unpack(SaveData *d, const u8 *buf)
          * touched them has them as they come. */
         if (!d->tick && !d->beep && !d->flips) d->tick = d->beep = d->flips = 1;
         /* The Lumitime was an orange lamp; the lamp is an ink now. */
-        if (d->digital_style == 4) { d->digital_style = 0; d->ink = INKS - 1; }
+        if (d->digital_style == 4) d->ink = INKS - 1;
         /* And there were no alarms to begin with. */
         alarm_examples(&d->alarms, d->lang);
     }
+    if (d->digital_style == 4) d->digital_style = 0;
     int n = (int)(p - buf);
     p = get16(p, &v);
     return v == checksum(buf, n);

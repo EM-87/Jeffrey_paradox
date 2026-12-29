@@ -265,7 +265,7 @@ static u16 page_of(const Card *c)
 }
 u16 card_page(void) { return page_of(card); }
 
-static int daylit(const Card *c) { return on(c) == ON_PAPER && look_daylit(); }
+static int daylit(const Card *c) { return (on(c) == ON_PAPER || on(c) == ON_DIGITS) && look_daylit(); }
 
 void look_at_clock(void)
 {

@@ -4,19 +4,20 @@
     python3 tools/gen_digits.py src/digitab.h assets/digits.bin
 
 DigitalClockView (Android 40.40), laid out as it is on a phone on its side,
-which has the shape of this screen: a digit's cell 43 pixels by 78. The
-three kinds of number, each at the three sizes the face has them (the time,
-the seconds, the next alarm):
+which has the shape of this screen. The three kinds of number, each at the
+sizes the face has them (the time, the seconds, the next alarm):
 
   SEG   seven bars, the unlit ones faint: SegmentPainter's sliver
   NEON  the same bars as lamps: the glow in three strokes, the hot middle
-  TYPE  Roboto Black, which is what "sans-serif-medium" in bold comes to;
-        printed on the page, on the cards and on the drums
+  TYPE  Roboto in three weights, medium, light and black; printed on the
+        page, on the cards and on the drums, and one size more, for the time
+        when there is all the screen for it
 
 Each pixel is four bits, an index into sixteen colours that src/digital.c
-works out (or, the neon's, are here). And the tables of a drum seen through
-its window, row by row: where on the band each row looks, and how lit it is
-there (rollerColumns, bandLight, plateShadow).
+works out. And the tables of a drum seen through its window, row by row:
+where on the band each row looks, and how lit it is there (rollerColumns,
+bandLight, plateShadow); and when a turning shutter's edge gets to each
+pixel of a number made of bars.
 
 Not run by the build: both files are kept in git. Needs freetype-py, numpy,
 Pillow, and Debian's fonts-roboto-unhinted (Apache-2.0).
@@ -28,7 +29,8 @@ import freetype
 import numpy as np
 from PIL import Image, ImageDraw
 
-BLACK = "/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-Black.ttf"
+ROBOTO = "/usr/share/fonts/truetype/roboto/unhinted/RobotoTTF/Roboto-%s.ttf"
+WEIGHTS = ("Medium", "Light", "Black")           # in the order there is to choose them
 OVER = 16
 
 data = bytearray()
@@ -101,6 +103,7 @@ def segments(name, W, H, t, m, half=0.0):
         a = np.where(np.round(lit * 12) > 0, np.round(lit * 12) + 3, np.round(dark * 3)).astype(int)
         offs.append(pack(a))
     out.append("static const DigitSet %s = {%d, %d, %d, %d, %d};" % (name, offs[0], w, h, m, m))
+    return w, h
 
 
 NEON = np.array([0xFF, 0x6A, 0x1E], float)
@@ -152,12 +155,13 @@ def neon(name, W, H, t, m, half=0.0):
         d = ((a[:, :, None, :] - RAMP[None, None]) ** 2).sum(-1)
         offs.append(pack(d.argmin(-1)))
     out.append("static const DigitSet %s = {%d, %d, %d, %d, %d};" % (name, offs[0], w, h, m, m))
+    return w, h
 
 
 # ---- type -------------------------------------------------------------------
 
-def outline(ch, size):
-    f = freetype.Face(BLACK)
+def outline(ch, size, weight):
+    f = freetype.Face(ROBOTO % weight)
     f.set_char_size(int(round(size * 64)))
     f.load_char(ch, freetype.FT_LOAD_NO_HINTING | freetype.FT_LOAD_RENDER)
     b = f.glyph.bitmap
@@ -166,23 +170,27 @@ def outline(ch, size):
 
 
 def type_(name, ink_wide, w, h):
-    """Digits whose widest has ink_wide pixels of ink, each centred by its
-    advance across and the tallest of them up and down (fitInk)."""
+    """Digits as large as leave the widest of the heaviest so many pixels of
+    ink, in each weight; each centred by its advance across, and the tallest
+    of them up and down (fitInk)."""
     big = 1000.0
-    gs = [outline(c, big) for c in "0123456789"]
-    size = big * ink_wide / max(g[0].shape[1] for g in gs)
-    gs = [outline(c, size * OVER) for c in "0123456789"]
-    top = max(g[1] for g in gs)
-    bottom = min(g[1] - g[0].shape[0] for g in gs)
-    offs = []
-    for a, t, l, adv in gs:
-        im = np.zeros((h * OVER, w * OVER))
-        y = int(round(h * OVER / 2 + (top + bottom) / 2 - t))
-        x = int(round(w * OVER / 2 - adv / 2 + l))
-        im[y:y + a.shape[0], x:x + a.shape[1]] = a
-        c = im.reshape(h, OVER, w, OVER).mean(axis=(1, 3)) / 255
-        offs.append(pack(np.round(c * 15).astype(int)))
-    out.append("static const DigitSet %s = {%d, %d, %d, %d, %d};" % (name, offs[0], w, h, w // 2, h // 2))
+    size = big * ink_wide / max(outline(c, big, "Black")[0].shape[1] for c in "0123456789")
+    sets = []
+    for weight in WEIGHTS:
+        # So small, a light one would be hardly there.
+        gs = [outline(c, size * OVER, "Regular" if weight == "Light" and h < 20 else weight) for c in "0123456789"]
+        top = max(g[1] for g in gs)
+        bottom = min(g[1] - g[0].shape[0] for g in gs)
+        offs = []
+        for a, t, l, adv in gs:
+            im = np.zeros((h * OVER, w * OVER))
+            y = int(round(h * OVER / 2 + (top + bottom) / 2 - t))
+            x = int(round(w * OVER / 2 - adv / 2 + l))
+            im[y:y + a.shape[0], x:x + a.shape[1]] = a
+            c = im.reshape(h, OVER, w, OVER).mean(axis=(1, 3)) / 255
+            offs.append(pack(np.round(c * 15).astype(int)))
+        sets.append("{%d, %d, %d, %d, %d}" % (offs[0], w, h, w // 2, h // 2))
+    out.append("static const DigitSet %s[WEIGHTS] = {%s};" % (name, ", ".join(sets)))
     return (top - bottom) / OVER
 
 
@@ -233,75 +241,18 @@ def drum(name, h, tall):
     out.append("#define %s_PITCH %d   /* from a number to the next, Q8 */" % (name, round(tall * SPACING * 256)))
 
 
-# ---- the Lumitime's shutter and star ---------------------------------------------
+# ---- the shutter ---------------------------------------------------------------------
 
-NEON_CELL = (55, 90)          # a lamp's picture, NEON_BIG with its glow
-STAR_W = 37                   # the star's window
-
-
-def tear(rad, inner, strip, end, round_):
-    """Half the width of a tear-shaped slot at a distance from the middle
-    (all of them of a hundred of the star's radius); negative outside."""
-    R = STAR_W // 2
-    r = rad * 100 / R
-    if r < inner or r > end + round_:
-        return -1.0
-    if r <= end:
-        return (strip + (round_ - strip) * (r - inner) / (end - inner)) * R / 100
-    return math.sqrt(max((round_ * R / 100) ** 2 - ((r - end) * R / 100) ** 2, 0))
-
-
-def shutter_and_star():
-    """The tables that would be thousands of arctangents on the console: the
-    angle, clockwise from twelve, that uncovers each pixel of a lamp; and of
-    each pixel of the star its angle, its distance from the middle and how
-    much of it the plate that does not turn lets through."""
-    turn = lambda dx, dy: math.atan2(dx, -dy) / (2 * math.pi) % 1.0
-    w, h = NEON_CELL
-    sweep = [int(turn(2 * x + 1 - w, 2 * y + 1 - h) * 256) & 255 for y in range(h) for x in range(w)]
-    ang, rad, plate = [], [], []
-    R = STAR_W // 2
-    for y in range(STAR_W):
-        for x in range(STAR_W):
-            dx, dy = x + .5 - STAR_W / 2, y + .5 - STAR_W / 2
-            a, r = turn(dx, dy), math.hypot(dx, dy)
-            ang.append(round(a * 65536) & 0xFFFF)
-            rad.append(round(r * 256))
-            # Fourteen tears, long and short by turns, and a hole at each hour.
-            j = round(a * 14) % 14
-            across = abs((a - j / 14 + .5) % 1 - .5) * 2 * math.pi * r
-            half = tear(r, 24, 1, 45, 2) if j & 1 else tear(r, 4, 1, 62, 3)
-            light = half - across + .5 if half >= 0 else 0
-            k = round(a * 12) % 12
-            ap = ((a - k / 12 + .5) % 1 - .5) * 2 * math.pi * r
-            light = max(light, R * .065 - math.hypot(ap, r - R * .89) + .5)
-            if r < R * .06:
-                light = 1
-            plate.append(min(max(int(light * 256), 0), 255))
-    # The disc that turns: its tears' halves in angle, and how many pixels an
-    # angle is, by the quarter pixel out from the middle.
-    longs, shorts, ppa = [], [], []
-    for q in range(112):
-        r = (q * 64 + 32) / 256
-        for to, half in ((longs, tear(r, 4, 1, 62, 3)), (shorts, tear(r, 24, 1, 45, 3))):
-            to.append(0 if half < 0 else min(int(half / (2 * math.pi * r) * 65536) + 1, 65535))
-        ppa.append(int(r * 256 * 256 * 2 * math.pi / 65536))
-    assert len(sweep) % 2 == 0
-    out.append("#define SWEEP_OFF %d   /* a byte a pixel of a lamp */" % len(data))
-    data.extend(sweep)
-    for name, v in (("STAR_ANG_OFF", ang), ("STAR_RAD_OFF", rad)):
-        if len(data) & 1:
-            data.append(0)
-        out.append("#define %s %d" % (name, len(data)))
-        for n in v:
-            data.extend((n & 255, n >> 8))
-    out.append("#define STAR_PLATE_OFF %d" % len(data))
-    data.extend(plate)
-    for name, v in (("HALF_LONG", longs), ("HALF_SHORT", shorts), ("PPA", ppa)):
-        out.append("static const unsigned short %s[%d] = {" % (name, len(v)))
-        for i in range(0, len(v), 14):
-            out.append("    " + ", ".join(map(str, v[i:i + 14])) + ",")
-        out.append("};")
+def shutter(name, size):
+    """The angle, clockwise from twelve and of 256, at which its edge
+    uncovers each pixel of a number: thousands of arctangents."""
+    w, h = size
+    out.append("#define %s_OFF %d   /* a byte a pixel */" % (name, len(data)))
+    for y in range(h):
+        for x in range(w):
+            data.append(int(math.atan2(2 * x + 1 - w, h - 2 * y - 1) / (2 * math.pi) % 1.0 * 256) & 255)
+    if len(data) & 1:
+        data.append(0)
 
 
 def main():
@@ -312,24 +263,25 @@ def main():
                " * the other; x, y where in one its cell's corner is (type: its middle). */")
     out.append("typedef struct { unsigned off; unsigned char w, h, x, y; } DigitSet;")
     out.append("typedef struct { short arc, light, gloss, narrow; } DrumRow;")
-    segments("SEG_BIG", 43, 78, 4.33, 3)
-    segments("SEG_MID", 18, 34, 2.0, 2)
+    out.append("#define WEIGHTS %d" % len(WEIGHTS))
+    bars = [segments("SEG_BIG", 43, 78, 4.33, 3), segments("SEG_MID", 18, 34, 2.0, 2)]
     segments("SEG_LOW", 10, 18, 1.25, 1, .5)
-    neon("NEON_BIG", 43, 78, 4.33, 6)
-    neon("NEON_LOW", 10, 18, 1.25, 2, .5)
+    lamps = [neon("NEON_BIG", 43, 78, 4.33, 6), neon("NEON_MID", 18, 34, 2.0, 3)]
+    neon("NEON_LOW", 10, 18, 1.25, 1, .5)
+    huge = type_("TYPE_HUGE", 43, 48, 64)
     tall = [type_("TYPE_BIG", 35.5, 40, 52), type_("TYPE_MID", 15.2, 18, 24), type_("TYPE_LOW", 8.9, 12, 14)]
-    drum("DRUM_BIG", 78, tall[0])
+    drum("DRUM_HUGE", 92, huge)
+    drum("DRUM_BIG", 80, tall[0])
     drum("DRUM_MID", 34, tall[1])
     drum("DRUM_LOW", 19, tall[2])
-    shutter_and_star()
-    c = lambda v: int(v[0]) >> 3 | (int(v[1]) >> 3) << 5 | (int(v[2]) >> 3) << 10
-    out.append("static const unsigned short NEON_RAMP[16] = {%s};" % ", ".join("0x%04X" % c(v) for v in RAMP))
+    for name, size in zip(("SWEEP_BIG", "SWEEP_MID", "SWEEP_LAMP_BIG", "SWEEP_LAMP_MID"), bars + lamps):
+        shutter(name, size)
     out.append("#endif")
     with open(sys.argv[1], "w") as fh:
         fh.write("\n".join(out) + "\n")
     with open(sys.argv[2], "wb") as fh:
         fh.write(bytes(data))
-    print("%d bytes of digits; type %s tall" % (len(data), ", ".join("%.1f" % t for t in tall)))
+    print("%d bytes of digits; type %s tall" % (len(data), ", ".join("%.1f" % t for t in [huge] + tall)))
 
 
 main()
