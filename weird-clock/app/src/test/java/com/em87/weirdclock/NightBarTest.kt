@@ -229,9 +229,9 @@ class NightBarTest {
                 // of the turning world that is changed as often as a
                 // theme — see [SettingsOrderTest].
                 "pref_face", "pref_advanced", "pref_hemisphere_view",
-                // The planets that sing, and how loud: looked for and not
-                // found on the page below.
-                "pref_sky_song", "pref_planets_volume",
+                // All of time, and the planets that sing and how loud:
+                // looked for and not found on the page below.
+                "pref_all_of_time", "pref_sky_song", "pref_planets_volume",
                 // Dial — keyed so its heading can be renamed with the face.
                 // What the display is, which is the decision every other
                 // row about the digits refines. It was two taps in.
