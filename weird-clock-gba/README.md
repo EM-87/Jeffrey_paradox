@@ -210,10 +210,10 @@ y 2999.
 
 <img src="capturas/tiempo.png" alt="Seis de las paradas: el principio, el Sol empieza a brillar, el último día de los dinosaurios, el último eclipse total, el Sol gigante y Andrómeda">
 
-El calendario de los planetas se acaba, pero el viaje sigue. Pasado cualquiera de sus dos
-extremos quedan treinta paradas, desde el principio del universo hasta que ya no hay nada
-con que contar el tiempo. En cada una ocurre algo, y se cuenta qué. Después del final
-viene otra vez el principio.
+El calendario de los planetas se acaba, pero el viaje sigue. Más allá de sus dos extremos hay
+treinta paradas: dieciocho hacia atrás, hasta el principio del universo, y doce hacia
+delante, hasta que ya no queda nada con que contar el tiempo. En cada una ocurre algo, y se
+cuenta qué. Después del final viene otra vez el principio.
 
 Se llega manteniendo ↓, unos diecisiete segundos, o ↑, unos nueve.
 

@@ -213,10 +213,10 @@ BC and 2999.
 
 <img src="capturas/en/tiempo.png" alt="Six of the stops: the beginning, the Sun begins to shine, the dinosaurs' last day, the last total eclipse, the giant Sun and Andromeda">
 
-The planets' calendar ends, but the journey goes on. Past either end of it there are thirty
-stops, from the beginning of the universe to when there is nothing left to tell the time by.
-At each of them something happens, and it tells you what. After the end comes the beginning
-again.
+The planets' calendar ends, but the journey goes on. Past its two ends there are thirty
+stops: eighteen back, to the beginning of the universe, and twelve on, to when there is
+nothing left to tell the time by. At each of them something happens, and it tells you what.
+After the end comes the beginning again.
 
 To get there, hold ↓ for some seventeen seconds, or ↑ for some nine.
 

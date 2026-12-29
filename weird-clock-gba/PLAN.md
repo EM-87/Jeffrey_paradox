@@ -72,8 +72,8 @@ con cifras. Se leía bien, pero no se parecía a la app. Se rehízo entero:
   uno que no hace nada.
 - **Nada salta:** las tarjetas se deslizan, giran o se funden; volver a hoy acelera y
   frena; y lo que se suelta en marcha sigue un poco por su inercia.
-- **Claro de día y oscuro de noche,** por la salida y la puesta del sol, porque la consola
-  no lo dice. Son dos juegos de colores con los mismos nombres (`PAINTS`, en
+- **Claro de día y oscuro de noche,** según salga y se ponga el sol en tu ciudad: en el
+  móvil lo decide el sistema, y aquí no hay quien lo decida. Son dos juegos de colores con los mismos nombres (`PAINTS`, en
   [`render.c`](src/render.c)): cada pantalla pide «tinta» o «tarjeta», nunca un color. Las
   del cielo son siempre de noche.
 - **Todo se tiene que leer.** Las pruebas miden el contraste de cada texto con lo que
