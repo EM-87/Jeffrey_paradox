@@ -78,7 +78,21 @@ internal class TrailerStudio(private val into: File) {
         TimeKeeper.standingAtForTest = hour
         val stage = Stage(Robolectric.buildActivity(MainActivity::class.java).setup())
         pass(settle)
+        if (blackPage) blacken(stage.app)
         return stage
+    }
+
+    /** The page the dial lies on, black: by night the app's own is all but, and here it is asked to be. */
+    private fun blacken(app: MainActivity) {
+        val page = (app.window.decorView.background as? android.graphics.drawable.ColorDrawable)?.color
+        app.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
+        fun go(view: View) {
+            if (page != null && (view.background as? android.graphics.drawable.ColorDrawable)?.color == page) {
+                view.setBackgroundColor(android.graphics.Color.BLACK)
+            }
+            if (view is android.view.ViewGroup) for (n in 0 until view.childCount) go(view.getChildAt(n))
+        }
+        go(app.window.decorView)
     }
 
     /** Lets the phone's own clock go on for [ms], a frame at a time. */
@@ -108,7 +122,7 @@ internal class TrailerStudio(private val into: File) {
      */
     fun film(
         shot: Shot, stage: Stage, name: String = shot.file, pace: Double = 1.0, forgets: Boolean = false,
-        clock: (Double) -> Long, each: (Double) -> Unit = { }
+        clock: (Double) -> Long, over: (Double, Canvas) -> Unit = { _, _ -> }, each: (Double) -> Unit = { }
     ): File {
         val file = File(into, "$name.mp4")
         val frames = framesOf(shot)
@@ -129,6 +143,7 @@ internal class TrailerStudio(private val into: File) {
             if (forgets && !wanted) continue
             each(song)
             val picture = draw(stage.app)
+            over(song, Canvas(picture))
             reel?.add(picture)
             if (reel == null && wanted) keep(picture, "%s_%03d".format(name, frame))
         }
@@ -205,6 +220,9 @@ internal class TrailerStudio(private val into: File) {
     private val stills: List<Double> = System.getenv(STILLS).orEmpty().split(',').mapNotNull { it.trim().toDoubleOrNull() }
     private val stillsOnly = stills.isNotEmpty()
 
+    /** Whether the page the dial lies on is to be black — see [blacken]. */
+    private val blackPage = System.getenv(PAGE) == "black"
+
     /**
      * The world painted for this very instant, and as fine as the glass.
      *
@@ -236,8 +254,9 @@ internal class TrailerStudio(private val into: File) {
 
     private val atOnce = java.util.concurrent.Executor { it.run() }
 
-    private fun put(world: HemisphereView, name: String, value: Any?) =
-        HemisphereView::class.java.getDeclaredField(name).run { isAccessible = true; set(world, value) }
+    /** Puts [value] in what a view keeps to itself under [name]. */
+    fun put(thing: View, name: String, value: Any?) =
+        thing.javaClass.getDeclaredField(name).run { isAccessible = true; set(thing, value) }
 
     /** Puts [stage] away: a phone's worth of maps and discs, which the next one wants the room of. */
     fun strike(stage: Stage) {
@@ -287,6 +306,9 @@ internal class TrailerStudio(private val into: File) {
 
         /** When the evening of the globe's shots begins, `19:00:00`, by Madrid's clock. */
         const val EVENING = "TRAILER_EVENING"
+
+        /** "black" for a black page under the dial, whatever the theme's own is. */
+        const val PAGE = "TRAILER_PAGE"
 
         /** Stills and no film: how far into its take each is of, `0.2,0.5`. */
         const val STILLS = "TRAILER_STILLS"

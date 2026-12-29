@@ -1,6 +1,7 @@
 package com.em87.weirdclock
 
 import android.content.SharedPreferences
+import android.view.MotionEvent
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.em87.weirdclock.TrailerStudio.Companion.at
@@ -117,7 +118,11 @@ class TrailerTest {
         val stage = studio.open(Face.ANALOG, if (soft) DALI + burstClock(shot.from) - CHRISTMAS_EVE else burstClock(shot.from), night, dress = dress)
         // The dial that has gone soft goes soft by degrees, from when it is looked at.
         if (soft) repeat(160) { studio.pass(96); studio.draw(stage.app) }
-        studio.film(shot, stage, clock = { song -> burstClock(song) + if (soft) DALI - CHRISTMAS_EVE else 0L })
+        studio.film(shot, stage, clock = { song -> burstClock(song) + if (soft) DALI - CHRISTMAS_EVE else 0L }) {
+            // Soft, it is drawn off a sheet it takes afresh now and then: for a film, every time.
+            if (soft) studio.put(stage.app.clockForTest(), "dialStale", true)
+            if (soft) studio.put(stage.app.clockForTest(), "sheetWholeAt", 0L)
+        }
         studio.strike(stage)
     }
 
@@ -358,10 +363,57 @@ class TrailerTest {
         studio.strike(stage)
     }
 
-    /** The world taken by a finger, thrown, and let go home. */
+    /**
+     * The world from over the pole taken by a finger and thrown, and what it
+     * does by itself: it goes on, slows and comes home to now, a little past
+     * and back. Then the other way, slower. The finger is drawn as a phone
+     * draws one for whoever asks to see their touches.
+     */
     private fun byHand(shot: TrailerStudio.Shot) {
-        error("not written yet: ${shot.scene}")
+        val evening = at(2026, 12, 24, 18, 0)
+        val clock = { song: Double -> evening + ((song - shot.from) * 1000).toLong() }
+        val (stage, world) = world(clock(shot.from), "north")
+        val middleX = world.width / 2f
+        val middleY = world.height / 2f
+        val r = world.worldRadiusForTest()
+        val place = IntArray(2).also { world.getLocationInWindow(it) }
+        fun at(one: Touch, song: Double): Pair<Float, Float> {
+            val a = Math.toRadians(one.degrees + one.over * eased((song - one.down) / (one.up - one.down) * 0.5) * 2.0)
+            return middleX + (one.reach * r * Math.cos(a)).toFloat() to middleY + (one.reach * r * Math.sin(a)).toFloat()
+        }
+        var held: Touch? = null
+        var downAt = 0L
+        fun touch(what: Int, x: Float, y: Float) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (what == MotionEvent.ACTION_DOWN) downAt = now
+            val event = MotionEvent.obtain(downAt, now, what, x, y, 0)
+            world.dispatchTouchEvent(event)
+            event.recycle()
+        }
+        val ink = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        studio.film(shot, stage, clock = clock, over = { song, canvas ->
+            TOUCHES.firstOrNull { song in it.down - TOUCH_SHOWN..it.up + TOUCH_SHOWN }?.let { one ->
+                val (x, y) = at(one, song.coerceIn(one.down, one.up))
+                val seen = minOf(1.0, (song - one.down + TOUCH_SHOWN) / TOUCH_SHOWN, (one.up + TOUCH_SHOWN - song) / TOUCH_SHOWN)
+                ink.color = android.graphics.Color.WHITE
+                ink.alpha = (150 * seen).toInt()
+                canvas.drawCircle(place[0] + x, place[1] + y, 46f, ink)
+                ink.alpha = (70 * seen).toInt()
+                canvas.drawCircle(place[0] + x, place[1] + y, 62f, ink)
+            }
+        }) { song ->
+            val now = TOUCHES.firstOrNull { song >= it.down && song < it.up }
+            if (now != null) at(now, song).let { (x, y) ->
+                touch(if (held == null) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_MOVE, x, y)
+            } else held?.let { one -> at(one, one.up).let { (x, y) -> touch(MotionEvent.ACTION_UP, x, y) } }
+            held = now
+            studio.inFocus(world)
+        }
+        studio.strike(stage)
     }
+
+    /** A finger down at [down] and up at [up], in seconds: from [degrees] round the world's middle, clockwise from the right, over [over] more of them, [reach] of its radius out. */
+    private class Touch(val down: Double, val up: Double, val degrees: Double, val over: Double, val reach: Double)
 
     /** The hands knocked off their axle, and what is left of them. */
     private fun breaking(shot: TrailerStudio.Shot) {
@@ -406,6 +458,15 @@ class TrailerTest {
 
         /** The card comes in as the shot does. */
         const val WEATHER_OPENS_BEFORE = 0.5
+
+        /** Taken from the right and pulled down and round to the left, and thrown; and afterwards back, by less. */
+        val TOUCHES = listOf(
+            Touch(0.5, 1.25, 20.0, 120.0, 0.62),
+            Touch(3.9, 4.6, 150.0, -95.0, 0.62)
+        )
+
+        /** How long a touch takes to be there and to be gone, in seconds. */
+        const val TOUCH_SHOWN = 0.12
 
         const val YEAR_MS = 31_556_952_000.0
 
