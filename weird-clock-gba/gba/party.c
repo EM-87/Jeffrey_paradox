@@ -162,21 +162,23 @@ static int whose(int n) { return on_dial() || in_row() || since >= 0 ? n + 1 : S
 static int in_the_way(int n) { return !on_dial() && hints_there() && (in_row() || n < 5); }
 
 /* The quarters', beside the date or the instrument; and the year's where
- * the grapes were. */
+ * the grapes were, or the seconds there are to go. */
 static void say(void)
 {
     static char words[48];
     char *under;
     newyear_words(words, said, year);
-    if (in_row()) {
+    if (said > SAID_COUNT) {
+        gold_say(&(Gold){in_row() ? 120 : 24, in_row() ? 152 : 82, 1, words, &F_BIG}, 1, card_page(), paint->gold);
+    } else if (in_row()) {
         gold_say(&(Gold){said == SAID_HAPPY ? 8 : 70, said == SAID_HAPPY ? 152 : 136, 0, words,
-                         said == SAID_HAPPY ? &F_BOLD : &F_TINY}, 1, card_page(), GOLD);
+                         said == SAID_HAPPY ? &F_BOLD : &F_TINY}, 1, card_page(), paint->gold);
     } else if ((under = said_split(words)) != 0) {
-        gold_say((Gold[2]){{237, 47, 2, words, &F_TINY}, {237, 57, 2, under, &F_TINY}}, 2, card_page(), GOLD);
+        gold_say((Gold[2]){{237, 47, 2, words, &F_TINY}, {237, 57, 2, under, &F_TINY}}, 2, card_page(), paint->gold);
     } else if (said) {
         for (under = words; *under != ' '; under++) { }
         *under++ = 0;
-        gold_say((Gold[2]){{24, 60, 1, words, &F_BOLD}, {24, 73, 1, under, &F_BOLD}}, 2, card_page(), GOLD);
+        gold_say((Gold[2]){{24, 60, 1, words, &F_BOLD}, {24, 73, 1, under, &F_BOLD}}, 2, card_page(), paint->gold);
     }
 }
 

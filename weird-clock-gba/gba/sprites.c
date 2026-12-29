@@ -101,17 +101,20 @@ static void key_plot(void *to, int x, int y, int a)
 }
 
 /* A line, from x and on its baseline, in as many pieces from the first as
- * it takes; the next one's first. */
+ * it takes, a row of them over another if it is tall; the next one's first. */
 static int line_put(int first, int most, int x, int y, int w, const char *say, const Font *f, int ramp_)
 {
-    Line l = {x, y - 11, first, (w + PIECE_W) / PIECE_W, ramp_};
-    if (first + l.n > most) l.n = most - first;
-    for (int k = 0; k < l.n; k++) {
-        piece[first + k].x = (u8)(x + k * PIECE_W);
-        piece[first + k].y = (u8)l.y0;
+    for (int top = y - (f->cap > 11 ? f->cap : 11); top < y; top += PIECE_H) {
+        Line l = {x, top, first, (w + PIECE_W) / PIECE_W, ramp_};
+        if (first + l.n > most) l.n = most - first;
+        for (int k = 0; k < l.n; k++) {
+            piece[first + k].x = (u8)(x + k * PIECE_W);
+            piece[first + k].y = (u8)l.y0;
+        }
+        keys_plot(line_plot, key_plot, &l, x, y, say, f);
+        first += l.n;
     }
-    keys_plot(line_plot, key_plot, &l, x, y, say, f);
-    return first + l.n;
+    return first;
 }
 
 static int same(const Hint *h, int n, u16 page, Rect over)
