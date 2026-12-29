@@ -156,6 +156,47 @@ class PlacesTest {
         assertEquals("both have it", 1, two.spots.size)
     }
 
+    /**
+     * A move two hundred metres down the same street is the same place,
+     * for all a fix can tell, and its middle does not budge from its
+     * block. But it does not go on saying it is as sure of it as it was:
+     * what the old nights were worth fades, and it says how far off it is.
+     */
+    @Test
+    fun `a move down the street is said to be as far off as it is`() {
+        val before = (61..360L).map { seen(today - it, 3.0, 40.0, -3.0) }
+        val after = (1..60L).map { seen(today - it, 3.0, 40.0018, -3.0) }
+        val sure = Places.of(before).spots.single().accuracyM
+        val all = Places.of(before + after)
+        val now = all.spots.single()
+        val off = Residence.distanceM(now.latitude, now.longitude, 40.0018, -3.0)
+        println("MEASURE sixty nights down the street: %.0f m off, said to within %.0f; before it, %.0f".format(off, now.accuracyM, sure))
+        assertTrue("so sure before: $sure", sure < 90.0)
+        assertTrue("off by $off and says ${now.accuracyM}", now.accuracyM > 0.8 * off)
+        assertEquals("nights", 360, now.nights)
+    }
+
+    /**
+     * What is written down is all of it or none, and with no room for it
+     * what there was is still there; and forgotten, nothing at all is left,
+     * not the salt that would tell the same networks again.
+     */
+    @Test
+    fun `all of it is kept or none, and forgotten none is left`() {
+        val folder = context.noBackupFilesDir
+        assertTrue(Castle.keep(context, "one"))
+        val spare = File(folder, Castle.FILE + ".new")
+        assertFalse("half of it, left about", spare.exists())
+        spare.mkdir()
+        assertFalse("kept, with nowhere to put it", Castle.keep(context, "two"))
+        assertEquals("what there was", "one", Castle.open(context))
+        spare.delete()
+        File(folder, Residence.SALT_FILE).writeBytes(ByteArray(16))
+        for (name in Residence.BEFORE) File(folder, name).writeText("5,40.0,-3.0")
+        Residence.forget(context)
+        assertEquals("left behind", emptyList<String>(), folder.list()!!.filter { it.startsWith("residence") || it.startsWith(Castle.FILE) })
+    }
+
     // ----------------------------------------------------------- thirty days
 
     /** "Un lugar sin visitas en 30 días se borra solo": on the thirtieth it is there, on the thirty-first it is not; and its networks by themselves the same. */
@@ -203,7 +244,7 @@ class PlacesTest {
     fun `a clock nobody opens forgets as well`() {
         val manager = shadowOf(context.getSystemService(AlarmManager::class.java))
         fun booked() = manager.scheduledAlarms.filter {
-            shadowOf(it.operation).savedIntent.action == Residence.ACTION_THIRTY_DAYS
+            shadowOf(it.operation).savedIntent.action == ThirtyDays.ACTION
         }
         Residence.keepForTest(context, listOf(seen(today - 31, 3.0, 40.0, -3.0), seen(today - 5, 3.0, 41.0, -3.0)))
         val first = booked().single()
@@ -244,43 +285,43 @@ class PlacesTest {
         fun home() {
             byItself(true)
             Residence.keepForTest(context, (1..9L).map { seen(today - it, 3.0, 40.0, -3.0) })
-            Residence.expire(context, now)
+            ThirtyDays.look(context, now)
             assertEquals("before it was touched", 1, left())
             byItself(false)
         }
         started(4)
         home()
-        Residence.expire(context, march)
+        ThirtyDays.look(context, march)
         assertEquals("forgotten in March", 1, left())
         assertNotNull("no home in March", Residence.learned(context, march).home)
-        val look = booked.scheduledAlarms.single { shadowOf(it.operation).savedIntent.action == Residence.ACTION_THIRTY_DAYS }
+        val look = booked.scheduledAlarms.single { shadowOf(it.operation).savedIntent.action == ThirtyDays.ACTION }
         assertEquals("the look, in days", 30.0, (look.triggerAtTime - SystemClock.elapsedRealtime()) / DAY_MS.toDouble(), 1.0)
         Residence.rereadForTest()
         Residence.note(context, Location("network").apply { latitude = 41.0; longitude = -3.0; time = march; accuracy = 20f }, march)
         assertNull("something learnt in March", Residence.newestForTest())
-        Residence.expire(context, now)
+        ThirtyDays.look(context, now)
         assertNotNull("no home when it is put back", Residence.learned(context, now).home)
         // Left there, three days and then five more.
-        Residence.expire(context, march)
+        ThirtyDays.look(context, march)
         ShadowSystemClock.advanceBy(java.time.Duration.ofDays(3))
-        Residence.expire(context, march + 3 * DAY_MS)
+        ThirtyDays.look(context, march + 3 * DAY_MS)
         assertEquals("believed in three days", 1, left())
         ShadowSystemClock.advanceBy(java.time.Duration.ofDays(5))
-        Residence.expire(context, march + 8 * DAY_MS)
+        ThirtyDays.look(context, march + 8 * DAY_MS)
         assertEquals("not believed in a week", 0, left())
         // The phone started again since; and the network's own word for it.
         home()
         started(5)
-        Residence.expire(context, march)
+        ThirtyDays.look(context, march)
         assertEquals("not believed when it is started again", 0, left())
         home()
         byItself(true)
-        Residence.expire(context, march)
+        ThirtyDays.look(context, march)
         assertEquals("the network not believed", 0, left())
         // And a month that is a month is one whoever sets the clock.
         home()
         ShadowSystemClock.advanceBy(java.time.Duration.ofDays(32))
-        Residence.expire(context, now + 32 * DAY_MS)
+        ThirtyDays.look(context, now + 32 * DAY_MS)
         assertEquals("a month, and nothing forgotten", 0, left())
         byItself(true)
     }
@@ -448,7 +489,8 @@ class PlacesTest {
         assertFalse("in the clock's own backup, before it is moved", "43.12" in old || Prefs.LAST_LATITUDE in old)
         // The file the rules leave out — see BackupRulesTest.
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        assertEquals("where it is written", listOf(IftttStore.FILE + ".xml"), filesWith("43.12", Prefs.LAST_LATITUDE))
+        assertEquals("where it is written", listOf(PhoneOnly.FILE + ".xml"), filesWith("43.12", Prefs.LAST_LATITUDE))
+        assertEquals("moved as it was", emptyList<String>(), filesWith("43.1234", "5.7654"))
         // A backup from before has it in it, and it is not taken from there.
         val had = org.json.JSONObject(old).apply {
             getJSONObject("entries").put(Prefs.LAST_LATITUDE, org.json.JSONObject().put("t", "f").put("v", 1.5))
@@ -469,6 +511,62 @@ class PlacesTest {
         assertNull(Whereabouts.written(context))
         assertFalse(DayNight.hasFix())
         assertTrue(DayNight.wantsLocation(context))
+    }
+
+    /**
+     * "Con el castillo roto o vacío, el reloj funciona igual." Whatever is
+     * found where the places should be — nothing, rubbish, or something
+     * that is not a file and can be neither read nor written over — every
+     * face opens, looks at where it is, and tells the time.
+     */
+    @Test
+    fun `with the castle broken the clock is a clock`() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+        val rubbish = ByteArray(3_000) { (it * 73 + 11).toByte() }
+        for ((what, make) in listOf<Pair<String, () -> Unit>>(
+            "empty" to { castle.writeText("") }, "rubbish" to { castle.writeBytes(rubbish) },
+            "a folder" to { castle.mkdir(); File(castle, "with something in it").writeText("x") }
+        )) for (face in Face.values()) {
+            castle.deleteRecursively()
+            make()
+            Residence.rereadForTest()
+            prefs.edit().clear().putString(Prefs.FACE, face.key).putBoolean(Prefs.FACE_ASKED, true).putBoolean(Prefs.OVERLAY_ASKED, true).commit()
+            shadowOf(context.getSystemService(android.location.LocationManager::class.java)).setLastKnownLocation(
+                "network", Location("network").apply { latitude = 40.42; longitude = -3.70; accuracy = 20f; time = seen(today - 1, 3.0, 0.0, 0.0).atMs }
+            )
+            org.robolectric.Robolectric.buildActivity(MainActivity::class.java).use { c ->
+                c.setup()
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+                assertFalse("$what, $face: it did not open", c.get().isFinishing)
+            }
+            assertEquals("$what, $face: it does not know where it is", 40.42, DayNight.latitudeNow(), 0.0)
+            RearmReceiver().onReceive(context, Intent(ThirtyDays.ACTION))
+        }
+        castle.deleteRecursively()
+    }
+
+    /**
+     * "Ni logs, ni portapapeles." Nothing that ever has where the phone is
+     * in its hands says a word in the phone's log, which other people's
+     * cables read; and nothing in the app puts anything on the clipboard.
+     */
+    @Test
+    fun `where it is goes in no log and on no clipboard`() {
+        val sources = File("src/main/java/com/em87/weirdclock").listFiles { f -> f.name.endsWith(".kt") }!!
+        assertTrue("the source is not where this looks", sources.size > 100)
+        val hands = sources.filter { f ->
+            f.readText().let { text -> listOf("LAST_LATITUDE", "Whereabouts.", "Residence.", "latitudeNow", "location.Location", "Castle.").any { it in text } } ||
+                f.name in listOf("Places.kt", "Castle.kt", "WeatherStore.kt", "WeatherSources.kt", "PhoneOnly.kt", "ThirtyDays.kt")
+        }
+        println("MEASURE what has where it is in its hands: ${hands.map { it.name.removeSuffix(".kt") }.sorted()}")
+        assertTrue("too few: ${hands.map { it.name }}", hands.size > 10)
+        val spoken = Regex("""\bLog\.[a-z]+\(|\bprintln\(|printStackTrace""")
+        for (f in hands) for (line in f.readLines()) if (spoken.containsMatchIn(line)) {
+            // The two that paint the globe say that a picture could not be made, and why: a picture's reasons.
+            assertTrue("${f.name} says in the log: $line", f.name in listOf("HemisphereView.kt", "ClockWidgetProvider.kt"))
+        }
+        for (f in sources) assertFalse("${f.name} uses the clipboard", f.readText().let { "ClipboardManager" in it || "ClipData" in it })
     }
 
     /** What that square costs: a sunset, a few seconds out at the most. */

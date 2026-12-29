@@ -14,10 +14,11 @@ import org.xmlpull.v1.XmlPullParser
 import java.io.File
 
 /**
- * Android's own backup leaves out the webhook key, and nothing else.
+ * Android's own backup leaves out what is to stay on this phone, and
+ * nothing else.
  *
  * Both halves fail silently. The rules go by file name and the file name
- * lives in code: rename [IftttStore.FILE] without the two rule files and
+ * lives in code: rename [PhoneOnly.FILE] without the two rule files and
  * the key is back in every backup, with nothing compiling differently and
  * nothing on the phone looking different. And a single include rule,
  * added one day for some other reason, turns either file into a list of
@@ -32,7 +33,7 @@ class BackupRulesTest {
         get() = ApplicationProvider.getApplicationContext()
 
     /** The key's file as the rules have to spell it. */
-    private val file = IftttStore.FILE + ".xml"
+    private val file = PhoneOnly.FILE + ".xml"
 
     /** Every rule in a rules file, as "section rule domain path". */
     private fun rules(xml: Int): List<String> {
@@ -105,7 +106,7 @@ class BackupRulesTest {
         IftttStore.storeKey(context, key)
         assertEquals(
             key,
-            context.getSharedPreferences(IftttStore.FILE, Context.MODE_PRIVATE)
+            PhoneOnly.prefs(context)
                 .getString(Prefs.IFTTT_KEY, null)
         )
         assertFalse(

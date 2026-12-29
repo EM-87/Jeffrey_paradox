@@ -176,7 +176,7 @@ object Backup {
         // certainly readable by anything that can read files. Anybody
         // holding it can fire the house. It is worth losing on a new phone
         // and the settings row says so. It lives in a file of its own now
-        // (see [IftttStore.FILE]) and so is not in the store this reads;
+        // (see [PhoneOnly.FILE]) and so is not in the store this reads;
         // this is for the moment between a key arriving in the shared file
         // and being moved out of it.
         Prefs.IFTTT_KEY,

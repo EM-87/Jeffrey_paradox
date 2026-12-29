@@ -695,7 +695,7 @@ class WeatherDoorTest {
         assertEquals(3, asked.get())
         assertEquals(3, told.get())
         // The round is over: a later one can start.
-        prefs.edit().remove("pref_weather_cache").remove("pref_weather_forecast").commit()
+        PhoneOnly.prefs(context).edit().remove("pref_weather_cache").remove("pref_weather_forecast").commit()
         WeatherStore.refreshInBackground(context, 40.42, -3.70) { told.incrementAndGet() }
         until("the next round") { told.get() == 4 }
         assertEquals(6, asked.get())

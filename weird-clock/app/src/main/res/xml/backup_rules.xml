@@ -3,14 +3,15 @@
     What Android's own backup leaves out on Android 11 and earlier. Android
     12 and later ignore this file and read data_extraction_rules.xml.
 
-    Only the file of what stays on this phone, IftttStore.FILE: the webhook
-    key, and where the phone last was. Everything else, alarms and reminders
-    and settings, is still backed up and still comes back on a new phone,
-    which is the reason for having rules at all rather than switching backup
-    off. Rules go by file, never by key, which is why those have a file of
-    their own. What is learnt of where the phone lives needs no rule: it is
-    in the folder no backup takes, see Castle. There is no include rule on purpose: a single
-    one would turn this into a list of the only things backed up.
+    Only the file of what stays on this phone, PhoneOnly.FILE: the webhook
+    key, where the phone last was and the sky over it. Everything else,
+    alarms and reminders and settings, is still backed up and still comes
+    back on a new phone, which is the reason for having rules at all rather
+    than switching backup off. Rules go by file, never by key, which is why
+    those have a file of their own. What is learnt of where the phone lives
+    needs no rule: it is in the folder no backup takes, see Castle. There is
+    no include rule on purpose: a single one would turn this into a list of
+    the only things backed up.
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="phone_only.xml" />

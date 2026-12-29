@@ -31,26 +31,10 @@ object IftttStore {
     /** Where the last time each event went is kept. */
     private const val LAST = "pref_ifttt_last_"
 
-    /**
-     * The preferences file the webhook key lives in, on its own but for
-     * where the phone last was, which has the same reasons to be there —
-     * see [Whereabouts.remember].
-     *
-     * Everything else this app remembers is in the one shared preferences
-     * file, and Android's own backup — to the Google account, and across to
-     * a new phone while it is being set up — takes that file whole. Its
-     * rules can leave out a file but not one line of one, so the key has a
-     * file of its own and both sets of rules name it:
-     * `res/xml/backup_rules.xml` for Android 11 and earlier,
-     * `res/xml/data_extraction_rules.xml` for 12 and later. Rename this and
-     * those two have to follow, which BackupRulesTest checks.
-     */
-    const val FILE = "phone_only"
-
-    /** The key's own file, with any key still in the shared one moved in first. */
+    /** Where the key is kept — see [PhoneOnly] — with any still in the shared file moved in first. */
     private fun kept(context: Context): SharedPreferences {
         moveKeyOut(context)
-        return context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return PhoneOnly.prefs(context)
     }
 
     /** The webhook key as typed, or null if there is none. */
@@ -62,29 +46,8 @@ object IftttStore {
         kept(context).edit().putString(Prefs.IFTTT_KEY, key).apply()
     }
 
-    /**
-     * Takes the key out of the shared file, if it is there.
-     *
-     * Every key typed in before it had a file of its own is there, and so
-     * is one brought back onto a new phone by an Android backup taken before
-     * then. This runs on every read, when a new build is installed, and when
-     * the app is opened — not on reads alone, because a key the app never
-     * reads (switch off, key still saved) would otherwise sit in the
-     * backed-up file for good.
-     *
-     * The copy is finished before the original goes, so a crash between the
-     * two leaves the key in both files and the next run moves it again,
-     * rather than leaving it in neither. A key found in the shared file
-     * replaces one already moved: it can only have got there afterwards.
-     */
-    fun moveKeyOut(context: Context) {
-        val shared = PreferenceManager.getDefaultSharedPreferences(context)
-        if (!shared.contains(Prefs.IFTTT_KEY)) return
-        val copied = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putString(Prefs.IFTTT_KEY, shared.getString(Prefs.IFTTT_KEY, null))
-            .commit()
-        if (copied) shared.edit().remove(Prefs.IFTTT_KEY).apply()
-    }
+    /** Takes the key out of the shared file, if it is there: see [PhoneOnly.bringIn]. */
+    fun moveKeyOut(context: Context) = PhoneOnly.bringIn(context, listOf(Prefs.IFTTT_KEY))
 
     /**
      * The settings row's way to the key.

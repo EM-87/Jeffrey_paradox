@@ -315,7 +315,7 @@ internal object Residence {
             kept = null
             learnt = null
             newest = null
-            book(context, System.currentTimeMillis())
+            ThirtyDays.book(context)
         }
     }
 
@@ -451,7 +451,7 @@ internal object Residence {
      * been put somewhere by hand, when three in the morning may be tea.
      */
     fun note(context: Context, location: Location, nowMs: Long = System.currentTimeMillis()) {
-        if (!learning(context) || trueNow(context, nowMs) != nowMs) return
+        if (!learning(context) || ThirtyDays.trueNow(context, nowMs) != nowMs) return
         if (location.time - nowMs > CUE_MS || nowMs - location.time > Places.KEEP_DAYS * DAY_MS) return
         val fresh = nowMs - location.time in 0..CUE_MS
         val s = Sighting(
@@ -479,38 +479,6 @@ internal object Residence {
         }
     }
 
-    /**
-     * What time it is, for counting thirty days: [nowMs], the phone's
-     * clock, unless that has been put somewhere else by hand. People do,
-     * to see what a clock does at Christmas, and to go a month ahead and
-     * back would have cost them everything it had learnt. Then it is what
-     * the clock would have said, by the count the phone keeps from when it
-     * was started, which nobody can set — for a week, after which a clock
-     * still where it was put is believed; and until the phone is started
-     * again, when there is no telling.
-     */
-    private fun trueNow(context: Context, nowMs: Long): Long {
-        val own = context.getSharedPreferences(IftttStore.FILE, Context.MODE_PRIVATE)
-        val up = android.os.SystemClock.elapsedRealtime()
-        val boots = global(context, android.provider.Settings.Global.BOOT_COUNT, 0)
-        // When the phone was started, by its clock as it is and as it was.
-        val now = nowMs - up
-        val was = own.getLong(STARTED, now)
-        val moved = own.getInt(STARTS, boots) == boots && Math.abs(now - was) > DAY_MS
-        if (moved && global(context, android.provider.Settings.Global.AUTO_TIME, 1) == 0) {
-            val since = own.getLong(MOVED, -1L)
-            if (since < 0L) own.edit().putLong(MOVED, up).apply()
-            if (since < 0L || up - since <= BELIEVED_MS) return was + up
-        }
-        if (Math.abs(now - was) > SET_MS || !own.contains(STARTED) || own.contains(MOVED) || own.getInt(STARTS, -1) != boots) {
-            own.edit().putLong(STARTED, now).putInt(STARTS, boots).remove(MOVED).apply()
-        }
-        return nowMs
-    }
-
-    private fun global(context: Context, name: String, or: Int): Int =
-        android.provider.Settings.Global.getInt(context.contentResolver, name, or)
-
     /** Which day [nowMs] is in, noon to noon, by the phone's own zone — see [Sighting.day]. */
     private fun dayOf(nowMs: Long): Long =
         Math.floorDiv(nowMs + java.util.TimeZone.getDefault().getOffset(nowMs) - DAY_MS / 2, DAY_MS)
@@ -519,40 +487,17 @@ internal object Residence {
     private fun save(context: Context, places: Places, nowMs: Long) {
         if (places.spots.isEmpty()) Castle.raze(context) else Castle.keep(context, places.written())
         learnt = null
-        book(context, nowMs)
+        ThirtyDays.book(context, nowMs)
     }
 
-    /**
-     * Strikes out whatever nobody has gone back to in thirty days, and
-     * books the next look. Asked for when the phone starts, when a new
-     * build of the app is put on it, when its clock is set, and on the day
-     * itself — see [RearmReceiver] — so that it is done whether or not the
-     * clock is ever opened again.
-     */
-    fun expire(context: Context, nowMs: Long = System.currentTimeMillis()) {
-        synchronized(this) {
-            val places = load(context)
-            if (places.expire(dayOf(trueNow(context, nowMs)))) save(context, places, nowMs) else book(context, nowMs)
-        }
+    /** Strikes out whatever nobody has gone back to in thirty days, it being [nowMs] by [ThirtyDays.trueNow]. */
+    fun expire(context: Context, nowMs: Long): Unit = synchronized(this) {
+        val places = load(context)
+        if (places.expire(dayOf(nowMs))) save(context, places, nowMs)
     }
 
-    /**
-     * One look, on the first day anything falls due, or none: the kind of
-     * alarm that neither wakes the phone nor is kept to the minute, since
-     * nothing hangs on the hour; and by the count from when the phone was
-     * started rather than by its clock, so that putting that ahead does not
-     * bring it on. Starting the phone again loses it, and books it again.
-     */
-    private fun book(context: Context, nowMs: Long) {
-        val manager = context.getSystemService(android.app.AlarmManager::class.java) ?: return
-        val look = android.app.PendingIntent.getBroadcast(
-            context, LOOK_REQUEST, Intent(context, RearmReceiver::class.java).setAction(ACTION_THIRTY_DAYS),
-            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
-        )
-        val due = kept?.due() ?: return manager.cancel(look)
-        val wait = (startOf(due) - trueNow(context, nowMs)).coerceAtLeast(HOUR_MS)
-        manager.set(android.app.AlarmManager.ELAPSED_REALTIME, android.os.SystemClock.elapsedRealtime() + wait, look)
-    }
+    /** When the first of the places falls due, or null with none. */
+    fun due(context: Context): Long? = synchronized(this) { load(context).due()?.let { startOf(it) } }
 
     /** When [day] starts, which is at noon — see [dayOf]. */
     private fun startOf(day: Long): Long {
@@ -568,7 +513,7 @@ internal object Residence {
     fun learned(context: Context, nowMs: Long = System.currentTimeMillis()): Learned = synchronized(this) {
         learnt?.takeIf { nowMs - learntAt in 0 until LEARNT_MS } ?: run {
             val places = load(context)
-            val today = dayOf(trueNow(context, nowMs))
+            val today = dayOf(ThirtyDays.trueNow(context, nowMs))
             if (places.expire(today)) save(context, places, nowMs)
             learn(places, today).also {
                 learnt = it
@@ -597,7 +542,7 @@ internal object Residence {
      */
     private fun visit(context: Context, learned: Learned, nowMs: Long) = synchronized(this) {
         val places = load(context)
-        val today = dayOf(trueNow(context, nowMs))
+        val today = dayOf(ThirtyDays.trueNow(context, nowMs))
         var any = false
         for (spot in places.spots) for (net in spot.nets) {
             if (net.hash !in learned.networks || spot.lastDay >= today && net.lastDay >= today) continue
@@ -692,7 +637,7 @@ internal object Residence {
         if (BEFORE.none { File(context.noBackupFilesDir, it).exists() }) return null
         val places = try {
             Places.of(raw.takeIf { it.isFile }?.readLines().orEmpty().mapNotNull { parse(it) }).also { all ->
-                all.expire(dayOf(trueNow(context, System.currentTimeMillis())))
+                all.expire(dayOf(ThirtyDays.trueNow(context)))
                 for (line in seenWith.takeIf { it.isFile }?.readLines().orEmpty()) {
                     val two = line.split(',').mapNotNull { it.toLongOrNull() }
                     if (two.size == 2) for (net in all.spots.flatMap { it.nets }) if (net.hash == two[0]) net.links.add(two[1])
@@ -816,21 +761,4 @@ internal object Residence {
 
     /** What a build before the thirty days kept there: its fixes, and what the home's networks had said of themselves — see [fromBefore] — and the first half written over. */
     val BEFORE = listOf("residence.csv", "residence.links", "residence.csv.new", "residence.links.new")
-
-    /**
-     * When the phone was started, by its clock, the how manieth time it was
-     * and when that clock was first seen to have been moved by hand — see
-     * [trueNow]: in the file that stays on the phone.
-     */
-    private const val STARTED = "residence_started"
-    private const val STARTS = "residence_starts"
-    private const val MOVED = "residence_moved"
-
-    /** How far a clock is put right without anything being made of it, and how long one put by hand somewhere else is not believed. */
-    private const val SET_MS = 60_000L
-    private const val BELIEVED_MS = 7 * DAY_MS
-
-    /** The look on the day something falls due — see [book]. */
-    const val ACTION_THIRTY_DAYS = "com.em87.weirdclock.action.THIRTY_DAYS"
-    private const val LOOK_REQUEST = 30
 }

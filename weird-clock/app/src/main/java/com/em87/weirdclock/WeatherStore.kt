@@ -1,6 +1,7 @@
 package com.em87.weirdclock
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.preference.PreferenceManager
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -29,7 +30,10 @@ import java.net.URL
  * The place is rounded to two decimals before it leaves the phone, which
  * is about a kilometre. A forecast is the same across a kilometre and a
  * request that carries a doorstep is a request that says more than it
- * needs to.
+ * needs to. What comes back says nearly as much, to anybody with the
+ * patience to look up where it was four degrees and raining at that hour,
+ * so it is kept where no copy is taken — see [PhoneOnly] — for as long as
+ * the switch is on, and never for more than [ThirtyDays].
  */
 object WeatherStore {
 
@@ -47,9 +51,36 @@ object WeatherStore {
 
     /**
      * Both of them, for the backup to leave behind: what the sky was
-     * doing on one phone on one afternoon is not a setting.
+     * doing on one phone on one afternoon is not a setting. They have not
+     * been in the store it reads since [moveOut]: this is for a file
+     * written before that.
      */
     internal val KEPT = setOf(CACHE, FORECAST)
+
+    /** When either was last written, by [ThirtyDays.trueNow] rather than by a clock that may be going at twice the pace. */
+    private const val KEPT_AT = "weather_kept_at"
+
+    /** Where they are kept, with any still in the shared file moved in first. */
+    private fun kept(context: Context): SharedPreferences {
+        moveOut(context)
+        return PhoneOnly.prefs(context)
+    }
+
+    /** Takes them out of the shared file, where every build before this one wrote them: see [PhoneOnly.bringIn]. */
+    fun moveOut(context: Context) {
+        PhoneOnly.bringIn(context, KEPT)
+        val own = PhoneOnly.prefs(context)
+        if (!own.contains(KEPT_AT) && KEPT.any { own.contains(it) }) own.edit().putLong(KEPT_AT, ThirtyDays.trueNow(context)).apply()
+    }
+
+    /** When what is kept falls due, or null with nothing kept. */
+    fun due(context: Context): Long? =
+        kept(context).getLong(KEPT_AT, -1L).takeIf { it >= 0L }?.let { it + ThirtyDays.DAYS * ThirtyDays.DAY_MS }
+
+    /** Forgets it if it is over, it being [nowMs] by [ThirtyDays.trueNow], or if the weather is off, however it came to be. */
+    fun expire(context: Context, nowMs: Long) {
+        if (nowMs > (due(context) ?: return) || !wanted(context)) forget(context)
+    }
 
     /**
      * How far ahead is kept: five days of hours.
@@ -113,8 +144,7 @@ object WeatherStore {
      */
     fun cached(context: Context): Weather.Sky {
         if (!wanted(context)) return Weather.Sky()
-        val text = PreferenceManager.getDefaultSharedPreferences(context)
-            .getString(CACHE, null) ?: return Weather.Sky()
+        val text = kept(context).getString(CACHE, null) ?: return Weather.Sky()
         return try {
             read(JSONObject(text))
         } catch (e: org.json.JSONException) {
@@ -161,13 +191,15 @@ object WeatherStore {
         val sky = Weather.agree(readings, at)
         val hours = Weather.forecast(ahead, at, FORECAST_HOURS)
         if (sky.known || hours.isNotEmpty()) {
-            val edit = PreferenceManager.getDefaultSharedPreferences(context).edit()
+            val edit = kept(context).edit().putLong(KEPT_AT, ThirtyDays.trueNow(context))
             if (sky.known) edit.putString(CACHE, write(sky).toString())
             // Kept only when there is one: a morning with every service
             // down leaves yesterday's forecast for today where it was,
             // which is still a forecast for today.
             if (hours.isNotEmpty()) edit.putString(FORECAST, write(hours, at).toString())
             edit.apply()
+            // Asked for before it was switched off, and answered after.
+            if (!wanted(context)) forget(context) else ThirtyDays.book(context)
         }
         return sky
     }
@@ -180,8 +212,7 @@ object WeatherStore {
      */
     fun forecast(context: Context, nowMs: Long = TimeKeeper.nowMs()): List<Weather.AgreedHour> {
         if (!wanted(context)) return emptyList()
-        val text = PreferenceManager.getDefaultSharedPreferences(context)
-            .getString(FORECAST, null) ?: return emptyList()
+        val text = kept(context).getString(FORECAST, null) ?: return emptyList()
         val from = Math.floorDiv(nowMs, Weather.HOUR_MS) * Weather.HOUR_MS
         return try {
             readHours(JSONObject(text)).filter { it.atMs >= from }
@@ -193,8 +224,7 @@ object WeatherStore {
     /** When those hours were agreed, or nought if they never were. */
     fun forecastAt(context: Context): Long {
         if (!wanted(context)) return 0L
-        val text = PreferenceManager.getDefaultSharedPreferences(context)
-            .getString(FORECAST, null) ?: return 0L
+        val text = kept(context).getString(FORECAST, null) ?: return 0L
         return try {
             JSONObject(text).optLong("at")
         } catch (e: org.json.JSONException) {
@@ -284,6 +314,7 @@ object WeatherStore {
     fun forget(context: Context) {
         PreferenceManager.getDefaultSharedPreferences(context).edit()
             .remove(CACHE).remove(FORECAST).apply()
+        PhoneOnly.prefs(context).edit().remove(CACHE).remove(FORECAST).remove(KEPT_AT).apply()
         askedAt = 0L
     }
 

@@ -776,6 +776,12 @@ class SettingsActivity : AppCompatActivity() {
                     DigitLook.printed(DigitStyle.of(it))
                 } ?: true
             }
+            // Switched off, the sky it was told of goes with it: what the
+            // weather was doing says where the phone was.
+            findPreference<SwitchPreferenceCompat>(Prefs.WEATHER)?.setOnPreferenceChangeListener { _, on ->
+                if (on == false) WeatherStore.forget(requireContext())
+                true
+            }
             // The planets' loudness, under them and heard as it is moved.
             follows(Prefs.SKY_SONG, Prefs.SKY_SONG_VOLUME)
             heardWhenMoved(Prefs.SKY_SONG_VOLUME) { _, level -> planetsHeard(level) }
@@ -1411,7 +1417,7 @@ class SettingsActivity : AppCompatActivity() {
             //
             // The row reads and writes the key's own file rather than the
             // shared one the rest of this screen uses (see
-            // [IftttStore.FILE]). It had already read its text from the
+            // [PhoneOnly.FILE]). It had already read its text from the
             // shared file by the time it got here, so it is handed the real
             // one; and it says what it now holds as soon as a key is typed,
             // not on the next visit.

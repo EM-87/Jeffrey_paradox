@@ -201,7 +201,7 @@ internal class Places(val spots: MutableList<Spot> = mutableListOf()) {
 
     companion object {
         /** How long a place is remembered after the last visit to it, in days. */
-        const val KEEP_DAYS = 30L
+        const val KEEP_DAYS = ThirtyDays.DAYS
 
         /** How finely a middle is kept, in degrees to the one: a hundred metres or so. */
         private const val PER_DEGREE = 1000.0

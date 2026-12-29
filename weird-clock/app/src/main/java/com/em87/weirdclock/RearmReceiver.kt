@@ -32,10 +32,10 @@ import android.content.Intent
  * Cheap enough to do on all four: it reads the alarm list, works out which
  * one is soonest, and writes one entry.
  *
- * And a fifth that is nobody's alarm: the day a place the phone has not
- * been back to is thirty days old and is struck out — see
- * [Residence.expire] — which is also looked at on the other four, because
- * the phone may have been off on the day.
+ * And a fifth that is nobody's alarm: the day something the clock knows of
+ * where its owner has been is thirty days old and is struck out — see
+ * [ThirtyDays] — which is also looked at on the other four, because the
+ * phone may have been off on the day.
  */
 class RearmReceiver : BroadcastReceiver() {
 
@@ -45,22 +45,18 @@ class RearmReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED -> {
-                // Not an alarm, but this is the first moment a new build
-                // runs at all: the one that gave the webhook key a file of
-                // its own moves it there now rather than whenever the app
-                // is next opened. Nothing to do on every later call.
-                IftttStore.moveKeyOut(context)
-                // And the same for where the phone last was, and for the
-                // fixes that used to be kept — see [Residence.expire].
-                Whereabouts.moveOut(context)
-                Residence.expire(context)
+                // Not alarms, but this is the first moment a new build runs
+                // at all: what is to stay on this phone goes where it stays
+                // now, rather than whenever the app is next opened.
+                PhoneOnly.tidy(context)
+                ThirtyDays.look(context)
                 AlarmScheduler.update(context)
                 BellScheduler.update(context)
                 // And the bedside clock's watch, which is two alarms of the
                 // same kind with the same four problems.
                 Nightstand.look(context)
             }
-            Residence.ACTION_THIRTY_DAYS -> Residence.expire(context)
+            ThirtyDays.ACTION -> ThirtyDays.look(context)
         }
     }
 }

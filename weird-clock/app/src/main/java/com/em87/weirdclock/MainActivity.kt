@@ -1318,12 +1318,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         prefs = PreferenceManager.getDefaultSharedPreferences(this)
         // A webhook key brought back by restoring an older Android backup
         // onto a new phone is in the shared file, which the next backup
-        // takes whole. The first opening takes it out — see
-        // [IftttStore.moveKeyOut].
-        IftttStore.moveKeyOut(this)
-        // And where it last was, which was there too: see
-        // [Whereabouts.moveOut].
-        Whereabouts.moveOut(this)
+        // takes whole, and so is where the other phone was. The first
+        // opening takes them out — see [PhoneOnly].
+        PhoneOnly.tidy(this)
         restoreCountdown()
         // Somebody who has been using this app for weeks is not asked
         // which clock they want. They did not choose the dial — it was the

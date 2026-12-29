@@ -731,11 +731,83 @@ class WeatherForecastTest {
         answering("open-meteo", "met.no", "wttr.in")
         WeatherStore.refresh(context, 40.42, -3.7)
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        val written = prefs.all.keys.filter { it.startsWith("pref_weather_") }
+        val written = PhoneOnly.prefs(context).all.keys.filter { it.startsWith("pref_weather_") }
         assertEquals(setOf("pref_weather_cache", "pref_weather_forecast"), written.toSet())
         assertEquals(written.toSet(), WeatherStore.KEPT)
         val backup = Backup.export(context)
         for (key in written) assertFalse("$key is in the backup", key in backup)
         assertTrue("the switch itself is not in the backup", Prefs.WEATHER in backup)
+    }
+
+    /** Every file of the app's on the phone that Android's own backup takes, and its words: all but the pictures, the folder it never takes and the file its rules leave out. */
+    private fun copied(): List<java.io.File> = java.io.File(context.applicationInfo.dataDir).walkTopDown().filter {
+        it.isFile && !it.startsWith(context.cacheDir) && !it.startsWith(context.noBackupFilesDir) && it.name != PhoneOnly.FILE + ".xml"
+    }.toList()
+
+    /**
+     * Where it was four degrees and raining at that hour is somewhere
+     * anybody can look up. So what the sky was doing is in nothing that is
+     * copied — nor what a build before this one left in the settings, from
+     * the moment the new one is put on the phone — and in thirty days it is
+     * gone, with nobody opening the clock.
+     */
+    @Test
+    fun `what the sky was doing stays on the phone, for thirty days`() {
+        clockAt(fetched)
+        answering("open-meteo", "met.no", "wttr.in")
+        WeatherStore.refresh(context, 40.42, -3.7)
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val here = PhoneOnly.prefs(context)
+        // As a build before left it.
+        for (key in WeatherStore.KEPT) prefs.edit().putString(key, here.getString(key, null)!!).commit()
+        here.edit().clear().commit()
+        val sky = prefs.getString("pref_weather_cache", null)!!
+        RearmReceiver().onReceive(context, android.content.Intent(android.content.Intent.ACTION_MY_PACKAGE_REPLACED))
+        for (key in WeatherStore.KEPT) assertFalse("$key is still in the settings", prefs.contains(key))
+        assertTrue("lost on the way", WeatherStore.cached(context).known)
+        assertTrue("lost on the way", WeatherStore.forecast(context, fetched).isNotEmpty())
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        for (f in copied()) assertFalse("in ${f.name}", sky.drop(1).take(24) in f.readText().replace("&quot;", "\""))
+
+        fun looks() = org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms
+            .map { org.robolectric.Shadows.shadowOf(it.operation).savedIntent.action to it.triggerAtTime - android.os.SystemClock.elapsedRealtime() }
+            .filter { it.first == ThirtyDays.ACTION }
+        assertEquals("the look, in days", 30.0, looks().single().second / ThirtyDays.DAY_MS.toDouble(), 0.1)
+        val now = System.currentTimeMillis()
+        ThirtyDays.look(context, now + 29 * ThirtyDays.DAY_MS)
+        assertTrue("gone in twenty-nine days", WeatherStore.cached(context).known)
+        ThirtyDays.look(context, now + 31 * ThirtyDays.DAY_MS)
+        assertFalse("there after thirty-one", WeatherStore.cached(context).known)
+        assertEquals("left behind", emptySet<String>(), here.all.keys.filter { "weather" in it }.toSet())
+        assertEquals("nothing to look for, and a look booked", 0, looks().size)
+    }
+
+    /** Switched off in the settings, it goes at once; and an answer that was on its way when it was is not kept. */
+    @Test
+    fun `switched off, the sky goes with it`() {
+        clockAt(fetched)
+        answering("open-meteo", "met.no", "wttr.in")
+        WeatherStore.refresh(context, 40.42, -3.7)
+        fun kept() = PhoneOnly.prefs(context).all.keys.filter { "weather" in it }.toSet()
+        assertEquals(3, kept().size)
+        org.robolectric.Robolectric.buildActivity(SettingsActivity::class.java).use { c ->
+            c.setup()
+            val f = SettingsActivity.RootSettingsFragment()
+            c.get().supportFragmentManager.beginTransaction().replace(R.id.settings_container, f).commitNow()
+            val row = f.findPreference<androidx.preference.SwitchPreferenceCompat>(Prefs.WEATHER)!!
+            assertTrue("set up wrong", row.isChecked)
+            row.performClick()
+            assertFalse(row.isChecked)
+        }
+        assertEquals("kept with the weather off", emptySet<String>(), kept())
+        // Asked for while it was on, and answered after.
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(Prefs.WEATHER, true).commit()
+        val answers = WeatherStore.fetch
+        WeatherStore.fetch = WeatherStore.Fetch { url ->
+            PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(Prefs.WEATHER, false).commit()
+            answers.get(url)
+        }
+        WeatherStore.refresh(context, 40.42, -3.7)
+        assertEquals("kept from after it was switched off", emptySet<String>(), kept())
     }
 }

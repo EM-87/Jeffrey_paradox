@@ -343,11 +343,11 @@ object Prefs {
      *
      * A backup is a plain file in a folder somebody chose, and a key in it
      * is a key anybody who reads that file can fire the house with. So it
-     * is not stored with the other settings: it is the one kept in a
-     * preferences file of its own, [IftttStore.FILE], which Android's
-     * backup and transfer to a new phone are both told to leave out, and
-     * it is on [Backup]'s skip list as well. The settings row says out
-     * loud that it will need typing again on a new phone — a silent gap
+     * is not stored with the other settings: it is kept in the
+     * preferences file that stays on this phone, [PhoneOnly.FILE], which
+     * Android's backup and transfer to a new phone are both told to leave
+     * out, and it is on [Backup]'s skip list as well. The settings row says
+     * out loud that it will need typing again on a new phone — a silent gap
      * being the one outcome worse than either.
      */
     const val IFTTT_KEY = "pref_ifttt_key"
@@ -885,6 +885,12 @@ object Prefs {
     // needs nothing written down to know whether to be there.
     const val TIME_SPEED = "pref_time_speed"
     const val SOLAR_TIME = "pref_solar_time"
+
+    /**
+     * Where the clock works from, which is most days home: in the file that
+     * stays on this phone — see [Whereabouts.remember] — and not with the
+     * rest of these.
+     */
     const val LAST_LONGITUDE = "pref_last_longitude"
     const val LAST_LATITUDE = "pref_last_latitude"
 

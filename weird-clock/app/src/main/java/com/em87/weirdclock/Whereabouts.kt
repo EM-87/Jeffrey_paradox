@@ -198,7 +198,7 @@ object Whereabouts {
     /** Where the app was last told to work from, or null when it never has been. */
     fun written(context: Context): Here? {
         moveOut(context)
-        val own = own(context)
+        val own = PhoneOnly.prefs(context)
         if (!own.contains(Prefs.LAST_LATITUDE) || !own.contains(Prefs.LAST_LONGITUDE)) return null
         return Here(coarse(own.getFloat(Prefs.LAST_LATITUDE, 0f).toDouble()), coarse(own.getFloat(Prefs.LAST_LONGITUDE, 0f).toDouble()))
     }
@@ -207,13 +207,13 @@ object Whereabouts {
      * Both halves of a fix, written down and handed to everything that
      * reads them: to the nearest hundredth of a degree, a square a
      * kilometre wide, which moves a sunset by two or three seconds and is
-     * all the weather is ever asked for; and in the file no backup takes,
-     * beside the webhook key — see [IftttStore.FILE] — because the settings
-     * go to the Google account and into the file the owner keeps, and what
-     * is written here is, most days, home.
+     * all the weather is ever asked for; and in the file that stays on
+     * this phone — see [PhoneOnly] — because the settings go to the Google
+     * account and into the file the owner keeps, and what is written here
+     * is, most days, home.
      */
     fun remember(context: Context, latitude: Double, longitude: Double) {
-        own(context).edit()
+        PhoneOnly.prefs(context).edit()
             .putFloat(Prefs.LAST_LATITUDE, coarse(latitude).toFloat())
             .putFloat(Prefs.LAST_LONGITUDE, coarse(longitude).toFloat())
             .apply()
@@ -224,31 +224,14 @@ object Whereabouts {
     fun forget(context: Context) {
         PreferenceManager.getDefaultSharedPreferences(context).edit()
             .remove(Prefs.LAST_LATITUDE).remove(Prefs.LAST_LONGITUDE).apply()
-        own(context).edit().remove(Prefs.LAST_LATITUDE).remove(Prefs.LAST_LONGITUDE).apply()
+        PhoneOnly.prefs(context).edit().remove(Prefs.LAST_LATITUDE).remove(Prefs.LAST_LONGITUDE).apply()
         DayNight.configure(context)
     }
 
-    /**
-     * Takes it out of the settings, if it is there, where every build
-     * before this one wrote it, to the metre. Asked for on every read, when
-     * a new build is put on the phone and when the app is opened — like the
-     * key, and for its reasons: see [IftttStore.moveKeyOut].
-     */
-    fun moveOut(context: Context) {
-        val shared = PreferenceManager.getDefaultSharedPreferences(context)
-        if (!shared.contains(Prefs.LAST_LATITUDE) && !shared.contains(Prefs.LAST_LONGITUDE)) return
-        val moved = if (shared.contains(Prefs.LAST_LATITUDE) && shared.contains(Prefs.LAST_LONGITUDE)) {
-            own(context).edit()
-                .putFloat(Prefs.LAST_LATITUDE, coarse(shared.getFloat(Prefs.LAST_LATITUDE, 0f).toDouble()).toFloat())
-                .putFloat(Prefs.LAST_LONGITUDE, coarse(shared.getFloat(Prefs.LAST_LONGITUDE, 0f).toDouble()).toFloat())
-                .commit()
-        } else {
-            true
-        }
-        if (moved) shared.edit().remove(Prefs.LAST_LATITUDE).remove(Prefs.LAST_LONGITUDE).apply()
+    /** Takes it out of the settings, where every build before this one wrote it, to the metre: see [PhoneOnly.bringIn]. */
+    fun moveOut(context: Context) = PhoneOnly.bringIn(context, listOf(Prefs.LAST_LATITUDE, Prefs.LAST_LONGITUDE)) {
+        if (it is Float) coarse(it.toDouble()).toFloat() else it
     }
-
-    private fun own(context: Context) = context.getSharedPreferences(IftttStore.FILE, Context.MODE_PRIVATE)
 
     /** [degrees], to a hundredth. */
     fun coarse(degrees: Double): Double = Math.round(degrees * 100.0) / 100.0
