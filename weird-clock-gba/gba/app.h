@@ -172,6 +172,7 @@ void aside_end(void);
 void aside_tick(void);
 void aside_step(void);
 int aside_still(void);
+int aside_hush(void);                /* it makes way for what the buttons do: in so many frames */
 /* A card says something round its face in the middle, or beside it to one
  * side: all of it, on a clean page, in the picture, and it is brought up from
  * there; or what is new, with the rectangles it draws marked, and that it does
@@ -193,6 +194,7 @@ void aside_time(u32 secs, const char *where, int away, const char *about);
  * it; a pass of them; and the ones at the foot are to make way for what is
  * said there: in how many frames they will have. */
 void bubbles_leave(void);
+void bubbles_off(void);              /* and what there is of them, too */
 void bubbles_again(void);
 void bubbles_step(void);
 int bubbles_still(void);             /* they are all where they are to be, and as they are to be */

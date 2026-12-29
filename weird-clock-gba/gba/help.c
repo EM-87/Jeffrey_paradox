@@ -28,8 +28,28 @@ static const Hint AWAY[] = {
     L(4, 143, GUD " otra ciudad", GUD " another city"), L(4, 155, GB " volver", GB " back")};
 static const Hint SUN_AWAY[] = {
     L(4, 143, GA GUD " ciudad", GA GUD " city"), L(4, 155, GB " volver", GB " back")};
-/* To one side, the card that is next on it. */
+/* To one side, the first times, in the corner that the face leaves behind it:
+ * the card that is next there; or the way back from another city. */
 static const Hint TO_CALENDAR[] = {L(4, 155, IFROM ICALENDAR, IFROM ICALENDAR)}, TO_ALARMS[] = {R(237, 155, IALARM ITO, IALARM ITO)};
+static const Hint AWAY_DAY[] = {L(4, 155, GB " volver", GB " back")}, AWAY_TIME[] = {R(237, 155, GB " volver", GB " back")};
+/* And asked for, all of them, in the place of what is said beside it, by the
+ * edge of the screen. */
+#define ALONG_DAY R(237, 20, IFROM " calendario", IFROM " calendar"), R(237, 32, "al centro " ITO, "to the middle " ITO)
+#define ALONG_TIME L(4, 20, IFROM " al centro", IFROM " to the middle"), L(4, 32, "alarmas " ITO, "alarms " ITO)
+#define FOOT(at, x, under) at(x, 131, GL GR " cara", GL GR " face"), at(x, 143, GSTART " ajustes", GSTART " settings"), \
+                           at(x, 155, GSELECT " " under, GSELECT " " under)
+#define HANDS_SAY(at, x) at(x, 82, GUD " cuerda", GUD " wind")
+#define SUN_SAYS(at, x) at(x, 70, GUD " el día", GUD " the day"), at(x, 82, GA " oficial", GA " official"), at(x, 94, GA GUD " ciudad", GA GUD " city")
+#define MOON_SAYS(at, x) at(x, 70, GA " hoy", GA " today"), at(x, 82, GUD " viajar", GUD " travel"), at(x, 94, GB " eclipse", GB " eclipse")
+#define GLOBE_SAYS(at, x) at(x, 70, GA " vista", GA " view"), at(x, 82, GUD " ciudad", GUD " city"), at(x, 94, GA GCROSS " girar", GA GCROSS " turn")
+#define POLE_SAYS(at, x) GLOBE_SAYS(at, x), at(x, 58, GB " horas", GB " hours")
+#define ASIDE(name, says, under) static const Hint name##_DAY[] = {ALONG_DAY, says(R, 237), FOOT(R, 237, under)}, \
+                                                   name##_TIME[] = {ALONG_TIME, says(L, 4), FOOT(L, 4, under)}
+ASIDE(CLOCK, HANDS_SAY, IWATCH);
+ASIDE(SUN, SUN_SAYS, IGLASS);
+ASIDE(MOON, MOON_SAYS, IWATCH);
+ASIDE(EARTH, GLOBE_SAYS, IWATCH);
+ASIDE(POLE, POLE_SAYS, IWATCH);
 /* The digits' leave it none: two lines at the foot. Those that are type may
  * be lighter or heavier. */
 #define BARS_SAY(x, y) L(x, y, GUD " mecanismo   " GA " color", GUD " mechanism   " GA " colour")
@@ -86,6 +106,7 @@ static const Hint NIGHTS[] = {NIGHTS_SAY, R(237, 155, GSTART " nota", GSTART " n
 static const Hint OTHERS_NIGHTS[] = {NIGHTS_SAY, R(237, 155, GSELECT " hoy", GSELECT " today")};
 
 #define SAY(h) hints_say(h, (int)(sizeof h / sizeof *h), page, over)
+#define SAY_ASIDE(name) do { if (aside_side() == ASIDE_DAY) SAY(name##_DAY); else SAY(name##_TIME); } while (0)
 
 static u8 seen[MODE_HOURGLASS + 2];      /* the last is the calendar's days' */
 #define TIMES 3                          /* that it is shown by itself */
@@ -97,6 +118,15 @@ static void say(void)
      * goes while they are there. */
     Rect over = {0, 0, 0, 0};
     if (scr.mode >= MODE_SUNDIAL && scr.mode <= MODE_ORRERY) over = (Rect){172, 146, SCR_W, SCR_H};
+    if (aside_side()) {
+        over = (Rect){0, 0, 0, 0};
+        if (scr.mode == MODE_CLOCK) SAY_ASIDE(CLOCK);
+        else if (scr.mode == MODE_SUNDIAL) SAY_ASIDE(SUN);
+        else if (scr.mode == MODE_MOON) SAY_ASIDE(MOON);
+        else if (sd.hemi_view <= HEMI_SOUTH) SAY_ASIDE(POLE);
+        else SAY_ASIDE(EARTH);
+        return;
+    }
     switch (scr.mode) {
     case MODE_CLOCK: SAY(CLOCK); break;
     case MODE_DIGITAL:
@@ -131,16 +161,19 @@ static void say(void)
     }
 }
 
-/* Where a city's dial stands, once it has sunk (bubbles.c). */
+/* Where a city's dial stands, once it has sunk (bubbles.c); or where there is
+ * something said beside a face, once it has gone. */
 static void show(void)
 {
-    if (scr.mode == MODE_CLOCK) hints_after(bubbles_sink());
+    if (aside_side()) hints_after(aside_hush());
+    else if (scr.mode == MODE_CLOCK) hints_after(bubbles_sink());
     hints_show();
 }
 
 void help_arrived(void)
 {
     int k = scr.mode == MODE_CALENDAR && calendar_on_days() ? MODE_HOURGLASS + 1 : scr.mode;
+    if (aside_side()) return;        /* it is there to be read */
     say();
     if (seen[k] >= TIMES) return;
     seen[k]++;
@@ -159,7 +192,7 @@ void help_wanted(void)
 void help_winding(void)
 {
     static u8 times;
-    if (times >= TIMES) return;
+    if (times >= TIMES || aside_side()) return;
     times++;
     u16 page = PAGE_BG;
     Rect over = {0, 0, 0, 0};
@@ -175,6 +208,11 @@ void help_away(void)
     times++;
     u16 page = card_page();
     Rect over = {0, 0, 0, 0};
+    if (aside_side()) {
+        SAY_ASIDE(AWAY);
+        hints_show();
+        return;
+    }
     if (scr.mode == MODE_SUNDIAL) SAY(SUN_AWAY); else SAY(AWAY);
     show();
 }
@@ -188,7 +226,7 @@ void help_aside(void)
     u16 page = card_page();
     Rect over = {0, 0, 0, 0};
     if (aside_side() == ASIDE_DAY) SAY(TO_CALENDAR); else SAY(TO_ALARMS);
-    show();
+    hints_show();
 }
 
 /* The calendar has been left behind. */

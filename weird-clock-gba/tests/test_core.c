@@ -5339,14 +5339,30 @@ static void test_deep_says(void)
 /* ---- what stands beside a face ----------------------------------------------------- */
 
 /* A dial moved aside to there, with a mark at every hour and half past; or a
- * disc: on a clean page. */
+ * disc, or the sundial's plate: on a clean page. */
+enum { A_PLATE = -2, A_DISC };
 static Screen beside_scr;
+static int beside_what;
 static void beside_put(u16 *fb, int side, int sides)
 {
-    if (sides < 0) {
+    beside_what = sides;
+    if (sides == A_DISC) {
         fill_rect(fb, (Rect){0, 0, SCR_W, SCR_H}, SPACE);
         disc_put(fb, (Rect){0, 0, SCR_W, SCR_H}, (AROUND_X + side * ASIDE_DISC) * 256, AROUND_Y * 256, AROUND_R * 256, RED, 256);
-        beside_open(side, 0, SPACE);
+        beside_open(side, 0, 0, SPACE);
+        return;
+    }
+    if (sides == A_PLATE) {
+        /* With each of the mottoes over it. */
+        static u16 still[SCR_W * SCR_H];
+        SunSky k = {.lat = 40.4, .hours = 1, .dec = -20, .alt = 25};
+        fill_rect(fb, (Rect){0, 0, SCR_W, SCR_H}, PAGE_BG);
+        for (int day = 1; day <= MOTTOES; day++) {
+            k.doy = day;
+            sundial_draw_day(still, &k);
+            for (int i = 0; i < SCR_W * SCR_H; i++) if (still[i] != PAGE_BG) fb[i + side * ASIDE_DISC] = still[i];
+        }
+        beside_open(side, 0, 1, PAGE_BG);
         return;
     }
     screen_look(sides, 12, NUM_ARABIC, 1, 1);
@@ -5360,7 +5376,7 @@ static void beside_put(u16 *fb, int side, int sides)
         else for (int i = 0; i < MAX_MARKS; i++) dial_draw_mark(fb, &beside_scr.dial, beside_scr.marks[i], MARK_ALARM, RED);
     }
     beside_scr.dial = middle;
-    beside_open(side, &beside_scr.dial, PAGE_BG);
+    beside_open(side, &beside_scr.dial, 0, PAGE_BG);
 }
 
 /* One of the five, of a certain day and hour: whatever there may be to say. */
@@ -5393,7 +5409,7 @@ static void beside_drawn(u16 *fb, int which, int k)
         beside_moon(fb, &m, 356400 + k * 137, days ? NO_DAY : (int)(now / 86400u) + k % 30, days ? NO_DAY : (int)(now / 86400u) + (k + 15) % 30);
     } else if (which == 2 || which == 3) {
         BesidePlace b = {place_name(&PLACES[d.place]), PLACES[d.place].lat, PLACES[d.place].lon, k & 1, k % 24 * 60 - 720,
-                         k * 97 % 1440, t.hour * 60 + t.min, which == 3, k & 1, RED, CYAN, t, &sun};
+                         k * 97 % 1440, t.hour * 60 + t.min, which == 3, RED, CYAN, t, &sun};
         if (which == 3 && k % 7 == 0) b.solar = -1;
         beside_place(fb, &b);
     } else {
@@ -5402,15 +5418,18 @@ static void beside_drawn(u16 *fb, int which, int k)
         long long utc = place_to_utc(&PLACES[d.place], now);
         int n = world_cities(&d, utc, now, sun_at(utc), city), rings = k / 5 % 4;
         u32 in = (u32)(k * 6007 % (12 * 86400));
-        static const char *const WHERE[] = {0, "vie 25 dic 2099", "Ittoqqortoormiit", 0}, *const ABOUT[] = {0, "100 % de luna", "12:38 am", 0};
-        BesideTime b = {t, WHERE[k % 4] ? WHERE[k % 4] : place_name(&PLACES[d.place]), WHERE[k % 4] != 0, ABOUT[k % 4], &sun, k % 3 ? sun.rise : -1, rings, now + in, in, SOUNDS[rings], city, n};
+        static const char *const WHERE[] = {0, "vie 25 dic 2099", "Ittoqqortoormiit", 0}, *const ABOUT[] = {0, "100 % de luna", "12:38 am", 0},
+                                 *const SOLAR[] = {"hora solar 20:58", "solar time 20:58", "solar 10:58 am", "solar 12:58 am"};
+        const char *about = beside_what != A_PLATE || k % 8 < 4 ? ABOUT[k % 4] : SOLAR[hours12 ? 2 + k % 2 : lang];
+        BesideTime b = {t, WHERE[k % 4] ? WHERE[k % 4] : place_name(&PLACES[d.place]), WHERE[k % 4] != 0, about, &sun, k % 3 ? sun.rise : -1,
+                        rings, now + in, in, SOUNDS[rings], city, n};
         beside_time(fb, &b);
     }
 }
 
 static void test_beside(void)
 {
-    static const signed char OF[] = {-1, 0, 4, 6, 8, 12};
+    static const signed char OF[] = {A_PLATE, A_DISC, 0, 4, 6, 8, 12};
     static u16 face[SCR_W * SCR_H];
     /* The weeks of the year. */
     CHECK(week_of(civil_days(2026, 12, 29)) == 53 && week_of(civil_days(2027, 1, 3)) == 53 && week_of(civil_days(2027, 1, 4)) == 1);
@@ -5420,7 +5439,7 @@ static void test_beside(void)
         for (int side = -1; side <= 1; side += 2) {
             /* It is all on the screen, marks and all; and the room beside it
              * has nothing of it, and goes as near as that. */
-            u16 page = OF[s] < 0 ? SPACE : PAGE_BG;
+            u16 page = OF[s] == A_DISC ? SPACE : PAGE_BG;
             int off = 0, on = 0, wide = 0;
             beside_put(face, side, OF[s]);
             for (int y = 0; y < SCR_H; y++) {
@@ -5434,13 +5453,14 @@ static void test_beside(void)
             CHECK(!off && !on && wide <= 9 * SCR_H);
             whole("", 0);
             EVERY_WAY for (int which = 0; which < 5; which++) {
-                if ((which == 4) != (side > 0) || (which == 0 && OF[s] < 0) || (which > 0 && which < 4 && OF[s] >= 0)) continue;
+                /* Which of them it can have there. */
+                if (which != 4 ? side > 0 || (OF[s] >= 0 ? which != 0 : OF[s] == A_PLATE ? which != 3 : which != 1 && which != 2) : side < 0) continue;
                 int ok = 1, kept = 1, same = 1;
                 for (int k = 0; k < 420; k += 1 + s) {
                     char where[60];
                     snprintf(where, sizeof where, "beside %d sides, panel %d, %d", OF[s], which, k);
                     memcpy(fb_a, face, sizeof fb_a);
-                    beside_open(side, OF[s] < 0 ? 0 : &beside_scr.dial, page);
+                    beside_open(side, OF[s] < 0 ? 0 : &beside_scr.dial, OF[s] == A_PLATE, page);
                     beside_drawn(fb_a, which, k);
                     /* A long note may be cut; and the longest city beside the
                      * narrowest, or with a letter after its hour, where it is
@@ -5462,7 +5482,7 @@ static void test_beside(void)
                     while (beside_changed(&r)) copy_rect(fb_b, fb_a, r);
                     same &= !memcmp(fb_a, fb_b, sizeof fb_a);
                     memcpy(fb_b, face, sizeof fb_b);
-                    beside_open(side, OF[s] < 0 ? 0 : &beside_scr.dial, page);
+                    beside_open(side, OF[s] < 0 ? 0 : &beside_scr.dial, OF[s] == A_PLATE, page);
                     beside_drawn(fb_b, which, next);
                     for (int i = 0; i < SCR_W * SCR_H && same; i++)
                         if (fb_a[i] != fb_b[i]) { printf("%s: not as anew, at %d, %d\n", where, i % SCR_W, i / SCR_W); break; }

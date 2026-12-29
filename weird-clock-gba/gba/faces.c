@@ -14,6 +14,7 @@
 #include "../src/placeui.h"
 #include "../src/setclock.h"
 #include "../src/settings.h"
+#include "../src/shape.h"
 #include "../src/skyevents.h"
 #include "../src/sundial.h"
 #include "../src/swing.h"
@@ -473,9 +474,11 @@ static void round_it(const u16 *still)
 {
     if (sun_day() == round_for) return;
     round_for = sun_day();
-    around_restore(back, still, sundial_plate_rect().x0, sundial_plate_rect().x1);
+    for (int y = 0; y < SCR_H; y++) {
+        copy_rect(THERE(back), still, sundial_row(y));
+        mask_add_rect(&to_screen, sundial_row(y));
+    }
     if (sun_run.on) sun_run.on = ON_BOTH;
-    mark(sundial_plate_rect());
 }
 
 /* Whether the night has yet to open, or to close. */
@@ -484,15 +487,54 @@ static int sun_plate(const SunSky *k, int ms)
     int wants = sundial_wants(&sun_run, k);
     const u16 *day = wants & WANTS_DAY ? still(0) : 0, *night = wants & WANTS_NIGHT ? still(1) : 0;
     round_it(day ? day : night);
-    return sundial_draw_plate(back, &sun_run, day, night, k, ms, &to_screen);
+    return sundial_draw_plate(THERE(back), &sun_run, day, night, k, ms, &to_screen);
 }
 
-static void sun_words(const SunNote *n)
+/* As much as there is to know of it, beside it, so many minutes before its
+ * hour or after. */
+static void sun_beside(const SunNote *n, int later)
 {
-    Rect dirty[SUN_LINES];
-    int k = sundial_write(back, &sun_said, n, dirty);
-    for (int i = 0; i < k; i++) mark(dirty[i]);
+    static DayNight sky;
+    const Place *p = &PLACES[place_seen()];
+    const u32 there = time_seen();
+    if (aside_side() == ASIDE_TIME) {
+        char solar[32];
+        if (n->solar >= 0) *w_hour(w_str(solar, hours12 ? "solar " : T("hora solar ", "solar time ")), n->solar) = 0;
+        aside_time(face_secs(), n->name, away >= 0, n->solar >= 0 ? solar : 0);
+        return;
+    }
+    daynight_of(&sky, place_seen(), there);
+    long long utc = face_utc();
+    BesidePlace b = {
+        .name = n->name, .lat = n->lat, .lon = n->lon, .away = away >= 0,
+        .ahead = place_offset_utc(p, utc) - (away >= 0 ? place_offset_utc(&PLACES[sd.place], utc) : 0),
+        .solar = n->solar, .clock = ((int)(there % 86400 / 60) + later + 2880) % 1440, .solar_first = n->solar >= 0,
+        .solar_ink = INK_2, .clock_ink = sd.sun_civil ? sundial_stone()->clock_said : INK_2, .sun = &sky};
+    civil_from_secs(there, &b.t);
+    beside_place(back, &b);
+    aside_mark();
 }
+
+/* All of it, or what is new. */
+static void sun_say(const SunNote *n, int later, int all)
+{
+    if (!all && aside_quiet()) return;
+    if (aside_side()) { sun_beside(n, later); return; }
+    Rect dirty[SUN_LINES];
+    if (all) sun_said = (SunNote){0};
+    int k = sundial_write(back, &sun_said, n, dirty);
+    for (int i = 0; i < k && !all; i++) mark(dirty[i]);
+}
+
+static void sun_words(int all)
+{
+    SunSky k = sun_sky;
+    SunNote n = sun_note;
+    if (sun_way.at != 0) sundial_later(&k, &n, sun_way.at);
+    sun_say(&n, (int)(sun_way.at * 4), all);
+}
+
+static void sundial_says(int how) { if (how != SAYS_NOTHING) sun_words(how == SAYS_ALL); }
 
 /* As it goes by. */
 static int sun_going(int ms)
@@ -502,7 +544,7 @@ static int sun_going(int ms)
     sundial_later(&k, &n, sun_way.at);
     if (clock_way.how != SWING_HOME) sundial_clock_at(&k, (sd.sun_civil ? k.clock_hours : k.hours) + clock_way.at / 15.0);
     int yet = sun_plate(&k, ms);
-    sun_words(&n);
+    sun_say(&n, (int)(sun_way.at * 4), 0);
     return yet;
 }
 
@@ -530,7 +572,7 @@ static void sundial_draw(void)
     day_wound = running = words_due = face_due = 0;
     sun_look();
     round_for = sun_day();
-    stage_copy(back, still(sundial_regime(&sun_sky) == SUN_NIGHT), ALL);
+    stage_put(still(sundial_regime(&sun_sky) == SUN_NIGHT), PAGE_BG);
     if (starting()) { still(0); still(1); }
     if (arriving()) sun_comes();
     running = sun_way.how != SWING_HOME;
@@ -561,7 +603,7 @@ static void sundial_update(void)
     if (running) { running = 0; words_due = face_due = 1; }
     if (words_due) {
         words_due = 0;
-        sun_words(&sun_note);
+        sun_words(0);
     } else if (face_due == 1) {
         face_due = 0;
         sun_plate(&sun_sky, 1000);
@@ -629,7 +671,7 @@ static void sundial_keys(void)
     else if (!face_keys() && (in.hit & K_B)) help_wanted();
 }
 
-const Card SUNDIAL_CARD = {sundial_draw, sundial_update, sundial_keys, 0, ON_PAPER};
+const Card SUNDIAL_CARD = {sundial_draw, sundial_update, sundial_keys, 0, ON_PAPER, sundial_says};
 
 static long today(void) { return (long)(face_secs() / 86400); }
 

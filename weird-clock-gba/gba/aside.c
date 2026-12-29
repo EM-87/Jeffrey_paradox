@@ -38,12 +38,13 @@ static ms_t glides, goes, comes;     /* since when; and since when the words go,
 static short from, at;               /* how many pixels over the screen was, and is */
 static u8 going;                     /* the words are */
 static u8 to_keep;                   /* it is to be saved, once they are there */
-/* What is said beside it: all of it there; or once a dial that is on its way
- * from another card has got there; or next; or it is coming. */
-static enum { WHOLE, LATER, NEXT, SOON, COMES } words;
+/* What is said beside it: all of it there; or gone for a while; or to be there
+ * once a dial that is on its way from another card is, or next; or it is
+ * coming. */
+static enum { WHOLE, HUSHED, LATER, NEXT, SOON, COMES } words;
 static short seen;                   /* for how long it had been when it began to go, ms */
 
-static int stands(int mode) { return mode == MODE_CLOCK || mode == MODE_MOON || mode == MODE_HEMI; }
+static int stands(int mode) { return mode == MODE_CLOCK || mode == MODE_SUNDIAL || mode == MODE_MOON || mode == MODE_HEMI; }
 
 static int kept(void) { return sd.aside == 1 ? ASIDE_DAY : sd.aside == 2 ? ASIDE_TIME : ASIDE_NOT; }
 static void keep(int where) { sd.aside = (u8)(where == ASIDE_DAY ? 1 : where == ASIDE_TIME ? 2 : 0); }
@@ -54,7 +55,7 @@ static int pixels(int where) { return where * (dial() ? aside_by(scr.dial.sides)
 int aside_side(void) { return side; }
 int aside_at(void) { return at; }
 int aside_quiet(void) { return on_its_way || words != WHOLE; }
-int aside_still(void) { return !on_its_way && !going && words == WHOLE; }
+int aside_still(void) { return !on_its_way && !going && words <= HUSHED && (words == WHOLE || sprites_busy()); }
 
 /* There is nothing round a disc but itself, or there may be. */
 static void alone(void) { around_alone(side != ASIDE_NOT || aside_quiet()); }
@@ -62,7 +63,7 @@ static void alone(void) { around_alone(side != ASIDE_NOT || aside_quiet()); }
 static void stand(int where)
 {
     side = (signed char)where;
-    beside_open(side, dial(), card_page());
+    beside_open(side, dial(), scr.mode == MODE_SUNDIAL, card_page());
 }
 
 void aside_open(void)
@@ -146,6 +147,14 @@ static void words_come(void)
     if (ms == ALL_COME) words_there();
 }
 
+/* The other cities' dials come nearer the clock's than anything beside it is
+ * let to. */
+static void gone(void)
+{
+    going = 0;
+    if (scr.mode == MODE_CLOCK && !side) bubbles_off();
+}
+
 /* All of them at once, from as much as there was; every other row at a time,
  * for them to go as smoothly as what they go from. */
 static void words_go(void)
@@ -159,7 +168,21 @@ static void words_go(void)
         int share = come(y, seen);
         if (share) row_show(y, share < left ? share : left);
     }
-    if (!left) going = 0;
+    if (!left) gone();
+}
+
+/* What the buttons do is to be said in their place (help.c): they go, in so
+ * many frames, and once that has gone they come again. */
+int aside_hush(void)
+{
+    if (!side || on_its_way || words > HUSHED) return 0;
+    if (words == WHOLE) {
+        going = 1;
+        goes = in.now;
+        seen = ALL_COME;
+        words = HUSHED;
+    }
+    return going ? GO_MS / 16 + 1 : 0;
 }
 
 /* ---- the way ------------------------------------------------------------------------- */
@@ -189,7 +212,7 @@ int aside_go(int dir)
 {
     if (!stands(scr.mode) || party_near()) return 0;
     if (kept() == dir) {
-        if (!aside_still()) { keep(was); to_keep = 0; }
+        if (on_its_way || words > HUSHED) { keep(was); to_keep = 0; }
         return 0;
     }
     was = (signed char)kept();
@@ -202,9 +225,9 @@ int aside_go(int dir)
 /* From now on it stands there, with nothing round it. */
 static void arrive(void)
 {
-    on_its_way = going = 0;
+    if (going) gone();
+    on_its_way = 0;
     at = 0;
-    if (scr.mode == MODE_CLOCK) bubbles_leave();
     stage_stand(pixels(goal), beside_face, card_page());
     stand(goal);
     words = NEXT;
@@ -243,6 +266,7 @@ void aside_step(void)
     if (going) words_go();
     if (on_its_way) return;
     switch (words) {
+    case HUSHED: if (!going && !sprites_busy()) words = SOON; break;
     case LATER: if (!gliding()) words = NEXT; break;
     case NEXT:
         /* Beside a dial in the middle there is nothing but the other cities',

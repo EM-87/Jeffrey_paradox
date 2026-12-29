@@ -53,8 +53,9 @@ const Stone *sundial_stone(void);
 #define DIAL_Y 84
 #define DIAL_R 73
 
-/* The plate and its motto. */
+/* The plate and its motto; and what of a row is theirs. */
 Rect sundial_plate_rect(void);
+Rect sundial_row(int y);
 /* In layers. What stands still for a place and a day, by day (the plate, its
  * lines, its gnomon) and by night (the nocturnal's sky and its ring of
  * hours), both with the motto round it; and over the one or the other what

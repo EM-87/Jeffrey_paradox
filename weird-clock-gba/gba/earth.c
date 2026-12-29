@@ -142,7 +142,7 @@ static void write_beside(const EarthNote *n)
         .name = n->name, .lat = n->lat, .lon = n->lon, .away = n->away,
         .ahead = place_offset_utc(p, utc) - (n->away ? place_offset_utc(&PLACES[sd.place], utc) : 0),
         .solar = n->solar, .clock = n->clock, .solar_ink = HEMI_SOLAR, .clock_ink = HEMI_OFFICIAL,
-        .shines = look.view == HEMI_GLOBE && !look.left, .sun = &sky};
+        .sun = &sky};
     civil_from_secs(time_seen(), &b.t);
     beside_place(back, &b);
     aside_mark();

@@ -25,15 +25,16 @@
 /* Where a face stands: on the left, with the day beside it; in the middle; or
  * on the right, with the time. */
 enum { ASIDE_DAY = -1, ASIDE_NOT, ASIDE_TIME };
-/* How far that is from the middle, pixels: a disc (around.h); and a dial of
- * so many sides, for the marks round it to be on the screen yet. */
+/* How far that is from the middle, pixels: a disc (around.h), or the
+ * sundial's plate; and a dial of so many sides, for the marks round it to be
+ * on the screen yet. */
 #define ASIDE_DISC 40
 int aside_by(int sides);
 
-/* It stands on that side, or in the middle: a dial, as it is in the middle, or,
- * 0, a disc; with that behind it. All of what is beside it is to be drawn the
- * next time, on a clean page. */
-void beside_open(int side, const Dial *dial, u16 page);
+/* It stands on that side, or in the middle: a dial, as it is in the middle;
+ * or, 0, a disc, or the sundial's plate; with that behind it. All of what is
+ * beside it is to be drawn the next time, on a clean page. */
+void beside_open(int side, const Dial *dial, int plate, u16 page);
 /* What there is for it between two rows, clear of the face; and what the
  * face has of a row, with whatever there is round it. */
 Rect beside_room(int y0, int y1);
@@ -61,15 +62,14 @@ void beside_day(u16 *fb, const BesideDay *d);
 void beside_moon(u16 *fb, const MoonNote *m, int km, int renewed, int full);
 
 /* A place's, on the earth or on the sundial: its two hours, the one its card
- * is about before the other; and its sun. shines: the globe's is on
- * that side of it, and is drawn where it would be. */
+ * is about before the other; and its sun. */
 typedef struct {
     const char *name;
     short lat, lon;              /* hundredths of a degree */
     int away, ahead;             /* it is not where the clock is, and its clocks are so many
                                   * minutes ahead of those; or if it is, of Greenwich's */
     int solar, clock;            /* minutes of the day; or -1, no sun to tell it */
-    int solar_first, shines;
+    int solar_first;
     u16 solar_ink, clock_ink;    /* what they are called is said in */
     DateTime t;                  /* the day there */
     const DayNight *sun;

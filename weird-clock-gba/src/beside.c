@@ -4,6 +4,7 @@
 #include "form.h"
 #include "hemisphere.h"
 #include "shape.h"
+#include "sundial.h"
 #include "text.h"
 
 #define EDGE 6                       /* from the edge of the screen */
@@ -18,16 +19,18 @@ static struct { int side, cx, cy; u16 page; u8 half[SCR_H]; } on EWRAM_BSS;
 
 int aside_by(int sides) { return sides == 4 ? 45 : sides == 6 ? 31 : ASIDE_DISC; }
 
-void beside_open(int side, const Dial *dial, u16 page)
+void beside_open(int side, const Dial *dial, int plate, u16 page)
 {
     on.side = side;
     on.page = page;
     on.cx = (dial ? dial->cx : AROUND_X) + side * (dial ? aside_by(dial->sides) : ASIDE_DISC);
-    on.cy = dial ? dial->cy : AROUND_Y;
+    on.cy = dial ? dial->cy : plate ? DIAL_Y : AROUND_Y;
     for (int y = 0; y < SCR_H; y++) {
         int near = y < on.cy ? on.cy - y - 1 : y - on.cy, half;
         if (dial) half = dial_half(dial, OFF_DIAL, near);
-        else half = (near >= AROUND_R ? 0 : (int)isqrt((u32)(AROUND_R * AROUND_R - near * near)) + 1) + (side ? OFF_DISC : 0);
+        else if (plate) half = DIAL_X - sundial_row(y).x0;
+        else half = near >= AROUND_R ? 0 : (int)isqrt((u32)(AROUND_R * AROUND_R - near * near)) + 1;
+        if (!dial && side) half += OFF_DISC;
         on.half[y] = (u8)(half > 255 ? 255 : half);
     }
     form_forget();
@@ -37,8 +40,8 @@ Rect beside_face(int y) { return rect_clip((Rect){on.cx - on.half[y], y, on.cx +
 
 Rect beside_room(int y0, int y1)
 {
-    /* The face is at its widest in the row nearest its middle. */
-    int half = on.half[y1 <= on.cy ? y1 - 1 : y0 >= on.cy ? y0 : on.cy];
+    int half = 0;
+    for (int y = y0; y < y1; y++) if (on.half[y] > half) half = on.half[y];
     return on.side == ASIDE_DAY ? (Rect){on.cx + half, y0, SCR_W, y1} : (Rect){0, y0, on.cx - half, y1};
 }
 
@@ -327,7 +330,7 @@ void beside_place(u16 *fb, const BesidePlace *b)
     *p = 0;
     pair(fb, 135, T("de sol", "sun"), INK_2, buf);
     *world_ahead(buf, b->ahead) = 0;
-    pair(fb, 147, b->away ? T("diferencia", "ahead") : "UTC", INK_2, buf);
+    pair(fb, 147, b->away ? T("diferencia", "difference") : "UTC", INK_2, b->away && !b->ahead ? T("ninguna", "none") : buf);
 }
 
 /* ---- the time, and what rings --------------------------------------------------- */

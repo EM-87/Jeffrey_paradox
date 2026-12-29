@@ -80,6 +80,15 @@ typedef char motto_fits[DIAL_R == MOTTO_R ? 1 : -1];      /* else draw them agai
 
 Rect sundial_plate_rect(void) { return (Rect){PX - R - 11, 0, PX + R + 11, SCR_H}; }
 
+/* The longest motto goes this far down on either side. */
+#define MOTTO_FOOT 46
+Rect sundial_row(int y)
+{
+    int far = R + (y < MOTTO_FOOT ? 11 : 2), near = y < PY ? PY - y - 1 : y - PY;
+    int w = near >= far ? 0 : (int)isqrt((u32)(far * far - near * near)) + 1;
+    return (Rect){PX - w, y, PX + w, y + 1};
+}
+
 static int q8(double v) { return (int)floor(v * 256.0 + 0.5); }
 #define Q8_(v) ((int)((v) * 256.0 + 0.5))        /* of what is known beforehand */
 static inline __attribute__((always_inline)) int clamp256(int v) { return v < 0 ? 0 : v > 256 ? 256 : v; }

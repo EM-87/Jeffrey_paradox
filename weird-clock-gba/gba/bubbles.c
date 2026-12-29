@@ -154,6 +154,13 @@ static void put(int k)
     mark(taken(k));
 }
 
+/* At once: there is only the clock. */
+void bubbles_off(void)
+{
+    for (int k = 0; k < CITIES; k++) lift(k);
+    bubbles_leave();
+}
+
 /* The clock has been drawn again where they were. */
 void bubbles_again(void)
 {
