@@ -9,7 +9,7 @@
 
 static const Rect SCREEN = {0, 0, SCR_W, SCR_H};
 
-#define ROWS 4
+#define ROWS (u->first ? 3 : 4)           /* and a line for what the buttons do */
 #define ROW_H 13
 #define ROW_Y 107
 #define LETTERS_Y 96                      /* to ROW_Y */
@@ -29,12 +29,20 @@ void placeui_open(PlaceUI *u, const SaveData *d, int slot)
 {
     int place = slot < 0 ? d->place : d->city[slot] < PLACE_COUNT ? d->city[slot] : world_offer(d);
     u->slot = slot;
+    u->first = 0;
     for (int i = 0; i < CITIES; i++) u->city[i] = d->city[i];
     u->row = place_rank(place);
     u->top = u->row - 1;
     u->asking = u->right = 0;
     u->dir = 0;
     u->held = 0;
+    look(u);
+}
+
+void placeui_open_first(PlaceUI *u, const SaveData *d)
+{
+    placeui_open(u, d, -1);
+    u->first = 1;
     look(u);
 }
 
@@ -61,7 +69,7 @@ int placeui_step(PlaceUI *u, unsigned held, unsigned hit, int home, long long ut
     if (hit & (K_B | K_START)) return PU_BACK;
     if (hit & K_A) {
         int to = placeui_place(u);
-        if (u->slot >= 0) return PU_CHOSEN;
+        if (u->slot >= 0 || u->first) return PU_CHOSEN;
         if (place_offset_utc(&PLACES[to], utc) == place_offset_utc(&PLACES[home], utc)) return PU_CHOSEN;
         u->asking = 1;
         u->right = 0;
@@ -113,12 +121,24 @@ static void letters_put(u16 *fb, int at)
     }
 }
 
+/* The first time: only where they are. */
+static void row_first(u16 *fb, Rect r, int place, int on)
+{
+    if (!form_part(fb, r, (u32)(place << 1 | on) + 1)) return;
+    if (on) form_cursor(fb, r);
+    const Place *p = &PLACES[place];
+    const char *name = place_name(p), *land = place_land(p);
+    text_left(fb, SCREEN, r.x0 + 6, r.y0 + 10, name, &F_SMALL, INK);
+    if (!str_same(land, name)) text_right(fb, SCREEN, r.x1 - 6, r.y0 + 10, land, &F_TINY, on ? CYAN : INK_3);
+}
+
 static void row_put(u16 *fb, int k, const PlaceUI *u, int home, long long utc, u32 now)
 {
     Rect r = {3, ROW_Y + k * ROW_H, SCR_W - 3, ROW_Y + (k + 1) * ROW_H};
     int at = u->top + k, on = at == u->row, y = r.y0 + 10;
     if (at >= PLACE_COUNT) { form_part(fb, r, 0); return; }
     int place = PLACE_ORDER[lang][at];
+    if (u->first) { row_first(fb, r, place, on); return; }
     const Place *p = &PLACES[place];
     int off = place_offset_utc(p, utc);
     long long there = utc + off * 60;
@@ -192,12 +212,25 @@ static void question(u16 *fb, const PlaceUI *u, long long utc, u32 now)
     }
 }
 
+/* In the south of the Atlantic, where there is hardly anybody. */
+void placeui_ask(u16 *fb)
+{
+    const char *s = T("¿Dónde estás?", "Where are you?");
+    int w = text_px(&F_TEXT, s);
+    box_round(fb, SCREEN, (Rect){(SCR_W - w) / 2 - 9, PU_MAP_H - 19, (SCR_W + w) / 2 + 9, PU_MAP_H - 3}, 8, HEX(0x05070D), 190);
+    text_mid(fb, SCREEN, SCR_W / 2, PU_MAP_H - 7, s, &F_TEXT, INK);
+}
+
 void placeui_draw(u16 *fb, const PlaceUI *u, int home, u32 now)
 {
     Rect mine = {0, PU_MAP_H, SCR_W, SCR_H};
     long long utc = place_to_utc(&PLACES[home], now);
-    form_page(fb, &mine, 1, (u32)(u->asking + 1));
+    form_page(fb, &mine, 1, (u32)(u->asking + 1 + 2 * u->first));
     if (u->asking) { question(fb, u, utc, now); return; }
     letters_put(fb, letter_of(u->row));
     for (int k = 0; k < ROWS; k++) row_put(fb, k, u, home, utc, now);
+    if (!u->first || !form_part(fb, (Rect){0, 147, SCR_W, SCR_H}, 1)) return;
+    const char *s = T(GUD " lugar   " GL GR " letra   " GA " aquí   " GB " volver",
+                      GUD " place   " GL GR " letter   " GA " here   " GB " back");
+    keys_put(fb, SCREEN, (SCR_W - keys_wide(s, &F_TINY)) / 2, 156, s, &F_TINY, INK_2, INK_2);
 }

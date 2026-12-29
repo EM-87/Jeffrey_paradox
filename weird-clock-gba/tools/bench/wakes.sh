@@ -25,7 +25,8 @@ run() {
       printf "%-38s %-3s %s\n" "$name" $ok "$got" > $O/$(printf %02d $n) ) &
     while [ $(jobs -rp | wc -l) -ge $(nproc) ]; do sleep 0.02; done
 }
-what() { name=$1 at=2026-12-27T$2 want=$3 wire=$4; shift 4; run "$@"; }
+$B/mksav $O/none.sav
+what() { name=$1 at=2026-12-27T$2 want=$3 wire=$4; shift 4; run sav=$O/none.sav "$@"; }
 with() {
     name=$1 at=$2 want=$3 wire=$4; local sav=$O/set$n.sav set=$5; shift 5
     $B/mksav $sav $set || exit 1
@@ -54,5 +55,5 @@ with "put off over the countdown" 2026-12-27T06:54:30 "heard at 06:59:4.,heard a
 what "without a wire, in the dark" 02:58:10 "lit at 03:00:0[0-2],heard at 03:00:0[0-2]," none $NEW $KEEP $SLEEP lit:9000 heard:300
 what "without it, the day before" 02:58:10 "lit at 02:59:[0-4][0-9],heard at 03:00:0[0-2]," none $NEW $DAWN $KEEP $SLEEP lit:9000 heard:5000
 wait
-cat $O/[0-9]*
+cat $O/[0-9][0-9]
 ! grep -q " NO " $O/[0-9]*

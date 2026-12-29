@@ -26,6 +26,7 @@ static void place_dial(Dial *d, int mode)
     d->cx = 120; d->cy = 80; d->r = DIAL_R;
     if (mode == MODE_STOPWATCH || mode == MODE_COUNTDOWN) { d->cx = 80; d->cy = 84; }
     else if (mode == MODE_SETTINGS) { d->cx = 191; d->cy = 74; d->r = 41 * 256; }
+    else if (mode == MODE_HELLO) { d->cx = 120; d->cy = 87; d->r = 49 * 256; }
     else if (mode == MODE_SET || mode == MODE_ALARM_EDIT || mode == MODE_REM_EDIT) {
         d->cx = 58; d->cy = 83; d->r = 52 * 256;
     }

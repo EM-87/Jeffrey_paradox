@@ -2,13 +2,14 @@
 # busy.sh ROM [SAV]: how busy the processor is on each card at rest, and how
 # long each move takes it: the busy frames of the first sixty after the key.
 B=$(dirname $0)/../../build/bench
-ROM=$1 SAV=$2 AT=${RTC:-2026-12-26T22:14:00}
 O=$(mktemp -d)
+ROM=$1 SAV=${2:-$O/set.sav} AT=${RTC:-2026-12-26T22:14:00}
+[ -n "$2" ] || ${B%bench}mksav $SAV
 n=0
 T() { echo "+$1 10 -$1 $2"; }
 run() {
     name=$1; shift; n=$((n + 1))
-    ( $B "$ROM" $O rtc=$AT save=sram ${SAV:+sav=$SAV} 400 "$@" | awk -v name="$name" '
+    ( $B "$ROM" $O rtc=$AT save=sram sav=$SAV 400 "$@" | awk -v name="$name" '
         /%/ { for (i = 1; i <= NF; i++) { v = $i + 0; sum += v; if (v > max) max = v; if (i <= 60 && v >= 60) { busy++; last = i } } k += NF }
         END { printf "%-18s %5.1f %%, at most %3d %%; busy frames %2d, the last the %d\n", name, sum / k, max, busy, last }' > $O/$(printf %02d $n) ) &
     while [ $(jobs -rp | wc -l) -ge $(nproc) ]; do sleep 0.02; done
@@ -48,4 +49,4 @@ run settings-theme     $(T t 200) $(T R 200) +r busy:60 -r
 run clock-wound        +u 60 busy:60 -u
 run clock-hour-wound   +b +u 60 busy:60 -u -b
 wait
-cat $O/*
+cat $O/[0-9][0-9]

@@ -24,9 +24,10 @@ static const struct { const char *name; size_t at; } BYTES[] = {
 #define THE(name) {#name, offsetof(Alarm, name)}
 static const struct { const char *name; size_t at; } ALARM[] = {THE(days), THE(dawn), THE(mission), THE(snooze), THE(sound)};
 
-static u16 place_named(const char *name)
+static u16 the_place(const char *name)
 {
-    for (int i = 0; i < PLACE_COUNT; i++) if (!strcmp(PLACES[i].names[SPANISH], name)) return (u16)i;
+    int i = place_named(name);
+    if (i >= 0) return (u16)i;
     fprintf(stderr, "no place is called %s\n", name);
     exit(1);
 }
@@ -43,8 +44,8 @@ int main(int argc, char **argv)
         int known = 0;
         if (v) *v++ = 0;
         for (char *p = v; p && *p; p++) if (*p == '_') *p = ' ';
-        if (v && !strcmp(argv[i], "place")) { d.place = place_named(v); continue; }
-        if (v && !strcmp(argv[i], "city") && cities < CITIES) { d.city[cities++] = place_named(v); continue; }
+        if (v && !strcmp(argv[i], "place")) { d.place = the_place(v); continue; }
+        if (v && !strcmp(argv[i], "city") && cities < CITIES) { d.city[cities++] = the_place(v); continue; }
         if (v && !strcmp(argv[i], "alarm") && alarms < MAX_ALARMS) {
             int at = atoi(v);
             alarm_new(&d.alarms.a[alarms], (u16)(alarms + 1), at / 100 * 60 + at % 100);

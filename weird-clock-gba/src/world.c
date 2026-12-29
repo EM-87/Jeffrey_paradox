@@ -49,14 +49,11 @@ int world_offer(const SaveData *d)
 {
     static const char *const FIRST[] = {"Nueva York", "Tokio", "Londres", "Sídney", "México", "Nueva Delhi",
                                         "Los Ángeles", "Dubái", "Pekín"};
-    for (unsigned k = 0; k < sizeof FIRST / sizeof *FIRST; k++)
-        for (int i = 0; i < PLACE_COUNT; i++) {
-            if (!str_same(PLACES[i].names[SPANISH], FIRST[k])) continue;
-            int there = PLACES[i].std == PLACES[d->place].std;
-            for (int j = 0; j < CITIES; j++) there |= d->city[j] == i;
-            if (!there) return i;
-            break;
-        }
+    for (unsigned k = 0; k < sizeof FIRST / sizeof *FIRST; k++) {
+        int i = place_named(FIRST[k]), there = PLACES[i].std == PLACES[d->place].std;
+        for (int j = 0; j < CITIES; j++) there |= d->city[j] == i;
+        if (!there) return i;
+    }
     return PLACE_HOME;
 }
 

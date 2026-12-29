@@ -15,15 +15,19 @@ RAW=$(mktemp -d)
 T() { echo "+$1 10 -$1 $2"; }
 TT() { echo "+$1 +$2 10 -$2 -$1 $3"; }
 scene() {
-    name=$1; shift
+    name=$1 sav=sav=$RAW/set.sav; shift
     [[ " $WANTED " == *" $name "* || $WANTED == . ]] || return 0
+    [[ $1 == new ]] && { sav=; shift; }
     mkdir -p $RAW/$name
-    ( "$BUILD/bench" "$ROM" $RAW/$name save=sram sav=$RAW/set.sav "$@" > $RAW/$name.txt || cat $RAW/$name.txt
+    ( "$BUILD/bench" "$ROM" $RAW/$name save=sram $sav "$@" > $RAW/$name.txt || cat $RAW/$name.txt
       for f in $RAW/$name/*.ppm; do convert $f -filter point -resize 300% "$OUT/${name}_$(basename $f .ppm).png"; done ) &
     while [ $(jobs -rp | wc -l) -ge $(nproc) ]; do sleep 0.05; done
 }
 NIGHT="rtc=2026-12-26T22:14:00 400" DAY="rtc=2026-06-21T17:42:00 400"
 
+# With nothing kept: which language, where, and with no clock to ask, when.
+scene bienvenida new rtc=2026-12-26T22:14:00 26 @1_en_reposo 260 @2_idioma $(T r 40) @3_idioma $(T a 100) @4_lugar $(T R 60) @5_letra $(T b 100) $(T l 40) $(T a 100) @6_lugar $(T a 200) @7_reloj
+scene bienvenida_sin_reloj new rtc=none 260 @1_idioma $(T r 40) $(T a 100) $(T R 8) $(T R 8) $(T d 60) @2_lugar $(T a 100) @3_hora $(T t 200) @4_reloj
 scene arranque rtc=2026-12-26T22:14:00 26 @1_en_reposo 24 @2_se_pone 12 @3_se_pone 40 @4_en_hora
 scene caras $NIGHT @1_agujas $(T R 250) @2_segmentos $(T d 250) @3_imprenta $(T d 250) @4_paletas $(T d 250) @5_rodillos $(T d 250) @6_lumitime \
     $(T R 250) @7_nocturnal $(T R 250) @8_tierra $(T a 250) @9_tierra_sur $(T R 300) @a_luna $(T R 250) @b_planetas

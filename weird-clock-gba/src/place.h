@@ -40,6 +40,8 @@ typedef struct {
 extern const Place PLACES[];
 extern const int PLACE_COUNT;
 #define PLACE_HOME 0      /* Madrid, where the clock starts */
+/* The one of that name in Spanish, or -1. */
+int place_named(const char *name);
 /* What it is called, and its country, in the language it speaks. */
 static inline const char *place_name(const Place *p) { return p->names[lang]; }
 const char *place_land(const Place *p);

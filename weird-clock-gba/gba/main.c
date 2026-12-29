@@ -27,14 +27,17 @@ Wind wind;
 static u8 save_buf[SAVE_BYTES] EWRAM_BSS;
 static Kept kept;
 static int save_due;
+static int first;                /* there was nothing: and until all is said, there is not to be */
 
 void save_now(void) { save_due = 1; }
+int first_start(void) { return first; }
+void first_over(void) { first = 0; save_now(); }
 
 /* At the end of the pass that asked for it: writing takes half a frame, and
  * what was pressed for is seen first. */
 static void save_if_due(void)
 {
-    if (!save_due) return;
+    if (!save_due || first) return;
     save_due = 0;
     sd.rtc_offset = rtc_offset;
     watches_save();
@@ -43,7 +46,7 @@ static void save_if_due(void)
 
 static void load_save(void)
 {
-    save_load(&kept, &sd, save_buf, sram_read);
+    first = !save_load(&kept, &sd, save_buf, sram_read);
     rtc_offset = sd.rtc_offset;
 }
 
@@ -231,7 +234,7 @@ static const Card *const CARDS[] = {
     [MODE_HOURGLASS] = &HOURGLASS_CARD, [MODE_ALARMS] = &ALARMS_CARD, [MODE_ALARM_EDIT] = &ALARM_EDIT_CARD,
     [MODE_CALENDAR] = &CALENDAR_CARD, [MODE_DAY] = &DAY_CARD, [MODE_REM_EDIT] = &REM_EDIT_CARD,
     [MODE_RING] = &RING_CARD, [MODE_PLACES] = &PLACES_CARD, [MODE_SLEEP] = &SLEEP_CARD,
-    [MODE_ASLEEP] = &ASLEEP_CARD, [MODE_DAWN] = &DAWN_CARD, [MODE_MISSION] = &MISSION_CARD,
+    [MODE_ASLEEP] = &ASLEEP_CARD, [MODE_DAWN] = &DAWN_CARD, [MODE_MISSION] = &MISSION_CARD, [MODE_HELLO] = &HELLO_CARD,
 };
 
 u16 card_page(void) { return card->page; }
@@ -276,7 +279,7 @@ void go(int mode, int how)
     pose = (Pose){0};
     card->draw();
     look_at_clock();
-    if (at_rest && (mode == MODE_CLOCK || mode == MODE_STOPWATCH || mode == MODE_COUNTDOWN)) travel_begin(from, 0, 0);
+    if (at_rest && (mode == MODE_CLOCK || mode == MODE_STOPWATCH || mode == MODE_COUNTDOWN || mode == MODE_HELLO)) travel_begin(from, 0, 0);
     switch (how) {
     case HAND_OVER:
         travel_begin(from, scr.dial.cx - x, scr.dial.cy - y);
@@ -420,9 +423,11 @@ int main(void)
     if (sd.rtc_zone == ZONE_UNKNOWN && source == SOURCE_RTC) place_changed();
     recompute_next();
     veil_set(0);
-    /* A clock that does not know the time opens on the screen that sets it. */
+    /* A clock that does not know the time opens on the screen that sets it;
+     * and one that knows nothing at all, on the one that asks. */
     int left = watches_left();
-    if (source == SOURCE_RTC) go(left ? left : face_mode(), DISSOLVE);
+    if (first) go(MODE_HELLO, DISSOLVE);
+    else if (source == SOURCE_RTC) go(left ? left : face_mode(), DISSOLVE);
     else {
         set_clock_first();
         go(MODE_SET, DISSOLVE);

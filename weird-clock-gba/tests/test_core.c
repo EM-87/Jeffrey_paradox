@@ -20,6 +20,7 @@
 #include "../src/hemisphere.h"
 #include "../src/orrery.h"
 #include "../src/placeui.h"
+#include "../src/helloui.h"
 #include "../src/world.h"
 #include "../src/around.h"
 #include "../src/worldmap.h"
@@ -1863,16 +1864,12 @@ static void test_only_what_changed(void)
 
 #include "placeref.h"
 
-static const Place *place_named(const char *name)
-{
-    for (int i = 0; i < PLACE_COUNT; i++) if (!strcmp(PLACES[i].names[SPANISH], name)) return &PLACES[i];
-    return 0;
-}
+static const Place *the_place(const char *name) { return &PLACES[place_named(name)]; }
 
 /* The offset a minute before and a minute after a change, UTC. */
 static int changes(const char *name, int y, int m, int d, int h, int mi, int before, int after)
 {
-    const Place *p = place_named(name);
+    const Place *p = the_place(name);
     DateTime t = {y, m, d, h, mi, 0, 0};
     long long at = civil_to_secs(&t);
     return p && place_offset_utc(p, at - 60) == before && place_offset_utc(p, at + 60) == after;
@@ -1888,7 +1885,7 @@ static void test_place(void)
         CHECK(place_next_change(m, from, from + 400 * 86400LL) == first);
         CHECK(place_next_change(m, first, first + 400 * 86400LL) == second);
         CHECK(place_next_change(m, from, from + 86400) == from + 86400);
-        CHECK(place_next_change(place_named("Tokio"), from, from + 400 * 86400LL) == from + 400 * 86400LL);
+        CHECK(place_next_change(the_place("Tokio"), from, from + 400 * 86400LL) == from + 400 * 86400LL);
     }
     CHECK(!strcmp(place_name(&PLACES[PLACE_HOME]), "Madrid"));
     /* 2026's changes, from the IANA database, in UTC. */
@@ -1909,7 +1906,7 @@ static void test_place(void)
     CHECK(changes("Tokio", 2026, 7, 1, 0, 0, 540, 540));
     CHECK(changes("Katmandú", 2026, 1, 1, 0, 0, 345, 345));
     /* Local to UTC, summer and winter; the hour shown twice is the first. */
-    const Place *mad = place_named("Madrid");
+    const Place *mad = the_place("Madrid");
     DateTime w = {2026, 12, 26, 12, 0, 0, 0}, su = {2026, 7, 1, 12, 0, 0, 0};
     CHECK(place_to_utc(mad, civil_to_secs(&w)) == (long long)civil_to_secs(&w) - 3600);
     CHECK(place_to_utc(mad, civil_to_secs(&su)) == (long long)civil_to_secs(&su) - 7200);
@@ -1968,14 +1965,14 @@ static void test_place(void)
         CHECK(ok);
     }
     lang = ENGLISH;
-    CHECK(!strcmp(place_name(place_named("Nueva York")), "New York") && !strcmp(place_land(place_named("Nueva York")), "United States"));
+    CHECK(!strcmp(place_name(the_place("Nueva York")), "New York") && !strcmp(place_land(the_place("Nueva York")), "United States"));
     lang = SPANISH;
-    CHECK(!strcmp(place_land(place_named("Nueva York")), "Estados Unidos"));
+    CHECK(!strcmp(place_land(the_place("Nueva York")), "Estados Unidos"));
     /* Where the hours are out of twelve. */
     static const char *const TWELVE[] = {"Nueva York", "Sídney", "Nueva Delhi", "El Cairo", "Toronto", "Manila"},
                       *const NOT[] = {"Madrid", "París", "Londres", "Berlín", "Tokio", "Roma"};
-    for (unsigned i = 0; i < sizeof TWELVE / sizeof *TWELVE; i++) CHECK(place_twelve(place_named(TWELVE[i])));
-    for (unsigned i = 0; i < sizeof NOT / sizeof *NOT; i++) CHECK(!place_twelve(place_named(NOT[i])));
+    for (unsigned i = 0; i < sizeof TWELVE / sizeof *TWELVE; i++) CHECK(place_twelve(the_place(TWELVE[i])));
+    for (unsigned i = 0; i < sizeof NOT / sizeof *NOT; i++) CHECK(!place_twelve(the_place(NOT[i])));
     /* Round the world and back, the same way and the other, from anywhere. */
     for (int home = 0; home < PLACE_COUNT; home += 97) {
         int at = home, n = 0, west = 0, turns = 0;
@@ -2010,7 +2007,6 @@ static int place_press(PlaceUI *u, unsigned key, long long utc)
     return r;
 }
 
-static int place_index(const char *name) { return (int)(place_named(name) - PLACES); }
 
 static void place_open(PlaceUI *u, int place)
 {
@@ -2042,28 +2038,28 @@ static void test_placeui(void)
     CHECK(u.row == 0 && frames < 500);
     placeui_step(&u, 0, 0, PLACE_HOME, utc);
     /* A place with this one's time is taken as it is; one with another asks. */
-    place_open(&u, place_index("París"));
+    place_open(&u, place_named("París"));
     CHECK(place_press(&u, K_A, utc) == PU_CHOSEN);
-    place_open(&u, place_index("Tokio"));
+    place_open(&u, place_named("Tokio"));
     CHECK(place_press(&u, K_A, utc) == PU_MOVED && u.asking);
     CHECK(place_press(&u, K_B, utc) == PU_MOVED && !u.asking);
     place_press(&u, K_A, utc);
     CHECK(place_press(&u, K_RIGHT, utc) == PU_MOVED && place_press(&u, K_A, utc) == PU_CHOSEN);
     CHECK(place_press(&u, K_LEFT, utc) == PU_MOVED && place_press(&u, K_A, utc) == PU_TRAVELLED);
-    CHECK(placeui_place(&u) == place_index("Tokio"));
+    CHECK(placeui_place(&u) == place_named("Tokio"));
     /* One for the world clock is just taken, whatever its time; and where
      * there is none, one is offered. */
     static SaveData d;
     save_defaults(&d);
     placeui_open(&u, &d, 2);
-    CHECK(placeui_place(&u) == place_index("Nueva York") && place_press(&u, K_A, utc) == PU_CHOSEN);
-    d.city[2] = (u16)place_index("Lima");
+    CHECK(placeui_place(&u) == place_named("Nueva York") && place_press(&u, K_A, utc) == PU_CHOSEN);
+    d.city[2] = (u16)place_named("Lima");
     placeui_open(&u, &d, 2);
-    CHECK(placeui_place(&u) == place_index("Lima"));
+    CHECK(placeui_place(&u) == place_named("Lima"));
     /* In English it is another list: London is where Londres is not. */
     lang = ENGLISH;
-    place_open(&u, place_index("Londres"));
-    CHECK(placeui_place(&u) == place_index("Londres") && u.row == place_rank(place_index("Londres")));
+    place_open(&u, place_named("Londres"));
+    CHECK(placeui_place(&u) == place_named("Londres") && u.row == place_rank(place_named("Londres")));
     int last = -1;
     char was[64] = "";
     placeui_step(&u, K_L, K_L, PLACE_HOME, utc);
@@ -2074,6 +2070,55 @@ static void test_placeui(void)
         place_press(&u, K_R, utc);
     }
     CHECK(last > 20);
+    lang = SPANISH;
+    /* The first time there is no doubt either, nor anything to go back to;
+     * and the row in sight has one after it all the same. */
+    save_defaults(&d);
+    placeui_open_first(&u, &d);
+    CHECK(placeui_place(&u) == PLACE_HOME && u.top == u.row - 1);
+    while (placeui_place(&u) != place_named("Tokio") && place_press(&u, K_DOWN, utc) == PU_MOVED) CHECK(u.top == u.row - 1);
+    CHECK(placeui_place(&u) == place_named("Tokio") && place_press(&u, K_A, utc) == PU_CHOSEN && !u.asking);
+    CHECK(place_press(&u, K_B, utc) == PU_BACK);
+    while (place_press(&u, K_RIGHT, utc) == PU_MOVED) {}
+    CHECK(u.row == PLACE_COUNT - 1 && u.top == PLACE_COUNT - 3);
+}
+
+/* ---- the first start ------------------------------------------------------------------ */
+
+static void test_hello(void)
+{
+    CHECK(lang == SPANISH && hello_step(0) == HE_NONE && hello_step(K_LEFT) == HE_NONE && hello_step(K_L) == HE_NONE);
+    CHECK(hello_step(K_RIGHT) == HE_OTHER && hello_step(K_R) == HE_OTHER && hello_step(K_UP) == HE_OTHER && hello_step(K_DOWN) == HE_OTHER);
+    CHECK(hello_step(K_A) == HE_CHOSEN && hello_step(K_START) == HE_CHOSEN && hello_step(K_B) == HE_NONE && hello_step(K_SELECT) == HE_NONE);
+    CHECK(hello_place() == place_named("Madrid"));
+    lang = ENGLISH;
+    CHECK(hello_step(K_RIGHT) == HE_NONE && hello_step(K_LEFT) == HE_OTHER && hello_step(K_UP) == HE_OTHER);
+    CHECK(hello_place() == place_named("Londres") && !strcmp(place_name(&PLACES[hello_place()]), "London"));
+    lang = SPANISH;
+    CHECK(place_named("Madrid") == PLACE_HOME && place_named("London") == -1 && place_named("") == -1);
+    /* It leaves its dial alone: whatever there was round it is its own. */
+    static Screen s;
+    screen_init(&s, MODE_HELLO, &THEMES[0]);
+    CHECK(HAS_DIAL(MODE_HELLO) && !NO_SECONDS(MODE_HELLO) && !IS_CHRONO(MODE_HELLO));
+    for (int k = 0; k < 2; k++) {
+        lang = k;
+        screen_prerender(fb_a, &s);
+        memcpy(fb_b, fb_a, sizeof fb_b);
+        form_forget();
+        hello_draw(fb_a);
+        Rect c;
+        int over = 0, r = s.dial.r / 256 + 1;
+        for (int y = -r; y <= r; y++)
+            for (int x = -r; x <= r; x++) {
+                int at = (s.dial.cy + y) * SCR_W + s.dial.cx + x;
+                if (x * x + y * y < r * r) over += fb_a[at] != fb_b[at];
+            }
+        CHECK(!over);
+        /* The other one, and nothing more than the first time to be drawn. */
+        while (form_changed(&c)) {}
+        hello_draw(fb_a);
+        CHECK(!form_changed(&c));
+    }
     lang = SPANISH;
 }
 
@@ -2086,7 +2131,7 @@ static void test_world(void)
     save_defaults(&d);
     CHECK(!world_any(&d) && !world_cities(&d, 0, 0, sun_at(0), c));
     static const char *const NAMES[CITIES] = {"Nueva York", "Tokio", "Londres", "Sídney"};
-    for (int i = 0; i < CITIES; i++) world_put(&d, i, place_index(NAMES[i]));
+    for (int i = 0; i < CITIES; i++) world_put(&d, i, place_named(NAMES[i]));
     /* A quarter past ten at night in Madrid, the day after Christmas: in New
      * York the sun is about to set, and in Tokyo to rise. */
     static const int MINUTE[CITIES] = {16 * 60 + 14, 6 * 60 + 14, 21 * 60 + 14, 8 * 60 + 14};
@@ -2125,7 +2170,7 @@ static void test_world(void)
         world_put(&d, i, k);
     }
     world_put(&d, 3, d.city[0]);
-    CHECK(d.city[0] == NO_CITY && d.city[3] == place_index("Nueva York"));
+    CHECK(d.city[0] == NO_CITY && d.city[3] == place_named("Nueva York"));
     char *e = world_ahead(s, -210);
     *e = 0;
     CHECK(!strcmp(s, "-3:30 h"));
@@ -2145,7 +2190,7 @@ static void test_world(void)
         for (int a = 0; a < 65536; a += 256) dial_draw_mark(big, &sc.dial, (u16)a, MARK_ALARM, 0x7FFF);
         for (int i = 0; i < CITIES; i++) {
             Rect r = world_dial_rect(i);
-            City t = {i, place_index("Santiago de Compostela"), 754, -1, 60, i & 1};
+            City t = {i, place_named("Santiago de Compostela"), 754, -1, 60, i & 1};
             world_name(small, &t);
             world_dial(small, &sc.dial, (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, t.up);
             world_hands(small, &sc.dial, &t);
@@ -3538,7 +3583,15 @@ static void test_said_cards(void)
             form_forget();
             placeui_draw(fb_a, &u, PLACE_HOME, now);
             ok &= whole("the places", 0);
+            placeui_open_first(&u, &d);
+            form_forget();
+            placeui_ask(fb_a);
+            placeui_draw(fb_a, &u, PLACE_HOME, now);
+            ok &= whole("where it is", 0);
         }
+        form_forget();
+        hello_draw(fb_a);
+        ok &= whole("which language", 0);
         CHECK(ok);
         /* To sleep; and what there is to stop when it rings. */
         for (int k = 0; k < 64; k++) {
@@ -3625,9 +3678,7 @@ static void test_said_round(void)
         for (int k = 0; k < DSTYLES * 12; k++) {
             static Digital d;
             char date[16];
-            int wday = civil_weekday(civil_days(2026, 1 + k % 12, 28));
             fmt_day(date, 2026, 1 + k % 12, 28, 1);
-            (void)wday;
             digital_open(&d, k % DSTYLES, &THEMES[0], "123456", 0, fb_a);
             memcpy(fb_b, fb_a, sizeof fb_b);
             digital_draw_note(fb_a, &d, date, 754, 754);
@@ -3635,7 +3686,7 @@ static void test_said_round(void)
             /* Its bell and the alarm after it, further on than the date; and
              * the sun or the moon after that. */
             int ends = 8 + text_px(&F_TEXT, date);
-            if (ends > 86) { printf("%s ends at %d\n", date, ends); ok = 0; }
+            if (ends > (hours12 ? 78 : 84)) { printf("%s ends at %d\n", date, ends); ok = 0; }
             int lit = 0, free = 1;
             Rect n = digital_note_rect();
             for (int y = n.y0; y < n.y1; y++)
@@ -3666,6 +3717,7 @@ int main(void)
     test_mix();
     test_place();
     test_placeui();
+    test_hello();
     test_world();
     test_earth_cities();
     test_around();

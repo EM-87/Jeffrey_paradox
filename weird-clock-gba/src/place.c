@@ -9,6 +9,12 @@ const int PLACE_COUNT = sizeof PLACES / sizeof PLACES[0];
 const char *place_land(const Place *p) { return COUNTRIES[p->land].names[lang]; }
 int place_twelve(const Place *p) { return COUNTRIES[p->land].twelve; }
 
+int place_named(const char *name)
+{
+    for (int i = 0; i < PLACE_COUNT; i++) if (str_same(PLACES[i].names[SPANISH], name)) return i;
+    return -1;
+}
+
 int place_rank(int place)
 {
     for (int i = 0; i < PLACE_COUNT; i++) if (PLACE_ORDER[lang][i] == place) return i;

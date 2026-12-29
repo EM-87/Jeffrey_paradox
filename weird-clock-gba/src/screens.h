@@ -19,13 +19,13 @@
 
 enum { MODE_CLOCK, MODE_SET, MODE_ALARMS, MODE_ALARM_EDIT, MODE_RING,
        MODE_CALENDAR, MODE_DAY, MODE_REM_EDIT, MODE_DIGITAL, MODE_SUNDIAL, MODE_HEMI, MODE_MOON, MODE_ORRERY, MODE_SETTINGS, MODE_PLACES,
-       MODE_SLEEP, MODE_ASLEEP, MODE_DAWN, MODE_MISSION,
+       MODE_SLEEP, MODE_ASLEEP, MODE_DAWN, MODE_MISSION, MODE_HELLO,
        MODE_STOPWATCH, MODE_COUNTDOWN, MODE_HOURGLASS };
 #define IS_CHRONO(m) ((m) >= MODE_STOPWATCH)
 /* The cards with a dial and hands on it. */
 #define HAS_DIAL(m) ((m) == MODE_CLOCK || (m) == MODE_SET || (m) == MODE_ALARM_EDIT || \
                      (m) == MODE_REM_EDIT || (m) == MODE_SETTINGS || (m) == MODE_STOPWATCH || \
-                     (m) == MODE_COUNTDOWN)
+                     (m) == MODE_COUNTDOWN || (m) == MODE_HELLO)
 /* The ones whose dial has no second hand: the time on them is being set. */
 #define NO_SECONDS(m) ((m) == MODE_SET || (m) == MODE_ALARM_EDIT || (m) == MODE_REM_EDIT)
 #define MAX_MARKS 8

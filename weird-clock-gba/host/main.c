@@ -302,8 +302,7 @@ static void place_shot(const char *name, int asking, const char *file)
 {
     static SaveData d;
     PlaceUI u;
-    int i = 0, x, y;
-    while (strcmp(PLACES[i].names[SPANISH], name)) i++;
+    int i = place_named(name), x, y;
     save_defaults(&d);
     d.place = (u16)i;
     placeui_open(&u, &d, -1);

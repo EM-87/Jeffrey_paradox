@@ -5,6 +5,7 @@
 #include "../src/daynight.h"
 #include "../src/digital.h"
 #include "../src/form.h"
+#include "../src/helloui.h"
 #include "../src/hemisphere.h"
 #include "../src/moon.h"
 #include "../src/orrery.h"
@@ -175,6 +176,24 @@ static void clock_draw(void)
     bubbles_again();
 }
 
+/* Something it wears is another (clock_wears): on it, under the hands; and
+ * on the bare dial in `plain`, for whoever takes from there. */
+static void clock_dress(int new)
+{
+    if (new & 1) {
+        dial_draw_label(plain, &scr.dial);
+        dial_draw_label(cache, &scr.dial);
+        hands_over(dial_label_rect(&scr.dial));
+        party_again(dial_label_rect(&scr.dial));
+    }
+    if (new & 2) {
+        dial_draw_sky(plain, &scr.dial);
+        dial_draw_sky(cache, &scr.dial);
+        hands_over(dial_sky_rect(&scr.dial));
+        party_again(dial_sky_rect(&scr.dial));
+    }
+}
+
 static void clock_update(void)
 {
     clock_reads();
@@ -185,22 +204,7 @@ static void clock_update(void)
         minute = face_secs() / 60;
         if (clock_marks(0) != marks_key) { go(MODE_CLOCK, CUT); return; }
     }
-    if (!gliding() && shown_secs != worn) {
-        int new = clock_wears();
-        /* The bare dial in `plain` too, for whoever takes from there. */
-        if (new & 1) {
-            dial_draw_label(plain, &scr.dial);
-            dial_draw_label(cache, &scr.dial);
-            hands_over(dial_label_rect(&scr.dial));
-            party_again(dial_label_rect(&scr.dial));
-        }
-        if (new & 2) {
-            dial_draw_sky(plain, &scr.dial);
-            dial_draw_sky(cache, &scr.dial);
-            hands_over(dial_sky_rect(&scr.dial));
-            party_again(dial_sky_rect(&scr.dial));
-        }
-    }
+    if (!gliding() && shown_secs != worn) clock_dress(clock_wears());
     u16 at[HANDS];
     clock_hands(at);
     hands_move(at);
@@ -842,6 +846,7 @@ const Card SETTINGS_CARD = {settings_card_draw, settings_card_update, settings_c
 
 static const Rect MAP = {0, 0, SCR_W, PU_MAP_H};
 static u32 map_minute;
+static int map_zone;             /* the clock's, as of then */
 static int map_from;             /* its first row there is */
 static Rect ping;                /* where the last rings are */
 static ms_t ping_from;
@@ -852,8 +857,14 @@ static void map_put(void)
 {
     int x, y;
     map_minute = now_secs / 60;
+    map_zone = sd.rtc_zone;
     map_from = map_top(&PLACES[placeui_place(&chooser)], PU_MAP_H);
     map_draw(cache, 0, PU_MAP_H, map_from, utc_now());
+    if (chooser.first) {
+        placeui_ask(cache);
+        stage_copy(back, cache, MAP);
+        return;
+    }
     for (int i = 0; i < CITIES; i++) {
         if (sd.city[i] >= PLACE_COUNT) continue;
         map_spot(&PLACES[sd.city[i]], 0, map_from, &x, &y);
@@ -890,7 +901,9 @@ static void places_draw(void)
 
 static void places_update(void)
 {
-    int minute = now_secs / 60 != map_minute;
+    /* The first time, the place under the cursor is where the clock is: once
+     * it stops there, so does the night. */
+    int minute = now_secs / 60 != map_minute || (sd.rtc_zone != map_zone && !in.held);
     if (list_moved || minute) {
         if (minute || map_top(&PLACES[placeui_place(&chooser)], PU_MAP_H) != map_from) {
             map_put();
@@ -904,6 +917,35 @@ static void places_update(void)
     } else if ((ping_wait += in.frames) >= 3) ping_put();
 }
 
+/* The first time: whether the cartridge can tell what time it is, which is
+ * not if it says a year before there was a clock like this. */
+static int first_knows(void)
+{
+    static const DateTime MADE = {2026, 1, 1, 0, 0, 0, 0};
+    return source == SOURCE_RTC && now_secs >= civil_to_secs(&MADE);
+}
+
+/* It is where the cursor is; and that is it. */
+static void first_place(void)
+{
+    sd.place = (u16)placeui_place(&chooser);
+    place_changed();
+}
+
+static void first_chosen(void)
+{
+    first_place();
+    sd.hours12 = (u8)place_twelve(&PLACES[sd.place]);
+    apply_look();
+    if (first_knows()) {
+        first_over();
+        go(face_mode(), DISSOLVE);
+        return;
+    }
+    set_clock_first();
+    go(MODE_SET, DISSOLVE);
+}
+
 static void places_keys(void)
 {
     int to = placeui_place(&chooser);
@@ -913,6 +955,11 @@ static void places_keys(void)
         return;
     case PU_MOVED:
         list_moved = 1;
+        if (chooser.first) first_place();
+        return;
+    case PU_BACK:
+        if (!chooser.first) break;
+        go(MODE_HELLO, DISSOLVE);
         return;
     case PU_TRAVELLED: {
         /* The same instant by the clocks there. */
@@ -924,6 +971,7 @@ static void places_keys(void)
         break;
     }
     case PU_CHOSEN:
+        if (chooser.first) { first_chosen(); return; }
         if (chooser.slot >= 0) { world_put(&sd, chooser.slot, to); save_now(); break; }
         if (to == sd.place) break;
         sd.place = (u16)to;
@@ -989,8 +1037,68 @@ static void set_keys(void)
         save_now();
     }
     in.frac = clock_tick();
+    if (first_start()) first_over();
     go(set_first ? face_mode() : MODE_SETTINGS, DISSOLVE);
     set_first = 0;
 }
 
 const Card SET_CARD = {set_draw, set_update, set_keys, 0, PAGE_BG};
+
+/* ---- the first start --------------------------------------------------------------------
+ *
+ * Which language; then where it is, on the map (places_keys); and then, if
+ * the cartridge cannot tell, what time. Its dial sets itself, as the clock's
+ * does when it is switched on. With no time to show it is at ten past ten,
+ * as in any shop window, and has no date. */
+
+static void hello_hands(u16 at[HANDS])
+{
+    if (first_knows()) clock_hands(at);
+    else dial_angles(&scr.dial, (10 * 60 + 9) * 60 + 36, 0, 0, at);
+}
+
+static void hello_open(void)
+{
+    u16 at[HANDS];
+    if (first_knows()) { clock_reads(); clock_wears(); }
+    else scr.dial.label = 0;
+    screen_prerender(plain, &scr);
+    stage_copy(cache, plain, ALL);
+    stage_copy(back, plain, ALL);
+    hello_hands(at);
+    hands_draw(at);
+    form_forget();
+    hello_draw(back);
+}
+
+static void hello_update(void)
+{
+    u16 at[HANDS];
+    if (first_knows()) {
+        clock_reads();
+        if (shown_secs != worn) clock_dress(clock_wears());
+    }
+    hello_hands(at);
+    hands_move(at);
+}
+
+static void hello_keys(void)
+{
+    switch (hello_step(in.hit)) {
+    case HE_OTHER:
+        sd.lang = !sd.lang;
+        apply_look();
+        sd.place = (u16)hello_place();
+        place_changed();
+        if (first_knows()) clock_dress(clock_wears());
+        hello_draw(back);
+        form_marks();
+        break;
+    case HE_CHOSEN:
+        placeui_open_first(&chooser, &sd);
+        go(MODE_PLACES, DISSOLVE);
+        break;
+    }
+}
+
+const Card HELLO_CARD = {hello_open, hello_update, hello_keys, 0, PAGE_BG};

@@ -44,6 +44,11 @@ extern Pass in;
 
 extern SaveData sd;
 void save_now(void);
+/* The first time there is, with nothing kept, it asks what it has to know
+ * (faces.c); and until it is over nothing is, for it to ask again if it is
+ * switched off half way. */
+int first_start(void);
+void first_over(void);
 
 /* The card on the screen, and its dial. */
 extern Screen scr;
@@ -57,7 +62,7 @@ typedef struct {
     u16 page;                        /* the colour behind it */
 } Card;
 extern const Card CLOCK_CARD, DIGITAL_CARD, SUNDIAL_CARD, HEMI_CARD, MOON_CARD, ORRERY_CARD, SETTINGS_CARD, SET_CARD;
-extern const Card PLACES_CARD;
+extern const Card PLACES_CARD, HELLO_CARD;
 extern const Card STOPWATCH_CARD, COUNTDOWN_CARD, HOURGLASS_CARD;
 extern const Card ALARMS_CARD, ALARM_EDIT_CARD, CALENDAR_CARD, DAY_CARD, REM_EDIT_CARD, RING_CARD;
 extern const Card SLEEP_CARD, ASLEEP_CARD, DAWN_CARD, MISSION_CARD;
