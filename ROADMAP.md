@@ -2726,8 +2726,8 @@ Lo que queda, y lo que conviene saber:
     décima, y acelerando.
   - Baja como si el cristal fuera una lámina y no estuviera torneado: con un 10 % por caer está al 36 % de la altura,
     y en uno de verdad estaría al 49 % y se vaciaría de golpe al final.
-- **Propuesto, no hecho**: arena nueva, por volumen, con su embudo, su ángulo y su chorro en caída libre, y rayas de
-  minutos en el cristal.
+- **Propuesto entonces, y hecho en la 40.44**: arena nueva, por volumen, con su embudo, su ángulo y su chorro en caída
+  libre, y rayas de minutos en el cristal.
 
 Rotas a propósito 52 cosas de lo nuevo, ocho no las notaba ninguna prueba al principio. Seis tienen ya la suya: que al
 girar el teléfono de verdad la ayuda siga donde iba, y con las palabras al lado del reloj… Las otras dos no las notaba
@@ -2815,3 +2815,40 @@ Lo que queda, y lo que conviene saber:
 - **Los widgets** no llevan estrellas ni luz de noche: detrás tienen el fondo de pantalla, no el espacio.
 - **Lo siguiente**: el informe para el tráiler (de dónde sale la hora y qué animaciones van por su cuenta), que es solo
   leer. Después, el planetario desde el nacimiento del universo hasta su final.
+
+## Arena de verdad, y agujas que descansan: la 40.44 (29 de diciembre)
+
+> Lo que tú prefieras. *(Sobre rehacer la arena antes de grabarla para el tráiler.)*
+
+- **La arena va por volumen**, como en un cristal torneado: con un 10 % por caer está donde estaría en uno de verdad, y al
+  final se vacía de golpe. La cuenta sigue saliendo, sin perder un grano.
+- **Embudo arriba y montón abajo a 34 grados**, los mismos en una cuenta de un minuto que en una de una hora. Antes eran 41
+  y 11.
+- **Cae en lo que se tarda en caer**: 47 milímetros en una décima de segundo, y acelerando. Antes eran casi tres segundos.
+- **Hay rayas de minutos en el cristal.**
+- **Inclinada resbala hasta que se tiene; de lado se para y lo dice; dada la vuelta, lo que había caído es lo que queda.**
+- **Los relojes de arena pequeños**, el del widget y el que flota, también van por volumen: tenían el nivel de una lámina.
+
+> No vendrían mal tomas al menos de las manecillas rompiéndose tampoco.
+
+- **Las agujas caídas se quedan quietas.** Mirando esa toma a cámara lenta se vio que no paraban nunca: temblaban tres
+  puntos de pantalla por fotograma, y la esfera se pintaba sesenta veces por segundo para eso, mientras hubiera una en el
+  suelo. Ahora cada pieza pesa, hace palanca y roza como la suya: todas abajo en 0,67 segundos y quietas en 1,3.
+- **Al inclinar el teléfono más de tres grados despiertan** y van adonde toca. Quietas no gastan nada.
+- Comprobado con siete mil caídas en cajas de cinco formas: todas descansan, la más lenta en 4,4 segundos, y ninguna se
+  sale.
+
+Y un fallo que solo se veía del 29 al 31 de cada mes: **la ayuda del calendario tocaba el día 28**, que esos días ya ha
+pasado, y no se abría nada.
+
+Rotas a propósito 17 cosas de lo nuevo. Tres no las notaba ninguna prueba al principio y ya tienen la suya.
+
+Suite entera: 3046 pruebas, 0 fallos. Lint: 0 errores y 117 avisos, como en la 40.43. APK 40.44 (versión 225), 9 678 851 bytes, md5
+`86a69560d7e6d9add78e106160c93406`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **Aún no la ha visto ningún teléfono.** Aquí, un fotograma con diecisiete piezas en el suelo cuesta una décima de
+  milisegundo.
+- **Las 27 tomas del tráiler están grabadas**, con el modo demo en su rama (`trailer-demo`): nada de eso está en la app.
+- **Lo siguiente**: el planetario desde el nacimiento del universo hasta su final.

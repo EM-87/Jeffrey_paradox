@@ -383,3 +383,9 @@ B-E7 — Ayuda en la app (A3.5): opciones para enseñar los gestos a quien no lo
 * **Las nubes ya no saltan** de un mapa al siguiente, ni entre horas ni entre días.
 * **El globo** tiene montañas, borde de aire y las estrellas que hay detrás. Lo exagerado, dicho: las montañas ocho veces, y la luz verde de la noche.
 * **Encargado para después, por este orden** (28 de diciembre): el informe para grabar el tráiler, sin tocar código hasta su visto bueno y en una rama aparte (`trailer-demo`); el planetario desde el nacimiento del universo; y lo que decida del «módulo ETA» y del reloj de arena.
+
+**La arena y las agujas caídas (40.44, 29 de diciembre).** La arena, con su visto bueno del 28 («lo que tú prefieras»):
+
+* **El reloj de arena** va por volumen, con su embudo, su montón a 34 grados, su caída libre y sus rayas de minutos; también los pequeños, el del widget y el que flota.
+* **Las agujas caídas** se quedan quietas en 1,3 segundos. Antes temblaban para siempre, y gastaban batería mientras hubiera una en el suelo.
+* **El tráiler**: las 27 tomas están grabadas, en la rama `trailer-demo`. Nada del modo demo está en la app.
