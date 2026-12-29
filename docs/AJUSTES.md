@@ -1,6 +1,6 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 28 de diciembre de 2026 (versión 40.43). Una fila por clave de `Prefs`:
+Generado del código el 29 de diciembre de 2026 (versión 40.44). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
@@ -77,7 +77,7 @@ Claves: 183. Sin ninguna prueba que las nombre: 15.
 | `pref_hemisphere_sun` | sí | Face, MainActivity, WidgetRenderer | 2 |
 | `pref_hemisphere_moon` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
 | `pref_hemisphere_moonlight` | sí | Face, MainActivity | 1 |
-| `pref_hemisphere_stars` | sí | Face, MainActivity | 1 |
+| `pref_hemisphere_stars` | sí | Face, GestureHelp, MainActivity | 1 |
 | `pref_hemisphere_alarms` | sí | Face, MainActivity, SettingsActivity | 3 |
 | `pref_hemisphere_clouds` | sí | CloudStore, Face, SettingsActivity | 13 |
 | `pref_hemisphere_clouds_kind` | sí | CloudStore, Face, SettingsActivity | 8 |
@@ -98,7 +98,7 @@ Claves: 183. Sin ninguna prueba que las nombre: 15.
 | `pref_calendar_numerals_sundial` | sí | Face | 3 |
 | `pref_pedestal_asked_again` | no | — | 0 |
 | `pref_comets` | sí | Face, GestureHelp, MainActivity, OrreryWidgetProvider | 6 |
-| `pref_hand_shadows` | sí | ClockWidgetProvider, Face, MainActivity, SettingsActivity, WidgetRenderer | 4 |
+| `pref_hand_shadows` | sí | ClockWidgetProvider, Face, MainActivity, SettingsActivity, WidgetRenderer | 5 |
 | `pref_glass_glint` | sí | Face, MainActivity | 2 |
 | `pref_soft_watch` | sí | Face, MainActivity, SettingsActivity | 2 |
 | `pref_light_sensor` | sí | Face, SettingsActivity | 2 |
@@ -169,7 +169,7 @@ Claves: 183. Sin ninguna prueba que las nombre: 15.
 | `pref_world_cities` | sí | Face, SettingsActivity | 3 |
 | `pref_world_tz` | no | WorldClocks | 1 |
 | `pref_world_tzs` | no | SettingsActivity, WorldClocks | 9 |
-| `pref_dial_shape` | sí | DialSettings, Face, WidgetRenderer | 3 |
+| `pref_dial_shape` | sí | DialSettings, Face, WidgetRenderer | 4 |
 | `pref_alarm_style` | sí | AlarmCards, Face | 4 |
 | `pref_bell_style_sundial` | sí | Face, SettingsActivity | 2 |
 | `pref_countdown_result` | no | Backup, CountdownService, MainActivity | 1 |
