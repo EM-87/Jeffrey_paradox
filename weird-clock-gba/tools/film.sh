@@ -40,8 +40,9 @@ clip b 2026-12-28T22:14:46 "face=1 flips=1 $CITIES" 480 film:b 60 $(T d 80) $(T 
 # which is another place's when that changes.
 clip c 2026-06-21T17:41:50 "face=2" 480 film:c 50 $(T a 80) $(T u 120)
 # By night, by the stars; the earth from over both poles and as a globe;
-# the Moon, a month of it; and the planets: while it strikes eleven.
-clip d 2026-12-28T22:59:48 "face=2 chimes=1 $CITIES" 480 film:d 70 $(T R 110) $(T a 90) $(T a 100) $(T R 70) +u 150 -u 20 $(T a 170) $(T R 40) +u 130 -u 10 $(T a 110)
+# the Moon, up to a red one, the third eclipse from here; and the planets:
+# while it strikes eleven.
+clip d 2026-12-28T22:59:48 "face=2 chimes=1 $CITIES" 480 film:d 70 $(T R 110) $(T a 90) $(T a 100) $(T R 60) $(T b 6) $(T b 6) $(T b 480) $(T R 40) +u 130 -u 10 $(T a 110)
 # The month, with its moons.
 clip e 2026-12-28T22:52:00 "" 480 film:e 20 $(T l 150)
 # The stopwatch and its laps, and the glass, turned over.

@@ -1,6 +1,7 @@
 /* moon.c — see moon.h. */
 #include "moon.h"
 #include "shape.h"
+#include "skyevents.h"
 #include "words.h"
 
 /* ---- its ground, and its light ----------------------------------------------------
@@ -111,7 +112,7 @@ static void prepare(Row *w, const short *sun, const short *east, const short *no
     for (int i = 0; i < GLOWS; i++) w->glow[i] = (u8)(earth + ((64 - earth) * moon_glow[i] >> 6));
 }
 
-void moon_draw(u16 *fb, const MoonSky *s, u16 turn)
+__attribute__((noinline)) static void moon_ball(u16 *fb, const MoonSky *s, u16 turn)
 {
     Row w;
     short sun[3], east[3], north[3];
@@ -151,6 +152,84 @@ void moon_draw(u16 *fb, const MoonSky *s, u16 turn)
     }
 }
 
+/* ---- and the Earth's shadow over it ------------------------------------------------ */
+
+#define SHADES 129
+/* What is left of its light, by how far it is from the shadow's middle,
+ * squared: from the nearest of the disc to the furthest. */
+typedef struct {
+    int first, shift;
+    u32 left[SHADES];                /* red, green and blue, 256 all of it, ten bits each */
+} Shade;
+
+/* A row of it. Of what is less than a level, a half or none by turns, so that
+ * it is as smooth as it was. */
+HOT_NEAR static void shade_row(u16 *p, int n, int far, int dfar, u32 odd, const Shade *s)
+{
+    for (; n; n--, p++, odd = ~odd) {
+        u32 c = *p, k = s->left[far >> s->shift], half = odd & 128;
+        u32 r = ((c & 31) * (k & 1023) + 64 + half) >> 8;
+        u32 g = ((c >> 5 & 31) * (k >> 10 & 1023) + 64 + half) >> 8;
+        u32 b = ((c >> 10) * (k >> 20) + 64 + half) >> 8;
+        *p = (u16)(r | g << 5 | b << 10);
+        far += dfar;
+        dfar += 2;
+    }
+}
+
+static int mixed(int a, int b, int k) { return a + ((b - a) * k >> 8); }
+
+/* What is left so far from the middle, pixels, of a shadow that is dark so far
+ * and dusk so far; in is how much of the Moon is in the dark, 256 all. */
+static u32 shade_left(int d, int dark, int dusk, int in)
+{
+    /* In the dark there is only what the air bends into it, which is red: the
+     * more of it the nearer the edge, and at the edge itself paler. The eye
+     * sees it better when nothing brighter is left. */
+    static const short COPPER[4][4] = {{0, 176, 118, 96}, {30, 170, 84, 50}, {140, 136, 46, 26}, {257, 96, 26, 16}};
+    int deep = d < dark ? 256 - d * 256 / dark : 0, i = 1;
+    while (deep >= COPPER[i][0]) i++;
+    int k = (deep - COPPER[i - 1][0]) * 256 / (COPPER[i][0] - COPPER[i - 1][0]), eye = 104 + (152 * in >> 8);
+    /* In the dusk, as much as is seen of the Sun from there, which goes behind
+     * the Earth's edge: and a third of it still dazzles. */
+    int out = 0;
+    if (d >= dark) {
+        int x = d >= dusk ? 256 : (d - dark) * 256 / (dusk - dark);
+        int sun = 3 * (x * 3 + (x * x * (768 - 2 * x) >> 16) * 7) / 10;
+        out = moon_glow[sun > 255 ? 255 : sun] * 4;
+    }
+    u32 left = 0;
+    for (int c = 3; c > 0; c--) left = left << 10 | (u32)mixed(mixed(COPPER[i - 1][c], COPPER[i][c], k) * eye >> 8, 256, out);
+    return left;
+}
+
+__attribute__((noinline)) static void moon_shade(u16 *fb, const MoonSky *s, u16 turn)
+{
+    Shade h;
+    short at[3];
+    turned(at, s->shade, isin(turn), icos(turn));
+    int cx = at[0] * MOON_R >> 8, cy = -at[1] * MOON_R >> 8;
+    int dark = s->dark * MOON_R >> 8, dusk = s->dusk * MOON_R >> 8, d = (int)isqrt((u32)(cx * cx + cy * cy));
+    int near = d > MOON_R + 1 ? d - MOON_R - 1 : 0, far = d + MOON_R + 1;
+    int in = (dark + MOON_R - d) * 256 / (2 * MOON_R);
+    in = in < 0 ? 0 : in > 256 ? 256 : in;
+    h.first = near * near;
+    for (h.shift = 0; (far * far - h.first) >> h.shift >= SHADES - 1; h.shift++) {}
+    for (int i = 0; i < SHADES; i++)
+        h.left[i] = shade_left((int)isqrt((u32)(h.first + (i << h.shift) + (1 << h.shift >> 1))), dark, dusk, in);
+    for (int y = -MOON_R; y <= MOON_R; y++) {
+        int half = moon_half[y + MOON_R][0], dx = -half - cx, dy = y - cy;
+        shade_row(fb + (MOON_Y + y) * SCR_W + MOON_X - half, 2 * half + 1, dx * dx + dy * dy - h.first, 2 * dx + 1,
+                  (half + y) & 1 ? ~0u : 0, &h);
+    }
+}
+
+void moon_draw(u16 *fb, const MoonSky *s, u16 turn)
+{
+    moon_ball(fb, s, turn);
+    if (s->dusk) moon_shade(fb, s, turn);
+}
+
 Rect moon_rect(void) { return (Rect){MOON_X - MOON_R - 1, MOON_Y - MOON_R - 1, MOON_X + MOON_R + 2, MOON_Y + MOON_R + 2}; }
 
 /* ---- what is said round it ------------------------------------------------------ */
@@ -173,17 +252,23 @@ int moon_write(u16 *fb, MoonNote *was, const MoonNote *now, Rect *dirty)
          "Luna llena", "Gibosa menguante", "Cuarto menguante", "Menguante"},
         {"New moon", "Waxing crescent", "First quarter", "Waxing gibbous",
          "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"}};
+    static const char *const SHADOW[LANGUAGES][EC_GRADES] = {
+        {"Eclipse total", "", "Eclipse parcial", "Eclipse penumbral"},
+        {"Total eclipse", "", "Partial eclipse", "Penumbral eclipse"}};
     static const char *const WIND[LANGUAGES][8] = {
         {"N", "NE", "E", "SE", "S", "SO", "O", "NO"}, {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}};
     char buf[32], *p;
     int n = 0, all = !was->place;
-    if (all || was->phase != now->phase || was->lit != now->lit || was->alt != now->alt || was->az != now->az) {
-        char lit[8], where[16];
-        *w_str(w_num(lit, now->lit), " %") = 0;
+    if (all || was->phase != now->phase || was->lit != now->lit || was->alt != now->alt || was->az != now->az ||
+        was->eclipse != now->eclipse || was->eclipse_at != now->eclipse_at) {
+        char lit[16], where[16];
+        if (now->eclipse) p = w_hour(w_str(lit, T(hours12 ? "" : "a las ", "at ")), now->eclipse_at);
+        else p = w_str(w_num(lit, now->lit), " %");
+        *p = 0;
         p = where;
         if (now->alt > 0) p = w_str(w_str(w_num(p, now->alt), T("° al ", "° ")), WIND[lang][(now->az * 2 + 45) / 90 & 7]);
         *p = 0;
-        around_title(fb, NAME[lang][now->phase], lit, where, INK, page, dirty);
+        around_title(fb, now->eclipse ? SHADOW[lang][now->eclipse - 1] : NAME[lang][now->phase], lit, where, INK, page, dirty);
         n = AROUND_PLACE;
     }
     int another = now->day != was->day || now->month != was->month || now->year != was->year;

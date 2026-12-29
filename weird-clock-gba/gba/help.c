@@ -37,6 +37,8 @@ static const Hint SUN[] = {
     L(4, 119, GA " oficial", GA " official"), L(4, 131, GUD " ciudad", GUD " city"), AHEAD};
 static const Hint EARTH[] = {L(4, 119, GA " vista", GA " view"), L(4, 131, GUD " ciudad", GUD " city"), AHEAD};
 static const Hint TRIP[] = {L(4, 119, GA " hoy", GA " today"), L(4, 131, GUD " viajar", GUD " travel"), AHEAD};
+static const Hint MOON[] = {
+    L(4, 107, GA " hoy", GA " today"), L(4, 119, GUD " viajar", GUD " travel"), L(4, 131, GB " eclipse", GB " eclipse"), AHEAD};
 static const Hint WATCH[] = {
     L(4, 13, GL " " IFLAG, GL " " IFLAG), L(4, 25, GL " " IRESET, GL " " IRESET),
     L(136, 13, GR " " IPLAY, GR " " IPLAY), R(237, 155, GUD " dar cuerda", GUD " wind it"),
@@ -75,7 +77,8 @@ static void say(void)
         break;
     case MODE_SUNDIAL: SAY(SUN); break;
     case MODE_HEMI: SAY(EARTH); break;
-    case MODE_MOON: case MODE_ORRERY: SAY(TRIP); break;
+    case MODE_MOON: SAY(MOON); break;
+    case MODE_ORRERY: SAY(TRIP); break;
     case MODE_STOPWATCH: SAY(WATCH); break;
     case MODE_COUNTDOWN: SAY(TIMER); break;
     case MODE_HOURGLASS: SAY(GLASS); break;

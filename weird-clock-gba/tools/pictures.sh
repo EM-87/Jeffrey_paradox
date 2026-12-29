@@ -7,10 +7,10 @@ B=$(dirname $0)/../build
 ROM=$1 OUT=$2
 if [[ $3 == en ]]; then
     HOME_SET="lang=1 hours12=1 place=Londres" ALSO=Madrid ENGLISH="+r 10 -r 40"
-    JOB=Work LAZY=No_rush PILL=Pill DINNER=Dinner DENTIST=Dentist GRAPES=Buy_grapes
+    HALF_IN=2029-12-20T21:33:00 JOB=Work LAZY=No_rush PILL=Pill DINNER=Dinner DENTIST=Dentist GRAPES=Buy_grapes
 else
     HOME_SET="" ALSO=Londres ENGLISH=""
-    JOB=Trabajo LAZY=Sin_prisa PILL=Pastilla DINNER=Cena DENTIST=Dentista GRAPES=Comprar_uvas
+    HALF_IN=2029-12-20T22:33:00 JOB=Trabajo LAZY=Sin_prisa PILL=Pastilla DINNER=Cena DENTIST=Dentista GRAPES=Comprar_uvas
 fi
 mkdir -p "$OUT"
 RAW=$(mktemp -d)
@@ -38,6 +38,8 @@ pic "face=2" $NIGHT 620 @nocturnal
 pic "face=3 $CITIES" $NIGHT 620 @tierra
 pic "face=3 hemi_view=2" 2026-06-21T12:30:00 620 @globo
 pic "face=5" 2026-12-17T21:30:00 620 @luna
+pic "face=5" $HALF_IN 620 @eclipse
+pic "face=5" $NIGHT 620 $(T b 20) $(T b 20) $(T b 700) @eclipse_total
 pic "face=4" $NIGHT 620 @planetas
 
 WORK="alarm=0700 label=$JOB days=62 dawn=4 mission=2"

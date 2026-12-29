@@ -150,11 +150,17 @@ noche se encienden las luces de las ciudades.
 | Botón | Hace |
 |---|---|
 | ↑ ↓ | Viaja por los días |
+| B | Viaja al próximo eclipse |
 | A | Vuelve a hoy |
 
 La Luna de esta noche, inclinada como se ve en el cielo desde tu ciudad, con la
 luz cayendo sobre su relieve. En las esquinas, la fase, cuánto está iluminado, a
 qué altura y en qué dirección buscarla, y a qué hora sale y se pone.
+
+<img src="capturas/eclipse.png" width="400" alt="La sombra de la Tierra, entrando en la Luna el 20 de diciembre de 2029"> <img src="capturas/eclipse_total.png" width="400" alt="El eclipse total del 31 de diciembre de 2028, rojo">
+
+En un eclipse, la sombra de la Tierra le pasa por encima a su hora, minuto a minuto. Lo
+anuncia desde un día antes.
 
 ### Los planetas
 
@@ -432,6 +438,8 @@ están en [`PLAN.md`](PLAN.md).
 - **Mapas de la Tierra:** NASA, Blue Marble y luces nocturnas. Dominio público.
 - **La Luna:** NASA's Scientific Visualization Studio,
   [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720). Dominio público.
+- **Los eclipses:** calculados con los *Astronomical Algorithms* de Jean Meeus, y
+  comprobados uno a uno con los catálogos de la NASA, de Fred Espenak y Jean Meeus.
 - **Las estrellas:** Hoffleit y Warren, *The Bright Star Catalogue*.
 - **Husos y horarios de verano:** base de datos de zonas horarias de la IANA.
   Dominio público.

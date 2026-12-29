@@ -5,7 +5,8 @@
  * worked out for every pixel from where the Sun, the Moon and the clock's
  * place are (moonsky.h): so its mountains catch the light along the edge of
  * the night, the dark part shows by the Earth's, it nods and shakes its
- * head with the weeks, and in the south it is upside down. */
+ * head with the weeks, in the south it is upside down, and when it goes
+ * through the Earth's shadow it turns red. */
 #ifndef MOON_H
 #define MOON_H
 
@@ -38,6 +39,9 @@ typedef struct {
     int rise, set;               /* minutes of the day, or MOON_NEVER, or MOON_UNSAID */
     int next;                    /* which of them is to come first: 1 it comes up; 0 it goes
                                   * down, for it came up already; or -1, of another day */
+    int eclipse, eclipse_at;     /* 0, or one more than how much of it there is (skyevents.h);
+                                  * and when, minute of the day: instead of the phase and of
+                                  * how much is lit, which are known */
 } MoonNote;
 #define MOON_NEVER (-1)
 #define MOON_UNSAID (-2)

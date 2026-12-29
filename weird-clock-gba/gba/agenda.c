@@ -9,6 +9,7 @@
 #include "../src/remindui.h"
 #include "../src/setclock.h"
 #include "../src/shape.h"
+#include "../src/skyevents.h"
 
 static const Rect ALL = {0, 0, SCR_W, SCR_H};
 
@@ -245,6 +246,7 @@ static void put_cross(void)
 
 static void calendar_draw(void)
 {
+    sky_from(&PLACES[sd.place]);
     page_to(page.year, page.month);
     minute_shown = now_secs / 86400;
     cross_shown = 0;

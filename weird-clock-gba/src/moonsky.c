@@ -212,6 +212,22 @@ void moon_sky(long long utc, int lat, int lon, MoonSky *s)
         seen[i][1] = (short)(dot(*what[i], up) >> 16);
         seen[i][2] = (short)(-dot(*what[i], moon) >> 16);
     }
+
+    /* The shadow is opposite the Sun, and as wide as the Earth, less what the
+     * Sun's own width takes from its dark and gives to its dusk on the way;
+     * and a fiftieth more, for the air. */
+    s->dark = (short)(959 - s->km / 1443);
+    s->dusk = (short)(959 + s->km / 1417);
+    s->shade[0] = s->shade[1] = s->shade[2] = 0;
+    const Vec *way[2] = {&right, &up};
+    int far = 0;
+    for (int i = 0; i < 2; i++) {
+        s64 off = -(s64)dot(sun, *way[i]) * s->km / 1737 >> 22;
+        if (off > 2 * 959 || off < -2 * 959) off = 2 * 959;
+        s->shade[i] = (short)off;
+        far += (int)(off * off);
+    }
+    if (s->sun[2] < 0 || far >= (s->dusk + 256) * (s->dusk + 256)) s->dusk = 0;
 }
 
 u16 moon_phase(u32 utc)

@@ -144,11 +144,17 @@ one. The map is the month's, with its snow, and at night the cities light up.
 | Button | What it does |
 |---|---|
 | ↑ ↓ | Travels through the days |
+| B | Travels to the next eclipse |
 | A | Back to today |
 
 Tonight's Moon, tilted as it hangs over your city, with the light falling on its relief. In
 the corners: its phase, how much of it is lit, how high and in which direction to look for
 it, and when it rises and sets.
+
+<img src="capturas/en/eclipse.png" width="400" alt="The Earth's shadow, coming over the Moon on 20 December 2029"> <img src="capturas/en/eclipse_total.png" width="400" alt="The total eclipse of 31 December 2028, all red">
+
+In an eclipse, the Earth's shadow goes over it at the right time, minute by minute. It
+tells you from a day before.
 
 ### The planets
 
@@ -357,6 +363,8 @@ Everything in this manual is done.
 - **Maps of the Earth:** NASA, Blue Marble and night lights. Public domain.
 - **The Moon:** NASA's Scientific Visualization Studio,
   [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720). Public domain.
+- **The eclipses:** worked out with Jean Meeus's *Astronomical Algorithms*, and checked one
+  by one against NASA's catalogues, by Fred Espenak and Jean Meeus.
 - **The stars:** Hoffleit and Warren, *The Bright Star Catalogue*.
 - **Time zones and summer time:** the IANA time zone database. Public domain.
 - **The wolves:** National Park Service and MSU Acoustic Atlas / Jennifer Jerrett, recorded

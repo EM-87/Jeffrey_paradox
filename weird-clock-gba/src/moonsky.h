@@ -20,6 +20,11 @@ typedef struct {
     short lit;                   /* of its disc, hundredths */
     short alt, az;               /* how high in the sky, and where, from the north by the east: degrees */
     int km;                      /* how far */
+    /* The Earth's shadow, over there: where its middle is, to the right and
+     * up, and how far its dark goes and its dusk; by 1/256 of the Moon's own
+     * half. No dusk at all, if none of it is on the Moon. */
+    short shade[3];
+    short dark, dusk;
 } MoonSky;
 
 /* From a place (hundredths of a degree) at an instant, seconds of UTC since

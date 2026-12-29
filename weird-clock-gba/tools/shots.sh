@@ -35,6 +35,10 @@ scene dia $DAY @1_agujas $(T R 250) $(T R 250) @2_reloj_de_sol $(T a 250) @3_azu
 # Tonight's moon, held as it hangs there; travelling, landed on another day,
 # upright, and home.
 scene luna $NIGHT $(T L 200) $(T L 300) @1_esta_noche +u 80 @2_viajando -u 60 @3_otro_dia $(T a 300) @4_de_vuelta $(T d 200) @5_ayer
+# To the next eclipse, and the next, and back; one as it happens; and how the
+# calendar tells of it.
+scene eclipse $NIGHT $(T L 200) $(T L 300) $(T b 60) @1_de_camino 500 @2_el_proximo $(T b 400) @3_otro $(T b 400) @4_total $(T a 400) @5_de_vuelta
+scene eclipse_en_directo rtc=2029-12-20T22:35:00 400 $(T L 200) $(T L 500) @1_entrando $(T R 60) $(T R 200) $(T l 200) $(T a 100) @2_mes $(T a 100) @3_dia
 scene cuerda $NIGHT +u 60 @1_segundero 60 -u 12 @2_muelle 200 +b +u 80 @3_horaria -u -b 12 @4_vuelve
 scene alarmas $NIGHT $(T r 200) @1_ninguna $(T R 80) @2_nueva $(T R 20) $(T a 20) $(T r 20) $(T a 20) $(T R 20) $(T a 60) @3_teclado \
     $(T a 20) $(T r 20) $(T a 20) $(T t 60) $(T R 30) $(T d 30) $(T d 30) $(T d 60) @4_sonido $(T t 80) @5_lista $(T L 20) @6_apagar 200 $(T a 80) $(T L 40) @7_borrar

@@ -18,7 +18,7 @@ se probaron en la consola, una a una; lo que vino después, solo en el emulador.
 | 7 | La rejilla de tarjetas y el horario de verano |
 | 8 | Los primeros ajustes |
 | 9 a 12 | El aspecto de la app, los sonidos, dormir, 677 ciudades, el reloj mundial, Nochevieja, el amanecer, la misión y la Luna |
-| 13 | El inglés, las doce horas y el primer arranque |
+| 13 | El inglés, las doce horas, el primer arranque y los eclipses |
 
 ## Qué se porta
 
@@ -171,8 +171,13 @@ lo que propone es quedarse a oscuras y despierta, que gasta más pero suena.
 - **La Luna** y **los planetas** van en enteros: ángulos en vueltas de 32 bits, senos por
   tabla y arcotangentes por CORDIC. En doubles los planetas viajaban a tirones; así, un
   paso son unos dos fotogramas.
+- **Los eclipses van en una tabla,** hecha en el ordenador (`make sky`): 431, de 2000 a
+  2099. La app trae escritos los de cinco años. Los penumbrales, que apenas se ven, no se
+  marcan en el calendario ni se viaja a ellos; la Luna sí los dice esa noche.
 - **Se comprueban contra otra fuente.** Las salidas y puestas de la Luna, contra 400
-  instantes de una efeméride independiente: 38 segundos de diferencia en el peor caso.
+  instantes de una efeméride independiente: 38 segundos de diferencia en el peor caso. Los
+  eclipses, contra los catálogos de la NASA desde 2001: los mismos días y las mismas
+  clases, y las horas a minuto y medio como mucho.
 
 ## El sonido
 
@@ -210,5 +215,4 @@ Trampas de esta consola en las que se cayó una vez:
 
 - **Probarlo en la consola:** todo lo posterior a la fase 8. Lo que más, dormir y
   despertar, el sonido por el altavoz y escribir la hora en un chip de verdad.
-- **Ideas sueltas:** la sombra de la Tierra sobre la Luna en los eclipses, y el calendario
-  del año entero con sus lunas.
+- **Una idea suelta:** el calendario del año entero con sus lunas.

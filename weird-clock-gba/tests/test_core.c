@@ -2789,6 +2789,81 @@ static void test_moonsky_anywhere(void)
     CHECK(worst < 0.001 && lit);
 }
 
+/* How far apart the middles of the Moon and of the Earth's shadow are. */
+static int from_shadow(long long utc, MoonSky *s)
+{
+    moon_sky(utc, 0, 0, s);
+    return (int)isqrt((u32)(s->shade[0] * s->shade[0] + s->shade[1] * s->shade[1]));
+}
+
+static void test_eclipses(void)
+{
+    /* The five years the app has written down (SkyEvents.kt), all of them. */
+    static const struct { short y; signed char m, d, moon; const char *says; } APP[] = {
+        {2026, 2, 17, 0, "Eclipse anular de sol"}, {2026, 3, 3, 1, "Eclipse total de luna, "}, {2026, 8, 12, 0, "Eclipse total de sol"},
+        {2026, 8, 28, 1, "Eclipse parcial de luna, "}, {2027, 2, 6, 0, "Eclipse anular de sol"}, {2027, 8, 2, 0, "Eclipse total de sol"},
+        {2028, 1, 12, 1, "Eclipse parcial de luna, "}, {2028, 1, 26, 0, "Eclipse anular de sol"}, {2028, 7, 6, 1, "Eclipse parcial de luna, "},
+        {2028, 7, 22, 0, "Eclipse total de sol"}, {2028, 12, 31, 1, "Eclipse total de luna, "}, {2029, 6, 26, 1, "Eclipse total de luna, "},
+        {2029, 12, 20, 1, "Eclipse total de luna, "}, {2030, 6, 1, 0, "Eclipse anular de sol"}, {2030, 6, 15, 1, "Eclipse parcial de luna, "},
+        {2030, 11, 25, 0, "Eclipse total de sol"}};
+    char buf[48];
+    for (unsigned i = 0; i < sizeof APP / sizeof *APP; i++) {
+        int day = civil_days(APP[i].y, APP[i].m, APP[i].d);
+        fmt_sky(buf, day);
+        CHECK(sky_event(day) == (APP[i].moon ? SKY_MOON_ECLIPSE : SKY_SUN_ECLIPSE));
+        CHECK(!strncmp(buf, APP[i].says, strlen(APP[i].says)));
+    }
+    /* And others, as NASA's catalogues have them, to two minutes: theirs is
+     * the orbits' time. */
+    const struct { long long at; int grade; } NASA[] = {
+        {utc_min(2001, 1, 9, 20, 21), EC_TOTAL}, {utc_min(2001, 7, 5, 14, 56), EC_PARTIAL}, {utc_min(2015, 4, 4, 12, 1), EC_TOTAL},
+        {utc_min(2027, 2, 20, 23, 14), EC_DUSK}, {utc_min(2028, 12, 31, 16, 53), EC_TOTAL}, {utc_min(2029, 6, 26, 3, 23), EC_TOTAL},
+        {utc_min(2029, 12, 20, 22, 43), EC_TOTAL}};
+    long long at;
+    for (unsigned i = 0; i < sizeof NASA / sizeof *NASA; i++) {
+        int grade = moon_eclipse(NASA[i].at - 86400, &at);
+        CHECK(grade == NASA[i].grade && llabs(at + 69 - NASA[i].at) < 120);
+    }
+    /* Where the Moon is says the same (moonsky.h), of every full one of the
+     * century: how deep in the shadow it goes, and when. */
+    int all = 0, ok = 1, late = 0;
+    long long next = -1;
+    int grade = moon_eclipse(0, &next);
+    for (int k = 0; k < 1236; k++) {
+        /* The full moon, from its phase: to some minutes. */
+        long long full = utc_min(2000, 1, 21, 4, 40) + (long long)(k * 29.530588861 * 86400);
+        MoonSky s;
+        for (int i = 0; i < 3; i++) full -= (short)(moon_phase((u32)full) - 32768) * 2551443LL / 65536;
+        while (grade >= 0 && next < full - 86400) grade = moon_eclipse(next + 60, &next);
+        int told = grade >= 0 && next < full + 86400, d = from_shadow(told ? next : full, &s);
+        /* How deep its nearest edge is: in the dark, or the dusk. */
+        int dark = s.dark + 256 - d, dusk = s.dusk + 256 - d;
+        if (!told) { ok &= dusk < 0.62 * 512; continue; }
+        all++;
+        if (grade == EC_TOTAL) ok &= dark > 0.985 * 512;
+        else if (grade == EC_PARTIAL) ok &= dark > -0.015 * 512 && dark < 1.015 * 512;
+        else ok &= dark < 0.015 * 512 && dusk > 0.58 * 512;
+        /* And at no other time deeper: but for a pixel. */
+        late += from_shadow(next - 600, &s) + 3 < d || from_shadow(next + 600, &s) + 3 < d;
+    }
+    CHECK(ok && !late && all > 190);
+    /* None, after the last. */
+    CHECK(moon_eclipse(utc_min(2099, 12, 1, 0, 0), &at) == -1);
+    /* Its day is where one is: at 22:42 in Greenwich, it is another in Tokyo. */
+    int day = civil_days(2029, 12, 20);
+    CHECK(sky_event(day) == SKY_MOON_ECLIPSE && sky_event(day + 1) == SKY_NOTHING);
+    fmt_sky(buf, day);
+    CHECK(!strcmp(buf, "Eclipse total de luna, 22:42"));
+    sky_from(the_place("Tokio"));
+    CHECK(sky_event(day) == SKY_NOTHING && sky_event(day + 1) == SKY_MOON_ECLIPSE);
+    fmt_sky(buf, day + 1);
+    CHECK(!strcmp(buf, "Eclipse total de luna, 07:42"));
+    sky_from(the_place("Madrid"));
+    fmt_sky(buf, day);
+    CHECK(!strcmp(buf, "Eclipse total de luna, 23:42"));
+    sky_from(0);
+}
+
 static long moon_light(const u16 *fb, int x0, int x1)
 {
     long sum = 0;
@@ -2833,6 +2908,28 @@ static void test_moon(void)
     }
     CHECK(!out && !holes);
     CHECK(most > 9600 * 12 && least < 9600 * 3);
+    /* In the Earth's shadow, half way in it is dark on the left, where it goes
+     * first; and all in, all of it red, and nothing round it touched. */
+    moon_sky(utc_min(2028, 12, 31, 13, 0), 4042, -370, &s);
+    CHECK(s.dusk == 0);
+    moon_draw(fb_a, &s, 0);
+    long full = moon_light(fb_a, MOON_X - 60, MOON_X + 60);
+    moon_sky(utc_min(2028, 12, 31, 15, 45), 4042, -370, &s);
+    moon_draw(fb_a, &s, 0);
+    CHECK(s.dusk && moon_light(fb_a, MOON_X, MOON_X + 60) > 3 * moon_light(fb_a, MOON_X - 60, MOON_X) / 2);
+    moon_sky(utc_min(2028, 12, 31, 16, 52), 4042, -370, &s);
+    memcpy(fb_a, blank, sizeof fb_a);
+    moon_draw(fb_a, &s, 0);
+    CHECK(moon_light(fb_a, MOON_X - 60, MOON_X + 60) < full * 2 / 5);
+    int red = 0, grey = 0;
+    out = 0;
+    for (int y = 0; y < SCR_H; y++) for (int x = 0; x < SCR_W; x++) {
+        int c = fb_a[y * SCR_W + x], far = (x - MOON_X) * (x - MOON_X) + (y - MOON_Y) * (y - MOON_Y);
+        if (far > MOON_R * (MOON_R + 1)) out += c != MOON_PAGE;
+        else if (far < (MOON_R - 2) * (MOON_R - 2)) { if ((c & 31) > (c >> 10)) red++; else grey++; }
+    }
+    CHECK(!out && grey * 50 < red);
+
     /* Down south the other way round. */
     moon_sky(utc_min(2026, 12, 17, 12, 0), -3460, -5838, &s);
     moon_draw(fb_b, &s, 0);
@@ -2854,6 +2951,10 @@ static void test_moon(void)
         {"Longyearbyen", 4, 100, 9, 225, 0, 0, 2026, 12, 28, 0, MOON_UNSAID, MOON_NEVER, 0},
         {"Longyearbyen", 4, 100, 9, 225, 0, 0, 2026, 12, 28, 0, MOON_UNSAID, 700, 0},
         {"Madrid", 1, 5, 9, 225, 0, 0, 2026, 12, 28, 0, MOON_NEVER, MOON_NEVER, -1},
+        {"Madrid", 4, 100, 9, 225, 0, 0, 2029, 12, 20, 0, 1054, 534, -1, 1 + EC_TOTAL, 1422},
+        {"Madrid", 4, 100, 9, 225, 0, 0, 2029, 12, 20, 0, 1054, 534, -1, 1 + EC_DUSK, 1422},
+        {"Madrid", 4, 100, 9, 225, 0, 0, 2029, 12, 20, 0, 1054, 534, -1, 1 + EC_DUSK, 13},
+        {"Madrid", 4, 100, 9, 225, 0, 0, 2029, 12, 20, 0, 1054, 534, -1},
     };
     MoonNote was = {0};
     Rect dirty[MOON_LINES];
@@ -3652,7 +3753,8 @@ static void test_said_round(void)
             const Place *p = &PLACES[k];
             int m1 = MINUTE[k % 6], m2 = MINUTE[k / 6 % 6];
             MoonNote moon = {place_name(p), k % 8, k % 101, k % 91, k * 7 % 360, m1, k % 3 ? 0 : k % 2 ? k * 60 : -k, 2026, 1 + k % 12, 28,
-                             k % 6 == 3, k % 13 ? m2 : MOON_NEVER, k % 17 ? m1 : MOON_NEVER, k % 3 - 1};
+                             k % 6 == 3, k % 13 ? m2 : MOON_NEVER, k % 17 ? m1 : MOON_NEVER, k % 3 - 1,
+                             k % 5 == EC_RING ? 0 : k % 5 < EC_GRADES ? 1 + k % 5 : 0, m2};
             MoonNote no_moon = {0};
             fill_rect(fb_a, FULL, MOON_PAGE);
             moon_write(fb_a, &no_moon, &moon, dirty);
@@ -3743,6 +3845,7 @@ int main(void)
     test_keyboard();
     test_daynight();
     test_skyevents();
+    test_eclipses();
     test_dials();
     test_settings();
     test_nap();

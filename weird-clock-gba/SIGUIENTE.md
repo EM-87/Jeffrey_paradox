@@ -16,8 +16,7 @@ El port está completo ([`README.md`](README.md)) y las decisiones, en
 7. Una partida de una versión anterior: que las alarmas sigan, y que no pregunte el idioma.
 8. El primer arranque, sin partida: que pregunte una sola vez.
 
-**Ideas,** si se quiere seguir: la sombra de la Tierra sobre la Luna en los eclipses, y
-el calendario del año entero con sus lunas.
+**Una idea,** si se quiere seguir: el calendario del año entero con sus lunas.
 
 ## Antes de dar algo por bueno
 
