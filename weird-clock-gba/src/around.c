@@ -117,6 +117,15 @@ void around_restore(u16 *fb, const u16 *still, int x0, int x1)
     for (int y = 130; y < SCR_H; y++) copy_rect(fb, still, around_row(y, x0, x1));
 }
 
+void around_show(u16 *fb, const u16 *from, Rect r)
+{
+    for (int y = r.y0; y < r.y1; y++) {
+        Rect in = around_row(y, 0, SCR_W);
+        if (in.x0 > r.x0) copy_rect(fb, from, (Rect){r.x0, y, in.x0 < r.x1 ? in.x0 : r.x1, y + 1});
+        if (in.x1 < r.x1) copy_rect(fb, from, (Rect){in.x1 > r.x0 ? in.x1 : r.x0, y, r.x1, y + 1});
+    }
+}
+
 Rect around_about(u16 *fb, int n, const char *s, u16 page)
 {
     return around_line(fb, TOP_LEFT, 18 + 9 * n, 27 + 9 * n, 25 + 9 * n, s, &F_TINY, INK_2, page);

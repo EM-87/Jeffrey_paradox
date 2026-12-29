@@ -35,8 +35,8 @@ int hints_there(void);
 /* For how many frames nothing of all this changes by itself: many, if there
  * is nothing. */
 int sprites_still(void);
-/* Something said in gold over a card, in a face of its own, up to four pieces
- * of thirty-two pixels: from x, ending there (2) or in the middle of it (1).
+/* Something said in gold over a card, in a face of its own, up to eight pieces
+ * of sixteen pixels: from x, ending there (2) or in the middle of it (1).
  * It is seen as much as gold_seen says, of 16; 0, and there is none. */
 typedef struct { short x, y; u8 at; const char *say; const Font *f; } Gold;
 void gold_say(const Gold *g, int n, u16 page, u16 ink);

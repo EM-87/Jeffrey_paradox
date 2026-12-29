@@ -4,17 +4,17 @@
     gen_earth.py src/earthtab.h build/earth.S build/earth.bin
 
 The maps: NASA's Blue Marble for each month and the Earth at night with its
-lamps (both public domain, as the Android app has them), 512 by 256, each
-in 256 colours of its own. The night is drawn as Android lays it: the night
-map under a scrim that leaves 0x75 of 0xFF, and the lamps added over it
+lamps (both public domain, as the Android app has them), each in 256
+colours of its own. The night is drawn as Android lays it: the night map
+under a scrim that leaves 0x75 of 0xFF, and the lamps added over it
 (HemisphereView.drawWorld).
 
-And for each view, the world as the disc shows it with the sun on the right
-(Hemisphere.unproject, sunAt 0), and a little of the air round it: for every
-pixel, in two words, how far round from the sun it is, in turns of 65536,
-with the cosine of that; and the row of the map it falls in, how near the
-edge it is, how much air there is over it and whether it is on the edge.
-The world going round is only the column changing.
+Each is two halves of the world side by side, 256 by 256, as from over
+either pole, and squeezed so that a texel is as much ground everywhere
+(Lambert's): where a place is on them is what it is across the axis, by one
+over the root of one more than how far it is along it; and that is what can
+be worked out for ten thousand pixels while a world turns (src/ball.c). The
+south is as seen through the world, with the same sides as the north.
 
 And what makes a ball of it, as tables: how the sun lights the ground by how
 high it is over it (GlobeLight.colour), the sun in the sea (SeaGlint) and the
@@ -26,20 +26,22 @@ And the same maps again, small and flat, for the screen that chooses a city
 The header is small and kept in git; the binary, two megabytes, is made at
 build time and put in the ROM by .incbin."""
 import math, os, sys
+import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "assets", "earth")
-W, H = 512, 256
-CX, CY = 120, 80
+W, H = 1024, 512                     # of what there is
+HALF = 256                           # a half of the world, across
+REACH = 127.0                        # and from the pole to the equator
 MAP_W, MAP_H = 240, 120
-VIEWS = [("NORTH", 62), ("SOUTH", 62), ("GLOBE", 76)]
-TILT = 24.0
 SCRIM = 0x75 / 255.0
 
 
-AIR_REACH = 0.035                    # of the radius, outside the world
-BESIDE = 64                          # an edge's code: from here on, on the world
+AIR_REACH = 2.7                      # pixels, outside the world
+RIM_FROM = 24                        # sixteenths of a pixel within the world that the edge's table begins
+RIMS = 72
+LIMB_HIGHS, LIMB_OUTS = 37, 48
 
 
 def water(r, g, b):
@@ -67,97 +69,74 @@ def small(im, lift):
     return ImageEnhance.Color(im.point(curve * 3)).enhance(1.15)
 
 
-def night(w=W, h=H):
+def night(w, h):
     base = Image.open(os.path.join(ASSETS, "earth_night.webp")).convert("RGB").resize((w, h), Image.LANCZOS)
     # The lamps are points; averaged down to a quarter they all but vanish,
     # so the brightest of each block counts as much as the mean.
     lamps = Image.open(os.path.join(ASSETS, "earth_lamps.webp")).convert("RGB")
-    mean = lamps.resize((w, h), Image.BOX).load()
-    peak = lamps.filter(ImageFilter.MaxFilter(3)).resize((w, h), Image.BOX).load()
-    b = base.load()
-    out = Image.new("RGB", (w, h))
-    o = out.load()
-    for y in range(h):
-        for x in range(w):
-            px = []
-            for c in range(3):
-                lamp = 0.5 * mean[x, y][c] + 0.5 * peak[x, y][c]
-                px.append(min(255, int(b[x, y][c] * SCRIM + lamp * SCRIM * 1.4 + 0.5)))
-            o[x, y] = tuple(px)
+    mean = np.asarray(lamps.resize((w, h), Image.BOX), float)
+    peak = np.asarray(lamps.filter(ImageFilter.MaxFilter(3)).resize((w, h), Image.BOX), float)
+    lit = np.asarray(base, float) * SCRIM + (0.5 * mean + 0.5 * peak) * SCRIM * 1.4 + 0.5
+    return Image.fromarray(np.minimum(255, lit).astype(np.uint8))
+
+
+def halves(im):
+    """The two halves of the world, side by side, out of a flat map: each
+    texel the mean of sixteen places in it."""
+    im = np.asarray(im, float)
+    h, w = im.shape[:2]
+    fine = (np.arange(HALF * 4) + .5) / 4 - HALF / 2
+    x, y = np.meshgrid(fine / REACH, fine / REACH)
+    r = np.hypot(x, y)
+    # Past the equator there is nothing, but a pixel may look there: more of it.
+    up = 1.0 - np.minimum(r, 1.0) ** 2
+    lon = np.arctan2(y, x)
+    out = []
+    for south in (0, 1):
+        lat = np.arcsin(-up if south else up)
+        v = np.clip(((math.pi / 2 - lat) / math.pi * h).astype(int), 0, h - 1)
+        u = ((lon / (2 * math.pi) + .5) * w).astype(int) % w
+        texels = im[v, u].reshape(HALF, 4, HALF, 4, 3).mean(axis=(1, 3))
+        out.append(texels)
+    return Image.fromarray(np.clip(np.concatenate(out, axis=1) + .5, 0, 255).astype(np.uint8))
+
+
+def rim():
+    """The edge of a world, by how far out a pixel is, in sixteenths of one
+    from RIM_FROM within: how much air there is, of 256, how much of the line
+    round the world, and how much of the world."""
+    out = []
+    for k in range(RIMS):
+        off = (k - RIM_FROM + .5) / 16.0
+        air = .55 * (1 - min(1.0, max(0.0, off) / AIR_REACH)) ** 2
+        line = max(0.0, min(1.0, 1.0 - abs(off))) * 190 / 255
+        world = max(0.0, min(1.0, .5 - off))
+        out.append(int(round(air * 255)) | int(round(line * 255)) << 8 | int(round(world * 256)) << 16)
     return out
 
 
-def unproject(view, x, y):
-    """Hemisphere.unproject with the sun at nought: latitude, and longitude
-    from the sun, in degrees; None off the world."""
-    rho = math.hypot(x, y)
-    if rho > 1.0:
-        return None
-    if view == "NORTH":
-        theta = math.degrees(math.atan2(-y, x))
-        return 90.0 - math.degrees(math.asin(min(rho, 1.0))), theta
-    if view == "SOUTH":
-        theta = math.degrees(math.atan2(-y, x))
-        return math.degrees(math.asin(min(rho, 1.0))) - 90.0, -theta
-    z = math.sqrt(max(0.0, 1.0 - rho * rho))
-    t = math.radians(TILT)
-    up = -y
-    y2 = up * math.cos(t) + z * math.sin(t)
-    z2 = -up * math.sin(t) + z * math.cos(t)
-    return math.degrees(math.asin(max(-1.0, min(1.0, y2)))), math.degrees(math.atan2(-z2, x))
-
-
-def disc(view, r):
-    """Spans (x0, count) for each row of the world and its air, and per
-    pixel two words: the angle from the sun and its cosine in Q14; then the
-    row of the map, the edge's code (BESIDE and up, how squarely it faces
-    you; under it, how far out it is, in sixteenths of a pixel down from
-    BESIDE - 1), the air over it, of 256, and 1 on the edge."""
-    out = r + max(1.0, r * AIR_REACH)
-    spans, pixels, codes = [], bytearray(), edges(r)
-    for y in range(CY - r - 3, CY + r + 3):
-        xs = [x for x in range(CX - r - 3, CX + r + 3) if math.hypot(x + .5 - CX, y + .5 - CY) <= out]
-        spans.append((xs[0], len(xs)) if xs else (0, 0))
-        for x in xs:
-            u, v = (x + 0.5 - CX) / r, (y + 0.5 - CY) / r
-            rho = math.hypot(u, v)
-            if rho > 1.0:
-                code = max(0, BESIDE - 1 - int((rho - 1.0) * r * 16))
-                u, v = u / rho * .99999, v / rho * .99999
-            else:
-                code = BESIDE + int(round(math.sqrt(1.0 - rho * rho) * (255 - BESIDE)))
-            lat, lon = unproject(view, u, v)
-            row = min(H - 1, max(0, int((90.0 - lat) / 180.0 * H)))
-            t = int(round(lon / 360.0 * 65536.0)) & 0xFFFF
-            cosine = int(round(math.cos(t * 2 * math.pi / 65536.0) * 16384)) & 0xFFFF
-            depth, line, world = codes[code] & 255, codes[code] >> 8 & 255, codes[code] >> 16
-            on_edge = line > 0 or world < 255
-            if depth <= 2 and not on_edge:
-                depth = 0                    # less than the screen can show
-            pixels += (t | cosine << 16).to_bytes(4, "little")
-            pixels += (row | code << 8 | depth << 16 | on_edge << 24).to_bytes(4, "little")
-    sp = bytearray()
-    for x0, n in spans:
-        sp += bytes((x0 & 0xFF, x0 >> 8, n & 0xFF, n >> 8))
-    return sp, pixels
-
-
-def edges(r):
-    """By an edge's code, in a word: how much air there is (of 256), how
-    much of the line round the world (of 256), and how much of the world."""
+def limb():
+    """The same for a world that turns, as colours: by how high the sun is,
+    in 32nds from an eighth down, and how far out, in eighths of a pixel from
+    three within; over a sea, which is what most of it is."""
     out = []
-    half = max(r * 0.012, 1.0) / 2
-    for k in range(256):
-        if k < BESIDE:
-            d = (BESIDE - 1 - k + .5) / 16.0
-            o = min(1.0, d / (AIR_REACH * r))
-            depth, off = (1 - o) * (1 - o), d
-        else:
-            f = (k - BESIDE) / float(255 - BESIDE)
-            depth, off = (1 - f) ** 3, -r * (1 - math.sqrt(max(0.0, 1 - f * f)))
-        line = max(0.0, min(1.0, half + .5 - abs(off))) * 190 / 255
-        world = max(0.0, min(1.0, .5 - off))
-        out.append(int(round(.55 * depth * 255)) | int(round(line * 255)) << 8 | int(round(world * 255)) << 16)
+    for h in range(LIMB_HIGHS):
+        s = min(1.0, -.125 + (h + .5) / 32.0)
+        day = [c * k for c, k in zip((8, 20, 62), ground(s))]
+        lit, colour = air(s)[0] / 256, air(s)[1:]
+        dark = min(1.0, max(0.0, (.03 - s) / .13))
+        sea = [d + (n - d) * dark for d, n in zip(day, (4, 4, 12))]
+        for k in range(LIMB_OUTS):
+            off = (k + .5) / 8.0 - 3
+            line = max(0.0, 1.0 - abs(off)) * 190 / 255
+            world = max(0.0, min(1.0, .5 - off))
+            near = math.sqrt(max(0.0, 1 - ((76 + min(0.0, off)) / 76) ** 2))
+            much = .55 * (1 - near) ** 3 if off < -1.5 else .55 * (1 - min(1.0, max(0.0, off) / AIR_REACH)) ** 2
+            c = [sp + (g - sp) * world for sp, g in zip((5, 7, 13), sea)]
+            c = [v + (l - v) * line for v, l in zip(c, (0x4A, 0x51, 0x63))]
+            c = [v + (a - v) * much * lit for v, a in zip(c, colour)]
+            r, g5, b = [min(31, int(v / 8.0)) for v in c]
+            out.append(r | g5 << 5 | b << 10)
     return out
 
 
@@ -255,13 +234,10 @@ def main():
     pieces, flat = [], []
     for m in range(1, 13):
         im = Image.open(os.path.join(ASSETS, "earth_day_%02d.webp" % m)).convert("RGB")
-        pieces.append(("earth_day_%02d" % m, palettised(im.resize((W, H), Image.LANCZOS))))
+        pieces.append(("earth_day_%02d" % m, palettised(halves(im))))
         flat.append(("map_day_%02d" % m, palettised(small(im, 0.80))))
-    pieces.append(("earth_night", palettised(night())))
+    pieces.append(("earth_night", palettised(halves(night(W, H)))))
     pieces += flat + [("map_night", palettised(small(night(MAP_W, MAP_H), 0.85)))]
-    for name, r in VIEWS:
-        sp, pixels = disc(name, r)
-        pieces += [("earth_%s_spans" % name.lower(), sp), ("earth_%s_pixels" % name.lower(), pixels)]
     blob = bytearray()
     with open(asm, "w") as s:
         s.write("/* Generated by tools/gen_earth.py: do not edit. */\n")
@@ -278,16 +254,14 @@ def main():
                 "    .section .note.GNU-stack,\"\",%progbits\n#endif\n")
     open(binary, "wb").write(blob)
 
-    q = lambda v: int(round(v * 16384))
     with open(header, "w") as h:
+        def table(kind, name, note, vals):
+            h.write("/* %s */\nstatic const %s %s[%d] = {%s};\n" % (note, kind, name, len(vals), ",".join(map(str, vals))))
         h.write("/* Generated by tools/gen_earth.py: do not edit. */\n")
-        h.write("#define EARTH_W %d\n#define EARTH_H %d\n" % (W, H))
-        h.write("#define EARTH_CX %d\n#define EARTH_CY %d\n" % (CX, CY))
-        for name, r in VIEWS:
-            h.write("#define EARTH_R_%s %d\n" % (name, r))
-        h.write("#define EARTH_BESIDE %d   /* an edge's code from here on is on the world */\n" % BESIDE)
         h.write("/* Each map: 256 colours, red, green, blue and whether it is water, then\n"
-                " * the pixels, a byte each. */\n")
+                " * the pixels, a byte each: a row of the north's half of the world and the\n"
+                " * same of the south's, BALL_HALF each. */\n")
+        h.write("#define BALL_HALF %d\n#define BALL_REACH %d        /* from the pole to the equator */\n" % (HALF, REACH))
         h.write("extern const unsigned char earth_day_01[], earth_day_02[], earth_day_03[], earth_day_04[],\n"
                 "    earth_day_05[], earth_day_06[], earth_day_07[], earth_day_08[], earth_day_09[],\n"
                 "    earth_day_10[], earth_day_11[], earth_day_12[], earth_night[];\n")
@@ -296,22 +270,22 @@ def main():
         h.write("extern const unsigned char map_day_01[], map_day_02[], map_day_03[], map_day_04[], map_day_05[],\n"
                 "    map_day_06[], map_day_07[], map_day_08[], map_day_09[], map_day_10[], map_day_11[],\n"
                 "    map_day_12[], map_night[];\n")
-        h.write("/* Each view: for each row from EARTH_CY - r - 3, its first x and how\n"
-                " * many; then, pixel by pixel, two words: the angle from the sun and its\n"
-                " * cosine; the map's row, the edge's code, the air and whether it is on\n"
-                " * the edge; and by that code, the air, the line and the world. */\n")
-        for name, r in VIEWS:
-            n = name.lower()
-            h.write("extern const short earth_%s_spans[];\nextern const unsigned earth_%s_pixels[];\n" % (n, n))
-        for name, r in (("DISC", 62), ("BALL", 76)):
-            h.write("static const unsigned EARTH_EDGE_%s[256] = {" % name)
-            h.write(",".join(str(v) for v in edges(r)) + "};\n")
-        h.write("/* The sine and cosine of the latitude of each row of the maps, Q14. */\n")
-        h.write("static const short EARTH_SIN[%d] = {" % H)
-        h.write(",".join(str(q(math.sin(math.radians(90 - (v + 0.5) * 180.0 / H)))) for v in range(H)))
-        h.write("};\nstatic const short EARTH_COS[%d] = {" % H)
-        h.write(",".join(str(q(math.cos(math.radians(90 - (v + 0.5) * 180.0 / H)))) for v in range(H)))
-        h.write("};\n")
+        table("unsigned char", "BALL_NEAR", "How near to you a pixel of a ball is, of 256, by how far from its middle, squared, of 1024.",
+              [min(255, int(round(256 * math.sqrt(1 - (i + .5) / 1024)))) for i in range(1024)] + [0] * 8)
+        table("unsigned short", "BALL_SQUEEZE",
+              "Where on its half of the map a place is, by how far along the axis: 1 / sqrt(1 + i / 256), Q15;\n"
+              " * and a little further, for the air round it.",
+              [int(round(32768 / math.sqrt(1 + i / 256.0))) for i in range(276)])
+        table("unsigned char", "BALL_SQUEEZED", "The same of 256, for one that turns.",
+              [min(255, int(256 / math.sqrt(1 + i / 256.0) + .5)) for i in range(260)])
+        table("unsigned char", "EARTH_VEIL", "How much air there is over a place, of 256, by how near to you it is.",
+              [int(round(.55 * (1 - (i + .5) / 256) ** 3 * 255)) for i in range(256)])
+        h.write("#define EARTH_RIM_FROM %d\n" % RIM_FROM)
+        table("unsigned", "EARTH_RIM", "The edge, by how far out, in 16ths of a pixel from EARTH_RIM_FROM within: the air, the line and the world.", rim())
+        h.write("#define LIMB_HIGHS %d\n#define LIMB_OUTS %d\n" % (LIMB_HIGHS, LIMB_OUTS))
+        table("unsigned short", "EARTH_LIMB",
+              "And for a world that turns: the colour, by how high the sun is, in 32nds from an eighth down,\n"
+              " * and by how far out, in eighths of a pixel from three within.", limb())
         light_tables(h)
 
 

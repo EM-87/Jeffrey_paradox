@@ -34,6 +34,7 @@
  *   heard:n      most, or to be heard: and what that clock says then
  *   io  hex:adr  the display's registers; 512 bytes from there
  *   peek:adr     the word that is there, as a number
+ *   mem:adr:n:f  n bytes from there, to OUTDIR/f
  *   tap:s,k      the next time it is stopped (the BIOS's Stop) for s seconds
  *                with nothing to wake it, key k does
  *
@@ -458,6 +459,15 @@ int main(int argc, char **argv)
             uint32_t a = (uint32_t)strtoul(c + 4, 0, 16);
             for (int q = 0; q < 512; q++) printf("%s%02x", q % 32 ? " " : "\n", core->busRead8(core, a + (uint32_t)q));
             printf("\n");
+        } else if (!strncmp(c, "mem:", 4)) {
+            unsigned adr, n;
+            char name[64], path[512];
+            if (sscanf(c + 4, "%x:%u:%63s", &adr, &n, name) != 3) return 6;
+            snprintf(path, sizeof path, "%s/%s", outdir, name);
+            FILE *f = fopen(path, "wb");
+            if (!f) { perror(path); return 8; }
+            for (unsigned q = 0; q < n; q++) fputc(core->busRead8(core, adr + q), f);
+            fclose(f);
         } else if (!strncmp(c, "top:", 4)) {
             stack_top = (int)(strtoul(c + 4, 0, 16) & 0x7FFF);
         } else if (!strncmp(c, "paint:", 6)) {

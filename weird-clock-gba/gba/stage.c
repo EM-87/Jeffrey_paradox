@@ -68,6 +68,9 @@ void stage_shift(u16 *dst, const u16 *src, int dx, int dy, u16 page)
         dma_copy16(dst + y * SCR_W + to.x0, src + (y - dy) * SCR_W + to.x0 - dx, to.x1 - to.x0);
 }
 
+static void (*then)(void);
+void stage_then(void (*put)(void)) { then = put; }
+
 void present(void)
 {
     if (dim_now() != behind_dim) stage_page(behind);
@@ -80,13 +83,18 @@ void present(void)
         }
         mask_clear(&to_screen);
     }
+    if (then) {
+        void (*put)(void) = then;
+        then = 0;
+        put();
+    }
     if (!lit) {
         lit = 1;
         DISPCNT = 0x1443;        /* the bitmap, and the sprites (sprites.c) */
     }
 }
 
-int stage_waiting(void) { return npending || to_screen.y0 < to_screen.y1; }
+int stage_waiting(void) { return npending || then || to_screen.y0 < to_screen.y1; }
 
 void stage_dark(int dark)
 {

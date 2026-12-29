@@ -114,7 +114,7 @@ static void skies(void)
 {
     static const struct { const char *name; int h, mi, civil; } SUN[] = {
         {"sol_dia", 14, 30, 0}, {"sol_oficial", 11, 5, 1}, {"sol_noche", 22, 14, 0}, {"sol_ocaso", 18, 20, 0}};
-    static const char *const EARTH[HEMI_VIEWS] = {"hemisferio_norte", "hemisferio_sur", "hemisferio_globo"};
+    static const char *const EARTH[HEMI_VIEWS] = {"hemisferio_norte", "hemisferio_sur", "hemisferio_globo", "hemisferio_aqui"};
     const Place *p = &PLACES[PLACE_HOME];
     Rect dirty[16];
     for (int i = 0; i < 4; i++) {
@@ -131,10 +131,16 @@ static void skies(void)
     for (int v = 0; v < HEMI_VIEWS; v++) {
         Earth e;
         EarthNote note, was = {0};
-        hemi_sky(p, NOW, sun_at(place_to_utc(p, NOW)), v, &e, &note);
-        hemi_draw_still(still, v);
+        hemi_sky(p, NOW, sun_at(place_to_utc(p, NOW)), &e, &note);
+        Look k = hemi_look(&e, v, 1);
+        u32 lon;
+        int lat;
+        hemi_over(&e, k, &lon, &lat);
+        Ball b = hemi_ball(&e, lon, lat, hemi_radius(k));
+        hemi_draw_round(still, k, 0);
+        ball_draw(still, &b, 0, SCR_H);
         memcpy(fb, still, sizeof fb);
-        hemi_draw(fb, still, &e, 0, 0);
+        hemi_dress(fb, still, &e, &b, k, 0, 0);
         hemi_write(fb, &was, &note, dirty);
         save(EARTH[v]);
     }

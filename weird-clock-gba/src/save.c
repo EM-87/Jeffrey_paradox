@@ -50,7 +50,7 @@ void save_defaults(SaveData *d)
     d->place = PLACE_HOME;
     for (int i = 0; i < CITIES; i++) d->city[i] = NO_CITY;
     d->sun_civil = 0;
-    d->hemi_view = 0;
+    d->hemi_view = 3;                              /* HEMI_HERE */
     d->rtc_zone = ZONE_UNKNOWN;
     d->theme = d->shape = d->hours24 = d->numerals = 0;
     d->motion = d->no_date = d->no_sky = 0;
@@ -63,7 +63,7 @@ void save_defaults(SaveData *d)
     d->no_rise = 0;
     d->lang = SPANISH;
     d->hours12 = 0;
-    d->saver = d->look = d->ink = d->thin = 0;
+    d->saver = d->look = d->ink = d->thin = d->no_ring = 0;
     d->on_watch = 0;
     watches_clear(&d->watches);
 }
@@ -177,6 +177,7 @@ int save_pack(const SaveData *d, u8 *buf)
     p = put8(p, d->ink);
     p = put8(p, d->thin);
     p = put8(p, d->song);
+    p = put8(p, d->no_ring);
     int n = (int)(p - buf);
     p = put16(p, checksum(buf, n));
     return n + 2;
@@ -235,7 +236,7 @@ static int unpack(SaveData *d, const u8 *buf)
         p = get8(p, &v); d->sun_civil = (u8)(v ? 1 : 0);
     }
     if (version >= 5) {
-        p = get8(p, &v); d->hemi_view = (u8)(v < 3 ? v : 0);
+        p = get8(p, &v); d->hemi_view = (u8)(v < 4 ? v : 0);
     }
     if (version >= 6) {
         p = get16(p, &v); d->rtc_zone = (short)(u16)v;
@@ -309,6 +310,7 @@ static int unpack(SaveData *d, const u8 *buf)
         p = get8(p, &v); d->ink = (u8)(v < INKS ? v : 0);
         p = get8(p, &v); d->thin = (u8)(v ? 1 : 0);
         p = get8(p, &v); d->song = (u8)(v ? 1 : 0);
+        p = get8(p, &v); d->no_ring = (u8)(v ? 1 : 0);
     } else {
         /* It came silent, all of it, and now it does not: whoever had never
          * touched them has them as they come. */

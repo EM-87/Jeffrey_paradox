@@ -3,9 +3,10 @@
  * another.
  *
  *   main.c      the frame, what rings, and which card the buttons are for
- *   faces.c     the clock's faces: hands, digits, sundial, earth and moon;
- *               and its settings
- *   planets.c   and the last of them, the planets, and what they sing
+ *   faces.c     the clock's faces: hands, digits, sundial and moon; and its
+ *               settings
+ *   earth.c     another of them, the earth, and the turning of it
+ *   planets.c   and the last, the planets, and what they sing
  *   watches.c   the stopwatch, the countdown and the hourglass
  *   agenda.c    the alarms, the calendar and its days, their editors, and
  *               the notes on their day
@@ -117,6 +118,9 @@ int travelling(void), gliding(void);
 /* The console has just been switched on: what there is to see is a clock at
  * rest, for so long, before it sets itself; its hands take so long. */
 int starting(void);
+/* And whether a card that is drawn is so for having come from another, and
+ * not over itself. */
+int arriving(void);
 #define STARTING_MS 260
 #define SETTING_MS 1000
 
@@ -240,7 +244,12 @@ void time_shift(int by);
 /* The sun, which is one for everywhere (sun.h): of this hour, in which it
  * does not move a fiftieth of a degree. */
 SunDay sun_now(void);
-/* The place looked at on the faces with a sky is the clock's again. */
+/* The place looked at on the faces with a sun, which may be another than the
+ * clock's, only to look; the time there; the next one round the world, to the
+ * east, 1, or to the west, -1; and the clock's again. */
+int place_seen(void);
+u32 time_seen(void);
+void look_on(int dir);
 void look_home(void);
 /* The watches (watches.c): as the last save has them, and into the next one.
  * They go on with the console off. */

@@ -34,8 +34,14 @@ scene bienvenida new rtc=2026-12-26T22:14:00 26 @1_en_reposo 260 @2_idioma $(T r
 scene bienvenida_sin_reloj new rtc=none 260 @1_idioma $(T r 40) $(T a 100) $(T R 8) $(T R 8) $(T d 60) @2_lugar $(T a 100) @3_hora $(T t 200) @4_reloj
 scene arranque rtc=2026-12-26T22:14:00 26 @1_en_reposo 24 @2_se_pone 12 @3_se_pone 40 @4_en_hora
 scene caras $NIGHT @1_agujas $(T R 250) @2_segmentos $(T d 250) @3_imprenta $(T d 250) @4_paletas $(T d 250) @5_rodillos $(T d 250) @6_lumitime \
-    $(T R 250) @7_nocturnal $(T R 250) @8_tierra $(T a 250) @9_tierra_sur $(T R 300) @a_luna $(T R 250) @b_planetas
-scene dia $DAY @1_agujas $(T R 250) $(T R 250) @2_reloj_de_sol $(T a 250) @3_azul $(T R 250) $(T a 250) $(T a 250) @4_globo $(T u 250) @5_otra_ciudad
+    $(T R 250) @7_nocturnal $(T R 250) @8_tierra $(T a 300) @9_globo $(T R 300) @a_luna $(T R 250) @b_planetas
+scene dia $DAY @1_agujas $(T R 250) $(T R 250) @2_reloj_de_sol $(T a 250) @3_azul $(T R 250) @4_tierra $(T u 300) @5_otra_ciudad
+# The earth coming round to where you are; turned by hand, and on its way
+# back; and rolling to another way of looking at it, and to another city.
+HAS="face=3 city=Nueva_York city=Tokio"
+scene globo rtc=2026-06-21T10:30:00 44 @1_llega 400 +a +r 40 @2_girando -r -a 60 @3_vuelve 500 $(T a 14) @4_rueda 300 @5_globo $(T a 300) @6_norte +a +l 40 @7_otra_hora -l -a 500 \
+    $(T b 300) @8_sin_horas $(T a 300) @9_sur $(T a 300) $(T u 10) @a_a_otra_ciudad 300 @b_otra_ciudad
+HAS=
 # Tonight's moon, held as it hangs there; travelling, landed on another day,
 # upright, and home.
 scene luna $NIGHT $(T L 200) $(T L 300) @1_esta_noche +u 80 @2_viajando -u 60 @3_otro_dia $(T a 300) @4_de_vuelta $(T d 200) @5_ayer
@@ -80,7 +86,7 @@ scene arena $NIGHT $(T R 250) $(T R 250) $(T s 200) @1_parado $(T d 60) @2_mas $
 scene ajustes $NIGHT $(T t 200) @1_reloj $(T R 60) @2_esfera $(T r 40) $(T d 20) $(T r 40) @3_forma $(T d 20) $(T d 20) $(T r 40) @4_romanos $(T R 60) $(T r 60) @5_sonido \
     $(T R 60) $(T d 20) $(T d 40) @6_noche $(T s 120) @7_dormir $(T b 80) $(T R 60) @8_bateria $(T R 60) $(T a 120) @9_en_hora $(T b 100) $(T d 30) $(T a 200) @a_lugares $(T b 100) $(T b 200) @b_agujas
 scene ciudades $NIGHT $(T t 120) $(T d 20) $(T d 20) $(T r 20) $(T d 20) $(T r 20) $(T d 20) $(T r 20) $(T d 20) $(T r 60) @1_ajustes $(T a 160) @2_mapa $(T b 100) \
-    $(T b 60) @3_pistas 500 @4_agujas $(T R 60) @5_pistas 400 @6_digitos $(T d 400) $(T d 400) @7_paletas $(T R 250) $(T R 400) @8_tierra $(T a 400) @9_tierra_sur $(T a 400) @a_globo
+    $(T b 60) @3_pistas 500 @4_agujas $(T R 60) @5_pistas 400 @6_digitos $(T d 400) $(T d 400) @7_paletas $(T R 250) $(T R 400) @8_tierra $(T a 400) @9_globo $(T a 400) @a_norte
 # The last night of a year: a grape a minute, the quarters, the strokes.
 LAST="rtc=2026-12-31T23:59:42 100"
 scene nochevieja rtc=2026-12-31T23:54:30 1000 @1_uvas 17900 @2_cuartos 1500 @3_campanadas 2300 @4_feliz

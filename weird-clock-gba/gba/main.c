@@ -98,6 +98,8 @@ static const Card *card;
  * nought, and once it has been seen so it sets itself. */
 static int at_rest = 1;
 int starting(void) { return at_rest; }
+static int from_another;
+int arriving(void) { return from_another; }
 static void start_tick(void)
 {
     static ms_t seen;
@@ -312,6 +314,7 @@ void go(int mode, int how)
     watches_card(mode);
     wind_reset(&wind);
     pose = (Pose){0};
+    from_another = another;
     card->draw();
     look_at_clock();
     if (at_rest && (mode == MODE_HELLO || (home(mode) && has_dial(mode)))) travel_begin(from, 0, 0);

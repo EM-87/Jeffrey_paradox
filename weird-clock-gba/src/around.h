@@ -48,6 +48,9 @@ int around_place(u16 *fb, const char *name, int lat, int lon, u16 c, u16 page, R
 void around_restore(u16 *fb, const u16 *still, int x0, int x1);
 /* Of a row, what that puts back: whatever moves is to be kept within it. */
 Rect around_row(int y, int x0, int x1);
+/* And of a rectangle, the other way about: what is written in the corners,
+ * and nothing that is within reach of the disc. */
+void around_show(u16 *fb, const u16 *from, Rect r);
 Rect around_about(u16 *fb, int n, const char *s, u16 page);
 Rect around_low(u16 *fb, int n, const char *s, u16 c, u16 page);
 /* One of those with an hour in it, which is longer out of twelve. */

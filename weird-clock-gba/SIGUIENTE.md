@@ -62,8 +62,9 @@ Lo que salió al repasar la ROM 13b en la consola. Se tacha lo hecho.
 
 - [ ] Claro de día y oscuro de noche, por horario: fondo y esferas. En el reloj de sol, la
   sombra sobre claro.
-- [ ] El globo se gira a voluntad, con inercia, y rueda hasta la ciudad que se elige.
-- [ ] Desde los polos, sin el anillo de horas y más grande.
+- [x] El globo se gira a voluntad (A y la cruceta), con inercia, y rueda hasta la ciudad que
+  se elige; y al llegar a la tarjeta, hasta la tuya.
+- [x] Desde los polos, sin el anillo de horas y más grande (B).
 - [x] Planetas: inercia al soltar, los sonidos de Kepler y algún premio: copas al alinearse,
   los anillos y el Sol encendidos en un acorde, y B, que lleva al siguiente.
 - [ ] Planetas: todo el tiempo del universo, como en la 40.45.

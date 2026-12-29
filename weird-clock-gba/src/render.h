@@ -34,7 +34,7 @@
 /* And the inner loops of one card alone, which take turns at the same place
  * there (gba.ld): whoever calls one of a part's says NEEDS(part) first, and
  * it is brought in if it is not the one that is (gba/parts.c). */
-enum { PART_NONE, PART_DIGITS, PART_SUNDIAL, PART_EARTH, PART_MOON, PART_SAND, PART_DAWN, PART_MAP, PART_PLANETS, PARTS };
+enum { PART_NONE, PART_DIGITS, PART_SUNDIAL, PART_EARTH, PART_MOON, PART_SAND, PART_DAWN, PART_MAP, PART_PLANETS, PART_SPIN, PARTS };
 #if defined(__arm__) && !defined(NO_IWRAM)
 #define HOT_IN(part) __attribute__((section(".part." #part), target("arm"), noinline, long_call))
 #define HOT_NEAR_IN(part) __attribute__((section(".part." #part), target("arm"), noinline))

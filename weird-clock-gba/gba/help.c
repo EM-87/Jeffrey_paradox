@@ -6,6 +6,7 @@
 #include "app.h"
 #include "sprites.h"
 #include "../src/form.h"
+#include "../src/hemisphere.h"
 #include "../src/shape.h"
 #include "../src/world.h"
 
@@ -31,7 +32,10 @@ static const Hint DIGITS[] = {DIGITS_SAY(5, 147)};
 static const Hint DIGITS_OVER[] = {DIGITS_SAY(27, 142)};
 static const Hint SUN[] = {
     L(4, 119, GA " oficial", GA " official"), L(4, 131, GUD " ciudad", GUD " city"), ROUND(IGLASS)};
-static const Hint EARTH[] = {L(4, 119, GA " vista", GA " view"), L(4, 131, GUD " ciudad", GUD " city"), ROUND(IWATCH)};
+#define EARTH_SAYS L(4, 107, GA " vista", GA " view"), L(4, 119, GUD " ciudad", GUD " city"), \
+                   L(4, 131, GA GCROSS " girar", GA GCROSS " turn"), ROUND(IWATCH)
+static const Hint EARTH[] = {EARTH_SAYS};
+static const Hint POLE[] = {L(4, 95, GB " horas", GB " hours"), EARTH_SAYS};
 static const Hint TRIP[] = {
     L(4, 107, GA " hoy", GA " today"), L(4, 119, GUD " viajar", GUD " travel"), L(4, 131, GB " acorde", GB " chord"), ROUND(IWATCH)};
 static const Hint MOON[] = {
@@ -87,7 +91,7 @@ static void say(void)
         else SAY(DIGITS);
         break;
     case MODE_SUNDIAL: SAY(SUN); break;
-    case MODE_HEMI: SAY(EARTH); break;
+    case MODE_HEMI: if (sd.hemi_view <= HEMI_SOUTH) SAY(POLE); else SAY(EARTH); break;
     case MODE_MOON: SAY(MOON); break;
     case MODE_ORRERY: SAY(TRIP); break;
     case MODE_STOPWATCH:

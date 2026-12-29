@@ -26,6 +26,9 @@ void mark_all(void);
 /* At the vertical blank: it goes. Faster than the beam from the top down,
  * so that a whole screen does not tear either. */
 void present(void);
+/* And something that a card puts there itself, the next time and once: when
+ * the rest has gone. */
+void stage_then(void (*put)(void));
 /* Whether there is anything to go. */
 int stage_waiting(void);
 /* All of it off but the page's colour, which is black: with nothing to read

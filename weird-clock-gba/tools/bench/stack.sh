@@ -31,7 +31,8 @@ walk cities "face=0 city=Tokio city=Lima" 2026-06-21T14:14:00 400 $CAL $(T R 200
 walk digits "face=1 digital_style=1" $SOON 400 $(T d 200) $(T d 200) $CAL $SW
 walk sundial "face=2" 2026-06-21T17:42:00 400 $(T a 200) $(T u 200) $(T b 200) $CAL $(T s 90) $(T a 200) +u 30 -u 60 $(T s 90)
 walk night "face=2" $SOON 400 $(T u 200) $(T b 200) $(T s 90) $(T s 90)
-walk earth "face=3" 2026-06-21T17:42:00 400 $(T a 200) $(T a 200) $(T u 200) $(T b 200) $CAL $SW
+walk earth "face=3 city=Tokio city=Lima" 2026-06-21T17:42:00 400 $(T a 200) $(T a 200) $(T u 200) $(T b 200) $CAL $SW
+walk globe "face=3 hemi_view=2 city=Tokio city=Lima" 2026-06-21T17:41:30 400 +a +r 60 -r +u 40 -u -a 200 $(T a 200) $(T b 200) +a +l 60 -l +d 30 -d -a 900
 walk moon "face=5" $SOON 400 +u 90 -u 60 $(T a 300) $(T b 400) $CAL $SW
 walk eclipse "face=5" 2028-12-31T16:20:00 400 $(T b 400) $CAL
 walk planets "face=4" $SOON 400 +u 200 -u 60 $(T a 400) $CAL $SW

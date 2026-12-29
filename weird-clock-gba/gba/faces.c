@@ -389,10 +389,10 @@ static int words_due, face_due;
 
 void look_home(void) { away = -1; }
 
-static int place_seen(void) { return away >= 0 ? away : sd.place; }
+int place_seen(void) { return away >= 0 ? away : sd.place; }
 
 /* The time there. */
-static u32 time_seen(void)
+u32 time_seen(void)
 {
     if (away < 0) return face_secs();
     long long utc = face_utc();
@@ -409,7 +409,13 @@ SunDay sun_now(void)
     return sun;
 }
 
-/* The buttons of both; whether any of them was pressed. */
+void look_on(int dir)
+{
+    away = place_tour(place_seen(), sd.place, dir);
+    if (away == sd.place) away = -1;
+}
+
+/* The buttons of the sundial's; whether any of them was pressed. */
 static int look_keys(void)
 {
     static int held;
@@ -418,8 +424,7 @@ static int look_keys(void)
     if (dir == K_UP || dir == K_DOWN) {
         if (!key_repeat(held)) return held > 0;
         if (away < 0) help_away();
-        away = place_tour(place_seen(), sd.place, dir == K_UP ? 1 : -1);
-        if (away == sd.place) away = -1;
+        look_on(dir == K_UP ? 1 : -1);
         words_due = 1;
         face_due = held > 0 ? 2 : 1;             /* 2: going by */
         return 1;
@@ -507,63 +512,6 @@ static void sundial_keys(void)
 }
 
 const Card SUNDIAL_CARD = {sundial_draw, sundial_update, sundial_keys, 0, ON_PAPER};
-
-static EarthNote hemi_said;
-
-static void hemi_now(Earth *e, EarthNote *note)
-{
-    hemi_sky(&PLACES[place_seen()], time_seen(), sun_now(), sd.hemi_view, e, note);
-    note->away = away >= 0;
-}
-
-static void hemi_world(const u16 *still, const Earth *e)
-{
-    City c[CITIES];
-    hemi_draw(back, still, e, c, world_cities(&sd, face_utc(), face_secs(), sun_now(), c));
-}
-
-static void hemisphere_draw(void)
-{
-    Rect dirty[HEMI_LINES];
-    Earth e;
-    EarthNote note;
-    look_opened();
-    hemi_draw_still(back, sd.hemi_view);
-    stage_copy(plain, back, hemi_rect());
-    hemi_now(&e, &note);
-    hemi_world(0, &e);
-    hemi_said = (EarthNote){0};
-    hemi_write(back, &hemi_said, &note, dirty);
-}
-
-static void hemisphere_update(void)
-{
-    int due = look_due();
-    if (!due) return;
-    Earth e;
-    EarthNote note;
-    hemi_now(&e, &note);
-    if (due == WORDS) {
-        Rect dirty[HEMI_LINES];
-        int n = hemi_write(back, &hemi_said, &note, dirty);
-        for (int i = 0; i < n; i++) mark(dirty[i]);
-        return;
-    }
-    hemi_world(plain, &e);
-    mark(hemi_rect());
-}
-
-static void hemisphere_keys(void)
-{
-    if (look_keys()) return;
-    if (in.hit & K_A) {
-        sd.hemi_view = (u8)((sd.hemi_view + 1) % HEMI_VIEWS);
-        save_now();
-        go(MODE_HEMI, DISSOLVE);
-    } else if (!face_keys() && (in.hit & K_B)) help_wanted();
-}
-
-const Card HEMI_CARD = {hemisphere_draw, hemisphere_update, hemisphere_keys, 0, ON_SKY};
 
 static long today(void) { return (long)(face_secs() / 86400); }
 

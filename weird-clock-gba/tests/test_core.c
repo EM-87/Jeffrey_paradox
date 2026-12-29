@@ -27,6 +27,8 @@
 #include "../src/world.h"
 #include "../src/around.h"
 #include "../src/worldmap.h"
+#include "../src/ball.h"
+#include "../src/swing.h"
 #include <math.h>
 #include "../src/render.h"
 #include "../src/shape.h"
@@ -1033,10 +1035,10 @@ static void test_save(void)
     d.face = 2; d.place = 56; d.sun_civil = 1;
     n = save_pack(&d, buf);
     CHECK(save_unpack(&e, buf) && e.face == 2 && e.place == 56 && e.sun_civil == 1);
-    CHECK(e.hemi_view == 0);
-    d.face = 3; d.hemi_view = 2;
+    CHECK(e.hemi_view == HEMI_HERE && !e.no_ring);
+    d.face = 3; d.hemi_view = 2; d.no_ring = 1;
     n = save_pack(&d, buf);
-    CHECK(save_unpack(&e, buf) && e.face == 3 && e.hemi_view == 2);
+    CHECK(save_unpack(&e, buf) && e.face == 3 && e.hemi_view == 2 && e.no_ring);
     /* A version 1 save, as the SP has: the alarms, no labels, no reminders. */
     {
         static u8 v1[SAVE_BYTES];
@@ -1090,7 +1092,7 @@ static void test_save(void)
         }
         CHECK(same);
         /* One from before they were kept has none of them. */
-        int thirteen = 5, twelve = thirteen + 2, eleven = twelve + 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
+        int thirteen = 6, twelve = thirteen + 2, eleven = twelve + 1 + MAX_ALARMS, ten = eleven + 11 + MAX_ALARMS;
         int before = n - 2 - ten - (1 + 6 + 1 + 6 + 6 + 4 + 4 + 4 + 1 + 1 + MAX_LAPS * 13) - 2 - 2 * CITIES;
         CHECK(as_version(buf, 8, before) && save_unpack(&e, buf) && e.hemi_view == 2 && !e.on_watch);
         CHECK(!e.watches.sw_running && !e.watches.cd_running && !e.watches.nlaps && !e.watches.sw_ms);
@@ -1116,7 +1118,7 @@ static void test_save(void)
         /* From before the battery was to be saved: it is not; the orange lamp
          * is an ink; and what was chosen of its sounds stays. */
         CHECK(as_version(buf, 12, n - 2 - thirteen) && save_unpack(&e, buf));
-        CHECK(!e.saver && !e.look && !e.thin && !e.reminders.r[7].read && e.lang == ENGLISH && e.hours12 && e.song);
+        CHECK(!e.saver && !e.look && !e.thin && !e.no_ring && !e.reminders.r[7].read && e.lang == ENGLISH && e.hours12 && e.song);
         /* Its reminders all had an hour, and what they were called is a
          * note's text now. */
         CHECK(e.reminders.r[5].timed && e.reminders.r[5].minute == 600 && e.reminders.r[5].text == 6 && !strcmp(texts[6], "Dentista ñu"));
@@ -2167,38 +2169,252 @@ static void test_dials(void)
  * drawing. */
 static void test_earth_cities(void)
 {
-    static u16 still[SCR_W * SCR_H], bare[SCR_W * SCR_H];
-    int bad = 0, left = 0;
+    static u16 still[SCR_W * SCR_H], bare[SCR_W * SCR_H], quick[SCR_W * SCR_H];
+    static Dyes dyes;
+    static BallQuick q;
+    static Dots dots;
+    int bad = 0, left = 0, kept = 0, seen = 0;
     for (int n = 0; n < 60; n++) {
         Earth e;
         EarthNote pn, was = {0};
         Rect dirty[HEMI_LINES];
         City c[CITIES];
         const Place *p = &PLACES[n * 97 % PLACE_COUNT];
-        u32 now = (u32)utc_of(2026, 1 + n % 12, 26, n % 24) + (u32)n * 61;
-        hemi_sky(p, now, sun_at(now), n % HEMI_VIEWS, &e, &pn);
+        u32 now = (u32)utc_of(2026, 1 + n % 12, 26, n % 24) + (u32)n * 61, lon;
+        int lat;
+        hemi_sky(p, now, sun_at(now), &e, &pn);
+        Look k = hemi_look(&e, n % HEMI_VIEWS, n % 3 != 0);
+        hemi_over(&e, k, &lon, &lat);
+        Ball b = hemi_ball(&e, lon, lat, hemi_radius(k));
         for (int i = 0; i < CITIES; i++) c[i] = (City){i, (n * 131 + i * i * 37) % PLACE_COUNT, n * 7 % 1440, i % 3 - 1, 0, 0};
-        hemi_draw_still(still, n % HEMI_VIEWS);
+        hemi_draw_round(still, k, 0);
+        ball_draw(still, &b, 0, BALL_ROWS(b.r));
         memcpy(bare, still, sizeof bare);
         hemi_write(bare, &was, &pn, dirty);
-        hemi_draw(bare, still, &e, 0, 0);
+        hemi_dress(bare, still, &e, &b, k, 0, 0);
         memcpy(fb_b, bare, sizeof fb_b);
-        hemi_draw(fb_b, still, &e, c, CITIES);
+        hemi_dress(fb_b, still, &e, &b, k, c, CITIES);
         for (int i = 0; i < CITIES; i++) {
             Rect w = hemi_word(i);
             bad += w.x0 < 0 || w.x1 > SCR_W || w.y0 < 0 || w.y1 > SCR_H;
         }
-        hemi_draw(fb_b, still, &e, 0, 0);
+        hemi_dress(fb_b, still, &e, &b, k, 0, 0);
         left += memcmp(fb_b, bare, sizeof bare) != 0;
-        if (memcmp(fb_b, bare, sizeof bare)) {
-            int x0 = 999, x1 = 0, y0 = 999, y1 = 0, k = 0;
-            for (int i = 0; i < SCR_W * SCR_H; i++) if (fb_b[i] != bare[i]) { int x = i % SCR_W, y = i / SCR_W; k++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-            printf("n %d view %d: %d pixels %d..%d %d..%d;", n, n % HEMI_VIEWS, k, x0, x1, y0, y1);
+        if (getenv("V") && memcmp(fb_b, bare, sizeof bare)) {
+            int x0 = 999, x1 = 0, y0 = 999, y1 = 0, m = 0;
+            for (int i = 0; i < SCR_W * SCR_H; i++) if (fb_b[i] != bare[i]) { int x = i % SCR_W, y = i / SCR_W; m++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+            printf("n %d view %d ring %d: %d pixels %d..%d %d..%d;", n, n % HEMI_VIEWS, k.ring, m, x0, x1, y0, y1);
             for (int i = 0; i < CITIES; i++) { Rect w = hemi_word(i); printf(" (%d %d %d %d)", w.x0, w.y0, w.x1, w.y1); }
             printf("\n");
         }
+        /* On the move: of the last picture's dots there is nothing left once
+         * they are lifted, wherever they were and whatever they were over. */
+        b.dyes = &dyes;
+        if (!n || n % 12 == 0) ball_dye(&dyes, b.day, b.night);
+        hemi_undress(bare, still);
+        ball_edge(bare, &b, 0, 1);
+        dots.n = 0;
+        ball_spin(&q, &b, BALL_COARSE);
+        hemi_show(bare, 0, &q, &b, -1, 1);
+        memcpy(quick, bare, sizeof quick);
+        k.ring = 0;                                          /* for the beads are never lifted, but gone over */
+        hemi_dots(bare, &e, &b, k, c, CITIES, &dots);
+        seen += memcmp(bare, quick, sizeof quick) != 0 && dots.n == CITIES + 1;
+        hemi_lift(bare, &dots);
+        kept += memcmp(bare, quick, sizeof quick) == 0 && !dots.n;
     }
     CHECK(!bad && !left);
+    CHECK(seen == 60 && kept == 60);
+}
+
+/* ---- a world that turns ----------------------------------------------------------- */
+
+static u32 turn_deg(double deg) { return (u32)(s64)floor(deg / 360 * 4294967296.0 + .5); }
+static int lat_deg(double deg) { return (int)floor(deg / 360 * 65536 + .5); }
+
+/* The Earth in June from over somewhere, with the sun over somewhere else. */
+static Ball over_earth(double lat, double lon, int r, double sun_lat, double sun_lon)
+{
+    Earth e = {.sun = turn_deg(sun_lon), .sun_lat = lat_deg(sun_lat), .month = 6};
+    return hemi_ball(&e, turn_deg(lon), lat_deg(lat), r);
+}
+
+/* What there is at a place on it, or nothing if it is round the back. */
+enum { BEHIND_IT = -1, DARK, SANDY, WET, WHITE_, OTHER };
+static int there_is(const u16 *fb, const Ball *b, double lat, double lon)
+{
+    int at[3];
+    ball_at(b, turn_deg(lon), lat_deg(lat), at);
+    if (at[2] < 0) return BEHIND_IT;
+    /* Of nine pixels, what most of it is. */
+    int x = b->cx + (at[0] * b->r >> 14), y = b->cy - (at[1] * b->r >> 14), r = 0, g = 0, l = 0;
+    for (int i = 0; i < 9; i++) {
+        u16 c = fb[(y + i / 3 - 1) * SCR_W + x + i % 3 - 1];
+        r += c & 31; g += c >> 5 & 31; l += c >> 10 & 31;
+    }
+    if (r < 30 && g < 30 && l < 36) return DARK;
+    if (r > 120 && r - l < 50 && l - r < 50) return WHITE_;
+    return r > l + 30 ? SANDY : l > r + 20 ? WET : OTHER;
+}
+
+static void test_ball(void)
+{
+    static Dyes dyes;
+    static BallQuick q;
+    static u16 good[SCR_W * SCR_H], quick[SCR_W * SCR_H];
+    const u16 none = 0x7C1F;
+    int at[3];
+    /* What is under you is in the middle; what is a quarter of the way
+     * round, on the edge; the north is up, and the rest is behind. */
+    Ball b = over_earth(0, 30, 70, 0, 30);
+    CHECK(b.sun[2] > 16300 && abs(b.sun[0]) < 40 && abs(b.sun[1]) < 40);
+    ball_at(&b, turn_deg(30), 0, at);
+    CHECK(at[2] > 16300 && abs(at[0]) < 40 && abs(at[1]) < 40);
+    ball_at(&b, turn_deg(120), 0, at);
+    CHECK(at[0] > 16300 && abs(at[1]) < 40 && abs(at[2]) < 40);
+    ball_at(&b, turn_deg(77), lat_deg(90), at);
+    CHECK(at[1] > 16300 && abs(at[0]) < 40 && abs(at[2]) < 40);
+    ball_at(&b, turn_deg(210), 0, at);
+    CHECK(at[2] < -16300);
+    b = over_earth(90, 0, 70, 0, 0);
+    ball_at(&b, turn_deg(90), 0, at);                       /* from over the pole, the east of below is the right */
+    CHECK(at[0] > 16300 && abs(at[1]) < 40);
+    ball_at(&b, 0, 0, at);
+    CHECK(at[1] < -16300);
+    /* The maps the right way round, with the good picture and with the
+     * quick one: deserts, seas and ice where they are. */
+    static const struct { double lat, lon; int is; } LAND[] = {
+        {23, 5, SANDY}, {20, 47, SANDY}, {-25, 133, SANDY}, {0, -30, WET}, {0, -140, WET}, {-30, 80, WET}, {40, -40, WET},
+        {-85, 0, WHITE_}, {75, -40, WHITE_}, {-80, 120, WHITE_}};
+    int wrong[2] = {0}, dark[2] = {0}, looked = 0;
+    double off = 0, worst = 0, edge = 0;
+    int bands = 0, holes = 0, out = 0, copied = 0;
+    b = over_earth(0, 0, 76, 23, 0);
+    ball_dye(&dyes, b.day, b.night);
+    for (int n = 0; n < 30; n++) {
+        double lat = n < 10 ? LAND[n].lat : (n * 37) % 181 - 90, lon = n < 10 ? LAND[n].lon + 20 : n * 83 % 360 - 180;
+        int r = 62 + n % 15;
+        /* With the sun fifty degrees off, or behind. */
+        b = over_earth(lat, lon, r, lat > 40 ? lat - 50 : lat < -40 ? lat + 50 : 0, lon + (n % 2 ? 40 : -40));
+        b.dyes = &dyes;
+        for (int i = 0; i < SCR_W * SCR_H; i++) good[i] = quick[i] = fb_a[i] = none;
+        ball_draw(good, &b, 0, BALL_ROWS(r));
+        for (int from = 0; from < BALL_ROWS(r); from += 14) ball_draw(fb_a, &b, from, from + 14);
+        bands += memcmp(fb_a, good, sizeof good) != 0;
+        ball_spin(&q, &b, BALL_EVEN);
+        ball_show(quick, &q);
+        ball_spin(&q, &b, BALL_ODD);
+        ball_show(quick, &q);
+        for (int i = 0; i < 4; i++) ball_edge(quick, &b, i, 4);
+        /* All of it is there, and nothing further out; and each pixel is
+         * much as it is in the other. */
+        double all = 0, most = 0, rim = 0;
+        int k = 0, m = 0;
+        for (int y = 0; y < SCR_H; y++) for (int x = 0; x < SCR_W; x++) {
+            double d = hypot(x + .5 - b.cx, y + .5 - b.cy);
+            u16 a = good[y * SCR_W + x], c = quick[y * SCR_W + x];
+            if (d < r + 1 && c == none) holes++;
+            if (d > r + BALL_AIR + 1 && (a != none || c != none)) out++;
+            double e = (abs((a & 31) - (c & 31)) + abs((a >> 5 & 31) - (c >> 5 & 31)) + abs((a >> 10 & 31) - (c >> 10 & 31))) / 3.0;
+            if (d < r - 4) { all += e; k++; if (e > most) most = e; }
+            if (d > r - 1 && d < r + 2 && c != none) { rim += e; m++; }
+        }
+        off += all / k / 30;
+        edge += rim / m / 30;
+        if (all / k > worst) worst = all / k;
+        for (int i = 0; i < 10; i++) {
+            int is = there_is(good, &b, LAND[i].lat, LAND[i].lon);
+            ball_at(&b, turn_deg(LAND[i].lon), lat_deg(LAND[i].lat), at);
+            int lit = (at[0] * b.sun[0] + at[1] * b.sun[1] + at[2] * b.sun[2]) >> 14;
+            if (at[2] < 9000 || lit < 6000) continue;        /* foreshortened, or by the evening's light; */
+            double half = sqrt(2 + 2 * b.sun[2] / 16384.0);
+            if (LAND[i].is == WET && (lit + at[2]) / half > 15000) continue;         /* or the sun is in it */
+            looked++;
+            if (getenv("V") && is != LAND[i].is) printf("over %.0f %.0f, sun %d %d %d: at %.0f %.0f there is %d and not %d\n",
+                                                        lat, lon, b.sun[0], b.sun[1], b.sun[2], LAND[i].lat, LAND[i].lon, is, LAND[i].is);
+            wrong[0] += is != LAND[i].is;
+            wrong[1] += there_is(quick, &b, LAND[i].lat, LAND[i].lon) != LAND[i].is;
+        }
+        /* The same with the sun behind: the night. */
+        b = over_earth(lat, lon, r, -lat, lon + 180);
+        b.dyes = &dyes;
+        ball_draw(good, &b, 0, BALL_ROWS(r));
+        ball_spin(&q, &b, BALL_COARSE);
+        ball_show(quick, &q);
+        for (int i = 0; i < 10; i++) {
+            if (LAND[i].is != WET) continue;
+            int is = there_is(good, &b, LAND[i].lat, LAND[i].lon);
+            ball_at(&b, turn_deg(LAND[i].lon), lat_deg(LAND[i].lat), at);
+            if (at[2] < 5000) continue;                      /* or by the edge, which is by itself */
+            dark[0] += is != DARK;
+            dark[1] += there_is(quick, &b, LAND[i].lat, LAND[i].lon) != DARK;
+        }
+        /* And the edge from one to another: it, and not more. */
+        for (int i = 0; i < SCR_W * SCR_H; i++) fb_a[i] = fb_b[i] = none;
+        ball_edge(fb_a, &b, 0, 1);
+        ball_edge_show(fb_b, fb_a, &b, 0, 1);
+        copied += memcmp(fb_a, fb_b, sizeof(u16) * SCR_W * SCR_H) != 0;
+    }
+    CHECK(looked > 20 && !wrong[0] && !wrong[1]);
+    CHECK(!dark[0] && !dark[1]);
+    CHECK(!bands && !holes && !out && !copied);
+    CHECK(off < 1.6 && worst < 3 && edge < 4);
+    if (getenv("V")) printf("ball: %d looked at, wrong %d %d, not dark %d %d; off by %.2f, %.2f the most, %.2f at the edge\n",
+                            looked, wrong[0], wrong[1], dark[0], dark[1], off, worst, edge);
+}
+
+static void test_swing(void)
+{
+    /* Held, it gathers speed and no more than there is; let go of when it is
+     * going fast it goes on, further than it was, and comes home and stays,
+     * a touch past it at the most each time. */
+    for (int ms = 17; ms <= 50; ms += 11)
+        for (int held = 60; held < 2000; held += held / 2) {
+            Swing s = {0};
+            int t = 0, still = 0;
+            float far = 0, fast = 0;
+            for (; t < held; t += ms) CHECK(swing_step(&s, -1, 300, ms));
+            float at = s.at, rate = s.rate;
+            CHECK(at < 0 && rate < 0 && rate >= -300);
+            while (s.how != SWING_HOME && t < 20000) {
+                swing_step(&s, 0, 300, ms);
+                t += ms;
+                if (s.at < far) far = s.at;
+                if (s.rate > fast) fast = s.rate;
+            }
+            CHECK(t < 9000 + held && far < at && s.at == 0 && s.rate == 0);
+            CHECK(rate > -150 || far < at - 40);             /* it had way on it */
+            CHECK(fast <= 1440);
+            still = swing_step(&s, 0, 300, ms);
+            CHECK(!still && s.at == 0);
+        }
+    /* The other way, it brakes sooner than it gathered. */
+    Swing s = {0};
+    int up = 0, down = 0;
+    while (s.rate < 290) { swing_step(&s, 1, 300, 17); up++; }
+    while (s.rate > 0) { swing_step(&s, -1, 300, 17); down++; }
+    CHECK(down * 3 < up);
+    /* Sent home from somewhere, it goes there without a push, faster the
+     * further it is, and hardly past it; and it can be told of another place
+     * on the way. */
+    int last = 0;
+    for (int from = 10; from <= 360; from += 50) {
+        s = (Swing){0};
+        swing_roll(&s, (float)-from);
+        int t = 0;
+        float past = 0;
+        while (s.how != SWING_HOME && t < 9000) { swing_step(&s, 0, 330, 33); t += 33; if (s.at > past) past = s.at; }
+        CHECK(t < 2400 && t >= last && past < 2.5f);
+        last = t;
+    }
+    swing_roll(&s, 90);
+    for (int i = 0; i < 10; i++) swing_step(&s, 0, 330, 33);
+    float going = s.rate;
+    CHECK(s.at < 80 && going < -100);
+    swing_roll(&s, s.at + 40);
+    CHECK(s.rate == going);
+    swing_step(&s, 0, 330, 17);
+    CHECK(s.rate < 0);
 }
 
 /* ---- the settings ----------------------------------------------------------------- */
@@ -3614,36 +3830,67 @@ static void test_hemisphere(void)
     /* The hours round the rim: noon under the sun, on the right; six in
      * the evening a quarter turn anticlockwise from over the north pole,
      * clockwise from under the south. */
-    CHECK(fabs(hemi_bearing(HEMI_NORTH, 12.0)) < 1e-9);
-    CHECK(fabs(hemi_bearing(HEMI_NORTH, 18.0) - 90.0) < 1e-9);
-    CHECK(fabs(hemi_bearing(HEMI_SOUTH, 18.0) + 90.0) < 1e-9);
-    CHECK(fabs(fabs(hemi_bearing(HEMI_NORTH, 0.0)) - 180.0) < 1e-9);
-    double o[3];
-    hemi_project(HEMI_NORTH, 90.0, 0.0, o);                  /* the pole, the middle */
-    CHECK(fabs(o[0]) < 1e-9 && fabs(o[1]) < 1e-9 && o[2] > 0.99);
-    hemi_project(HEMI_NORTH, 0.0, 90.0, o);                  /* east of the sun: up */
-    CHECK(fabs(o[0]) < 1e-9 && fabs(o[1] + 1.0) < 1e-9);
-    hemi_project(HEMI_SOUTH, 0.0, 90.0, o);                  /* and from under, down */
-    CHECK(fabs(o[1] - 1.0) < 1e-9);
-    hemi_project(HEMI_SOUTH, 40.0, 0.0, o);                  /* the north round the back */
-    CHECK(o[2] < 0);
-    hemi_project(HEMI_GLOBE, 0.0, 0.0, o);                   /* under the sun: the right edge */
-    CHECK(fabs(o[0] - 1.0) < 1e-9 && fabs(o[2]) < 1e-9);
-    hemi_project(HEMI_GLOBE, 0.0, -90.0, o);                 /* six in the morning faces you */
-    CHECK(o[2] > 0.9);
-    CHECK(fabs(hemi_cos_zenith(-23.4, 0.0, -23.4) - 1.0) < 1e-9);
-    CHECK(fabs(hemi_cos_zenith(0.0, 90.0, 0.0)) < 1e-9);
+    CHECK(hemi_bearing(HEMI_NORTH, 0) == 0 && hemi_bearing(HEMI_NORTH, turn_deg(90)) == 16384);
+    CHECK(hemi_bearing(HEMI_SOUTH, turn_deg(90)) == 49152 && hemi_bearing(HEMI_NORTH, turn_deg(180)) == 32768);
     /* Madrid at one in the afternoon, the 26th of December: noon in
      * Greenwich, the sun over the meridian near it and over the tropic of
      * Capricorn; in Madrid it is a quarter of an hour before its noon. */
     DateTime t = {2026, 12, 26, 13, 0, 0, 6};
+    u32 now = civil_to_secs(&t), lon;
     Earth e;
     EarthNote pn;
-    hemi_sky(&PLACES[0], civil_to_secs(&t), sun_at(civil_days(2026, 12, 26) * 86400LL + 43200), HEMI_NORTH, &e, &pn);
-    CHECK(fabs(e.sub_lon) < 1.0 && fabs(e.sub_lat + 23.4) < 0.3);
+    int lat, at[3];
+    hemi_sky(&PLACES[0], now, sun_at(civil_days(2026, 12, 26) * 86400LL + 43200), &e, &pn);
+    CHECK(abs((int)e.sun) < (int)turn_deg(1) && abs(e.sun_lat - lat_deg(-23.4)) < lat_deg(.3));
     CHECK(abs(pn.solar - (12 * 60 - 15)) <= 2);
     CHECK(pn.clock == 13 * 60 && e.month == 12);
-    CHECK(fabs(e.zone_lon - 15.0) < 1e-9);
+    CHECK(abs((int)(e.zone - turn_deg(15))) < 4);
+    /* An hour later, or before, or two days: the sun is as much further
+     * west, and both clocks go with it. */
+    Earth l = hemi_later(&e, 15);
+    EarthNote n = hemi_note_later(&pn, 15);
+    CHECK(abs((int)(e.sun - l.sun - turn_deg(15))) < 2000 && l.lon == e.lon && l.zone == e.zone);
+    CHECK(n.clock == 14 * 60 && n.solar == pn.solar + 60);
+    n = hemi_note_later(&pn, -15 * 14);
+    CHECK(n.clock == 23 * 60 && n.solar == pn.solar - 14 * 60 + 1440);
+    l = hemi_later(&e, 720);
+    n = hemi_note_later(&pn, -720);
+    CHECK(abs((int)(e.sun - l.sun)) < 2000 && n.clock == pn.clock && n.solar == pn.solar);
+    /* From over each: the sun is nailed at the right of the poles, and you
+     * are in the middle of what is seen from over you. */
+    for (int v = 0; v < HEMI_VIEWS; v++) {
+        Look k = hemi_look(&e, v, 1);
+        hemi_over(&e, k, &lon, &lat);
+        Ball b = hemi_ball(&e, lon, lat, hemi_radius(k));
+        CHECK(k.ring == (v <= HEMI_SOUTH) && b.r == (k.ring ? 62 : 76) && hemi_radius(hemi_look(&e, v, 0)) == 76);
+        if (v == HEMI_HERE) {
+            ball_at(&b, e.lon, e.lat, at);
+            CHECK(at[2] > 16300);
+        } else CHECK(b.sun[0] > 14000 && b.sun[0] > 6 * abs(b.sun[1]) - 40000);
+        /* And round a pole, it is where the ring has its hour. */
+        if (!k.ring) continue;
+        for (int hour = 0; hour < 24; hour += 3) {
+            u32 from_sun = turn_deg((hour - 12) * 15);
+            u16 a = hemi_bearing(v, from_sun);
+            ball_at(&b, e.sun + from_sun, 0, at);
+            CHECK(abs(at[0] - icos(a)) < 60 && abs(at[1] - isin(a)) < 60);
+        }
+    }
+    /* From the side, whoever is in the north is always on the near side of
+     * it, whatever the hour: the sun is on the right in the morning, and on
+     * the left in the afternoon. */
+    int behind = 0, sides = 0;
+    for (int h = 0; h < 48; h++) {
+        u32 s = now + (u32)h * 1800;
+        hemi_sky(&PLACES[0], s, sun_at(place_to_utc(&PLACES[0], s)), &e, &pn);
+        Look k = hemi_look(&e, HEMI_GLOBE, 1);
+        hemi_over(&e, k, &lon, &lat);
+        Ball b = hemi_ball(&e, lon, lat, 76);
+        ball_at(&b, e.lon, e.lat, at);
+        behind += at[2] < 0;
+        sides += k.left == (pn.solar >= 720) && (k.left ? b.sun[0] < -13000 : b.sun[0] > 13000);
+    }
+    CHECK(!behind && sides == 48);
 }
 
 /* ---- what is heard ------------------------------------------------------------- */
@@ -4785,7 +5032,7 @@ static void test_said_round(void)
 static const struct { const char *name; void (*run)(void); } TESTS[] = {
     T_(said_settings), T_(said_forms), T_(dawn), T_(said_cards), T_(said_watches), T_(latin), T_(calendars), T_(lunation),
     T_(charts), T_(said_round), T_(mission), T_(ringing), T_(newyear), T_(newyear_dial), T_(snowfall),
-    T_(bells), T_(mix), T_(place), T_(placeui), T_(hello), T_(world), T_(earth_cities), T_(around),
+    T_(bells), T_(mix), T_(place), T_(placeui), T_(hello), T_(world), T_(earth_cities), T_(ball), T_(swing), T_(around),
     T_(worldmap), T_(sun), T_(nocturnal), T_(hemisphere), T_(orrery), T_(moonsky), T_(moonsky_anywhere),
     T_(moon), T_(zone), T_(nextring), T_(twice_kept), T_(digital), T_(digital_steps),
     T_(only_what_changed), T_(orrery_parts), T_(saturn), T_(shapes), T_(words), T_(sand), T_(keyboard),
