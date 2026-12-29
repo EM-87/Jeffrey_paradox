@@ -148,6 +148,15 @@ static void draw_sun(u16 *fb, Look k)
     hemi_draw_sun(fb, CX * 256 + (k.left ? -out : out), CY * 256);
 }
 
+/* One of the ring's numbers: where it is put, x in Q8. */
+static void number_at(Look k, int hour, char s[4], int *x, int *y)
+{
+    *w_num(s, hour) = 0;
+    at_bearing(hemi_bearing(k.view, (u32)(hour - 12) * (u32)(4294967296ULL / 24)), RINGED * 256 + MARKS_OUT + 256, x, y);
+    *x -= text_wide(&F_SMALL, s) / 2;
+    *y = (*y + Q8_(3.8)) >> 8;
+}
+
 void hemi_draw_round(u16 *fb, Look k, int bare)
 {
     fill_rect(fb, SCREEN, SPACE);
@@ -164,9 +173,8 @@ void hemi_draw_round(u16 *fb, Look k, int bare)
         draw_stroke(fb, SCREEN, x0, y0, x1, y1, major ? Q8_(0.45) : Q8_(0.3), 0, blend(SPACE, TICK, major ? 235 : 150));
         if (hour % 3 || hour == 12) continue;
         char s[4];
-        *w_num(s, hour) = 0;
-        at_bearing(a, RINGED * 256 + MARKS_OUT + 256, &x0, &y0);
-        text_put(fb, SCREEN, x0 - text_wide(&F_SMALL, s) / 2, (y0 + Q8_(3.8)) >> 8, s, &F_SMALL, NUMERAL, 230);
+        number_at(k, hour, s, &x0, &y0);
+        text_put(fb, SCREEN, x0, y0, s, &F_SMALL, NUMERAL, 230);
     }
 }
 
@@ -413,7 +421,15 @@ void hemi_dress(u16 *fb, const u16 *still, const Earth *e, const Ball *b, Look k
     if (k.ring) {
         int x, y;
         at_bearing(hemi_bearing(k.view, e->moon - e->sun), b->r * 256 + MARKS_OUT, &x, &y);
-        disc_put(fb, SCREEN, x, y, Q8_(4.6), SPACE, 256);          /* over a number, if it is on one */
+        /* A number that it would lean on gives way to it, whole. */
+        for (int hour = 0; hour < 24; hour += 3) {
+            char s[4];
+            int nx, ny;
+            if (hour == 12) continue;
+            number_at(k, hour, s, &nx, &ny);
+            Rect r = {nx >> 8, ny - 8, ((nx + text_wide(&F_SMALL, s)) >> 8) + 1, ny + 1};
+            if (covers(r, about(x >> 8, y >> 8, 4))) fill_rect(fb, r, SPACE);
+        }
         ring_put(fb, SCREEN, x, y, Q8_(3), Q8_(0.35), MOON, 120);
         draw_moon(fb, SCREEN, x, y, Q8_(3), e->moon_phase, MOON, SPACE);
     }
