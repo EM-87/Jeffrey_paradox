@@ -97,6 +97,22 @@ class RampartTest {
         println("MEASURE sealed, ${text.length} bytes are ${castle.length()}")
     }
 
+    /** The day a place is struck out it is struck out there and then: nobody has opened the clock, and once it has answered the phone may put an end to it. */
+    @Test
+    fun `what is thirty days old does not wait to go`() {
+        val now = System.currentTimeMillis()
+        val today = Math.floorDiv(now, DAY_MS)
+        fun night(ago: Long, latitude: Double) =
+            Residence.Sighting((today - ago) * DAY_MS + 3 * HOUR_MS, latitude, -3.7038, 20.0, 0, null, null, 0L)
+        Castle.keep(context, Places.of(listOf(night(40, 41.0), night(2, 40.0))).written())
+        again()
+        val waiting = ArrayList<() -> Unit>()
+        Residence.aside = { waiting += it }
+        RearmReceiver().onReceive(context, Intent(ThirtyDays.ACTION))
+        assertEquals("still there", listOf(40.0), Places.read(Castle.open(context)!!)!!.spots.map { it.latitude })
+        assertEquals("left for later", 0, waiting.size)
+    }
+
     /** Nor does how long it is: a home, or a home and five beds away from it, and the file is of a length. */
     @Test
     fun `its length does not say how many places there are`() {

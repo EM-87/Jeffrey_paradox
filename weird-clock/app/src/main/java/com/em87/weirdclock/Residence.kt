@@ -487,26 +487,31 @@ internal object Residence {
 
     /**
      * [places] written down, or with none left, nothing; and the day the
-     * next is to be struck out booked. Written [aside], so that what was
-     * to be written before is not, once there is something newer to write
-     * or it is all to be forgotten.
+     * next is to be struck out booked. Written [aside], unless it is to be
+     * done [atOnce]; and what was to be written before is not, once there
+     * is something newer to write or it is all to be forgotten.
      */
-    private fun save(context: Context, places: Places, nowMs: Long) {
+    private fun save(context: Context, places: Places, nowMs: Long, atOnce: Boolean = false) {
         val turn = ++turns
         if (places.spots.isEmpty()) {
             Castle.raze(context)
         } else {
             val text = places.written()
-            aside { Castle.keep(context, text) { turn == turns } }
+            if (atOnce) Castle.keep(context, text) else aside { Castle.keep(context, text) { turn == turns } }
         }
         learnt = null
         ThirtyDays.book(context, nowMs)
     }
 
-    /** Strikes out whatever nobody has gone back to in thirty days, it being [nowMs] by [ThirtyDays.trueNow]. */
+    /**
+     * Strikes out whatever nobody has gone back to in thirty days, it being
+     * [nowMs] by [ThirtyDays.trueNow]. It is gone from the phone when this
+     * returns, and not a moment after: with nobody opening the clock, being
+     * asked this is all that keeps it running.
+     */
     fun expire(context: Context, nowMs: Long): Unit = synchronized(this) {
         val places = load(context)
-        if (places.expire(dayOf(nowMs))) save(context, places, nowMs)
+        if (places.expire(dayOf(nowMs))) save(context, places, nowMs, atOnce = true)
     }
 
     /** When the first of the places falls due, or null with none. */
