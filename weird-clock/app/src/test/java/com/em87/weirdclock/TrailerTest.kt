@@ -74,7 +74,10 @@ class TrailerTest {
             "earth_zoom_in" -> zoomIn(shot)
             "earth_polar_aurora" -> aurora(shot, fromThePole = true)
             "orrery_rewind" -> rewind(shot)
+            "orrery_to_the_past" -> toThePast(shot)
+            "orrery_dyson" -> toTheSwarm(shot, built = System.getenv(TrailerStudio.OTHERWISE) != null)
             "sundial" -> sundial(shot)
+            "sundial_compass_lock" -> brought(shot)
             "hourglass_running" -> sand(shot)
             "digital_flip_cards" -> flips(shot)
             "countdown_running" -> countdown(shot)
@@ -155,6 +158,44 @@ class TrailerTest {
         val stage = studio.open(Face.SUNDIAL, noon, shot.night)
         studio.film(shot, stage, clock = { song -> noon + hurried(song - shot.from) })
         studio.strike(stage)
+    }
+
+    /**
+     * The sundial in a hand, turned until its arrow lies on the arrow's
+     * place. The phone's compass is this take's own, so it does not tremble,
+     * and the dial is asked nothing else: it goes green by its own rule,
+     * which is within [Sundial.ALIGNED_DEGREES] of the meridian and not on
+     * it, for a hand to be able to. So the arrow is at that as the voice
+     * comes in, on its way, and has the rest of the way to stop in.
+     */
+    private fun brought(shot: TrailerStudio.Shot) {
+        val noon = at(2026, 12, 24, 12, 0)
+        val stage = studio.open(Face.SUNDIAL, noon, shot.night) { putBoolean(Prefs.SUNDIAL_COMPASS, true) }
+        val dial = checkNotNull(stage.app.sundialForTest())
+        studio.film(shot, stage, clock = { noon }) { song -> dial.phoneBearing = -arrowOff(song - shot.from) }
+        studio.strike(stage)
+    }
+
+    /**
+     * How far the arrow has yet to go, in degrees, [t] seconds into the shot:
+     * away slowly from [TURN_FROM], as fast as it goes by [TURN_FULL], at the
+     * dial's ten degrees on the frame of [GREEN_AT], and there slowed evenly
+     * to a stop on its place.
+     */
+    private fun arrowOff(t: Double): Double {
+        val within = Sundial.ALIGNED_DEGREES
+        // The first frame there is of it green is the nearest to the voice.
+        val green = Math.round(GREEN_AT * TrailerStudio.FPS) / TrailerStudio.FPS
+        if (t >= green - 1e-6) {
+            val left = (1 - (t - green) / TURN_STOPS).coerceAtLeast(0.0)
+            return within * left * left * (1 - 1e-6)
+        }
+        val fast = 2 * within / TURN_STOPS
+        if (t >= TURN_FULL) return within + fast * (green - t)
+        // The speed goes up as a smooth step does, so what it has gone is that one's sum.
+        val u = ((t - TURN_FROM) / (TURN_FULL - TURN_FROM)).coerceIn(0.0, 1.0)
+        val gone = fast * (TURN_FULL - TURN_FROM) * (u * u * u - u * u * u * u / 2)
+        return within + fast * (green - TURN_FULL) + fast * (TURN_FULL - TURN_FROM) / 2 - gone
     }
 
     private fun sand(shot: TrailerStudio.Shot) {
@@ -247,15 +288,17 @@ class TrailerTest {
      * goes, and as close as [zoom] says: at one there are all its planets,
      * and as near as it goes the year is on its rim.
      */
-    private fun sky(shot: TrailerStudio.Shot, zoom: (Double) -> Float = { 1f }, off: (Double) -> Long) {
-        val clock = onTheSnare(shot, at(2026, 12, 24, 10, 10))
+    private fun sky(shot: TrailerStudio.Shot, zoom: (Double) -> Float = { 1f }, stands: Long? = null, also: String = "", off: (Double) -> Long) {
+        val clock = if (stands != null) { _ -> stands } else onTheSnare(shot, at(2026, 12, 24, 10, 10))
         val stage = studio.open(Face.HEMISPHERE, clock(shot.from))
         stage.app.goToForTest(Card.CALENDAR)
         // It comes in whole and closes in on the year by itself: that is let go by.
         studio.pass(8000)
         val sky = checkNotNull(stage.app.orreryCardForTest())
         val near = ClockView::class.java.getDeclaredField("orreryZoom").apply { isAccessible = true }
-        studio.film(shot, stage, clock = clock) { song ->
+        // All of the works told of: one that is not breathes, wherever the sky stands.
+        FutureLog.see(PreferenceManager.getDefaultSharedPreferences(stage.app), Future.Stage.entries)
+        studio.film(shot, stage, shot.file + also, clock = clock) { song ->
             near.setFloat(sky, zoom(song))
             sky.turnedBeside = off(song)
         }
@@ -272,6 +315,65 @@ class TrailerTest {
     }) { song ->
         val t = ((song - shot.from) / (shot.to - shot.from)).coerceAtLeast(0.0)
         -(REWOUND_YEARS * YEAR_MS * (Math.exp(REWIND_HASTE * t) - 1) / (Math.exp(REWIND_HASTE) - 1)).toLong()
+    }
+
+    /**
+     * The same, and it stops dead. Half a second of today's planets, standing;
+     * then out from among them and back through the years, away from a stand
+     * and faster and faster; and in the middle of the fastest of it a day in
+     * the Egypt of [IN_EGYPT], which stays.
+     */
+    private fun toThePast(shot: TrailerStudio.Shot) {
+        val today = at(2026, 12, 24, 10, 10)
+        sky(shot, { song -> 1f + (Orrery.MAX_ZOOM - 1f) * (1 - eased((song - shot.from - STILL) / PAST_ZOOM_S)).toFloat() }, today) { song ->
+            val t = ((song - shot.from - STILL) / (onAFrame(PAST_STOPS) - STILL)).coerceIn(0.0, 1.0)
+            Math.round((IN_EGYPT - today) * Math.expm1(PAST_HASTE * t) / Math.expm1(PAST_HASTE))
+        }
+    }
+
+    /** The first frame's time there is at [seconds] into a shot, or the last before it, whichever is nearer. */
+    private fun onAFrame(seconds: Double): Double = Math.round(seconds * TrailerStudio.FPS) / TrailerStudio.FPS
+
+    /**
+     * On through the years, to where the Sun is shut in: half a second of
+     * today's planets, standing, all of them; then in towards the Sun as the
+     * centuries go by, faster and faster, through everything there is to be
+     * built, to the swarm round it opened into its shells, which reach past
+     * the Earth. And as the song falls silent they close in on it.
+     *
+     * In the app that is the last century of all gone back over, and the four
+     * before it: wound on, the swarm does not close but opens. An arrow
+     * touched takes [SkyWinding] a second and four tenths to do it, and here
+     * there are two hundredths less. [built] is the other way to
+     * shut the Sun in, and the way the years go: the swarm itself going up,
+     * ring by ring and out from the inside, and the light going with it.
+     */
+    private fun toTheSwarm(shot: TrailerStudio.Shot, built: Boolean = false) {
+        val today = at(2026, 12, 24, 10, 10)
+        val road = if (built) BUILT else CLOSED
+        sky(shot, { song -> 1f + (NEAR_THE_SUN - 1f) * eased((song - shot.from - STILL) / SUN_ZOOM_S).toFloat() }, today, if (built) "_b" else "") { song ->
+            val t = song - shot.from
+            if (t <= STILL) 0L else Math.round(Future.STARTS_MS + (through(road, t) - Future.STARS_FROM) * YEAR_MS) - today
+        }
+    }
+
+    /** Where a road through [points], of seconds and years, has got to at [t]: with no corner in it, and never past a point and back. */
+    private fun through(points: Array<DoubleArray>, t: Double): Double {
+        if (t <= points.first()[0]) return points.first()[1]
+        if (t >= points.last()[0]) return points.last()[1]
+        val i = points.indexOfLast { it[0] <= t }
+        fun slope(n: Int) = (points[n + 1][1] - points[n][1]) / (points[n + 1][0] - points[n][0])
+        fun at(n: Int): Double {
+            if (points[n].size > 2) return points[n][2]
+            if (n == 0 || n == points.size - 1) return 0.0
+            val before = slope(n - 1)
+            val after = slope(n)
+            return if (before * after <= 0) 0.0 else 2 * before * after / (before + after)
+        }
+        val h = points[i + 1][0] - points[i][0]
+        val u = (t - points[i][0]) / h
+        return points[i][1] * (1 + 2 * u) * (1 - u) * (1 - u) + at(i) * h * u * (1 - u) * (1 - u) +
+            points[i + 1][1] * u * u * (3 - 2 * u) + at(i + 1) * h * u * u * (u - 1)
     }
 
     /**
@@ -470,6 +572,44 @@ class TrailerTest {
         /** How far back the planetarium is wound, and how much more of it at the end than at the start. */
         const val REWOUND_YEARS = 3276.0
         const val REWIND_HASTE = 9.0
+
+        /** How long a sky stands before it goes, in seconds, for it to be seen what it is. */
+        const val STILL = 0.5
+
+        /** When the one that goes back stops, how long it takes to be seen whole, and how much faster it is at the end of it than at the start. */
+        const val PAST_STOPS = 2.344
+        const val PAST_ZOOM_S = 1.25
+        const val PAST_HASTE = 12.0
+
+        /** Noon at Thebes on a day of the reign of Tutankhamun. */
+        val IN_EGYPT: Long = java.time.Instant.parse("-1331-12-24T10:00:00Z").toEpochMilli()
+
+        /** As near the Sun as the sky goes before the year's calendar is on its rim, and how long it takes to come in. */
+        val NEAR_THE_SUN = 1f + (Orrery.MAX_ZOOM - 1f) * 0.62f
+        const val SUN_ZOOM_S = 0.85
+
+        /** The years there are at each instant of a shot, in seconds, and how fast they go there where it matters: to the shells and back in; and to the swarm as it is built. */
+        val TODAY = 2026.98
+        val CLOSED = arrayOf(
+            doubleArrayOf(0.5, TODAY), doubleArrayOf(0.7, 2027.6), doubleArrayOf(0.85, 2060.0), doubleArrayOf(1.0, 2700.0),
+            doubleArrayOf(1.1, 3500.0), doubleArrayOf(1.2, 3900.0), doubleArrayOf(1.3, 4200.0), doubleArrayOf(1.406, 4300.0, 0.0),
+            doubleArrayOf(1.407, 4299.9, -170.0), doubleArrayOf(2.3, 4200.0, -60.0), doubleArrayOf(2.42, 4000.0),
+            doubleArrayOf(2.5, 3800.0 + COMES_TO_REST, -2 * COMES_TO_REST / 0.27), doubleArrayOf(2.77, 3800.0, 0.0)
+        )
+        val BUILT = arrayOf(
+            doubleArrayOf(0.5, TODAY), doubleArrayOf(0.7, 2027.6), doubleArrayOf(0.85, 2060.0), doubleArrayOf(1.0, 2600.0),
+            doubleArrayOf(1.15, 3300.0), doubleArrayOf(1.3, 3640.0), doubleArrayOf(1.406, 3700.0, 90.0),
+            doubleArrayOf(2.5, 3800.0 - COMES_TO_REST, 2 * COMES_TO_REST / 0.27), doubleArrayOf(2.77, 3800.0, 0.0)
+        )
+
+        /** Over how many years the planets are seen to slow down at the end of it. */
+        const val COMES_TO_REST = 1.5
+
+        /** When the arrow of the sundial sets off, and when it is at its fastest; when it is to be green, and how long after it takes to stop, in seconds. */
+        const val TURN_FROM = 0.25
+        const val TURN_FULL = 1.15
+        const val GREEN_AT = 1.893
+        const val TURN_STOPS = 0.15
 
         val IN_LINE: Long = java.time.Instant.parse("1503-12-27T12:00:00Z").toEpochMilli()
         const val IN_LINE_DAYS = 420.0

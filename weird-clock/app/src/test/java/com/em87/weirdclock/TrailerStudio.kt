@@ -42,8 +42,8 @@ internal class TrailerStudio(private val into: File) {
      * page a phone has at night. A take that is not in the song has no
      * number.
      */
-    class Shot(val number: Int, val scene: String, val from: Double, val to: Double, val night: Boolean = false) {
-        val file: String get() = if (number > 0) "%02d_%s".format(number, scene) else "extra_$scene"
+    class Shot(val number: Int, val scene: String, val from: Double, val to: Double, val night: Boolean = false, val version: Int = 1) {
+        val file: String get() = (if (number > 0) "%02d_%s".format(number, scene) else "extra_$scene") + if (version > 2) "_v$version" else ""
     }
 
     /** A screen of the app, set and dressed for a shot. */
@@ -310,6 +310,9 @@ internal class TrailerStudio(private val into: File) {
         /** "black" for a black page under the dial, whatever the theme's own is. */
         const val PAGE = "TRAILER_PAGE"
 
+        /** Set, for a shot that has two ways of being done, to do it the other. */
+        const val OTHERWISE = "TRAILER_OTHERWISE"
+
         /** Stills and no film: how far into its take each is of, `0.2,0.5`. */
         const val STILLS = "TRAILER_STILLS"
 
@@ -357,8 +360,11 @@ internal class TrailerStudio(private val into: File) {
         fun shots(map: File): List<Shot> {
             val all = JSONObject(map.readText())
             fun each(list: String) = all.optJSONArray(list)?.let { of -> (0 until of.length()).map { of.getJSONObject(it) } }.orEmpty()
+            val version = all.optInt("version", 1)
             return each("shots").map {
-                Shot(it.getInt("n"), it.getString("scene"), it.getDouble("start_s"), it.getDouble("end_s"), it.optString("theme") == "night")
+                val from = it.getDouble("start_s")
+                val to = if (it.has("end_s")) it.getDouble("end_s") else from + it.getDouble("duration_s")
+                Shot(it.getInt("n"), it.getString("scene"), from, to, it.optString("theme") == "night", version)
             } + each("extra_takes").map { Shot(0, it.getString("scene"), 0.0, it.getDouble("seconds")) }
         }
 
