@@ -1,8 +1,7 @@
 # Weird Clock for GBA — the port (PLAN.md). The graphics mockup it grew out
 # of is in mockup/, frozen as measured.
 #
-#   make          the core's tests, then the screens as PNG (build/png/)
-#   make test     the core's tests alone
+#   make test     the core's tests; make by itself does the same
 #   make gba      build/weirdclock.gba, header fixed, boots on hardware
 #   make shots    the ROM on the bench (tools/bench/), and photographed
 #   make film     and filmed there, with its sound: build/weirdclock.mp4
@@ -10,6 +9,8 @@
 #   make measure  on the bench too: how busy each card is, and the stacks
 #   make wakes    and there again: asleep, whether it is up for what rings
 #   make sky      the table of oppositions, src/skytab.h, which is kept in git
+#   make host     the screens without the ROM, as PNG (build/png/): from
+#                 before there was a bench, and kept as it was
 #
 # src/ is C99 that knows nothing of the GBA; gba/ is the console. Needs
 # gcc and ImageMagick on the host, arm-none-eabi-gcc for the ROM (Ubuntu:
@@ -33,8 +34,9 @@ DEEP    := $(BUILD)/deep.S
 BLOBS   := assets/fonts.bin assets/digits.bin assets/sounds.bin assets/song.bin
 HOSTOBJ := $(patsubst %,$(BUILD)/host/%.o,$(CORE)) $(BUILD)/host/earth.o $(BUILD)/host/moon.o $(BUILD)/host/deep.o
 
-.PHONY: all test gba shots film pictures measure wakes sky clean FORCE
-all: test $(BUILD)/png/reloj.png
+.PHONY: all test gba shots film pictures measure wakes sky host clean FORCE
+all: test
+host: $(BUILD)/png/reloj.png
 
 # What is being made, and not how: make V=1 says that too.
 ifeq (,$(V))

@@ -2,6 +2,9 @@
  * the pictures are what the GBA draws, pixel for pixel.
  *
  *   ./weirdclock_host OUTDIR
+ *
+ * From before there was a bench. `make shots` photographs the ROM itself, and
+ * that is what is looked at; this is kept as it was (make host).
  */
 #include <stdio.h>
 #include <string.h>
