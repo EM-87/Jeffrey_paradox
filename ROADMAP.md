@@ -2990,3 +2990,7 @@ Lo que queda, y lo que conviene saber:
   abrir y vuelve a aprender.
 - **La posición con la que trabaja**, redondeada a un kilómetro, sigue sin cifrar en el archivo que no se copia: la leen los
   widgets a cada rato. **Por decidir**, junto con si debe caducar.
+- **Anotado para después del segundo vídeo: una aguja caída puede quedarse de pie sobre la punta.** Se vio al grabar el
+  tráiler. Lo que no se mueve en un cuarto de segundo se da por dormido, y una aguja casi en equilibrio no se mueve
+  (`DialDebris.kt`). Primero, la prueba: de pie y con un grado de inclinación tiene que acabar tumbada, sin que vuelvan a
+  temblar las que ya descansan.
