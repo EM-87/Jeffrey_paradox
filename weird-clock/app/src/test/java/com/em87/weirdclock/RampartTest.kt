@@ -104,7 +104,11 @@ class RampartTest {
         val today = Math.floorDiv(now, DAY_MS)
         fun night(ago: Long, latitude: Double) =
             Residence.Sighting((today - ago) * DAY_MS + 3 * HOUR_MS, latitude, -3.7038, 20.0, 0, null, null, 0L)
-        Castle.keep(context, Places.of(listOf(night(40, 41.0), night(2, 40.0))).written())
+        // The older of them is not yet a month older than the other: with
+        // forty days it was struck out as they were put together, and there
+        // was nothing here to be struck out by anybody.
+        Castle.keep(context, Places.of(listOf(night(31, 41.0), night(2, 40.0))).written())
+        assertEquals("set up wrong", setOf(41.0, 40.0), Places.read(Castle.open(context)!!)!!.spots.map { it.latitude }.toSet())
         again()
         val waiting = ArrayList<() -> Unit>()
         Residence.aside = { waiting += it }
