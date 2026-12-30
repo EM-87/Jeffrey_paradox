@@ -403,3 +403,9 @@ B-E7 — Ayuda en la app (A3.5): opciones para enseñar los gestos a quien no lo
 * **Al pedir el tiempo** sale la posición con 1,1 kilómetros de margen, como hasta ahora. **Por decidir:** pedirla con 11, que cambia la temperatura 0,7 grados de media.
 * **Por decidir:** si la posición con la que trabaja debe caducar también a los treinta días, y si el ciclo debe quedarse fuera de las copias.
 * **Sigue por aclarar** qué es exactamente el «módulo ETA».
+
+**La muralla (40.47, 30 de diciembre).** Lo que el reloj sabe de dónde vives va cifrado, con una llave del chip de seguridad:
+
+* **Va en una versión aparte** porque el castillo estaba previsto para enero. La 40.46 vale por sí sola.
+* **Usa el cifrado de Android** en lugar de Tink. **Por confirmar.**
+* **Por decidir:** si la posición con la que trabaja, redondeada a un kilómetro, debe ir también cifrada.

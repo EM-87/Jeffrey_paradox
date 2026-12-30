@@ -2946,3 +2946,47 @@ Lo que queda, y lo que conviene saber:
 - **Si se fuerza la detención de la app**, Android no la deja hacer nada hasta que se abra. Borrar lo caducado espera a eso.
 - **En las copias siguen yendo** las alarmas, los recordatorios, el cumpleaños y el ciclo. **Por decidir** si el ciclo debe
   quedarse en el teléfono.
+
+## Una muralla: la 40.47 (30 de diciembre)
+
+> El castillo es un módulo aislado. El resto de la app solo conoce tres operaciones: guardar, abrir y borrar todo.
+
+Desde la 40.46, lo que el reloj sabe de dónde vives no sale del teléfono. Ahora, además, va cifrado. Es la segunda capa de tu
+castillo, y esta versión no trae nada más.
+
+- **La llave no sale del chip de seguridad.** El archivo, copiado a otro teléfono o en manos de cualquiera, no dice nada: ni
+  siquiera cuántos sitios hay, porque ocupa lo mismo uno que siete.
+- **Con un solo byte cambiado no se abre nada.** Se borra y se vuelve a aprender en tres noches. El reloj, mientras, funciona
+  igual.
+- **Al olvidar se destruye también la llave**, así que una copia vieja del archivo tampoco se abriría.
+- **Sin nada aprendido no hay ni archivo ni llave.**
+- **Un teléfono sin zona segura no guarda nada.** Lo aprendido dura lo que el reloj esté en marcha. «Dónde vives», en las
+  opciones demasiado avanzadas, dice cuál es tu caso.
+- **El segundero no espera al chip**, que tarda lo suyo: se le pregunta aparte.
+- **El cifrado es AES-256-GCM, el que trae Android**, y no una biblioteca nueva. Tu documento ponía Tink como ejemplo; el de
+  amenazas pide las menos dependencias posibles.
+
+Rotas a propósito 31 cosas de lo nuevo. Todas se notaron; una, solo después de corregir la prueba que debía notarla, que no tenía nada que borrar.
+
+En un teléfono emulado (Android 11), con las noches que dejaba la 40.45 y la 40.46 puesta encima:
+
+- **Al instalar esta**, lo aprendido queda cifrado: ni una palabra legible en el archivo, nada en claro en ningún otro, y su llave
+  en el almacén de Android. Cerrado y vuelto a abrir, el reloj sigue sabiendo dónde vives. Al olvidar desaparecen el archivo y la
+  llave. Ese teléfono no tiene chip, así que para esta parte llevaba un reloj hecho aparte, que se cree cualquier llave.
+- **Con el reloj de verdad**, el mismo teléfono no guarda nada: sabe dónde vives mientras está en marcha, y al cerrarlo y abrirlo
+  empieza de cero.
+- **Así se vio el último fallo:** un teléfono que dejara de tener zona segura habría seguido guardando, mientras «Dónde vives»
+  decía que no. Ahora lee lo que había por última vez y borra el archivo y la llave.
+
+Suite entera: 3 153 pruebas, 0 fallos. Lint: 0 errores y 117 avisos. APK 40.47 (versión 228), 9 916 732 bytes, md5
+`d0db11b83289a5380a825f70532df62e`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **El castillo estaba previsto para enero**, después de los idiomas. Por eso va en una versión aparte: quien no quiera
+  adelantarlo se queda en la 40.46 y no pierde nada.
+- **Al pasar de la 40.46 a esta** la casa se conserva: se cifra en cuanto se instala.
+- **Ningún chip de verdad la ha probado todavía.** Si el del teléfono falla, el reloj espera tres días, borra lo que no puede
+  abrir y vuelve a aprender.
+- **La posición con la que trabaja**, redondeada a un kilómetro, sigue sin cifrar en el archivo que no se copia: la leen los
+  widgets a cada rato. **Por decidir**, junto con si debe caducar.
