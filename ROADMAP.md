@@ -3001,4 +3001,6 @@ Lo que queda, y lo que conviene saber:
 - **El tráiler se grabó con el estado `544c661`** de `trailer-demo` (app 40.44). Si hay que repetir una toma, se parte de ahí. La
   etiqueta `trailer-v3` está por poner, porque desde la sesión solo se pueden subir ramas:
   `git tag trailer-v3 544c661 && git push origin trailer-v3`.
-- **El segundo vídeo se graba en la misma rama**, ya con la 40.47 (`AnswersTest.kt`). De momento hay tres tomas de prueba.
+- **El segundo vídeo está grabado en la misma rama**, ya con la 40.47 (`AnswersTest.kt`): las quince tomas de la versión 2
+  del encargo, medidas en los propios vídeos. Estado `dc14f77`. La caída de las manecillas (toma 10) no sale dos veces
+  igual: si se repite, hay que volver a mirarla.
