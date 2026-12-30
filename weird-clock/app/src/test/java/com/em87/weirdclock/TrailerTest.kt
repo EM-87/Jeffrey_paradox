@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import android.view.MotionEvent
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
+import com.em87.weirdclock.TrailerStudio.Companion.CHRISTMAS_EVE_UTC
 import com.em87.weirdclock.TrailerStudio.Companion.NEAR_THE_SUN
 import com.em87.weirdclock.TrailerStudio.Companion.YEAR_MS
 import com.em87.weirdclock.TrailerStudio.Companion.at
@@ -261,7 +262,7 @@ class TrailerTest {
         stage.app.windCountdownForTest(COUNT_FROM_MS)
         studio.pass(1500)
         // Wound by hand it stands at what it was wound to; the lead is run in on top of that.
-        (hidden(stage.app, "countdown") as Countdown).setTo(COUNT_FROM_MS + LEAD_MS)
+        (studio.hidden(stage.app, "countdown") as Countdown).setTo(COUNT_FROM_MS + LEAD_MS)
         checkNotNull(stage.app.countdownForTest()).onChronoStartStop?.invoke()
         studio.film(shot, stage, pace = PACE, clock = clock)
         studio.strike(stage)
@@ -273,43 +274,14 @@ class TrailerTest {
         val stage = studio.open(Face.HEMISPHERE, clock(shot.from))
         stage.app.goToForTest(Card.STOPWATCH)
         studio.pass(1500)
-        (hidden(stage.app, "stopwatch") as Chronograph).restore(TIMED_MS - LEAD_MS, 0L, false)
-        (hidden(stage.app, "stopwatchClockView") as ClockView).onChronoStartStop?.invoke()
+        (studio.hidden(stage.app, "stopwatch") as Chronograph).restore(TIMED_MS - LEAD_MS, 0L, false)
+        (studio.hidden(stage.app, "stopwatchClockView") as ClockView).onChronoStartStop?.invoke()
         studio.film(shot, stage, pace = PACE, clock = clock)
         studio.strike(stage)
     }
 
-    private fun hidden(app: MainActivity, name: String): Any? =
-        MainActivity::class.java.getDeclaredField(name).run { isAccessible = true; get(app) }
-
-    /** A Christmas Eve made up for it, as the card is opened: four degrees, rain by the evening, snow in the night and sun after. */
-    private fun weather(shot: TrailerStudio.Shot) {
-        val clock = onTheSnare(shot, at(2026, 12, 24, 10, 10))
-        val stage = studio.open(Face.ANALOG, clock(shot.from), shot.night) { putBoolean(Prefs.WEATHER, true) }
-        fun agreed(value: Double) = Weather.Agreed(value, Weather.Trust.AGREED)
-        val now = at(2026, 12, 24, 10, 10)
-        val sky = Weather.Sky(agreed(4.0), agreed(1009.0), agreed(55.0), agreed(0.0), agreed(17.0), false, 3, now)
-        val hours = (1..WeatherStore.FORECAST_HOURS).map { h ->
-            val warmth = 4.5 + 3.5 * Math.cos((10 + h - 15) / 24.0 * 2 * Math.PI) + 0.9 * Math.sin(h / 24.0)
-            val wet = if (h in 6..15) 0.5 + 1.8 * Math.sin((h - 5) / 11.0 * Math.PI) else if (h in 62..69) 0.6 else 0.0
-            val cloud = if (h < 18) 55.0 + 4.0 * h else if (h in 58..72) 90.0 else 18.0
-            Weather.AgreedHour(at(2026, 12, 24, 10, 0) + h * 3_600_000L, agreed(warmth), agreed(cloud.coerceAtMost(100.0)), agreed(wet), false)
-        }
-        fun dress() = checkNotNull(stage.app.weatherCardForTest()).let {
-            it.sky = sky
-            it.hours = hours
-            it.missing = WeatherCardView.Missing.NOTHING
-        }
-        dress()
-        stage.app.goToForTest(Card.WEATHER)
-        studio.pass(2500)
-        // It comes on as the shot begins, all of it at once, and not before: until then it is about to.
-        studio.film(shot, stage, clock = clock) { song ->
-            dress()
-            if (song < shot.from - 1e-6) checkNotNull(stage.app.weatherCardForTest()).enter()
-        }
-        studio.strike(stage)
-    }
+    /** The weather, as its card is opened: see [TrailerStudio.weather]. */
+    private fun weather(shot: TrailerStudio.Shot) = studio.weather(shot, onTheSnare(shot, at(2026, 12, 24, 10, 10)))
 
     // ------------------------------------------------------- the planetarium
 
@@ -419,7 +391,7 @@ class TrailerTest {
 
     /** The world that evening, with its own clouds and its own aurora, seen as [view] has it. */
     private fun world(hour: Long, view: String, dress: SharedPreferences.Editor.() -> Unit = { }): Pair<TrailerStudio.Stage, HemisphereView> {
-        cloudsOfTheDay()
+        studio.clouds(15..23)
         val stage = studio.open(Face.HEMISPHERE, hour) {
             putString(Prefs.HEMISPHERE_VIEW, view)
             putBoolean(Prefs.WEATHER, true).putString(Prefs.HEMISPHERE_CLOUDS_KIND, SatelliteClouds.Kind.LIVE.key)
@@ -448,22 +420,6 @@ class TrailerTest {
             studio.inFocus(world)
         }
         studio.strike(stage)
-    }
-
-    /**
-     * The clouds there were, hour by hour: the same mosaics of the weather
-     * satellites the app wears when it is asked for them as they come,
-     * which NOAA keeps for good in an open archive, laid as its map service
-     * lays them. Put where the app looks for the hours it has fetched.
-     */
-    private fun cloudsOfTheDay() {
-        val from = File(System.getenv(TrailerStudio.SKIES))
-        val cache = ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir
-        for (hour in 15..23) {
-            val minute = CHRISTMAS_EVE_UTC / 60_000L + hour * 60
-            File(from, "lw-2026-12-24-%02d.jpg".format(hour)).copyTo(File(cache, "live-$minute.jpg"), overwrite = true)
-            File(from, "vis-2026-12-24-%02d.jpg".format(hour)).copyTo(File(cache, "live-$minute-v.jpg"), overwrite = true)
-        }
     }
 
     /** Closing in on Spain by night, with the day going down over the ocean beside it. */
@@ -646,9 +602,6 @@ class TrailerTest {
 
         /** The map's times are to the millisecond, and a frame that lands on a stroke is not to be a hair before it. */
         const val STROKE_SLACK_MS = 0.7
-
-        /** The first instant of the 24th of December of 2026, by the world's clock. */
-        val CHRISTMAS_EVE_UTC: Long = java.time.Instant.parse("2026-12-24T00:00:00Z").toEpochMilli()
 
         /** The planetary index for each three hours of that day, as NOAA gives it out. */
         val KP_OF_THE_24TH = doubleArrayOf(4.33, 5.67, 4.67, 4.0, 4.67, 5.33, 5.67, 3.67)

@@ -66,9 +66,14 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
     /**
      * Opens the app at [hour], dressed by [dress] over what a new phone in
      * Madrid would have, on a phone in its light mode or its dark one, and
-     * leaves it to settle: what it does on coming in is not in the shot.
+     * leaves it to settle: what it does on coming in is not in the shot. It
+     * has no [alarms] but those it is given: none is to ring over a take, nor
+     * to stand on a dial.
      */
-    fun open(face: Face, hour: Long, dark: Boolean = false, settle: Long = 3000L, dress: SharedPreferences.Editor.() -> Unit = { }): Stage {
+    fun open(
+        face: Face, hour: Long, dark: Boolean = false, settle: Long = 3000L, alarms: List<Alarm> = emptyList(),
+        dress: SharedPreferences.Editor.() -> Unit = { }
+    ): Stage {
         // The whole of it every time: with only the night added the screen
         // is made again out of whole points, and comes two dots short.
         RuntimeEnvironment.setQualifiers("${tongue}w412dp-h732dp-${if (dark) "night" else "notnight"}-420dpi")
@@ -80,9 +85,9 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
             // Nobody here to be told what the volume keys do.
             .putInt(Prefs.VOLUME_HINTS, 99).putBoolean(Prefs.VOLUME_KEYS_KNOWN, true)
             .apply(dress).commit()
-        // No alarm to ring over a take, nor to stand on the dial.
         AlarmStore.forget()
         AlarmStore.all(context).clear()
+        AlarmStore.all(context).addAll(alarms)
         AlarmStore.save(context)
         TimeKeeper.standingAtForTest = hour
         val stage = Stage(Robolectric.buildActivity(MainActivity::class.java).setup())
@@ -114,11 +119,15 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
      * For stills every picture is drawn all the same, for what turns over or
      * falls goes on as it is drawn; but not of a scene that [forgets], where
      * each instant is all there is to it.
+     *
+     * Of what never goes twice the same way a take may be [spoilt] before it
+     * is over: then it is given up there and then, and false is what is said.
      */
     fun film(
         shot: Shot, stage: Stage, name: String = shot.file, pace: Double = 1.0, forgets: Boolean = false,
-        clock: (Double) -> Long, over: (Double, Canvas, Bitmap) -> Unit = { _, _, _ -> }, each: (Double) -> Unit = { }
-    ): File {
+        clock: (Double) -> Long, over: (Double, Canvas, Bitmap) -> Unit = { _, _, _ -> }, spoilt: (Double) -> Boolean = { false },
+        each: (Double) -> Unit = { }
+    ): Boolean {
         val file = File(into, "$name.mp4")
         val frames = framesOf(shot)
         val reel = if (stillsOnly) null else Reel(file)
@@ -141,13 +150,17 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
             over(song, Canvas(picture), picture)
             reel?.add(picture)
             if (reel == null && wanted) keep(picture, "%s_%03d".format(name, frame))
+            if (spoilt(song)) {
+                reel?.close()
+                return false
+            }
         }
         reel?.close()
         println(
             "SHOT ${file.name} $frames frames, the shot from ${shot.lead} to ${frames - shot.lead}; " +
                 "%.0f ms each to make".format((System.nanoTime() - began) / 1e6 / frames)
         )
-        return file
+        return true
     }
 
     /** The screen as it is now, without what is on it only to be pressed. */
@@ -284,7 +297,7 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
         val sky = checkNotNull(stage.app.orreryCardForTest())
         // All of the works told of: one that is not breathes, wherever the sky stands.
         FutureLog.see(PreferenceManager.getDefaultSharedPreferences(stage.app), Future.Stage.entries)
-        val road = sky.javaClass.getDeclaredField("winding").run { isAccessible = true; get(sky) as SkyWinding }
+        val road = hidden(sky, "winding") as SkyWinding
         var stood = off(shot.from - shot.lead / FPS)
         film(shot, stage, name, clock = clock, over = over) { song ->
             put(sky, "orreryZoom", zoom(song))
@@ -298,6 +311,57 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
         }
         strike(stage)
     }
+
+    /**
+     * The clouds there were on Christmas Eve, at each of those [hours] by the
+     * world's clock: the same mosaics of the weather satellites the app wears
+     * when it is asked for them as they come, which NOAA keeps for good in an
+     * open archive, laid as its map service lays them. Put where the app
+     * looks for the hours it has fetched.
+     */
+    fun clouds(hours: IntRange) {
+        val from = File(System.getenv(SKIES))
+        for (hour in hours) {
+            val minute = CHRISTMAS_EVE_UTC / 60_000L + hour * 60
+            File(from, "lw-2026-12-24-%02d.jpg".format(hour)).copyTo(File(context.cacheDir, "live-$minute.jpg"), overwrite = true)
+            File(from, "vis-2026-12-24-%02d.jpg".format(hour)).copyTo(File(context.cacheDir, "live-$minute-v.jpg"), overwrite = true)
+        }
+    }
+
+    /**
+     * The card of the weather, by a [clock] of Christmas Eve, and a weather
+     * made up for it: four degrees, rain by the evening, snow in the night
+     * and sun after. It comes on at [begins], all of it at once, and not
+     * before: until then it is about to.
+     */
+    fun weather(shot: Shot, clock: (Double) -> Long, begins: Double = shot.from) {
+        val stage = open(Face.ANALOG, clock(shot.from), shot.night) { putBoolean(Prefs.WEATHER, true) }
+        fun agreed(value: Double) = Weather.Agreed(value, Weather.Trust.AGREED)
+        val now = at(2026, 12, 24, 10, 10)
+        val sky = Weather.Sky(agreed(4.0), agreed(1009.0), agreed(55.0), agreed(0.0), agreed(17.0), false, 3, now)
+        val hours = (1..WeatherStore.FORECAST_HOURS).map { h ->
+            val warmth = 4.5 + 3.5 * Math.cos((10 + h - 15) / 24.0 * 2 * Math.PI) + 0.9 * Math.sin(h / 24.0)
+            val wet = if (h in 6..15) 0.5 + 1.8 * Math.sin((h - 5) / 11.0 * Math.PI) else if (h in 62..69) 0.6 else 0.0
+            val cloud = if (h < 18) 55.0 + 4.0 * h else if (h in 58..72) 90.0 else 18.0
+            Weather.AgreedHour(at(2026, 12, 24, 10, 0) + h * 3_600_000L, agreed(warmth), agreed(cloud.coerceAtMost(100.0)), agreed(wet), false)
+        }
+        fun dress() = checkNotNull(stage.app.weatherCardForTest()).let {
+            it.sky = sky
+            it.hours = hours
+            it.missing = WeatherCardView.Missing.NOTHING
+        }
+        dress()
+        stage.app.goToForTest(Card.WEATHER)
+        pass(2500)
+        film(shot, stage, clock = clock) { song ->
+            dress()
+            if (song < begins - 1e-6) checkNotNull(stage.app.weatherCardForTest()).enter()
+        }
+        strike(stage)
+    }
+
+    /** What the app, or a view of it, keeps to itself under [name]. */
+    fun hidden(thing: Any, name: String): Any? = thing.javaClass.getDeclaredField(name).run { isAccessible = true; get(thing) }
 
     /** Puts [stage] away: a phone's worth of maps and discs, which the next one wants the room of. */
     fun strike(stage: Stage) {
@@ -315,7 +379,9 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
             // The screen's own colours, said to be what they are: an editor
             // that has to guess guesses an older rule, and the reds go.
             "-vf", "scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "10", "-g", "30",
+            // And no saving on a picture that stays: what is saved is put back
+            // twice a second, and the edge of a numeral blinks with it.
+            "-c:v", "libx264", "-preset", "medium", "-crf", "10", "-g", "30", "-x264-params", "mbtree=0",
             "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
             "-movflags", "+faststart", "-an", file.absolutePath
         ).redirectErrorStream(true).redirectOutput(says).start()
@@ -344,6 +410,9 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
 
         /** And where the hourly clouds of the day are that is filmed. */
         const val SKIES = "TRAILER_SKIES"
+
+        /** And where the photographs of the night are, of that day and of the one before it. */
+        const val NIGHTS = "TRAILER_NIGHTS"
 
         /** When the evening of the globe's shots begins, `19:00:00`, by Madrid's clock. */
         const val EVENING = "TRAILER_EVENING"
@@ -375,6 +444,9 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
             "bakedFor", "maskedFor", "shadedFor", "glintFor", "airedFor", "edgedFor", "ovalFor", "groundLitFor", "cloudsLitFor"
         )
 
+        /** The first instant of the 24th of December of 2026, by the world's clock. */
+        val CHRISTMAS_EVE_UTC: Long = java.time.Instant.parse("2026-12-24T00:00:00Z").toEpochMilli()
+
         const val MADRID_LATITUDE = 40.4168f
         const val MADRID_LONGITUDE = -3.7038f
 
@@ -392,7 +464,7 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
         private val NOT_IN_THE_PICTURE = intArrayOf(
             R.id.settings_button, R.id.home_button_row, R.id.stopwatch_back_button, R.id.countdown_back_button,
             R.id.weather_back_button, R.id.sand_back_button, R.id.reassemble_button,
-            R.id.s3_duration_group, R.id.sand_start_stop, R.id.sand_freeze
+            R.id.s3_duration_group, R.id.sand_start_stop, R.id.sand_freeze, R.id.add_alarm_fab
         )
 
         /** A year, in milliseconds; when a year is, with as much of it gone as there is after its point; and the other way about. */
