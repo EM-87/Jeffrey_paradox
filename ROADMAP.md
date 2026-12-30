@@ -2994,3 +2994,11 @@ Lo que queda, y lo que conviene saber:
   tráiler. Lo que no se mueve en un cuarto de segundo se da por dormido, y una aguja casi en equilibrio no se mueve
   (`DialDebris.kt`). Primero, la prueba: de pie y con un grado de inclinación tiene que acabar tumbada, sin que vuelvan a
   temblar las que ya descansan.
+- **Anotado para la app, sin tocar nada todavía (30 de diciembre).** Salió al preparar el segundo vídeo:
+  1. **La aurora viene apagada de fábrica.** «Luces nocturnas» empieza en «Ninguna», y además solo se ve con el tiempo
+     activado.
+  2. **Sin ubicación, el reloj de sol usa la longitud de Greenwich.** Conviene avisar en pantalla.
+- **El tráiler se grabó con el estado `544c661`** de `trailer-demo` (app 40.44). Si hay que repetir una toma, se parte de ahí. La
+  etiqueta `trailer-v3` está por poner, porque desde la sesión solo se pueden subir ramas:
+  `git tag trailer-v3 544c661 && git push origin trailer-v3`.
+- **El segundo vídeo se graba en la misma rama**, ya con la 40.47 (`AnswersTest.kt`). De momento hay tres tomas de prueba.
