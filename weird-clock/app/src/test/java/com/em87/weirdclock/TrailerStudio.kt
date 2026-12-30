@@ -269,10 +269,13 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
      *
      * Nor does it sing, for nobody would hear it, and its rings are lit by
      * those who do.
+     *
+     * Where it comes to rest among the works of the future it says which it
+     * has got to, unless it has spoken of that one last: [told] is one it has.
      */
     fun planetarium(
         shot: Shot, name: String = shot.file, clock: (Double) -> Long, zoom: (Double) -> Float = { 1f }, travels: Boolean = false,
-        over: (Double, Canvas, Bitmap) -> Unit = { _, _, _ -> }, off: (Double) -> Long
+        told: Future.Stage? = null, over: (Double, Canvas, Bitmap) -> Unit = { _, _, _ -> }, off: (Double) -> Long
     ) {
         val stage = open(Face.HEMISPHERE, clock(shot.from)) { putBoolean(Prefs.SKY_SONG, false) }
         stage.app.goToForTest(Card.CALENDAR)
@@ -288,7 +291,7 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
             val there = off(song)
             when {
                 !travels -> sky.turnedBeside = there
-                there == stood -> road.standAt(there)
+                there == stood -> road.standAt(there).also { if (told != null) put(sky, "toldOf", told) }
                 else -> road.goBy(there, A_WHILE_MS) { there.toDouble() }
             }
             stood = there
@@ -391,6 +394,40 @@ internal class TrailerStudio(private val into: File, private val tongue: String 
             R.id.weather_back_button, R.id.sand_back_button, R.id.reassemble_button,
             R.id.s3_duration_group, R.id.sand_start_stop, R.id.sand_freeze
         )
+
+        /** A year, in milliseconds; when a year is, with as much of it gone as there is after its point; and the other way about. */
+        const val YEAR_MS = 31_556_952_000.0
+        fun inYear(year: Double): Long = Math.round(Future.STARTS_MS + (year - Future.STARS_FROM) * YEAR_MS)
+        fun yearAt(ms: Long): Double = Future.STARS_FROM + (ms - Future.STARTS_MS) / YEAR_MS
+
+        /** As near the Sun as the sky goes before the year's calendar is on its rim. */
+        val NEAR_THE_SUN = 1f + (Orrery.MAX_ZOOM - 1f) * 0.62f
+
+        /** From nought to one with no jerk at either end. */
+        fun eased(t: Double): Double = t.coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }
+
+        /**
+         * Where a road through [points] has got to at [t]: with no corner in
+         * it, and never past a point and back. Each is a time, how far along
+         * it is, and, where it matters, how fast it goes there.
+         */
+        fun through(points: Array<DoubleArray>, t: Double): Double {
+            if (t <= points.first()[0]) return points.first()[1]
+            if (t >= points.last()[0]) return points.last()[1]
+            val i = points.indexOfLast { it[0] <= t }
+            fun slope(n: Int) = (points[n + 1][1] - points[n][1]) / (points[n + 1][0] - points[n][0])
+            fun at(n: Int): Double {
+                if (points[n].size > 2) return points[n][2]
+                if (n == 0 || n == points.size - 1) return 0.0
+                val before = slope(n - 1)
+                val after = slope(n)
+                return if (before * after <= 0) 0.0 else 2 * before * after / (before + after)
+            }
+            val h = points[i + 1][0] - points[i][0]
+            val u = (t - points[i][0]) / h
+            return points[i][1] * (1 + 2 * u) * (1 - u) * (1 - u) + at(i) * h * u * (1 - u) * (1 - u) +
+                points[i + 1][1] * u * u * (3 - 2 * u) + at(i + 1) * h * u * u * (u - 1)
+        }
 
         fun framesOf(shot: Shot): Int = Math.round((shot.to - shot.from) * FPS).toInt() + 2 * shot.lead
 

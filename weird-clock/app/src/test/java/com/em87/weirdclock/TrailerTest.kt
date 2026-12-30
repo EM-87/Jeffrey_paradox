@@ -4,7 +4,12 @@ import android.content.SharedPreferences
 import android.view.MotionEvent
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
+import com.em87.weirdclock.TrailerStudio.Companion.NEAR_THE_SUN
+import com.em87.weirdclock.TrailerStudio.Companion.YEAR_MS
 import com.em87.weirdclock.TrailerStudio.Companion.at
+import com.em87.weirdclock.TrailerStudio.Companion.eased
+import com.em87.weirdclock.TrailerStudio.Companion.inYear
+import com.em87.weirdclock.TrailerStudio.Companion.through
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -306,9 +311,6 @@ class TrailerTest {
         studio.strike(stage)
     }
 
-    /** From nought to one with no jerk at either end. */
-    private fun eased(t: Double): Double = t.coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }
-
     // ------------------------------------------------------- the planetarium
 
     /** The planetarium, by a clock that ticks on the snare or one that [stands] — see [TrailerStudio.planetarium]. */
@@ -377,27 +379,8 @@ class TrailerTest {
         val road = if (built) BUILT else CLOSED
         sky(shot, { song -> 1f + (NEAR_THE_SUN - 1f) * eased((song - shot.from - STILL) / SUN_ZOOM_S).toFloat() }, today, if (built) "_b" else "") { song ->
             val t = song - shot.from
-            if (t <= STILL) 0L else Math.round(Future.STARTS_MS + (through(road, t) - Future.STARS_FROM) * YEAR_MS) - today
+            if (t <= STILL) 0L else inYear(through(road, t)) - today
         }
-    }
-
-    /** Where a road through [points], of seconds and years, has got to at [t]: with no corner in it, and never past a point and back. */
-    private fun through(points: Array<DoubleArray>, t: Double): Double {
-        if (t <= points.first()[0]) return points.first()[1]
-        if (t >= points.last()[0]) return points.last()[1]
-        val i = points.indexOfLast { it[0] <= t }
-        fun slope(n: Int) = (points[n + 1][1] - points[n][1]) / (points[n + 1][0] - points[n][0])
-        fun at(n: Int): Double {
-            if (points[n].size > 2) return points[n][2]
-            if (n == 0 || n == points.size - 1) return 0.0
-            val before = slope(n - 1)
-            val after = slope(n)
-            return if (before * after <= 0) 0.0 else 2 * before * after / (before + after)
-        }
-        val h = points[i + 1][0] - points[i][0]
-        val u = (t - points[i][0]) / h
-        return points[i][1] * (1 + 2 * u) * (1 - u) * (1 - u) + at(i) * h * u * (1 - u) * (1 - u) +
-            points[i + 1][1] * u * u * (3 - 2 * u) + at(i + 1) * h * u * u * (u - 1)
     }
 
     /**
@@ -608,8 +591,6 @@ class TrailerTest {
         /** How long a touch takes to be there and to be gone, in seconds. */
         const val TOUCH_SHOWN = 0.12
 
-        const val YEAR_MS = 31_556_952_000.0
-
         /** How far back the planetarium is wound, and how much more of it at the end than at the start. */
         const val REWOUND_YEARS = 3276.0
         const val REWIND_HASTE = 9.0
@@ -629,8 +610,7 @@ class TrailerTest {
         /** Noon at Thebes on a day of the reign of Tutankhamun. */
         val IN_EGYPT: Long = java.time.Instant.parse("-1331-12-24T10:00:00Z").toEpochMilli()
 
-        /** As near the Sun as the sky goes before the year's calendar is on its rim, and how long it takes to come in. */
-        val NEAR_THE_SUN = 1f + (Orrery.MAX_ZOOM - 1f) * 0.62f
+        /** How long it takes to come in to the Sun. */
         const val SUN_ZOOM_S = 0.85
 
         /** The years there are at each instant of a shot, in seconds, and how fast they go there where it matters: to the shells and back in; and to the swarm as it is built. */

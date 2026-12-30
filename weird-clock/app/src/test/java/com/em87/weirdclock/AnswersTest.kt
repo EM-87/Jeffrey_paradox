@@ -2,7 +2,12 @@ package com.em87.weirdclock
 
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
+import com.em87.weirdclock.TrailerStudio.Companion.NEAR_THE_SUN
 import com.em87.weirdclock.TrailerStudio.Companion.at
+import com.em87.weirdclock.TrailerStudio.Companion.eased
+import com.em87.weirdclock.TrailerStudio.Companion.inYear
+import com.em87.weirdclock.TrailerStudio.Companion.through
+import com.em87.weirdclock.TrailerStudio.Companion.yearAt
 import org.json.JSONArray
 import org.junit.After
 import org.junit.Assume.assumeTrue
@@ -22,10 +27,10 @@ import java.io.File
  *     ANSWERS=2A,5,8A TRAILER_MAP=takes.json TRAILER_INTO=takes ./gradlew :app:testDebugUnitTest --tests '*AnswersTest'
  *
  * There is no song here and it is the voice that leads: a second is a second,
- * and a hand goes at a clock's pace. It is to be recorded after them, so each
- * take has two seconds more before it and after than it lasts, for it to be
- * drawn out by, and in those it goes on as it was: still, if it was still.
- * Whatever goes somewhere sets off and gets there within the take.
+ * and a hand goes at a clock's pace. It has been recorded, and what happens
+ * when is by its words, counted from where a take begins. Each has two seconds
+ * more before that and after its end, to be cut by, and in those it goes on as
+ * it was: still, if it was still.
  *
  * The voice is a Spanish one, and so is the phone.
  */
@@ -76,6 +81,8 @@ class AnswersTest {
             when (scene) {
                 "sol_sombra" -> shadow(shot)
                 "planetas" -> planets(shot)
+                "1582" -> october(shot)
+                "dyson" -> swarm(shot)
                 "404" -> glowing(shot)
                 else -> error("no such take: $scene")
             }
@@ -108,27 +115,45 @@ class AnswersTest {
      * where an arrow of the sky's own would stop. On the way there Neptune
      * goes, and then Uranus: nobody had seen them yet.
      *
-     * Now is the day of the sundial. In the last days of the year before
-     * three planets are in line, with a red one drawn through them and a word
-     * on it under the date, and it is the voice that is to be listened to;
-     * and two weeks later that is gone by too fast to be drawn.
+     * Now is [NOW], the day of the sundial. In the last days of the year
+     * before three planets are in line, with a red one drawn through them and
+     * a word on it under the date, and it is the voice that is to be listened
+     * to; and two weeks later that is gone by too fast to be drawn.
      */
-    private fun planets(shot: TrailerStudio.Shot) {
-        val today = at(2027, 1, 15, 12, 0)
-        val there = at(1700, 1, 1, 12, 0)
-        studio.planetarium(shot, clock = { today }, travels = true) { t -> Math.round((there - today) * wayBack(t)) }
-    }
+    private fun planets(shot: TrailerStudio.Shot) =
+        studio.planetarium(shot, clock = { NOW }, travels = true) { t -> inYear(through(BACK, t)) - NOW }
 
     /**
-     * How much of the way back is behind it at [t]: away from a stand and to
-     * one with nothing sudden in between, and a hair later at first than a
-     * step that is the same both ways, for the two of them to go on the frames
-     * they are to.
+     * On from where that left them, back to the day the calendar was put
+     * right, the 15th of October of 1582. The day before it was the 4th; and
+     * there it goes, and comes back.
      */
-    private fun wayBack(t: Double): Double {
-        val s = ((t - BACK_FROM) / (BACK_STOPS - BACK_FROM)).coerceIn(0.0, 1.0)
-        val u = s - BACK_LATE * s * (1 - s)
-        return u * u * (3 - 2 * u)
+    private fun october(shot: TrailerStudio.Shot) =
+        studio.planetarium(shot, clock = { NOW }, travels = true) { t ->
+            when {
+                t < THE_FIFTEENTH -> IN_1700 + Math.round((PUT_RIGHT - IN_1700) * eased(t / THE_FIFTEENTH))
+                on(t, THE_FOURTH) && !on(t, THE_FIFTEENTH_AGAIN) -> PUT_RIGHT - CivilDays.DAY_MS
+                else -> PUT_RIGHT
+            } - NOW
+        }
+
+    /** Whether a frame at [t] is of [moment] or later. */
+    private fun on(t: Double, moment: Double): Boolean = t > moment - 0.5 / TrailerStudio.FPS
+
+    /**
+     * On from now to where the Sun is shut in by a swarm, and in towards it;
+     * see [SWARM] for what there is to be seen when. There it says where it
+     * is, as it does in a hand: in our figures, for by then the date is in a
+     * writing nobody reads. That is over it for four seconds, and is left out
+     * if it is done the other way — see [TrailerStudio.OTHERWISE].
+     */
+    private fun swarm(shot: TrailerStudio.Shot) {
+        val quiet = System.getenv(TrailerStudio.OTHERWISE) != null
+        studio.planetarium(
+            shot, shot.file + if (quiet) "_b" else "", clock = { NOW }, travels = true,
+            zoom = { t -> 1f + (NEAR_THE_SUN - 1f) * eased((t - SWARM.first()[0]) / IN_TO_THE_SUN_S).toFloat() },
+            told = if (quiet) Future.Stage.MERCURY_TO_SWARM else null
+        ) { t -> inYear(through(SWARM, t)) - NOW }
     }
 
     /**
@@ -155,10 +180,43 @@ class AnswersTest {
         /** Two seconds before a take, and after it. */
         const val LEAD = 120
 
-        /** When the planets set off and when they get there, in seconds, and how much later than evenly they are on the way. */
-        const val BACK_FROM = 6.0
-        const val BACK_STOPS = 12.5
-        const val BACK_LATE = 0.004
+        /** Noon at Madrid today, where 1700 begins, on the first day of the calendar there is, and when the swarm has been there for two weeks. */
+        val NOW = at(2027, 1, 15, 12, 0)
+        val IN_1700 = at(1700, 1, 1, 12, 0)
+        val PUT_RIGHT = at(1582, 10, 15, 12, 0)
+        val SHUT_IN = at(3800, 1, 15, 12, 0)
+
+        /**
+         * The planets' way back, in seconds and years, and how many of them
+         * to the second there: a second to get going and one to stop, and
+         * between them as even as it can be with Neptune gone at eleven
+         * seconds and Uranus at twelve and six tenths.
+         */
+        val BACK = arrayOf(
+            doubleArrayOf(6.2, yearAt(NOW)), doubleArrayOf(7.2, 2005.94, -42.2), doubleArrayOf(10.9917, 1846.0, -41.4),
+            doubleArrayOf(12.5917, 1781.0, -41.4), doubleArrayOf(14.0, 1721.2, -42.4), doubleArrayOf(15.0, yearAt(IN_1700))
+        )
+
+        /** When the calendar gets to its first day, when it goes back over the edge of it, and when it is there again. */
+        const val THE_FIFTEENTH = 4.0
+        const val THE_FOURTH = 13.9
+        const val THE_FIFTEENTH_AGAIN = 15.9
+
+        /**
+         * The way to the swarm, as the way back is. It is begun in 3700 and
+         * done in 3800, a ring in every seventh part of that, and each takes
+         * its share of the light: so there is no swarm with the Sun as it
+         * was, to be put out afterwards. Four of the rings are up by ten
+         * seconds; and the three that are left go up, and take what light
+         * they leave, while the voice says that it goes out.
+         */
+        val SWARM = arrayOf(
+            doubleArrayOf(3.6, yearAt(NOW)), doubleArrayOf(3.9, 2030.0), doubleArrayOf(4.2, 2200.0), doubleArrayOf(4.5, 2750.0),
+            doubleArrayOf(4.8, 3350.0), doubleArrayOf(5.0, 3640.0), doubleArrayOf(5.2, 3700.0, 14.0),
+            doubleArrayOf(9.6, 3754.3, 11.0), doubleArrayOf(10.1, 3757.2, 1.5), doubleArrayOf(10.8, 3758.25, 1.5),
+            doubleArrayOf(11.2, 3760.9, 11.5), doubleArrayOf(13.9, 3794.2, 11.0), doubleArrayOf(14.4, 3799.0, 2.5), doubleArrayOf(15.6, yearAt(SHUT_IN))
+        )
+        const val IN_TO_THE_SUN_S = 1.8
 
         /** How long before four minutes past four the light went out. */
         const val LIGHT_OUT_MS = 5 * 60_000L
