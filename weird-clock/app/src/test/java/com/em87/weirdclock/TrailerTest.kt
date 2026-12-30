@@ -85,6 +85,7 @@ class TrailerTest {
             "weather_card" -> weather(shot)
             "orrery_alignment" -> inLine(shot)
             "hands_fall" -> breaking(shot)
+            "hands_fall_final" -> breaking(shot, ::burstClock, quiet = true)
             "name_card" -> burst(shot, "classic", night = true)
             "globe_drag_with_finger" -> byHand(shot)
             "earth_aurora_from_sweden" -> aurora(shot, fromThePole = false)
@@ -117,14 +118,30 @@ class TrailerTest {
      */
     private fun burst(shot: TrailerStudio.Shot, look: String, night: Boolean) {
         val dress = LOOKS[look] ?: error("no such look: $look")
-        val soft = look == "soft_dali"
-        val stage = studio.open(Face.ANALOG, if (soft) DALI + burstClock(shot.from) - CHRISTMAS_EVE else burstClock(shot.from), night, dress = dress)
-        // The dial that has gone soft goes soft by degrees, from when it is looked at.
-        if (soft) repeat(160) { studio.pass(96); studio.draw(stage.app) }
-        studio.film(shot, stage, clock = { song -> burstClock(song) + if (soft) DALI - CHRISTMAS_EVE else 0L }) {
+        if (look == "soft_dali") return melting(shot, dress)
+        val stage = studio.open(Face.ANALOG, burstClock(shot.from), night, dress = dress)
+        studio.film(shot, stage, clock = ::burstClock)
+        studio.strike(stage)
+    }
+
+    /**
+     * The dial that has gone soft goes soft by degrees, from when it is
+     * looked at: here it is looked at as the shot begins, as firm as the
+     * ones before it, and it runs, and its hands with it. It takes its time
+     * over it and there are not three seconds, so it is [MELTS] times as
+     * quick; the clock keeps to the song.
+     */
+    private fun melting(shot: TrailerStudio.Shot, dress: SharedPreferences.Editor.() -> Unit) {
+        val clock = { song: Double -> burstClock(song) + DALI - CHRISTMAS_EVE }
+        val stage = studio.open(Face.ANALOG, clock(shot.from), dress = dress)
+        val dial = stage.app.clockForTest()
+        val soft = dial.softness
+        check(soft > 0f) { "it is not the day for it" }
+        studio.film(shot, stage, pace = MELTS, clock = clock) { song ->
+            dial.softness = if (song < shot.from) 0f else soft
             // Soft, it is drawn off a sheet it takes afresh now and then: for a film, every time.
-            if (soft) studio.put(stage.app.clockForTest(), "dialStale", true)
-            if (soft) studio.put(stage.app.clockForTest(), "sheetWholeAt", 0L)
+            studio.put(dial, "dialStale", true)
+            studio.put(dial, "sheetWholeAt", 0L)
         }
         studio.strike(stage)
     }
@@ -267,13 +284,12 @@ class TrailerTest {
             it.missing = WeatherCardView.Missing.NOTHING
         }
         dress()
-        var open = false
+        stage.app.goToForTest(Card.WEATHER)
+        studio.pass(2500)
+        // It comes on as the shot begins, all of it at once, and not before: until then it is about to.
         studio.film(shot, stage, clock = clock) { song ->
-            if (!open && song >= shot.from - WEATHER_OPENS_BEFORE) {
-                open = true
-                stage.app.goToForTest(Card.WEATHER)
-            }
             dress()
+            if (song < shot.from - 1e-6) checkNotNull(stage.app.weatherCardForTest()).enter()
         }
         studio.strike(stage)
     }
@@ -288,7 +304,10 @@ class TrailerTest {
      * goes, and as close as [zoom] says: at one there are all its planets,
      * and as near as it goes the year is on its rim.
      */
-    private fun sky(shot: TrailerStudio.Shot, zoom: (Double) -> Float = { 1f }, stands: Long? = null, also: String = "", off: (Double) -> Long) {
+    private fun sky(
+        shot: TrailerStudio.Shot, zoom: (Double) -> Float = { 1f }, stands: Long? = null, also: String = "",
+        over: (Double, android.graphics.Canvas, android.graphics.Bitmap) -> Unit = { _, _, _ -> }, off: (Double) -> Long
+    ) {
         val clock = if (stands != null) { _ -> stands } else onTheSnare(shot, at(2026, 12, 24, 10, 10))
         val stage = studio.open(Face.HEMISPHERE, clock(shot.from))
         stage.app.goToForTest(Card.CALENDAR)
@@ -298,7 +317,7 @@ class TrailerTest {
         val near = ClockView::class.java.getDeclaredField("orreryZoom").apply { isAccessible = true }
         // All of the works told of: one that is not breathes, wherever the sky stands.
         FutureLog.see(PreferenceManager.getDefaultSharedPreferences(stage.app), Future.Stage.entries)
-        studio.film(shot, stage, shot.file + also, clock = clock) { song ->
+        studio.film(shot, stage, shot.file + also, clock = clock, over = over) { song ->
             near.setFloat(sky, zoom(song))
             sky.turnedBeside = off(song)
         }
@@ -325,10 +344,19 @@ class TrailerTest {
      */
     private fun toThePast(shot: TrailerStudio.Shot) {
         val today = at(2026, 12, 24, 10, 10)
-        sky(shot, { song -> 1f + (Orrery.MAX_ZOOM - 1f) * (1 - eased((song - shot.from - STILL) / PAST_ZOOM_S)).toFloat() }, today) { song ->
+        fun off(song: Double): Long {
             val t = ((song - shot.from - STILL) / (onAFrame(PAST_STOPS) - STILL)).coerceIn(0.0, 1.0)
-            Math.round((IN_EGYPT - today) * Math.expm1(PAST_HASTE * t) / Math.expm1(PAST_HASTE))
+            return Math.round((IN_EGYPT - today) * Math.expm1(PAST_HASTE * t) / Math.expm1(PAST_HASTE))
         }
+        // What the date comes to is written small under it. Whoever is
+        // looking is to wonder what it says, so in Egypt that is left out.
+        val page = android.graphics.Paint()
+        sky(shot, { song -> 1f + (Orrery.MAX_ZOOM - 1f) * (1 - eased((song - shot.from - STILL) / PAST_ZOOM_S)).toFloat() }, today, over = { song, canvas, picture ->
+            if (OrreryYear.scriptFor(SkyAge.yearOf(today + off(song))) == OrreryYear.Script.EGYPTIAN) {
+                page.color = picture.getPixel(TrailerStudio.WIDTH / 2, SAID_UNDER_TO + 4)
+                canvas.drawRect(0f, SAID_UNDER_FROM.toFloat(), TrailerStudio.WIDTH.toFloat(), SAID_UNDER_TO.toFloat(), page)
+            }
+        }) { song -> off(song) }
     }
 
     /** The first frame's time there is at [seconds] into a shot, or the last before it, whichever is nearer. */
@@ -391,16 +419,20 @@ class TrailerTest {
     // ------------------------------------------------------------- the world
 
     /**
-     * What the globe's clock says: Christmas Eve from seven in the evening
-     * as the first of its shots begins, and on into the next without a
-     * stop, at half an hour to the second. At the pace of a clock nothing
-     * on it moves in four seconds. Or from another hour that evening, asked
-     * for in [TrailerStudio.EVENING].
+     * What the globe's clock says: Christmas Eve from a quarter past four
+     * in the afternoon, and two hours and a half more by the end of the
+     * shot. The sun goes down at Madrid at ten to six, and the light on the
+     * picture has half gone twenty minutes before it, which is the middle
+     * of the shot. At the pace of a clock nothing on it moves in four
+     * seconds. Or from another hour that day, asked for in
+     * [TrailerStudio.EVENING].
      */
-    private fun evening(song: Double): Long = eveningFrom + hurried(song - shots.first { it.scene == "earth_zoom_in" }.from)
+    private fun evening(shot: TrailerStudio.Shot): (Double) -> Long = { song ->
+        eveningFrom + Math.round((song - shot.from) / (shot.to - shot.from) * EVENING_MS)
+    }
 
     private val eveningFrom: Long by lazy {
-        val (h, m, s) = (System.getenv(TrailerStudio.EVENING) ?: "19:00:00").split(':').map { it.toInt() }
+        val (h, m, s) = (System.getenv(TrailerStudio.EVENING) ?: "16:15:00").split(':').map { it.toInt() }
         at(2026, 12, 24, h, m, s)
     }
 
@@ -428,7 +460,7 @@ class TrailerTest {
      * field was that NOAA measured that day.
      */
     private fun aurora(shot: TrailerStudio.Shot, fromThePole: Boolean) {
-        val clock = if (fromThePole) ::evening else { song -> at(2026, 12, 24, 19, 0) + hurried(song) }
+        val clock = if (fromThePole) evening(shot) else { song -> at(2026, 12, 24, 19, 0) + hurried(song) }
         val (stage, world) = world(clock(shot.from), if (fromThePole) "north" else "here") {
             if (!fromThePole) putFloat(Prefs.LAST_LATITUDE, 64f).putFloat(Prefs.LAST_LONGITUDE, 20f)
         }
@@ -457,8 +489,9 @@ class TrailerTest {
 
     /** Closing in on Spain by night, with the day going down over the ocean beside it. */
     private fun zoomIn(shot: TrailerStudio.Shot) {
-        val (stage, world) = world(evening(shot.from), "here")
-        studio.film(shot, stage, forgets = true, clock = ::evening) { song ->
+        val clock = evening(shot)
+        val (stage, world) = world(clock(shot.from), "here")
+        studio.film(shot, stage, forgets = true, clock = clock) { song ->
             world.zoom = 1f + eased((song - shot.from + 0.5) / (shot.to - shot.from + 1.0)).toFloat()
             studio.inFocus(world)
         }
@@ -493,7 +526,7 @@ class TrailerTest {
             event.recycle()
         }
         val ink = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        studio.film(shot, stage, clock = clock, over = { song, canvas ->
+        studio.film(shot, stage, clock = clock, over = { song, canvas, _ ->
             TOUCHES.firstOrNull { song in it.down - TOUCH_SHOWN..it.up + TOUCH_SHOWN }?.let { one ->
                 val (x, y) = at(one, song.coerceIn(one.down, one.up))
                 val seen = minOf(1.0, (song - one.down + TOUCH_SHOWN) / TOUCH_SHOWN, (one.up + TOUCH_SHOWN - song) / TOUCH_SHOWN)
@@ -517,13 +550,19 @@ class TrailerTest {
     /** A finger down at [down] and up at [up], in seconds: from [degrees] round the world's middle, clockwise from the right, over [over] more of them, [reach] of its radius out. */
     private class Touch(val down: Double, val up: Double, val degrees: Double, val over: Double, val reach: Double)
 
-    /** The hands knocked off their axle, and what is left of them. */
-    private fun breaking(shot: TrailerStudio.Shot) {
-        val clock = onTheSnare(shot, at(2026, 12, 24, 10, 10))
+    /**
+     * The hands knocked off their axle, and what is left of them. With none
+     * on the dial the hour is said under it in digits, that go on counting:
+     * where the picture is to be left standing they are left out. They fall
+     * another way every time, and lie still after one second or after two:
+     * a shot that has not the time for it is taken till one has been quick.
+     */
+    private fun breaking(shot: TrailerStudio.Shot, clock: (Double) -> Long = onTheSnare(shot, at(2026, 12, 24, 10, 10)), quiet: Boolean = false) {
         val stage = studio.open(Face.ANALOG, clock(shot.from), shot.night)
+        if (quiet) stage.app.clockForTest().showDigitalReadout = false
         var gone = false
         studio.film(shot, stage, clock = clock) { song ->
-            if (!gone && song >= shot.from) {
+            if (!gone && song >= shot.from - 1e-6) {
                 gone = true
                 stage.app.clockForTest().knockHandsOff()
             }
@@ -542,8 +581,14 @@ class TrailerTest {
     }
 
     private companion object {
-        /** When in the song the burst's first stroke falls, in seconds: its clock says ten past ten there. */
-        const val FIRST_STROKE = 30.5897
+        /** When in the song the burst's first stroke falls, in seconds: its clock says ten past ten there. In the song as it was cut before the third of its maps it was four strokes sooner. */
+        const val FIRST_STROKE = 34.3397
+
+        /** How many times quicker than it does a dial goes soft. */
+        const val MELTS = 1.6
+
+        /** How much of an evening goes by in a shot of the globe. */
+        const val EVENING_MS = 2.5 * 3_600_000.0
 
         /** From a stroke of the snare to the next, in seconds; and how much faster than a clock one that ticks on it goes. */
         const val STROKE = 0.9375
@@ -557,9 +602,6 @@ class TrailerTest {
 
         /** What goes by on them in the half second there is before a shot. */
         val LEAD_MS = Math.round(TrailerStudio.LEAD_FRAMES / TrailerStudio.FPS * PACE * 1000.0)
-
-        /** The card comes in as the shot does. */
-        const val WEATHER_OPENS_BEFORE = 0.5
 
         /** Taken from the right, pulled down and round to the left, and thrown. Once: it has the rest of the take to come home in. */
         val TOUCHES = listOf(Touch(0.4, 1.15, 20.0, 105.0, 0.62))
@@ -580,6 +622,10 @@ class TrailerTest {
         const val PAST_STOPS = 2.344
         const val PAST_ZOOM_S = 1.25
         const val PAST_HASTE = 12.0
+
+        /** Between which lines of the picture there is what is said under the sky's date. */
+        const val SAID_UNDER_FROM = 1564
+        const val SAID_UNDER_TO = 1660
 
         /** Noon at Thebes on a day of the reign of Tutankhamun. */
         val IN_EGYPT: Long = java.time.Instant.parse("-1331-12-24T10:00:00Z").toEpochMilli()
