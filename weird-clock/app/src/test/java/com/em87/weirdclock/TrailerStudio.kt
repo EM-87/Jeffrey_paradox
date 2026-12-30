@@ -33,17 +33,26 @@ import java.util.Calendar
  * goes on when it is told to. So nothing here is recorded as it happens:
  * an instant is asked for, drawn for as long as it takes, kept, and then
  * the next. And nothing had to be put in the app for it.
+ *
+ * The phone speaks English, or the [tongue] it is given as Android writes one,
+ * `es-rES-`. And what is made in it goes [into] a folder.
  */
-internal class TrailerStudio(private val into: File) {
+internal class TrailerStudio(private val into: File, private val tongue: String = "") {
 
     /**
      * One shot of the song's beat map: its number, what it is of, where in
      * the song it starts and ends, in seconds, and whether it is on the
      * page a phone has at night. A take that is not in the song has no
-     * number.
+     * number. It is filmed with [lead] frames more before it and after than
+     * there are in it, and goes by a name off all that, or by the one it is
+     * [called].
      */
-    class Shot(val number: Int, val scene: String, val from: Double, val to: Double, val night: Boolean = false, val version: Int = 1) {
-        val file: String get() = (if (number > 0) "%02d_%s".format(number, scene) else "extra_$scene") + if (version > 2) "_v$version" else ""
+    class Shot(
+        val number: Int, val scene: String, val from: Double, val to: Double, val night: Boolean = false, val version: Int = 1,
+        val lead: Int = LEAD_FRAMES, private val called: String? = null
+    ) {
+        val file: String
+            get() = called ?: ((if (number > 0) "%02d_%s".format(number, scene) else "extra_$scene") + if (version > 2) "_v$version" else "")
     }
 
     /** A screen of the app, set and dressed for a shot. */
@@ -62,7 +71,7 @@ internal class TrailerStudio(private val into: File) {
     fun open(face: Face, hour: Long, dark: Boolean = false, settle: Long = 3000L, dress: SharedPreferences.Editor.() -> Unit = { }): Stage {
         // The whole of it every time: with only the night added the screen
         // is made again out of whole points, and comes two dots short.
-        RuntimeEnvironment.setQualifiers("w412dp-h732dp-${if (dark) "night" else "notnight"}-420dpi")
+        RuntimeEnvironment.setQualifiers("${tongue}w412dp-h732dp-${if (dark) "night" else "notnight"}-420dpi")
         PreferenceManager.getDefaultSharedPreferences(context).edit().clear()
             .putBoolean(Prefs.OVERLAY_ASKED, true).putBoolean(Prefs.FACE_ASKED, true).putBoolean(Prefs.LOCATION_ASKED, true)
             .putString(Prefs.FACE, face.key)
@@ -92,10 +101,10 @@ internal class TrailerStudio(private val into: File) {
     }
 
     /**
-     * Films [shot] on [stage] into [name]`.mp4`, with half a second more of
-     * it before and after than there is of it in the song, so that whoever
-     * cuts it has something to cut: the shot itself begins at frame
-     * [LEAD_FRAMES].
+     * Films [shot] on [stage] into [name]`.mp4`, with more of it before and
+     * after than there is of it in the song, so that whoever cuts it has
+     * something to cut: the shot itself begins at the frame of its
+     * [Shot.lead].
      *
      * [clock] is the hour there is at each instant of the song, and [each]
      * what is done to the screen besides. The phone's own clock goes on by
@@ -115,12 +124,12 @@ internal class TrailerStudio(private val into: File) {
         val reel = if (stillsOnly) null else Reel(file)
         var gone = 0L
         // Once before it is wanted, for what is only itself the second time it is drawn.
-        TimeKeeper.standingAtForTest = clock(shot.from - LEAD_FRAMES / FPS)
-        each(shot.from - LEAD_FRAMES / FPS)
+        TimeKeeper.standingAtForTest = clock(shot.from - shot.lead / FPS)
+        each(shot.from - shot.lead / FPS)
         draw(stage.app)
         val began = System.nanoTime()
         for (frame in 0 until frames) {
-            val song = shot.from + (frame - LEAD_FRAMES) / FPS
+            val song = shot.from + (frame - shot.lead) / FPS
             val due = Math.floor((frame + 1) * 1000.0 / FPS * pace + 1e-6).toLong()
             TimeKeeper.standingAtForTest = clock(song)
             looper.idleFor(Duration.ofMillis(due - gone))
@@ -135,7 +144,7 @@ internal class TrailerStudio(private val into: File) {
         }
         reel?.close()
         println(
-            "SHOT ${file.name} $frames frames, the shot from $LEAD_FRAMES to ${frames - LEAD_FRAMES}; " +
+            "SHOT ${file.name} $frames frames, the shot from ${shot.lead} to ${frames - shot.lead}; " +
                 "%.0f ms each to make".format((System.nanoTime() - began) / 1e6 / frames)
         )
         return file
@@ -177,7 +186,7 @@ internal class TrailerStudio(private val into: File) {
         val mixed = IntArray(WIDTH * HEIGHT)
         for (frame in 0 until frames) {
             if (reel == null && stills.none { (it * (frames - 1)).toInt() == frame }) continue
-            val song = shot.from + (frame - LEAD_FRAMES) / FPS
+            val song = shot.from + (frame - shot.lead) / FPS
             val (night, glow) = share(song)
             val (light, dusk, lume) = Triple(day(song), dark(song), glowing(song))
             val a = (1 - night)
@@ -199,7 +208,7 @@ internal class TrailerStudio(private val into: File) {
             if (reel == null) keep(page, "%s_%03d".format(shot.file, frame))
         }
         reel?.close()
-        println("SHOT ${file.name} $frames frames, the shot from $LEAD_FRAMES to ${frames - LEAD_FRAMES}")
+        println("SHOT ${file.name} $frames frames, the shot from ${shot.lead} to ${frames - shot.lead}")
     }
 
     private fun keep(picture: Bitmap, name: String) =
@@ -245,6 +254,47 @@ internal class TrailerStudio(private val into: File) {
     /** Puts [value] in what a view keeps to itself under [name]. */
     fun put(thing: View, name: String, value: Any?) =
         thing.javaClass.getDeclaredField(name).run { isAccessible = true; set(thing, value) }
+
+    /**
+     * The planetarium, wound off now by as much as [off] says as the shot
+     * goes, and as close as [zoom] says: at one there are all its planets,
+     * and as near as it goes the year is on its rim.
+     *
+     * It is put at each of those as if it had always been there; or, if it
+     * [travels], it gets to them as it does under an arrow. It knows then
+     * how fast it goes, and draws what goes by too fast to be seen as a
+     * thing that does: a planet as the streak it leaves, and no word on a
+     * day that is over before it can be read. The song's own were filmed
+     * the first way, and any made again has to match the others.
+     *
+     * Nor does it sing, for nobody would hear it, and its rings are lit by
+     * those who do.
+     */
+    fun planetarium(
+        shot: Shot, name: String = shot.file, clock: (Double) -> Long, zoom: (Double) -> Float = { 1f }, travels: Boolean = false,
+        over: (Double, Canvas, Bitmap) -> Unit = { _, _, _ -> }, off: (Double) -> Long
+    ) {
+        val stage = open(Face.HEMISPHERE, clock(shot.from)) { putBoolean(Prefs.SKY_SONG, false) }
+        stage.app.goToForTest(Card.CALENDAR)
+        // It comes in whole and closes in on the year by itself: that is let go by.
+        pass(8000)
+        val sky = checkNotNull(stage.app.orreryCardForTest())
+        // All of the works told of: one that is not breathes, wherever the sky stands.
+        FutureLog.see(PreferenceManager.getDefaultSharedPreferences(stage.app), Future.Stage.entries)
+        val road = sky.javaClass.getDeclaredField("winding").run { isAccessible = true; get(sky) as SkyWinding }
+        var stood = off(shot.from - shot.lead / FPS)
+        film(shot, stage, name, clock = clock, over = over) { song ->
+            put(sky, "orreryZoom", zoom(song))
+            val there = off(song)
+            when {
+                !travels -> sky.turnedBeside = there
+                there == stood -> road.standAt(there)
+                else -> road.goBy(there, A_WHILE_MS) { there.toDouble() }
+            }
+            stood = there
+        }
+        strike(stage)
+    }
 
     /** Puts [stage] away: a phone's worth of maps and discs, which the next one wants the room of. */
     fun strike(stage: Stage) {
@@ -305,10 +355,13 @@ internal class TrailerStudio(private val into: File) {
         const val HEIGHT = 1920
         const val FPS = 60.0
 
-        /** Half a second before the shot, and after it. */
+        /** Half a second before a shot of the song's, and after it. */
         const val LEAD_FRAMES = 30
 
         private const val FRAME_MS = 16L
+
+        /** A journey that is not over by the next frame, which sets off on another. */
+        private const val A_WHILE_MS = 1000L
 
         /** How much light each of a screen's two hundred and fifty-six steps is. */
         private val LIGHT = DoubleArray(256) { Math.pow(it / 255.0, 2.2) }
@@ -339,7 +392,7 @@ internal class TrailerStudio(private val into: File) {
             R.id.s3_duration_group, R.id.sand_start_stop, R.id.sand_freeze
         )
 
-        fun framesOf(shot: Shot): Int = Math.round((shot.to - shot.from) * FPS).toInt() + 2 * LEAD_FRAMES
+        fun framesOf(shot: Shot): Int = Math.round((shot.to - shot.from) * FPS).toInt() + 2 * shot.lead
 
         /** The shots of the song, and the takes that are not in it, off its beat map, which is not kept here. */
         fun shots(map: File): List<Shot> {

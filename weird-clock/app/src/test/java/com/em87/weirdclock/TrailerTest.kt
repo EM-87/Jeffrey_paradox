@@ -311,29 +311,13 @@ class TrailerTest {
 
     // ------------------------------------------------------- the planetarium
 
-    /**
-     * The planetarium, wound off now by as much as [off] says as the song
-     * goes, and as close as [zoom] says: at one there are all its planets,
-     * and as near as it goes the year is on its rim.
-     */
+    /** The planetarium, by a clock that ticks on the snare or one that [stands] — see [TrailerStudio.planetarium]. */
     private fun sky(
         shot: TrailerStudio.Shot, zoom: (Double) -> Float = { 1f }, stands: Long? = null, also: String = "",
         over: (Double, android.graphics.Canvas, android.graphics.Bitmap) -> Unit = { _, _, _ -> }, off: (Double) -> Long
     ) {
         val clock = if (stands != null) { _ -> stands } else onTheSnare(shot, at(2026, 12, 24, 10, 10))
-        val stage = studio.open(Face.HEMISPHERE, clock(shot.from))
-        stage.app.goToForTest(Card.CALENDAR)
-        // It comes in whole and closes in on the year by itself: that is let go by.
-        studio.pass(8000)
-        val sky = checkNotNull(stage.app.orreryCardForTest())
-        val near = ClockView::class.java.getDeclaredField("orreryZoom").apply { isAccessible = true }
-        // All of the works told of: one that is not breathes, wherever the sky stands.
-        FutureLog.see(PreferenceManager.getDefaultSharedPreferences(stage.app), Future.Stage.entries)
-        studio.film(shot, stage, shot.file + also, clock = clock, over = over) { song ->
-            near.setFloat(sky, zoom(song))
-            sky.turnedBeside = off(song)
-        }
-        studio.strike(stage)
+        studio.planetarium(shot, shot.file + also, clock, zoom, over = over, off = off)
     }
 
     /**
