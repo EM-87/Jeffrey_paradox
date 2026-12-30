@@ -31,8 +31,9 @@ import javax.crypto.spec.GCMParameterSpec
  * What is sealed begins with what shape it is in, and is sealed together
  * with that and with what it is of, so that neither can be put in the
  * place of the other. A phone with nowhere safe to keep a key — which is
- * asked of every key made, and not taken for granted — is left with none,
- * and then nothing is kept: see [Castle.keep].
+ * asked of every key made, and of the one there is each time what it sealed
+ * is opened, and not taken for granted — is left with none, and then
+ * nothing is kept: see [Castle.keep] and [Castle.open].
  */
 internal object Rampart {
 
@@ -138,6 +139,19 @@ internal object Rampart {
 
     /** Whether there is a key: whether anything has been sealed since the last time there was nothing. Complains as [open] does. */
     fun hasKey(): Boolean = keys.key() != null
+
+    /**
+     * Whether there is one and the phone says that it is in no safe place:
+     * says so, and not merely says nothing just now. It was in one when it
+     * was made — see [seal] — so this is another Android, or another mind.
+     */
+    fun isAdrift(): Boolean = try {
+        keys.key()?.let { !keys.safe(it) } == true
+    } catch (e: GeneralSecurityException) {
+        false
+    } catch (e: ProviderException) {
+        false
+    }
 
     /** Whether there is one and it is in the security chip, for the settings to say. */
     fun isSafe(): Boolean = try {

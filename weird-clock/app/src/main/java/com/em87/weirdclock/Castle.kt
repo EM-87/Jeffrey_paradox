@@ -74,7 +74,8 @@ internal object Castle {
     /**
      * What is kept, or null for nothing. What the build before the wall
      * left there in the clear is sealed as it is read, or on a phone that
-     * will not seal it, taken away.
+     * will not seal it, taken away; and so is what is sealed with a key
+     * that the phone no longer has in a safe place.
      *
      * What has been touched, or has lost its key, is thrown away; and so is
      * anything in the clear once there is a key, which this clock cannot
@@ -96,7 +97,9 @@ internal object Castle {
         }
         repeat(TRIES) {
             try {
-                if (Rampart.isSealed(bytes)) return Rampart.open(bytes, PLACES).toString(Charsets.UTF_8).trimEnd('\u0000')
+                if (Rampart.isSealed(bytes)) {
+                    return Rampart.open(bytes, PLACES).toString(Charsets.UTF_8).trimEnd('\u0000').also { if (Rampart.isAdrift()) raze(context) }
+                }
                 if (Rampart.hasKey()) throw Rampart.Broken("in the clear")
                 return bytes.toString(Charsets.UTF_8).also { if (!keep(context, it)) raze(context) }
             } catch (e: Rampart.Broken) {

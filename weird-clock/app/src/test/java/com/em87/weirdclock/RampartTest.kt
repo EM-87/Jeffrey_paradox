@@ -259,6 +259,39 @@ class RampartTest {
         assertFalse(castle.exists())
     }
 
+    /**
+     * And one that had a chip and is found to have none any more — a phone
+     * brought up to another Android, that answers otherwise — is the same
+     * from then on: what was sealed is read once more, and then neither it
+     * nor its key is left, which is what the settings say of it.
+     */
+    @Test
+    fun `a chip not to be believed any more keeps nothing either`() {
+        Castle.keep(context, nights().written())
+        keys.safe = false
+        again()
+        assertNotNull("not known even while it runs", home())
+        assertFalse("kept all the same", castle.exists())
+        assertNull("a key left in no safe place", keys.there)
+        assertTrue("and not said", context.getString(R.string.castle_none) in row())
+        again()
+        assertNull("kept all the same", home())
+    }
+
+    /** But one that does not say just now where its key is, is not one that has lost it. */
+    @Test
+    fun `a chip that will not say where the key is just now is given time`() {
+        for (says in listOf(java.security.ProviderException("busy"), java.security.GeneralSecurityException("busy"))) {
+            Castle.keep(context, nights().written())
+            keys.saysOfWhere = says
+            again()
+            assertNotNull("not known", home())
+            assertTrue("taken away", castle.exists())
+            assertNotNull("its key with it", keys.there)
+            keys.saysOfWhere = null
+        }
+    }
+
     /** The settings say that it is sealed, and where the key is. */
     @Test
     fun `the settings say where the key is`() {

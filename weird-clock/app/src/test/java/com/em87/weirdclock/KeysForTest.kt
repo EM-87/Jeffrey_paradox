@@ -10,7 +10,7 @@ import javax.crypto.SecretKey
  * no such thing; and [gone] is for afterwards. With it, what is written
  * down is written there and then, and not on a thread of its own.
  */
-internal class KeysForTest(private val safe: Boolean = true) : Rampart.Keys {
+internal class KeysForTest(var safe: Boolean = true) : Rampart.Keys {
 
     var there: SecretKey? = null
 
@@ -41,7 +41,13 @@ internal class KeysForTest(private val safe: Boolean = true) : Rampart.Keys {
         there = null
     }
 
-    override fun safe(key: SecretKey): Boolean = safe
+    /** What it says instead when it is asked where the key is, if anything. */
+    var saysOfWhere: Exception? = null
+
+    override fun safe(key: SecretKey): Boolean {
+        saysOfWhere?.let { throw it }
+        return safe
+    }
 
     companion object {
         private val phones = Rampart.keys
