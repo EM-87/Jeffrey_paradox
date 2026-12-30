@@ -1378,6 +1378,8 @@ object OrreryDial {
         // Rarer than anything else that can be said of a day: the six in
         // one chord, twenty times in six thousand years.
         KeplerVoices.chordOn(SkySong.dayOf(atMs))?.let { return chordName(resources, it, latin) }
+        // Or the day a comet fell on Jupiter.
+        Blow.on(CivilDays.dayOf(atMs, zoneOffsetMs))?.let { return resources.getString(it.nameKey) }
         // Before the sky events, because a comet at its closest is rarer
         // than anything on that list — which includes the full moon, and
         // a full moon would shut the comet up one time in four.
@@ -1436,6 +1438,7 @@ object OrreryDial {
             SkyEvents.Kind.COMET -> resources.getString(R.string.sky_comet)
             SkyEvents.Kind.FULL_MOON -> resources.getString(R.string.sky_full_moon)
             SkyEvents.Kind.NEW_MOON -> resources.getString(R.string.sky_new_moon)
+            SkyEvents.Kind.IMPACT -> resources.getString((event.blow ?: Blow.SHOEMAKER_LEVY).nameKey)
             SkyEvents.Kind.OPPOSITION -> resources.getString(
                 R.string.sky_opposition,
                 resources.getString(nameKeyOf(event.body ?: Orrery.Body.MARS))
@@ -1510,6 +1513,8 @@ object OrreryDial {
         SkyEvents.Kind.COMET -> resources.getString(R.string.lat_comet)
         SkyEvents.Kind.FULL_MOON -> resources.getString(R.string.lat_full_moon)
         SkyEvents.Kind.NEW_MOON -> resources.getString(R.string.lat_new_moon)
+        // All of them since the last date there is in Latin.
+        SkyEvents.Kind.IMPACT -> nameOf(resources, event)
         SkyEvents.Kind.OPPOSITION -> resources.getString(
             R.string.lat_opposition,
             resources.getString(latinNameOf(event.body ?: Orrery.Body.MARS))

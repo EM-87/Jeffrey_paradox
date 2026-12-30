@@ -497,6 +497,12 @@ class SettingsActivity : AppCompatActivity() {
                 playTestBells()
                 return true
             }
+            // To the sky, which sets out as soon as it is there to be seen.
+            if (preference.key == Prefs.ALL_OF_TIME) {
+                MainActivity.allOfTimeAsked = true
+                startActivity(MainActivity.door(requireContext()))
+                return true
+            }
             // To the clock, which does it as soon as it is looked at. One
             // whose time runs at its own pace has none of it to rehearse.
             if (preference.key == Prefs.NEW_YEAR_REHEARSE) {
@@ -769,6 +775,12 @@ class SettingsActivity : AppCompatActivity() {
                 preferenceManager.sharedPreferences?.let {
                     DigitLook.printed(DigitStyle.of(it))
                 } ?: true
+            }
+            // Switched off, the sky it was told of goes with it: what the
+            // weather was doing says where the phone was.
+            findPreference<SwitchPreferenceCompat>(Prefs.WEATHER)?.setOnPreferenceChangeListener { _, on ->
+                if (on == false) WeatherStore.forget(requireContext())
+                true
             }
             // The planets' loudness, under them and heard as it is moved.
             follows(Prefs.SKY_SONG, Prefs.SKY_SONG_VOLUME)
@@ -1405,7 +1417,7 @@ class SettingsActivity : AppCompatActivity() {
             //
             // The row reads and writes the key's own file rather than the
             // shared one the rest of this screen uses (see
-            // [IftttStore.FILE]). It had already read its text from the
+            // [PhoneOnly.FILE]). It had already read its text from the
             // shared file by the time it got here, so it is handed the real
             // one; and it says what it now holds as soon as a key is typed,
             // not on the next visit.
@@ -1448,12 +1460,18 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
             // And where it lives, as far as it has learnt: how many nights,
-            // how sure, and whether it knows the home's network — never
-            // where, on a screen anybody holding the phone can read.
-            findPreference<Preference>("pref_residence_seen")?.summary = residenceSummary()
+            // how sure, whether it knows the home's network and how many
+            // places it has in mind — never where, on a screen anybody
+            // holding the phone can read — and the way to have it forget
+            // the lot.
+            showResidence()
+            findPreference<Preference>("pref_residence_seen")?.setOnPreferenceClickListener {
+                offerToForget()
+                true
+            }
             findPreference<SwitchPreferenceCompat>(Prefs.RESIDENCE)?.setOnPreferenceChangeListener { _, on ->
-                if (on == false) Residence.forget(requireContext())
-                findPreference<Preference>("pref_residence_seen")?.summary = residenceSummary(on == true)
+                if (on == false) forgetWhere()
+                showResidence(on == true)
                 true
             }
             updateBackupFolderSummary()
@@ -1733,25 +1751,53 @@ class SettingsActivity : AppCompatActivity() {
                 .show()
         }
 
+        /** The row that says what has been learnt of where the phone lives, and is pressed to forget it when there is something. */
+        private fun showResidence(on: Boolean = Residence.learning(requireContext())) {
+            val row = findPreference<Preference>("pref_residence_seen") ?: return
+            val learned = if (on) Residence.learned(requireContext()) else null
+            row.summary = residenceSummary(learned)
+            row.isSelectable = learned != null && learned.count > 0
+        }
+
         /**
          * What has been learnt of where the phone lives — see [Residence]:
-         * nothing while it is not learning; how far along it is; or home,
-         * how many nights it stands on and how sure, and whether its
-         * network is known. [on] is the switch as it is about to be.
+         * null while it is not learning; how far along it is; or home, how
+         * many nights it stands on and how sure, and whether its network is
+         * known; of how many places; and how they are kept — see [Rampart].
          */
-        private fun residenceSummary(on: Boolean = Residence.learning(requireContext())): String {
-            if (!on) return getString(R.string.pref_residence_off)
-            val learned = Residence.learned(requireContext())
+        private fun residenceSummary(learned: Residence.Learned?): String {
+            if (learned == null) return getString(R.string.pref_residence_off)
+            if (learned.count == 0) return getString(R.string.pref_residence_nothing)
             val home = learned.home
-            return when {
-                learned.count == 0 -> getString(R.string.pref_residence_nothing)
+            val said = when {
                 home == null -> getString(
                     R.string.pref_residence_learning,
-                    (learned.best?.nights ?: 0).coerceAtMost(Residence.MIN_NIGHTS), Residence.MIN_NIGHTS, learned.count
+                    (learned.best?.nights ?: 0).coerceAtMost(Residence.MIN_NIGHTS), Residence.MIN_NIGHTS
                 )
                 learned.networks.isEmpty() -> getString(R.string.pref_residence_found, home.nights, Math.round(home.accuracyM).toInt())
                 else -> getString(R.string.pref_residence_found_network, home.nights, Math.round(home.accuracyM).toInt())
             }
+            val how = if (Castle.kept(requireContext()) && Rampart.isSafe()) R.string.castle_chip else R.string.castle_none
+            return getString(R.string.pref_residence_places, said, learned.count, getString(how))
+        }
+
+        /** Asked once, because there is no undoing it. */
+        private fun offerToForget() {
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.residence_forget_title)
+                .setMessage(R.string.residence_forget_message)
+                .setPositiveButton(R.string.residence_forget) { _, _ ->
+                    forgetWhere()
+                    showResidence()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+
+        /** The places it has slept at, and the last it was told to work from, which was most likely one of them. */
+        private fun forgetWhere() {
+            Residence.forget(requireContext())
+            Whereabouts.forget(requireContext())
         }
 
         /** The key row's summary: whether there is one, then what it is for. */

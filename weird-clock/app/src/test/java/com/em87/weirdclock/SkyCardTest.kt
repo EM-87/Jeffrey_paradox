@@ -4,6 +4,7 @@ import android.view.MotionEvent
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -94,12 +95,15 @@ class SkyCardTest {
     fun `the sky card has something to tidy it with`() {
         Robolectric.buildActivity(MainActivity::class.java).use { c ->
             c.setup()
-            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            // Until the planets are there: it was a clock's hands that fell
+            // here, on a card that has none to be seen.
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
             val sky = c.get().orreryCardForTest()!!
             assertTrue("no toolbox is offered before there is a mess to tidy",
                 !c.get().orreryToolboxShowing())
             sky.knockHandsOff()
-            assertTrue("nothing fell", sky.isDisarranged())
+            assertEquals("nothing fell, or more than there is", 10, sky.debrisForTest().count { it.kind == DialDebris.Kind.PLANET })
+            assertEquals("a clock's hands fell off a sky", 10, sky.debrisForTest().size)
             c.get().showReassembleForTest()
             assertTrue(
                 "the planets are on the floor and there is nothing to pick them up with",

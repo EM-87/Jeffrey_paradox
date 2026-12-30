@@ -9,7 +9,6 @@ import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import androidx.preference.PreferenceManager
 import kotlin.math.exp
 import kotlin.math.ln
 
@@ -221,11 +220,10 @@ class Ambience(private val context: Context) : SensorEventListener {
 
     /** The sun's height where the phone was last found, in degrees; straight up from the zone's own meridian at forty degrees north with none. */
     private fun sunHeight(): Double {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val here = Whereabouts.written(context)
         val now = TimeKeeper.nowMs()
-        val lat = prefs.getFloat(Prefs.LAST_LATITUDE, Float.NaN).toDouble().takeUnless { it.isNaN() } ?: FALLBACK_LATITUDE
-        val lon = prefs.getFloat(Prefs.LAST_LONGITUDE, Float.NaN).toDouble().takeUnless { it.isNaN() }
-            ?: (java.util.TimeZone.getDefault().getOffset(now) / 3_600_000.0 * 15.0)
+        val lat = here?.latitude ?: FALLBACK_LATITUDE
+        val lon = here?.longitude ?: (java.util.TimeZone.getDefault().getOffset(now) / 3_600_000.0 * 15.0)
         val sun = Hemisphere.subsolar(now)
         val cosZ = Hemisphere.cosZenith(lat, Hemisphere.wrap(lon - sun[1]), sun[0])
         return Math.toDegrees(Math.asin(cosZ.coerceIn(-1.0, 1.0)))

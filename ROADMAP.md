@@ -2726,8 +2726,8 @@ Lo que queda, y lo que conviene saber:
     décima, y acelerando.
   - Baja como si el cristal fuera una lámina y no estuviera torneado: con un 10 % por caer está al 36 % de la altura,
     y en uno de verdad estaría al 49 % y se vaciaría de golpe al final.
-- **Propuesto, no hecho**: arena nueva, por volumen, con su embudo, su ángulo y su chorro en caída libre, y rayas de
-  minutos en el cristal.
+- **Propuesto entonces, y hecho en la 40.44**: arena nueva, por volumen, con su embudo, su ángulo y su chorro en caída
+  libre, y rayas de minutos en el cristal.
 
 Rotas a propósito 52 cosas de lo nuevo, ocho no las notaba ninguna prueba al principio. Seis tienen ya la suya: que al
 girar el teléfono de verdad la ayuda siga donde iba, y con las palabras al lado del reloj… Las otras dos no las notaba
@@ -2815,3 +2815,182 @@ Lo que queda, y lo que conviene saber:
 - **Los widgets** no llevan estrellas ni luz de noche: detrás tienen el fondo de pantalla, no el espacio.
 - **Lo siguiente**: el informe para el tráiler (de dónde sale la hora y qué animaciones van por su cuenta), que es solo
   leer. Después, el planetario desde el nacimiento del universo hasta su final.
+
+## Arena de verdad, y agujas que descansan: la 40.44 (29 de diciembre)
+
+> Lo que tú prefieras. *(Sobre rehacer la arena antes de grabarla para el tráiler.)*
+
+- **La arena va por volumen**, como en un cristal torneado: con un 10 % por caer está donde estaría en uno de verdad, y al
+  final se vacía de golpe. La cuenta sigue saliendo, sin perder un grano.
+- **Embudo arriba y montón abajo a 34 grados**, los mismos en una cuenta de un minuto que en una de una hora. Antes eran 41
+  y 11.
+- **Cae en lo que se tarda en caer**: 47 milímetros en una décima de segundo, y acelerando. Antes eran casi tres segundos.
+- **Hay rayas de minutos en el cristal.**
+- **Inclinada resbala hasta que se tiene; de lado se para y lo dice; dada la vuelta, lo que había caído es lo que queda.**
+- **Los relojes de arena pequeños**, el del widget y el que flota, también van por volumen: tenían el nivel de una lámina.
+
+> No vendrían mal tomas al menos de las manecillas rompiéndose tampoco.
+
+- **Las agujas caídas se quedan quietas.** Mirando esa toma a cámara lenta se vio que no paraban nunca: temblaban tres
+  puntos de pantalla por fotograma, y la esfera se pintaba sesenta veces por segundo para eso, mientras hubiera una en el
+  suelo. Ahora cada pieza pesa, hace palanca y roza como la suya: todas abajo en 0,67 segundos y quietas en 1,3.
+- **Al inclinar el teléfono más de tres grados despiertan** y van adonde toca. Quietas no gastan nada.
+- Comprobado con siete mil caídas en cajas de cinco formas: todas descansan, la más lenta en 4,4 segundos, y ninguna se
+  sale.
+
+Y un fallo que solo se veía del 29 al 31 de cada mes: **la ayuda del calendario tocaba el día 28**, que esos días ya ha
+pasado, y no se abría nada.
+
+Rotas a propósito 17 cosas de lo nuevo. Tres no las notaba ninguna prueba al principio y ya tienen la suya.
+
+Suite entera: 3046 pruebas, 0 fallos. Lint: 0 errores y 117 avisos, como en la 40.43. APK 40.44 (versión 225), 9 678 851 bytes, md5
+`86a69560d7e6d9add78e106160c93406`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **Aún no la ha visto ningún teléfono.** Aquí, un fotograma con diecisiete piezas en el suelo cuesta una décima de
+  milisegundo.
+- **Las 27 tomas del tráiler están grabadas**, con el modo demo en su rama (`trailer-demo`): nada de eso está en la app.
+- **Lo siguiente**: el planetario desde el nacimiento del universo hasta su final.
+
+## Todo el tiempo que hay: la 40.45 (29 de diciembre)
+
+> Es una locura, pero estaría bien incluir tiempo prehistórico en orrery, es decir, llegar hasta el nacimiento del
+> universo, lógicamente pasada la prehistoria necesitaríamos una progresión del tiempo logarítmica, ya que pasamos a mover
+> millones de años […] pero también deberíamos hacer el final de la vida del universo, viendo cómo el Sol se apaga y se
+> transforma en enana […] y sería un buen toque, que al llegar al final o al principio, se reiniciara como marca la teoría
+> vigente, es decir, empieza en blanco, y acaba en negro.
+
+- **Pasado el último siglo, la flecha sigue.** Dieciocho paradas hacia atrás, hasta el principio, y doce hacia delante,
+  hasta que no queda nada. Entre una y la siguiente los años van por proporciones: de 300 000 a 66 millones es un paso.
+- **Alrededor hay un anillo de puntos que es todo el tiempo**: hoy arriba, el pasado a la izquierda, el futuro a la
+  derecha, y los dos extremos se tocan abajo. Se toca un punto y va; se lleva con el dedo y va detrás. El Sol trae a casa.
+- **Con la flecha mantenida se da la vuelta entera en 29 segundos**, más despacio en cada parada para que se lea.
+- **Empieza en blanco y acaba en negro, y del negro se pasa al blanco.** Pero eso no lo dice la teoría aceptada: es una
+  conjetura de Penrose, y el texto de esa parada lo cuenta así.
+- **Cada parada se ve y se cuenta.** El mundo al que le pasa algo se acerca como un globo con su propio mapa: el choque que
+  hizo la Luna, la roca del Yucatán sobre la costa de entonces, el Sol gigante que se va comiendo planetas.
+- **Los mapas** de hace 540 y 66 millones de años son de una reconstrucción publicada, y la app dice de quién. Los de Marte,
+  Mercurio, la Luna y Júpiter, de la NASA. Los demás son inventados, porque no hay de dónde sacarlos.
+- **Dónde está**: en el globo, tarjeta de los planetas: con las flechas, pasado el último siglo; en Ajustes › Sistema
+  solar › «Todo el tiempo»; y en la ayuda, que lo enseña.
+
+> Hay también meteoritos famosos impactando con otros planetas del sistema solar, debería hacerte un repaso histórico
+> preciso.
+
+- **El repaso está en [`docs/TIEMPO.md`](docs/TIEMPO.md)**: cada suceso con su fecha, su fuente y lo que se discute.
+- **Los cinco choques que tienen día** están en el calendario: Tunguska (1908), el cometa Shoemaker-Levy 9 contra Júpiter
+  (1994), el que encontró un aficionado en Júpiter (2009), Cheliábinsk (2013) y el que notó un robot en Marte (2021). Al
+  llegar a ese día se ve caer. Las flechas se paran en 1908 y en 1994.
+- **Los once trozos mayores del cometa caen a sus horas**, con la semana en cuatro segundos, y dejan las marcas a la escala
+  de las fotos del Hubble. Lo que no es de verdad es el giro: Júpiter daría trece vueltas en esos cuatro segundos.
+
+Y un fallo viejo que salió con esto: **al sacudir el planetario caían tres agujas de reloj invisibles**, y los planetas se
+posaban en ellas.
+
+Rotas a propósito 30 cosas de lo nuevo. Tres no las notaba ninguna prueba al principio y ya tienen la suya.
+
+Suite entera: 3 109 pruebas, 0 fallos. Lint: 0 errores y 117 avisos. APK 40.45 (versión 226), 9 902 560 bytes, md5
+`c92adb3740537f77c1eedc07beaeb5ff`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **Aún no la ha visto ningún teléfono.** Aquí, pintar un globo de esos cuesta menos de un milisegundo; en el M31 está por
+  medir.
+- **En horizontal, y al lado del globo**, no hay sitio debajo para el texto: sale sobre el cielo y se va a los trece
+  segundos. Si se toca el mundo, vuelve.
+- **La vida del Sol y la de las estrellas** salen de un cálculo cada una; hay otros, y dan fechas algo distintas.
+
+## Qué sabe el reloj de dónde vives: la 40.46 (29 de diciembre)
+
+> Si te quedas sin diversión igual es hora de ir empezando con el módulo ETA para dejarlo listo para la auditoría de
+> seguridad.
+
+Para saber si el teléfono duerme en casa, el reloj aprende dónde vive. Esta versión no enseña nada nuevo: guarda menos,
+durante menos tiempo, y no deja que salga del teléfono.
+
+- **Ya no guarda posiciones.** Antes apuntaba las de cuatro meses, con todos sus decimales. Ahora mira cada una, apunta en
+  qué sitio cae y la suelta. De cada sitio quedan su manzana, cuántas noches y el último día: una semana son 91 bytes.
+- **Donde solo estás de día no se guarda.** Ni el trabajo ni el médico: un sitio empieza con una noche.
+- **A los treinta días sin volver a un sitio, se olvida**, aunque nadie abra el reloj y aunque el teléfono estuviera apagado
+  ese día. Lo mismo con el tiempo que hacía, que también dice dónde estabas.
+- **Nada de eso va en ninguna copia.** La última posición, al metro, y el tiempo iban en la que Android manda a la cuenta de
+  Google; la posición, además, en la del propio reloj. Ahora están en un archivo que no se copia, y la posición, redondeada
+  a un kilómetro. Eso mueve una puesta de sol dos o tres segundos.
+- **Al apagar el tiempo se borra el que había.** El código decía que lo hacía, y no lo hacía.
+- **La nota de un fallo** decía que nada de ella salía del teléfono, y también iba en la copia de Google. Ya no.
+- **Dónde está**: en las opciones demasiado avanzadas, «Dónde vives» dice cuántos sitios recuerda. Al tocarla, ofrece
+  olvidarlo todo.
+- **Adelantar la hora a mano para probar no borra nada**: los días los cuenta el reloj interno del teléfono, que no se puede
+  cambiar. Si a la semana la hora sigue donde la pusiste, se la cree.
+
+Rotas a propósito 45 cosas de lo nuevo. Cinco no las notaba ninguna prueba al principio y ya tienen la suya.
+
+Probada en un teléfono emulado con Android 11, puesta encima de una 40.45 que ya sabía dónde vivía. La posición, el tiempo y
+la clave de IFTTT ya no están en la copia que se lleva Android, y la casa sigue siendo la misma. Ahí salieron dos fallos que
+ninguna prueba había visto, y están arreglados: la nota de un fallo seguía en la copia hasta que alguien la leyera, y para
+avisar de lo que caduca Android se tomaba hasta veintidós días más. Ahora, una hora.
+
+Suite entera: 3 132 pruebas, 0 fallos. Lint: 0 errores y 117 avisos. APK 40.46 (versión 227), 9 910 736 bytes, md5
+`e257936a658cdb1a8003a59ea24e8a16`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **Aún no la ha visto ningún teléfono de verdad.** Al instalarla encima, lo aprendido se conserva: se pasa a la forma nueva
+  y lo viejo se borra.
+- **Más de treinta días fuera de casa** y la olvida. La vuelve a aprender en tres noches, o en más si se ha dormido semanas
+  en otro sitio.
+- **En una mudanza**, la casa vieja lo sigue siendo 17 noches, y la nueva lo es a partir de la 29.
+- **La posición con la que trabaja no caduca** a los treinta días, solo cambia: sin ella, los widgets de quien no abre el
+  reloj se quedarían sin tiempo y sin atardecer. **Por decidir** si aun así debe caducar.
+- **Si se fuerza la detención de la app**, Android no la deja hacer nada hasta que se abra. Borrar lo caducado espera a eso.
+- **En las copias siguen yendo** las alarmas, los recordatorios, el cumpleaños y el ciclo. **Por decidir** si el ciclo debe
+  quedarse en el teléfono.
+
+## Una muralla: la 40.47 (30 de diciembre)
+
+> El castillo es un módulo aislado. El resto de la app solo conoce tres operaciones: guardar, abrir y borrar todo.
+
+Desde la 40.46, lo que el reloj sabe de dónde vives no sale del teléfono. Ahora, además, va cifrado. Es la segunda capa de tu
+castillo, y esta versión no trae nada más.
+
+- **La llave no sale del chip de seguridad.** El archivo, copiado a otro teléfono o en manos de cualquiera, no dice nada: ni
+  siquiera cuántos sitios hay, porque ocupa lo mismo uno que siete.
+- **Con un solo byte cambiado no se abre nada.** Se borra y se vuelve a aprender en tres noches. El reloj, mientras, funciona
+  igual.
+- **Al olvidar se destruye también la llave**, así que una copia vieja del archivo tampoco se abriría.
+- **Sin nada aprendido no hay ni archivo ni llave.**
+- **Un teléfono sin zona segura no guarda nada.** Lo aprendido dura lo que el reloj esté en marcha. «Dónde vives», en las
+  opciones demasiado avanzadas, dice cuál es tu caso.
+- **El segundero no espera al chip**, que tarda lo suyo: se le pregunta aparte.
+- **El cifrado es AES-256-GCM, el que trae Android**, y no una biblioteca nueva. Tu documento ponía Tink como ejemplo; el de
+  amenazas pide las menos dependencias posibles.
+
+Rotas a propósito 31 cosas de lo nuevo. Todas se notaron; una, solo después de corregir la prueba que debía notarla, que no tenía nada que borrar.
+
+En un teléfono emulado (Android 11), con las noches que dejaba la 40.45 y la 40.46 puesta encima:
+
+- **Al instalar esta**, lo aprendido queda cifrado: ni una palabra legible en el archivo, nada en claro en ningún otro, y su llave
+  en el almacén de Android. Cerrado y vuelto a abrir, el reloj sigue sabiendo dónde vives. Al olvidar desaparecen el archivo y la
+  llave. Ese teléfono no tiene chip, así que para esta parte llevaba un reloj hecho aparte, que se cree cualquier llave.
+- **Con el reloj de verdad**, el mismo teléfono no guarda nada: sabe dónde vives mientras está en marcha, y al cerrarlo y abrirlo
+  empieza de cero.
+- **Así se vio el último fallo:** un teléfono que dejara de tener zona segura habría seguido guardando, mientras «Dónde vives»
+  decía que no. Ahora lee lo que había por última vez y borra el archivo y la llave.
+
+Suite entera: 3 153 pruebas, 0 fallos. Lint: 0 errores y 117 avisos. APK 40.47 (versión 228), 9 916 732 bytes, md5
+`d0db11b83289a5380a825f70532df62e`, firmado con la misma clave de siempre (CN=Weird Clock, O=EM-87).
+
+Lo que queda, y lo que conviene saber:
+
+- **El castillo estaba previsto para enero**, después de los idiomas. Por eso va en una versión aparte: quien no quiera
+  adelantarlo se queda en la 40.46 y no pierde nada.
+- **Al pasar de la 40.46 a esta** la casa se conserva: se cifra en cuanto se instala.
+- **Ningún chip de verdad la ha probado todavía.** Si el del teléfono falla, el reloj espera tres días, borra lo que no puede
+  abrir y vuelve a aprender.
+- **La posición con la que trabaja**, redondeada a un kilómetro, sigue sin cifrar en el archivo que no se copia: la leen los
+  widgets a cada rato. **Por decidir**, junto con si debe caducar.
+- **Anotado para después del segundo vídeo: una aguja caída puede quedarse de pie sobre la punta.** Se vio al grabar el
+  tráiler. Lo que no se mueve en un cuarto de segundo se da por dormido, y una aguja casi en equilibrio no se mueve
+  (`DialDebris.kt`). Primero, la prueba: de pie y con un grado de inclinación tiene que acabar tumbada, sin que vuelvan a
+  temblar las que ya descansan.

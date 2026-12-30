@@ -66,7 +66,7 @@ class IftttStoreTest {
 
     /** The key's own file, read directly rather than through the store. */
     private val ownFile: android.content.SharedPreferences
-        get() = context.getSharedPreferences(IftttStore.FILE, android.content.Context.MODE_PRIVATE)
+        get() = PhoneOnly.prefs(context)
 
     /** A key where every build before this one kept it. */
     private fun keyInTheSharedFile() {

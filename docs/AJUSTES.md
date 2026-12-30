@@ -1,15 +1,15 @@
 # Ajustes de Weird Clock: quién los lee y qué pruebas los nombran
 
-Generado del código el 28 de diciembre de 2026 (versión 40.43). Una fila por clave de `Prefs`:
+Generado del código el 30 de diciembre de 2026 (versión 40.47). Una fila por clave de `Prefs`:
 si sale en las pantallas de Ajustes, qué archivos de la app la leen, y en cuántos archivos de prueba aparece.
 Una prueba que la nombra no garantiza que pruebe todos sus cruces; una sin ninguna es un hueco seguro.
 
-Claves: 183. Sin ninguna prueba que las nombre: 15.
+Claves: 184. Sin ninguna prueba que las nombre: 15.
 
 | Clave | En Ajustes | La leen | Pruebas |
 | --- | --- | --- | --- |
-| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 113 |
-| `pref_face_asked` | no | MainActivity | 122 |
+| `pref_face` | sí | Face, FaceRow, MainActivity, SettingsActivity | 116 |
+| `pref_face_asked` | no | MainActivity | 127 |
 | `pref_visit_over` | no | Backup, FaceRow, MainActivity | 0 |
 | `pref_electron_fit` | no | ElectronActivity | 0 |
 | `pref_volume_hints` | no | MainActivity | 1 |
@@ -77,7 +77,7 @@ Claves: 183. Sin ninguna prueba que las nombre: 15.
 | `pref_hemisphere_sun` | sí | Face, MainActivity, WidgetRenderer | 2 |
 | `pref_hemisphere_moon` | sí | Face, MainActivity, SettingsActivity, WidgetRenderer | 3 |
 | `pref_hemisphere_moonlight` | sí | Face, MainActivity | 1 |
-| `pref_hemisphere_stars` | sí | Face, MainActivity | 1 |
+| `pref_hemisphere_stars` | sí | Face, GestureHelp, MainActivity | 1 |
 | `pref_hemisphere_alarms` | sí | Face, MainActivity, SettingsActivity | 3 |
 | `pref_hemisphere_clouds` | sí | CloudStore, Face, SettingsActivity | 13 |
 | `pref_hemisphere_clouds_kind` | sí | CloudStore, Face, SettingsActivity | 8 |
@@ -91,6 +91,7 @@ Claves: 183. Sin ninguna prueba que las nombre: 15.
 | `pref_planets_volume` | sí | Face, MainActivity, SettingsActivity | 4 |
 | `pref_sky_song_volume` | no | — | 1 |
 | `pref_orrery_future` | sí | Face, FutureLog, SettingsActivity | 4 |
+| `pref_all_of_time` | sí | Face, SettingsActivity | 2 |
 | `pref_future_seen` | no | FutureLog | 2 |
 | `pref_future_works` | sí | Face, SettingsActivity | 2 |
 | `pref_calendar_numerals` | sí | Face | 4 |
@@ -98,7 +99,7 @@ Claves: 183. Sin ninguna prueba que las nombre: 15.
 | `pref_calendar_numerals_sundial` | sí | Face | 3 |
 | `pref_pedestal_asked_again` | no | — | 0 |
 | `pref_comets` | sí | Face, GestureHelp, MainActivity, OrreryWidgetProvider | 6 |
-| `pref_hand_shadows` | sí | ClockWidgetProvider, Face, MainActivity, SettingsActivity, WidgetRenderer | 4 |
+| `pref_hand_shadows` | sí | ClockWidgetProvider, Face, MainActivity, SettingsActivity, WidgetRenderer | 5 |
 | `pref_glass_glint` | sí | Face, MainActivity | 2 |
 | `pref_soft_watch` | sí | Face, MainActivity, SettingsActivity | 2 |
 | `pref_light_sensor` | sí | Face, SettingsActivity | 2 |
@@ -143,8 +144,8 @@ Claves: 183. Sin ninguna prueba que las nombre: 15.
 | `pref_advanced` | sí | SettingsActivity | 2 |
 | `pref_time_speed` | sí | AlarmScheduler, BellScheduler, MainActivity, SettingsActivity | 3 |
 | `pref_solar_time` | sí | MainActivity | 3 |
-| `pref_last_longitude` | no | Ambience, DayNight, MainActivity, Whereabouts | 16 |
-| `pref_last_latitude` | no | Ambience, DayNight, Whereabouts | 16 |
+| `pref_last_longitude` | no | Backup, Whereabouts | 16 |
+| `pref_last_latitude` | no | Backup, Whereabouts | 16 |
 | `pref_mark_colors` | sí | DayNight, Face, SettingsActivity | 4 |
 | `pref_location_asked` | no | Backup, MainActivity | 1 |
 | `pref_residence` | sí | Residence, SettingsActivity | 3 |
@@ -169,7 +170,7 @@ Claves: 183. Sin ninguna prueba que las nombre: 15.
 | `pref_world_cities` | sí | Face, SettingsActivity | 3 |
 | `pref_world_tz` | no | WorldClocks | 1 |
 | `pref_world_tzs` | no | SettingsActivity, WorldClocks | 9 |
-| `pref_dial_shape` | sí | DialSettings, Face, WidgetRenderer | 3 |
+| `pref_dial_shape` | sí | DialSettings, Face, WidgetRenderer | 4 |
 | `pref_alarm_style` | sí | AlarmCards, Face | 4 |
 | `pref_bell_style_sundial` | sí | Face, SettingsActivity | 2 |
 | `pref_countdown_result` | no | Backup, CountdownService, MainActivity | 1 |
@@ -190,7 +191,7 @@ Claves: 183. Sin ninguna prueba que las nombre: 15.
 | `pref_past_days` | sí | Face, MainActivity | 3 |
 | `pref_timer_on_dial` | no | MainActivity | 2 |
 | `pref_selected_hours` | no | MainActivity, WidgetRenderer | 1 |
-| `pref_overlay_asked` | no | Backup, MainActivity | 122 |
+| `pref_overlay_asked` | no | Backup, MainActivity | 127 |
 
 ## Sin ninguna prueba que las nombre
 

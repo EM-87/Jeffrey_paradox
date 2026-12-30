@@ -57,6 +57,14 @@
          with the slider two taps in on the advanced page: so it is here. -->
     <PreferenceCategory android:title="@string/category_orrery">
 
+        <!-- What the arrows by its date go on into, past the last of their
+             centuries: from here in one go, for whoever would never have
+             held one for as long as that. -->
+        <Preference
+            android:key="pref_all_of_time"
+            android:summary="@string/pref_all_of_time_summary"
+            android:title="@string/pref_all_of_time_title" />
+
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="pref_sky_song"

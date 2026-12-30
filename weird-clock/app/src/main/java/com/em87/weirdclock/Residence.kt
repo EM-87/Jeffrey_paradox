@@ -19,8 +19,7 @@ import java.io.File
  * el wifi doméstico por BSSID, o inmovilidad prolongada, conexión al
  * cargador…"
  *
- * What it goes on, all of it kept on the phone, in a file Android's own
- * backup never takes, and none of it sent anywhere: every fix the phone
+ * What it goes on, none of it sent anywhere: every fix the phone
  * already had when the clock was looked at — see [Whereabouts.lastKnown]
  * — and every fix any other app paid for while the clock was in front,
  * through the passive provider, which costs no radio of ours; the hour of
@@ -31,28 +30,34 @@ import java.io.File
  * says about itself, its router's addresses and its name servers — kept
  * only as a hash salted with a number made on this phone.
  *
+ * What is kept of all that is another matter, and is as little as will
+ * do: no fix, ever, but the few places it has slept at, to within a block,
+ * and a place nobody goes back to in thirty days is struck out — see
+ * [Places]. It lies where no backup takes it, sealed with a key the
+ * phone's security chip keeps — see [Castle].
+ *
  * What it does not go on: what other apps keep of where the phone has
  * been, which Android lets no app read of another's; and anybody who sells
  * where people are.
  *
  * How it decides: each fix is a guess at being at home, starting from how
  * likely anybody is to be at home at that hour — [byHour] — and moved by
- * the charger and the stillness, as odds. The fixes are gathered into
- * places, a fix joining a place when it lies within [RADIUS_M], the radius
- * a household moves about in, of the place's middle, widened by how sure
- * both are of where they are, so that a coarse fix two kilometres wide and
- * one from a satellite are each held to what they can say. A place scores
- * for every night it was slept at — a day, noon to noon, whose best guess
- * there is [NIGHT_P] or more — that guess, halved for every
- * [HALF_LIFE_DAYS] it is in the past, so that a move is followed in a few
- * weeks; where the phone spends its days scores nothing, however often.
+ * the charger and the stillness, as odds. A fix falls in a place when it
+ * lies within [RADIUS_M], the radius a household moves about in, of the
+ * place's middle, widened by how sure both are of where they are, so that
+ * a coarse fix two kilometres wide and one from a satellite are each held
+ * to what they can say. A place scores for every night it was slept at — a
+ * day, noon to noon, whose best guess is there and is [NIGHT_P] or more —
+ * that guess, halved for every [HALF_LIFE_DAYS] it is in the past, so that
+ * a move is followed in a few weeks; where the phone spends its days
+ * scores nothing, however often, and is not kept at all.
  * Home is the place that scores most, if it has been slept at on
  * [MIN_NIGHTS] nights at least, and scores half as much again as the
  * next: two places much alike are no answer. Its middle is the mean
  * of its fixes on the ellipsoid, each weighed by how surely it was at home
- * and how sharp it is. And its network, once one has been seen there on
- * two nights and hardly anywhere else, says the phone is at home without a
- * fix at all.
+ * and how sharp it is, to the nearest hundred metres. And its network,
+ * once one has been seen there on two nights and hardly anywhere else,
+ * says the phone is at home without a fix at all.
  *
  * What it is for: where the app works from — see [where]. A fresh fix
  * away from home is where the phone is; one at home, or none but the
@@ -91,19 +96,17 @@ internal object Residence {
 
     /**
      * A place the phone comes back to: its middle and how sure of it, in
-     * metres; on how many days it was slept at; its score; and the fixes
-     * it was made from.
+     * metres; on how many days it was slept at; and its score.
      */
     class Place(
         val latitude: Double,
         val longitude: Double,
         val accuracyM: Double,
         val nights: Int,
-        val score: Double,
-        val members: List<Sighting>
+        val score: Double
     )
 
-    /** What has been learnt: home, if anywhere is, its networks, and the place nearest to being it. */
+    /** What has been learnt: home, if anywhere is, its networks, the place nearest to being it, and of how many. */
     class Learned(val home: Place?, val networks: Set<Long>, val best: Place?, val count: Int)
 
     /** Why the app is working from where it is — see [where]. */
@@ -232,103 +235,29 @@ internal object Residence {
 
     // ------------------------------------------------------------ the places
 
-    /** How far [s] may be from [place]'s middle and still be there: the radius a household moves in, widened by how sure both are. */
-    private fun reach(placeAccuracy: Double, s: Sighting): Double = RADIUS_M + Math.hypot(placeAccuracy, s.accuracyM)
+    /** How far [s] may be from a place's middle and still be there: the radius a household moves in, widened by how sure both are. */
+    fun reach(placeAccuracy: Double, s: Sighting): Double = RADIUS_M + Math.hypot(placeAccuracy, s.accuracyM)
 
-    /**
-     * The places in [sightings], as at [nowMs], best first: gathered round
-     * the sharpest fixes first, each fix joining the nearest place it is
-     * within reach of or starting its own, and then, the middles having
-     * settled, every fix gathered again round them.
-     */
-    fun places(sightings: List<Sighting>, nowMs: Long): List<Place> {
-        if (sightings.isEmpty()) return emptyList()
-        val odds = sightings.associateWith { atHome(it) }
-        class Heap(var latitude: Double, var longitude: Double, var accuracy: Double) {
-            val members = mutableListOf<Sighting>()
-
-            fun settle() {
-                val c = centre(members, DoubleArray(members.size) { odds.getValue(members[it]) / sq(members[it].accuracyM) })
-                latitude = c[0]
-                longitude = c[1]
-                accuracy = members.minOf { it.accuracyM }
-            }
-        }
-        fun gather(order: List<Sighting>, seeds: List<Heap>): List<Heap> {
-            val heaps = seeds.toMutableList()
-            for (s in order) {
-                var nearest: Heap? = null
-                var nearestM = Double.MAX_VALUE
-                for (heap in heaps) {
-                    val d = distanceM(heap.latitude, heap.longitude, s.latitude, s.longitude)
-                    if (d <= reach(heap.accuracy, s) && d < nearestM) {
-                        nearest = heap
-                        nearestM = d
-                    }
-                }
-                (nearest ?: Heap(s.latitude, s.longitude, s.accuracyM).also { heaps.add(it) }).members.add(s)
-            }
-            return heaps
-        }
-        val order = sightings.sortedBy { it.accuracyM }
-        var heaps = gather(order, emptyList())
-        for (h in heaps) h.settle()
-        // Once more round the settled middles, each starting empty.
-        heaps = gather(order, heaps.map { Heap(it.latitude, it.longitude, it.accuracy) }).filter { it.members.isNotEmpty() }
-        for (h in heaps) h.settle()
-        return heaps.map { h ->
-            // The best guess of each day there, and the fix it was.
-            val best = HashMap<Long, Sighting>()
-            for (s in h.members) {
-                val was = best[s.day]
-                if (was == null || odds.getValue(s) > odds.getValue(was)) best[s.day] = s
-            }
-            val slept = best.values.filter { odds.getValue(it) >= NIGHT_P }
-            val score = slept.sumOf { s ->
-                odds.getValue(s) * Math.pow(0.5, (nowMs - s.atMs).coerceAtLeast(0L).toDouble() / DAY_MS / HALF_LIFE_DAYS)
-            }
-            val nights = slept.size
-            // As sure as its spread, and never surer than its sharpest fix.
-            val weights = DoubleArray(h.members.size) { odds.getValue(h.members[it]) / sq(h.members[it].accuracyM) }
-            var spread = 0.0
-            for ((i, s) in h.members.withIndex()) spread += weights[i] * sq(distanceM(h.latitude, h.longitude, s.latitude, s.longitude))
-            val accuracy = maxOf(Math.sqrt(spread / weights.sum()), h.accuracy)
-            Place(h.latitude, h.longitude, accuracy, nights, score, h.members.toList())
-        }.sortedByDescending { it.score }
-    }
-
-    /** What [sightings] say, as at [nowMs] — see the top of this file. */
-    fun learn(sightings: List<Sighting>, nowMs: Long): Learned {
-        val all = places(sightings, nowMs)
-        val first = all.firstOrNull()
-        val second = all.getOrNull(1)
-        val home = first?.takeIf { it.nights >= MIN_NIGHTS && (second == null || it.score >= RUNNER_UP * second.score) }
-        val networks = if (home == null) emptySet() else homeNetworks(home, sightings)
-        return Learned(home, networks, first, sightings.size)
+    /** What [places] say, on [today] — see the top of this file. */
+    fun learn(places: Places, today: Long): Learned {
+        val spots = places.spots.sortedByDescending { it.scoreOn(today) }
+        fun place(spot: Places.Spot) = Place(spot.latitude, spot.longitude, spot.accuracyM, spot.nights, spot.scoreOn(today))
+        val first = spots.firstOrNull() ?: return Learned(null, emptySet(), null, 0)
+        val next = spots.getOrNull(1)
+        val home = first.nights >= MIN_NIGHTS && (next == null || first.scoreOn(today) >= RUNNER_UP * next.scoreOn(today))
+        val best = place(first)
+        return Learned(best.takeIf { home }, if (home) homeNetworks(first) else emptySet(), best, spots.size)
     }
 
     /**
      * The home's own networks: each one seen there on [NETWORK_NIGHTS]
-     * nights or more, with [NETWORK_SHARE] of all the fixes taken on it
+     * nights or more, with [NETWORK_SHARE] of all the days it was seen on
      * there.
      */
-    private fun homeNetworks(home: Place, sightings: List<Sighting>): Set<Long> {
-        val there = home.members.toHashSet()
-        val nights = HashMap<Long, MutableSet<Long>>()
-        val atHomeCount = HashMap<Long, Int>()
-        val allCount = HashMap<Long, Int>()
-        for (s in sightings) {
-            if (s.network == 0L) continue
-            allCount[s.network] = (allCount[s.network] ?: 0) + 1
-            if (s in there) {
-                atHomeCount[s.network] = (atHomeCount[s.network] ?: 0) + 1
-                if (atHome(s) >= NIGHT_P) nights.getOrPut(s.network) { HashSet() }.add(s.day)
-            }
-        }
-        return nights.filter { (net, days) ->
-            days.size >= NETWORK_NIGHTS && (atHomeCount[net] ?: 0) >= NETWORK_SHARE * (allCount[net] ?: 1)
-        }.keys
-    }
+    private fun homeNetworks(home: Places.Spot): Set<Long> = home.nets
+        .filter { it.nights >= NETWORK_NIGHTS && it.days >= NETWORK_SHARE * (it.days + it.elsewhere) }
+        .map { it.hash }
+        .toSet()
 
     /**
      * Where the app works from, given what has been learnt, the newest
@@ -379,13 +308,16 @@ internal object Residence {
     fun learning(context: Context): Boolean =
         PreferenceManager.getDefaultSharedPreferences(context).getBoolean(Prefs.RESIDENCE, true)
 
-    /** Everything it had learnt, gone. */
+    /** Everything it had learnt, gone, and the salt with it, so that nothing learnt from now on can be told to be of the same networks. */
     fun forget(context: Context) {
         synchronized(this) {
-            file(context).delete()
-            File(context.noBackupFilesDir, LINKS_FILE).delete()
+            turns++
+            Castle.raze(context)
+            for (name in listOf(SALT_FILE) + BEFORE) File(context.noBackupFilesDir, name).delete()
             kept = null
             learnt = null
+            newest = null
+            ThirtyDays.book(context)
         }
     }
 
@@ -508,60 +440,103 @@ internal object Residence {
     }
 
     /**
-     * Notes [location] down, taken as at [nowMs]: with the charger, the
+     * Looks at [location], taken as at [nowMs]: with the charger, the
      * stillness and the network of now when it is a fix of now — within
      * [CUE_MS] — and without them when it is one the phone had from
-     * before. A fix already noted is not noted twice, and none is noted
-     * within [CUE_MS] of the last when it is no further from it than it
-     * can tell.
+     * before. What it says goes into the places and the fix is let go — see
+     * [Places.add]: only the newest is remembered, and only for as long as
+     * the app is running, to say whether the phone is at home this minute
+     * and so that no fix is looked at twice; nor is one within [CUE_MS] of
+     * the last when it is no further from it than it can tell. One older
+     * than anything is kept for, or from later than now, is a clock set
+     * wrong, and says nothing; and nor does any while the phone's own has
+     * been put somewhere by hand, when three in the morning may be tea.
      */
     fun note(context: Context, location: Location, nowMs: Long = System.currentTimeMillis()) {
-        if (!learning(context)) return
+        if (!learning(context) || ThirtyDays.trueNow(context, nowMs) != nowMs) return
+        if (location.time - nowMs > CUE_MS || nowMs - location.time > Places.KEEP_DAYS * DAY_MS) return
         val fresh = nowMs - location.time in 0..CUE_MS
-        // To the tenth of a microdegree, a centimetre, as the file keeps
-        // it: a fix read back is then the same fix, and not noted twice.
         val s = Sighting(
             location.time,
-            Math.round(location.latitude * 1e7) / 1e7,
-            Math.round(location.longitude * 1e7) / 1e7,
-            Math.round(accuracyOf(location) * 10.0) / 10.0,
+            location.latitude,
+            location.longitude,
+            accuracyOf(location),
             java.util.TimeZone.getDefault().getOffset(location.time) / 60_000,
             if (fresh) charging(context) else null,
             if (fresh) stillAt(android.os.SystemClock.elapsedRealtime()) else null,
             if (fresh) networkNow(context) else 0L
         )
         synchronized(this) {
-            val list = load(context)
-            if (list.any { it.atMs == s.atMs && it.latitude == s.latitude && it.longitude == s.longitude }) return
-            val last = list.maxByOrNull { it.atMs }
-            if (last != null && s.atMs - last.atMs in 0 until CUE_MS &&
-                distanceM(last.latitude, last.longitude, s.latitude, s.longitude) <= maxOf(s.accuracyM, last.accuracyM)
-            ) return
-            list.add(s)
-            val f = file(context)
-            if (list.size > MOST || list.any { nowMs - it.atMs > KEEP_MS }) {
-                val kept2 = list.filter { nowMs - it.atMs <= KEEP_MS }.sortedBy { it.atMs }.takeLast(MOST)
-                list.clear()
-                list.addAll(kept2)
-                val spare = File(f.path + ".new")
-                spare.writeText(list.joinToString("") { line(it) + "\n" })
-                spare.renameTo(f)
-            } else {
-                f.appendText(line(s) + "\n")
+            val last = newest
+            if (last != null) {
+                if (s.atMs <= last.atMs) return
+                if (s.atMs - last.atMs < CUE_MS &&
+                    distanceM(last.latitude, last.longitude, s.latitude, s.longitude) <= maxOf(s.accuracyM, last.accuracyM)
+                ) return
             }
-            learnt = null
+            newest = s
+            val places = load(context)
+            val gone = places.expire(dayOf(nowMs))
+            if (places.add(s) || gone) save(context, places, nowMs)
         }
+    }
+
+    /** Which day [nowMs] is in, noon to noon, by the phone's own zone — see [Sighting.day]. */
+    private fun dayOf(nowMs: Long): Long =
+        Math.floorDiv(nowMs + java.util.TimeZone.getDefault().getOffset(nowMs) - DAY_MS / 2, DAY_MS)
+
+    /**
+     * [places] written down, or with none left, nothing; and the day the
+     * next is to be struck out booked. Written [aside], unless it is to be
+     * done [atOnce]; and what was to be written before is not, once there
+     * is something newer to write or it is all to be forgotten.
+     */
+    private fun save(context: Context, places: Places, nowMs: Long, atOnce: Boolean = false) {
+        val turn = ++turns
+        if (places.spots.isEmpty()) {
+            Castle.raze(context)
+        } else {
+            val text = places.written()
+            if (atOnce) Castle.keep(context, text) else aside { Castle.keep(context, text) { turn == turns } }
+        }
+        learnt = null
+        ThirtyDays.book(context, nowMs)
+    }
+
+    /**
+     * Strikes out whatever nobody has gone back to in thirty days, it being
+     * [nowMs] by [ThirtyDays.trueNow]. It is gone from the phone when this
+     * returns, and not a moment after: with nobody opening the clock, being
+     * asked this is all that keeps it running.
+     */
+    fun expire(context: Context, nowMs: Long): Unit = synchronized(this) {
+        val places = load(context)
+        if (places.expire(dayOf(nowMs))) save(context, places, nowMs, atOnce = true)
+    }
+
+    /** When the first of the places falls due, or null with none. */
+    fun due(context: Context): Long? = synchronized(this) { load(context).due()?.let { startOf(it) } }
+
+    /** When [day] starts, which is at noon — see [dayOf]. */
+    private fun startOf(day: Long): Long {
+        val noon = day * DAY_MS + DAY_MS / 2
+        return noon - java.util.TimeZone.getDefault().getOffset(noon)
     }
 
     /** How sure a fix is, in metres: what it says, or a coarse fix's two kilometres when it says nothing. */
     private fun accuracyOf(location: Location): Double =
         if (location.hasAccuracy() && location.accuracy > 0f) location.accuracy.toDouble() else UNKNOWN_ACCURACY_M
 
-    /** What has been learnt, worked out again only when something new was noted. */
+    /** What has been learnt, worked out again only when something new was noted, or an hour has gone by. */
     fun learned(context: Context, nowMs: Long = System.currentTimeMillis()): Learned = synchronized(this) {
-        learnt?.takeIf { nowMs - learntAt < LEARNT_MS } ?: learn(load(context), nowMs).also {
-            learnt = it
-            learntAt = nowMs
+        learnt?.takeIf { nowMs - learntAt in 0 until LEARNT_MS } ?: run {
+            val places = load(context)
+            val today = dayOf(ThirtyDays.trueNow(context, nowMs))
+            if (places.expire(today)) save(context, places, nowMs)
+            learn(places, today).also {
+                learnt = it
+                learntAt = nowMs
+            }
         }
     }
 
@@ -572,7 +547,28 @@ internal object Residence {
     fun choose(context: Context, fix: Location?, nowMs: Long = System.currentTimeMillis()): Choice? {
         val s = fix?.let { Sighting(it.time, it.latitude, it.longitude, accuracyOf(it), 0, null, null, 0L) }
         if (!learning(context)) return s?.let { Choice(it.latitude, it.longitude, Why.FIX) }
-        return where(learned(context, nowMs), s, nowMs, networkNow(context))
+        val learned = learned(context, nowMs)
+        val network = networkNow(context)
+        if (network in learned.networks) visit(context, learned, nowMs)
+        return where(learned, s, nowMs, network)
+    }
+
+    /**
+     * The phone is at home, by its network, fix or no fix: a visit like
+     * any other, or a phone with its location turned off would forget in
+     * thirty days a home it goes back to every night.
+     */
+    private fun visit(context: Context, learned: Learned, nowMs: Long) = synchronized(this) {
+        val places = load(context)
+        val today = dayOf(ThirtyDays.trueNow(context, nowMs))
+        var any = false
+        for (spot in places.spots) for (net in spot.nets) {
+            if (net.hash !in learned.networks || spot.lastDay >= today && net.lastDay >= today) continue
+            spot.lastDay = maxOf(spot.lastDay, today)
+            net.lastDay = maxOf(net.lastDay, today)
+            any = true
+        }
+        if (any) save(context, places, nowMs)
     }
 
     /** Whether the phone is on its home's own network now. */
@@ -587,16 +583,19 @@ internal object Residence {
     /**
      * Whether the phone is at home now, on the evidence of now — see the
      * pure [atHomeNow]: from the network it is on, by either of its two
-     * names, and from the newest fix noted, which is the clock's own last
-     * look round. Null when it is not learning, or has no home, or nothing
-     * of now says.
+     * names, and from the newest fix looked at since the app was started,
+     * which is the clock's own last look round. Null when it is not
+     * learning, or has no home, or nothing of now says.
      */
     fun atHomeNow(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean? {
         if (!learning(context)) return null
         val learned = learned(context, nowMs)
         if (learned.home == null) return null
-        val newest = synchronized(this) { load(context).maxByOrNull { it.atMs } }
-        return atHomeNow(learned, newest, nowMs, networkNow(context), linkNow(context), links(context, learned))
+        val network = networkNow(context)
+        val link = linkNow(context)
+        val links = links(context, learned)
+        if (atHomeNow(learned, null, nowMs, network, link, links) == true) visit(context, learned, nowMs)
+        return atHomeNow(learned, newest, nowMs, network, link, links)
     }
 
     /**
@@ -614,54 +613,84 @@ internal object Residence {
         val link = linkNow(context)
         if (link == 0L) return
         synchronized(this) {
-            val f = File(context.noBackupFilesDir, LINKS_FILE)
-            val pairs = readLinks(f)
-            if (network to link in pairs) return
-            val kept2 = (pairs + (network to link)).takeLast(MOST_LINKS)
-            val spare = File(f.path + ".new")
-            spare.writeText(kept2.joinToString("") { "${it.first},${it.second}\n" })
-            spare.renameTo(f)
-        }
-    }
-
-    /** The links seen with one of [learned]'s home networks — see [noteLink]. */
-    private fun links(context: Context, learned: Learned): Set<Long> = synchronized(this) {
-        readLinks(File(context.noBackupFilesDir, LINKS_FILE))
-            .filter { it.first in learned.networks }
-            .map { it.second }
-            .toSet()
-    }
-
-    private fun readLinks(f: File): List<Pair<Long, Long>> =
-        if (!f.isFile) emptyList() else f.readLines().mapNotNull { line ->
-            val two = line.split(',')
-            if (two.size != 2) null else try {
-                two[0].toLong() to two[1].toLong()
-            } catch (e: NumberFormatException) {
-                null
+            val places = load(context)
+            var any = false
+            for (net in places.spots.flatMap { it.nets }) {
+                if (net.hash != network || link in net.links) continue
+                net.links.add(link)
+                while (net.links.size > Places.MOST_LINKS) net.links.removeAt(0)
+                any = true
             }
+            if (any) save(context, places, System.currentTimeMillis())
         }
+    }
 
-    private var kept: MutableList<Sighting>? = null
+    /** What [learned]'s home networks have said of themselves — see [noteLink]. */
+    private fun links(context: Context, learned: Learned): Set<Long> = synchronized(this) {
+        load(context).spots.flatMap { it.nets }.filter { it.hash in learned.networks }.flatMap { it.links }.toSet()
+    }
+
+    private var kept: Places? = null
     private var learnt: Learned? = null
     private var learntAt = 0L
 
-    private fun file(context: Context) = File(context.noBackupFilesDir, FILE)
+    /** The last fix looked at, while the app runs: nothing writes it down. */
+    private var newest: Sighting? = null
 
-    /** Everything noted, read once and kept. */
-    private fun load(context: Context): MutableList<Sighting> {
-        kept?.let { return it }
-        val f = file(context)
-        val list = mutableListOf<Sighting>()
-        if (f.isFile) {
-            for (text in f.readLines()) parse(text)?.let { list.add(it) }
-        }
-        kept = list
-        return list
+    /** How many times anything has been written down or wiped: only the last is still wanted. */
+    @Volatile
+    private var turns = 0
+
+    /**
+     * How anything is done that the security chip has a hand in: on a
+     * thread of its own, since the chip takes its time and there is a
+     * second hand going round. The tests' own does it there and then.
+     */
+    @Volatile
+    internal var aside: (() -> Unit) -> Unit = { Thread(it, "castle").start() }
+
+    /**
+     * What is kept, read before anybody asks for it, [aside] while the app
+     * is started, which has a great deal else to do — see [WeirdClockApp].
+     */
+    fun warm(context: Context) = aside { synchronized(this) { load(context) } }
+
+    /** The places, read once and kept. What opens and is not to be made out is wiped, and learning starts again. */
+    private fun load(context: Context): Places = kept ?: run {
+        val places = fromBefore(context) ?: Castle.open(context)?.let { Places.read(it) ?: Places().also { Castle.raze(context) } } ?: Places()
+        kept = places
+        places
     }
 
-    /** For the tests: everything noted. */
-    internal fun sightingsForTest(context: Context): List<Sighting> = synchronized(this) { load(context).toList() }
+    /**
+     * What a build before the thirty days left behind, if it is still
+     * there: every fix of four months, to the centimetre. What they come to
+     * is kept, as little of it as there would have been, if the phone will
+     * keep it; and they go, whether it will or not.
+     */
+    private fun fromBefore(context: Context): Places? {
+        val raw = File(context.noBackupFilesDir, BEFORE[0])
+        val seenWith = File(context.noBackupFilesDir, BEFORE[1])
+        if (BEFORE.none { File(context.noBackupFilesDir, it).exists() }) return null
+        val places = try {
+            Places.of(raw.takeIf { it.isFile }?.readLines().orEmpty().mapNotNull { parse(it) }).also { all ->
+                all.expire(dayOf(ThirtyDays.trueNow(context)))
+                for (line in seenWith.takeIf { it.isFile }?.readLines().orEmpty()) {
+                    val two = line.split(',').mapNotNull { it.toLongOrNull() }
+                    if (two.size == 2) for (net in all.spots.flatMap { it.nets }) if (net.hash == two[0]) net.links.add(two[1])
+                }
+            }
+        } catch (e: java.io.IOException) {
+            Places()
+        }
+        if (places.spots.isNotEmpty()) Castle.keep(context, places.written())
+        for (name in BEFORE) File(context.noBackupFilesDir, name).delete()
+        return places
+    }
+
+    /** For the tests: the places as they are kept, and the last fix looked at. */
+    internal fun placesForTest(context: Context): Places = synchronized(this) { load(context) }
+    internal fun newestForTest(): Sighting? = newest
 
     /** For the tests: the network the phone is on, said rather than asked; null to ask. */
     @Volatile
@@ -671,33 +700,26 @@ internal object Residence {
     @Volatile
     internal var linkForTest: Long? = null
 
-    /** For the tests: [sightings] noted, as they are, in place of anything that was. */
+    /** For the tests: what [sightings] would have left behind, in place of anything that was. */
     internal fun keepForTest(context: Context, sightings: List<Sighting>) {
         synchronized(this) {
-            file(context).writeText(sightings.joinToString("") { line(it) + "\n" })
+            newest = null
+            kept = Places.of(sightings)
+            save(context, kept!!, System.currentTimeMillis())
             kept = null
-            learnt = null
         }
     }
 
-    /** For the tests: start again from what is in the file. */
+    /** For the tests: the app killed and started again, with what it had written down and nothing else. */
     internal fun rereadForTest() {
         synchronized(this) {
             kept = null
             learnt = null
+            newest = null
         }
     }
 
-    /** One line of the file: when, where, how sure, the offset, what was known of the charger and the stillness, the network. */
-    private fun line(s: Sighting): String {
-        var flags = 0
-        s.charging?.let { flags = flags or 1 or (if (it) 2 else 0) }
-        s.still?.let { flags = flags or 4 or (if (it) 8 else 0) }
-        return "%d,%.7f,%.7f,%.1f,%d,%d,%d".format(
-            java.util.Locale.ROOT, s.atMs, s.latitude, s.longitude, s.accuracyM, s.offsetMin, flags, s.network
-        )
-    }
-
+    /** One line of what was written before: when, where, how sure, the offset, what was known of the charger and the stillness, the network. */
     private fun parse(text: String): Sighting? {
         val f = text.split(',')
         if (f.size != 7) return null
@@ -764,21 +786,15 @@ internal object Residence {
      */
     const val NOW_MS = 20 * 60_000L
 
-    /** What is kept: this many fixes at most, and none older than this. */
-    const val MOST = 1500
-    const val KEEP_MS = 120 * DAY_MS
-
     /** What a fix that says nothing of its accuracy is taken to be worth: a coarse fix's grid. */
     const val UNKNOWN_ACCURACY_M = 2000.0
 
     /** How long what has been learnt is kept before it is worked out again, with nothing new noted. */
     private const val LEARNT_MS = HOUR_MS
 
-    /** The file, in the folder Android's backup never takes, and its salt's. */
-    const val FILE = "residence.csv"
-    private const val SALT_FILE = "residence.salt"
+    /** What the networks' names are salted with, in the folder no backup takes. */
+    const val SALT_FILE = "residence.salt"
 
-    /** And the links seen with the home's networks — see [noteLink] — of which this many at most. */
-    const val LINKS_FILE = "residence.links"
-    const val MOST_LINKS = 16
+    /** What a build before the thirty days kept there: its fixes, and what the home's networks had said of themselves — see [fromBefore] — and the first half written over. */
+    val BEFORE = listOf("residence.csv", "residence.links", "residence.csv.new", "residence.links.new")
 }

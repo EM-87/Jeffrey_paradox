@@ -43,6 +43,7 @@ class ResidenceTest {
 
     @Before
     fun clean() {
+        KeysForTest.fresh()
         Residence.forget(context)
         Residence.unwatched()
     }
@@ -53,6 +54,7 @@ class ResidenceTest {
         Residence.forget(context)
         Residence.networkForTest = null
         Residence.linkForTest = null
+        KeysForTest.gone()
     }
 
     /** A day of the tests' calendar, at [hour] local time in a zone an hour ahead of UTC, as milliseconds. */
@@ -96,6 +98,12 @@ class ResidenceTest {
         }
 
     private val now: Long get() = ms(0, 12.0)
+
+    /** What [all] would have taught by [nowMs]. */
+    private fun learn(all: List<Residence.Sighting>, nowMs: Long): Residence.Learned {
+        val today = Residence.Sighting(nowMs, 0.0, 0.0, 1.0, 60, null, null, 0L).day
+        return Residence.learn(Places.of(all).also { it.expire(today) }, today)
+    }
 
     /** [list] moved on by whole days to end before now by the phone's clock, every fix at the same hour. */
     private fun recent(list: List<Residence.Sighting>): List<Residence.Sighting> {
@@ -226,13 +234,14 @@ class ResidenceTest {
     /**
      * Home is where it sleeps: ten nights at one place, and ten working
      * days, two fixes each, three kilometres off — more fixes, and none of
-     * them at night.
+     * them at night, so that where it works is not a place at all. And its
+     * middle is to within a block, and says so.
      */
     @Test
     fun `home is where it sleeps, not where it spends the day`() {
         val work = off(HOME_LAT, HOME_LON, 2_000.0, 2_200.0)
         val all = nights(10, -1, HOME_LAT, HOME_LON) + days(10, -1, work[0], work[1])
-        val learned = Residence.learn(all, now)
+        val learned = learn(all, now)
         val home = learned.home
         assertNotNull("no home", home)
         val miss = Residence.distanceM(home!!.latitude, home.longitude, HOME_LAT, HOME_LON)
@@ -240,34 +249,39 @@ class ResidenceTest {
             home.nights, miss, home.accuracyM, home.score
         ))
         assertEquals("the nights slept there", 10, home.nights)
-        assertTrue("home is $miss m off", miss < 10.0)
+        assertTrue("home is $miss m off", miss < Places.ROUNDED_M + 10.0)
         assertTrue("home is said to be surer than it is: ${home.accuracyM} m", home.accuracyM >= miss)
-        assertEquals("the places", 2, Residence.places(all, now).size)
+        assertEquals("the places", 1, learned.count)
     }
 
     /** "Por repetitividad": two nights are a visit; three are somewhere it lives. */
     @Test
     fun `three nights at least`() {
-        assertNull("two nights are a home", Residence.learn(nights(2, -1, HOME_LAT, HOME_LON), now).home)
-        assertNotNull("three nights are not", Residence.learn(nights(3, -1, HOME_LAT, HOME_LON), now).home)
+        assertNull("two nights are a home", learn(nights(2, -1, HOME_LAT, HOME_LON), now).home)
+        assertNotNull("three nights are not", learn(nights(3, -1, HOME_LAT, HOME_LON), now).home)
     }
 
     /**
-     * A move is followed: a month of nights at the old flat, two months
-     * ago, and twelve at the new one since — the old ones count for less
-     * by half every thirty days.
+     * A move is followed: sixty nights at the old flat, and then the new
+     * one, whose nights count for more as the old ones count for less, by
+     * half every thirty days; and on the thirty-first the old flat is not
+     * there to count. A holiday of three weeks is not a move: home is home
+     * all through it.
      */
     @Test
-    fun `a move is followed in a few weeks`() {
+    fun `a move is followed in a few weeks, and a holiday is not one`() {
         val new = off(HOME_LAT, HOME_LON, -5_000.0, 1_000.0)
-        val all = nights(30, -61, HOME_LAT, HOME_LON) + nights(12, -1, new[0], new[1])
-        val home = Residence.learn(all, now).home
-        assertNotNull("no home after the move", home)
-        assertTrue("still at the old flat", Residence.distanceM(home!!.latitude, home.longitude, new[0], new[1]) < 50.0)
-        // And a week in, not yet: two places, neither clearly home.
-        val early = nights(30, -61, HOME_LAT, HOME_LON) + nights(4, -1, new[0], new[1])
-        val then = Residence.learn(early, now).home
-        assertTrue("moved after four nights", then == null || Residence.distanceM(then.latitude, then.longitude, HOME_LAT, HOME_LON) < 50.0)
+        fun after(nightsThere: Int) = learn(
+            nights(60, -1 - nightsThere, HOME_LAT, HOME_LON) + nights(nightsThere, -1, new[0], new[1]), now
+        ).home
+        fun at(home: Residence.Place?, p: DoubleArray) = home != null && Residence.distanceM(home.latitude, home.longitude, p[0], p[1]) < 120.0
+        val old = doubleArrayOf(HOME_LAT, HOME_LON)
+        val left = (1..60).first { !at(after(it), old) }
+        val moved = (1..60).first { at(after(it), new) }
+        println("MEASURE a move: the old flat is home for %d nights more, the new one from the %dth".format(left - 1, moved))
+        assertTrue("a holiday of three weeks is a move", left > 21 - 8 && moved > 21)
+        assertTrue("moved after $moved nights", moved <= Places.KEEP_DAYS + 1)
+        for (n in moved..60) assertTrue("the new flat lost at $n", at(after(n), new))
     }
 
     /** Two places slept at alike are no answer: home has to score half as much again as the next. */
@@ -278,7 +292,7 @@ class ResidenceTest {
             val p = if (k % 2 == 0) doubleArrayOf(HOME_LAT, HOME_LON) else other
             seen(-1 - k, 1.0, p[0], p[1])
         }
-        assertNull("one of two alike is home", Residence.learn(all, now).home)
+        assertNull("one of two alike is home", learn(all, now).home)
     }
 
     /**
@@ -295,25 +309,26 @@ class ResidenceTest {
             val p = if (k % 2 == 0) doubleArrayOf(HOME_LAT, HOME_LON) else next
             seen(-1 - k, 1.0, p[0], p[1], accuracy = 2_000.0)
         }
-        assertEquals("coarse fixes two kilometres apart", 1, Residence.places(coarse, now).size)
+        assertEquals("coarse fixes two kilometres apart", 1, Places.of(coarse).spots.size)
         val apart = off(HOME_LAT, HOME_LON, 0.0, 400.0)
         val sharp = (0 until 6).map { k ->
             val p = if (k % 2 == 0) doubleArrayOf(HOME_LAT, HOME_LON) else apart
             seen(-1 - k, 1.0, p[0], p[1], accuracy = 10.0)
         }
-        assertEquals("sharp fixes four hundred metres apart", 2, Residence.places(sharp, now).size)
+        assertEquals("sharp fixes four hundred metres apart", 2, Places.of(sharp).spots.size)
         val near = off(HOME_LAT, HOME_LON, 0.0, 120.0)
         val within = (0 until 6).map { k ->
             val p = if (k % 2 == 0) doubleArrayOf(HOME_LAT, HOME_LON) else near
             seen(-1 - k, 1.0, p[0], p[1], accuracy = 10.0)
         }
-        assertEquals("sharp fixes within a household's radius", 1, Residence.places(within, now).size)
+        assertEquals("sharp fixes within a household's radius", 1, Places.of(within).spots.size)
     }
 
     /**
      * "Detectar el wifi doméstico": the network seen there at night, two
      * nights or more and hardly anywhere else, is home's; the office's is
-     * not, and nor is one seen at home once.
+     * not, nor is one seen at home once, nor one that is as much of the
+     * whole town as of home.
      */
     @Test
     fun `the home network is the one slept on`() {
@@ -321,9 +336,11 @@ class ResidenceTest {
         val all = nights(6, -1, HOME_LAT, HOME_LON, network = 77L, charging = true) +
             days(6, -1, work[0], work[1], network = 88L) +
             seen(-3, 1.5, HOME_LAT, HOME_LON, network = 99L)
-        val learned = Residence.learn(all, now)
+        val learned = learn(all, now)
         println("MEASURE the home's networks: %s".format(learned.networks))
         assertEquals("the home's networks", setOf(77L), learned.networks)
+        val town = nights(6, -1, HOME_LAT, HOME_LON, network = 77L, charging = true) + days(6, -1, work[0], work[1], network = 77L)
+        assertEquals("the whole town's", emptySet<Long>(), learn(town, now).networks)
     }
 
     /**
@@ -334,7 +351,7 @@ class ResidenceTest {
      */
     @Test
     fun `where the app works from`() {
-        val learned = Residence.learn(nights(6, -1, HOME_LAT, HOME_LON, network = 77L, charging = true), now)
+        val learned = learn(nights(6, -1, HOME_LAT, HOME_LON, network = 77L, charging = true), now)
         val home = learned.home!!
         val away = off(HOME_LAT, HOME_LON, 30_000.0, 0.0)
         val freshAway = Residence.Sighting(now - 60_000L, away[0], away[1], 30.0, 60, null, null, 0L)
@@ -348,7 +365,7 @@ class ResidenceTest {
         assertEquals("a stale fix from a trip, on the home network", Residence.Why.HOME_NETWORK, Residence.where(learned, staleAway, now, 77L)!!.why)
         assertEquals("a stale fix from a trip, on another network", Residence.Why.FIX, Residence.where(learned, staleAway, now, 55L)!!.why)
         assertEquals("no fix", Residence.Why.HOME, Residence.where(learned, null, now, 0L)!!.why)
-        assertNull("no fix and no home", Residence.where(Residence.learn(emptyList(), now), null, now, 0L))
+        assertNull("no fix and no home", Residence.where(learn(emptyList(), now), null, now, 0L))
         // On the home network the glass sees the room.
         assertEquals(Surroundings.ON_HOME_NETWORK, Surroundings.indoors(Double.NaN, 0.0, onWifi = true, home = true), 0.0)
         assertTrue(Surroundings.ON_HOME_NETWORK > Surroundings.ON_WIFI)
@@ -364,98 +381,94 @@ class ResidenceTest {
             this.accuracy = accuracy
         }
 
+    /** [hour] local of [ago] days ago, by the phone's own clock and zone. */
+    private fun wallAt(ago: Int, hour: Int): Long = java.util.Calendar.getInstance().apply {
+        timeInMillis = System.currentTimeMillis() - ago * DAY_MS
+        set(java.util.Calendar.HOUR_OF_DAY, hour)
+        set(java.util.Calendar.MINUTE, 0)
+    }.timeInMillis
+
     /**
-     * "No saldrá de la app jamás": what it notes is kept in the folder
-     * Android's backup never takes, not in the settings that are backed up
-     * and exported; a fix is noted once, even read back from the file; a
-     * fix of now carries the charger, and one from before does not.
+     * "No saldrá de la app jamás": what a fix leaves behind is kept in the
+     * folder Android's backup never takes, not in the settings that are
+     * backed up and exported. A fix is looked at once, however often it is
+     * the last one the phone has; one of now carries the charger, and one
+     * from before does not.
      */
     @Test
-    fun `what it notes stays on the phone, once`() {
+    fun `what a fix leaves behind stays on the phone, once`() {
         val battery = Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_PLUGGED, BatteryManager.BATTERY_PLUGGED_AC)
         @Suppress("DEPRECATION")
         context.sendStickyBroadcast(battery)
         val wall = System.currentTimeMillis()
-        // A fix finer than the file keeps, so that it reads back other
-        // than it was given unless it was noted as the file keeps it.
-        val old = fix("network", 40.416812345678, -3.703812345678, wall - 3 * HOUR_MS)
+        val old = fix("network", 40.416812345678, -3.703812345678, wallAt(2, 3))
         Residence.note(context, old, wall)
+        val once = Residence.placesForTest(context).written()
         Residence.note(context, old, wall)
-        val fresh = fix("network", 40.5, -3.6, wall - 60_000L)
-        Residence.note(context, fresh, wall)
-        // The older one again, after a newer: once is enough.
-        Residence.note(context, old, wall)
-        Residence.rereadForTest()
-        Residence.note(context, old, wall)
-        val noted = Residence.sightingsForTest(context)
-        assertEquals("fixes noted", 2, noted.size)
-        assertNull("a fix from before carries the charger", noted[0].charging)
-        assertEquals("a fix of now does not", true, noted[1].charging)
-        val file = File(context.noBackupFilesDir, Residence.FILE)
-        assertTrue("not kept where backup cannot take it", file.isFile)
+        assertEquals("looked at twice", once, Residence.placesForTest(context).written())
+        assertNull("a fix from before carries the charger", Residence.newestForTest()!!.charging)
+        assertTrue("not kept where backup cannot take it", File(context.noBackupFilesDir, Castle.FILE).isFile)
         val prefs = PreferenceManager.getDefaultSharedPreferences(context).all.values.joinToString()
         assertFalse("kept in the settings", prefs.contains("40.41"))
-        // Read back, the same.
+        val fresh = fix("network", 40.5, -3.6, wall - 60_000L)
+        Residence.note(context, fresh, wall)
+        assertEquals("a fix of now does not", true, Residence.newestForTest()!!.charging)
+        // The older one again, after a newer: once is enough.
+        val after = Residence.placesForTest(context).written()
+        Residence.note(context, old, wall)
+        assertEquals("the older one, looked at again", after, Residence.placesForTest(context).written())
+        // One from a clock set wrong says nothing, either way.
+        Residence.note(context, fix("network", 41.0, 2.0, wall + 400 * DAY_MS), wall)
         Residence.rereadForTest()
-        val back = Residence.sightingsForTest(context)
-        assertEquals(noted.map { it.atMs }, back.map { it.atMs })
-        assertEquals(noted[1].latitude, back[1].latitude, 0.0)
+        Residence.note(context, fix("network", 41.0, 2.0, wall - 400 * DAY_MS), wall)
+        assertNull("a fix from another year", Residence.newestForTest())
+        // Read back, the same.
+        assertEquals(after, Residence.placesForTest(context).written())
     }
 
-    /** Turned off, it forgets, and notes nothing more. */
+    /** Turned off, it forgets, and learns nothing more. */
     @Test
     fun `turned off, it forgets`() {
         val wall = System.currentTimeMillis()
-        Residence.note(context, fix("network", HOME_LAT, HOME_LON, wall - HOUR_MS), wall)
-        assertEquals(1, Residence.sightingsForTest(context).size)
+        Residence.note(context, fix("network", HOME_LAT, HOME_LON, wallAt(3, 3)), wall)
+        assertEquals(1, Residence.placesForTest(context).spots.size)
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(Prefs.RESIDENCE, false).commit()
         Residence.forget(context)
-        Residence.note(context, fix("network", HOME_LAT, HOME_LON, wall - 2 * HOUR_MS), wall)
-        assertFalse("the file is still there", File(context.noBackupFilesDir, Residence.FILE).exists())
-        assertEquals(0, Residence.sightingsForTest(context).size)
+        Residence.note(context, fix("network", HOME_LAT, HOME_LON, wallAt(2, 3)), wall)
+        assertFalse("the file is still there", File(context.noBackupFilesDir, Castle.FILE).exists())
+        assertEquals(0, Residence.placesForTest(context).spots.size)
         assertNull("off, it still picks home", Residence.choose(context, null))
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(Prefs.RESIDENCE, true).commit()
     }
 
     /**
      * The fixes the phone already has, and home once it is learnt: with
-     * four nights noted at home, a fresh coarse fix there writes home's
-     * middle for the sun to be worked out from, not the fix.
+     * four nights at home, a coarse fix a kilometre and a half off, that
+     * could be there, writes home's square down for the sun to be worked
+     * out from, and not its own; and one far away writes its own.
      */
     @Test
     fun `a fix at home writes home down`() {
         shadowOf(context as android.app.Application).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
         val wall = System.currentTimeMillis()
-        val zone = java.util.TimeZone.getDefault()
-        // Four nights, at three in the morning by the phone's own clock.
-        for (k in 1..4) {
-            val cal = java.util.Calendar.getInstance(zone).apply {
-                timeInMillis = wall - k * DAY_MS
-                set(java.util.Calendar.HOUR_OF_DAY, 3)
-                set(java.util.Calendar.MINUTE, 0)
-            }
+        for (k in 5 downTo 2) {
             val w = wobble(k, 20.0)
             val p = off(HOME_LAT, HOME_LON, w[0], w[1])
-            Residence.note(context, fix("network", p[0], p[1], cal.timeInMillis), wall)
+            Residence.note(context, fix("network", p[0], p[1], wallAt(k, 3)), wall)
         }
-        val home = Residence.learned(context, wall).home
-        assertNotNull("no home from four nights", home)
+        assertNotNull("no home from four nights", Residence.learned(context, wall).home)
         val lm = context.getSystemService(LocationManager::class.java)
-        val near = off(HOME_LAT, HOME_LON, 50.0, 30.0)
-        shadowOf(lm).setLastKnownLocation(LocationManager.NETWORK_PROVIDER, fix("network", near[0], near[1], wall - 30_000L))
+        val near = off(HOME_LAT, HOME_LON, 1_500.0, 30.0)
+        shadowOf(lm).setLastKnownLocation(LocationManager.NETWORK_PROVIDER, fix("network", near[0], near[1], wall - 30_000L, 2_000f))
         assertTrue(Whereabouts.lastKnown(context))
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        // Home as it stands with that fix noted too.
-        val now = Residence.learned(context).home!!
-        assertTrue("home moved off its nights", Residence.distanceM(now.latitude, now.longitude, home!!.latitude, home.longitude) < 15.0)
-        assertEquals("home's latitude", now.latitude.toFloat(), prefs.getFloat(Prefs.LAST_LATITUDE, 0f), 0f)
-        assertEquals("home's longitude", now.longitude.toFloat(), prefs.getFloat(Prefs.LAST_LONGITUDE, 0f), 0f)
-        assertTrue("the fix was written", Math.abs(prefs.getFloat(Prefs.LAST_LATITUDE, 0f) - near[0].toFloat()) > 1e-4f)
+        assertEquals("home's latitude", 40.42, Whereabouts.written(context)!!.latitude, 0.0)
+        assertEquals("home's longitude", -3.70, Whereabouts.written(context)!!.longitude, 0.0)
+        assertFalse("the fix would have been the same", Whereabouts.coarse(near[0]) == 40.42)
         // And far away, the fix itself.
         val away = off(HOME_LAT, HOME_LON, 40_000.0, 0.0)
         shadowOf(lm).setLastKnownLocation(LocationManager.NETWORK_PROVIDER, fix("network", away[0], away[1], wall - 20_000L))
         assertTrue(Whereabouts.lastKnown(context))
-        assertEquals("away, the fix", away[0].toFloat(), prefs.getFloat(Prefs.LAST_LATITUDE, 0f), 0f)
+        assertEquals("away, the fix", 40.78, Whereabouts.written(context)!!.latitude, 0.0)
     }
 
     /**
@@ -472,12 +485,12 @@ class ResidenceTest {
         val wall = System.currentTimeMillis()
         shadowOf(lm).simulateLocation(fix(LocationManager.PASSIVE_PROVIDER, HOME_LAT, HOME_LON, wall))
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals("the fix another app asked for", 1, Residence.sightingsForTest(context).size)
+        assertEquals("the fix another app asked for", wall, Residence.newestForTest()?.atMs)
         Whereabouts.stopListening(context)
         assertFalse("still listening", Whereabouts.listeningForTest())
         shadowOf(lm).simulateLocation(fix(LocationManager.PASSIVE_PROVIDER, 41.0, 2.0, wall + 30 * 60_000L))
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals("noted after it stopped listening", 1, Residence.sightingsForTest(context).size)
+        assertEquals("noted after it stopped listening", wall, Residence.newestForTest()?.atMs)
     }
 
     /**
@@ -552,29 +565,48 @@ class ResidenceTest {
     /**
      * And the settings say what it has learnt, never where: nothing yet;
      * how many of the nights it needs; home, from how many and how sure,
-     * and whether its network is known; and, turned off, that it is not
-     * learning — having forgotten.
+     * and whether its network is known; of how many places; and, turned
+     * off, that it is not learning — having forgotten. Pressed, once there
+     * is something to forget, it offers to, and does.
      */
     @Test
     fun `the settings say what it has learnt and never where`() {
-        fun row(): String {
+        fun open(): androidx.preference.Preference {
             val controller = org.robolectric.Robolectric.buildActivity(SettingsActivity::class.java).setup()
             val fragment = SettingsActivity.VeryAdvancedSettingsFragment()
             controller.get().supportFragmentManager.beginTransaction()
                 .replace(R.id.settings_container, fragment).commitNow()
-            return fragment.findPreference<androidx.preference.Preference>("pref_residence_seen")!!.summary.toString()
+            return fragment.findPreference("pref_residence_seen")!!
         }
+        fun row(): String = open().summary.toString()
+        fun of(places: Int, said: String) = context.getString(R.string.pref_residence_places, said, places, context.getString(R.string.castle_chip))
+        assertFalse("nothing to forget, and pressed", open().isSelectable)
         assertEquals(context.getString(R.string.pref_residence_nothing), row())
         Residence.keepForTest(context, recent(nights(2, -1, HOME_LAT, HOME_LON)))
-        assertEquals(context.getString(R.string.pref_residence_learning, 2, 3, 2), row())
+        assertEquals(of(1, context.getString(R.string.pref_residence_learning, 2, 3)), row())
         Residence.keepForTest(context, recent(nights(4, -1, HOME_LAT, HOME_LON)))
         val alone = Residence.learned(context).home!!
-        assertEquals(context.getString(R.string.pref_residence_found, 4, Math.round(alone.accuracyM).toInt()), row())
+        assertEquals(of(1, context.getString(R.string.pref_residence_found, 4, Math.round(alone.accuracyM).toInt())), row())
         Residence.keepForTest(context, recent(nights(4, -1, HOME_LAT, HOME_LON, network = 77L, charging = true)))
         val home = Residence.learned(context).home!!
         val said = row()
-        assertEquals(context.getString(R.string.pref_residence_found_network, 4, Math.round(home.accuracyM).toInt()), said)
+        assertEquals(of(1, context.getString(R.string.pref_residence_found_network, 4, Math.round(home.accuracyM).toInt())), said)
         assertFalse("the row says where", said.contains("40.4") || said.contains("3.70"))
+        // Pressed, it asks, and forgets the places and the last position.
+        Whereabouts.remember(context, HOME_LAT, HOME_LON)
+        val seen = open()
+        assertTrue("something to forget, and not pressed", seen.isSelectable)
+        seen.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val asked = org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        assertEquals("forgotten before it was asked", 1, Residence.placesForTest(context).spots.size)
+        asked.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(context.getString(R.string.pref_residence_nothing), seen.summary.toString())
+        assertFalse("nothing left, and pressed", seen.isSelectable)
+        assertFalse("the file is still there", File(context.noBackupFilesDir, Castle.FILE).exists())
+        assertNull("the last position is still there", Whereabouts.written(context))
+        Residence.keepForTest(context, recent(nights(4, -1, HOME_LAT, HOME_LON)))
         // Off: forgotten, and said so.
         val controller = org.robolectric.Robolectric.buildActivity(SettingsActivity::class.java).setup()
         val fragment = SettingsActivity.VeryAdvancedSettingsFragment()
@@ -583,7 +615,7 @@ class ResidenceTest {
         val switch = fragment.findPreference<androidx.preference.SwitchPreferenceCompat>(Prefs.RESIDENCE)!!
         if (switch.callChangeListener(false)) switch.isChecked = false
         assertEquals(context.getString(R.string.pref_residence_off), fragment.findPreference<androidx.preference.Preference>("pref_residence_seen")!!.summary.toString())
-        assertFalse("off and not forgotten", File(context.noBackupFilesDir, Residence.FILE).exists())
+        assertFalse("off and not forgotten", File(context.noBackupFilesDir, Castle.FILE).exists())
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(Prefs.RESIDENCE, true).commit()
     }
 
@@ -599,7 +631,7 @@ class ResidenceTest {
      */
     @Test
     fun `at home now is what now says, not habit`() {
-        val learned = Residence.learn(nights(6, -1, HOME_LAT, HOME_LON, network = 77L, charging = true), now)
+        val learned = learn(nights(6, -1, HOME_LAT, HOME_LON, network = 77L, charging = true), now)
         assertNotNull(learned.home)
         assertEquals("on the home's network", true, Residence.atHomeNow(learned, null, now, 77L, 0L, emptySet()))
         assertEquals("by its link, learnt as the network itself", true, Residence.atHomeNow(learned, null, now, 0L, 77L, emptySet()))
@@ -615,7 +647,7 @@ class ResidenceTest {
         assertEquals("the network is now, the fix minutes ago", true, Residence.atHomeNow(learned, fixAt(away, 5 * 60_000L), now, 77L, 0L, emptySet()))
         assertEquals("where the app works from, with nothing to go on", Residence.Why.HOME, Residence.where(learned, null, now, 0L)!!.why)
         assertNull("nothing to go on", Residence.atHomeNow(learned, null, now, 0L, 0L, emptySet()))
-        val none = Residence.learn(emptyList(), now)
+        val none = learn(emptyList(), now)
         assertNull("no home learnt", Residence.atHomeNow(none, fixAt(nearby, 60_000L), now, 77L, 77L, setOf(77L)))
     }
 
@@ -654,8 +686,11 @@ class ResidenceTest {
         Residence.networkForTest = 66L
         Residence.linkForTest = 66L
         assertEquals("the home's link, after forty other places", true, Residence.atHomeNow(context))
-        val file = File(context.noBackupFilesDir, Residence.LINKS_FILE)
+        val file = File(context.noBackupFilesDir, Castle.FILE)
         assertTrue("not kept where backup cannot take it", file.isFile)
+        // And all of it from what is written down, the app killed since.
+        Residence.rereadForTest()
+        assertEquals("the home's link, read back", true, Residence.atHomeNow(context))
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         prefs.edit().putBoolean(Prefs.RESIDENCE, false).commit()
         Residence.networkForTest = 77L
@@ -681,7 +716,7 @@ class ResidenceTest {
         assertNull("the old home's link", Residence.atHomeNow(context))
     }
 
-    /** What is kept of the links is little: each once, the newest [Residence.MOST_LINKS] of them. */
+    /** What is kept of the links is little: each once, the newest [Places.MOST_LINKS] of them. */
     @Test
     fun `the links kept are few, and the newest`() {
         Residence.keepForTest(context, recent(nights(5, -1, HOME_LAT, HOME_LON, network = 77L, charging = true)))
@@ -689,13 +724,16 @@ class ResidenceTest {
         Residence.linkForTest = 66L
         Residence.noteLink(context)
         Residence.noteLink(context)
-        val file = File(context.noBackupFilesDir, Residence.LINKS_FILE)
-        assertEquals("noted twice", 1, file.readLines().size)
+        fun kept(): Int {
+            Residence.rereadForTest()
+            return Residence.placesForTest(context).spots.single().nets.single().links.size
+        }
+        assertEquals("noted twice", 1, kept())
         for (k in 0 until 40) {
             Residence.linkForTest = 3_000L + k
             Residence.noteLink(context)
         }
-        assertEquals("kept", Residence.MOST_LINKS, file.readLines().size)
+        assertEquals("kept", Places.MOST_LINKS, kept())
         Residence.networkForTest = 3_039L
         Residence.linkForTest = 3_039L
         assertEquals("the newest", true, Residence.atHomeNow(context))

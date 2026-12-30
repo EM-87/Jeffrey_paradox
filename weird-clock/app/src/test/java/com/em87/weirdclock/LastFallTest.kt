@@ -44,7 +44,7 @@ class LastFallTest {
     @Before
     @After
     fun aCleanPhone() {
-        context.filesDir.listFiles()!!.forEach { it.delete() }
+        (context.filesDir.listFiles()!! + context.noBackupFilesDir.listFiles()!!).forEach { it.delete() }
         prefs.edit().clear().commit()
     }
 
@@ -55,6 +55,38 @@ class LastFallTest {
                 .setProcessName(context.packageName).setReason(reason).setImportance(importance)
                 .setTimestamp(atMs).setDescription(says).setTraceInputStream(trace.byteInputStream()).build()
         )
+    }
+
+    /**
+     * "Nothing of it leaves the phone": which was not so. It was in the
+     * folder Android copies to the Google account. It is in the one it does
+     * not, and what an older build wrote is brought there.
+     */
+    @Test
+    fun `the note of a fall is in nothing that is copied`() {
+        LastFall.note(context, Thread(Runnable { }, "pictures"), IllegalStateException("the sky fell"))
+        LastFall.opening(context)
+        assertEquals("copied to the Google account", emptyList<String>(), context.filesDir.list()!!.toList())
+        assertEquals(1, LastFall.falls(context).size)
+        val note = context.noBackupFilesDir.listFiles()!!.single { "the sky fell" in it.readText() }
+        aCleanPhone()
+        File(context.filesDir, note.name).writeText("5\nmain\nan older fall")
+        assertTrue("an older note, lost", "an older fall" in LastFall.falls(context).single().told)
+        assertEquals("still copied", emptyList<String>(), context.filesDir.list()!!.toList())
+    }
+
+    /**
+     * And without waiting for anybody to look at it. On an emulated phone,
+     * with this build put over an older one and Android asked for its copy,
+     * the note was still in it: only reading it brought it out of there.
+     */
+    @Test
+    fun `an older note is taken out of the copy the moment this build is on the phone`() {
+        for (name in listOf("last-fall.txt", "opening")) File(context.filesDir, name).writeText("5\nmain\nan older fall")
+        RearmReceiver().onReceive(context, android.content.Intent(android.content.Intent.ACTION_MY_PACKAGE_REPLACED))
+        assertEquals("still copied", emptyList<String>(), context.filesDir.list()!!.toList())
+        assertTrue("lost", "an older fall" in LastFall.falls(context).single().told)
+        assertTrue("an opening that never finished, forgotten", LastFall.opening(context))
     }
 
     @Test

@@ -25,7 +25,7 @@ package com.em87.weirdclock
 object SkyEvents {
 
     enum class Kind {
-        SOLAR_ECLIPSE, LUNAR_ECLIPSE, METEORS, COMET, FULL_MOON, NEW_MOON, OPPOSITION
+        SOLAR_ECLIPSE, LUNAR_ECLIPSE, METEORS, COMET, FULL_MOON, NEW_MOON, OPPOSITION, IMPACT
     }
 
     /** How much of it is covered, for the eclipses. */
@@ -54,7 +54,8 @@ object SkyEvents {
         val day: Int,
         val shower: Shower? = null,
         val grade: Grade? = null,
-        val body: Orrery.Body? = null
+        val body: Orrery.Body? = null,
+        val blow: Blow? = null
     )
 
     /**
@@ -106,6 +107,9 @@ object SkyEvents {
      */
     fun on(day: Int): List<Event> {
         val found = mutableListOf<Event>()
+
+        // Five of them in a hundred and twenty years.
+        Blow.on(day)?.let { found.add(Event(Kind.IMPACT, day, body = it.body, blow = it)) }
 
         for (e in eclipses) {
             if (CivilDays.epochDay(e.year, e.month, e.day) == day) {
@@ -183,11 +187,11 @@ object SkyEvents {
      * of nothing.
      */
     private val WORTH_A_JOURNEY = setOf(
-        Kind.SOLAR_ECLIPSE, Kind.LUNAR_ECLIPSE, Kind.METEORS, Kind.COMET, Kind.OPPOSITION
+        Kind.SOLAR_ECLIPSE, Kind.LUNAR_ECLIPSE, Kind.METEORS, Kind.COMET, Kind.OPPOSITION, Kind.IMPACT
     )
 
-    /** Whether a day has something on it worth carrying the sky to. */
-    fun worthTravellingTo(day: Int): Boolean = on(day).any { it.kind in WORTH_A_JOURNEY }
+    /** Whether a day has something on it worth carrying the sky to: of one that goes on for a week, the first of its days. */
+    fun worthTravellingTo(day: Int): Boolean = on(day).any { it.kind in WORTH_A_JOURNEY && (it.blow == null || it.blow.from == day) }
 
     /**
      * What to call a day's events on a calendar, when there is only room

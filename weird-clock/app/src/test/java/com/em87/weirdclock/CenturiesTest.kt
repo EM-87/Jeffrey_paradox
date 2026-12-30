@@ -69,7 +69,7 @@ class CenturiesTest {
 
     private fun yearAt(atMs: Long, zone: Int = 0) = AstroCalendar.dateAt(atMs, zone).year
 
-    /** From one turn of a century to the next, either way, from the ends of the count to the ends of it. */
+    /** From one turn of a century to the next, either way, from the ends of the count to the ends of it; and the two days something fell on the way — see [BlowsTest]. */
     @Test
     fun `a touch goes to the turn of the next century, and back to the last`() {
         val madrid = 3_600_000
@@ -87,7 +87,8 @@ class CenturiesTest {
             at = Centuries.from(at, back = true, madrid) ?: break
             back += yearAt(at, madrid)
         }
-        assertEquals((Centuries.LAST_YEAR - 100 downTo Centuries.FIRST_YEAR step 100).toList(), back)
+        val fell = listOf(1994, 1908)
+        assertEquals(((Centuries.LAST_YEAR - 100 downTo Centuries.FIRST_YEAR step 100) + fell).sortedDescending(), back)
         // From past an end, back in to it; and not on.
         val long = 3_000L * Centuries.YEAR_MS
         val first = Centuries.turnMs(Centuries.FIRST_YEAR, madrid)
@@ -159,6 +160,9 @@ class CenturiesTest {
         assertEquals(Centuries.MOST, Centuries.pace(20_000L, Future.endOfStretchMs(3), future = false), 0.0)
         assertEquals(Centuries.MOST, Centuries.pace(20_000L, now, future = true), 0.0)
         assertEquals(Centuries.MOST, Centuries.pace(20_000L, Future.endOfStretchMs(20), future = true), 0.0)
+        // For whoever is after a year it is no faster than that; for whoever is after the end of them, three times as fast.
+        assertEquals(Centuries.BRISK, Centuries.pace(5_900L, now, future = true), 0.0)
+        assertEquals(Centuries.MOST, Centuries.pace(9_000L, now, future = true), 0.0)
         // No jerk: from one year to the next the pace changes by no more than a fifteenth.
         var was = Centuries.pace(20_000L, Future.STARTS_MS - 200 * year, true)
         for (y in -199..1600) {
@@ -328,13 +332,25 @@ class CenturiesTest {
         assertEquals("it went on after it was let go", left, sky.orreryMsForTest())
         assertEquals(0, sky.runningWayForTest())
         assertEquals("letting go was taken for a touch", left, sky.orreryTargetForTest())
-        // And the other way, back past now to where the sky was nearly empty, and no further than there is a sky for.
+        // And the other way, back past now to where the sky was nearly empty, and to the end of the count:
+        // past which there is another, of all there was before it — see [DeepSkyTest].
         val (bx, by) = sky.arrow(on = false)
         sky.touch(MotionEvent.ACTION_DOWN, bx, by)
-        idle(40_000, sky)
+        ms = 0L
+        while (!sky.inDeepTime() && ms < 40_000) {
+            idle(16, sky)
+            ms += 16
+        }
+        println("MEASURE held back from the year 3000: to the first of the centuries in %.1f s".format(ms / 1000.0))
+        assertTrue("$ms ms to the first of them", ms < 16_000L)
+        idle(900, sky)
         sky.touch(MotionEvent.ACTION_UP, bx, by)
+        idle(1_600, sky)
+        assertEquals("not past the beginning of it", -1.0, sky.deepForTest().road.at(), 0.0)
+        sky.tap(sky.arrow(on = true))
+        idle(1_600, sky)
+        assertFalse(sky.inDeepTime())
         val end = Centuries.turnMs(Centuries.FIRST_YEAR, 3_600_000)
-        println("MEASURE held back for 40 s: the year ${sky.year()}")
         assertEquals("not at the beginning of the count", end.toDouble(), sky.orreryMsForTest().toDouble(), day.toDouble())
         assertTrue("no way on from the beginning", sky.arrowsForTest().second.width() > 0f)
         assertTrue("there is a date before there was writing", sky.dateRowForTest().isEmpty)

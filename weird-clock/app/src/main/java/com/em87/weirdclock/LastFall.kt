@@ -21,7 +21,8 @@ import java.util.Date
  * that stopped answering and what it was doing, the memory running out.
  * The second is there for falls from before this was.
  *
- * Nothing of it leaves the phone but by the hand of whoever is holding it.
+ * Nothing of it leaves the phone but by the hand of whoever is holding it:
+ * it is in the folder no backup takes.
  */
 object LastFall {
 
@@ -43,6 +44,20 @@ object LastFall {
     @Volatile
     private var listening = false
 
+    /** Where [name] is, brought from where every build before this one had it, which is copied to the Google account. */
+    private fun place(context: Context, name: String): File {
+        val here = File(context.noBackupFilesDir, name)
+        val before = File(context.filesDir, name)
+        if (before.exists() && (here.exists() || !before.renameTo(here))) before.delete()
+        return here
+    }
+
+    /** What an older build wrote brought here without waiting for anybody to ask for it, which may be never: see [PhoneOnly.tidy]. */
+    fun moveOut(context: Context) {
+        place(context, FILE)
+        place(context, OPENING)
+    }
+
     /** Writes down any error that ends the app, on whatever thread, and then lets it end it. */
     fun listen(context: Context) {
         if (listening) return
@@ -58,7 +73,7 @@ object LastFall {
     /** The note: when, on which thread, and the error with its causes. */
     internal fun note(context: Context, thread: Thread, error: Throwable) {
         try {
-            File(context.filesDir, FILE).writeText(
+            place(context, FILE).writeText(
                 "${System.currentTimeMillis()}\n${thread.name}\n" +
                     error.stackTraceToString().lineSequence().take(3 * LINES).joinToString("\n")
             )
@@ -74,21 +89,21 @@ object LastFall {
      * never got as far as being open: [opened] was not called.
      */
     fun opening(context: Context): Boolean = try {
-        !File(context.filesDir, OPENING).createNewFile()
+        !place(context, OPENING).createNewFile()
     } catch (e: java.io.IOException) {
         false
     }
 
     /** It is up, or has been left as anybody leaves it. */
     fun opened(context: Context) {
-        File(context.filesDir, OPENING).delete()
+        place(context, OPENING).delete()
     }
 
     // -------------------------------------------------------------- the telling
 
     /** The app's own note, if it has ever written one. */
     private fun own(context: Context): Fall? = try {
-        val lines = File(context.filesDir, FILE).readLines()
+        val lines = place(context, FILE).readLines()
         Fall(lines[0].toLong(), R.string.fall_error, "[${lines[1]}] " + lines.drop(2).joinToString("\n"))
     } catch (e: Exception) {
         null

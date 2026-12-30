@@ -49,7 +49,7 @@ class OverYouTest {
     fun clean() {
         TimeKeeper.standingAtForTest = null
         prefs.edit().clear().commit()
-        DayNight.configure(context)
+        Whereabouts.forget(context)
     }
 
     // ------------------------------------------------------- the arithmetic

@@ -41,10 +41,10 @@ object DayNight {
     fun configure(context: android.content.Context) {
         val prefs = androidx.preference.PreferenceManager
             .getDefaultSharedPreferences(context)
-        located = prefs.contains(Prefs.LAST_LATITUDE) &&
-            prefs.contains(Prefs.LAST_LONGITUDE)
-        latitude = prefs.getFloat(Prefs.LAST_LATITUDE, 0f).toDouble()
-        longitude = prefs.getFloat(Prefs.LAST_LONGITUDE, 0f).toDouble()
+        val here = Whereabouts.written(context)
+        located = here != null
+        latitude = here?.latitude ?: 0.0
+        longitude = here?.longitude ?: 0.0
         // Solar marks without a location would be a guess dressed as an
         // answer, so they fall back to the turn of the dial until there is
         // one fix to work from. After that the arithmetic carries the year.
@@ -70,11 +70,7 @@ object DayNight {
     fun longitudeNow(): Double = longitude
 
     /** True while a fix would change what the app can show. */
-    fun wantsLocation(context: android.content.Context): Boolean {
-        val prefs = androidx.preference.PreferenceManager
-            .getDefaultSharedPreferences(context)
-        return !prefs.contains(Prefs.LAST_LATITUDE)
-    }
+    fun wantsLocation(context: android.content.Context): Boolean = Whereabouts.written(context) == null
 
     /**
      * Whether the sun is above the horizon at that minute of that day, here.

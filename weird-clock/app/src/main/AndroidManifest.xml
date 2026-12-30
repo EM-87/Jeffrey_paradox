@@ -34,9 +34,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Android's own backup and its transfer to a new phone take
-         everything but the webhook key, which has a file of its own that
-         both sets of rules leave out: fullBackupContent is read up to
-         Android 11, dataExtractionRules from 12. -->
+         everything but what is to stay on this one, which has a file of its
+         own that both sets of rules leave out (see PhoneOnly):
+         fullBackupContent is read up to Android 11, dataExtractionRules
+         from 12. -->
     <application
         android:name=".WeirdClockApp"
         android:allowBackup="true"

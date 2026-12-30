@@ -195,7 +195,7 @@ class WeatherCardTest {
         if (fix) {
             located()
         } else {
-            prefs.edit().remove(Prefs.LAST_LATITUDE).remove(Prefs.LAST_LONGITUDE).commit()
+            Whereabouts.forget(context)
         }
         DayNight.configure(context)
         val themed = androidx.appcompat.view.ContextThemeWrapper(context, R.style.Theme_WeirdClock)

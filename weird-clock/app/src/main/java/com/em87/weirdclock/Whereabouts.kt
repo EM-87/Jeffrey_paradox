@@ -12,8 +12,9 @@ import androidx.preference.PreferenceManager
  * The whole app runs on one coarse fix. The sunrise equation needs a
  * latitude and a longitude and nothing else; a fix a hundred kilometres
  * out moves sunset by a few minutes, and one measurement serves the year.
- * So this asks as little and as rarely as it can, and what it gets goes
- * into two floats in the settings — see [Prefs.LAST_LATITUDE].
+ * So this asks as little and as rarely as it can, and writes down less than
+ * it gets: two numbers to a hundredth of a degree — see [remember] — in the
+ * file that stays on the phone.
  *
  * Here rather than in the activity because two things need it now. The
  * app asks when it opens, and the weather widget has a button on it: a
@@ -191,12 +192,47 @@ object Whereabouts {
         }
     }
 
-    /** Both halves of a fix, written down and handed to everything that reads it. */
+    /** Where the app works from, as it is written down — see [remember]. */
+    class Here(val latitude: Double, val longitude: Double)
+
+    /** Where the app was last told to work from, or null when it never has been. */
+    fun written(context: Context): Here? {
+        moveOut(context)
+        val own = PhoneOnly.prefs(context)
+        if (!own.contains(Prefs.LAST_LATITUDE) || !own.contains(Prefs.LAST_LONGITUDE)) return null
+        return Here(coarse(own.getFloat(Prefs.LAST_LATITUDE, 0f).toDouble()), coarse(own.getFloat(Prefs.LAST_LONGITUDE, 0f).toDouble()))
+    }
+
+    /**
+     * Both halves of a fix, written down and handed to everything that
+     * reads them: to the nearest hundredth of a degree, a square a
+     * kilometre wide, which moves a sunset by two or three seconds and is
+     * all the weather is ever asked for; and in the file that stays on
+     * this phone — see [PhoneOnly] — because the settings go to the Google
+     * account and into the file the owner keeps, and what is written here
+     * is, most days, home.
+     */
     fun remember(context: Context, latitude: Double, longitude: Double) {
-        PreferenceManager.getDefaultSharedPreferences(context).edit()
-            .putFloat(Prefs.LAST_LATITUDE, latitude.toFloat())
-            .putFloat(Prefs.LAST_LONGITUDE, longitude.toFloat())
+        PhoneOnly.prefs(context).edit()
+            .putFloat(Prefs.LAST_LATITUDE, coarse(latitude).toFloat())
+            .putFloat(Prefs.LAST_LONGITUDE, coarse(longitude).toFloat())
             .apply()
         DayNight.configure(context)
     }
+
+    /** Nowhere, until there is another fix. */
+    fun forget(context: Context) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
+            .remove(Prefs.LAST_LATITUDE).remove(Prefs.LAST_LONGITUDE).apply()
+        PhoneOnly.prefs(context).edit().remove(Prefs.LAST_LATITUDE).remove(Prefs.LAST_LONGITUDE).apply()
+        DayNight.configure(context)
+    }
+
+    /** Takes it out of the settings, where every build before this one wrote it, to the metre: see [PhoneOnly.bringIn]. */
+    fun moveOut(context: Context) = PhoneOnly.bringIn(context, listOf(Prefs.LAST_LATITUDE, Prefs.LAST_LONGITUDE)) {
+        if (it is Float) coarse(it.toDouble()).toFloat() else it
+    }
+
+    /** [degrees], to a hundredth. */
+    fun coarse(degrees: Double): Double = Math.round(degrees * 100.0) / 100.0
 }

@@ -342,7 +342,16 @@ class GesturesTest {
         assertTrue("held it does not run: $ways", -1 in ways)
         assertTrue("held it goes ${(offs.max() - offs.last()) / 365.25} years and no more", (offs.max() - offs.last()) / 365.25 > 80)
 
+        // All of time: from before the crater on to it, and round by the ring to the end of the Sun.
+        val places = ArrayList<Double>()
+        make("ages") { sky.deepForTest().road.takeIf { it.away() }?.let { places.add(it.at()) } }
+        println("MEASURE all of time: from ${places.first()} by ${places.max()} to ${places.last()}")
+        assertEquals("not from before the crater", -5.0, places.first(), 0.0)
+        assertTrue("the crater is not stopped at", places.count { it == -4.0 } > 30)
+        assertEquals("not to the end of the Sun", 6.0, places.last(), 0.0)
+
         make("date") {}
+        assertTrue("still in all of time", !sky.inDeepTime())
         assertTrue("nothing next: ${off()}", off() > 0.0)
     }
 

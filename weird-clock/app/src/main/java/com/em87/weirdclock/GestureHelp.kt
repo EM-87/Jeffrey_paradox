@@ -409,6 +409,13 @@ internal object GestureHelp {
                     hold(2600) { sky.spotOfArrow(on = false) }
                     rest(1400)
                 },
+                Gesture("ages", R.string.help_ages, R.string.help_ages_words, before = { sky.standInDeepTime(CRATER - 1) }) {
+                    rest(600)
+                    tap { sky.spotOfArrow(on = true) }
+                    rest(6600)
+                    tap { sky.spotOnTheRing(GIANT_SUN) }
+                    rest(6200)
+                },
                 Gesture("date", R.string.help_date, R.string.help_date_words) {
                     tap { sky.spotOfDate() }
                     rest(3600)
@@ -542,4 +549,8 @@ internal object GestureHelp {
 
     /** Every month has it, and it is the last to be behind us. */
     private const val LAST_DAY_THERE_ALWAYS_IS = 28
+
+    /** What of all of time is shown to be got to: the rock of the dinosaurs, by an arrow, and the giant Sun, by the ring. */
+    private val CRATER = DeepTime.Station.CHICXULUB.place
+    private val GIANT_SUN = DeepTime.Station.GIANT.place
 }

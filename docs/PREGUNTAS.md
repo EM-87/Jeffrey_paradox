@@ -383,3 +383,29 @@ B-E7 — Ayuda en la app (A3.5): opciones para enseñar los gestos a quien no lo
 * **Las nubes ya no saltan** de un mapa al siguiente, ni entre horas ni entre días.
 * **El globo** tiene montañas, borde de aire y las estrellas que hay detrás. Lo exagerado, dicho: las montañas ocho veces, y la luz verde de la noche.
 * **Encargado para después, por este orden** (28 de diciembre): el informe para grabar el tráiler, sin tocar código hasta su visto bueno y en una rama aparte (`trailer-demo`); el planetario desde el nacimiento del universo; y lo que decida del «módulo ETA» y del reloj de arena.
+
+**La arena y las agujas caídas (40.44, 29 de diciembre).** La arena, con su visto bueno del 28 («lo que tú prefieras»):
+
+* **El reloj de arena** va por volumen, con su embudo, su montón a 34 grados, su caída libre y sus rayas de minutos; también los pequeños, el del widget y el que flota.
+* **Las agujas caídas** se quedan quietas en 1,3 segundos. Antes temblaban para siempre, y gastaban batería mientras hubiera una en el suelo.
+* **El tráiler**: las 27 tomas están grabadas, en la rama `trailer-demo`. Nada del modo demo está en la app.
+
+**Todo el tiempo que hay (40.45, 29 de diciembre).** El planetario, desde el principio hasta que no queda nada, encargado el 28:
+
+* **Treinta paradas**, contadas y dibujadas, y los cinco choques que tienen día (1908, 1994, 2009, 2013 y 2021). El repaso, con sus fuentes y lo que se discute, en [`TIEMPO.md`](TIEMPO.md).
+* **Lo de volver a empezar** no lo dice la teoría aceptada: es una conjetura de Penrose. Está puesto como lo pidió, en blanco y en negro, y el texto de esa parada lo aclara.
+* **Los mapas** de antes de hace 540 millones de años y los del futuro son inventados. Los de hace 540 y 66 millones son de Merdith y otros (CC BY 4.0), y la app los nombra: esa licencia lo exige.
+
+**Qué sabe el reloj de dónde vives (40.46, 29 de diciembre).** Primer paso de lo que Code entiende por «módulo ETA»:
+
+* **Guarda sitios, no posiciones**, y solo donde ha dormido el teléfono. Los olvida a los treinta días sin volver.
+* **Ni la última posición ni el tiempo** van ya en la copia de Google ni en la del reloj. La nota de un fallo, tampoco.
+* **Al pedir el tiempo** sale la posición con 1,1 kilómetros de margen, como hasta ahora. **Por decidir:** pedirla con 11, que cambia la temperatura 0,7 grados de media.
+* **Por decidir:** si la posición con la que trabaja debe caducar también a los treinta días, y si el ciclo debe quedarse fuera de las copias.
+* **Sigue por aclarar** qué es exactamente el «módulo ETA».
+
+**La muralla (40.47, 30 de diciembre).** Lo que el reloj sabe de dónde vives va cifrado, con una llave del chip de seguridad:
+
+* **Va en una versión aparte** porque el castillo estaba previsto para enero. La 40.46 vale por sí sola.
+* **Usa el cifrado de Android** en lugar de Tink. **Por confirmar.**
+* **Por decidir:** si la posición con la que trabaja, redondeada a un kilómetro, debe ir también cifrada.

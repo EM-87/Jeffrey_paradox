@@ -84,7 +84,7 @@ class SameFaceThroughSmallerLayersTest {
     fun nowhere() {
         TimeKeeper.standingAtForTest = null
         PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
-        DayNight.configure(context)
+        Whereabouts.forget(context)
     }
 
     // ------------------------------------------------------------- the dials

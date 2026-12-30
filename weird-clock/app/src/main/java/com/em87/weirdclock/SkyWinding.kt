@@ -52,6 +52,9 @@ class SkyWinding(
     private var ranFrom = 0L
     private var lookedAt = 0L
 
+    /** Whether it has run as far as it was to, and is still being asked to go on. */
+    private var ranOut = false
+
     /**
      * How far the sky is wound at this instant — the whole offset, or what
      * is left of it while it runs.
@@ -70,6 +73,7 @@ class SkyWinding(
             val by = (it(now - ranFrom, offsetMs) * since).toLong()
             // Up to the end and no further; from past it, not at all.
             offsetMs = if (by >= 0) maxOf(offsetMs, minOf(offsetMs + by, ranTo)) else minOf(offsetMs, maxOf(offsetMs + by, ranTo))
+            if (by != 0L) ranOut = if (by > 0) offsetMs >= ranTo else offsetMs <= ranTo
             lookedAt = now
             return offsetMs
         }
@@ -158,6 +162,7 @@ class SkyWinding(
         startedAt = never
         this.pace = pace
         ranTo = end
+        ranOut = false
         ranFrom = clock()
         lookedAt = ranFrom
     }
@@ -167,6 +172,9 @@ class SkyWinding(
 
     /** Whether it is running, with nowhere to go. */
     fun running(): Boolean = pace != null
+
+    /** Whether it is, and has come to where there is no more of it — see [DeepSky], where there is. */
+    fun ranOut(): Boolean = pace != null && ranOut
 
     /**
      * Where the sky is heading, which is where it is when it is standing
@@ -186,8 +194,11 @@ class SkyWinding(
     }
 
     /** Back to now, at once: closing the sky is not a journey. */
-    fun reset() {
-        offsetMs = 0L
+    fun reset() = standAt(0L)
+
+    /** At [offset], at once: of a sky that nobody is looking at. */
+    fun standAt(offset: Long) {
+        offsetMs = offset
         startedAt = never
         pace = null
     }

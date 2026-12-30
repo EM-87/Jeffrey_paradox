@@ -48,6 +48,7 @@ class NightstandWatchTest {
     @Before
     fun setUp() {
         PhoneZone.move("Europe/Madrid")
+        KeysForTest.fresh()
         prefs.edit().clear()
             .putBoolean(Prefs.NIGHTSTAND, true)
             .putBoolean(Prefs.NIGHTSTAND_HOME, false)
@@ -67,6 +68,7 @@ class NightstandWatchTest {
         Residence.forget(context)
         Residence.networkForTest = null
         Residence.linkForTest = null
+        KeysForTest.gone()
     }
 
     /** [hour]:[minute] on the [day]th of December 2026, in Madrid. */

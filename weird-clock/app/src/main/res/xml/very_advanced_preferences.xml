@@ -225,6 +225,8 @@
         android:selectable="false"
         android:title="@string/pref_tick_precision_title" />
 
+    <!-- And what it has learnt of where it lives, never where; pressed,
+         it offers to forget it. -->
     <Preference
         android:key="pref_residence_seen"
         android:selectable="false"

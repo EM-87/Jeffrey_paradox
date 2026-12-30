@@ -894,6 +894,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
             // Before the hour is struck: the twelve of one night of the year
             // are not the clock's own.
             keepTheNewYear()
+            showAllOfTime()
 
             val minute = TimeKeeper.nowMs() / 60000L
             if (minute != lastHandledMinute) {
@@ -1317,9 +1318,9 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         prefs = PreferenceManager.getDefaultSharedPreferences(this)
         // A webhook key brought back by restoring an older Android backup
         // onto a new phone is in the shared file, which the next backup
-        // takes whole. The first opening takes it out — see
-        // [IftttStore.moveKeyOut].
-        IftttStore.moveKeyOut(this)
+        // takes whole, and so is where the other phone was. The first
+        // opening takes them out — see [PhoneOnly].
+        PhoneOnly.tidy(this)
         restoreCountdown()
         // Somebody who has been using this app for weeks is not asked
         // which clock they want. They did not choose the dial — it was the
@@ -5205,11 +5206,7 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
         // radio at all — see [Whereabouts], which the weather widget's own
         // button goes through as well.
         Whereabouts.lastKnown(this)
-        return if (prefs.contains(Prefs.LAST_LONGITUDE)) {
-            prefs.getFloat(Prefs.LAST_LONGITUDE, 0f).toDouble()
-        } else {
-            null
-        }
+        return Whereabouts.written(this)?.longitude
     }
 
     // What the stored settings mean, in one place — see [DialSettings].
@@ -5292,6 +5289,16 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
     private fun sinceNewYear(): Long {
         val shown = TimeKeeper.nowMs() + yearAheadMs
         return shown - NewYear.midnightNear(shown)
+    }
+
+    /** To the solar system, and with it back to the beginning of everything, for whoever has asked for that in the settings — see [DeepTime]. */
+    private fun showAllOfTime() {
+        if (!allOfTimeAsked) return
+        allOfTimeAsked = false
+        if (!face.showsOrrery) return
+        goTo(Card.CALENDAR)
+        val sky = (if (exhibit.up) exhibit.sky else orreryCardView) ?: return
+        sky.postDelayed({ sky.goInDeepTime() }, ALL_OF_TIME_AFTER_MS)
     }
 
     /**
@@ -6708,6 +6715,12 @@ class MainActivity : AppCompatActivity(), ClockView.SoundListener {
 
         /** Whether the last half minute of the year has just been asked for in the settings, and has not been rehearsed yet — see [rehearse]. */
         internal var rehearsalAsked = false
+
+        /** Whether all of time has just been asked for in the settings, and the sky has not set out for the beginning of it yet — see [showAllOfTime]. */
+        internal var allOfTimeAsked = false
+
+        /** How long the sky's page has to be there before it does. */
+        internal const val ALL_OF_TIME_AFTER_MS = 700L
 
         /** How long the dial is soft for someone who has just asked for it on a day with nothing to melt it: to run, be looked at, and turned about. */
         private const val SOFT_SHOWN_MS = 14_000L

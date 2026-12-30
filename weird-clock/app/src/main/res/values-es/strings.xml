@@ -522,6 +522,16 @@
     <string name="sky_lunar_partial">Eclipse parcial de luna</string>
     <string name="sky_meteors">%1$s, máximo esta noche</string>
     <string name="sky_comet">Cometa</string>
+    <string name="blow_tunguska">Tunguska</string>
+    <string name="blow_tunguska_words">Una roca de unos 50 metros estalla en el aire, entre cinco y diez kilómetros por encima de Siberia, y tumba ochenta millones de árboles.</string>
+    <string name="blow_shoemaker">Un cometa contra Júpiter</string>
+    <string name="blow_shoemaker_words">El Shoemaker-Levy 9, roto en una veintena de trozos, cae sobre Júpiter en una semana, uno tras otro. La marca del mayor era tan ancha como la Tierra, y se vieron durante semanas.</string>
+    <string name="blow_wesley">Otro golpe a Júpiter</string>
+    <string name="blow_wesley_words">Nadie lo vio caer. Anthony Wesley, un aficionado, encontró la mancha oscura desde su casa en Australia, quince años después de las del cometa.</string>
+    <string name="blow_chelyabinsk">Cheliábinsk</string>
+    <string name="blow_chelyabinsk_words">Una roca de unos 17 metros estalla a unos 30 kilómetros de altura, sobre los Urales. Los cristales que rompe hieren a unas 1.500 personas.</string>
+    <string name="blow_amazonis">Un golpe que se notó en Marte</string>
+    <string name="blow_amazonis_words">Una roca abre un cráter de 150 metros de ancho y saca hielo de debajo del polvo. El robot InSight siente temblar el suelo.</string>
     <string name="sky_full_moon">Luna llena</string>
     <string name="sky_new_moon">Luna nueva</string>
     <string name="sky_opposition">%1$s en su punto más brillante</string>
@@ -572,13 +582,19 @@
     <string name="pref_tick_precision_at">%1$d tics · peor retraso %2$d ms · %3$d perdidos · %4$d rechazados</string>
 
     <string name="pref_residence_title">Aprender dónde vives</string>
-    <string name="pref_residence_summary">Solo en este teléfono, sin copias ni envíos: con las posiciones que el móvil ya tiene, de noche, cargando, quieto y en la red de casa, para distinguir casa de un viaje. Al apagarlo se olvida.</string>
+    <string name="pref_residence_summary">Solo en este teléfono, sin copias ni envíos. No guarda posiciones: solo los sitios donde duerme el móvil, con cien metros de margen, y olvida el que no se visita en treinta días. Al apagarlo los olvida todos.</string>
     <string name="pref_residence_seen_title">Dónde vives</string>
     <string name="pref_residence_off">No está aprendiendo.</string>
-    <string name="pref_residence_nothing">Todavía ninguna posición.</string>
-    <string name="pref_residence_learning">Aún aprendiendo: %1$d de las %2$d noches que necesita, con %3$d posiciones.</string>
+    <string name="pref_residence_nothing">Todavía nada: cuenta noches.</string>
+    <string name="pref_residence_learning">Aún aprendiendo: %1$d de las %2$d noches que necesita.</string>
     <string name="pref_residence_found">Casa, tras %1$d noches, con %2$d m de margen.</string>
     <string name="pref_residence_found_network">Casa, tras %1$d noches, con %2$d m de margen; conoce su red.</string>
+    <string name="pref_residence_places">%1$s Sitios recordados: %2$d. %3$s Toca para olvidar.</string>
+    <string name="castle_chip">Cifrados, con la llave en la zona segura del procesador (TEE).</string>
+    <string name="castle_none">Este teléfono no tiene dónde guardar una llave: al cerrar el reloj se olvidan.</string>
+    <string name="residence_forget_title">¿Olvidar dónde vives?</string>
+    <string name="residence_forget_message">Se borran ahora los sitios y la última posición. Volverá a aprenderlo en tres noches.</string>
+    <string name="residence_forget">Olvidar</string>
 
     <string name="pref_nightstand_title">Reloj de mesilla al cargar</string>
     <string name="pref_nightstand_summary">Al ponerlo a cargar de noche, en casa, el teléfono se enciende solo como reloj tumbado, sobre el bloqueo, y sigue encendido hasta que lo desenchufas.</string>
@@ -950,6 +966,8 @@
     <string name="pref_sky_song_summary">Al girarlos se oye a los seis que conocía Kepler, cada uno con la voz que él le dio en 1619. El dedo mantenido en el Sol va a su próximo acorde</string>
     <string name="pref_sky_song_volume_title">Volumen de los planetas</string>
     <string name="pref_orrery_future_title">Futuro imaginado</string>
+    <string name="pref_all_of_time_title">Todo el tiempo</string>
+    <string name="pref_all_of_time_summary">Hasta el principio de todo, y desde ahí, flecha a flecha, hasta el final: la primera luz, la Luna, la roca de los dinosaurios, el Sol que se apaga. También llegan las flechas de debajo de los planetas, pasado el último de sus siglos</string>
     <string name="pref_orrery_future_summary">Pasado el año 3000, el cielo se llena de lo que se ha imaginado construir, una obra por siglo, cada una con quien la imaginó. Las flechas junto a la fecha del cielo van por siglos: un toque, uno; si las mantienes, pasan sin parar</string>
     <!-- Why the app last went down: see LastFall. -->
     <string name="pref_last_fall_title">Por qué se cerró</string>
@@ -1030,7 +1048,9 @@
     <string name="help_far">Separar dos dedos</string>
     <string name="help_far_words">La órbita de la Tierra llega al borde y es el calendario del año. Los días con algo apuntado dicen qué es si los tocas.</string>
     <string name="help_arrows">Las flechas de la fecha</string>
-    <string name="help_arrows_words">Un toque va al siguiente cambio de siglo, o al anterior. Si las mantienes corre, cada vez más deprisa.</string>
+    <string name="help_arrows_words">Un toque va al siguiente cambio de siglo, o al anterior, y se para por el camino donde cayó algo: en Siberia en 1908, en Júpiter en 1994. Si las mantienes corre, cada vez más deprisa.</string>
+    <string name="help_ages">Todo el tiempo</string>
+    <string name="help_ages_words">Pasado el último siglo, las flechas siguen de suceso en suceso: hacia atrás hasta el principio de todo, hacia delante hasta el final, y vuelta a empezar. Toca el anillo de puntos para ir a cualquiera, o llévalo con el dedo. El Sol te trae a casa.</string>
     <string name="help_date">Tocar la fecha</string>
     <string name="help_date_words">Va a lo siguiente que pasará en el cielo.</string>
 
@@ -1077,4 +1097,89 @@
     <string name="help_side">Tumbar el teléfono</string>
     <string name="help_side_words">Salen dos tarjetas a la vez, o el reloj solo. Con un dedo se pasa de unas a otras.</string>
     <string name="help_side_words_one">Salen las dos tarjetas a la vez.</string>
+
+    <!-- Time past either end of the sky's calendar — see DeepTime: when it
+         is, and what is told of there, by name and in two or three lines. -->
+    <string name="deep_ago">hace %1$s</string>
+    <string name="deep_ahead">dentro de %1$s</string>
+    <string name="deep_after">%1$s después del principio</string>
+    <string name="deep_years">%1$s años</string>
+    <string name="deep_a_year">un año</string>
+    <string name="deep_million">%1$s millones de años</string>
+    <string name="deep_a_million">un millón de años</string>
+    <string name="deep_billion">%1$s millones de años</string>
+    <string name="deep_a_billion">mil millones de años</string>
+    <!-- How many of what is said there a thousand million years are: a thousand, where they are millions. -->
+    <integer name="deep_billion_by">1000</integer>
+    <string name="deep_trillion">%1$s billones de años</string>
+    <string name="deep_a_trillion">un billón de años</string>
+    <string name="deep_power">10%1$s años</string>
+    <string name="deep_days">%1$s días</string>
+    <string name="deep_hours">%1$s horas</string>
+    <string name="deep_minutes">%1$s minutos</string>
+    <string name="deep_seconds">%1$s segundos</string>
+    <string name="deep_a_second">un segundo</string>
+    <string name="deep_instant">10%1$s segundos</string>
+    <string name="deep_beginning">El principio</string>
+    <string name="deep_beginning_words">El espacio, el tiempo y todo lo que hay, en todas partes a la vez y demasiado caliente para ser nada todavía. Qué hubo antes, si hubo un antes, no lo sabe nadie.</string>
+    <string name="deep_first_light">La primera luz</string>
+    <string name="deep_first_light_words">Se despeja la niebla del principio y la luz queda libre. Sigue llegando de todas partes: algo de la nieve de los televisores antiguos era ella.</string>
+    <string name="deep_first_galaxies">Las primeras galaxias</string>
+    <string name="deep_first_galaxies_words">Ya brilla la galaxia más lejana que se ha visto, MoM-z14. Las primeras estrellas tuvieron que ser anteriores, y nadie ha visto ninguna todavía.</string>
+    <string name="deep_swallowed">Una galaxia tragada</string>
+    <string name="deep_swallowed_words">La joven Vía Láctea se traga otra galaxia, Gaia-Encélado. Algunas de sus estrellas siguen entre las que tenemos encima.</string>
+    <string name="deep_sun">El Sol empieza a brillar</string>
+    <string name="deep_sun_words">Una nube de gas y polvo cae sobre sí misma, y en el centro hay una estrella. Antes de un millón de años ya está el núcleo de Júpiter, el primero de los planetas.</string>
+    <string name="deep_moon">La Luna</string>
+    <string name="deep_moon_words">Un mundo del tamaño de Marte, Theia, choca con la Tierra recién hecha. Lo que salta se junta en órbita y es la Luna: mucho más cerca que hoy, enorme en el cielo.</string>
+    <string name="deep_uranus">Urano, tumbado</string>
+    <string name="deep_uranus_words">Algo con el doble de masa que la Tierra tumba al joven Urano. Desde entonces rueda de lado por su órbita.</string>
+    <string name="deep_hellas">Golpe a Marte</string>
+    <string name="deep_hellas_words">Un golpe abre Hellas: 2.300 kilómetros de ancho y siete de hondo, uno de los mayores cráteres del Sistema Solar.</string>
+    <string name="deep_caloris">Golpe a Mercurio</string>
+    <string name="deep_caloris_words">Un golpe abre la cuenca Caloris, de 1.550 kilómetros. Justo al otro lado el suelo está tan roto que lo llaman «weird terrain», el terreno extraño.</string>
+    <string name="deep_life">Los primeros rastros de vida</string>
+    <string name="deep_life_words">Montículos en capas que dejaron unos microbios en las rocas del oeste de Australia. Hay quien dice haberlos visto más antiguos; estos son de los más seguros.</string>
+    <string name="deep_oxygen">Aire que respirar</string>
+    <string name="deep_oxygen_words">Microbios que viven de la luz llenan el aire con lo que les sobra: oxígeno. De eso vive todavía todo lo que respira.</string>
+    <string name="deep_vredefort">El mayor cráter de la Tierra</string>
+    <string name="deep_vredefort_words">Una roca de 20 a 25 kilómetros abre un cráter de quizá 250 en lo que hoy es Sudáfrica. No queda rastro de ninguno mayor.</string>
+    <string name="deep_animals">Animales por todas partes</string>
+    <string name="deep_animals_words">En unos millones de años el mar se llena de animales: conchas, patas y los antepasados de casi todos los de hoy. La tierra firme sigue pelada.</string>
+    <string name="deep_rings">Los anillos de Saturno, quizá</string>
+    <string name="deep_rings_words">Demasiado limpios para ser viejos, dicen unos: menos de 400 millones de años. Otros dicen que se limpian solos y son tan viejos como Saturno. No está resuelto.</string>
+    <string name="deep_chicxulub">El último día de los dinosaurios</string>
+    <string name="deep_chicxulub_words">Una roca de unos diez kilómetros, venida de más allá de Júpiter, cae en el Yucatán. Se extinguen tres de cada cuatro especies; de los dinosaurios solo quedan las aves.</string>
+    <string name="deep_people">Alguien como nosotros</string>
+    <string name="deep_people_words">Los huesos más antiguos que se atribuyen a nuestra especie, en Jebel Irhoud, Marruecos. Tenían fuego, y los mismos planetas encima.</string>
+    <string name="deep_arizona">Un hierro en Arizona</string>
+    <string name="deep_arizona_words">Un trozo de hierro de entre treinta y cincuenta metros abre el cráter Meteor: 1,2 kilómetros de ancho, y aún se puede pasear por su borde.</string>
+    <string name="deep_temple">El hielo se retira</string>
+    <string name="deep_temple_words">Acaba de terminar la última glaciación. En un cerro de Anatolia, gente que ni siembra ni tiene rebaños levanta los círculos de piedra de Göbekli Tepe, de los primeros monumentos que hay.</string>
+    <string name="deep_vega">Otra estrella polar</string>
+    <string name="deep_vega_words">El eje de la Tierra, que tarda unos 26.000 años en dar una vuelta, apunta cerca de Vega. La Polar espera a que le vuelva a tocar.</string>
+    <string name="deep_gliese">Pasa una estrella</string>
+    <string name="deep_gliese_words">Gliese 710 pasa a 10.600 veces la distancia de aquí al Sol, por la nube de la que vienen los cometas. Algunos empezarán a caer hacia aquí.</string>
+    <string name="deep_phobos">A Marte le sale un anillo</string>
+    <string name="deep_coasts">Costas: Merdith y otros, 2021, CC BY 4.0, simplificadas</string>
+    <string name="deep_phobos_words">Fobos se acerca dos metros cada siglo. En 20 a 40 millones de años Marte lo deshará, y lo que era dará vueltas en un anillo.</string>
+    <string name="deep_eclipse">El último eclipse total</string>
+    <string name="deep_eclipse_words">La Luna se aleja casi cuatro centímetros al año. Más o menos desde ahora ya no tapa el Sol entero.</string>
+    <string name="deep_seas">Se van los mares</string>
+    <string name="deep_seas_words">El Sol, que lleva toda la vida ganando brillo, da una décima parte más de luz que hoy. Los mares suben en vapor y ya no vuelven a caer.</string>
+    <string name="deep_giant">El Sol, gigante</string>
+    <string name="deep_giant_words">Sin hidrógeno en el corazón, el Sol se ha hinchado hasta 256 veces su tamaño. Se ha tragado Mercurio y Venus, y ahora va la Tierra.</string>
+    <string name="deep_dwarf">El Sol se apaga</string>
+    <string name="deep_dwarf_words">Suelta sus capas de fuera en un velo tenue y deja una enana blanca: medio Sol del tamaño de la Tierra, enfriándose para siempre.</string>
+    <string name="deep_andromeda">Andrómeda: a cara o cruz</string>
+    <string name="deep_andromeda_words">Para entonces la Vía Láctea y Andrómeda se habrán juntado en una, o habrán pasado de largo. Con lo que se sabe hoy es una moneda en el aire.</string>
+    <string name="deep_last_star">La última estrella</string>
+    <string name="deep_last_star_words">Ya no queda gas para hacer otra. Se apaga la más pequeña y ahorradora de las rojas, y el cielo queda a oscuras.</string>
+    <string name="deep_matter">La materia se deshace, quizá</string>
+    <string name="deep_matter_words">Si los protones no duran para siempre, para entonces no queda ninguno: ni un planeta, ni una piedra. Nadie ha visto nunca deshacerse uno.</string>
+    <string name="deep_last_hole">El último agujero negro</string>
+    <string name="deep_last_hole_words">También ellos devuelven lo que pesan, poco a poco, como calculó Hawking. El mayor se va en un destello: la última luz que hay.</string>
+    <string name="deep_dark">Y después</string>
+    <string name="deep_dark_words">Sin nada que tenga masa no se puede construir un reloj, y el tiempo no tiene con qué contarse. Penrose imagina que desde ahí todo vuelve a empezar: es una conjetura, no la teoría aceptada. Sigue.</string>
+    <!-- so far for deep time -->
 </resources>
