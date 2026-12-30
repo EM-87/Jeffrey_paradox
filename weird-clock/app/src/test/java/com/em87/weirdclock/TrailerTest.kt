@@ -153,20 +153,32 @@ class TrailerTest {
 
     /**
      * The same dial at ten past ten in the morning and at ten past ten at
-     * night. The hands stand, and it is the light that goes: a second of
-     * day, the day's picture going down to the night's as light does, and
-     * the paint on the hands coming up out of the dark as an eye gets used
-     * to it.
+     * night. Its second hand ticks on the snare, and it is the light that
+     * goes: a second of day, the day's picture going down to the night's as
+     * light does, and the paint on the hands coming up out of the dark as an
+     * eye gets used to it, all of it there at 2.8 seconds. The pictures that
+     * are mixed are always of the same second, so there is one hand on the
+     * dial and not two. It is a quarter of a second longer than the map has
+     * it, for the shot after it to come up through.
      */
-    private fun dayToNight(shot: TrailerStudio.Shot) {
-        fun picture(hour: Int, dark: Boolean, lume: Boolean): IntArray {
-            val stage = studio.open(Face.ANALOG, at(2026, 12, 24, hour, 10), dark) { putBoolean(Prefs.LUME, lume) }
-            return studio.pixels(studio.draw(stage.app)).also { studio.strike(stage) }
+    private fun dayToNight(mapped: TrailerStudio.Shot) {
+        val shot = TrailerStudio.Shot(mapped.number, mapped.scene, mapped.from, mapped.from + 6.0, mapped.night, mapped.version)
+        val lead = TrailerStudio.LEAD_FRAMES / TrailerStudio.FPS
+        fun second(song: Double): Long = Math.floorDiv(ticked(song - shot.from - FIRST_OF_ALL), 1000L)
+        fun pictures(hour: Int, dark: Boolean, lume: Boolean): (Double) -> IntArray {
+            val ten = at(2026, 12, 24, hour, 10)
+            val seconds = second(shot.from - lead)..second(shot.to + lead)
+            val stage = studio.open(Face.ANALOG, ten + seconds.first * 1000, dark) { putBoolean(Prefs.LUME, lume) }
+            val each = seconds.associateWith {
+                TimeKeeper.standingAtForTest = ten + it * 1000
+                studio.pixels(studio.draw(stage.app))
+            }
+            studio.strike(stage)
+            return { song -> each.getValue(second(song)) }
         }
-        val day = picture(10, dark = false, lume = false)
-        val dark = picture(22, dark = true, lume = false)
-        val glowing = picture(22, dark = true, lume = true)
-        studio.blend(shot, day, dark, glowing) { song -> eased((song - shot.from - 1.0) / 1.4) to eased((song - shot.from - 1.9) / 1.2) }
+        studio.blend(
+            shot, pictures(10, dark = false, lume = false), pictures(22, dark = true, lume = false), pictures(22, dark = true, lume = true)
+        ) { song -> eased((song - shot.from - 1.0) / 1.2) to eased((song - shot.from - 1.75) / 1.05) }
     }
 
     private fun sundial(shot: TrailerStudio.Shot) {
@@ -583,6 +595,9 @@ class TrailerTest {
     private companion object {
         /** When in the song the burst's first stroke falls, in seconds: its clock says ten past ten there. In the song as it was cut before the third of its maps it was four strokes sooner. */
         const val FIRST_STROKE = 34.3397
+
+        /** And when the first of all of them does, in the first of the shots. */
+        const val FIRST_OF_ALL = 0.590
 
         /** How many times quicker than it does a dial goes soft. */
         const val MELTS = 1.6

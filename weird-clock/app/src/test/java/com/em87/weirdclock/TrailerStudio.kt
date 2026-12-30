@@ -162,19 +162,24 @@ internal class TrailerStudio(private val into: File) {
     fun pixels(picture: Bitmap): IntArray = IntArray(WIDTH * HEIGHT).also { picture.getPixels(it, 0, WIDTH, 0, 0, WIDTH, HEIGHT) }
 
     /**
-     * A shot of nothing but the light changing, from [day] to [dark] and
-     * then to [glowing], each by as much as [share] says: mixed as light is
-     * and not as the numbers that stand for it are, which would have the
-     * middle of the evening too dark.
+     * A shot of the light changing, from [day] to [dark] and then to
+     * [glowing], as each is at that instant of the song, and each by as
+     * much as [share] says: mixed as light is and not as the numbers that
+     * stand for it are, which would have the middle of the evening too dark.
      */
-    fun blend(shot: Shot, day: IntArray, dark: IntArray, glowing: IntArray, share: (Double) -> Pair<Double, Double>) {
+    fun blend(
+        shot: Shot, day: (Double) -> IntArray, dark: (Double) -> IntArray, glowing: (Double) -> IntArray,
+        share: (Double) -> Pair<Double, Double>
+    ) {
         val file = File(into, "${shot.file}.mp4")
         val frames = framesOf(shot)
         val reel = if (stillsOnly) null else Reel(file)
-        val mixed = IntArray(day.size)
+        val mixed = IntArray(WIDTH * HEIGHT)
         for (frame in 0 until frames) {
             if (reel == null && stills.none { (it * (frames - 1)).toInt() == frame }) continue
-            val (night, glow) = share(shot.from + (frame - LEAD_FRAMES) / FPS)
+            val song = shot.from + (frame - LEAD_FRAMES) / FPS
+            val (night, glow) = share(song)
+            val (light, dusk, lume) = Triple(day(song), dark(song), glowing(song))
             val a = (1 - night)
             val b = night * (1 - glow)
             val c = night * glow
@@ -182,9 +187,9 @@ internal class TrailerStudio(private val into: File) {
                 for (at in y * WIDTH until (y + 1) * WIDTH) {
                     var out = 0xFF shl 24
                     for (shift in intArrayOf(16, 8, 0)) {
-                        val light = a * LIGHT[(day[at] ushr shift) and 0xFF] + b * LIGHT[(dark[at] ushr shift) and 0xFF] +
-                            c * LIGHT[(glowing[at] ushr shift) and 0xFF]
-                        out = out or (Math.round(Math.pow(light, 1 / 2.2) * 255.0).toInt() shl shift)
+                        val there = a * LIGHT[(light[at] ushr shift) and 0xFF] + b * LIGHT[(dusk[at] ushr shift) and 0xFF] +
+                            c * LIGHT[(lume[at] ushr shift) and 0xFF]
+                        out = out or (Math.round(Math.pow(there, 1 / 2.2) * 255.0).toInt() shl shift)
                     }
                     mixed[at] = out
                 }
